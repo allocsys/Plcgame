@@ -10,6 +10,7 @@ Open `index.html` (or the deployed site), pick a provider, paste your key, and g
 ## How it works
 - **Code owns the rules** (`engine.js`): map, movement, HP, stats, inventory, DCs, d20 rolls with crits, damage, healing and loot are all computed by code. DC comes from a risk tier plus a terrain modifier; damage dice scale with the tier; a single event never removes more than 60% of max HP; loot and healing happen only on a successful roll.
 - **Winning**: reach the Hollow Tower to recover the crown. HP reaching 0 ends the game.
+- **Story memory** (no extra LLM calls): the first reply also sets a scenario bible; each reply may add NPCs and facts (merged and capped by `engine.js`); when history passes 10 exchanges the next normal reply also returns a summary and old turns are dropped. All of it is saved and sent with every prompt.
 - **AI owns the story**: it narrates and describes intent as JSON (stat, risk tier, stakes, result sentences). Any numbers or unrolled outcomes it sends are ignored.
 - **Switchable roles**: Narrator, Director, Companion, Advisor, changeable any time.
 - **Smart model router** (`router.js`): with model set to `auto`, one shared engine picks the cheapest available model for the chosen provider, rotates between models, and cools down ones that are rate limited or unavailable. Providers are small data definitions in that file.
@@ -26,7 +27,7 @@ Static site: import the repo into Vercel (no build settings needed).
 
 ## Roadmap
 - Scenario picker and custom worlds
-- Long-term memory (NPCs, factions, quest log)
+- Factions and a quest log on top of the story memory
 - Character creation, combat, XP
 - Portraits, sound, richer map
 - Local model support

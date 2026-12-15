@@ -126,3 +126,35 @@ test("arrive: only the Hollow Tower wins, only once, and never after death", () 
   assert.equal(E.arrive(dead, "T"), false);
   assert.ok(!dead.won);
 });
+
+test("memory: sanitize keeps only short text fields", () => {
+  const s = E.sanitize({ bible: "B".repeat(900), summary: 5, memory: { npcs: [{ name: "Mira", note: "x".repeat(300) }, { name: "" }, 7], facts: ["a", "", 3] } });
+  assert.equal(s.bible.length, 600);
+  assert.equal(s.summary, "");
+  assert.deepEqual(s.memory.npcs.map(n => n.name), ["Mira"]);
+  assert.equal(s.memory.npcs[0].note.length, 120);
+  assert.deepEqual(s.memory.facts, ["a"]);
+  assert.deepEqual(E.sanitize(null).memory, { npcs: [], facts: [] });
+});
+
+test("memory: merge sets the bible once, upserts NPCs, dedups and caps", () => {
+  const m = E.emptyMem();
+  E.mergeMemory(m, { bible: "first", npcs: [{ name: "Mira", note: "wants key" }], facts: ["f1"] });
+  E.mergeMemory(m, { bible: "second", npcs: [{ name: "mira", note: "has key" }], facts: ["f1", "f2"], summary: "sum" });
+  assert.equal(m.bible, "first");
+  assert.deepEqual(m.npcs, [{ name: "mira", note: "has key" }]);
+  assert.deepEqual(m.facts, ["f1", "f2"]);
+  assert.equal(m.summary, "sum");
+  for (let i = 0; i < 20; i++) E.mergeMemory(m, { npcs: [{ name: "N" + i, note: "" }], facts: ["x" + i] });
+  assert.equal(m.npcs.length, E.MAX_NPC);
+  assert.equal(m.facts.length, E.MAX_FACT);
+  assert.equal(m.facts.at(-1), "x19");
+});
+
+test("memory: cleanMemory repairs bad saves, memoryText renders", () => {
+  assert.deepEqual(E.cleanMemory(undefined), E.emptyMem());
+  assert.deepEqual(E.cleanMemory({ npcs: "no", facts: [1], bible: 3 }), E.emptyMem());
+  const t = E.memoryText({ bible: "B", npcs: [{ name: "Mira", note: "k" }], facts: ["f"], summary: "S" });
+  assert.match(t, /STORY BIBLE: B\nNPCS: Mira \(k\)\nFACTS: f\nEARLIER EVENTS: S/);
+  assert.equal(E.memoryText(E.emptyMem()), "");
+});
