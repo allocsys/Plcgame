@@ -102,6 +102,20 @@
 
   function create(opts = {}) {
     const f = opts.fetch || ((...a) => globalThis.fetch(...a));
+    const timeoutMs = opts.timeoutMs ?? 3e4;
+    // fetch + read the JSON body under one deadline. A hang rejects with {timeout:true} instead of leaving the caller waiting forever.
+    async function req(url, init) {
+      const ctl = new AbortController(), id = setTimeout(() => ctl.abort(), timeoutMs);
+      try {
+        const r = await f(url, { ...init, signal: ctl.signal });
+        const j = await r.json().catch(() => ({}));
+        if (ctl.signal.aborted) throw new Error("aborted");
+        return [r, j];
+      } catch (e) {
+        if (ctl.signal.aborted) throw Object.assign(new Error("Request timed out after " + Math.round(timeoutMs / 1e3) + " s"), { timeout: true });
+        throw e;
+      } finally { clearTimeout(id); }
+    }
     const store = opts.store || { getItem: () => null, setItem() {}, removeItem() {} };
     const now = opts.now || Date.now;
     const read = (k, d) => { try { return JSON.parse(store.getItem(k)) ?? d; } catch { return d; } };
@@ -115,9 +129,9 @@
       const c = read("pclModels", {})[id];
       if (c && c.k == key.slice(-6) && now() - c.t < TTL) return c.m;
       try {
-        const r = await f(p.listUrl, { headers: p.headers(key) });
+        const [r, j] = await req(p.listUrl, { headers: p.headers(key) });
         if (r.status == 401) { const e = new Error(p.invalid); e.fatal = true; throw e; }
-        const m = p.parseList(await r.json());
+        const m = p.parseList(j);
         if (m.length) { const all = read("pclModels", {}); all[id] = { k: key.slice(-6), t: now(), m }; write("pclModels", all); return m; }
       } catch (e) { if (e.fatal) throw e; }
       return p.seed;
@@ -131,15 +145,20 @@
       order.push(...orderModels(await models(p, id, key), p, rot));
       rot++;
       const list = [...new Set(order)].slice(0, p.max), tried = [];
+      let timeouts = 0;
       for (const m of list) {
         const hk = p.prefix + m, h = health[hk];
         if (h && h.until > now()) { tried.push(m + " (" + h.why + ")"); continue; }
         const q = p.req(m, sys, msgs, key);
         let r, j;
         try {
-          r = await f(q.url, { method: "POST", headers: q.headers, body: JSON.stringify(q.body) });
-          j = await r.json().catch(() => ({}));
-        } catch (e) { throw new Error("Network error: " + e.message); }
+          [r, j] = await req(q.url, { method: "POST", headers: q.headers, body: JSON.stringify(q.body) });
+        } catch (e) {
+          if (!e.timeout) throw new Error("Network error: " + e.message);
+          cool(hk, 3e4, "timeout"); tried.push(m + " (timeout)");
+          if (++timeouts >= 2) throw new Error(p.label + " is not answering (" + tried.join(", ") + "). Check your connection and try again.");
+          continue;
+        }
         if (r.ok) {
           const t = p.text(j);
           if (t) { via = m; return t; }
