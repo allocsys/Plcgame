@@ -75,6 +75,7 @@ small{color:var(--mute)}
 <label for="key">API key</label><input id="key" type="password" autocomplete="off">
 <div class="row"><button id="new">New game</button><button id="save">Save and play</button></div>
 </dialog>
+<script src="router.js"></script>
 <script>
 const $=s=>document.querySelector(s),LS=localStorage;
 const G=["FFHHHC","FRRMHH","WRVRFF","WWRFTH","WFFMFH","WWFFCH"];
@@ -94,143 +95,9 @@ Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check"
 where O={"text":"1-2 sentences","hp":integer -6..4,"add":["item"],"remove":["item"]}. Use "check" for risky actions, otherwise "outcome". Item names are short; only remove items the player has.
 ${ROLES[S.role]}`;
 
-async function ai(sys,msgs){
- const {prov,key,model}=cfg,H={"content-type":"application/json"};via=prov=="gemini"?"":model;let r,j;
- if(prov=="anthropic")return claudeRoute(sys,msgs,model,key);
- if(prov=="openai")return openaiRoute(sys,msgs,model,key);
- return geminiRoute(sys,msgs,model,key)}
-
-// ---- Gemini router: rotates free-tier models, cools down failing ones ----
-// Tiers in order (high free quota first); models inside a tier take turns.
-const GEM=[["gemini-3.5-flash-lite","gemini-3.1-flash-lite"],["gemini-3.8-flash","gemini-3.6-flash"],["gemma-4-31b-it","gemma-4-26b-a4b-it"]];
-let HL=JSON.parse(LS.pclHealth||"{}"),rot=0,via="";
-const saveHL=()=>LS.pclHealth=JSON.stringify(HL);
-const cool=(m,ms,why)=>{HL[m]={until:Date.now()+ms,why};saveHL()};
-function pacificMidnightMs(){const p=new Date(new Date().toLocaleString("en-US",{timeZone:"America/Los_Angeles"})),n=new Date(p);n.setHours(24,0,0,0);return n-p}
-function classify(st,j){
- const msg=j?.error?.message||"",q=JSON.stringify(j?.error?.details||[]);
- if(st==401||/API key not valid|API_KEY_INVALID/i.test(msg+q))return{fatal:true};
- if(st==429){
-  if(/limit: 0/i.test(msg))return{ms:864e5,why:"no free quota"};
-  if(/PerDay/i.test(q+msg))return{ms:pacificMidnightMs(),why:"daily quota"};
-  const d=q.match(/"retryDelay":"(\d+(?:\.\d+)?)s"/);return{ms:(d?Math.ceil(+d[1]):60)*1e3+1e3,why:"rate limit"}}
- if(st==403||st==404||/no longer available|not found|deprecated/i.test(msg))return{ms:864e5,why:"unavailable"};
- if(st>=500)return{ms:3e4,why:"overloaded"};
- return{ms:6e4,why:"error"}}
-async function geminiRoute(sys,msgs,custom,key){
- const order=[];
- if(custom&&custom!="auto")order.push(custom);
- GEM.forEach(t=>{const k=rot%t.length;order.push(...t.slice(k),...t.slice(0,k))});
- rot++;
- const list=[...new Set(order)],tried=[];
- for(const m of list){
-  const h=HL[m];if(h&&h.until>Date.now()){tried.push(m+" ("+h.why+")");continue}
-  const body={contents:msgs.map(x=>({role:x.role=="user"?"user":"model",parts:[{text:x.content}]}))};
-  if(m.startsWith("gemma"))body.contents[0].parts[0].text=sys+"\n\n"+body.contents[0].parts[0].text;
-  else{body.systemInstruction={parts:[{text:sys}]};body.generationConfig={responseMimeType:"application/json"}}
-  let r,j;
-  try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});j=await r.json().catch(()=>({}))}
-  catch(e){throw new Error("Network error: "+e.message)}
-  if(r.ok){
-   const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
-   if(t){via=m;return t}
-   cool(m,6e4,"empty reply");tried.push(m+" (empty reply)");continue}
-  const c=classify(r.status,j);
-  if(c.fatal)throw new Error(j.error?.message||"Invalid API key");
-  cool(m,c.ms,c.why);tried.push(m+" ("+c.why+")")}
- const s=Math.max(1,Math.round((Math.min(...list.map(m=>HL[m]?.until||1/0))-Date.now())/1e3));
- throw new Error("All Gemini models are busy or out of quota: "+tried.join(", ")+". Next try in about "+(s>5400?Math.round(s/3600)+" h":s>90?Math.round(s/60)+" min":s+" s"))}
-
-// ---- OpenAI router: discovers chat models on the key, cheapest tier first, rotates inside a tier ----
-const OAI_SEED=["gpt-5.4-mini","gpt-4.1-mini","gpt-4o-mini"];
-const OAI_BAD=/audio|realtime|image|tts|transcribe|embed|moderation|search|codex|research|instruct|-pro|sora|whisper|computer|robotics|live|\d{4}-\d{2}-\d{2}/i;
-const oaiTier=id=>/luna|nano/.test(id)?0:/mini|terra/.test(id)?1:2;
-const oaiVer=id=>parseFloat((id.match(/\d+(?:\.\d+)?/)||[0])[0]);
-async function oaiModels(key){
- const c=JSON.parse(LS.pclOai||"null");
- if(c&&c.k==key.slice(-6)&&Date.now()-c.t<216e5)return c.m;
- try{
-  const r=await fetch("https://api.openai.com/v1/models",{headers:{authorization:"Bearer "+key}});
-  if(r.status==401)throw new Error("Invalid OpenAI API key");
-  const j=await r.json(),m=(j.data||[]).map(x=>x.id).filter(id=>/^gpt-/.test(id)&&!OAI_BAD.test(id)&&/luna|nano|mini|terra/.test(id))
-   .sort((a,b)=>oaiTier(a)-oaiTier(b)||oaiVer(b)-oaiVer(a));
-  if(m.length){LS.pclOai=JSON.stringify({k:key.slice(-6),t:Date.now(),m});return m}
- }catch(e){if(/Invalid/.test(e.message))throw e}
- return OAI_SEED}
-async function openaiRoute(sys,msgs,custom,key){
- const all=await oaiModels(key),tiers=[[],[],[]],order=[];
- if(custom&&custom!="auto")order.push(custom);
- all.forEach(m=>tiers[oaiTier(m)].push(m));
- tiers.forEach(t=>{if(t.length){const k=rot%t.length;order.push(...t.slice(k),...t.slice(0,k))}});
- rot++;
- const list=[...new Set(order)].slice(0,6),tried=[];
- for(const m of list){
-  const h=HL["oai:"+m];if(h&&h.until>Date.now()){tried.push(m+" ("+h.why+")");continue}
-  let r,j;
-  try{r=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+key},body:JSON.stringify({model:m,response_format:{type:"json_object"},messages:[{role:"system",content:sys},...msgs]})});j=await r.json().catch(()=>({}))}
-  catch(e){throw new Error("Network error: "+e.message)}
-  if(r.ok){
-   const t=j.choices?.[0]?.message?.content;
-   if(t){via=m;return t}
-   cool("oai:"+m,6e4,"empty reply");tried.push(m+" (empty reply)");continue}
-  const e=j.error||{},code=e.code||e.type||"",msg=e.message||"";
-  if(r.status==401)throw new Error("Invalid OpenAI API key");
-  if(code=="insufficient_quota"||/exceeded your current quota|billing/i.test(msg))throw new Error("Your OpenAI account has no credit or quota left. Add credit in your OpenAI billing settings, then try again.");
-  let ms=6e4,why="error";
-  if(r.status==429){ms=((+r.headers.get("retry-after")||60)+1)*1e3;why="rate limit"}
-  else if(r.status==404||r.status==403||code=="model_not_found"||/does not exist|deprecated|no longer/i.test(msg)){ms=864e5;why="unavailable"}
-  else if(r.status>=500){ms=3e4;why="overloaded"}
-  cool("oai:"+m,ms,why);tried.push(m+" ("+why+")")}
- const s=Math.max(1,Math.round((Math.min(...list.map(m=>HL["oai:"+m]?.until||1/0))-Date.now())/1e3));
- throw new Error("All OpenAI models are busy or unavailable: "+tried.join(", ")+". Next try in about "+(s>5400?Math.round(s/3600)+" h":s>90?Math.round(s/60)+" min":s+" s"))}
-
-// ---- Claude router: discovers models on the key, cheapest tier first (Haiku > Sonnet > Opus) ----
-const ANT_SEED=["claude-haiku-5-5","claude-sonnet-5-5","claude-opus-5-5"];
-const antTier=id=>/haiku/.test(id)?0:/sonnet/.test(id)?1:2;
-const antVer=id=>{const m=id.match(/(\d+)(?:-(\d{1,2})(?!\d))?/);return m?parseFloat(m[1]+"."+(m[2]||0)):0};
-const antH=key=>({"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"});
-async function antModels(key){
- const c=JSON.parse(LS.pclAnt||"null");
- if(c&&c.k==key.slice(-6)&&Date.now()-c.t<216e5)return c.m;
- try{
-  const r=await fetch("https://api.anthropic.com/v1/models?limit=100",{headers:antH(key)});
-  if(r.status==401)throw new Error("Invalid Anthropic API key");
-  const j=await r.json(),m=(j.data||[]).map(x=>x.id).filter(id=>/haiku|sonnet|opus/.test(id));
-  if(m.length){LS.pclAnt=JSON.stringify({k:key.slice(-6),t:Date.now(),m});return m}
- }catch(e){if(/Invalid/.test(e.message))throw e}
- return ANT_SEED}
-function antOrder(all){
- const out=[];
- [0,1,2].forEach(t=>{
-  const g=all.filter(m=>antTier(m)==t).sort((a,b)=>antVer(b)-antVer(a));
-  if(!g.length)return;
-  const top=g.filter(m=>antVer(m)==antVer(g[0])),k=rot%top.length;
-  out.push(...top.slice(k),...top.slice(0,k),...g.slice(top.length))});
- return out}
-async function claudeRoute(sys,msgs,custom,key){
- const order=[];
- if(custom&&custom!="auto")order.push(custom);
- order.push(...antOrder(await antModels(key)));rot++;
- const list=[...new Set(order)].slice(0,6),tried=[];
- for(const m of list){
-  const h=HL["ant:"+m];if(h&&h.until>Date.now()){tried.push(m+" ("+h.why+")");continue}
-  let r,j;
-  try{r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:antH(key),body:JSON.stringify({model:m,max_tokens:900,system:sys,messages:msgs})});j=await r.json().catch(()=>({}))}
-  catch(e){throw new Error("Network error: "+e.message)}
-  if(r.ok){
-   const t=(j.content||[]).map(b=>b.text||"").join("");
-   if(t){via=m;return t}
-   cool("ant:"+m,6e4,"empty reply");tried.push(m+" (empty reply)");continue}
-  const msg=j.error?.message||"";
-  if(r.status==401)throw new Error("Invalid Anthropic API key");
-  if(/credit balance|billing/i.test(msg))throw new Error("Your Anthropic account has no credit left. Add credit in the Anthropic Console billing page, then try again.");
-  let ms=6e4,why="error";
-  if(r.status==429){ms=((+r.headers.get("retry-after")||60)+1)*1e3;why="rate limit"}
-  else if(r.status==404||r.status==403||/model/i.test(msg)&&/not found|deprecated|retired|not available/i.test(msg)){ms=864e5;why="unavailable"}
-  else if(r.status>=500){ms=3e4;why="overloaded"}
-  cool("ant:"+m,ms,why);tried.push(m+" ("+why+")")}
- const s=Math.max(1,Math.round((Math.min(...list.map(m=>HL["ant:"+m]?.until||1/0))-Date.now())/1e3));
- throw new Error("All Claude models are busy or unavailable: "+tried.join(", ")+". Next try in about "+(s>5400?Math.round(s/3600)+" h":s>90?Math.round(s/60)+" min":s+" s"))}
+// AI calls go through the shared router (router.js): model choice, rotation and cooldowns live there.
+const R=Router.create({store:LS});
+const ai=(sys,msgs)=>R.route(cfg.prov,sys,msgs,cfg.model,cfg.key);
 
 function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
 function add(c,t){if(!t)return;S.log.push([c,t]);const l=$("#log");l.append(mk([c,t]));l.scrollTop=l.scrollHeight;LS.pclSave=JSON.stringify(S)}
@@ -277,7 +144,7 @@ function ui(){
   return d}));
  $("#choices").replaceChildren(...((busy||S.over)?[]:S.choices||[]).map(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
  document.querySelectorAll(".pad button,#f button").forEach(b=>b.disabled=busy||S.over);
- $("#st").textContent=busy?"The story stirs...":(via?"via "+via:"");
+ $("#st").textContent=busy?"The story stirs...":(R.via?"via "+R.via:"");
  LS.pclSave=JSON.stringify(S)}
 function paint(){$("#log").replaceChildren(...S.log.map(mk));$("#log").scrollTop=1e9}
 function start(){if(!S.log.length)send("Begin the adventure with the opening scene in Oakhollow Village.")}
@@ -285,7 +152,7 @@ function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cf
 
 $("#cfg").onclick=openCfg;
 $("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
-$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg);HL={};saveHL();delete LS.pclOai;delete LS.pclAnt;$("#dlg").close();start()};
+$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg);R.reset();$("#dlg").close();start()};
 $("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be lost."))return;S=fresh();$("#dlg").close();paint();ui();start()};
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
 $("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
