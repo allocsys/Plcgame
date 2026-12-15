@@ -19,6 +19,11 @@
     : r.status >= 500 ? { ms: 3e4, why: "overloaded" }
     : { ms: 6e4, why: "error" };
 
+  // A local OpenAI-compatible server (Ollama, LM Studio, llama.cpp). Only http(s) addresses; anything else falls back to Ollama's.
+  const LOCAL_URL = "http://localhost:11434/v1";
+  const localBase = v => { const s = String(v || "").trim().replace(/\/+$/, ""); return /^https?:\/\/[^\s?#]+$/i.test(s) ? s : LOCAL_URL; };
+  const localHeaders = key => ({ "content-type": "application/json", ...(key ? { authorization: "Bearer " + key } : {}) });
+
   // ---- Providers ----
   // listUrl+headers+parseList+seed         : where candidate models come from (seed = fallback)
   // tier(id) (+ver, rotateTop)             : cheapest tier first; newest first inside a tier
@@ -30,6 +35,17 @@
   const oaiHeaders = key => ({ "content-type": "application/json", authorization: "Bearer " + key });
 
   const PROVIDERS = {
+    local: {
+      label: "Local", prefix: "loc:", max: 3, local: true, timeoutMs: 18e4,
+      listUrl: base => base + "/models", headers: localHeaders, invalid: "The local server rejected the key",
+      seed: [],
+      parseList: j => (j.data || []).map(x => String(x.id || "")).filter(id => id && !/embed/i.test(id)),
+      tier: () => 0,
+      req: (m, sys, msgs, key, base) => ({ url: base + "/chat/completions", headers: localHeaders(key), body: { model: m, max_tokens: 900, messages: [{ role: "system", content: sys }, ...msgs] } }),
+      text: j => j.choices?.[0]?.message?.content || "",
+      // Short cooldowns: a local server is usually fixed within seconds (start it, pull the model).
+      err: (r, j) => r.status == 401 ? { fatal: "The local server rejected the key" } : { ms: 5e3, why: String(j?.error?.message || j?.error || "HTTP " + r.status).slice(0, 80) },
+    },
     gemini: {
       label: "Gemini", prefix: "gem:", max: 8,
       listUrl: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
@@ -115,15 +131,15 @@
     const f = opts.fetch || ((...a) => globalThis.fetch(...a));
     const timeoutMs = opts.timeoutMs ?? 3e4;
     // fetch + read the JSON body under one deadline. A hang rejects with {timeout:true} instead of leaving the caller waiting forever.
-    async function req(url, init) {
-      const ctl = new AbortController(), id = setTimeout(() => ctl.abort(), timeoutMs);
+    async function req(url, init, ms = timeoutMs) {
+      const ctl = new AbortController(), id = setTimeout(() => ctl.abort(), ms);
       try {
         const r = await f(url, { ...init, signal: ctl.signal });
         const j = await r.json().catch(() => ({}));
         if (ctl.signal.aborted) throw new Error("aborted");
         return [r, j];
       } catch (e) {
-        if (ctl.signal.aborted) throw Object.assign(new Error("Request timed out after " + Math.round(timeoutMs / 1e3) + " s"), { timeout: true });
+        if (ctl.signal.aborted) throw Object.assign(new Error("Request timed out after " + Math.round(ms / 1e3) + " s"), { timeout: true });
         throw e;
       } finally { clearTimeout(id); }
     }
@@ -131,40 +147,41 @@
     const now = opts.now || Date.now;
     const read = (k, d) => { try { return JSON.parse(store.getItem(k)) ?? d; } catch { return d; } };
     const write = (k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
-    let health = Object.fromEntries(Object.entries(read("pclHealth", {})).filter(([k, v]) => /^(gem|oai|ant):/.test(k) && v && v.until > now()));
+    let health = Object.fromEntries(Object.entries(read("pclHealth", {})).filter(([k, v]) => /^(gem|oai|ant|loc):/.test(k) && v && v.until > now()));
     let rot = 0, via = "";
     const cool = (k, ms, why) => { health[k] = { until: now() + ms, why }; write("pclHealth", health); };
 
-    async function models(p, id, key) {
-      const c = read("pclModels", {})[id];
-      if (c && c.k == key.slice(-6) && now() - c.t < TTL) return c.m;
+    async function models(p, id, key, base) {
+      const c = read("pclModels", {})[id], tag = base + key.slice(-6);
+      if (c && c.k == tag && now() - c.t < TTL) return c.m;
       try {
-        const [r, j] = await req(p.listUrl, { headers: p.headers(key) });
+        const [r, j] = await req(p.local ? p.listUrl(base) : p.listUrl, { headers: p.headers(key) });
         if (r.status == 401) { const e = new Error(p.invalid); e.fatal = true; throw e; }
         const m = p.parseList(j);
-        if (m.length) { const all = read("pclModels", {}); all[id] = { k: key.slice(-6), t: now(), m }; write("pclModels", all); return m; }
+        if (m.length) { const all = read("pclModels", {}); all[id] = { k: tag, t: now(), m }; write("pclModels", all); return m; }
       } catch (e) { if (e.fatal) throw e; }
       return p.seed;
     }
 
-    async function route(id, sys, msgs, custom, key) {
+    async function route(id, sys, msgs, custom, key = "", url) {
       const p = PROVIDERS[id];
       if (!p) throw new Error("Unknown provider: " + id);
-      const order = [];
+      const order = [], base = p.local ? localBase(url) : "", ms = p.timeoutMs && opts.timeoutMs == null ? p.timeoutMs : timeoutMs;
       if (custom && custom != "auto") order.push(custom);
-      order.push(...orderModels(await models(p, id, key), p, rot));
+      order.push(...orderModels(await models(p, id, key, base), p, rot));
       rot++;
       const list = [...new Set(order)].slice(0, p.max), tried = [];
+      if (!list.length) throw new Error("No models found at " + base + ". Start the server, pull a model, and allow this page (CORS).");
       let timeouts = 0;
       for (const m of list) {
         const hk = p.prefix + m, h = health[hk];
         if (h && h.until > now()) { tried.push(m + " (" + h.why + ")"); continue; }
-        const q = p.req(m, sys, msgs, key);
+        const q = p.req(m, sys, msgs, key, base);
         let r, j;
         try {
-          [r, j] = await req(q.url, { method: "POST", headers: q.headers, body: JSON.stringify(q.body) });
+          [r, j] = await req(q.url, { method: "POST", headers: q.headers, body: JSON.stringify(q.body) }, ms);
         } catch (e) {
-          if (!e.timeout) throw new Error("Network error: " + e.message);
+          if (!e.timeout) throw new Error("Network error: " + e.message + (p.local ? ". Is the server running at " + base + " and does it allow this page (CORS)?" : ""));
           cool(hk, 3e4, "timeout"); tried.push(m + " (timeout)");
           if (++timeouts >= 2) throw new Error(p.label + " is not answering (" + tried.join(", ") + "). Check your connection and try again.");
           continue;
@@ -191,7 +208,7 @@
     return { route, reset, get via() { return via; } };
   }
 
-  const api = { create, orderModels, PROVIDERS };
+  const api = { create, orderModels, localBase, LOCAL_URL, PROVIDERS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Router = api;
 })();

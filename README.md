@@ -18,6 +18,7 @@ Open `index.html` (or the deployed site), pick a provider, paste your key, and g
 - **Goal**: endless survival by default. The optional ending: light a signal fire on the rocks on 3 different days and a ship answers.
 - **Story memory** (no extra LLM calls): the first reply also sets a story bible; each reply may add people and leads (merged and capped by `memory.js`); when the history gets long the next reply also returns a summary and old turns are dropped. All of it is saved and sent with every prompt, and shown in the Journal.
 - **Smart model router** (`router.js`): with the model set to `auto`, one shared router picks the cheapest available model for the chosen provider, rotates between models, and cools down ones that are rate limited or unavailable. Providers are small data definitions in that file.
+- **Local models**: pick "Local server" in Settings and give an OpenAI-compatible address (default `http://localhost:11434/v1` for Ollama; LM Studio uses `http://localhost:1234/v1`). No key is needed. The server must allow this page's origin (Ollama: `OLLAMA_ORIGINS`, LM Studio: enable CORS), and the browser may ask to let the site reach your local network.
 - No backend. Autosaves in the browser.
 
 ## Visuals
@@ -36,7 +37,6 @@ Static site: import the repo into Vercel (no build settings needed). Only `main`
 
 ## Roadmap
 - Live testing and tuning of the prompt with all three providers
-- Local model support
 
 ## License
 All rights reserved, see `LICENSE`.
