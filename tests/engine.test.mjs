@@ -721,3 +721,23 @@ test("factions: quest log lists standing", () => {
   assert.equal(q.standing.find(f => f.id === "folk").label, "Friendly");
   assert.equal(E.questLog(null).standing.length, 3);
 });
+
+test("fight: healing item costs the round and the enemy still answers", () => {
+  const s = st({ hp: 8, max: 20, inv: ["Torch", "Herb bundle"], fight: { name: "Wolf", tier: "easy", hp: 30, max: 30, round: 0 } });
+  assert.equal(E.healItem(s), "Herb bundle");
+  assert.equal(E.canHeal(s), true);
+  const r = E.fightRound(s, "heal", {}, seq(d20(1))); // enemy rolls a natural 1 and misses
+  assert.ok(r.lines[0].includes("Herb bundle"));
+  assert.ok(r.lines.some(l => /misses/.test(l)));
+  assert.ok(s.hp > 8 && !s.inv.includes("Herb bundle"));
+  assert.equal(s.fight.hp, 30); // no attack from you
+  assert.equal(s.fight.round, 1);
+});
+
+test("fight: heal is refused at full health, with no item or outside a fight", () => {
+  const f = { name: "Wolf", tier: "easy", hp: 10, max: 10, round: 0 };
+  assert.equal(E.fightRound(st({ hp: 20, inv: ["Herb bundle"], fight: { ...f } }), "heal"), null);
+  assert.equal(E.fightRound(st({ hp: 5, inv: ["Torch"], fight: { ...f } }), "heal"), null);
+  assert.equal(E.fightRound(st({ hp: 5, inv: ["Herb bundle"] }), "heal"), null);
+  assert.equal(E.canHeal(st({ hp: 5, inv: ["Herb bundle"] })), false);
+});

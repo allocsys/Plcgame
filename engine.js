@@ -271,6 +271,9 @@
   // Combat: the AI only names the enemy and its tier. The engine owns HP, attacks, defence and fleeing.
   // Enemy by tier: hp, attack bonus. Armour class is the tier DC; damage dice come from TIERS.
   const FOES = { trivial: { hp: 4, atk: 0 }, easy: { hp: 7, atk: 1 }, moderate: { hp: 11, atk: 2 }, hard: { hp: 16, atk: 3 }, deadly: { hp: 24, atk: 4 } };
+  // Best healing item in the pack (most HP), or null. Healing in a fight needs one and missing health.
+  const healItem = s => (s.inv || []).filter(n => itemInfo(n)?.kind === "heal").sort((a, b) => itemInfo(b).hp - itemInfo(a).hp)[0] || null;
+  const canHeal = s => !!s.fight && !s.over && s.hp < s.max && !!healItem(s);
   const ACTIONS = ["attack", "defend", "flee"], GUARD = 4, FLEE_BASE = 10;
   const armour = s => 10 + statBonus(s, "DEX");
   function startFight(s, enc) {
@@ -288,7 +291,7 @@
   // One combat round. Mutates state. Returns { lines, end, hp, item } where end is "won", "fled", "lost" or null.
   function fightRound(s, action, ctx = {}, rng = Math.random) {
     const f = s.fight;
-    if (!f || s.over || !ACTIONS.includes(action)) return null;
+    if (!f || s.over || !(ACTIONS.includes(action) || (action === "heal" && canHeal(s)))) return null;
     const foe = FOES[f.tier], night = !!ctx.night, lines = [];
     let end = null, item = null;
     const hurtFen = () => {
@@ -330,6 +333,13 @@
         lines.push("You strike " + f.name + (crit ? " hard" : "") + " for " + dmg + " (d20 " + d + " + " + bonus + " vs " + ac + ").");
       } else lines.push("You miss (d20 " + d + " + " + bonus + " vs " + ac + ").");
       if (f.hp <= 0 || assist()) end = "won";
+      else hurt();
+    } else if (action === "heal") {
+      // Herbs or food in a fight cost the round: you heal, Fen may strike, then the enemy answers without a guard.
+      const name = healItem(s), hp = Math.min(itemInfo(name).hp, s.max - s.hp);
+      s.hp += hp; drop(s, name);
+      lines.push("You use " + name + " (+" + hp + " HP) and leave yourself open.");
+      if (assist()) end = "won";
       else hurt();
     } else if (action === "defend") {
       lines.push("You raise your guard.");
@@ -523,7 +533,7 @@
     return s;
   }
 
-  const api = { FACTIONS, REP_MAX, REP_COOL, REP_DC, REP_AT, factionInfo, freshRep, repLabel, repOf, repText, repMod, shiftRep, cleanRep, standingList, CLASSES, DEFAULT_CLS, DEFAULT_NAME, heroClass, heroName, makeHero, cleanHero, heroText, SCENARIOS, DEFAULT_SCN, scenario, cleanScenario, scenarioText, questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  const api = { healItem, canHeal, FACTIONS, REP_MAX, REP_COOL, REP_DC, REP_AT, factionInfo, freshRep, repLabel, repOf, repText, repMod, shiftRep, cleanRep, standingList, CLASSES, DEFAULT_CLS, DEFAULT_NAME, heroClass, heroName, makeHero, cleanHero, heroText, SCENARIOS, DEFAULT_SCN, scenario, cleanScenario, scenarioText, questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();

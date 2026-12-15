@@ -90,7 +90,7 @@ async function send(t,mv){
   if(prev){S.x=prev.x;S.y=prev.y;S.seen=prev.seen;S.time=prev.time;S.log.length=mark;paint()}else S.choices=[t];
   S.fight=null;pend=false;add("err","Error: "+e.message+". Check your key, model and connection, then try again.")}
  pend=false;busy=false;ui()}
-const FOEC={attack:"Attack",defend:"Defend",flee:"Flee"};
+const FOEC={attack:"Attack",defend:"Defend",flee:"Flee",heal:"Heal"};
 function fightAct(a){
  if(busy||S.over||!S.fight)return;
  const f=S.fight,night=Engine.dark(S),r=Engine.fightRound(S,a,{code:G[S.y][S.x],night});
@@ -137,7 +137,7 @@ function ui(){
  if(sc)sc.update({seen:S.seen,x:S.x,y:S.y,camps:S.camps,night:Engine.dark(S)});
  const foe=$("#foe"),f=S.fight;foe.hidden=!f;
  if(f){foe.replaceChildren();const n=document.createElement("b");n.textContent="\u2694 "+f.name;const h=document.createElement("div");h.className="hp foe";const i=document.createElement("i");i.style.width=f.hp/f.max*100+"%";h.append(i);const t=document.createElement("span");t.textContent=f.hp+"/"+f.max+" HP \u00b7 round "+(f.round+1);foe.append(n,h,t)}
- $("#choices").replaceChildren(...(f&&!S.over?Engine.ACTIONS.map(a=>{const b=document.createElement("button");b.textContent=FOEC[a];b.disabled=busy;b.onclick=()=>fightAct(a);return b}):(busy||S.over)?[]:S.choices||[]).map(c=>{if(c instanceof Node)return c;const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
+ $("#choices").replaceChildren(...(f&&!S.over?[...Engine.ACTIONS,...(Engine.canHeal(S)?["heal"]:[])].map(a=>{const b=document.createElement("button");b.textContent=FOEC[a];b.disabled=busy;b.onclick=()=>fightAct(a);return b}):(busy||S.over)?[]:S.choices||[]).map(c=>{if(c instanceof Node)return c;const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
  toEnd();
  document.querySelectorAll(".pad button,#f button,#camp").forEach(b=>b.disabled=busy||S.over||!!S.fight);
  $("#st").textContent=busy?"✦ The story stirs":(R.via?"via "+R.via:"");
