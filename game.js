@@ -15,7 +15,8 @@ const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&ty
 let cfg=load("pclCfg"),busy=false,S=load("pclSave");
 if(!cfg||typeof cfg!="object"||!DEF[cfg.prov])cfg={prov:"anthropic"};
 S=okSave(S)?tidy(S):fresh();
-const persist=()=>{try{LS.pclSave=JSON.stringify(S)}catch{}};
+let pend=false; // a travel move is in flight: do not persist it until the AI has answered
+const persist=()=>{if(pend)return;try{LS.pclSave=JSON.stringify(S)}catch{}};
 function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false};reveal(s);return s}
 function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
 const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}]`;
@@ -52,9 +53,11 @@ function apply(r){
  if(fx.hp)add("dice "+(fx.hp<0?"no":"ok"),(fx.hp>0?"+":"")+fx.hp+" HP");
  if(S.hp<=0){S.over=true;add("err","You have fallen. Open settings to start a new game.")}
  return fx}
-async function send(t){
+async function send(t,mv){
  if(busy||S.over)return;
  if(!cfg.key)return openCfg();
+ const prev=mv&&{x:S.x,y:S.y,seen:[...S.seen]},mark=S.log.length;
+ if(mv){S.x=mv.x;S.y=mv.y;reveal(S);pend=true}
  busy=true;ui();add("you","> "+t);
  const user=stateLine()+"\nPLAYER: "+t;
  try{
@@ -68,14 +71,16 @@ async function send(t){
    const fx=apply(r);note=" [ENGINE: "+(r.ok?"success":"failure")+(r.crit?" (critical)":"")+"; HP change "+fx.hp+(fx.added?"; gained "+fx.added:"")+"]"}
   S.h.push({role:"user",content:user},{role:"assistant",content:a.narration+(r?" "+r.text+note:"")});
   S.choices=a.choices;
- }catch(e){add("err","Error: "+e.message+". Check your key, model and connection, then try again.");S.choices=[t]}
- busy=false;ui()}
+ }catch(e){
+  if(prev){S.x=prev.x;S.y=prev.y;S.seen=prev.seen;S.log.length=mark;paint()}else S.choices=[t];
+  pend=false;add("err","Error: "+e.message+". Check your key, model and connection, then try again.")}
+ pend=false;busy=false;ui()}
 function move(dx,dy){
  if(busy||S.over)return;
  const x=S.x+dx,y=S.y+dy,c=G[y]?.[x];
  if(!c)return add("err","The map ends there.");
  if(c=="W")return add("err","The Black Lake blocks the way.");
- S.x=x;S.y=y;reveal(S);ui();send("I travel to "+T[c][1]+".")}
+ send("I travel to "+T[c][1]+".",{x,y})}
 function ui(){
  $("#hpt").textContent="HP "+S.hp+"/"+S.max;$("#hpb").style.width=S.hp/S.max*100+"%";
  $("#stats").replaceChildren(...Object.entries(S.st).map(([k,v])=>{const e=document.createElement("span");e.className="chip";e.append(k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);return e}));
