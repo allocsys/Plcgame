@@ -117,6 +117,50 @@
     return null;
   }
 
+  // ---- Targets by kind ----
+  // The AI (or a tap) names a kind of place; the engine finds the nearest tile that fits, so nobody has to guess coordinates.
+  // water = a land tile with water next to it (where you can fish and drink); fire = next to a burning fire; forage = grass or forest.
+  const KIND_TEXT = {
+    water: "You make your way to the water's edge.", forest: "You head into the trees.", rocks: "You climb up to the rocks.",
+    sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.",
+    forage: "You look for a place to forage."
+  };
+  const KINDS = ["water", "forest", "rocks", "sand", "grass", "fire", "shelter"]; // what a plan may ask for (forage is internal)
+  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", campfire: "fire" };
+  const kindOf = v => { const k = String(v || "").trim().toLowerCase(); return KINDS.includes(k) ? k : KIND_ALIAS[k] || null; };
+  // Does tile (x, y) meet the kind, for state s?
+  function atKind(s, w, kind, x, y) {
+    const c = tile(w, x, y);
+    switch (kind) {
+      case "water": return walkable(w, x, y) && nearTile(w, x, y, "W");
+      case "forest": return c === "F";
+      case "rocks": return c === "R";
+      case "sand": return c === "S";
+      case "grass": return c === "G";
+      case "forage": return c === "G" || c === "F";
+      case "fire": return (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1);
+      case "shelter": return (s.shelters || []).includes(x + "," + y);
+      default: return false;
+    }
+  }
+  // Nearest walkable tile that meets the kind (breadth first, within MAX_PATH steps). [x, y] (the player's own tile counts) or null.
+  function findNear(w, s, kind) {
+    if (!KIND_TEXT[kind] || !inside(w, s.x, s.y)) return null;
+    const wd = w.rows[0].length, key = (x, y) => y * wd + x, seen = new Set([key(s.x, s.y)]);
+    let frontier = [[s.x, s.y]];
+    for (let d = 0; d <= MAX_PATH && frontier.length; d++) {
+      for (const [x, y] of frontier) if (atKind(s, w, kind, x, y)) return [x, y];
+      const next = [];
+      for (const [x, y] of frontier) for (const [a, b] of neighbours(w, x, y)) {
+        const k = key(a, b);
+        if (seen.has(k) || !walkable(w, a, b)) continue;
+        seen.add(k); next.push([a, b]);
+      }
+      frontier = next;
+    }
+    return null;
+  }
+
   // ---- State ----
   const FOOD = ["cooked", "berries", "fish", "meat"];
   const emptyInv = () => ({ wood: 0, berries: 0, fish: 0, meat: 0, cooked: 0, herbs: 0 });
@@ -159,7 +203,7 @@
   const WOOD = { fire: 2, shelter: 4, signal: 6 };
   const FIRE_TICKS = 20, SIGNAL_TICKS = 30, DRINK = 60;
   const ACTS = {
-    goto:    { ticks: 0, base: null, needs: "x and y of a land tile", info: "walk to a tile" },
+    goto:    { ticks: 0, base: null, needs: "\"to\": " + KINDS.join("|") + " (nearest one, no coordinates needed), or x and y of a land tile", info: "walk to the nearest place of a kind, or to a tile" },
     forage:  { ticks: 2, base: 0.6,  needs: "grass or forest", info: "gather berries, sometimes herbs" },
     fish:    { ticks: 3, base: 0.5,  needs: "water next to you", info: "catch a fish" },
     hunt:    { ticks: 4, base: 0.35, needs: "forest", info: "hunt small game (risk of injury)" },
@@ -185,6 +229,15 @@
     const code = tile(world, s.x, s.y);
     let p = a.base + (act === "forage" && code === "F" ? 0.15 : 0) - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0);
     return clamp(p, 0.05, 0.95);
+  }
+
+  // The kind of place an act needs you to stand at, when you are not there yet and the act could otherwise work. null = nothing to do.
+  const NEEDS_AT = { fish: "water", drink: "water", chop: "forest", hunt: "forest", forage: "forage" };
+  function approach(s, world, act) {
+    let kind = NEEDS_AT[act];
+    if (act === "cook" && raw(s) > 0) kind = "fire";
+    if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time))) kind = "rocks";
+    return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
   }
 
   // ---- Time ----
@@ -355,7 +408,10 @@
     for (const s of Array.isArray(a.steps) ? a.steps : []) {
       const act = String(typeof s === "string" ? s : s?.act || "").toLowerCase();
       if (!ACTS[act]) continue;
-      if (act === "goto") { const p = pt(world, s); if (p) steps.push({ act, x: p[0], y: p[1] }); }
+      if (act === "goto") {
+        const kind = s && typeof s === "object" ? kindOf(s.to) : null, p = kind ? null : pt(world, s);
+        if (kind) steps.push({ act, to: kind }); else if (p) steps.push({ act, x: p[0], y: p[1] });
+      }
       else steps.push({ act });
       if (steps.length >= MAX_STEPS) break;
     }
@@ -363,7 +419,7 @@
   }
 
   // Walk to a tile one step at a time. Returns { ok, msg }. Stops early if you are badly hurt or the time budget runs out.
-  function walkTo(s, world, x, y, ctx, events, rng) {
+  function walkTo(s, world, x, y, ctx, events, rng, arrive) {
     const path = findPath(world, s.x, s.y, x, y);
     if (!path) { events.push({ act: "goto", ok: false, msg: "You cannot find a way there.", notes: [] }); return false; }
     const hp0 = s.hp;
@@ -376,8 +432,15 @@
       if (s.over) return false;
       if (s.hp < hp0 && s.hp <= s.max * STOP_HP) { events.push({ act: "goto", ok: false, msg: "You stop, in no state to go on.", notes: [] }); return false; }
     }
-    events.push({ act: "goto", ok: true, msg: "You arrive at " + TERRAIN[tile(world, x, y)].name + ".", notes: [] });
+    events.push({ act: "goto", ok: true, msg: arrive || "You arrive at " + TERRAIN[tile(world, x, y)].name + ".", notes: [] });
     return true;
+  }
+  // Walk to the nearest tile of a kind. quiet = an act is about to use the spot, so no "already there" line.
+  function goKind(s, world, kind, ctx, events, rng, quiet) {
+    if (atKind(s, world, kind, s.x, s.y)) { if (!quiet) events.push({ act: "goto", ok: true, msg: "You are already there.", notes: [] }); return true; }
+    const t = findNear(world, s, kind);
+    if (!t) { events.push({ act: "goto", ok: false, msg: "You find no " + (kind === "forage" ? "good ground" : kind) + " within reach.", notes: [] }); return false; }
+    return walkTo(s, world, t[0], t[1], ctx, events, rng, KIND_TEXT[kind]);
   }
 
   // Execute a sanitized plan. Mutates state. Returns { events, ticks, stopped, trail } where each event is { act, ok, msg, notes } and trail is the tiles walked, [[x, y], ...] from the start.
@@ -389,7 +452,14 @@
     const todo = [...plan.route.map(([x, y]) => ({ act: "goto", x, y })), ...plan.steps];
     for (const st of todo) {
       if (s.over) break;
-      if (st.act === "goto") { if (!walkTo(s, world, st.x, st.y, ctx, events, rng)) { stopped = s.over ? null : "walk"; break; } continue; }
+      if (st.act === "goto") {
+        const ok = st.to ? goKind(s, world, st.to, ctx, events, rng) : walkTo(s, world, st.x, st.y, ctx, events, rng);
+        if (!ok) { stopped = s.over ? null : "walk"; break; }
+        continue;
+      }
+      // Not at the right place for this act (the plan's route was off or missing): walk to the nearest right place first.
+      const kind = approach(s, world, st.act);
+      if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? null : "walk"; break; }
       if (ctx.budget < ACTS[st.act].ticks) { stopped = "time"; break; }
       const hp0 = s.hp, ev = doAct(s, world, st.act, rng);
       ctx.budget -= ACTS[st.act].ticks;
@@ -423,7 +493,7 @@
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
-    seeded, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, newGame, cleanState, fireNear, sheltered,
+    seeded, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
     menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

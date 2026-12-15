@@ -364,3 +364,91 @@ test("runPlan returns the trail of tiles walked, starting where the player stood
   const stay = at(2, 2), q = S.runPlan(stay, W, { narration: "", route: [], steps: [{ act: "wait" }] }, ALWAYS);
   assert.deepEqual(q.trail, [[2, 2]]);
 });
+
+// ---- targets by kind: the engine finds the place, nobody guesses coordinates ----
+const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+const GRASS = { start: [0, 0], seed: 1, rows: ["GGGG", "GGGG", "GGGG"] };
+
+test("findNear finds the nearest tile of each kind and knows when there is none", () => {
+  const s = at(2, 2), water = S.findNear(W, s, "water");
+  assert.ok(S.atKind(s, W, "water", ...water), "a land tile with water next to it");
+  assert.equal(dist(water, [2, 2]), 2);
+  assert.deepEqual(S.findNear(W, at(1, 1), "water"), [1, 1], "already on the shore: your own tile");
+  assert.equal(W.rows[S.findNear(W, s, "forest")[1]][S.findNear(W, s, "forest")[0]], "F");
+  assert.equal(W.rows[S.findNear(W, s, "rocks")[1]][S.findNear(W, s, "rocks")[0]], "R");
+  const lit = at(2, 2, { fires: [{ x: 4, y: 3, until: 99 }] }), nearFire = S.findNear(W, lit, "fire");
+  assert.ok(S.atKind(lit, W, "fire", ...nearFire) && dist(nearFire, [2, 2]) >= 1, "a tile next to the burning fire");
+  assert.equal(S.atKind(at(2, 2, { fires: [{ x: 4, y: 3, until: 1 }], time: 5 }), W, "fire", 4, 3), false, "burnt out");
+  assert.equal(S.findNear(W, s, "shelter"), null, "no shelter built");
+  assert.equal(S.findNear(W, s, "castle"), null, "unknown kind");
+  assert.equal(S.findNear(GRASS, at(0, 0), "water"), null, "no water anywhere");
+});
+
+test("sanitizePlan accepts goto by kind (with aliases) and drops unknown kinds", () => {
+  const p = S.sanitizePlan({ steps: [{ act: "goto", to: "lake" }, { act: "goto", to: "Nonsense" }, { act: "goto", to: "forest" }, { act: "goto", x: 3, y: 3 }] }, W);
+  assert.deepEqual(p.steps, [{ act: "goto", to: "water" }, { act: "goto", to: "forest" }, { act: "goto", x: 3, y: 3 }]);
+});
+
+test("a wrong or missing route does not matter: fish walks to the shore first, then fishes", () => {
+  for (const route of [[], [[5, 2]], [[3, 3]]]) {
+    const s = at(2, 2), r = S.runPlan(s, W, S.sanitizePlan({ route, steps: ["fish"] }, W), ALWAYS);
+    assert.ok(S.atKind(s, W, "water", s.x, s.y), "ends on the shore");
+    const last = r.events[r.events.length - 1];
+    assert.equal(last.act, "fish"); assert.equal(last.ok, true);
+    assert.ok(r.ticks <= S.MAX_TICKS);
+  }
+});
+
+test("drink, chop, hunt and forage also walk to the right place by themselves", () => {
+  const run = (act, from) => { const s = at(...from), r = S.runPlan(s, W, S.sanitizePlan({ steps: [act] }, W), ALWAYS); return { s, r } };
+  assert.ok(S.atKind(run("drink", [4, 4]).s, W, "water", ...[run("drink", [4, 4]).s.x, run("drink", [4, 4]).s.y]));
+  const chop = run("chop", [0, 3]);
+  assert.equal(W.rows[chop.s.y][chop.s.x], "F"); assert.equal(chop.s.inv.wood, 2);
+  assert.equal(W.rows[run("hunt", [0, 3]).s.y][run("hunt", [0, 3]).s.x], "F");
+  const sand = { start: [0, 0], seed: 1, rows: ["SSGG", "SSGG"] }, s = S.newGame(sand);
+  S.runPlan(s, sand, S.sanitizePlan({ steps: ["forage"] }, sand), ALWAYS);
+  assert.equal(sand.rows[s.y][s.x], "G", "forage needs grass or forest: it left the sand");
+  const there = at(2, 2), r = S.runPlan(there, W, S.sanitizePlan({ steps: ["forage"] }, W), ALWAYS);
+  assert.deepEqual(r.events.map(e => e.act), ["forage"], "already on grass: no walk");
+});
+
+test("when nothing of the kind is reachable the plan stops with a clear message", () => {
+  const s = S.newGame(GRASS), r = S.runPlan(s, GRASS, S.sanitizePlan({ steps: ["fish", "eat"] }, GRASS), ALWAYS);
+  assert.deepEqual([s.x, s.y], [0, 0]);
+  assert.equal(r.stopped, "walk");
+  assert.deepEqual(r.events.map(e => [e.act, e.ok, e.msg]), [["goto", false, "You find no water within reach."]]);
+  assert.equal(r.ticks, 0);
+});
+
+test("cook goes to a fire only if there is raw food, signal goes to the rocks only if it can light", () => {
+  const fire = [{ x: 4, y: 2, until: 99 }];
+  const raw = at(2, 2, { fires: fire, inv: { ...S.newGame(W).inv, fish: 1 } }), a = S.runPlan(raw, W, S.sanitizePlan({ steps: ["cook"] }, W), ALWAYS);
+  assert.ok(S.fireNear(raw)); assert.equal(raw.inv.cooked, 1); assert.equal(a.events[a.events.length - 1].act, "cook");
+  const none = at(2, 2, { fires: fire }), b = S.runPlan(none, W, S.sanitizePlan({ steps: ["cook"] }, W), ALWAYS);
+  assert.deepEqual([none.x, none.y], [2, 2], "nothing raw: it does not walk for nothing");
+  assert.equal(b.events[0].msg, "You need a fire next to you.");
+  const wood = at(2, 2, { inv: { ...S.newGame(W).inv, wood: 6 } }), c = S.runPlan(wood, W, S.sanitizePlan({ steps: ["signal"] }, W), ALWAYS);
+  assert.equal(W.rows[wood.y][wood.x], "R"); assert.equal(wood.signalDays.length, 1); assert.equal(c.events[c.events.length - 1].ok, true);
+  const poor = at(2, 2), d = S.runPlan(poor, W, S.sanitizePlan({ steps: ["signal"] }, W), ALWAYS);
+  assert.deepEqual([poor.x, poor.y], [2, 2]); assert.equal(d.events[0].ok, false);
+});
+
+test("goto by kind walks to the nearest place, says so, and is quiet-free when already there", () => {
+  const s = at(2, 2), r = S.runPlan(s, W, S.sanitizePlan({ steps: [{ act: "goto", to: "forest" }] }, W), ALWAYS);
+  assert.equal(W.rows[s.y][s.x], "F");
+  assert.equal(r.events[r.events.length - 1].msg, "You head into the trees.");
+  assert.deepEqual(r.trail[0], [2, 2]); assert.deepEqual(r.trail[r.trail.length - 1], [s.x, s.y]);
+  const again = S.runPlan(s, W, S.sanitizePlan({ steps: [{ act: "goto", to: "forest" }] }, W), ALWAYS);
+  assert.deepEqual(again.events.map(e => e.msg), ["You are already there."]);
+});
+
+test("on generated islands fish, drink and chop work from the start tile whatever the AI sent", () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const world = S.genWorld(seed);
+    for (const act of ["fish", "drink", "chop"]) {
+      const s = S.newGame(world), r = S.runPlan(s, world, S.sanitizePlan({ route: [world.start], steps: [act] }, world), ALWAYS);
+      const last = r.events[r.events.length - 1];
+      assert.equal(last.act, act, "seed " + seed + " " + act); assert.equal(last.ok, true, "seed " + seed + " " + act);
+    }
+  }
+});
