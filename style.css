@@ -217,3 +217,10 @@ button.chip.item:disabled{opacity:.5;cursor:default}
 #qlog .qdone{color:var(--ok)}
 #qlog .qfail{color:var(--bad)}
 #qlog .qempty{color:var(--mute)}
+
+/* scenario picker */
+#scn .sheet{max-height:82dvh;overflow-y:auto;overscroll-behavior:contain}
+#scnlist{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+#scnlist .scn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;min-height:64px;padding:11px 14px;border-radius:var(--r);background:linear-gradient(180deg,var(--raise),var(--panel));border-color:#ffffff1f}
+#scnlist .scn b{font:600 17px var(--serif);color:var(--lamp)}
+#scnlist .scn span{font-size:14px;line-height:1.4;color:var(--mute)}
