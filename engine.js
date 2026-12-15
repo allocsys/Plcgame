@@ -298,6 +298,52 @@
     return { lines, end, hp: s.hp - before, item, round: f.round };
   }
 
+  // Random events: each move may trigger one, by terrain. The engine picks it and applies the result; the AI only narrates it.
+  // Ambush starts a fight with a foe from the terrain table, a shrine heals, a cache holds loot. Night makes ambushes likelier.
+  const EVENT_CHANCE = 0.35, SHRINE_HEAL = 0.3;
+  const EVENTS = {
+    R: { foe: ["Highway bandit", "easy"], w: { ambush: 2, cache: 1 } },
+    F: { foe: ["Feral wolf", "easy"], w: { ambush: 2, cache: 1, shrine: 1 } },
+    H: { foe: ["Hill brigand", "moderate"], w: { ambush: 1, cache: 1, shrine: 1 } },
+    M: { foe: ["Ruin ghoul", "moderate"], w: { ambush: 2, cache: 1, shrine: 1 } },
+    C: { foe: ["Cave stalker", "hard"], w: { ambush: 3, cache: 1 } }
+  };
+  // Roll the event for arriving at terrain `code`. Returns { kind, name?, tier? } or null.
+  function rollEvent(code, night = false, rng = Math.random) {
+    const t = Object.hasOwn(EVENTS, code) ? EVENTS[code] : null;
+    if (!t || rng() >= EVENT_CHANCE) return null;
+    const w = { ...t.w };
+    if (night) w.ambush = (w.ambush || 0) + 1;
+    const kinds = Object.keys(w);
+    let r = rng() * kinds.reduce((a, k) => a + w[k], 0);
+    for (const kind of kinds) if ((r -= w[kind]) < 0) return kind === "ambush" ? { kind, name: t.foe[0], tier: t.foe[1] } : { kind };
+    return null;
+  }
+  // Hint for the AI so it narrates the event (the engine applies the result itself).
+  const eventHint = ev => ev.kind === "ambush" ? "a hostile " + ev.name + " ambushes the player"
+    : ev.kind === "shrine" ? "the player finds a quiet wayside shrine" : "the player finds a hidden cache";
+  // Apply an event. Mutates state. Returns { cls, text, note } for the log and the history, or null if nothing happened.
+  function applyEvent(s, ev, ctx = {}, rng = Math.random) {
+    if (!ev || s.over || s.fight) return null;
+    if (ev.kind === "ambush") {
+      const f = startFight(s, ev);
+      return f ? { cls: "dice no", text: "\u2694 " + f.name + " (" + f.tier + ") ambushes you! " + f.hp + " HP", note: " [ENGINE: combat with " + f.name + " begins]" } : null;
+    }
+    if (ev.kind === "shrine") {
+      const hp = Math.min(s.max - s.hp, Math.ceil(s.max * SHRINE_HEAL));
+      s.hp += hp;
+      return hp ? { cls: "dice ok", text: "The shrine restores you. +" + hp + " HP", note: " [ENGINE: shrine; HP change +" + hp + "]" }
+        : { cls: "dice", text: "The shrine is peaceful, but you need no healing.", note: " [ENGINE: shrine; no effect]" };
+    }
+    if (ev.kind === "cache") {
+      const item = pickItem(null, ctx.code, rng);
+      if (!item) return { cls: "dice", text: "The cache is empty.", note: " [ENGINE: cache; empty]" };
+      const fx = apply(s, { hp: 0, item });
+      return fx.added ? { cls: "dice ok", text: "+ " + fx.added, note: " [ENGINE: cache; gained " + fx.added + "]" } : { cls: "dice", text: fx.blocked, note: " [ENGINE: cache; nothing taken]" };
+    }
+    return null;
+  }
+
   // Progression: successful checks and won fights give XP. Level L needs 5*L*(L-1) total XP (10, 30, 60, ...).
   // Each level-up grants 1 stat point to spend and +2 max HP (healed). Stats cap at +MAX_STAT.
   const XP_CHECK = { trivial: 1, easy: 2, moderate: 4, hard: 7, deadly: 12 };
@@ -332,7 +378,7 @@
     return s;
   }
 
-  const api = { LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  const api = { EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();

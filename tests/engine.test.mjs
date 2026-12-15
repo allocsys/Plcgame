@@ -411,3 +411,49 @@ test("cleanGear repairs saves: old saves equip the sword, bad or missing gear is
   assert.equal(E.cleanGear(st({ inv: [], eq: "x", lit: "y" })).lit, 0);
   assert.equal(E.cleanGear(st({ inv: [], time: 3, lit: 999 })).lit, 3 + E.LIT_TICKS);
 });
+
+test("rollEvent: only wild terrain triggers, at the event chance, weighted by kind", () => {
+  assert.equal(E.rollEvent("V", false, () => 0), null);
+  assert.equal(E.rollEvent("T", false, () => 0), null);
+  assert.equal(E.rollEvent("W", false, () => 0), null);
+  assert.equal(E.rollEvent("constructor", false, () => 0), null);
+  assert.equal(E.rollEvent("F", false, seq(E.EVENT_CHANCE + 0.01, 0)), null);
+  assert.deepEqual(E.rollEvent("F", false, seq(0, 0)), { kind: "ambush", name: "Feral wolf", tier: "easy" });
+  assert.deepEqual(E.rollEvent("F", false, seq(0, 0.7)), { kind: "cache" });
+  assert.deepEqual(E.rollEvent("F", false, seq(0, 0.99)), { kind: "shrine" });
+  assert.equal(E.rollEvent("C", false, seq(0, 0.99)).kind, "cache");
+});
+
+test("night makes ambushes likelier", () => {
+  // Road: day weights ambush 2 / cache 1 (r=0.7*3=2.1 -> cache); night ambush 3 (r=0.7*4=2.8 -> ambush).
+  assert.equal(E.rollEvent("R", false, seq(0, 0.7)).kind, "cache");
+  assert.equal(E.rollEvent("R", true, seq(0, 0.7)).kind, "ambush");
+});
+
+test("applyEvent: ambush starts a fight, shrine heals capped, cache adds loot or reports why not", () => {
+  const s = st({ hp: 10 });
+  const a = E.applyEvent(s, { kind: "ambush", name: "Feral wolf", tier: "easy" });
+  assert.equal(s.fight.name, "Feral wolf");
+  assert.match(a.text, /ambushes/);
+  assert.equal(E.applyEvent(s, { kind: "shrine" }), null); // already in a fight
+  s.fight = null;
+  const sh = E.applyEvent(s, { kind: "shrine" });
+  assert.equal(s.hp, 16);
+  assert.match(sh.text, /\+6 HP/);
+  const full = st();
+  assert.match(E.applyEvent(full, { kind: "shrine" }).text, /need no healing/);
+  const c = st();
+  const r = E.applyEvent(c, { kind: "cache" }, { code: "F" }, () => 0);
+  assert.deepEqual(c.inv, ["Wild herbs"]);
+  assert.match(r.note, /gained Wild herbs/);
+  assert.match(E.applyEvent(c, { kind: "cache" }, { code: "F" }, () => 0).text, /already carry/);
+  assert.match(E.applyEvent(st(), { kind: "cache" }, { code: "W" }).text, /empty/);
+  assert.equal(E.applyEvent(st({ over: true }), { kind: "shrine" }), null);
+  assert.equal(E.applyEvent(st(), null), null);
+});
+
+test("eventHint names the event for the AI without numbers", () => {
+  assert.match(E.eventHint({ kind: "ambush", name: "Feral wolf", tier: "easy" }), /Feral wolf ambushes/);
+  assert.match(E.eventHint({ kind: "shrine" }), /shrine/);
+  assert.match(E.eventHint({ kind: "cache" }), /cache/);
+});
