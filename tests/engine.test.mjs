@@ -114,3 +114,15 @@ test("sanitize survives malformed input", () => {
   assert.deepEqual(s.choices, ["a", "b", "c", "d"]);
   assert.equal(E.sanitize({ check: { stat: "WIS", tier: "bogus", stakes: "bogus" } }).check.tier, "moderate");
 });
+
+test("arrive: only the Hollow Tower wins, only once, and never after death", () => {
+  const s = st();
+  assert.equal(E.arrive(s, "F"), false);
+  assert.ok(!s.over);
+  assert.equal(E.arrive(s, "T"), true);
+  assert.ok(s.won && s.over);
+  assert.equal(E.arrive(s, "T"), false);
+  const dead = st({ hp: 0, over: true });
+  assert.equal(E.arrive(dead, "T"), false);
+  assert.ok(!dead.won);
+});

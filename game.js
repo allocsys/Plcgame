@@ -11,13 +11,13 @@ const ROLES={
  advisor:"ROLE: ADVISOR. Keep narration brief, then give out-of-character tactical advice about risks and opportunities."};
 const load=k=>{try{return JSON.parse(LS[k])}catch{return null}};
 const okSave=s=>s&&typeof s=="object"&&Number.isFinite(s.hp)&&Number.isFinite(s.max)&&s.max>0&&s.st&&typeof s.st=="object"&&[s.inv,s.seen,s.h,s.log].every(Array.isArray)&&G[s.y]?.[s.x]!==undefined;
-const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.over=!!s.over;return s};
+const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.won=!!s.won;s.over=!!s.over||s.won;return s};
 let cfg=load("pclCfg"),busy=false,S=load("pclSave");
 if(!cfg||typeof cfg!="object"||!DEF[cfg.prov])cfg={prov:"anthropic"};
 S=okSave(S)?tidy(S):fresh();
 let pend=false; // a travel move is in flight: do not persist it until the AI has answered
 const persist=()=>{if(pend)return;try{LS.pclSave=JSON.stringify(S)}catch{}};
-function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false};reveal(s);return s}
+function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false};reveal(s);return s}
 function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
 const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}]`;
 const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
@@ -58,19 +58,21 @@ async function send(t,mv){
  if(!cfg.key)return openCfg();
  const prev=mv&&{x:S.x,y:S.y,seen:[...S.seen]},mark=S.log.length;
  if(mv){S.x=mv.x;S.y=mv.y;reveal(S);pend=true}
+ const win=!!mv&&G[mv.y][mv.x]=="T";
  busy=true;ui();add("you","> "+t);
- const user=stateLine()+"\nPLAYER: "+t;
+ const user=stateLine()+"\nPLAYER: "+t+(win?"\n[ENGINE: the player reaches the Hollow Tower and recovers the lost crown. The game ends here: narrate the ending, with check null and choices [].]":"");
  try{
   const raw=await ai(SYS(),[...S.h.slice(-10),{role:"user",content:user}]);
   const a=Engine.sanitize(JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1)));
   add("n",a.narration);let r=null,note="";
-  if(a.check){
+  if(a.check&&!win){
    r=Engine.resolve(a.check,S,{code:G[S.y][S.x]});
    const line=`${r.stat} check (${r.tier}): d20 ${r.d} + ${r.bonus} = ${r.total} vs DC ${r.dc} (${Math.round(r.odds*100)}%) - ${r.crit?"critical ":""}${r.ok?"success":"failure"}`;
    roll(add("dice "+(r.ok?"ok":"no"),line),line);
    const fx=apply(r);note=" [ENGINE: "+(r.ok?"success":"failure")+(r.crit?" (critical)":"")+"; HP change "+fx.hp+(fx.added?"; gained "+fx.added:"")+"]"}
   S.h.push({role:"user",content:user},{role:"assistant",content:a.narration+(r?" "+r.text+note:"")});
-  S.choices=a.choices;
+  S.choices=win?[]:a.choices;
+  if(win&&Engine.arrive(S,"T")){add("dice ok","You recovered the Hollow Crown. You have won.");$("#win").showModal()}
  }catch(e){
   if(prev){S.x=prev.x;S.y=prev.y;S.seen=prev.seen;S.log.length=mark;paint()}else S.choices=[t];
   pend=false;add("err","Error: "+e.message+". Check your key, model and connection, then try again.")}
@@ -110,7 +112,10 @@ $("#x").onclick=()=>$("#dlg").close();
 $("#dlg").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 $("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
 $("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};try{LS.pclCfg=JSON.stringify(cfg)}catch{}R.reset();$("#dlg").close();start()};
-$("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be lost."))return;S=fresh();$("#dlg").close();paint();ui();start()};
+function newGame(){S=fresh();$("#dlg").close();$("#win").close();paint();ui();start()}
+$("#new").onclick=()=>{if(confirm("Start a new game? Current progress will be lost."))newGame()};
+$("#again").onclick=newGame;
+$("#winx").onclick=()=>$("#win").close();
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
 $("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
 document.querySelectorAll(".pad button").forEach(b=>b.onclick=()=>move(...b.dataset.d.split(",").map(Number)));
