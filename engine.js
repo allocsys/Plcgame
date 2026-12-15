@@ -86,6 +86,13 @@
     };
   }
 
+  // Quest: reaching the Hollow Tower recovers the crown and ends the game. Returns true only the first time.
+  function arrive(state, code) {
+    if (code !== "T" || state.over) return false;
+    state.won = state.over = true;
+    return true;
+  }
+
   // Apply a resolved check to the game state with clamps. Returns what actually changed.
   function apply(state, r) {
     const before = state.hp;
@@ -99,7 +106,7 @@
     return fx;
   }
 
-  const api = { STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply };
+  const api = { STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();
