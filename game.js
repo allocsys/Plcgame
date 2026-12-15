@@ -124,12 +124,22 @@ function finish() {
 // ---- Map: isometric view of the island (isoview.js paints the terrain, the player, fires and shelters) ----
 let anim = null; // while the walk plays: the scene as it was before the plan, with the player between tiles
 const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), night: Survival.isNight(g.time) });
+// Camera: the canvas is sized to the free space on screen (the map element minus its padding), the picture is zoomed in and follows the player
+// (smoothly while walking), and stops at the map edges. `cam` is the last frame in canvas pixels; taps map back through it.
+let cam = null;
+const pads = (cs, a, b) => (parseFloat(cs[a]) || 0) + (parseFloat(cs[b]) || 0);
 function drawMap() {
-  const c = $("#map"), rows = S.world.rows, w = rows[0].length, h = rows.length, g = S.g;
-  const v = Iso.view(w, h, { lift: 34 });
-  c.width = v.width; c.height = v.height;
+  const c = $("#map"), rows = S.world.rows, w = rows[0].length, h = rows.length, s = anim || scene(S.g);
+  const v = Iso.view(w, h, { lift: 34 }), cs = getComputedStyle(c), dpr = Math.min(2, typeof devicePixelRatio == "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
+  const cw = c.clientWidth - pads(cs, "paddingLeft", "paddingRight"), ch = c.clientHeight - pads(cs, "paddingTop", "paddingBottom");
+  const live = cw > 0 && ch > 0; // no layout yet (hidden or headless): draw the whole map instead
+  const bw = live ? Math.round(cw * dpr) : v.width, bh = live ? Math.round(ch * dpr) : v.height;
+  const zoom = live ? Iso.zoomFor(cw, ch, v.width, v.height) * dpr : 1, f = Iso.toScreen(v, s.player.x + .5, s.player.y + .5);
+  cam = Iso.frame(v.width, v.height, bw, bh, zoom, { x: f.x, y: f.y - 8 });
+  c.width = bw; c.height = bh;
   const x = c.getContext("2d"); if (!x) return;
-  IsoView.drawScene(x, v, rows, anim || scene(g));
+  x.setTransform(cam.zoom, 0, 0, cam.zoom, cam.tx, cam.ty);
+  IsoView.drawScene(x, v, rows, s);
 }
 // Walk the player along the trail the engine recorded. Purely visual: the engine has already run the plan.
 // Never blocks the game: skipped for reduced motion or a one-tile trail, and always ends within a hard time limit.
@@ -259,10 +269,11 @@ $("#qlog").addEventListener("click", e => { if (e.target === e.currentTarget) e.
 // Pull-up story sheet (phones): collapsed it is a slim bar (needs, last line, suggestions) and the world fills the screen; open shows the full story.
 const isOpen = () => document.body.classList.contains("open");
 // --dock = height of the collapsed bar, so the island is centred in the free space above it.
-function dock() { if (isOpen()) return; const h = innerHeight - $("#sheet").getBoundingClientRect().top; if (h > 0 && h < innerHeight) document.documentElement.style.setProperty("--dock", Math.round(h) + "px") }
+let lastDock = 0;
+function dock() { if (isOpen()) return; const h = innerHeight - $("#sheet").getBoundingClientRect().top; if (h > 0 && h < innerHeight && Math.round(h) != lastDock) { lastDock = Math.round(h); document.documentElement.style.setProperty("--dock", lastDock + "px"); drawMap() } } // the map area changed size: redraw the camera
 function setOpen(on) { document.body.classList.toggle("open", on); const b = $("#grab"); b.setAttribute("aria-expanded", String(on)); b.setAttribute("aria-label", on ? "Hide the story" : "Show the story"); if (on) toEnd(); else dock() }
 $("#grab").onclick = $("#peek").onclick = () => setOpen(!isOpen());
-addEventListener("resize", dock);
+addEventListener("resize", () => { dock(); drawMap() });
 if (typeof ResizeObserver == "function") new ResizeObserver(dock).observe($("#sheet"));
 
 // Tap a tile on the map to walk there. The canvas is drawn "contain" inside its padding, so map the tap back to canvas pixels first.
@@ -279,9 +290,10 @@ $("#map").addEventListener("click", e => {
   if (busy || S.g.over) return;
   const c = $("#map"), r = c.getBoundingClientRect(), cs = getComputedStyle(c), pl = parseFloat(cs.paddingLeft) || 0, pt = parseFloat(cs.paddingTop) || 0;
   const cw = r.width - pl - (parseFloat(cs.paddingRight) || 0), ch = r.height - pt - (parseFloat(cs.paddingBottom) || 0);
-  if (!c.width || !c.height || cw <= 0 || ch <= 0) return;
+  if (!c.width || !c.height || cw <= 0 || ch <= 0 || !cam) return;
   const k = Math.min(cw / c.width, ch / c.height), ox = pl + (cw - c.width * k) / 2, oy = pt + (ch - c.height * k) / 2;
-  const rows = S.world.rows, t = Iso.pick(Iso.view(rows[0].length, rows.length, { lift: 34 }), rows[0].length, rows.length, (e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k);
+  const wp = Iso.toWorld(cam, (e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k); // canvas pixel -> world pixel through the camera
+  const rows = S.world.rows, t = Iso.pick(Iso.view(rows[0].length, rows.length, { lift: 34 }), rows[0].length, rows.length, wp.x, wp.y);
   if (!t) return;
   if (t.i == S.g.x && t.j == S.g.y) return openCraft(); // tap yourself: make and use
   const code = Survival.tile(S.world, t.i, t.j), go = (x, y) => ({ act: "goto", x, y });

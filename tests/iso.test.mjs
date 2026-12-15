@@ -76,3 +76,41 @@ test("along walks a trail: ends are exact, in between blends, out of range clamp
   assert.deepEqual(Iso.along([[3, 1]], 5), { x: 3, y: 1 });
   assert.equal(Iso.along([], 0), null);
 });
+
+test("zoomFor follows the viewport width, never shows margins and never zooms past the cap", () => {
+  const ww = 784, wh = 420;
+  near(Iso.zoomFor(420, 600, ww, wh), 1, "420px wide is one-to-one");
+  assert.ok(Iso.zoomFor(840, 900, ww, wh) > Iso.zoomFor(420, 900, ww, wh), "wider viewport zooms in");
+  assert.equal(Iso.zoomFor(5000, 5000, ww, wh, { max: 2.2 }), 5000 / ww, "a huge viewport only fits the map");
+  for (const [vw, vh] of [[200, 300], [390, 600], [900, 700], [3000, 2000]]) {
+    const z = Iso.zoomFor(vw, vh, ww, wh), fit = Math.min(vw / ww, vh / wh);
+    assert.ok(z >= fit - 1e-9, "never below fit " + vw);
+    assert.ok(z <= Math.max(fit, 2.2) + 1e-9, "never above the cap " + vw);
+  }
+});
+
+test("frame centres the focus, stops at the map edges and centres a small map", () => {
+  const ww = 800, wh = 400, vw = 300, vh = 300, z = 1;
+  const mid = Iso.frame(ww, wh, vw, vh, z, { x: 400, y: 200 });
+  near(400 * z + mid.tx, vw / 2, "focus x at the centre"); near(200 * z + mid.ty, vh / 2, "focus y at the centre");
+  const tl = Iso.frame(ww, wh, vw, vh, z, { x: 0, y: 0 }), br = Iso.frame(ww, wh, vw, vh, z, { x: ww, y: wh });
+  near(tl.tx, 0); near(tl.ty, 0);
+  near(br.tx, vw - ww); near(br.ty, vh - wh);
+  const small = Iso.frame(100, 100, 300, 300, 1, { x: 5, y: 5 });
+  near(small.tx, 100); near(small.ty, 100);
+  const bad = Iso.frame(ww, wh, vw, vh, z, { x: NaN, y: undefined });
+  near(ww / 2 + bad.tx, vw / 2, "a bad focus falls back to the middle");
+});
+
+test("toWorld inverts the camera, so a tap picks the tile that was drawn there", () => {
+  const w = 24, h = 24, v = Iso.view(w, h, { lift: 34 });
+  for (const [vw, vh, z] of [[390, 500, 1], [390, 500, 1.6], [900, 700, 2.2], [3000, 2000, 3.8]])
+    for (const [pi, pj] of [[0, 0], [12, 12], [23, 23], [3, 20]])
+      for (const [i, j] of [[0, 0], [5, 7], [12, 12], [23, 23]]) {
+        const p = Iso.toScreen(v, pi + .5, pj + .5), fr = Iso.frame(v.width, v.height, vw, vh, z, p);
+        const c = Iso.toScreen(v, i + .5, j + .5), sx = c.x * fr.zoom + fr.tx, sy = c.y * fr.zoom + fr.ty;
+        const wp = Iso.toWorld(fr, sx, sy);
+        near(wp.x, c.x, "x"); near(wp.y, c.y, "y");
+        assert.deepEqual(Iso.pick(v, w, h, wp.x, wp.y), { i, j });
+      }
+});
