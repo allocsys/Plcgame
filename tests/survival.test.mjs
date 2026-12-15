@@ -354,3 +354,13 @@ test("prompt text lists every action and reflects the state", () => {
   assert.match(S.mapText(W), /water around/);
   assert.match(S.mapText(W), /forest around/);
 });
+
+test("runPlan returns the trail of tiles walked, starting where the player stood", () => {
+  const s = at(2, 2), r = S.runPlan(s, W, S.sanitizePlan({ route: [[4, 2]], steps: ["wait"] }, W), ALWAYS);
+  assert.deepEqual(r.trail[0], [2, 2]);
+  assert.deepEqual(r.trail.at(-1), [s.x, s.y]);
+  assert.ok(r.trail.length >= 3);
+  r.trail.slice(1).forEach(([x, y], k) => assert.equal(Math.abs(x - r.trail[k][0]) + Math.abs(y - r.trail[k][1]), 1, "one step at a time"));
+  const stay = at(2, 2), q = S.runPlan(stay, W, { narration: "", route: [], steps: [{ act: "wait" }] }, ALWAYS);
+  assert.deepEqual(q.trail, [[2, 2]]);
+});

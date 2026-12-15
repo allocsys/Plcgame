@@ -370,7 +370,7 @@
     for (const [px, py] of path) {
       const cost = TERRAIN[tile(world, px, py)].cost;
       if (ctx.budget < cost) { events.push({ act: "goto", ok: false, msg: "You stop to get your bearings.", notes: [] }); return false; }
-      s.x = px; s.y = py; ctx.budget -= cost;
+      s.x = px; s.y = py; ctx.budget -= cost; ctx.trail.push([px, py]);
       const notes = advance(s, cost, "move", rng);
       if (notes.length) events.push({ act: "goto", ok: !s.over, msg: "", notes });
       if (s.over) return false;
@@ -380,11 +380,11 @@
     return true;
   }
 
-  // Execute a sanitized plan. Mutates state. Returns { events, ticks, stopped } where each event is { act, ok, msg, notes }.
+  // Execute a sanitized plan. Mutates state. Returns { events, ticks, stopped, trail } where each event is { act, ok, msg, notes } and trail is the tiles walked, [[x, y], ...] from the start.
   // A failed walk ends the plan (the rest assumed you got there). A failed act only costs time. Plans also end on death, rescue,
   // low health or when the per-command time budget is used up.
   function runPlan(s, world, plan, rng = Math.random) {
-    const events = [], start = s.time, ctx = { budget: MAX_TICKS };
+    const events = [], start = s.time, ctx = { budget: MAX_TICKS, trail: [[s.x, s.y]] };
     let stopped = null;
     const todo = [...plan.route.map(([x, y]) => ({ act: "goto", x, y })), ...plan.steps];
     for (const st of todo) {
@@ -396,7 +396,7 @@
       events.push(ev);
       if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
     }
-    return { events, ticks: s.time - start, stopped };
+    return { events, ticks: s.time - start, stopped, trail: ctx.trail };
   }
 
   // ---- Text for the prompt and the UI ----
