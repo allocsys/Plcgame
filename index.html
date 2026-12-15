@@ -42,6 +42,8 @@
 <select id="prov"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select>
 <label for="model">Model ("auto" = smart router)</label><input id="model">
 <label for="key">API key</label><input id="key" type="password" autocomplete="off">
+<label for="story-mode">AI story</label>
+<select id="story-mode"><option value="key">Key moments</option><option value="always">Always</option><option value="off">Off (only for free-form commands)</option></select>
 <div class="row"><button id="new" type="button">New game</button><button id="save" type="button" class="primary">Save and play</button></div>
 </div>
 </dialog>

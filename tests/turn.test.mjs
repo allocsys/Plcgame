@@ -167,3 +167,32 @@ test("a local action runs through the engine and leaves a history pair the AI ca
   assert.ok(h[1].content.startsWith("[ENGINE: ") && h[1].content.includes("DAY 1"));
   assert.equal(T.cleanHistory(h).length, 2, "survives save cleaning");
 });
+
+test("moments: first terrain, nightfall once a day, injury, illness, death", () => {
+  const S = T.fresh(3), { g, world } = S, ok = { injury: 0, illness: 0 };
+  assert.deepEqual(T.moments(ok, g, world, [[g.x, g.y]], S).list, []);
+  const other = "GFSR".split("").find(c => !S.seen.includes(c));
+  const ty = world.rows.findIndex(r => r.includes(other)), tx = world.rows[ty].indexOf(other);
+  assert.equal(T.moments(ok, g, world, [[tx, ty]], S).list.length, 1);
+  g.time = Sv.NIGHT_FROM;
+  const night = T.moments(ok, g, world, [], S);
+  assert.deepEqual(night.list, ["night falls"]);
+  assert.deepEqual(T.moments(ok, g, world, [], night).list, []);
+  g.injury = 1; g.illness = 1; g.over = true;
+  assert.deepEqual(T.moments(ok, g, world, [], night).list, ["a new injury", "falling ill", "death"]);
+});
+
+test("narrate: a templated line per routine action, seeded", () => {
+  const { g, world } = T.fresh(3);
+  for (const act of Sv.ACT_NAMES) assert.ok(T.narrate([{ act }], g, world), act);
+  assert.equal(T.narrate([{ act: "fish" }], g, world), T.narrate([{ act: "fish" }], g, world));
+  assert.equal(T.narrate([], g, world), "");
+});
+
+test("saves keep the story markers; old saves get them", () => {
+  const S = T.fresh(3); S.seen = ["S", "F", "?"]; S.nightDay = 2;
+  const back = T.cleanSave(JSON.parse(JSON.stringify(S)));
+  assert.deepEqual([back.seen, back.nightDay], [["S", "F"], 2]);
+  delete S.seen; delete S.nightDay;
+  assert.equal(T.cleanSave(S).seen.length, 1);
+});
