@@ -430,7 +430,25 @@
     return { goal: GOAL, done: !!(s && s.won), failed: !!(s && s.over && !s.won), bible: m.bible, npcs: m.npcs, facts: m.facts, summary: m.summary };
   }
 
-  const api = { questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  // Scenarios: a flavour seed for the AI (tone and hook). The goal, map and rules never change; the AI still writes the bible once.
+  const SCENARIOS = [
+    { id: "crown", name: "The Lost Crown", blurb: "Classic dark fantasy. A realm without a ruler, a road full of dangers.",
+      tone: "classic dark fantasy, grounded and atmospheric", hook: "the realm has no ruler since the crown vanished into the Hollow Tower" },
+    { id: "blight", name: "Ashen Blight", blurb: "A grey blight creeps out from the tower. Hushed villages, desperate people.",
+      tone: "grim and desperate, hushed villages, hard choices", hook: "a grey blight spreads from the Hollow Tower and only the crown can end it" },
+    { id: "heist", name: "The Thief's Errand", blurb: "You were hired to steal the crown back. Everyone has an angle.",
+      tone: "wry and tense, intrigue, double-crosses and dry humour", hook: "a hired thief must retrieve the crown before a rival guild does" },
+    { id: "haunt", name: "Moonless Reign", blurb: "The old king's ghost walks the land. Gothic, sad, strange.",
+      tone: "gothic and melancholic, haunted places, uncanny quiet", hook: "the dead king's ghost walks and the crown is the only way to lay him to rest" }
+  ];
+  const DEFAULT_SCN = "crown";
+  // Look up a scenario by id. Anything unknown falls back to the default.
+  const scenario = id => SCENARIOS.find(x => x.id === id) || SCENARIOS[0];
+  // Validate a stored scenario id (also used when loading a save). Old saves get the default.
+  function cleanScenario(s) { s.scn = scenario(s.scn).id; return s; }
+  const scenarioText = id => { const c = scenario(id); return "SCENARIO: " + c.name + ". TONE: " + c.tone + ". HOOK: " + c.hook + "."; };
+
+  const api = { SCENARIOS, DEFAULT_SCN, scenario, cleanScenario, scenarioText, questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();
