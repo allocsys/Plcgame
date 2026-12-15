@@ -4,49 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a120e">
-<title>The Hollow Crown - AI RPG</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' fill='%23e8b04a'%3E%E2%99%9B%3C/text%3E%3C/svg%3E">
+<title>Castaway - AI Survival</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' fill='%23e8b04a'%3E%E2%9B%B5%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-<div class="brand"><span class="crown" aria-hidden="true">&#9819;</span><h1>The Hollow Crown</h1></div>
-<select id="role" aria-label="AI role"><option value="narrator">Narrator</option><option value="director">Director</option><option value="companion">Companion</option><option value="advisor">Advisor</option></select>
+<div class="brand"><span class="crown" aria-hidden="true">&#9973;</span><h1>Castaway</h1></div>
 <button id="snd" type="button" aria-label="Sound" aria-pressed="true">&#9835;</button>
 <button id="cfg" aria-label="Settings">&#9881;</button>
 </header>
-<section class="view" id="world" aria-label="World">
-<div id="scene" role="img" aria-label="3D map of the realm" hidden></div>
-<div id="map" role="img" aria-label="Map of the realm"></div>
+<section class="view" id="world" aria-label="Island">
+<canvas id="map" role="img" aria-label="Map of the island"></canvas>
 <div class="shade" aria-hidden="true"></div>
-<div class="pad" role="group" aria-label="Travel">
-<button data-d="0,-1" aria-label="North">&uarr;</button>
-<button data-d="-1,0" aria-label="West">&larr;</button>
-<span class="hub" aria-hidden="true">&#10022;</span>
-<button data-d="1,0" aria-label="East">&rarr;</button>
-<button data-d="0,1" aria-label="South">&darr;</button>
-</div>
 </section>
 <main id="sheet">
 <div class="grab" aria-hidden="true"></div>
 <div class="hud">
 <div class="where"><span id="loc">Oakhollow Village</span><div class="hpr"><span id="hpt"></span><div class="hp"><i id="hpb"></i></div></div></div>
-<button id="qbtn" type="button" aria-haspopup="dialog">Quest</button>
+<button id="qbtn" type="button" aria-haspopup="dialog">Journal</button>
 <button id="mapt" type="button" aria-controls="world" aria-expanded="true">Map</button>
 </div>
-<div class="chips"><div class="stats" id="stats" aria-label="Stats"></div><div class="stats" id="inv" aria-label="Inventory"></div></div>
+<div id="needs" class="needs" aria-label="Needs"></div>
+<div class="chips"><div class="stats" id="stats" aria-label="Status"></div><div class="stats" id="inv" aria-label="Pack"></div></div>
 <div id="story">
 <div id="log" role="log" aria-live="polite" aria-label="Story"></div>
 <div id="st" role="status" aria-live="polite"></div>
 </div>
-<div id="foe" role="status" aria-live="polite" hidden></div>
 <div id="choices" aria-label="Suggested actions"></div>
 </main>
-<form id="f"><button id="camp" type="button">Rest</button><input id="in" aria-label="Your action" placeholder="Your move&hellip;" autocomplete="off" enterkeyhint="send"><button aria-label="Act">Act</button></form>
+<form id="f"><input id="in" aria-label="What do you do?" placeholder="What do you do?" autocomplete="off" enterkeyhint="send"><button aria-label="Act">Act</button></form>
 <dialog id="dlg" aria-labelledby="dlgt">
 <div class="sheet">
-<div class="sheethead"><div><span class="crown big" aria-hidden="true">&#9819;</span><h2 id="dlgt">Connect your AI</h2></div><button id="x" type="button" aria-label="Close settings">&times;</button></div>
-<small>Your key stays in this browser and is sent only to the provider you pick. The game engine owns the dice, the map and your fate &mdash; the AI just tells the story.</small>
+<div class="sheethead"><div><span class="crown big" aria-hidden="true">&#9973;</span><h2 id="dlgt">Connect your AI</h2></div><button id="x" type="button" aria-label="Close settings">&times;</button></div>
+<small>Your key stays in this browser and is sent only to the provider you pick. The game engine owns the dice, the map and your fate &mdash; the AI just plans and tells the story.</small>
 <label for="prov">Provider</label>
 <select id="prov"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select>
 <label for="model">Model ("auto" = smart router)</label><input id="model">
@@ -56,40 +47,23 @@
 </dialog>
 <dialog id="qlog" aria-labelledby="qlogt">
 <div class="sheet">
-<div class="sheethead"><div><span class="crown big" aria-hidden="true">&#9819;</span><h2 id="qlogt">Quest log</h2></div><button id="qx" type="button" aria-label="Close quest log">&times;</button></div>
+<div class="sheethead"><div><span class="crown big" aria-hidden="true">&#9973;</span><h2 id="qlogt">Journal</h2></div><button id="qx" type="button" aria-label="Close journal">&times;</button></div>
 <div id="qbody"></div>
 </div>
 </dialog>
-<dialog id="scn" aria-labelledby="scnt">
-<div class="sheet">
-<div class="sheethead"><div><span class="crown big" aria-hidden="true">&#9819;</span><h2 id="scnt">Choose a scenario</h2></div><button id="scnx" type="button" aria-label="Close scenario picker">&times;</button></div>
-<small>Same land and same goal, a different tale. Starting a scenario begins a new game.</small>
-<div id="scnlist"></div>
-</div>
-</dialog>
-<dialog id="hero" aria-labelledby="herot">
-<div class="sheet">
-<div class="sheethead"><div><span class="crown big" aria-hidden="true">&#9819;</span><h2 id="herot">Create your hero</h2></div><button id="herox" type="button" aria-label="Close hero creator">&times;</button></div>
-<small>Pick a class and name your hero. A class only changes your start: HP, stats and kit.</small>
-<div id="herolist" role="group" aria-label="Class"></div>
-<label for="hname">Hero name</label>
-<input id="hname" maxlength="20" placeholder="Wanderer" autocomplete="off" autocapitalize="words" enterkeyhint="done">
-<div class="row"><button id="hgo" type="button" class="primary">Begin the adventure</button></div>
-</div>
-</dialog>
-<dialog id="win" aria-labelledby="wint">
+<dialog id="end" aria-labelledby="endt">
 <div class="sheet winbox">
-<span class="crown huge" aria-hidden="true">&#9819;</span>
-<h2 id="wint">The crown is yours</h2>
-<p>You reached the Hollow Tower and recovered the lost crown. The realm can breathe again.</p>
-<div class="row"><button id="winx" type="button">Read the story</button><button id="again" type="button" class="primary">New game</button></div>
+<span class="crown huge" aria-hidden="true">&#9973;</span>
+<h2 id="endt"></h2>
+<p id="endp"></p>
+<div class="row"><button id="endx" type="button">Read the story</button><button id="again" type="button" class="primary">New game</button></div>
 </div>
 </dialog>
 <script src="router.js"></script>
 <script src="sfx.js"></script>
-<script src="portrait.js"></script>
 <script src="engine.js"></script>
+<script src="survival.js"></script>
+<script src="turn.js"></script>
 <script src="game.js"></script>
-<script type="module" src="scene.js"></script>
 </body>
 </html>

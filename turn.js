@@ -1,0 +1,92 @@
+// Turn helpers for the survival game: everything game.js does that needs no DOM, so the tests can cover it.
+// Builds the prompt, turns the AI reply into a safe plan, turns engine events into log lines, validates saves.
+// Loaded by index.html (global `Turn`) after survival.js and engine.js, and by the tests (CommonJS).
+(function () {
+  "use strict";
+  const node = typeof module !== "undefined" && module.exports;
+  const Sv = node ? require("./survival.js") : globalThis.Survival;
+  const En = node ? require("./engine.js") : globalThis.Engine; // story memory only (cleanMemory, memoryText)
+
+  const SAVE_V = 2, MAX_LOG = 200, MAX_HIST = 60;
+  const str = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
+
+  // ---- Prompt ----
+  // The map is sent as text so the AI can pick real tiles: a column ruler, then one row per line with its y.
+  function mapRows(world) {
+    const w = world.rows[0].length, pad = n => String(n).padStart(2, "0");
+    return "    " + Array.from({ length: w }, (_, i) => i % 10).join("") + "\n" + world.rows.map((r, y) => pad(y) + "  " + r).join("\n");
+  }
+  function system(world, mem) {
+    const m = En.memoryText(En.cleanMemory(mem));
+    return `You narrate and plan a survival game: a castaway alone on a wild island. The game ENGINE owns the map, the clock, every number and every dice roll. You never invent results, never move the player yourself and never contradict the STATE line.
+The player only types what they want to do ("let's fish", "find shelter before dark"). You turn that intent into a short plan the engine can run, using only the ACTIONS below. The engine validates the plan, walks the route, rolls the chances and applies the results.
+Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":[[x,y],...],"steps":[{"act":"fish"},...],"choices":["up to 3 short next commands"]}
+- "route": up to ${Sv.MAX_ROUTE} waypoints (land tiles you pick from the MAP) the castaway walks through first; the engine finds the path between them. Use [] to stay where you are. To reach water, pick a land tile next to it.
+- "steps": up to ${Sv.MAX_STEPS} actions done in order after the walk, each {"act": name}; a step may also be {"act":"goto","x":n,"y":n} to walk mid-plan. Plan only what the intent needs; do not pad it. Keep the player alive: if a need is low, say so in the narration and put it first.
+- The narration describes the attempt and the mood, written BEFORE the dice are rolled: never say whether something worked, never write numbers, items found, HP or damage. The engine shows the results itself.
+- Only if the player's message starts with [OPENING]: route [] and steps [], narrate the arrival on the shore, and add "bible" (2 sentences: who the castaway is, how they were wrecked, the tone). Do not invent places that are not on the MAP.
+- Optional memory fields to keep the tale consistent: "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new story facts, max 3; nothing about the map), and if the user message contains [SUMMARIZE] also "summary": at most 110 words that replace EARLIER EVENTS.
+- Escape is optional: a signal fire on the rocks, on 3 different days, brings a rescue ship. Never mention it unless the player asks about rescue.
+ACTIONS:
+${Sv.menuText()}
+MAP (x across, y down; G grass, F forest, S sand, R rocks, W water; water cannot be walked on):
+${mapRows(world)}
+${m || "(no memory yet)"}`;
+  }
+  const userMessage = (g, world, text, summarize) => "[STATE " + Sv.statusText(g, world) + "]\nPLAYER: " + text + (summarize ? "\n[SUMMARIZE]" : "");
+
+  // ---- Reading the reply ----
+  // Take the first JSON object out of the reply. Throws if there is none or it does not parse.
+  function parseReply(raw) {
+    const t = String(raw || ""), a = t.indexOf("{"), b = t.lastIndexOf("}");
+    if (a < 0 || b <= a) throw new Error("The AI did not answer with a plan");
+    try { return JSON.parse(t.slice(a, b + 1)); } catch { throw new Error("The AI answer could not be read"); }
+  }
+  const cleanChoices = v => (Array.isArray(v) ? v : []).map(c => str(c, 60)).filter(Boolean).slice(0, 3);
+  // Memory update proposed by the AI, cleaned with the same caps as a stored memory.
+  const cleanUpdate = p => En.cleanMemory({ bible: p?.bible, npcs: p?.memory?.npcs, facts: p?.memory?.facts, summary: p?.summary });
+  // One reply -> { plan, choices, update }. Everything the AI sent beyond this is dropped.
+  function readReply(raw, world) {
+    const p = parseReply(raw);
+    return { plan: Sv.sanitizePlan(p, world), choices: cleanChoices(p.choices), update: cleanUpdate(p) };
+  }
+
+  // ---- Showing the result ----
+  // Engine events -> log lines [class, text]. Classes match what sfx.js and style.css know: "dice ok", "dice no", "dice".
+  function logLines(events) {
+    const out = [];
+    for (const ev of events || []) {
+      if (ev.msg) out.push([ev.act === "goto" ? (ev.ok ? "dice" : "dice no") : ev.ok ? "dice ok" : "dice no", ev.msg]);
+      for (const n of ev.notes || []) out.push(["dice no", n]);
+    }
+    return out;
+  }
+  // The same events as one line for the AI's history, so the next turn knows what really happened.
+  function outcome(events, g, world, max = 420) {
+    const bits = [];
+    for (const ev of events || []) { if (ev.msg) bits.push(ev.msg); for (const n of ev.notes || []) bits.push(n); }
+    const body = bits.join(" ") || "nothing happened";
+    return " [ENGINE: " + (body.length > max ? body.slice(0, max) + "..." : body) + " Now: " + Sv.statusText(g, world) + "]";
+  }
+  const endText = g => g.escaped ? "A ship answers your signal fires. You are rescued!" : "You did not survive: you " + (g.cause || "died") + ".";
+
+  // ---- Saves ----
+  const cleanHistory = h => (Array.isArray(h) ? h : []).filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .map(m => ({ role: m.role, content: m.content.slice(0, 2500) })).slice(-MAX_HIST);
+  const cleanLog = l => (Array.isArray(l) ? l : []).filter(e => Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "string").map(e => [e[0].slice(0, 20), e[1].slice(0, 900)]).slice(-MAX_LOG);
+  // A fresh game from a seed: { v, world, g, log, h, mem, choices }.
+  function fresh(seed) {
+    const world = Sv.genWorld(seed);
+    return { v: SAVE_V, world, g: Sv.newGame(world), log: [], h: [], mem: En.emptyMem(), choices: [] };
+  }
+  // Validate a stored save. Returns a safe save or null (then the caller starts a new game).
+  function cleanSave(v) {
+    if (!v || typeof v !== "object" || v.v !== SAVE_V) return null;
+    const world = Sv.cleanWorld(v.world);
+    if (!world) return null;
+    return { v: SAVE_V, world, g: Sv.cleanState(v.g, world), log: cleanLog(v.log), h: cleanHistory(v.h), mem: En.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
+  }
+
+  const api = { SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, endText, cleanHistory, cleanLog, fresh, cleanSave };
+  if (node) module.exports = api; else globalThis.Turn = api;
+})();
