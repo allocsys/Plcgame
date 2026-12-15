@@ -25,7 +25,7 @@ Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":
 - "steps": up to ${Sv.MAX_STEPS} actions done in order after the walk, each {"act": name}; a step may also be {"act":"goto","x":n,"y":n} to walk mid-plan. Plan only what the intent needs; do not pad it. Keep the player alive: if a need is low, say so in the narration and put it first.
 - The narration describes the attempt and the mood, written BEFORE the dice are rolled: never say whether something worked, never write numbers, items found, HP or damage. The engine shows the results itself.
 - Only if the player's message starts with [OPENING]: route [] and steps [], narrate the arrival on the shore, and add "bible" (2 sentences: who the castaway is, how they were wrecked, the tone). Do not invent places that are not on the MAP.
-- Optional memory fields to keep the tale consistent: "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new story facts, max 3; nothing about the map), and if the user message contains [SUMMARIZE] also "summary": at most 110 words that replace EARLIER EVENTS.
+- If the player's message starts with [STORY]: nothing to plan (route [] steps []). The engine has already shown what happened; write 1-2 sentences of mood for the listed moment, without stating outcomes or numbers.\n- Optional memory fields to keep the tale consistent: "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new story facts, max 3; nothing about the map), and if the user message contains [SUMMARIZE] also "summary": at most 110 words that replace EARLIER EVENTS.
 - Escape is optional: a signal fire on the rocks, on 3 different days, brings a rescue ship. Never mention it unless the player asks about rescue.
 ACTIONS:
 ${Sv.menuText()}
@@ -82,6 +82,48 @@ ${m || "(no memory yet)"}`;
   ];
   const endText = g => g.escaped ? "A ship answers your signal fires. You are rescued!" : "You did not survive: you " + (g.cause || "died") + ".";
 
+  // ---- Narration policy: the AI is called only when it adds story ----
+  // Which story markers a state starts with: the terrain already seen and the last day whose nightfall was told.
+  const startMarks = (g, world) => ({ seen: [Sv.tile(world, g.x, g.y)], nightDay: Sv.isNight(g.time) ? Sv.dayNum(g.time) : 0 });
+  // Key moments since `before` (a copy of { injury, illness }): returns { list, seen, nightDay }.
+  function moments(before, g, world, trail, marks) {
+    const list = [], seen = [...marks.seen];
+    let nightDay = marks.nightDay;
+    for (const [x, y] of trail || []) {
+      const code = Sv.tile(world, x, y);
+      if (code && !seen.includes(code)) { seen.push(code); list.push("first time on " + Sv.TERRAIN[code].name); }
+    }
+    if (Sv.isNight(g.time) && nightDay !== Sv.dayNum(g.time)) { nightDay = Sv.dayNum(g.time); list.push("night falls"); }
+    if (g.injury > before.injury) list.push("a new injury");
+    if (g.illness > before.illness) list.push("falling ill");
+    if (g.over) list.push(g.escaped ? "rescue at last" : "death");
+    return { list, seen, nightDay };
+  }
+  // The message for a story-only AI call: no plan wanted, just mood (and memory).
+  const storyMessage = (g, world, list, summarize) => userMessage(g, world, "[STORY] " + (list.join(", ") || "carry on"), summarize);
+  // Short flavour for routine events. It never states an outcome: the engine's own log lines do that.
+  const FLAVOUR = {
+    goto: ["The island watches you pass.", "Your footprints fill in behind you.", "Gulls wheel overhead as you walk."],
+    forage: ["Leaves rustle under your hands.", "You comb through the undergrowth.", "Something small scurries away."],
+    fish: ["The water laps quietly.", "You keep your eyes on the ripples.", "A breeze wrinkles the surface."],
+    hunt: ["You move as softly as you can.", "A twig snaps somewhere ahead.", "You hold your breath and listen."],
+    chop: ["The sound of work carries through the trees.", "Sap and salt hang in the air.", "Birds scatter at the noise."],
+    drink: ["The water is cool on your lips.", "You kneel at the edge."],
+    eat: ["You make the moment last.", "You sit and take stock."],
+    cook: ["Smoke curls into the air.", "The smell of cooking drifts off."],
+    fire: ["Dry twigs, patient hands.", "You shield the tinder from the wind."],
+    shelter: ["Branch by branch, a roof takes shape.", "You lash and lean and test."],
+    sleep: ["The surf follows you into your dreams.", "You close your eyes to the sound of insects."],
+    treat: ["You tend to yourself with care."],
+    signal: ["You look long at the empty horizon."],
+    wait: ["The tide creeps along the shore.", "Clouds drift by."]
+  };
+  function narrate(events, g, world, rng = Sv.seeded(world.seed + g.time)) {
+    const done = (events || []).filter(e => FLAVOUR[e.act]);
+    const act = (done.find(e => e.act !== "goto") || done[0])?.act;
+    return act ? FLAVOUR[act][Math.floor(rng() * FLAVOUR[act].length)] : "";
+  }
+
   // ---- Saves ----
   const cleanHistory = h => (Array.isArray(h) ? h : []).filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
     .map(m => ({ role: m.role, content: m.content.slice(0, 2500) })).slice(-MAX_HIST);
@@ -89,16 +131,20 @@ ${m || "(no memory yet)"}`;
   // A fresh game from a seed: { v, world, g, log, h, mem, choices }.
   function fresh(seed) {
     const world = Sv.genWorld(seed);
-    return { v: SAVE_V, world, g: Sv.newGame(world), log: [], h: [], mem: Mem.emptyMem(), choices: [] };
+    const g = Sv.newGame(world);
+    return { v: SAVE_V, world, g, log: [], h: [], mem: Mem.emptyMem(), choices: [], ...startMarks(g, world) };
   }
   // Validate a stored save. Returns a safe save or null (then the caller starts a new game).
   function cleanSave(v) {
     if (!v || typeof v !== "object" || v.v !== SAVE_V) return null;
     const world = Sv.cleanWorld(v.world);
     if (!world) return null;
-    return { v: SAVE_V, world, g: Sv.cleanState(v.g, world), log: cleanLog(v.log), h: cleanHistory(v.h), mem: Mem.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
+    const g = Sv.cleanState(v.g, world), marks = startMarks(g, world);
+    if (Array.isArray(v.seen)) marks.seen = [...new Set(v.seen.filter(c => Object.hasOwn(Sv.TERRAIN, c)))];
+    if (Number.isInteger(v.nightDay)) marks.nightDay = v.nightDay;
+    return { v: SAVE_V, world, g, ...marks, log: cleanLog(v.log), h: cleanHistory(v.h), mem: Mem.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
   }
 
-  const api = { SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, localPlan, localHistory, endText, cleanHistory, cleanLog, fresh, cleanSave };
+  const api = { SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();

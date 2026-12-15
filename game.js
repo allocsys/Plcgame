@@ -39,13 +39,41 @@ async function local(cmd, label) {
   const plan = Turn.localPlan(cmd, S.world);
   if (plan) return run(plan, label || (typeof cmd == "string" ? cmd : cmd.to ? "go to " + cmd.to : "go to " + cmd.x + "," + cmd.y));
 }
+const storyMode = () => ["off", "key", "always"].includes(cfg.story) ? cfg.story : "key";
+// Mark what has been seen and return the key moments of this turn.
+function mark(before, res) {
+  const m = Turn.moments(before, S.g, S.world, res.trail, S);
+  S.seen = m.seen; S.nightDay = m.nightDay;
+  return m.list;
+}
+// Flavour after a local action: an AI call only for key moments (or always), a template line otherwise.
+async function story(list, res) {
+  const sumReq = S.h.length >= 20;
+  if (cfg.key && storyMode() != "off" && (list.length || sumReq || storyMode() == "always")) {
+    ui();
+    try {
+      const user = Turn.storyMessage(S.g, S.world, list, sumReq);
+      const a = Turn.readReply(await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]), S.world);
+      add("n", a.plan.narration);
+      Memory.mergeMemory(S.mem, { ...a.update, summary: sumReq ? a.update.summary : "" });
+      S.h.push({ role: "user", content: user.replace("\n[SUMMARIZE]", "") }, { role: "assistant", content: a.plan.narration });
+      if (sumReq && a.update.summary) S.h = S.h.slice(-8);
+      S.choices = a.choices;
+      return;
+    } catch (e) { add("err", "The story could not be fetched: " + e.message) }
+  }
+  add("n", Turn.narrate(res.events, S.g, S.world));
+}
 async function run(plan, label) {
   busy = true; ui(); add("you", "> " + label);
   try {
+    const before = { injury: S.g.injury, illness: S.g.illness };
     const res = await play(plan);
     S.h.push(...Turn.localHistory(label, res.events, S.g, S.world));
     if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
     S.choices = []; // the AI's story choices are stale once you have acted
+    await story(mark(before, res), res);
+    if (S.g.over) S.choices = [];
     if (S.g.over) finish();
   } catch (e) { add("err", "Error: " + e.message) }
   busy = false; ui()
@@ -63,7 +91,9 @@ async function send(t, shown) {
     const raw = await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]);
     const a = Turn.readReply(raw, S.world);
     add("n", a.plan.narration);
+    const before = { injury: S.g.injury, illness: S.g.illness };
     const res = await play(a.plan);
+    mark(before, res); // this turn already had its AI call
     Memory.mergeMemory(S.mem, { ...a.update, summary: sumReq ? a.update.summary : "" });
     S.h.push({ role: "user", content: user.replace("\n[SUMMARIZE]", "") }, { role: "assistant", content: a.plan.narration + Turn.outcome(res.events, S.g, S.world) });
     if (sumReq && a.update.summary) S.h = S.h.slice(-8); else if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
@@ -144,8 +174,8 @@ function ui() {
 function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
 const OPEN = "[OPENING] I wake up on the shore.";
 const OFFLINE = "You wake up on the shore of an unknown island. Type a command like fish or chop wood, or tap the map to walk. Add an AI key in settings (the gear) for the full story.";
-function start() { if (S.log.length) return; if (cfg.key) send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
-function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#dlg").showModal() }
+function start() { if (S.log.length) return; if (cfg.key && storyMode() != "off") send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
+function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#story-mode").value = storyMode(); $("#dlg").showModal() }
 
 // Journal: the goal plus the story memory (tale, people, leads, summary). Text only (textContent), no extra LLM call.
 function openJournal() {
@@ -184,7 +214,7 @@ $("#cfg").onclick = openCfg;
 $("#x").onclick = () => $("#dlg").close();
 $("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
 $("#prov").onchange = e => $("#model").value = DEF[e.target.value];
-$("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim() }; try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
+$("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), story: $("#story-mode").value }; try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
 function newGame() { S = Turn.fresh(newSeed()); $("#dlg").close(); $("#end").close(); paint(); ui(); start() }
 $("#new").onclick = () => { if (confirm("Start a new game? Current progress will be lost.")) newGame() };
 $("#again").onclick = newGame;
