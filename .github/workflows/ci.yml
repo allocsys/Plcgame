@@ -1,19 +1,40 @@
 name: CI
 
+# Runs only when a PR is open (opened, new commits, reopened, marked ready) and on pushes to main.
+# Plain pushes to feature branches do not run CI; open a PR to gate them.
+# Doc-only changes are skipped.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: &docs
+      - "**.md"
+      - "LICENSE"
+      - "vendor/LICENSE-*"
+      - ".gitignore"
   push:
     branches: [main]
+    paths-ignore: *docs
 
 permissions:
   contents: read
 
+# A newer run for the same PR or ref replaces the older one. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   check:
     name: check
+    # Draft PRs wait until they are marked ready.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      # No dependencies and no lockfile, so there is nothing to cache; Node comes from the runner tool cache.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
