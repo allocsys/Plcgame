@@ -19,10 +19,10 @@ Open `index.html` (or the deployed site), pick a provider, paste your key, and g
 - No backend. Autosaves in the browser.
 
 ## Visuals
-The island is drawn on a 2D canvas as an isometric view (`iso.js` for the math, `isoview.js` for the painter): grass, forest with trees, sand, raised rocks and water, with the player, shelters and fires drawn in the right order, a blue tint at night and a glow around fires. When you give a command the player walks the route the engine recorded. Animations respect `prefers-reduced-motion`. No external assets.
+The island is drawn on a 2D canvas as an isometric view (`iso.js` for the math, `isoview.js` for the painter): grass, forest with trees, sand, raised rocks and water, with the player, shelters and fires drawn in the right order, a blue tint at night and a glow around fires. When you give a command the player walks the route the engine recorded. Animations respect `prefers-reduced-motion`. The interface uses one palette (the `--c-*` tokens in `style.css`) and one set of line icons (`icons.js`) instead of emoji, so it looks the same on every device. No external assets.
 
 ## Files
-`index.html`, `style.css`, `game.js` (UI), `turn.js` (prompt, reply reading, saves), `intent.js` (plain commands without the AI), `survival.js` (rules), `memory.js` (story memory), `router.js` (AI providers), `iso.js` and `isoview.js` (view), `sfx.js` (sounds).
+`index.html`, `style.css`, `game.js` (UI), `turn.js` (prompt, reply reading, saves), `intent.js` (plain commands without the AI), `survival.js` (rules), `memory.js` (story memory), `router.js` (AI providers), `iso.js` and `isoview.js` (view), `icons.js` (UI icons), `sfx.js` (sounds).
 
 ## Develop
 `node scripts/check.mjs` (syntax) and `node --test tests/*.test.mjs` (unit tests). Both run in GitHub Actions on every PR. Work on branches and merge through PRs; documentation-only changes skip CI.
