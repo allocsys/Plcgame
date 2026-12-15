@@ -1,34 +1,39 @@
-// Parses every script index.html uses (inline and local <script src>) so syntax errors fail CI.
-import { readFileSync } from "node:fs";
+// Syntax-checks every script index.html uses (inline or local <script src>), classic or module,
+// and verifies that referenced local scripts and stylesheets exist. Fails CI on any problem.
+import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import vm from "node:vm";
 
 const root = new URL("../", import.meta.url);
 const html = readFileSync(new URL("index.html", root), "utf8");
-const sources = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
-  .map((m, i) => [`index.html#script${i + 1}`, m[1]]);
+const fail = msg => { console.error(msg); process.exit(1); };
+const readLocal = (p, what) => {
+  try { return readFileSync(new URL(p, root), "utf8"); }
+  catch { fail(`Missing ${what} referenced by index.html: ${p}`); }
+};
 
-// Every local <script src> must exist and parse too.
-for (const m of html.matchAll(/<script[^>]*\bsrc="([^"]+)"/gi)) {
-  if (/^https?:/.test(m[1])) continue;
-  try { sources.push([m[1], readFileSync(new URL(m[1], root), "utf8")]); }
-  catch { console.error(`Missing script referenced by index.html: ${m[1]}`); process.exit(1); }
+const sources = []; // [name, code, isModule]
+for (const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  const attrs = m[1], src = attrs.match(/\bsrc="([^"]+)"/)?.[1], isModule = /\btype="module"/.test(attrs);
+  if (src) { if (!/^https?:/.test(src)) sources.push([src, readLocal(src, "script"), isModule]); }
+  else sources.push([`index.html#inline${sources.length + 1}`, m[2], isModule]);
 }
-
-// Every local stylesheet must exist.
 for (const m of html.matchAll(/<link[^>]*\bhref="([^"]+\.css)"/gi)) {
-  if (/^https?:/.test(m[1])) continue;
-  try { readFileSync(new URL(m[1], root)); }
-  catch { console.error(`Missing stylesheet referenced by index.html: ${m[1]}`); process.exit(1); }
+  if (!/^https?:/.test(m[1])) readLocal(m[1], "stylesheet");
 }
+if (!sources.length) fail("No scripts found in index.html");
 
-if (!sources.length) {
-  console.error("No scripts found in index.html");
-  process.exit(1);
-}
-
-for (const [name, code] of sources) {
-  try { new vm.Script(code, { filename: name }); }
-  catch (e) { console.error(e.stack); process.exit(1); }
-}
+const tmp = mkdtempSync(join(tmpdir(), "check-"));
+sources.forEach(([name, code, isModule], i) => {
+  try {
+    if (isModule) {
+      const f = join(tmp, `m${i}.mjs`);
+      writeFileSync(f, code);
+      execFileSync(process.execPath, ["--check", f], { stdio: "pipe" });
+    } else new vm.Script(code, { filename: name });
+  } catch (e) { fail(`Syntax error in ${name}:\n${e.stderr?.toString() || e.stack}`); }
+});
 
 console.log(`OK: ${sources.length} script(s) parsed`);
