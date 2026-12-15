@@ -583,3 +583,76 @@ test("scenarioText names the scenario, tone and hook for the prompt", () => {
   }
   assert.equal(E.scenarioText("nope"), E.scenarioText(E.DEFAULT_SCN));
 });
+
+// ---- character creation ----
+test("classes: unique ids, 4 stat points none above 3, kit holds the equipped gear in a valid slot", () => {
+  assert.ok(E.CLASSES.length >= 3);
+  assert.equal(new Set(E.CLASSES.map(c => c.id)).size, E.CLASSES.length);
+  assert.equal(E.heroClass(E.DEFAULT_CLS).id, E.DEFAULT_CLS);
+  for (const c of E.CLASSES) {
+    for (const k of ["id", "name", "blurb"]) assert.ok(typeof c[k] === "string" && c[k].length > 0, c.id + "." + k);
+    assert.ok(Number.isInteger(c.hp) && c.hp >= 15 && c.hp <= 25, c.id + " hp");
+    assert.deepEqual(Object.keys(c.st), E.STATS);
+    assert.equal(Object.values(c.st).reduce((a, b) => a + b, 0), 4, c.id + " points");
+    assert.ok(Object.values(c.st).every(v => v >= 0 && v <= 3), c.id + " cap");
+    assert.ok(c.inv.length <= E.MAX_INV);
+    for (const slot of E.SLOTS) {
+      const n = c.eq[slot];
+      if (!n) continue;
+      assert.ok(c.inv.includes(n), c.id + " carries " + n);
+      assert.equal(E.itemInfo(n).slot, slot);
+    }
+  }
+});
+
+test("heroClass falls back to the first class for unknown ids", () => {
+  for (const bad of [undefined, null, "", "nope", 5, {}, "__proto__", "constructor"]) assert.equal(E.heroClass(bad).id, E.CLASSES[0].id);
+  assert.equal(E.heroClass("sage").id, "sage");
+});
+
+test("heroName keeps letters, spaces, apostrophes and hyphens, caps at 20, defaults when empty", () => {
+  assert.equal(E.heroName("  Mira   Dusk "), "Mira Dusk");
+  assert.equal(E.heroName("O'Neil-Smith"), "O'Neil-Smith");
+  assert.equal(E.heroName("A\u00ebl-r\u00edc"), "A\u00ebl-r\u00edc");
+  assert.equal(E.heroName("<b>Bob</b> 123!"), "bBobb");
+  assert.equal(E.heroName("x".repeat(40)).length, 20);
+  assert.equal(E.heroName("a".repeat(19) + " b"), "a".repeat(19));
+  for (const bad of [undefined, null, "", "   ", "123!?", 5, {}, []]) assert.equal(E.heroName(bad), E.DEFAULT_NAME);
+});
+
+test("makeHero returns the class start as fresh copies and sanitises the name", () => {
+  const h = E.makeHero("scout", "  Ren ");
+  assert.deepEqual([h.cls, h.name, h.hp, h.max], ["scout", "Ren", 20, 20]);
+  assert.deepEqual(h.st, { STR: 1, DEX: 2, WIS: 1, CHA: 0 });
+  assert.deepEqual(h.eq, { weapon: "Hunting knife", charm: null });
+  h.st.STR = 9; h.inv.push("x"); h.eq.weapon = null;
+  const again = E.makeHero("scout");
+  assert.equal(again.st.STR, 1);
+  assert.ok(!again.inv.includes("x"));
+  assert.equal(again.eq.weapon, "Hunting knife");
+  assert.equal(again.name, E.DEFAULT_NAME);
+  assert.equal(E.makeHero("bogus", "Zed").cls, E.CLASSES[0].id);
+});
+
+test("a new hero's gear survives cleanGear and feeds the stat bonus", () => {
+  const s = E.cleanGear(E.makeHero("sage", "Ila"));
+  assert.deepEqual(s.eq, { weapon: null, charm: "Bone charm" });
+  assert.equal(E.statBonus(s, "WIS"), 4);
+  const w = E.cleanGear(E.makeHero("warrior"));
+  assert.equal(E.statBonus(w, "STR"), 4);
+});
+
+test("cleanHero repairs saves: old saves get the default class and name, bad values are replaced", () => {
+  const old = E.cleanHero({});
+  assert.deepEqual([old.cls, old.name], [E.DEFAULT_CLS, E.DEFAULT_NAME]);
+  const bad = E.cleanHero({ cls: "nope", name: "<<>>" });
+  assert.deepEqual([bad.cls, bad.name], [E.CLASSES[0].id, E.DEFAULT_NAME]);
+  const ok = E.cleanHero({ cls: "bard", name: "Lyra" });
+  assert.deepEqual([ok.cls, ok.name], ["bard", "Lyra"]);
+});
+
+test("heroText names the hero and class for the prompt, quest log and STATE line", () => {
+  assert.equal(E.heroText({ cls: "sage", name: "Ila" }), "Ila the Sage");
+  assert.equal(E.heroText({}), E.DEFAULT_NAME + " the " + E.CLASSES[0].name);
+  assert.equal(E.questLog(st({ cls: "bard", name: "Lyra" })).hero, "Lyra the Bard");
+});
