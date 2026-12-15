@@ -11,15 +11,15 @@ const ROLES={
  advisor:"ROLE: ADVISOR. Keep narration brief, then give out-of-character tactical advice about risks and opportunities."};
 const load=k=>{try{return JSON.parse(LS[k])}catch{return null}};
 const okSave=s=>s&&typeof s=="object"&&Number.isFinite(s.hp)&&Number.isFinite(s.max)&&s.max>0&&s.st&&typeof s.st=="object"&&[s.inv,s.seen,s.h,s.log].every(Array.isArray)&&G[s.y]?.[s.x]!==undefined;
-const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.mem=Engine.cleanMemory(s.mem);s.time=Number.isInteger(s.time)&&s.time>=0?s.time:0;s.camps=[...new Set(Array.isArray(s.camps)?s.camps:[])].filter(k=>/^\d,\d$/.test(k)&&G[+k[2]]?.[+k[0]]&&G[+k[2]][+k[0]]!="V").slice(0,Engine.MAX_CAMPS);s.won=!!s.won;s.over=!!s.over||s.won;s.fight=s.over?null:Engine.cleanFight(s.fight);Engine.cleanProgress(s);return s};
+const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.mem=Engine.cleanMemory(s.mem);s.time=Number.isInteger(s.time)&&s.time>=0?s.time:0;s.camps=[...new Set(Array.isArray(s.camps)?s.camps:[])].filter(k=>/^\d,\d$/.test(k)&&G[+k[2]]?.[+k[0]]&&G[+k[2]][+k[0]]!="V").slice(0,Engine.MAX_CAMPS);s.won=!!s.won;s.over=!!s.over||s.won;s.fight=s.over?null:Engine.cleanFight(s.fight);Engine.cleanGear(s);Engine.cleanProgress(s);return s};
 let cfg=load("pclCfg"),busy=false,S=load("pclSave");
 if(!cfg||typeof cfg!="object"||!DEF[cfg.prov])cfg={prov:"anthropic"};
 S=okSave(S)?tidy(S):fresh();
 let pend=false; // a travel move is in flight: do not persist it until the AI has answered
 const persist=()=>{if(pend)return;try{LS.pclSave=JSON.stringify(S)}catch{}};
-function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false,mem:Engine.emptyMem(),time:0,camps:[],fight:null,xp:0,lvl:1,pts:0};reveal(s);return s}
+function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false,mem:Engine.emptyMem(),time:0,camps:[],fight:null,xp:0,lvl:1,pts:0,eq:{weapon:"Rusty sword",charm:null},lit:0};reveal(s);return s}
 function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
-const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; level ${S.lvl}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}; time: day ${Engine.dayNum(S.time)}, ${Engine.isNight(S.time)?"night":"daylight"}${S.fight?"; in combat with "+S.fight.name:""}]`;
+const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; level ${S.lvl}; ${Object.keys(S.st).map(k=>k+" +"+Engine.statBonus(S,k)).join(", ")}; items: ${S.inv.join(", ")||"none"}${Object.values(S.eq).filter(Boolean).length?" (equipped: "+Object.values(S.eq).filter(Boolean).join(", ")+")":""}; location: ${T[G[S.y][S.x]][1]}; time: day ${Engine.dayNum(S.time)}, ${Engine.isNight(S.time)?"night":"daylight"}${Engine.lit(S)?", torch lit":""}${S.fight?"; in combat with "+S.fight.name:""}]`;
 const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
 Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","tier":"trivial|easy|moderate|hard|deadly","stakes":"harm|loot|heal|none","success":"1 sentence","fail":"1 sentence","item":"optional short item name when stakes is loot"},"choices":["3 short next actions"],"encounter":null or {"name":"enemy, max 3 words","tier":"trivial|easy|moderate|hard|deadly"}}
 Optional memory fields, to keep the story consistent over a long game: "bible" (ONLY when no STORY BIBLE is given below: 2-3 sentences setting this playthrough's scenario, tone, a hook and 3 named NPCs with goals; the Hollow Tower and the crown stay the goal), "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new or changed NPCs and plot facts worth remembering, max 3 each). Obey the memory below and never contradict it. If the user message contains [SUMMARIZE], also add "summary": at most 110 words that replace EARLIER EVENTS and fold in the 2 oldest exchanges of the history shown.
@@ -36,7 +36,7 @@ const ai=(sys,msgs)=>R.route(cfg.prov,sys,msgs,cfg.model,cfg.key);
 let sc=null;
 function initScene(){
  if(sc)return;const box=$("#scene");box.hidden=false;
- try{sc=window.HollowScene?.create(box,{grid:G,state:{seen:S.seen,x:S.x,y:S.y,camps:S.camps,night:Engine.isNight(S.time)},onLost:dropScene})||null}catch{sc=null}
+ try{sc=window.HollowScene?.create(box,{grid:G,state:{seen:S.seen,x:S.x,y:S.y,camps:S.camps,night:Engine.dark(S)},onLost:dropScene})||null}catch{sc=null}
  if(sc)$("#map").hidden=true;else box.hidden=true;
  if(sc&&document.body.classList.contains("mapoff"))sc.setActive?.(false)}
 function dropScene(){if(sc){sc.dispose();sc=null}$("#scene").hidden=true;$("#map").hidden=false;ui()}
@@ -57,6 +57,7 @@ function apply(r){
  if(S.hp<=0){S.over=true;add("err","You have fallen. Open settings to start a new game.")}
  return fx}
 function award(n){const g=Engine.gainXp(S,n);if(!g.xp)return g;add("dice ok","+"+g.xp+" XP");if(g.levels)add("dice ok","\u2B06 Level "+S.lvl+"! +"+g.levels+" stat point"+(g.levels>1?"s":"")+", max HP +"+g.levels*Engine.LVL_HP);return g}
+function useIt(n){if(busy||S.over||S.fight)return;const m=Engine.useItem(S,n);if(m.msg)add(m.ok?"dice ok":"err",m.msg);ui()}
 function raise(k){if(busy||!Engine.spend(S,k))return;add("dice ok",k+" is now +"+S.st[k]);ui()}
 async function send(t,mv){
  if(busy||S.over||S.fight)return;
@@ -71,8 +72,8 @@ async function send(t,mv){
   const a=Engine.sanitize(JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1)));
   add("n",a.narration);let r=null,note="";
   if(a.check&&!win){
-   r=Engine.resolve(a.check,S,{code:G[S.y][S.x],night:Engine.isNight(S.time)});
-   const line=`${r.stat} check (${r.tier}${Engine.isNight(S.time)?", night":""}): d20 ${r.d} + ${r.bonus} = ${r.total} vs DC ${r.dc} (${Math.round(r.odds*100)}%) - ${r.crit?"critical ":""}${r.ok?"success":"failure"}`;
+   r=Engine.resolve(a.check,S,{code:G[S.y][S.x],night:Engine.dark(S)});
+   const line=`${r.stat} check (${r.tier}${Engine.dark(S)?", night":""}): d20 ${r.d} + ${r.bonus} = ${r.total} vs DC ${r.dc} (${Math.round(r.odds*100)}%) - ${r.crit?"critical ":""}${r.ok?"success":"failure"}`;
    roll(add("dice "+(r.ok?"ok":"no"),line),line);
    const fx=apply(r);award(Engine.checkXp(r));note=" [ENGINE: "+(r.ok?"success":"failure")+(r.crit?" (critical)":"")+"; HP change "+fx.hp+(fx.added?"; gained "+fx.added:"")+"]"}
   if(a.encounter&&!win&&!r&&Engine.startFight(S,a.encounter)){const f=S.fight;add("dice no","\u2694 "+f.name+" ("+f.tier+") attacks! "+f.hp+" HP");note=" [ENGINE: combat with "+f.name+" begins]"}
@@ -88,7 +89,7 @@ async function send(t,mv){
 const FOEC={attack:"Attack",defend:"Defend",flee:"Flee"};
 function fightAct(a){
  if(busy||S.over||!S.fight)return;
- const f=S.fight,night=Engine.isNight(S.time),r=Engine.fightRound(S,a,{code:G[S.y][S.x],night});
+ const f=S.fight,night=Engine.dark(S),r=Engine.fightRound(S,a,{code:G[S.y][S.x],night});
  if(!r)return;
  r.lines.forEach((l,i)=>add(i==r.lines.length-1&&r.end=="won"?"dice ok":"dice",l));
  if(r.hp)add("dice "+(r.hp<0?"no":"ok"),(r.hp>0?"+":"")+r.hp+" HP");
@@ -116,11 +117,11 @@ function ui(){
  $("#loc").textContent=T[G[S.y][S.x]][1].replace(/^the /,"");
  $("#hpt").textContent="♥ "+S.hp+"/"+S.max;
  const bar=$("#hpb");bar.style.width=S.hp/S.max*100+"%";bar.classList.toggle("low",S.hp/S.max<=.3);
- const nt=Engine.isNight(S.time),ck=document.createElement("span");ck.className="chip"+(nt?" night":"");ck.textContent=(nt?"\u263E Night ":"\u2600 Day ")+Engine.dayNum(S.time);
+ const nt=Engine.isNight(S.time),ck=document.createElement("span");ck.className="chip"+(nt?" night":"");ck.textContent=(nt?"\u263E Night ":"\u2600 Day ")+Engine.dayNum(S.time)+(Engine.lit(S)?" \uD83D\uDD25":"");
  const rp=Engine.restPlace(S,G[S.y][S.x]);$("#camp").textContent="⛺";$("#camp").title=rp?"Rest":"Make camp";$("#camp").setAttribute("aria-label",rp?"Rest":"Make camp");
  const lv=document.createElement("span");lv.className="chip"+(S.pts?" up":"");lv.textContent="Lv "+S.lvl+(S.lvl<Engine.MAX_LVL?" \u00b7 "+S.xp+"/"+Engine.xpAt(S.lvl+1)+" XP":" \u00b7 max")+(S.pts?" \u00b7 "+S.pts+" pt":"");
  $("#stats").replaceChildren(ck,lv,...Object.entries(S.st).map(([k,v])=>{const up=S.pts>0&&v<Engine.MAX_STAT&&!S.over,e=document.createElement(up?"button":"span");e.className="chip"+(up?" up":"");e.append((STICON[k]||"")+" "+k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);if(up){e.append(" \u25B2");e.setAttribute("aria-label","Raise "+k+" ("+S.pts+" point"+(S.pts>1?"s":"")+" to spend)");e.disabled=busy;e.onclick=()=>raise(k)}return e}));
- $("#inv").replaceChildren(...(S.inv.length?S.inv:["empty pack"]).map(i=>{const e=document.createElement("span");e.className="chip item";e.textContent="✦ "+i;return e}));
+ $("#inv").replaceChildren(...(S.inv.length?S.inv:["empty pack"]).map(i=>{const it=Engine.itemInfo(i),eq=Object.values(S.eq).includes(i),e=document.createElement(it?"button":"span");e.className="chip item"+(eq?" eq":"");e.textContent=(eq?"\u2713 ":"\u2726 ")+i;if(it){const tip=Engine.itemTip(i,eq);e.title=tip;e.setAttribute("aria-label",i+(eq?" (equipped)":"")+": "+tip);e.disabled=busy||S.over||!!S.fight;e.onclick=()=>useIt(i)}return e}));
  $("#role").value=S.role;
  if(!sc)$("#map").replaceChildren(...[...Array(36)].map((_,i)=>{
   const x=i%6,y=i/6|0,d=document.createElement("div"),c=G[y][x];
@@ -128,7 +129,7 @@ function ui(){
   if(S.camps.includes(x+","+y))d.textContent="⛺";
   if(x==S.x&&y==S.y){d.className="me";d.textContent="🧙"}
   return d}));
- if(sc)sc.update({seen:S.seen,x:S.x,y:S.y,camps:S.camps,night:Engine.isNight(S.time)});
+ if(sc)sc.update({seen:S.seen,x:S.x,y:S.y,camps:S.camps,night:Engine.dark(S)});
  const foe=$("#foe"),f=S.fight;foe.hidden=!f;
  if(f){foe.replaceChildren();const n=document.createElement("b");n.textContent="\u2694 "+f.name;const h=document.createElement("div");h.className="hp foe";const i=document.createElement("i");i.style.width=f.hp/f.max*100+"%";h.append(i);const t=document.createElement("span");t.textContent=f.hp+"/"+f.max+" HP \u00b7 round "+(f.round+1);foe.append(n,h,t)}
  $("#choices").replaceChildren(...(f&&!S.over?Engine.ACTIONS.map(a=>{const b=document.createElement("button");b.textContent=FOEC[a];b.disabled=busy;b.onclick=()=>fightAct(a);return b}):(busy||S.over)?[]:S.choices||[]).map(c=>{if(c instanceof Node)return c;const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));

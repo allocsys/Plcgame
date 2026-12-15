@@ -35,6 +35,70 @@
   const odds = (bonus, dc) => clamp(21 - (dc - bonus), 1, 19) / 20;
   const tierFromDc = dc => dc <= 9 ? "trivial" : dc <= 11 ? "easy" : dc <= 13 ? "moderate" : dc <= 16 ? "hard" : "deadly";
 
+  // Items: engine-defined effects, looked up by lowercase name. Kinds: "heal" (eaten, restores HP), "light" (burns for
+  // LIT_TICKS turns and removes the night penalty) and "gear" (equipped in a slot for a stat bonus). Anything else is flavour.
+  const LIT_TICKS = 4, SLOTS = ["weapon", "charm"];
+  const heal = hp => ({ kind: "heal", hp });
+  const gear = (slot, stat, n) => ({ kind: "gear", slot, stat, n });
+  const ITEMS = {
+    "bread loaf": heal(3), "goat cheese": heal(3), "mushroom": heal(2), "herb bundle": heal(5), "wild herbs": heal(5),
+    "torch": { kind: "light" }, "old torch": { kind: "light" },
+    "rusty sword": gear("weapon", "STR", 1), "hunting knife": gear("weapon", "DEX", 1),
+    "bone charm": gear("charm", "WIS", 1), "eagle feather": gear("charm", "DEX", 1)
+  };
+  const itemInfo = name => (typeof name === "string" && Object.hasOwn(ITEMS, name.toLowerCase())) ? ITEMS[name.toLowerCase()] : null;
+  const itemTip = (name, equipped) => {
+    const it = itemInfo(name);
+    if (!it) return name;
+    if (it.kind === "heal") return "Use: heal " + it.hp + " HP";
+    if (it.kind === "light") return "Use: no night penalty for " + LIT_TICKS + " turns";
+    return (equipped ? "Unequip" : "Equip") + " (" + it.slot + "): +" + it.n + " " + it.stat;
+  };
+  // Effective stat: base plus equipped gear.
+  function statBonus(s, stat) {
+    let n = s.st?.[stat] ?? 0;
+    for (const slot of SLOTS) { const it = itemInfo(s.eq?.[slot]); if (it && it.kind === "gear" && it.stat === stat) n += it.n; }
+    return n;
+  }
+  const lit = s => (s.lit || 0) > (s.time || 0);
+  // Darkness: night without a burning torch. This is what makes checks and fights harder.
+  const dark = s => isNight(s.time) && !lit(s);
+  const drop = (s, name) => { const i = s.inv.indexOf(name); if (i >= 0) s.inv.splice(i, 1); };
+  // Use or equip an item from the pack. Mutates state. Returns { ok, msg, hp? }. Not allowed during a fight.
+  function useItem(s, name) {
+    const it = itemInfo(name);
+    if (s.over) return { ok: false, msg: "" };
+    if (s.fight) return { ok: false, msg: "You cannot do that in a fight." };
+    if (!it || !s.inv.includes(name)) return { ok: false, msg: "Nothing happens." };
+    if (it.kind === "heal") {
+      if (s.hp >= s.max) return { ok: false, msg: "You are already at full health." };
+      const hp = Math.min(it.hp, s.max - s.hp);
+      s.hp += hp; drop(s, name);
+      return { ok: true, hp, msg: "You use " + name + ". +" + hp + " HP." };
+    }
+    if (it.kind === "light") {
+      if (lit(s)) return { ok: false, msg: "A torch is already burning." };
+      s.lit = (s.time || 0) + LIT_TICKS; drop(s, name);
+      return { ok: true, msg: "You light the torch. It burns for " + LIT_TICKS + " turns." };
+    }
+    s.eq = s.eq || {};
+    if (s.eq[it.slot] === name) { s.eq[it.slot] = null; return { ok: true, msg: "You unequip " + name + "." }; }
+    s.eq[it.slot] = name;
+    return { ok: true, msg: "You equip " + name + " (+" + it.n + " " + it.stat + ")." };
+  }
+  // Validate stored gear and torch (also used when loading a save). Old saves without gear start with the sword equipped.
+  function cleanGear(s) {
+    const inv = Array.isArray(s.inv) ? s.inv : [];
+    const old = s.eq && typeof s.eq === "object" ? s.eq : { weapon: inv.includes("Rusty sword") ? "Rusty sword" : null };
+    s.eq = {};
+    for (const slot of SLOTS) {
+      const n = old[slot], it = itemInfo(n);
+      s.eq[slot] = it && it.kind === "gear" && it.slot === slot && inv.includes(n) ? n : null;
+    }
+    s.lit = Number.isInteger(s.lit) && s.lit > 0 ? Math.min(s.lit, (s.time || 0) + LIT_TICKS) : 0;
+    return s;
+  }
+
   const str = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
   const text = v => str(v && typeof v === "object" ? v.text : v, 300);
   const itemName = v => str(typeof v === "string" ? v.replace(/[^\p{L} '\-]/gu, "") : "", 24);
@@ -113,7 +177,7 @@
 
   // Roll a check. Pure: returns the effects, mutates nothing (see apply).
   function resolve(check, state, ctx = {}, rng = Math.random) {
-    const bonus = state.st?.[check.stat] ?? 0, dc = dcFor(check.tier, ctx.code, ctx.night);
+    const bonus = statBonus(state, check.stat), dc = dcFor(check.tier, ctx.code, ctx.night);
     const d = roll(20, rng), total = d + bonus;
     const crit = d === 20 ? "success" : d === 1 ? "fail" : null;
     const ok = crit ? crit === "success" : total >= dc;
@@ -178,7 +242,7 @@
   // Enemy by tier: hp, attack bonus. Armour class is the tier DC; damage dice come from TIERS.
   const FOES = { trivial: { hp: 4, atk: 0 }, easy: { hp: 7, atk: 1 }, moderate: { hp: 11, atk: 2 }, hard: { hp: 16, atk: 3 }, deadly: { hp: 24, atk: 4 } };
   const ACTIONS = ["attack", "defend", "flee"], GUARD = 4, FLEE_BASE = 10;
-  const armour = s => 10 + (s.st?.DEX ?? 0);
+  const armour = s => 10 + statBonus(s, "DEX");
   function startFight(s, enc) {
     if (s.over || s.fight || !enc || !FOES[enc.tier]) return null;
     s.fight = { name: enc.name, tier: enc.tier, hp: FOES[enc.tier].hp, max: FOES[enc.tier].hp, round: 0 };
@@ -208,7 +272,7 @@
     const before = s.hp;
     f.round++;
     if (action === "attack") {
-      const d = roll(20, rng), bonus = s.st?.STR ?? 0, ac = TIERS[f.tier].dc + (night ? NIGHT_DC : 0);
+      const d = roll(20, rng), bonus = statBonus(s, "STR"), ac = TIERS[f.tier].dc + (night ? NIGHT_DC : 0);
       const crit = d === 20, ok = crit || (d !== 1 && d + bonus >= ac);
       if (ok) {
         const dmg = roll(6, rng) + Math.floor(bonus / 2) + (crit ? roll(6, rng) : 0);
@@ -221,7 +285,7 @@
       lines.push("You raise your guard.");
       hurt();
     } else {
-      const d = roll(20, rng), bonus = s.st?.DEX ?? 0, dc = FLEE_BASE + FOES[f.tier].atk + (night ? NIGHT_DC : 0);
+      const d = roll(20, rng), bonus = statBonus(s, "DEX"), dc = FLEE_BASE + FOES[f.tier].atk + (night ? NIGHT_DC : 0);
       if (d === 20 || (d !== 1 && d + bonus >= dc)) { end = "fled"; lines.push("You slip away (d20 " + d + " + " + bonus + " vs " + dc + ")."); }
       else { lines.push("You fail to escape (d20 " + d + " + " + bonus + " vs " + dc + ")."); hurt(); }
     }
@@ -268,7 +332,7 @@
     return s;
   }
 
-  const api = { XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  const api = { LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();

@@ -352,3 +352,62 @@ test("cleanProgress repairs old or tampered saves", () => {
   assert.deepEqual([big.lvl, big.pts], [3, 2]);
   assert.equal(E.cleanProgress(st({ xp: 1e12 })).lvl, E.MAX_LVL);
 });
+
+const geared = (o = {}) => st({ inv: ["Rusty sword", "Torch", "Herb bundle", "Bone charm"], eq: { weapon: null, charm: null }, time: 0, ...o });
+
+test("equipping gear adds to the stat for checks, and swapping or unequipping works", () => {
+  const s = geared();
+  assert.equal(E.statBonus(s, "STR"), 0);
+  assert.equal(E.useItem(s, "Rusty sword").ok, true);
+  assert.equal(E.statBonus(s, "STR"), 1);
+  assert.equal(E.resolve(chk(), s, {}, seq(d20(10), 0.5)).bonus, 1);
+  assert.equal(E.useItem(s, "Bone charm").ok, true);
+  assert.equal(E.statBonus(s, "WIS"), 1);
+  assert.match(E.useItem(s, "Rusty sword").msg, /unequip/i);
+  assert.equal(E.statBonus(s, "STR"), 0);
+});
+
+test("equipped gear feeds combat: sword raises the attack bonus", () => {
+  const s = geared({ eq: { weapon: "Rusty sword", charm: null } });
+  E.startFight(s, { name: "Wolf", tier: "trivial" });
+  const r = E.fightRound(s, "attack", { night: false }, seq(d20(10), die(3, 6), d20(1)));
+  assert.match(r.lines[0], /d20 10 \+ 1 vs 8/);
+});
+
+test("herbs heal capped at max HP, are consumed, and are refused at full health", () => {
+  const s = geared({ hp: 18 });
+  const r = E.useItem(s, "Herb bundle");
+  assert.deepEqual([r.ok, r.hp, s.hp, s.inv.includes("Herb bundle")], [true, 2, 20, false]);
+  const full = geared();
+  assert.equal(E.useItem(full, "Herb bundle").ok, false);
+  assert.ok(full.inv.includes("Herb bundle"));
+});
+
+test("a lit torch removes the night penalty for a few turns and is consumed", () => {
+  const s = geared({ time: 9 });
+  assert.equal(E.dark(s), true);
+  assert.equal(E.useItem(s, "Torch").ok, true);
+  assert.equal(s.inv.includes("Torch"), false);
+  assert.equal(E.dark(s), false);
+  assert.equal(E.useItem(geared({ time: 9, lit: 12 }), "Torch").ok, false);
+  assert.equal(E.dark({ time: 10, lit: 10 }), true);
+  assert.equal(E.dark({ time: 10, lit: 11 }), false);
+});
+
+test("items cannot be used in a fight, when over, or when not carried", () => {
+  const s = geared({ hp: 5 });
+  E.startFight(s, { name: "Wolf", tier: "easy" });
+  assert.equal(E.useItem(s, "Herb bundle").ok, false);
+  assert.ok(s.inv.includes("Herb bundle"));
+  assert.equal(E.useItem(geared({ over: true }), "Torch").msg, "");
+  assert.equal(E.useItem(geared(), "Hunting knife").ok, false);
+  assert.equal(E.useItem(geared(), "constructor").ok, false);
+});
+
+test("cleanGear repairs saves: old saves equip the sword, bad or missing gear is dropped", () => {
+  assert.deepEqual(E.cleanGear(st({ inv: ["Rusty sword"] })).eq, { weapon: "Rusty sword", charm: null });
+  assert.deepEqual(E.cleanGear(st({ inv: [], eq: { weapon: "Rusty sword", charm: "Bone charm" } })).eq, { weapon: null, charm: null });
+  assert.deepEqual(E.cleanGear(st({ inv: ["Bone charm"], eq: { weapon: "Bone charm", charm: "Bone charm" } })).eq, { weapon: null, charm: "Bone charm" });
+  assert.equal(E.cleanGear(st({ inv: [], eq: "x", lit: "y" })).lit, 0);
+  assert.equal(E.cleanGear(st({ inv: [], time: 3, lit: 999 })).lit, 3 + E.LIT_TICKS);
+});
