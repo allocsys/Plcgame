@@ -68,6 +68,18 @@ ${m || "(no memory yet)"}`;
     const body = bits.join(" ") || "nothing happened";
     return " [ENGINE: " + (body.length > max ? body.slice(0, max) + "..." : body) + " Now: " + Sv.statusText(g, world) + "]";
   }
+  // A command the player gave without the AI (a tap): an act name ("fish"), {to: kind} or {x, y} for a walk. Returns a safe plan or null.
+  function localPlan(cmd, world) {
+    const step = typeof cmd === "string" ? { act: cmd } : cmd && typeof cmd === "object" ? { ...cmd, act: cmd.act || "goto" } : null;
+    if (!step) return null;
+    const plan = Sv.sanitizePlan({ steps: [step] }, world);
+    return plan.steps.length ? plan : null;
+  }
+  // The pair of history messages for a local action, so the next AI turn knows what happened without an AI call now.
+  const localHistory = (label, events, g, world) => [
+    { role: "user", content: "PLAYER (tapped, no AI): " + str(label, 80) },
+    { role: "assistant", content: outcome(events, g, world).trim() }
+  ];
   const endText = g => g.escaped ? "A ship answers your signal fires. You are rescued!" : "You did not survive: you " + (g.cause || "died") + ".";
 
   // ---- Saves ----
@@ -87,6 +99,6 @@ ${m || "(no memory yet)"}`;
     return { v: SAVE_V, world, g: Sv.cleanState(v.g, world), log: cleanLog(v.log), h: cleanHistory(v.h), mem: Mem.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
   }
 
-  const api = { SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, endText, cleanHistory, cleanLog, fresh, cleanSave };
+  const api = { SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, localPlan, localHistory, endText, cleanHistory, cleanLog, fresh, cleanSave };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();

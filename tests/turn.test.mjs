@@ -148,3 +148,22 @@ test("the prompt tells the AI to use goto kinds instead of guessing coordinates,
   const r = T.readReply(JSON.stringify({ narration: "x", steps: [{ act: "goto", to: "lake" }, { act: "fish" }], choices: [] }), world);
   assert.deepEqual(r.plan.steps, [{ act: "goto", to: "water" }, { act: "fish" }]);
 });
+
+test("localPlan builds a safe plan for a tap, with no AI: act names, goto by kind, goto by tile", () => {
+  const { world } = T.fresh(3);
+  assert.deepEqual(T.localPlan("fish", world), { narration: "", route: [], steps: [{ act: "fish" }] });
+  assert.deepEqual(T.localPlan({ to: "lake" }, world).steps, [{ act: "goto", to: "water" }]);
+  assert.deepEqual(T.localPlan({ act: "goto", x: 1, y: 2 }, world).steps, [{ act: "goto", x: 1, y: 2 }]);
+  assert.deepEqual(T.localPlan({ x: 1, y: 2 }, world).steps, [{ act: "goto", x: 1, y: 2 }], "no act means a walk");
+  for (const bad of ["teleport", "", null, 7, { to: "moon" }, { x: 999, y: 0 }, { act: "goto" }]) assert.equal(T.localPlan(bad, world), null, JSON.stringify(bad));
+});
+
+test("a local action runs through the engine and leaves a history pair the AI can read later", () => {
+  const { world, g } = T.fresh(3), plan = T.localPlan("fish", world), res = Sv.runPlan(g, world, plan, () => 0);
+  assert.equal(res.events[res.events.length - 1].act, "fish");
+  const h = T.localHistory("fish", res.events, g, world);
+  assert.deepEqual(h.map(m => m.role), ["user", "assistant"]);
+  assert.equal(h[0].content, "PLAYER (tapped, no AI): fish");
+  assert.ok(h[1].content.startsWith("[ENGINE: ") && h[1].content.includes("DAY 1"));
+  assert.equal(T.cleanHistory(h).length, 2, "survives save cleaning");
+});
