@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const Router = createRequire(import.meta.url)("../router.js");
+
+const res = (status, body, headers = {}) => ({ ok: status >= 200 && status < 300, status, headers: { get: k => headers[k] ?? null }, json: async () => body });
+const memStore = () => { const m = new Map(); return { m, getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+const msgs = [{ role: "user", content: "hi" }];
+
+test("orderModels: cheapest tier first, rotate inside a tier", () => {
+  const p = Router.PROVIDERS.openai, all = ["gpt-5.4", "gpt-5.4-mini", "gpt-4.1-mini", "gpt-5.4-nano"];
+  assert.deepEqual(Router.orderModels(all, p, 0), ["gpt-5.4-nano", "gpt-5.4-mini", "gpt-4.1-mini", "gpt-5.4"]);
+  assert.deepEqual(Router.orderModels(all, p, 1), ["gpt-5.4-nano", "gpt-4.1-mini", "gpt-5.4-mini", "gpt-5.4"]);
+});
+
+test("orderModels: Claude rotates only among the newest version of a tier", () => {
+  const p = Router.PROVIDERS.anthropic, all = ["claude-opus-5-5", "claude-haiku-5-5", "claude-haiku-5-5-20261001", "claude-haiku-4-5", "claude-sonnet-5-5"];
+  assert.deepEqual(Router.orderModels(all, p, 0), ["claude-haiku-5-5", "claude-haiku-5-5-20261001", "claude-haiku-4-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
+  assert.deepEqual(Router.orderModels(all, p, 1), ["claude-haiku-5-5-20261001", "claude-haiku-5-5", "claude-haiku-4-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
+});
+
+test("gemini: daily quota cools a model and falls through to the next", async () => {
+  const store = memStore(), calls = [];
+  const f = async url => {
+    const m = url.match(/models\/([^:]+):/)[1];
+    calls.push(m);
+    if (m == "gemini-3.5-flash-lite") return res(429, { error: { message: "quota", details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel" }] }] } });
+    return res(200, { candidates: [{ content: { parts: [{ text: '{"ok":1}' }] } }] });
+  };
+  const R = Router.create({ fetch: f, store });
+  assert.equal(await R.route("gemini", "sys", msgs, "auto", "k"), '{"ok":1}');
+  assert.deepEqual(calls, ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
+  assert.equal(R.via, "gemini-3.1-flash-lite");
+  assert.ok(JSON.parse(store.m.get("pclHealth"))["gem:gemini-3.5-flash-lite"], "cooldown persisted");
+  calls.length = 0;
+  await R.route("gemini", "sys", msgs, "auto", "k");
+  assert.ok(!calls.includes("gemini-3.5-flash-lite"), "cooled model is skipped");
+});
+
+test("gemini: all models failing gives a clear error", async () => {
+  const R = Router.create({ fetch: async () => res(500, {}), store: memStore() });
+  await assert.rejects(R.route("gemini", "s", msgs, "auto", "k"), /All Gemini models are busy or unavailable.*overloaded.*Next try in about 30 s/);
+});
+
+test("gemini: invalid key is fatal", async () => {
+  const R = Router.create({ fetch: async () => res(400, { error: { message: "API key not valid" } }), store: memStore() });
+  await assert.rejects(R.route("gemini", "s", msgs, "auto", "bad"), /API key not valid/);
+});
+
+test("openai: out-of-credit is fatal and not retried", async () => {
+  const calls = [];
+  const f = async url => {
+    calls.push(url);
+    if (url.endsWith("/models")) return res(200, { data: [{ id: "gpt-5.4-mini" }, { id: "gpt-4.1-mini" }] });
+    return res(429, { error: { code: "insufficient_quota", message: "You exceeded your current quota" } });
+  };
+  const R = Router.create({ fetch: f, store: memStore() });
+  await assert.rejects(R.route("openai", "s", msgs, "auto", "sk-test123"), /no credit or quota left/);
+  assert.equal(calls.filter(u => u.includes("chat/completions")).length, 1);
+});
+
+test("openai: model discovery is cached per key", async () => {
+  const store = memStore();
+  let listCalls = 0;
+  const f = async url => url.endsWith("/models")
+    ? (listCalls++, res(200, { data: [{ id: "gpt-5.4-mini" }] }))
+    : res(200, { choices: [{ message: { content: "{}" } }] });
+  const R = Router.create({ fetch: f, store });
+  await R.route("openai", "s", msgs, "auto", "sk-abcdef");
+  await R.route("openai", "s", msgs, "auto", "sk-abcdef");
+  assert.equal(listCalls, 1);
+  R.reset();
+  await R.route("openai", "s", msgs, "auto", "sk-abcdef");
+  assert.equal(listCalls, 2, "reset clears the model cache");
+});
+
+test("claude: discovers models, skips an unavailable one", async () => {
+  const calls = [];
+  const f = async (url, init) => {
+    if (url.startsWith("https://api.anthropic.com/v1/models")) return res(200, { data: [{ id: "claude-haiku-5-5" }, { id: "claude-sonnet-5-5" }] });
+    const m = JSON.parse(init.body).model;
+    calls.push(m);
+    return m == "claude-haiku-5-5" ? res(404, { error: { message: "model: claude-haiku-5-5" } }) : res(200, { content: [{ text: "ok" }] });
+  };
+  const R = Router.create({ fetch: f, store: memStore() });
+  assert.equal(await R.route("anthropic", "s", msgs, "auto", "sk-ant-abcdef"), "ok");
+  assert.deepEqual(calls, ["claude-haiku-5-5", "claude-sonnet-5-5"]);
+  assert.equal(R.via, "claude-sonnet-5-5");
+});
+
+test("claude: invalid key on model discovery is fatal", async () => {
+  const R = Router.create({ fetch: async () => res(401, {}), store: memStore() });
+  await assert.rejects(R.route("anthropic", "s", msgs, "auto", "bad-key-1"), /Invalid Anthropic API key/);
+});
+
+test("a custom model is tried first", async () => {
+  const calls = [];
+  const f = async (url, init) => { calls.push(JSON.parse(init.body).model); return res(200, { content: [{ text: "ok" }] }); };
+  const R = Router.create({ fetch: f, store: memStore() });
+  await R.route("anthropic", "s", msgs, "claude-custom-1", "k").catch(() => {});
+  assert.equal(calls[0], "claude-custom-1");
+});
+
+test("network errors and unknown providers surface clearly", async () => {
+  const R = Router.create({ fetch: async () => { throw new Error("offline"); }, store: memStore() });
+  await assert.rejects(R.route("gemini", "s", msgs, "auto", "k"), /Network error: offline/);
+  await assert.rejects(R.route("nope", "s", msgs, "auto", "k"), /Unknown provider: nope/);
+});

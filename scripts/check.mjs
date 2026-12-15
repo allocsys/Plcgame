@@ -1,22 +1,27 @@
-// Parses every inline <script> in index.html so syntax errors fail CI.
+// Parses index.html's inline scripts and router.js so syntax errors fail CI.
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const blocks = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+const root = new URL("../", import.meta.url);
+const html = readFileSync(new URL("index.html", root), "utf8");
+const sources = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+  .map((m, i) => [`index.html#script${i + 1}`, m[1]]);
 
-if (!blocks.length) {
+if (!sources.length) {
   console.error("No inline <script> found in index.html");
   process.exit(1);
 }
 
-blocks.forEach((code, i) => {
-  try {
-    new vm.Script(code, { filename: `index.html#script${i + 1}` });
-  } catch (e) {
-    console.error(e.stack);
-    process.exit(1);
-  }
-});
+// Every local <script src> must exist and parse too.
+for (const m of html.matchAll(/<script[^>]*\bsrc="([^"]+)"/gi)) {
+  if (/^https?:/.test(m[1])) continue;
+  try { sources.push([m[1], readFileSync(new URL(m[1], root), "utf8")]); }
+  catch { console.error(`Missing script referenced by index.html: ${m[1]}`); process.exit(1); }
+}
 
-console.log(`OK: ${blocks.length} inline script(s) parsed`);
+for (const [name, code] of sources) {
+  try { new vm.Script(code, { filename: name }); }
+  catch (e) { console.error(e.stack); process.exit(1); }
+}
+
+console.log(`OK: ${sources.length} script(s) parsed`);
