@@ -186,3 +186,11 @@ small{color:var(--mute);line-height:1.55;display:block}
   #log{font-size:18.5px;padding:18px 26px 2px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* time of day and camp button */
+.chip.night{color:#9db4e8;border-color:#35466e}
+#camp{flex:none;padding:9px 10px;font-size:14px}
+
+/* camp/rest button in the action dock: ghost pill, Act stays gold */
+form #camp{flex:none;background:#ffffff09;color:var(--ink);border-color:var(--line);box-shadow:none;font-weight:600;padding:11px 15px}
+form #camp:hover:not(:disabled){background:var(--raise)}
