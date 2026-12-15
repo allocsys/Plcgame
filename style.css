@@ -259,6 +259,19 @@ body.fire .view::before{background:radial-gradient(circle at 50% 45%,rgba(255,15
 body.night.fire .view::before{background:radial-gradient(circle at 50% 45%,rgba(255,150,50,.26),transparent 58%),rgba(18,32,92,.2)}
 .view::after{background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.5))}
 body.hurt .view::after{animation:hurt .7s ease-out}
+/* weather over the world: a tint per kind, falling streaks for rain and storm, lightning in a storm, frost at the edges in a cold snap */
+.wx{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden;opacity:0;transition:opacity 1.2s}
+.wx::before,.wx::after{content:"";position:absolute;inset:0}
+body.wx-rain .wx,body.wx-storm .wx,body.wx-cold .wx{opacity:1}
+body.wx-rain .wx{background:rgba(60,80,110,.16)}
+body.wx-storm .wx{background:rgba(20,28,50,.34)}
+body.wx-cold .wx{background:radial-gradient(ellipse at 50% 45%,transparent 40%,rgba(170,210,255,.3)),rgba(120,160,230,.1)}
+body.wx-rain .wx::before,body.wx-storm .wx::before{background:repeating-linear-gradient(100deg,transparent 0 11px,rgba(200,220,255,.3) 11px 12px);background-size:120px 120px;animation:rain .6s linear infinite}
+body.wx-storm .wx::before{background-image:repeating-linear-gradient(100deg,transparent 0 7px,rgba(200,220,255,.4) 7px 8px);animation-duration:.4s}
+@keyframes rain{to{background-position:0 120px}}
+body.wx-storm .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infinite}
+@keyframes flash{0%,93%,100%{opacity:0}94%{opacity:.2}95%{opacity:0}96%{opacity:.14}97.5%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.wx::before{display:none}}
 @keyframes hurt{0%{box-shadow:inset 0 0 90px 24px rgba(224,112,95,.8)}100%{box-shadow:inset 0 0 0 0 rgba(224,112,95,0)}}
 #fx{position:absolute;left:50%;top:40%;transform:translateX(-50%);display:flex;flex-direction:column-reverse;align-items:center;gap:4px;pointer-events:none;z-index:6}
 .pop{font:700 20px system-ui;color:var(--lamp);text-shadow:0 2px 8px #000;animation:pop 1.9s ease-out both}
@@ -291,6 +304,7 @@ body.hurt .view::after{animation:hurt .7s ease-out}
 .ic-heart{color:var(--c-hp)}.ic-food{color:var(--c-food)}.ic-drop{color:var(--c-water)}.ic-flame{color:var(--c-fire)}.ic-bolt{color:var(--c-energy)}
 .ic-wood{color:var(--c-wood)}.ic-berries{color:var(--c-berry)}.ic-fish{color:var(--c-fish)}.ic-meat{color:var(--c-meat)}.ic-pot{color:var(--c-cook)}.ic-herb{color:var(--c-herb)}
 .ic-tent{color:var(--c-camp)}.ic-signal{color:var(--c-signal)}.ic-bandage,.ic-sick{color:var(--c-hp)}.ic-sun{color:var(--lamp)}.ic-moon{color:var(--night)}.ic-boat{color:var(--lamp)}
+.ic-rain{color:var(--c-water)}.ic-storm{color:var(--c-energy)}.ic-snow{color:var(--c-signal)}
 .crown .ic{filter:drop-shadow(0 0 6px #e8b04a88)}
 .crown.huge .ic{width:1em;height:1em}
 #menu{display:grid;place-items:center}

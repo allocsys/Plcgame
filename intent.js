@@ -53,20 +53,24 @@
     if (!g || g.over) return [];
     const out = [], add = c => { if (c && !out.includes(c)) out.push(c) };
     const food = Sv.FOOD.some(f => g.inv[f] > 0), raw = g.inv.fish + g.inv.meat > 0, fire = Sv.fireNear(g), night = Sv.isNight(g.time);
-    const canFire = !fire && g.inv.wood >= Sv.WOOD.fire, canShelter = !Sv.sheltered(g) && g.inv.wood >= Sv.WOOD.shelter;
+    // A storm stops fires being lit in the open, so then a shelter comes first.
+    const stormy = Sv.weatherOf(g) === "storm" && !Sv.sheltered(g), foul = Sv.weatherOf(g) !== "clear" && !Sv.sheltered(g);
+    const canFire = !fire && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g) && g.inv.wood >= Sv.WOOD.shelter;
+    const warmUp = () => canFire ? "light a fire" : stormy && canShelter ? "build a shelter" : "chop wood";
     // Critical needs, worst first.
     const needs = ["thirst", "hunger", "warmth", "energy"].filter(k => g[k] < Sv.LOW).sort((a, b) => g[a] - g[b]);
     for (const k of needs) {
       if (k === "thirst") add("drink");
       else if (k === "hunger") add(food ? "eat" : "forage");
       else if (k === "energy") add("sleep");
-      else if (!fire) add(canFire ? "light a fire" : "chop wood");
+      else if (!fire) add(warmUp());
     }
     if ((g.injury || g.illness) && g.inv.herbs) add("treat myself");
-    if (night && !fire) add(canFire ? "light a fire" : "chop wood");
-    if (night && canShelter) add("build a shelter");
+    if (night && !fire) add(warmUp());
+    if ((night || foul) && canShelter) add("build a shelter");
+    if (foul && !canShelter && !Sv.sheltered(g)) add("chop wood");
     // Useful next steps.
-    if (raw) add(fire ? "cook" : canFire ? "light a fire" : "chop wood");
+    if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && canShelter ? "build a shelter" : "chop wood");
     if (g.thirst < 60) add("drink");
     if (g.hunger < 60) add(food ? "eat" : "forage");
     if (g.inv.wood < Sv.WOOD.shelter) add("chop wood"); else if (canShelter) add("build a shelter");

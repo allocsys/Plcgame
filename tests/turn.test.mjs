@@ -196,3 +196,12 @@ test("saves keep the story markers; old saves get them", () => {
   delete S.seen; delete S.nightDay;
   assert.equal(T.cleanSave(S).seen.length, 1);
 });
+
+test("the AI is told the weather: the prompt explains it and the state line names it", () => {
+  const { world, mem, g } = T.fresh(3);
+  assert.match(T.system(world, mem), /STATE names the day's weather/);
+  assert.match(T.system(world, mem), /storm stops you lighting a fire in the open/);
+  assert.match(T.userMessage(g, world, "look around", false), /weather: clear/);
+  let d = 2; while (Sv.weatherOfDay(world.seed, d) !== "storm") d++;
+  assert.match(T.userMessage({ ...g, time: (d - 1) * Sv.DAY_LEN + 2 }, world, "look around", false), /weather: storm/);
+});

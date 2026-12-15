@@ -13,6 +13,7 @@ Open `index.html` (or the deployed site), pick a provider, paste your key, and g
 - **Suggested actions** come from your state (thirst, hunger, cold, wounds, wood) with no AI call; story choices from the AI are added on turns where it was asked anyway.
 - **Code owns the rules** (`survival.js`): the map, movement, the clock, needs, chances, injuries and results. The plan is validated first, then run tick by tick. Anything the AI says about numbers or outcomes is ignored, and a plan stops early if you get badly hurt or use up the 48-tick budget of one command.
 - **Needs**: hunger and thirst, warmth and shelter, energy and sleep, injury and illness. A day is 24 ticks and the last 8 are night (cold). Fire and shelter keep you warm. HP reaching 0 ends the game.
+- **Weather**: each day has one weather, rolled by the engine from the world seed (day 1 is always clear; about 62% of days are clear, 20% rain, 10% cold snaps, 8% storms), so it needs no extra LLM call and no saved state. Rain, cold and storms chill you on top of day or night (a shelter keeps most of it out), rain and storms burn open fires down faster (a fire on a sheltered tile is safe), outdoor jobs are harder unless you are sheltered, and in a storm you cannot light a fire in the open until you have a shelter. The HUD shows a weather badge, the world gets a matching overlay (rain streaks, storm darkness and lightning, frost), the AI is told the weather in the status line, and suggestions put a shelter first when it turns foul.
 - **Goal**: endless survival by default. The optional ending: light a signal fire on the rocks on 3 different days and a ship answers.
 - **Story memory** (no extra LLM calls): the first reply also sets a story bible; each reply may add people and leads (merged and capped by `memory.js`); when the history gets long the next reply also returns a summary and old turns are dropped. All of it is saved and sent with every prompt, and shown in the Journal.
 - **Smart model router** (`router.js`): with the model set to `auto`, one shared router picks the cheapest available model for the chosen provider, rotates between models, and cools down ones that are rate limited or unavailable. Providers are small data definitions in that file.
@@ -34,7 +35,7 @@ Static site: import the repo into Vercel (no build settings needed). Only `main`
 
 ## Roadmap
 - Live testing and tuning of the prompt with all three providers
-- Richer scenes (weather, animals, more terrain)
+- Richer scenes (animals, more terrain)
 - Local model support
 
 ## License
