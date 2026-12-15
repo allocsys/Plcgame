@@ -196,3 +196,95 @@ test("camp: not in a village, once per tile, at most 3, costs time", () => {
   assert.equal(E.makeCamp(s, "F").ok, false);
   assert.equal(s.camps.length, E.MAX_CAMPS);
 });
+
+// ---- combat ----
+const fighter = (o = {}) => st({ st: { STR: 2, DEX: 1, WIS: 0, CHA: 0 }, ...o });
+const enc = (o = {}) => ({ name: "Wolf", tier: "easy", ...o });
+
+test("sanitize keeps a valid encounter and drops junk", () => {
+  assert.deepEqual(E.sanitize({ encounter: { name: "Bandit", tier: "hard", hp: 999 } }).encounter, { name: "Bandit", tier: "hard" });
+  assert.equal(E.sanitize({ encounter: { name: "Bandit", tier: "nope" } }).encounter.tier, "moderate");
+  assert.equal(E.sanitize({ encounter: { name: "  ", tier: "hard" } }).encounter, null);
+  assert.equal(E.sanitize({ encounter: "wolf" }).encounter, null);
+  assert.equal(E.sanitize({}).encounter, null);
+});
+
+test("startFight sets engine-owned enemy HP and refuses a second or post-game fight", () => {
+  const s = fighter();
+  assert.deepEqual(E.startFight(s, enc({ tier: "deadly" })), { name: "Wolf", tier: "deadly", hp: 24, max: 24, round: 0 });
+  assert.equal(E.startFight(s, enc()), null);
+  const over = fighter({ over: true });
+  assert.equal(E.startFight(over, enc()), null);
+  assert.equal(E.startFight(fighter(), { name: "X", tier: "bogus" }), null);
+});
+
+test("attack hits, deals STR-scaled damage, and the enemy answers", () => {
+  const s = fighter(); E.startFight(s, enc({ tier: "moderate" }));
+  // player d20 14 + 2 = 16 vs AC 12 hits; d6 4 + 1 = 5; enemy d20 15 + 2 = 17 vs AC 11 hits; d6 3
+  const r = E.fightRound(s, "attack", {}, seq(d20(14), die(4, 6), d20(15), die(3, 6)));
+  assert.equal(s.fight.hp, 11 - 5);
+  assert.equal(s.hp, 20 - 3);
+  assert.equal(r.end, null);
+  assert.equal(r.hp, -3);
+});
+
+test("killing blow ends the fight without a counterattack and may drop loot", () => {
+  const s = fighter(); E.startFight(s, enc({ tier: "trivial" })); // 4 hp
+  const r = E.fightRound(s, "attack", { code: "F" }, seq(d20(15), die(6, 6), 0.1, 0));
+  assert.equal(r.end, "won");
+  assert.equal(s.fight, null);
+  assert.equal(s.hp, 20);
+  assert.equal(r.item, "Wild herbs");
+});
+
+test("defend raises armour so a borderline enemy hit misses", () => {
+  const a = fighter(), b = fighter(); E.startFight(a, enc({ tier: "moderate" })); E.startFight(b, enc({ tier: "moderate" }));
+  // enemy d20 12 + 2 = 14: hits AC 11 but misses AC 15
+  E.fightRound(a, "attack", {}, seq(d20(1), d20(12), die(3, 6)));
+  E.fightRound(b, "defend", {}, seq(d20(12), die(3, 6)));
+  assert.ok(a.hp < 20);
+  assert.equal(b.hp, 20);
+});
+
+test("flee: success ends the fight, failure gives the enemy a free attack", () => {
+  const ok = fighter(); E.startFight(ok, enc());
+  const r1 = E.fightRound(ok, "flee", {}, seq(d20(18)));
+  assert.equal(r1.end, "fled"); assert.equal(ok.fight, null); assert.equal(ok.hp, 20);
+  const bad = fighter(); E.startFight(bad, enc());
+  const r2 = E.fightRound(bad, "flee", {}, seq(d20(2), d20(19), die(2, 4), die(2, 4)));
+  assert.equal(r2.end, null); assert.ok(bad.hp < 20); assert.ok(bad.fight);
+});
+
+test("night makes attacking and fleeing harder", () => {
+  const day = fighter(), night = fighter(); E.startFight(day, enc()); E.startFight(night, enc());
+  // d20 9 + 2 = 11 beats easy AC 10 by day, but not AC 12 at night
+  E.fightRound(day, "attack", { night: false }, seq(d20(9), die(3, 6), d20(1)));
+  E.fightRound(night, "attack", { night: true }, seq(d20(9), die(3, 6), d20(1)));
+  assert.ok(day.fight.hp < day.fight.max);
+  assert.equal(night.fight.hp, night.fight.max);
+});
+
+test("damage to the player is capped at 60% of max HP and HP reaching 0 loses", () => {
+  const s = fighter({ hp: 3 }); E.startFight(s, enc({ tier: "deadly" }));
+  const r = E.fightRound(s, "defend", {}, seq(d20(20), die(6, 6), die(6, 6), die(6, 6), die(6, 6)));
+  assert.equal(r.end, "lost"); assert.equal(s.hp, 0); assert.equal(s.fight, null);
+  const big = fighter(); E.startFight(big, enc({ tier: "deadly" }));
+  E.fightRound(big, "defend", {}, seq(d20(20), die(6, 6), die(6, 6), die(6, 6), die(6, 6)));
+  assert.equal(big.hp, 20 - Math.ceil(20 * E.MAX_HIT));
+});
+
+test("fightRound ignores bad actions and finished games", () => {
+  const s = fighter(); E.startFight(s, enc());
+  assert.equal(E.fightRound(s, "dance"), null);
+  assert.equal(E.fightRound(fighter(), "attack"), null);
+  s.over = true;
+  assert.equal(E.fightRound(s, "attack"), null);
+});
+
+test("cleanFight repairs or drops a stored fight", () => {
+  assert.equal(E.cleanFight(null), null);
+  assert.equal(E.cleanFight({ name: "Wolf", tier: "bogus", hp: 3 }), null);
+  assert.equal(E.cleanFight({ name: "", tier: "easy", hp: 3 }), null);
+  assert.deepEqual(E.cleanFight({ name: "Wolf", tier: "easy", hp: 999, round: -4 }), { name: "Wolf", tier: "easy", hp: 7, max: 7, round: 0 });
+  assert.deepEqual(E.cleanFight({ name: "Wolf", tier: "easy", hp: 0 }), { name: "Wolf", tier: "easy", hp: 1, max: 7, round: 0 });
+});

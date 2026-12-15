@@ -79,10 +79,16 @@
       narration: str(a.narration, 900),
       choices: (Array.isArray(a.choices) ? a.choices : []).map(c => str(c, 80)).filter(Boolean).slice(0, 4),
       check: null,
+      encounter: null,
       bible: clean(a.bible, 600),
       memory: { npcs: cleanNpcs(a.memory?.npcs), facts: cleanFacts(a.memory?.facts) },
       summary: clean(a.summary, 700)
     };
+    const en = a.encounter;
+    if (en && typeof en === "object") {
+      const name = clean(en.name, 24);
+      if (name) out.encounter = { name, tier: TIERS[en.tier] ? en.tier : "moderate" };
+    }
     const c = a.check;
     if (c && typeof c === "object") {
       const stat = String(c.stat || "").toUpperCase();
@@ -168,7 +174,67 @@
     return fx;
   }
 
-  const api = { STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  // Combat: the AI only names the enemy and its tier. The engine owns HP, attacks, defence and fleeing.
+  // Enemy by tier: hp, attack bonus. Armour class is the tier DC; damage dice come from TIERS.
+  const FOES = { trivial: { hp: 4, atk: 0 }, easy: { hp: 7, atk: 1 }, moderate: { hp: 11, atk: 2 }, hard: { hp: 16, atk: 3 }, deadly: { hp: 24, atk: 4 } };
+  const ACTIONS = ["attack", "defend", "flee"], GUARD = 4, FLEE_BASE = 10;
+  const armour = s => 10 + (s.st?.DEX ?? 0);
+  function startFight(s, enc) {
+    if (s.over || s.fight || !enc || !FOES[enc.tier]) return null;
+    s.fight = { name: enc.name, tier: enc.tier, hp: FOES[enc.tier].hp, max: FOES[enc.tier].hp, round: 0 };
+    return s.fight;
+  }
+  // Validate a stored fight (also used when loading a save).
+  function cleanFight(f) {
+    if (!f || typeof f !== "object" || !FOES[f.tier]) return null;
+    const max = FOES[f.tier].hp, hp = Number.isInteger(f.hp) ? clamp(f.hp, 1, max) : max;
+    const name = clean(f.name, 24);
+    return name ? { name, tier: f.tier, hp, max, round: Number.isInteger(f.round) && f.round >= 0 ? f.round : 0 } : null;
+  }
+  // One combat round. Mutates state. Returns { lines, end, hp, item } where end is "won", "fled", "lost" or null.
+  function fightRound(s, action, ctx = {}, rng = Math.random) {
+    const f = s.fight;
+    if (!f || s.over || !ACTIONS.includes(action)) return null;
+    const foe = FOES[f.tier], night = !!ctx.night, lines = [];
+    let end = null, item = null;
+    const hurt = () => {
+      const d = roll(20, rng), ac = armour(s) + (action === "defend" ? GUARD : 0);
+      const crit = d === 20, ok = crit || (d !== 1 && d + foe.atk >= ac);
+      if (!ok) { lines.push(f.name + " misses (d20 " + d + " + " + foe.atk + " vs AC " + ac + ")."); return; }
+      const dmg = Math.min(Math.ceil(s.max * MAX_HIT), rollDice(TIERS[f.tier].dmg, rng) + (crit ? rollDice(TIERS[f.tier].dmg, rng) : 0));
+      s.hp = clamp(s.hp - dmg, 0, s.max);
+      lines.push(f.name + " hits you" + (crit ? " hard" : "") + " for " + dmg + " (d20 " + d + " + " + foe.atk + " vs AC " + ac + ").");
+    };
+    const before = s.hp;
+    f.round++;
+    if (action === "attack") {
+      const d = roll(20, rng), bonus = s.st?.STR ?? 0, ac = TIERS[f.tier].dc + (night ? NIGHT_DC : 0);
+      const crit = d === 20, ok = crit || (d !== 1 && d + bonus >= ac);
+      if (ok) {
+        const dmg = roll(6, rng) + Math.floor(bonus / 2) + (crit ? roll(6, rng) : 0);
+        f.hp = Math.max(0, f.hp - dmg);
+        lines.push("You strike " + f.name + (crit ? " hard" : "") + " for " + dmg + " (d20 " + d + " + " + bonus + " vs " + ac + ").");
+      } else lines.push("You miss (d20 " + d + " + " + bonus + " vs " + ac + ").");
+      if (f.hp <= 0) end = "won";
+      else hurt();
+    } else if (action === "defend") {
+      lines.push("You raise your guard.");
+      hurt();
+    } else {
+      const d = roll(20, rng), bonus = s.st?.DEX ?? 0, dc = FLEE_BASE + FOES[f.tier].atk + (night ? NIGHT_DC : 0);
+      if (d === 20 || (d !== 1 && d + bonus >= dc)) { end = "fled"; lines.push("You slip away (d20 " + d + " + " + bonus + " vs " + dc + ")."); }
+      else { lines.push("You fail to escape (d20 " + d + " + " + bonus + " vs " + dc + ")."); hurt(); }
+    }
+    if (!end && s.hp <= 0) end = "lost";
+    if (end === "won") {
+      lines.push(f.name + " falls.");
+      if (rng() < LOOT_CHANCE) item = pickItem(null, ctx.code, rng);
+    }
+    if (end) s.fight = null;
+    return { lines, end, hp: s.hp - before, item, round: f.round };
+  }
+
+  const api = { FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();

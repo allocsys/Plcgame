@@ -11,18 +11,19 @@ const ROLES={
  advisor:"ROLE: ADVISOR. Keep narration brief, then give out-of-character tactical advice about risks and opportunities."};
 const load=k=>{try{return JSON.parse(LS[k])}catch{return null}};
 const okSave=s=>s&&typeof s=="object"&&Number.isFinite(s.hp)&&Number.isFinite(s.max)&&s.max>0&&s.st&&typeof s.st=="object"&&[s.inv,s.seen,s.h,s.log].every(Array.isArray)&&G[s.y]?.[s.x]!==undefined;
-const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.mem=Engine.cleanMemory(s.mem);s.time=Number.isInteger(s.time)&&s.time>=0?s.time:0;s.camps=[...new Set(Array.isArray(s.camps)?s.camps:[])].filter(k=>/^\d,\d$/.test(k)&&G[+k[2]]?.[+k[0]]&&G[+k[2]][+k[0]]!="V").slice(0,Engine.MAX_CAMPS);s.won=!!s.won;s.over=!!s.over||s.won;return s};
+const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.mem=Engine.cleanMemory(s.mem);s.time=Number.isInteger(s.time)&&s.time>=0?s.time:0;s.camps=[...new Set(Array.isArray(s.camps)?s.camps:[])].filter(k=>/^\d,\d$/.test(k)&&G[+k[2]]?.[+k[0]]&&G[+k[2]][+k[0]]!="V").slice(0,Engine.MAX_CAMPS);s.won=!!s.won;s.over=!!s.over||s.won;s.fight=s.over?null:Engine.cleanFight(s.fight);return s};
 let cfg=load("pclCfg"),busy=false,S=load("pclSave");
 if(!cfg||typeof cfg!="object"||!DEF[cfg.prov])cfg={prov:"anthropic"};
 S=okSave(S)?tidy(S):fresh();
 let pend=false; // a travel move is in flight: do not persist it until the AI has answered
 const persist=()=>{if(pend)return;try{LS.pclSave=JSON.stringify(S)}catch{}};
-function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false,mem:Engine.emptyMem(),time:0,camps:[]};reveal(s);return s}
+function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false,mem:Engine.emptyMem(),time:0,camps:[],fight:null};reveal(s);return s}
 function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
-const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}; time: day ${Engine.dayNum(S.time)}, ${Engine.isNight(S.time)?"night":"daylight"}]`;
+const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}; time: day ${Engine.dayNum(S.time)}, ${Engine.isNight(S.time)?"night":"daylight"}${S.fight?"; in combat with "+S.fight.name:""}]`;
 const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
-Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","tier":"trivial|easy|moderate|hard|deadly","stakes":"harm|loot|heal|none","success":"1 sentence","fail":"1 sentence","item":"optional short item name when stakes is loot"},"choices":["3 short next actions"]}
+Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","tier":"trivial|easy|moderate|hard|deadly","stakes":"harm|loot|heal|none","success":"1 sentence","fail":"1 sentence","item":"optional short item name when stakes is loot"},"choices":["3 short next actions"],"encounter":null or {"name":"enemy, max 3 words","tier":"trivial|easy|moderate|hard|deadly"}}
 Optional memory fields, to keep the story consistent over a long game: "bible" (ONLY when no STORY BIBLE is given below: 2-3 sentences setting this playthrough's scenario, tone, a hook and 3 named NPCs with goals; the Hollow Tower and the crown stay the goal), "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new or changed NPCs and plot facts worth remembering, max 3 each). Obey the memory below and never contradict it. If the user message contains [SUMMARIZE], also add "summary": at most 110 words that replace EARLIER EVENTS and fold in the 2 oldest exchanges of the history shown.
+Use "encounter" only when a hostile creature or person forces a fight: the engine then runs the combat itself (HP, attacks, defence, fleeing). Narrate only the confrontation, keep "check" null and never write combat results. Later turns may show [ENGINE: combat ...] with the outcome: continue the story from it.
 Use "check" whenever the outcome is uncertain or risky: the engine then sets the DC, rolls the dice and applies any damage, healing or loot itself. Night makes checks harder: when the STATE line says night, describe darkness and danger. Never write numbers for DC, damage, healing or HP, and never say in "narration" that the player gained or lost HP or items: narrate the attempt only. The "success" and "fail" sentences describe the result and are shown after the roll.
 ${ROLES[S.role]}
 ${Engine.memoryText(S.mem)||"(no memory yet)"}`;
@@ -56,7 +57,7 @@ function apply(r){
  if(S.hp<=0){S.over=true;add("err","You have fallen. Open settings to start a new game.")}
  return fx}
 async function send(t,mv){
- if(busy||S.over)return;
+ if(busy||S.over||S.fight)return;
  if(!cfg.key)return openCfg();
  const prev=mv&&{x:S.x,y:S.y,seen:[...S.seen],time:S.time},mark=S.log.length;
  if(mv){S.x=mv.x;S.y=mv.y;S.time++;reveal(S);pend=true}
@@ -72,22 +73,37 @@ async function send(t,mv){
    const line=`${r.stat} check (${r.tier}${Engine.isNight(S.time)?", night":""}): d20 ${r.d} + ${r.bonus} = ${r.total} vs DC ${r.dc} (${Math.round(r.odds*100)}%) - ${r.crit?"critical ":""}${r.ok?"success":"failure"}`;
    roll(add("dice "+(r.ok?"ok":"no"),line),line);
    const fx=apply(r);note=" [ENGINE: "+(r.ok?"success":"failure")+(r.crit?" (critical)":"")+"; HP change "+fx.hp+(fx.added?"; gained "+fx.added:"")+"]"}
+  if(a.encounter&&!win&&!r&&Engine.startFight(S,a.encounter)){const f=S.fight;add("dice no","\u2694 "+f.name+" ("+f.tier+") attacks! "+f.hp+" HP");note=" [ENGINE: combat with "+f.name+" begins]"}
   Engine.mergeMemory(S.mem,{bible:a.bible,...a.memory,summary:sumReq?a.summary:""});
-  S.h.push({role:"user",content:user.replace("\n[SUMMARIZE]","")},{role:"assistant",content:a.narration+(r?" "+r.text+note:"")});
+  S.h.push({role:"user",content:user.replace("\n[SUMMARIZE]","")},{role:"assistant",content:a.narration+(r?" "+r.text:"")+note});
   if(sumReq&&a.summary)S.h=S.h.slice(-8);else if(S.h.length>60)S.h=S.h.slice(-40);
   S.choices=win?[]:a.choices;
   if(win&&Engine.arrive(S,"T")){add("dice ok","You recovered the Hollow Crown. You have won.");$("#win").showModal()}
  }catch(e){
   if(prev){S.x=prev.x;S.y=prev.y;S.seen=prev.seen;S.time=prev.time;S.log.length=mark;paint()}else S.choices=[t];
-  pend=false;add("err","Error: "+e.message+". Check your key, model and connection, then try again.")}
+  S.fight=null;pend=false;add("err","Error: "+e.message+". Check your key, model and connection, then try again.")}
  pend=false;busy=false;ui()}
+const FOEC={attack:"Attack",defend:"Defend",flee:"Flee"};
+function fightAct(a){
+ if(busy||S.over||!S.fight)return;
+ const f=S.fight,night=Engine.isNight(S.time),r=Engine.fightRound(S,a,{code:G[S.y][S.x],night});
+ if(!r)return;
+ r.lines.forEach((l,i)=>add(i==r.lines.length-1&&r.end=="won"?"dice ok":"dice",l));
+ if(r.hp)add("dice "+(r.hp<0?"no":"ok"),(r.hp>0?"+":"")+r.hp+" HP");
+ if(r.item){const fx=Engine.apply(S,{hp:0,item:r.item});add("dice ok",fx.added?"+ "+fx.added:fx.blocked)}
+ if(r.end){
+  const out={won:"you defeated "+f.name,fled:"you escaped from "+f.name,lost:"you were killed by "+f.name}[r.end];
+  const last=S.h[S.h.length-1];if(last?.role=="assistant")last.content+=" [ENGINE: combat over, "+out+"; HP now "+S.hp+"/"+S.max+"]";
+  if(r.end=="lost"){S.over=true;add("err","You have fallen. Open settings to start a new game.")}
+  else add("n",r.end=="won"?"The fight is over. "+f.name+" is defeated.":"You break away from "+f.name+" and catch your breath.")}
+ ui()}
 function camp(){
- if(busy||S.over)return;
+ if(busy||S.over||S.fight)return;
  const c=G[S.y][S.x],was=Engine.isNight(S.time),m=Engine.restPlace(S,c)?Engine.rest(S,c):Engine.makeCamp(S,c);
  if(m.msg)add(m.ok?"dice ok":"err",m.msg+(m.ok&&!was&&Engine.isNight(S.time)?" Night falls.":""));
  ui()}
 function move(dx,dy){
- if(busy||S.over)return;
+ if(busy||S.over||S.fight)return;
  const x=S.x+dx,y=S.y+dy,c=G[y]?.[x];
  if(!c)return add("err","The map ends there.");
  if(c=="W")return add("err","The Black Lake blocks the way.");
@@ -110,9 +126,11 @@ function ui(){
   if(x==S.x&&y==S.y){d.className="me";d.textContent="🧙"}
   return d}));
  if(sc)sc.update({seen:S.seen,x:S.x,y:S.y,camps:S.camps,night:Engine.isNight(S.time)});
- $("#choices").replaceChildren(...((busy||S.over)?[]:S.choices||[]).map(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
+ const foe=$("#foe"),f=S.fight;foe.hidden=!f;
+ if(f){foe.replaceChildren();const n=document.createElement("b");n.textContent="\u2694 "+f.name;const h=document.createElement("div");h.className="hp foe";const i=document.createElement("i");i.style.width=f.hp/f.max*100+"%";h.append(i);const t=document.createElement("span");t.textContent=f.hp+"/"+f.max+" HP \u00b7 round "+(f.round+1);foe.append(n,h,t)}
+ $("#choices").replaceChildren(...(f&&!S.over?Engine.ACTIONS.map(a=>{const b=document.createElement("button");b.textContent=FOEC[a];b.disabled=busy;b.onclick=()=>fightAct(a);return b}):(busy||S.over)?[]:S.choices||[]).map(c=>{if(c instanceof Node)return c;const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
  toEnd();
- document.querySelectorAll(".pad button,#f button,#camp").forEach(b=>b.disabled=busy||S.over);
+ document.querySelectorAll(".pad button,#f button,#camp").forEach(b=>b.disabled=busy||S.over||!!S.fight);
  $("#st").textContent=busy?"✦ The story stirs":(R.via?"via "+R.via:"");
  persist()}
 function paint(){$("#log").replaceChildren(...S.log.map(mk));toEnd()}
@@ -134,6 +152,6 @@ $("#new").onclick=()=>{if(confirm("Start a new game? Current progress will be lo
 $("#again").onclick=newGame;
 $("#winx").onclick=()=>$("#win").close();
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
-$("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
+$("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v&&S.fight)return add("err","You are in a fight: attack, defend or flee.");if(v){$("#in").value="";send(v)}};
 document.querySelectorAll(".pad button").forEach(b=>b.onclick=()=>move(...b.dataset.d.split(",").map(Number)));
 paint();ui();showMap(LS.pclMap!=="0");cfg.key?start():openCfg();
