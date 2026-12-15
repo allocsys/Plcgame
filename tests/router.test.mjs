@@ -140,3 +140,33 @@ test("timeout: a hung model list falls back to the seed models", async () => {
   assert.equal(await R.route("openai", "s", msgs, "auto", "sk-test123"), "ok");
   assert.ok(Router.PROVIDERS.openai.seed.includes(calls[0]));
 });
+
+test("gemini: discovers newest stable models per tier, key sent as a header", async () => {
+  const calls = [];
+  const model = (n, methods = ["generateContent"]) => ({ name: "models/" + n, supportedGenerationMethods: methods });
+  const f = async (url, init) => {
+    if (url.includes("/models?")) {
+      assert.equal(init.headers["x-goog-api-key"], "key-abcdef");
+      assert.ok(!url.includes("key-abcdef"));
+      return res(200, { models: [model("gemini-2.0-flash-lite"), model("gemini-4.0-flash-lite"), model("gemini-3.5-flash-lite"), model("gemini-4.0-flash"),
+        model("gemini-4.0-pro"), model("gemini-4.0-flash-image"), model("gemini-4.0-flash-preview-tts"), model("gemma-4-31b-it"), model("gemini-9-flash", ["embedContent"])] });
+    }
+    calls.push(url.match(/models\/([^:]+):/)[1]);
+    return res(500, {});
+  };
+  const R = Router.create({ fetch: f, store: memStore() });
+  await assert.rejects(R.route("gemini", "s", msgs, "auto", "key-abcdef"), /busy or unavailable/);
+  assert.deepEqual(calls, ["gemini-4.0-flash-lite", "gemini-3.5-flash-lite", "gemini-4.0-flash", "gemma-4-31b-it"]);
+});
+
+test("gemini: an empty or failed model list falls back to the seed models", async () => {
+  const calls = [];
+  const f = async url => {
+    if (url.includes("/models?")) return res(503, {});
+    calls.push(url.match(/models\/([^:]+):/)[1]);
+    return res(200, { candidates: [{ content: { parts: [{ text: "ok" }] } }] });
+  };
+  const R = Router.create({ fetch: f, store: memStore() });
+  await R.route("gemini", "s", msgs, "auto", "k");
+  assert.equal(calls[0], Router.PROVIDERS.gemini.seed[0]);
+});

@@ -20,7 +20,7 @@
     : { ms: 6e4, why: "error" };
 
   // ---- Providers ----
-  // fixed | listUrl+headers+parseList+seed : where candidate models come from
+  // listUrl+headers+parseList+seed         : where candidate models come from (seed = fallback)
   // tier(id) (+ver, rotateTop)             : cheapest tier first; newest first inside a tier
   // req / text / err                       : build the request, read the reply, classify failures
   //   err returns {fatal:message} to stop, or {ms,why} to cool the model down and try the next.
@@ -32,8 +32,19 @@
   const PROVIDERS = {
     gemini: {
       label: "Gemini", prefix: "gem:", max: 8,
-      fixed: GEM_TIERS.flat(),
-      tier: m => GEM_TIERS.findIndex(t => t.includes(m)),
+      listUrl: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+      headers: key => ({ "x-goog-api-key": key }),
+      invalid: "Invalid Gemini API key",
+      seed: GEM_TIERS.flat(),
+      // Stable text models only, and the two newest of each tier so rotation never drifts to old ones.
+      parseList(j) {
+        const ids = (j.models || []).filter(x => (x.supportedGenerationMethods || []).includes("generateContent"))
+          .map(x => String(x.name || "").replace(/^models\//, ""))
+          .filter(id => /^gemini-\d+(\.\d+)?-flash(-lite)?$|^gemma-\d+-.*-it$/.test(id));
+        return [0, 1, 2].flatMap(t => ids.filter(id => this.tier(id) == t).sort((a, b) => this.ver(b) - this.ver(a)).slice(0, 2));
+      },
+      tier: id => /flash-lite/.test(id) ? 0 : /flash/.test(id) ? 1 : 2,
+      ver: id => parseFloat((id.match(/\d+(?:\.\d+)?/) || [0])[0]),
       req(m, sys, msgs, key) {
         const body = { contents: msgs.map(x => ({ role: x.role == "user" ? "user" : "model", parts: [{ text: x.content }] })) };
         if (m.startsWith("gemma")) body.contents[0].parts[0].text = sys + "\n\n" + body.contents[0].parts[0].text;
@@ -125,7 +136,6 @@
     const cool = (k, ms, why) => { health[k] = { until: now() + ms, why }; write("pclHealth", health); };
 
     async function models(p, id, key) {
-      if (p.fixed) return p.fixed;
       const c = read("pclModels", {})[id];
       if (c && c.k == key.slice(-6) && now() - c.t < TTL) return c.m;
       try {
