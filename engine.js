@@ -35,13 +35,49 @@
   const text = v => str(v && typeof v === "object" ? v.text : v, 300);
   const itemName = v => str(typeof v === "string" ? v.replace(/[^\p{L} '\-]/gu, "") : "", 24);
 
+  // Story memory: scenario bible, NPCs, facts and a rolling summary. The AI proposes, the code merges with caps.
+  const MAX_NPC = 8, MAX_FACT = 12;
+  const emptyMem = () => ({ bible: "", npcs: [], facts: [], summary: "" });
+  const clean = (v, n) => str(typeof v === "string" ? v : "", n);
+  const cleanNpcs = v => (Array.isArray(v) ? v : []).map(n => ({ name: clean(n?.name, 24), note: clean(n?.note, 120) })).filter(n => n.name);
+  const cleanFacts = v => (Array.isArray(v) ? v : []).map(f => clean(f, 120)).filter(Boolean);
+  // Validate a stored memory object (also used when loading a save).
+  function cleanMemory(m) {
+    const o = m && typeof m === "object" ? m : {};
+    return { bible: clean(o.bible, 600), npcs: cleanNpcs(o.npcs).slice(-MAX_NPC), facts: cleanFacts(o.facts).slice(-MAX_FACT), summary: clean(o.summary, 700) };
+  }
+  // Merge an AI update into the memory. The bible is set once; NPCs are upserted by name; facts are deduplicated; oldest entries fall off.
+  function mergeMemory(mem, upd) {
+    const u = upd || {};
+    if (!mem.bible && u.bible) mem.bible = u.bible;
+    if (u.summary) mem.summary = u.summary;
+    for (const n of u.npcs || []) {
+      const i = mem.npcs.findIndex(x => x.name.toLowerCase() === n.name.toLowerCase());
+      if (i >= 0) mem.npcs.splice(i, 1);
+      mem.npcs.push(n);
+    }
+    for (const f of u.facts || []) if (!mem.facts.includes(f)) mem.facts.push(f);
+    mem.npcs = mem.npcs.slice(-MAX_NPC);
+    mem.facts = mem.facts.slice(-MAX_FACT);
+    return mem;
+  }
+  const memoryText = m => [
+    m.bible && "STORY BIBLE: " + m.bible,
+    m.npcs.length && "NPCS: " + m.npcs.map(n => n.name + (n.note ? " (" + n.note + ")" : "")).join("; "),
+    m.facts.length && "FACTS: " + m.facts.join("; "),
+    m.summary && "EARLIER EVENTS: " + m.summary
+  ].filter(Boolean).join("\n");
+
   // Reduce whatever the AI sent to a safe intent. Numbers (hp, dc, damage) and unrolled outcomes are dropped.
   function sanitize(raw) {
     const a = raw && typeof raw === "object" ? raw : {};
     const out = {
       narration: str(a.narration, 900),
       choices: (Array.isArray(a.choices) ? a.choices : []).map(c => str(c, 80)).filter(Boolean).slice(0, 4),
-      check: null
+      check: null,
+      bible: clean(a.bible, 600),
+      memory: { npcs: cleanNpcs(a.memory?.npcs), facts: cleanFacts(a.memory?.facts) },
+      summary: clean(a.summary, 700)
     };
     const c = a.check;
     if (c && typeof c === "object") {
@@ -106,7 +142,7 @@
     return fx;
   }
 
-  const api = { STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive };
+  const api = { STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();

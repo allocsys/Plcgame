@@ -11,19 +11,21 @@ const ROLES={
  advisor:"ROLE: ADVISOR. Keep narration brief, then give out-of-character tactical advice about risks and opportunities."};
 const load=k=>{try{return JSON.parse(LS[k])}catch{return null}};
 const okSave=s=>s&&typeof s=="object"&&Number.isFinite(s.hp)&&Number.isFinite(s.max)&&s.max>0&&s.st&&typeof s.st=="object"&&[s.inv,s.seen,s.h,s.log].every(Array.isArray)&&G[s.y]?.[s.x]!==undefined;
-const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.won=!!s.won;s.over=!!s.over||s.won;return s};
+const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.mem=Engine.cleanMemory(s.mem);s.won=!!s.won;s.over=!!s.over||s.won;return s};
 let cfg=load("pclCfg"),busy=false,S=load("pclSave");
 if(!cfg||typeof cfg!="object"||!DEF[cfg.prov])cfg={prov:"anthropic"};
 S=okSave(S)?tidy(S):fresh();
 let pend=false; // a travel move is in flight: do not persist it until the AI has answered
 const persist=()=>{if(pend)return;try{LS.pclSave=JSON.stringify(S)}catch{}};
-function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false};reveal(s);return s}
+function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false,mem:Engine.emptyMem()};reveal(s);return s}
 function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
 const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}]`;
 const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
 Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","tier":"trivial|easy|moderate|hard|deadly","stakes":"harm|loot|heal|none","success":"1 sentence","fail":"1 sentence","item":"optional short item name when stakes is loot"},"choices":["3 short next actions"]}
+Optional memory fields, to keep the story consistent over a long game: "bible" (ONLY when no STORY BIBLE is given below: 2-3 sentences setting this playthrough's scenario, tone, a hook and 3 named NPCs with goals; the Hollow Tower and the crown stay the goal), "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new or changed NPCs and plot facts worth remembering, max 3 each). Obey the memory below and never contradict it. If the user message contains [SUMMARIZE], also add "summary": at most 110 words that replace EARLIER EVENTS and fold in the 2 oldest exchanges of the history shown.
 Use "check" whenever the outcome is uncertain or risky: the engine then sets the DC, rolls the dice and applies any damage, healing or loot itself. Never write numbers for DC, damage, healing or HP, and never say in "narration" that the player gained or lost HP or items: narrate the attempt only. The "success" and "fail" sentences describe the result and are shown after the roll.
-${ROLES[S.role]}`;
+${ROLES[S.role]}
+${Engine.memoryText(S.mem)||"(no memory yet)"}`;
 
 // AI calls go through the shared router (router.js): model choice, rotation and cooldowns live there.
 const R=Router.create({store:LS});
@@ -60,7 +62,7 @@ async function send(t,mv){
  if(mv){S.x=mv.x;S.y=mv.y;reveal(S);pend=true}
  const win=!!mv&&G[mv.y][mv.x]=="T";
  busy=true;ui();add("you","> "+t);
- const user=stateLine()+"\nPLAYER: "+t+(win?"\n[ENGINE: the player reaches the Hollow Tower and recovers the lost crown. The game ends here: narrate the ending, with check null and choices [].]":"");
+ const sumReq=S.h.length>=20,user=stateLine()+"\nPLAYER: "+t+(sumReq?"\n[SUMMARIZE]":"")+(win?"\n[ENGINE: the player reaches the Hollow Tower and recovers the lost crown. The game ends here: narrate the ending, with check null and choices [].]":"");
  try{
   const raw=await ai(SYS(),[...S.h.slice(-10),{role:"user",content:user}]);
   const a=Engine.sanitize(JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1)));
@@ -70,7 +72,9 @@ async function send(t,mv){
    const line=`${r.stat} check (${r.tier}): d20 ${r.d} + ${r.bonus} = ${r.total} vs DC ${r.dc} (${Math.round(r.odds*100)}%) - ${r.crit?"critical ":""}${r.ok?"success":"failure"}`;
    roll(add("dice "+(r.ok?"ok":"no"),line),line);
    const fx=apply(r);note=" [ENGINE: "+(r.ok?"success":"failure")+(r.crit?" (critical)":"")+"; HP change "+fx.hp+(fx.added?"; gained "+fx.added:"")+"]"}
-  S.h.push({role:"user",content:user},{role:"assistant",content:a.narration+(r?" "+r.text+note:"")});
+  Engine.mergeMemory(S.mem,{bible:a.bible,...a.memory,summary:sumReq?a.summary:""});
+  S.h.push({role:"user",content:user.replace("\n[SUMMARIZE]","")},{role:"assistant",content:a.narration+(r?" "+r.text+note:"")});
+  if(sumReq&&a.summary)S.h=S.h.slice(-8);else if(S.h.length>60)S.h=S.h.slice(-40);
   S.choices=win?[]:a.choices;
   if(win&&Engine.arrive(S,"T")){add("dice ok","You recovered the Hollow Crown. You have won.");$("#win").showModal()}
  }catch(e){
