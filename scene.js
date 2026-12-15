@@ -102,7 +102,7 @@ function create(container, { grid, state, onLost }) {
   container.append(cv);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0f1a17, 7, 15);
+  scene.fog = new THREE.Fog(0x0f1a17, 5, 11);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
   scene.add(new THREE.HemisphereLight(0xaec6e8, 0x1d2620, 0.95));
   const sun = new THREE.DirectionalLight(0xffd9a0, 1.3); sun.position.set(-4, 7, 3); scene.add(sun);
@@ -110,13 +110,14 @@ function create(container, { grid, state, onLost }) {
   const n = grid.length, off = (n - 1) / 2;
   const world = buildWorld(grid); scene.add(world);
 
-  // Fog of war: an opaque veil over every tile that has not been seen yet.
-  const veils = new Map();
+  // Fog of war: a short dark slab over every tile that has not been seen yet; the tile itself is hidden while covered.
+  const veils = new Map(), tiles = new Map();
   world.children.forEach(t => {
     const m = new THREE.MeshBasicMaterial({ color: 0x070b09, transparent: true, opacity: 1 });
-    const v = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.6, 1.02), m);
-    v.position.set(t.position.x, 0.8, t.position.z);
-    v.userData.goal = 1; scene.add(v); veils.set(t.userData.x + "," + t.userData.y, v);
+    const v = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.5, 1.02), m);
+    v.position.set(t.position.x, 0.25, t.position.z);
+    const k = t.userData.x + "," + t.userData.y;
+    v.userData.goal = 1; scene.add(v); veils.set(k, v); tiles.set(k, t);
   });
 
   // Player marker: lantern spirit with a ring and a warm light.
@@ -136,7 +137,9 @@ function create(container, { grid, state, onLost }) {
   }
   setState(state);
   cur.x = goal.x; cur.z = goal.z;
-  veils.forEach(v => { v.material.opacity = v.userData.goal; v.visible = v.userData.goal > 0; });
+  const syncVeils = () => veils.forEach((v, k) => { v.visible = v.material.opacity > 0.02; tiles.get(k).visible = v.material.opacity < 0.98; });
+  veils.forEach(v => { v.material.opacity = v.userData.goal; });
+  syncVeils();
 
   const resize = () => {
     const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
@@ -144,7 +147,7 @@ function create(container, { grid, state, onLost }) {
   };
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
 
-  let raf = 0, last = performance.now();
+  let raf = 0, last = performance.now(), active = true;
   const look = new THREE.Vector3();
   const tick = now => {
     raf = requestAnimationFrame(tick);
@@ -158,17 +161,27 @@ function create(container, { grid, state, onLost }) {
     veils.forEach(v => {
       const g = v.userData.goal, o = v.material.opacity;
       v.material.opacity = reduce ? g : o + (g - o) * (1 - Math.exp(-dt * 4));
-      v.visible = v.material.opacity > 0.02;
     });
+    syncVeils();
     look.set(cur.x, 0.2, cur.z);
-    camera.position.set(cur.x, 5.2, cur.z + 5.4); camera.lookAt(look);
+    camera.position.set(cur.x, 3.7, cur.z + 3.9); camera.lookAt(look);
     renderer.render(scene, camera);
   };
   raf = requestAnimationFrame(tick);
 
+  // Pause the render loop while the map is hidden; snap to the current state when it comes back.
+  function setActive(on) {
+    if (on === active) return;
+    active = on;
+    if (!on) { cancelAnimationFrame(raf); raf = 0; return; }
+    cur.x = goal.x; cur.z = goal.z;
+    veils.forEach(v => { v.material.opacity = v.userData.goal; });
+    last = performance.now(); raf = requestAnimationFrame(tick);
+  }
+
   cv.addEventListener("webglcontextlost", e => { e.preventDefault(); cancelAnimationFrame(raf); onLost?.(); });
   return {
-    update: setState,
+    update: setState, setActive,
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); cv.remove(); }
   };
 }
