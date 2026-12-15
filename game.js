@@ -37,11 +37,13 @@ async function play(plan) {
 async function local(cmd, label) {
   if (busy || S.g.over) return;
   const plan = Turn.localPlan(cmd, S.world);
-  if (!plan) return;
-  busy = true; ui(); add("you", "> " + (label || (typeof cmd == "string" ? cmd : cmd.to ? "go to " + cmd.to : "go to " + cmd.x + "," + cmd.y)));
+  if (plan) return run(plan, label || (typeof cmd == "string" ? cmd : cmd.to ? "go to " + cmd.to : "go to " + cmd.x + "," + cmd.y));
+}
+async function run(plan, label) {
+  busy = true; ui(); add("you", "> " + label);
   try {
     const res = await play(plan);
-    S.h.push(...Turn.localHistory(label || (typeof cmd == "string" ? cmd : "go"), res.events, S.g, S.world));
+    S.h.push(...Turn.localHistory(label, res.events, S.g, S.world));
     if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
     if (S.g.over) { S.choices = []; finish() }
   } catch (e) { add("err", "Error: " + e.message) }
@@ -51,6 +53,8 @@ async function local(cmd, label) {
 // One player command: build the prompt, get the plan, let the engine run it, show what happened.
 async function send(t, shown) {
   if (busy || S.g.over) return;
+  const plain = Intent.parse(t); // plain commands run in the engine alone, no AI call
+  if (plain) return run(plain, t);
   if (!cfg.key) return openCfg();
   busy = true; ui(); add("you", "> " + (shown || t));
   const sumReq = S.h.length >= 20, user = Turn.userMessage(S.g, S.world, t, sumReq);
@@ -138,7 +142,7 @@ function ui() {
 }
 function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
 const OPEN = "[OPENING] I wake up on the shore.";
-const OFFLINE = "You wake up on the shore of an unknown island. Pick an action, or tap the map to walk. Add an AI key in settings (the gear) for the full story.";
+const OFFLINE = "You wake up on the shore of an unknown island. Type a command like fish or chop wood, or tap the map to walk. Add an AI key in settings (the gear) for the full story.";
 function start() { if (S.log.length) return; if (cfg.key) send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
 function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#dlg").showModal() }
 
