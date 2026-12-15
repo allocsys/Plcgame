@@ -531,3 +531,26 @@ test("fenStatus tells the AI where Fen stands", () => {
   assert.match(E.fenStatus(withFen({ fen: { hp: 0, max: 12, gone: false } })), /down/);
   assert.match(E.fenStatus(withFen({ fen: { hp: 0, max: 12, gone: true } })), /lost/);
 });
+
+test("questLog shows the goal and the story memory, and the run status", () => {
+  const mem = { bible: "A drowned kingdom.", npcs: [{ name: "Mara", note: "ferrywoman" }], facts: ["The bridge is out"], summary: "You crossed the marsh." };
+  const q = E.questLog(st({ mem }));
+  assert.match(q.goal, /Hollow Tower/);
+  assert.deepEqual([q.bible, q.npcs, q.facts, q.summary], [mem.bible, mem.npcs, mem.facts, mem.summary]);
+  assert.deepEqual([q.done, q.failed], [false, false]);
+  assert.deepEqual([E.questLog(st({ won: true })).done, E.questLog(st({ won: true })).failed], [true, false]);
+  assert.deepEqual([E.questLog(st({ over: true })).done, E.questLog(st({ over: true })).failed], [false, true]);
+  assert.deepEqual([E.questLog(st({ over: true, won: true })).done, E.questLog(st({ over: true, won: true })).failed], [true, false]);
+});
+
+test("questLog is read-only and tolerates missing or broken memory", () => {
+  const s = st({ mem: { bible: "b", npcs: [{ name: "Mara", note: "x" }], facts: ["f"], summary: "s" } });
+  const before = JSON.stringify(s);
+  E.questLog(s);
+  assert.equal(JSON.stringify(s), before);
+  for (const bad of [undefined, null, "x", 5, {}, { mem: null }, { mem: "x" }, { mem: { npcs: "x", facts: 3 } }]) {
+    const q = E.questLog(bad);
+    assert.deepEqual([q.bible, q.npcs, q.facts, q.summary], ["", [], [], ""]);
+    assert.match(q.goal, /crown/);
+  }
+});
