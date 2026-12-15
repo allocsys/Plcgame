@@ -10,6 +10,49 @@ let cfg = load("pclCfg"), busy = false, S = Turn.cleanSave(load("pclSurv")) || T
 if (!cfg || typeof cfg != "object" || !DEF[cfg.prov]) cfg = { prov: "anthropic" };
 const persist = () => { try { LS.pclSurv = JSON.stringify(S) } catch { } };
 
+// Named games. The running game autosaves in pclSurv; a named one is also copied to its slot when saved or set aside.
+const slots = () => Turn.cleanSlots(load("pclSlots"));
+function writeSlots(list) { try { LS.pclSlots = JSON.stringify(list); return true } catch { return false } }
+function stash() { if (!S.name) return true; const l = Turn.putSlot(slots(), S); return !!l && writeSlots(l) }
+// Replace the running game, keeping the old one if it is named.
+function swap(next, ask) {
+  if (busy) return;
+  const kept = S.name && S.name != next.name && stash();
+  if (!kept && ask && !confirm("The current game is not saved and will be lost. Continue?")) return;
+  S = next; for (const d of document.querySelectorAll("dialog[open]")) d.close(); $("#toasts").replaceChildren(); paint(); ui(); start()
+}
+const note = t => { $("#gmsg").textContent = t };
+function drawGames() {
+  const btn = (t, f, label) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = f; if (label) b.setAttribute("aria-label", label); return b };
+  $("#gname").value = S.name;
+  $("#glist").replaceChildren(...slots().map(s => {
+    const li = document.createElement("li"), t = document.createElement("span");
+    t.textContent = s.name + " (day " + Survival.dayNum(s.g.time) + (s.g.over ? ", over" : "") + ")";
+    li.append(t, btn("Load", () => swap(s, true), "Load " + s.name), btn("Delete", () => { if (confirm("Delete " + s.name + "?")) { writeSlots(slots().filter(x => x.name != s.name)); if (S.name == s.name) S.name = ""; persist(); drawGames() } }, "Delete " + s.name));
+    return li
+  }))
+}
+$("#gbtn").onclick = () => { note(""); drawGames(); $("#games").showModal() };
+$("#gx").onclick = () => $("#games").close();
+$("#gsave").onclick = () => {
+  const name = $("#gname").value.trim().slice(0, Turn.MAX_NAME), old = S.name;
+  if (!name) return note("Give the game a name first.");
+  if (name != old && slots().some(s => s.name == name) && !confirm("Replace the saved game " + name + "?")) return;
+  S.name = name;
+  if (stash()) { persist(); drawGames(); note("Saved.") }
+  else { S.name = old; note("Could not save: delete a saved game first (up to " + Turn.MAX_SLOTS + ").") }
+};
+$("#gexport").onclick = () => {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([Turn.exportSave(S)], { type: "application/json" }));
+  a.download = "castaway-" + (S.name.replace(/[^\w-]+/g, "-") || "day-" + Survival.dayNum(S.g.time)) + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+};
+$("#gimport").onclick = () => $("#gfile").click();
+$("#gfile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try { if (f.size > 2e6) throw new Error("That file is too large."); swap(Turn.importSave(await f.text()), true) } catch (err) { note(err.message) }
+};
+
 // AI calls go through the shared router (router.js): model choice, rotation and cooldowns live there.
 const R = Router.create({ store: LS });
 const ai = (sys, msgs) => R.route(cfg.prov, sys, msgs, cfg.model, cfg.key, cfg.url);
@@ -315,8 +358,8 @@ $("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.c
 const showUrl = () => { $("#url-row").hidden = $("#prov").value != "local" };
 $("#prov").onchange = e => { $("#model").value = DEF[e.target.value]; showUrl() };
 $("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), url: Router.localBase($("#url").value), story: $("#story-mode").value }; try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
-function newGame() { S = Turn.fresh(newSeed()); $("#dlg").close(); $("#end").close(); paint(); ui(); start() }
-$("#new").onclick = () => { if (confirm("Start a new game? Current progress will be lost.")) newGame() };
+function newGame() { swap(Turn.fresh(newSeed()), false) }
+$("#new").onclick = () => { if (confirm(S.name ? "Start a new game? " + S.name + " stays in your saved games." : "Start a new game? Current progress will be lost.")) newGame() };
 $("#again").onclick = newGame;
 $("#endx").onclick = () => $("#end").close();
 $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; document.body.classList.remove("say"); send(v) } };

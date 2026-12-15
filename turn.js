@@ -7,7 +7,13 @@
   const Sv = node ? require("./survival.js") : globalThis.Survival;
   const Mem = node ? require("./memory.js") : globalThis.Memory;
 
-  const SAVE_V = 2, MAX_LOG = 200, MAX_HIST = 60;
+  const SAVE_V = 3, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6;
+  // One step per old save format. v3 added the game's name.
+  const MIGRATIONS = { 2: v => ({ ...v, v: 3, name: "" }) };
+  function migrate(v) {
+    while (v && typeof v === "object" && v.v !== SAVE_V && Object.hasOwn(MIGRATIONS, v.v)) v = MIGRATIONS[v.v](v);
+    return v;
+  }
   const str = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
 
   // ---- Prompt ----
@@ -133,19 +139,38 @@ ${m || "(no memory yet)"}`;
   function fresh(seed) {
     const world = Sv.genWorld(seed);
     const g = Sv.newGame(world);
-    return { v: SAVE_V, world, g, log: [], h: [], mem: Mem.emptyMem(), choices: [], ...startMarks(g, world) };
+    return { v: SAVE_V, name: "", world, g, log: [], h: [], mem: Mem.emptyMem(), choices: [], ...startMarks(g, world) };
   }
   // Validate a stored save. Returns a safe save or null (then the caller starts a new game).
-  function cleanSave(v) {
+  function cleanSave(old) {
+    const v = migrate(old);
     if (!v || typeof v !== "object" || v.v !== SAVE_V) return null;
     const world = Sv.cleanWorld(v.world);
     if (!world) return null;
     const g = Sv.cleanState(v.g, world), marks = startMarks(g, world);
     if (Array.isArray(v.seen)) marks.seen = [...new Set(v.seen.filter(c => Object.hasOwn(Sv.TERRAIN, c)))];
     if (Number.isInteger(v.nightDay)) marks.nightDay = v.nightDay;
-    return { v: SAVE_V, world, g, ...marks, log: cleanLog(v.log), h: cleanHistory(v.h), mem: Mem.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
+    return { v: SAVE_V, name: str(v.name, MAX_NAME), world, g, ...marks, log: cleanLog(v.log), h: cleanHistory(v.h), mem: Mem.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
   }
 
-  const api = { SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave };
+  // ---- Named games and files ----
+  // Stored slots: a list of saves, each with its own name. Anything unreadable is dropped.
+  const cleanSlots = v => (Array.isArray(v) ? v : []).map(cleanSave).filter(s => s && s.name).slice(0, MAX_SLOTS);
+  // Put a named game first, replacing one with the same name. Returns null when there is no room for a new one.
+  function putSlot(slots, save) {
+    const rest = slots.filter(s => s.name !== save.name);
+    return !save.name || rest.length >= MAX_SLOTS ? null : [save, ...rest];
+  }
+  const exportSave = save => JSON.stringify({ app: "plcgame", save });
+  // A file's text -> a safe save. Throws with a readable message.
+  function importSave(text) {
+    let v = null;
+    if (typeof text === "string" && text.length <= MAX_FILE) try { v = JSON.parse(text); } catch { /* reported below */ }
+    const save = v && v.app === "plcgame" ? cleanSave(v.save) : null;
+    if (!save) throw new Error("That file is not a Castaway save.");
+    return save;
+  }
+
+  const api = { MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();

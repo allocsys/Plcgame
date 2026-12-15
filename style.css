@@ -319,3 +319,10 @@ body.wx-storm .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infini
 .rcp b .ic{width:26px;height:26px;vertical-align:baseline}
 .badge .ic,.chip .ic,.clock .ic{width:1.1em;height:1.1em;margin-right:2px}
 .chip.night,.clock.night{color:var(--night);border-color:var(--night-line)}
+
+/* saved games */
+#games .sheet{max-height:82dvh;overflow-y:auto}
+#glist{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+#glist li{display:flex;align-items:center;gap:8px}
+#glist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gmsg{margin-top:10px;min-height:1.5em;text-align:center}

@@ -205,3 +205,22 @@ test("the AI is told the weather: the prompt explains it and the state line name
   let d = 2; while (Sv.weatherOfDay(world.seed, d) !== "storm") d++;
   assert.match(T.userMessage({ ...g, time: (d - 1) * Sv.DAY_LEN + 2 }, world, "look around", false), /weather: storm/);
 });
+
+test("an old v2 save migrates to the current format", () => {
+  const { name, ...rest } = T.fresh(4), out = T.cleanSave({ ...rest, v: 2 });
+  assert.equal(out.v, T.SAVE_V);
+  assert.equal(out.name, "");
+  assert.deepEqual(out.g, rest.g);
+  assert.equal(T.cleanSave({ ...rest, v: 99 }), null);
+});
+
+test("export and import round trip; junk is refused; slots are capped", () => {
+  const s = { ...T.fresh(5), name: "a" };
+  assert.deepEqual(T.importSave(T.exportSave(s)), s);
+  for (const bad of ["", "nope", "{}", JSON.stringify({ app: "plcgame", save: 1 })]) assert.throws(() => T.importSave(bad), /not a Castaway save/);
+  let slots = [];
+  for (let i = 0; i < T.MAX_SLOTS; i++) slots = T.putSlot(slots, { ...s, name: "g" + i });
+  assert.equal(T.putSlot(slots, { ...s, name: "extra" }), null);
+  assert.equal(T.putSlot(slots, { ...s, name: "g0" }).length, T.MAX_SLOTS);
+  assert.equal(T.cleanSlots([s, null, { ...s, name: "" }]).length, 1);
+});

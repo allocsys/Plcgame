@@ -19,6 +19,7 @@ Open `index.html` (or the deployed site), pick a provider, paste your key, and g
 - **Story memory** (no extra LLM calls): the first reply also sets a story bible; each reply may add people and leads (merged and capped by `memory.js`); when the history gets long the next reply also returns a summary and old turns are dropped. All of it is saved and sent with every prompt, and shown in the Journal.
 - **Smart model router** (`router.js`): with the model set to `auto`, one shared router picks the cheapest available model for the chosen provider, rotates between models, and cools down ones that are rate limited or unavailable. Providers are small data definitions in that file.
 - **Local models**: pick "Local server" in Settings and give an OpenAI-compatible address (default `http://localhost:11434/v1` for Ollama; LM Studio uses `http://localhost:1234/v1`). No key is needed. The server must allow this page's origin (Ollama: `OLLAMA_ORIGINS`, LM Studio: enable CORS), and the browser may ask to let the site reach your local network.
+- **Saved games**: the running game autosaves; from the menu you can keep up to 8 named games, download one as a JSON file and open it again (also on another device). Save files carry a format version, and older ones are migrated on load (`turn.js`).
 - No backend. Autosaves in the browser.
 
 ## Visuals
