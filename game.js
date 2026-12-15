@@ -12,8 +12,8 @@ function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty 
 function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
 const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}]`;
 const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
-Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","dc":8-18,"success":O,"fail":O},"outcome":O or null,"choices":["3 short next actions"]}
-where O={"text":"1-2 sentences","hp":integer -6..4,"add":["item"],"remove":["item"]}. Use "check" for risky actions, otherwise "outcome". Item names are short; only remove items the player has.
+Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","tier":"trivial|easy|moderate|hard|deadly","stakes":"harm|loot|heal|none","success":"1 sentence","fail":"1 sentence","item":"optional short item name when stakes is loot"},"choices":["3 short next actions"]}
+Use "check" whenever the outcome is uncertain or risky: the engine then sets the DC, rolls the dice and applies any damage, healing or loot itself. Never write numbers for DC, damage, healing or HP, and never say in "narration" that the player gained or lost HP or items: narrate the attempt only. The "success" and "fail" sentences describe the result and are shown after the roll.
 ${ROLES[S.role]}`;
 
 // AI calls go through the shared router (router.js): model choice, rotation and cooldowns live there.
@@ -36,13 +36,12 @@ function roll(e,final){ // d20 tumble; the live region already announced the fin
 
 function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
 function add(c,t){if(!t)return;S.log.push([c,t]);const l=$("#log"),e=mk([c,t]);e.classList.add("fresh");l.append(e);l.scrollTop=l.scrollHeight;LS.pclSave=JSON.stringify(S);return e}
-function apply(o){
- add("n",o.text);const hp=Math.trunc(+o.hp)||0;
- S.hp=Math.max(0,Math.min(S.max,S.hp+hp));
- (o.add||[]).forEach(i=>{if(S.inv.length<8&&!S.inv.includes(i)){S.inv.push(i);add("dice ok","+ "+i)}});
- (o.remove||[]).forEach(i=>{const k=S.inv.indexOf(i);if(k>=0){S.inv.splice(k,1);add("dice","- "+i)}});
- if(hp)add("dice "+(hp<0?"no":"ok"),(hp>0?"+":"")+hp+" HP");
- if(S.hp<=0){S.over=true;add("err","You have fallen. Open settings to start a new game.")}}
+function apply(r){
+ add("n",r.text);const fx=Engine.apply(S,r);
+ if(fx.added)add("dice ok","+ "+fx.added);else if(fx.blocked)add("dice",fx.blocked);
+ if(fx.hp)add("dice "+(fx.hp<0?"no":"ok"),(fx.hp>0?"+":"")+fx.hp+" HP");
+ if(S.hp<=0){S.over=true;add("err","You have fallen. Open settings to start a new game.")}
+ return fx}
 async function send(t){
  if(busy||S.over)return;
  if(!cfg.key)return openCfg();
@@ -50,15 +49,15 @@ async function send(t){
  const user=stateLine()+"\nPLAYER: "+t;
  try{
   const raw=await ai(SYS(),[...S.h.slice(-10),{role:"user",content:user}]);
-  const a=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
-  add("n",a.narration);let o=a.outcome;
+  const a=Engine.sanitize(JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1)));
+  add("n",a.narration);let r=null,note="";
   if(a.check){
-   const s=S.st[a.check.stat]??0,d=1+Math.floor(Math.random()*20),tot=d+s,ok=tot>=a.check.dc;
-   const line=`${a.check.stat} check: d20 ${d} + ${s} = ${tot} vs DC ${a.check.dc} - ${ok?"success":"failure"}`;roll(add("dice "+(ok?"ok":"no"),line),line);
-   o=ok?a.check.success:a.check.fail}
-  if(o)apply(o);
-  S.h.push({role:"user",content:user},{role:"assistant",content:a.narration+" "+(o?.text||"")});
-  S.choices=(a.choices||[]).slice(0,4);
+   r=Engine.resolve(a.check,S,{code:G[S.y][S.x]});
+   const line=`${r.stat} check (${r.tier}): d20 ${r.d} + ${r.bonus} = ${r.total} vs DC ${r.dc} (${Math.round(r.odds*100)}%) - ${r.crit?"critical ":""}${r.ok?"success":"failure"}`;
+   roll(add("dice "+(r.ok?"ok":"no"),line),line);
+   const fx=apply(r);note=" [ENGINE: "+(r.ok?"success":"failure")+(r.crit?" (critical)":"")+"; HP change "+fx.hp+(fx.added?"; gained "+fx.added:"")+"]"}
+  S.h.push({role:"user",content:user},{role:"assistant",content:a.narration+(r?" "+r.text+note:"")});
+  S.choices=a.choices;
  }catch(e){add("err","Error: "+e.message+". Check your key, model and connection, then try again.");S.choices=[t]}
  busy=false;ui()}
 function move(dx,dy){
