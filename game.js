@@ -23,6 +23,31 @@ function add(c, t) {
   const e = mk([c, t]); e.classList.add("fresh"); $("#log").append(e); toEnd(); persist(); return e
 }
 
+// Run a plan through the engine and show what happened: log lines, the walk, why it stopped. Shared by the AI path and local actions.
+async function play(plan) {
+  const before = scene(S.g), res = Survival.runPlan(S.g, S.world, plan);
+  for (const [c, x] of Turn.logLines(res.events)) add(c, x);
+  await walk(res.trail, before);
+  if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
+  else if (res.stopped == "time") add("dice", "That is enough for now.");
+  return res;
+}
+
+// A command without the AI: cmd is an act name ("fish"), {to: "water"} or {x, y}. The engine does everything; no key needed.
+async function local(cmd, label) {
+  if (busy || S.g.over) return;
+  const plan = Turn.localPlan(cmd, S.world);
+  if (!plan) return;
+  busy = true; ui(); add("you", "> " + (label || (typeof cmd == "string" ? cmd : cmd.to ? "go to " + cmd.to : "go to " + cmd.x + "," + cmd.y)));
+  try {
+    const res = await play(plan);
+    S.h.push(...Turn.localHistory(label || (typeof cmd == "string" ? cmd : "go"), res.events, S.g, S.world));
+    if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
+    if (S.g.over) { S.choices = []; finish() }
+  } catch (e) { add("err", "Error: " + e.message) }
+  busy = false; ui()
+}
+
 // One player command: build the prompt, get the plan, let the engine run it, show what happened.
 async function send(t, shown) {
   if (busy || S.g.over) return;
@@ -33,11 +58,7 @@ async function send(t, shown) {
     const raw = await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]);
     const a = Turn.readReply(raw, S.world);
     add("n", a.plan.narration);
-    const before = scene(S.g), res = Survival.runPlan(S.g, S.world, a.plan);
-    for (const [c, x] of Turn.logLines(res.events)) add(c, x);
-    await walk(res.trail, before);
-    if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
-    else if (res.stopped == "time") add("dice", "That is enough for now.");
+    const res = await play(a.plan);
     Memory.mergeMemory(S.mem, { ...a.update, summary: sumReq ? a.update.summary : "" });
     S.h.push({ role: "user", content: user.replace("\n[SUMMARIZE]", "") }, { role: "assistant", content: a.plan.narration + Turn.outcome(res.events, S.g, S.world) });
     if (sumReq && a.update.summary) S.h = S.h.slice(-8); else if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
@@ -117,7 +138,8 @@ function ui() {
 }
 function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
 const OPEN = "[OPENING] I wake up on the shore.";
-function start() { if (!S.log.length) send(OPEN, "You wake up on the shore.") }
+const OFFLINE = "You wake up on the shore of an unknown island. Pick an action, or tap the map to walk. Add an AI key in settings (the gear) for the full story.";
+function start() { if (S.log.length) return; if (cfg.key) send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
 function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#dlg").showModal() }
 
 // Journal: the goal plus the story memory (tale, people, leads, summary). Text only (textContent), no extra LLM call.
@@ -141,6 +163,18 @@ $("#qlog").addEventListener("click", e => { if (e.target === e.currentTarget) e.
 function showMap(on) { document.body.classList.toggle("mapoff", !on); $("#mapt").setAttribute("aria-expanded", String(on)); try { LS.pclMap = on ? "1" : "0" } catch { } }
 $("#mapt").onclick = () => showMap(document.body.classList.contains("mapoff"));
 
+// Tap a tile on the map to walk there. The canvas is drawn "contain" inside its padding, so map the tap back to canvas pixels first.
+$("#map").addEventListener("click", e => {
+  if (busy || S.g.over) return;
+  const c = $("#map"), r = c.getBoundingClientRect(), cs = getComputedStyle(c), pl = parseFloat(cs.paddingLeft) || 0, pt = parseFloat(cs.paddingTop) || 0;
+  const cw = r.width - pl - (parseFloat(cs.paddingRight) || 0), ch = r.height - pt - (parseFloat(cs.paddingBottom) || 0);
+  if (!c.width || !c.height || cw <= 0 || ch <= 0) return;
+  const k = Math.min(cw / c.width, ch / c.height), ox = pl + (cw - c.width * k) / 2, oy = pt + (ch - c.height * k) / 2;
+  const rows = S.world.rows, t = Iso.pick(Iso.view(rows[0].length, rows.length, { lift: 34 }), rows[0].length, rows.length, (e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k);
+  if (t && Survival.walkable(S.world, t.i, t.j) && (t.i != S.g.x || t.j != S.g.y)) local({ act: "goto", x: t.i, y: t.j });
+});
+globalThis.PlcGame = { local, send };
+
 $("#cfg").onclick = openCfg;
 $("#x").onclick = () => $("#dlg").close();
 $("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
@@ -152,5 +186,5 @@ $("#again").onclick = newGame;
 $("#endx").onclick = () => $("#end").close();
 $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; send(v) } };
 Sfx.setEnabled(LS.pclSnd !== "0");
-paint(); ui(); showMap(LS.pclMap !== "0"); cfg.key ? start() : openCfg();
+paint(); ui(); showMap(LS.pclMap !== "0"); start();
 { const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()) }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
