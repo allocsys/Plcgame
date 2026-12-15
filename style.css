@@ -78,6 +78,8 @@ header select{max-width:118px}
   body.open #peek{display:none}
   body.open #sheet{height:var(--panel-h)}
   body:not(.open) #story{display:none}
+  body:not(.say) #f{display:none}
+  body:not(.say) #sheet{padding-bottom:env(safe-area-inset-bottom)}
   body:not(.open) #choices{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:8px;padding:2px 14px 8px}
   body:not(.open) #choices::-webkit-scrollbar{display:none}
   body:not(.open) #choices button{flex:none;min-height:40px;padding:6px 14px;border-radius:99px;font-size:14px;white-space:nowrap}
@@ -188,6 +190,7 @@ small{color:var(--mute);line-height:1.55;display:block}
   #sheet{position:absolute;top:0;right:0;bottom:70px;width:460px;height:auto;border-radius:0;border-top:0;border-left:1px solid #e8b04a3d;box-shadow:-18px 0 44px rgba(0,0,0,.45)}
   #map{padding-bottom:14px}
   #vitals{left:20px;right:480px;top:62px}
+  .slot.say{display:none}
   .view{inset:0 460px 0 0}
   .pad{bottom:96px;right:484px}
   .grab{display:none}
