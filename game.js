@@ -99,7 +99,7 @@ function ui(){
  $("#hpt").textContent="♥ "+S.hp+"/"+S.max;
  const bar=$("#hpb");bar.style.width=S.hp/S.max*100+"%";bar.classList.toggle("low",S.hp/S.max<=.3);
  const nt=Engine.isNight(S.time),ck=document.createElement("span");ck.className="chip"+(nt?" night":"");ck.textContent=(nt?"\u263E Night ":"\u2600 Day ")+Engine.dayNum(S.time);
- $("#camp").textContent=Engine.restPlace(S,G[S.y][S.x])?"⛺ Rest":"⛺ Make camp";
+ const rp=Engine.restPlace(S,G[S.y][S.x]);$("#camp").textContent="⛺";$("#camp").title=rp?"Rest":"Make camp";$("#camp").setAttribute("aria-label",rp?"Rest":"Make camp");
  $("#stats").replaceChildren(ck,...Object.entries(S.st).map(([k,v])=>{const e=document.createElement("span");e.className="chip";e.append((STICON[k]||"")+" "+k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);return e}));
  $("#inv").replaceChildren(...(S.inv.length?S.inv:["empty pack"]).map(i=>{const e=document.createElement("span");e.className="chip item";e.textContent="✦ "+i;return e}));
  $("#role").value=S.role;
