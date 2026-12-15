@@ -288,3 +288,67 @@ test("cleanFight repairs or drops a stored fight", () => {
   assert.deepEqual(E.cleanFight({ name: "Wolf", tier: "easy", hp: 999, round: -4 }), { name: "Wolf", tier: "easy", hp: 7, max: 7, round: 0 });
   assert.deepEqual(E.cleanFight({ name: "Wolf", tier: "easy", hp: 0 }), { name: "Wolf", tier: "easy", hp: 1, max: 7, round: 0 });
 });
+
+// ---- XP and levels ----
+test("level thresholds: 10, 30, 60 total XP, capped at the max level", () => {
+  assert.deepEqual([1, 2, 3, 4].map(E.xpAt), [0, 10, 30, 60]);
+  assert.deepEqual([0, 9, 10, 29, 30, 59, 60].map(E.levelFor), [1, 1, 2, 2, 3, 3, 4]);
+  assert.equal(E.levelFor(1e9), E.MAX_LVL);
+});
+
+test("XP comes only from successful checks and won fights, by tier", () => {
+  assert.equal(E.checkXp({ ok: true, tier: "moderate" }), 4);
+  assert.equal(E.checkXp({ ok: true, tier: "deadly" }), 12);
+  assert.equal(E.checkXp({ ok: false, tier: "deadly" }), 0);
+  assert.equal(E.checkXp({ ok: true, tier: "bogus" }), 0);
+  assert.equal(E.checkXp(null), 0);
+  assert.equal(E.fightXp({ tier: "hard" }), 17);
+  assert.equal(E.fightXp({ tier: "bogus" }), 0);
+  assert.equal(E.fightXp(null), 0);
+});
+
+test("gainXp: level-up grants a point and max HP, heals the same, never above max", () => {
+  const s = st({ hp: 5 });
+  assert.deepEqual(E.gainXp(s, 9), { xp: 9, levels: 0 });
+  assert.deepEqual([s.xp, s.lvl, s.pts, s.max, s.hp], [9, 1, 0, 20, 5]);
+  assert.deepEqual(E.gainXp(s, 1), { xp: 1, levels: 1 });
+  assert.deepEqual([s.xp, s.lvl, s.pts, s.max, s.hp], [10, 2, 1, 22, 7]);
+  const full = st();
+  E.gainXp(full, 10);
+  assert.equal(full.hp, 22);
+});
+
+test("gainXp: one big gain can grant several levels; bad or post-game gains do nothing", () => {
+  const s = st();
+  assert.equal(E.gainXp(s, 35).levels, 2);
+  assert.deepEqual([s.lvl, s.pts, s.max], [3, 2, 24]);
+  for (const bad of [0, -3, 1.5, NaN, "5", null]) assert.deepEqual(E.gainXp(st(), bad), { xp: 0, levels: 0 });
+  const dead = st({ over: true });
+  assert.deepEqual(E.gainXp(dead, 50), { xp: 0, levels: 0 });
+  assert.ok(!dead.xp);
+});
+
+test("spend: needs a point, a real stat and room under the cap", () => {
+  const s = st({ pts: 1 });
+  assert.equal(E.spend(s, "LUCK"), false);
+  assert.equal(E.spend(s, "STR"), true);
+  assert.deepEqual([s.st.STR, s.pts], [1, 0]);
+  assert.equal(E.spend(s, "STR"), false);
+  const capped = st({ pts: 2, st: { STR: E.MAX_STAT, DEX: 0, WIS: 0, CHA: 0 } });
+  assert.equal(E.spend(capped, "STR"), false);
+  assert.equal(capped.pts, 2);
+  assert.equal(E.spend(capped, "DEX"), true);
+  assert.equal(E.spend(st({ pts: 1, over: true }), "STR"), false);
+});
+
+test("cleanProgress repairs old or tampered saves", () => {
+  const old = E.cleanProgress(st());
+  assert.deepEqual([old.xp, old.lvl, old.pts], [0, 1, 0]);
+  const bad = E.cleanProgress(st({ xp: -5, lvl: 9, pts: 4 }));
+  assert.deepEqual([bad.xp, bad.lvl, bad.pts], [0, 1, 0]);
+  const junk = E.cleanProgress(st({ xp: "x", pts: "y" }));
+  assert.deepEqual([junk.xp, junk.lvl, junk.pts], [0, 1, 0]);
+  const big = E.cleanProgress(st({ xp: 35, pts: 99 }));
+  assert.deepEqual([big.lvl, big.pts], [3, 2]);
+  assert.equal(E.cleanProgress(st({ xp: 1e12 })).lvl, E.MAX_LVL);
+});
