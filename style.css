@@ -280,3 +280,28 @@ body.hurt .view::after{animation:hurt .7s ease-out}
 .badge{padding:3px 9px;font-size:12.5px;border:1px solid #ffffff2e;border-radius:99px;background:var(--glass);backdrop-filter:blur(6px);white-space:nowrap}
 .badge.bad{color:var(--bad);border-color:#e0705f88}
 .chip.bad{color:var(--bad);border-color:#e0705f66}
+
+/* ---- art style: one palette and one icon set (icons.js, line icons that take currentColor) ---- */
+:root{
+  --c-hp:#e0705f;--c-food:#e49a52;--c-water:#6fb4e8;--c-fire:#f08a3c;--c-energy:#e8cf4a;
+  --c-wood:#c49a6c;--c-berry:#d0607f;--c-fish:#7fc3d6;--c-meat:#d9765f;--c-cook:#e8b04a;--c-herb:#7fc08a;--c-camp:#cdb68a;--c-signal:#8fb8f0;
+  --night:#9db4e8;--night-line:#35466e;
+}
+.ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em;overflow:visible}
+.ic-heart{color:var(--c-hp)}.ic-food{color:var(--c-food)}.ic-drop{color:var(--c-water)}.ic-flame{color:var(--c-fire)}.ic-bolt{color:var(--c-energy)}
+.ic-wood{color:var(--c-wood)}.ic-berries{color:var(--c-berry)}.ic-fish{color:var(--c-fish)}.ic-meat{color:var(--c-meat)}.ic-pot{color:var(--c-cook)}.ic-herb{color:var(--c-herb)}
+.ic-tent{color:var(--c-camp)}.ic-signal{color:var(--c-signal)}.ic-bandage,.ic-sick{color:var(--c-hp)}.ic-sun{color:var(--lamp)}.ic-moon{color:var(--night)}.ic-boat{color:var(--lamp)}
+.crown .ic{filter:drop-shadow(0 0 6px #e8b04a88)}
+.crown.huge .ic{width:1em;height:1em}
+#menu{display:grid;place-items:center}
+#menu .ic{width:20px;height:20px;vertical-align:baseline}
+#menu-dlg .sheet>button{display:flex;align-items:center;gap:12px}
+#menu-dlg .sheet>button .ic{width:22px;height:22px;vertical-align:baseline}
+.vm b{display:flex;align-items:center;justify-content:center;height:100%;line-height:1}
+.vm .ic{width:17px;height:17px;vertical-align:baseline}
+.slot b{display:grid;place-items:center;height:100%}
+.slot b .ic{width:24px;height:24px;vertical-align:baseline}
+.rcp b{display:grid;place-items:center;width:28px}
+.rcp b .ic{width:26px;height:26px;vertical-align:baseline}
+.badge .ic,.chip .ic,.clock .ic{width:1.1em;height:1.1em;margin-right:2px}
+.chip.night,.clock.night{color:var(--night);border-color:var(--night-line)}
