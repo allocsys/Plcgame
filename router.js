@@ -1,6 +1,6 @@
 // Provider-agnostic AI router.
 // Loaded by index.html (global `Router`) and by the tests (CommonJS).
-// A provider is plain data plus a few small functions; the engine owns model
+// A provider is plain data plus a few small functions; the router owns model
 // ordering, rotation, cooldowns, model discovery and error handling for all of them.
 (function () {
   "use strict";
