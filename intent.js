@@ -48,6 +48,38 @@
     return steps.includes(null) ? null : { narration: "", route: [], steps };
   }
 
-  const api = { parse };
+  // Up to 3 short commands computed from the game state, most urgent first. Each one parses 1:1, so tapping it needs no AI.
+  function suggest(g, world) {
+    if (!g || g.over) return [];
+    const out = [], add = c => { if (c && !out.includes(c)) out.push(c) };
+    const food = Sv.FOOD.some(f => g.inv[f] > 0), raw = g.inv.fish + g.inv.meat > 0, fire = Sv.fireNear(g), night = Sv.isNight(g.time);
+    const canFire = !fire && g.inv.wood >= Sv.WOOD.fire, canShelter = !Sv.sheltered(g) && g.inv.wood >= Sv.WOOD.shelter;
+    // Critical needs, worst first.
+    const needs = ["thirst", "hunger", "warmth", "energy"].filter(k => g[k] < Sv.LOW).sort((a, b) => g[a] - g[b]);
+    for (const k of needs) {
+      if (k === "thirst") add("drink");
+      else if (k === "hunger") add(food ? "eat" : "forage");
+      else if (k === "energy") add("sleep");
+      else if (!fire) add(canFire ? "light a fire" : "chop wood");
+    }
+    if ((g.injury || g.illness) && g.inv.herbs) add("treat myself");
+    if (night && !fire) add(canFire ? "light a fire" : "chop wood");
+    if (night && canShelter) add("build a shelter");
+    // Useful next steps.
+    if (raw) add(fire ? "cook" : canFire ? "light a fire" : "chop wood");
+    if (g.thirst < 60) add("drink");
+    if (g.hunger < 60) add(food ? "eat" : "forage");
+    if (g.inv.wood < Sv.WOOD.shelter) add("chop wood"); else if (canShelter) add("build a shelter");
+    add("forage"); add("fish"); add("go to the forest");
+    return out.slice(0, 3);
+  }
+
+  // What to show: local suggestions by default. AI choices are kept only when they add something a plain command does not.
+  function choices(local, ai) {
+    const extra = (ai || []).filter(c => !parse(c)).slice(0, 2);
+    return [...local.slice(0, 3 - extra.length), ...extra];
+  }
+
+  const api = { parse, suggest, choices };
   if (node) module.exports = api; else globalThis.Intent = api;
 })();
