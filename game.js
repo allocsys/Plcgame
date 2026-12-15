@@ -56,20 +56,21 @@ function finish() {
   $("#end").showModal()
 }
 
-// ---- Map: a flat 2D view of the island (the isometric scene comes later) ----
-const COL = { G: "#3f6b3a", F: "#25472c", S: "#c9b57a", R: "#80837f", W: "#2b5f8f" }, TS = 16;
+// ---- Map: isometric view of the island (terrain from isoview.js; player, fire and shelter markers are drawn on top) ----
 function drawMap() {
   const c = $("#map"), rows = S.world.rows, w = rows[0].length, h = rows.length, g = S.g;
-  c.width = w * TS; c.height = h * TS;
+  const v = Iso.view(w, h, { lift: 34 });
+  c.width = v.width; c.height = v.height;
   const x = c.getContext("2d"); if (!x) return;
-  rows.forEach((r, y) => [...r].forEach((k, i) => { x.fillStyle = COL[k] || "#000"; x.fillRect(i * TS, y * TS, TS, TS) }));
-  x.font = (TS - 3) + "px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
-  const mark = (i, j, ch) => x.fillText(ch, i * TS + TS / 2, j * TS + TS / 2 + 1);
-  g.shelters.forEach(p => { const [a, b] = p.split(",").map(Number); mark(a, b, "\u26FA") });
-  g.fires.filter(f => f.until > g.time).forEach(f => mark(f.x, f.y, "\uD83D\uDD25"));
-  x.strokeStyle = "#e8b04a"; x.lineWidth = 2; x.strokeRect(g.x * TS + 1, g.y * TS + 1, TS - 2, TS - 2);
-  mark(g.x, g.y, "\uD83E\uDDCD");
-  if (Survival.isNight(g.time)) { x.fillStyle = "rgba(5,10,40,.38)"; x.fillRect(0, 0, w * TS, h * TS) }
+  IsoView.drawTerrain(x, v, rows);
+  x.font = "16px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+  const mark = (i, j, ch, up = 0) => { const p = Iso.toScreen(v, i + .5, j + .5); x.fillText(ch, p.x, p.y - 4 - up) };
+  g.shelters.forEach(p => { const [a, b] = p.split(",").map(Number); mark(a, b, "\u26FA", 4) });
+  g.fires.filter(f => f.until > g.time).forEach(f => mark(f.x, f.y, "\uD83D\uDD25", 4));
+  const d = Iso.diamond(g.x, g.y, v.tw, v.th), o = Iso.toScreen(v, 0, 0);
+  x.strokeStyle = "#e8b04a"; x.lineWidth = 2; x.beginPath(); d.forEach((p, k) => k ? x.lineTo(p.x + o.x, p.y + o.y) : x.moveTo(p.x + o.x, p.y + o.y)); x.closePath(); x.stroke();
+  mark(g.x, g.y, "\uD83E\uDDCD", 8);
+  if (Survival.isNight(g.time)) { x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40,.38)"; x.fillRect(0, 0, v.width, v.height); x.globalCompositeOperation = "source-over" }
 }
 
 const NEEDS = [["hunger", "\uD83C\uDF56", "Hunger"], ["thirst", "\uD83D\uDCA7", "Thirst"], ["warmth", "\uD83D\uDD25", "Warmth"], ["energy", "\u26A1", "Energy"]];
