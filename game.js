@@ -146,22 +146,24 @@ async function walk(trail, before) {
 const NEEDS = [["hunger", "\uD83C\uDF56", "Hunger"], ["thirst", "\uD83D\uDCA7", "Thirst"], ["warmth", "\uD83D\uDD25", "Warmth"], ["energy", "\u26A1", "Energy"]];
 const LEVELS = ["", "mild", "bad", "severe"];
 function chip(text, cls) { const e = document.createElement("span"); e.className = "chip" + (cls ? " " + cls : ""); e.textContent = text; return e }
+function badge(text, cls) { const e = document.createElement("span"); e.className = "badge" + (cls ? " " + cls : ""); e.textContent = text; return e }
+// One HUD meter: an icon over a fill; red and pulsing while low.
+function meter(icon, name, pct, text, low) {
+  const e = document.createElement("span"), u = document.createElement("u"), b = document.createElement("b");
+  e.className = "vm" + (low ? " low" : ""); e.title = name + ": " + text; e.setAttribute("role", "img"); e.setAttribute("aria-label", name + " " + text);
+  u.style.width = Math.max(0, Math.min(100, pct)) + "%"; b.textContent = icon; e.append(u, b); return e
+}
 function ui() {
   const g = S.g, w = S.world;
   document.body.classList.toggle("busy", busy);
   $("#loc").textContent = Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name.replace(/^./, c => c.toUpperCase()) + " (" + g.x + "," + g.y + ")";
-  $("#hpt").textContent = "\u2665 " + g.hp + "/" + g.max;
-  const bar = $("#hpb"); bar.style.width = g.hp / g.max * 100 + "%"; bar.classList.toggle("low", g.hp / g.max <= .3);
-  $("#needs").replaceChildren(...NEEDS.map(([k, icon, name]) => {
-    const e = document.createElement("span"), i = document.createElement("i"), b = document.createElement("b"), v = Math.round(g[k]);
-    e.className = "need" + (v < Survival.LOW ? " low" : ""); e.title = name + ": " + Survival.needLabel(v); e.setAttribute("aria-label", name + " " + Survival.needLabel(v));
-    i.style.width = v + "%"; b.textContent = icon; e.append(i, b); return e
-  }));
-  const night = Survival.isNight(g.time);
-  $("#stats").replaceChildren(chip((night ? "\u263E Night " : "\u2600 Day ") + Survival.dayNum(g.time), night ? "night" : ""),
-    ...(Survival.fireNear(g) ? [chip("\uD83D\uDD25 fire")] : []), ...(Survival.sheltered(g) ? [chip("\u26FA shelter")] : []),
-    ...(g.injury ? [chip("\uD83E\uDE79 injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [chip("\uD83E\uDD12 ill: " + LEVELS[g.illness], "bad")] : []),
-    ...(g.signalDays.length ? [chip("\uD83D\uDCE1 " + g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
+  $("#meters").replaceChildren(meter("\u2764\uFE0F", "Health", g.hp / g.max * 100, g.hp + "/" + g.max, g.hp / g.max <= .3),
+    ...NEEDS.map(([k, icon, name]) => { const v = Math.round(g[k]); return meter(icon, name, v, Survival.needLabel(v), v < Survival.LOW) }));
+  const night = Survival.isNight(g.time), clock = $("#clock");
+  clock.textContent = (night ? "\u263E " : "\u2600 ") + "Day " + Survival.dayNum(g.time) + " \u00B7 " + String((g.time || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"; clock.classList.toggle("night", night);
+  $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("\uD83D\uDD25 fire")] : []), ...(Survival.sheltered(g) ? [badge("\u26FA shelter")] : []),
+    ...(g.injury ? [badge("\uD83E\uDE79 injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("\uD83E\uDD12 ill: " + LEVELS[g.illness], "bad")] : []),
+    ...(g.signalDays.length ? [badge("\uD83D\uDCE1 " + g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
   const items = Object.entries(g.inv).filter(([, n]) => n > 0);
   $("#inv").replaceChildren(...(items.length ? items.map(([k, n]) => chip("\u2726 " + n + " " + k, "item")) : [chip("empty pack", "item")]));
   drawMap();
