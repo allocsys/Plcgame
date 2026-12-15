@@ -11,9 +11,11 @@
 <body>
 <header>
 <div class="brand"><span class="crown" aria-hidden="true">&#9973;</span><h1>Castaway</h1></div>
+<div id="clock" class="clock"></div>
 <button id="snd" type="button" aria-label="Sound" aria-pressed="true">&#9835;</button>
 <button id="cfg" aria-label="Settings">&#9881;</button>
 </header>
+<div id="vitals"><div id="meters" class="meters" aria-label="Vitals"></div><div id="badges" class="badges" aria-label="Status"></div></div>
 <section class="view" id="world" aria-label="Island">
 <canvas id="map" role="img" aria-label="Map of the island"></canvas>
 <div class="shade" aria-hidden="true"></div>
@@ -21,11 +23,10 @@
 <main id="sheet">
 <button id="grab" class="grab" type="button" aria-expanded="false" aria-controls="story" aria-label="Show the story"></button>
 <div class="hud">
-<div class="where"><span id="loc">Oakhollow Village</span><div class="hpr"><span id="hpt"></span><div class="hp"><i id="hpb"></i></div></div></div>
+<div class="where"><span id="loc">Oakhollow Village</span></div>
 <button id="qbtn" type="button" aria-haspopup="dialog">Journal</button>
 </div>
-<div id="needs" class="needs" aria-label="Needs"></div>
-<div class="chips"><div class="stats" id="stats" aria-label="Status"></div><div class="stats" id="inv" aria-label="Pack"></div></div>
+<div class="chips"><div class="stats" id="inv" aria-label="Pack"></div></div>
 <div id="peek" aria-hidden="true"></div>
 <div id="story">
 <div id="log" role="log" aria-live="polite" aria-label="Story"></div>
