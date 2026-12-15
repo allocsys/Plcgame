@@ -1,0 +1,71 @@
+:root{--bg:#0f1a17;--panel:#17261f;--raise:#1e3228;--line:#2a3d33;--ink:#ebe3d0;--mute:#93a398;--lamp:#e8b04a;--ok:#7fc08a;--bad:#e0705f;--r:12px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;height:100dvh;max-width:720px;margin:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+h1{font:600 19px Georgia,serif;letter-spacing:.02em;margin:0;flex:1;color:var(--lamp)}
+h2{font:600 18px Georgia,serif;margin:0;color:var(--lamp)}
+select,input,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:40px}
+button{cursor:pointer}button:hover:not(:disabled){background:var(--raise)}button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--lamp);color:#1a1405;border-color:var(--lamp);font-weight:600}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+
+/* world view: 3D scene (or 2D fallback map) with HUD and travel pad on top */
+.view{position:relative;height:clamp(220px,36dvh,340px);border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 50% 40%,#1b2e25,#0b130f);overflow:hidden;flex:none}
+#scene{position:absolute;inset:0}
+#scene canvas{width:100%;height:100%;display:block}
+#map{position:absolute;inset:0;margin:auto;height:100%;max-width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:10px}
+#map div{display:grid;place-items:center;background:var(--panel);border-radius:5px;font-size:clamp(14px,4vw,20px)}
+#map .fog{background:#0b1210;color:var(--line)}
+#map .me{outline:2px solid var(--lamp)}
+[hidden]{display:none!important}
+.hud{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:6px;max-width:55%;padding:8px 10px;background:#0b130fcc;border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(4px)}
+.hpr{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600}
+.hp{height:8px;background:var(--line);border-radius:4px;width:96px;overflow:hidden}
+.hp i{display:block;height:100%;background:var(--ok);transition:width .4s}
+.stats{display:flex;flex-wrap:wrap;gap:4px 6px;font-size:13px;color:var(--mute)}
+.chip{padding:1px 8px;border:1px solid var(--line);border-radius:99px;background:var(--panel)}
+.chip b{color:var(--ink)}
+.pack{padding:8px 12px;border-bottom:1px solid var(--line);flex:none;flex-wrap:nowrap;overflow-x:auto}
+.chip.item{color:var(--ink);white-space:nowrap}
+.pad{position:absolute;right:8px;bottom:8px;display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px);gap:4px;padding:6px;background:#0b130fb3;border-radius:var(--r);backdrop-filter:blur(4px)}
+.pad button{padding:0;min-height:0;font-size:18px}
+.pad [data-d="0,-1"]{grid-area:1/2}.pad [data-d="-1,0"]{grid-area:2/1}.pad [data-d="1,0"]{grid-area:2/3}.pad [data-d="0,1"]{grid-area:3/2}
+
+/* story */
+#log{flex:1;min-height:0;overflow:auto;padding:14px 16px;font:18px/1.65 "Iowan Old Style",Palatino,Georgia,serif}
+#log p{margin:0 0 1em}
+.fresh{animation:rise .7s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.you{color:var(--lamp);font:italic 15px system-ui}
+.dice{font:13px ui-monospace,monospace;padding:4px 10px;margin:0 0 1em;border-left:3px solid var(--mute);color:var(--mute);background:#ffffff08;border-radius:0 8px 8px 0}
+.dice.ok{border-color:var(--ok);color:var(--ok)}.dice.no{border-color:var(--bad);color:var(--bad)}
+.dice.rolling{border-color:var(--lamp);color:var(--lamp)}
+.dice.land{animation:land .35s ease-out}
+@keyframes land{0%{transform:scale(1.06)}100%{transform:none}}
+.err{color:var(--bad);font:14px system-ui}
+#st{padding:0 16px;min-height:22px;font-size:13px;color:var(--mute);flex:none}
+
+/* choices as tappable cards */
+#choices{display:flex;flex-direction:column;gap:8px;padding:0 12px 8px;flex:none}
+#choices button{text-align:left;min-height:48px;padding:10px 14px;background:var(--panel);border-radius:var(--r);display:flex;justify-content:space-between;gap:10px;align-items:center}
+#choices button::after{content:"\203A";color:var(--lamp);font-size:20px}
+#choices:empty{display:none}
+form{display:flex;gap:8px;padding:8px 12px;border-top:1px solid var(--line);flex:none}
+form input{flex:1;min-width:0}
+
+/* settings bottom sheet */
+dialog{padding:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;width:100%;max-width:520px;margin:auto auto 0}
+dialog[open]{animation:sheet .25s ease-out}
+@keyframes sheet{from{transform:translateY(100%)}}
+dialog::backdrop{background:#000a}
+.sheet{padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheethead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.sheethead button{min-width:40px;font-size:20px;padding:0}
+dialog label{display:block;margin:12px 0 4px;color:var(--mute);font-size:13px}
+dialog input,dialog select{width:100%}
+.row{display:flex;gap:8px;justify-content:space-between;margin-top:16px}
+small{color:var(--mute)}
+
+@media (min-width:600px){.view{height:340px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

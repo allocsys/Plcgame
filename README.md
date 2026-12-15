@@ -12,6 +12,9 @@ Open `index.html` (or the deployed site), pick a provider, paste your key, and g
 - **Smart model router** (`router.js`): with model set to `auto`, one shared engine picks the cheapest available model for the chosen provider, rotates between models, and cools down ones that are rate limited or unavailable. Providers are small data definitions in that file.
 - No backend. Autosaves in the browser.
 
+## Visuals
+The map is a procedural low-poly 3D diorama (`scene.js`, vendored three.js in `vendor/`, no external assets) with fog of war and a lantern marker. If WebGL or the script fails, the game falls back to the 2D emoji map. Animations respect `prefers-reduced-motion`.
+
 ## Develop
 `node scripts/check.mjs` (syntax) and `node --test tests/*.test.mjs` (router tests). Both run in GitHub Actions on every PR.
 
