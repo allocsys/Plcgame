@@ -92,12 +92,16 @@ function move(dx,dy){
  if(!c)return add("err","The map ends there.");
  if(c=="W")return add("err","The Black Lake blocks the way.");
  send("I travel to "+T[c][1]+".",{x,y})}
+const STICON={STR:"⚔",DEX:"🏹",WIS:"👁",CHA:"🗣"};
 function ui(){
- $("#hpt").textContent="HP "+S.hp+"/"+S.max;$("#hpb").style.width=S.hp/S.max*100+"%";
+ document.body.classList.toggle("busy",busy);
+ $("#loc").textContent=T[G[S.y][S.x]][1].replace(/^the /,"");
+ $("#hpt").textContent="♥ "+S.hp+"/"+S.max;
+ const bar=$("#hpb");bar.style.width=S.hp/S.max*100+"%";bar.classList.toggle("low",S.hp/S.max<=.3);
  const nt=Engine.isNight(S.time),ck=document.createElement("span");ck.className="chip"+(nt?" night":"");ck.textContent=(nt?"\u263E Night ":"\u2600 Day ")+Engine.dayNum(S.time);
- $("#camp").textContent=Engine.restPlace(S,G[S.y][S.x])?"Rest":"Make camp";
- $("#stats").replaceChildren(ck,...Object.entries(S.st).map(([k,v])=>{const e=document.createElement("span");e.className="chip";e.append(k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);return e}));
- $("#inv").replaceChildren(...(S.inv.length?S.inv:["empty pack"]).map(i=>{const e=document.createElement("span");e.className="chip item";e.textContent=i;return e}));
+ $("#camp").textContent=Engine.restPlace(S,G[S.y][S.x])?"⛺ Rest":"⛺ Make camp";
+ $("#stats").replaceChildren(ck,...Object.entries(S.st).map(([k,v])=>{const e=document.createElement("span");e.className="chip";e.append((STICON[k]||"")+" "+k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);return e}));
+ $("#inv").replaceChildren(...(S.inv.length?S.inv:["empty pack"]).map(i=>{const e=document.createElement("span");e.className="chip item";e.textContent="✦ "+i;return e}));
  $("#role").value=S.role;
  if(!sc)$("#map").replaceChildren(...[...Array(36)].map((_,i)=>{
   const x=i%6,y=i/6|0,d=document.createElement("div"),c=G[y][x];
@@ -109,7 +113,7 @@ function ui(){
  $("#choices").replaceChildren(...((busy||S.over)?[]:S.choices||[]).map(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
  toEnd();
  document.querySelectorAll(".pad button,#f button,#camp").forEach(b=>b.disabled=busy||S.over);
- $("#st").textContent=busy?"The story stirs...":(R.via?"via "+R.via:"");
+ $("#st").textContent=busy?"✦ The story stirs":(R.via?"via "+R.via:"");
  persist()}
 function paint(){$("#log").replaceChildren(...S.log.map(mk));toEnd()}
 function start(){if(!S.log.length)send("Begin the adventure with the opening scene in Oakhollow Village.")}
