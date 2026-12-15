@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1a17">
 <title>The Hollow Crown - AI RPG</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,27 +13,30 @@
 <select id="role" aria-label="AI role"><option value="narrator">Narrator</option><option value="director">Director</option><option value="companion">Companion</option><option value="advisor">Advisor</option></select>
 <button id="cfg" aria-label="Settings">&#9881;</button>
 </header>
-<div class="top">
-<div id="map"></div>
-<div class="side">
+<section class="view" aria-label="World">
+<div id="scene" role="img" aria-label="3D map of the realm" hidden></div>
+<div id="map" role="img" aria-label="Map of the realm"></div>
+<div class="hud">
 <div class="hpr"><span id="hpt"></span><div class="hp"><i id="hpb"></i></div></div>
-<div class="stats" id="stats"></div>
-<div class="stats" id="inv"></div>
-<div class="pad"><button data-d="0,-1" aria-label="North">&uarr;</button><button data-d="-1,0" aria-label="West">&larr;</button><button data-d="1,0" aria-label="East">&rarr;</button><button data-d="0,1" aria-label="South">&darr;</button></div>
+<div class="stats" id="stats" aria-label="Stats"></div>
 </div>
-</div>
-<div id="log" aria-live="polite"></div>
-<div id="st"></div>
-<div id="choices"></div>
-<form id="f"><input id="in" placeholder="Do anything you can imagine..." autocomplete="off"><button>Act</button></form>
-<dialog id="dlg">
-<h3 style="margin:0 0 4px">Connect your AI</h3>
+<div class="pad" role="group" aria-label="Travel"><button data-d="0,-1" aria-label="North">&uarr;</button><button data-d="-1,0" aria-label="West">&larr;</button><button data-d="1,0" aria-label="East">&rarr;</button><button data-d="0,1" aria-label="South">&darr;</button></div>
+</section>
+<div class="stats pack" id="inv" aria-label="Inventory"></div>
+<div id="log" role="log" aria-live="polite" aria-label="Story"></div>
+<div id="st" role="status" aria-live="polite"></div>
+<div id="choices" aria-label="Suggested actions"></div>
+<form id="f"><input id="in" aria-label="Your action" placeholder="Do anything you can imagine..." autocomplete="off"><button>Act</button></form>
+<dialog id="dlg" aria-labelledby="dlgt">
+<div class="sheet">
+<div class="sheethead"><h2 id="dlgt">Connect your AI</h2><button id="x" type="button" aria-label="Close settings">&times;</button></div>
 <small>Your key stays in this browser and is sent only to the provider you pick.</small>
 <label for="prov">Provider</label>
 <select id="prov"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select>
 <label for="model">Model ("auto" = smart router)</label><input id="model">
 <label for="key">API key</label><input id="key" type="password" autocomplete="off">
-<div class="row"><button id="new">New game</button><button id="save">Save and play</button></div>
+<div class="row"><button id="new" type="button">New game</button><button id="save" type="button" class="primary">Save and play</button></div>
+</div>
 </dialog>
 <script src="router.js"></script>
 <script src="game.js"></script>

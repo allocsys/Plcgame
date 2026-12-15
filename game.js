@@ -20,8 +20,22 @@ ${ROLES[S.role]}`;
 const R=Router.create({store:LS});
 const ai=(sys,msgs)=>R.route(cfg.prov,sys,msgs,cfg.model,cfg.key);
 
+// 3D scene (scene.js, a module that loads after this file). If WebGL or the module fails, the 2D emoji map stays.
+let sc=null;
+function initScene(){
+ if(sc)return;const box=$("#scene");box.hidden=false;
+ try{sc=window.HollowScene?.create(box,{grid:G,state:{seen:S.seen,x:S.x,y:S.y},onLost:dropScene})||null}catch{sc=null}
+ if(sc)$("#map").hidden=true;else box.hidden=true}
+function dropScene(){if(sc){sc.dispose();sc=null}$("#scene").hidden=true;$("#map").hidden=false;ui()}
+addEventListener("hollowscene-ready",initScene);if(window.HollowScene)initScene();
+const REDUCE=matchMedia("(prefers-reduced-motion: reduce)");
+function roll(e,final){ // d20 tumble; the live region already announced the final text, so hide the animation from screen readers
+ if(!e||REDUCE.matches)return;e.setAttribute("aria-hidden","true");e.classList.add("rolling");let n=0;
+ const id=setInterval(()=>{e.textContent="d20 ... "+(1+Math.floor(Math.random()*20));
+  if(++n>=10){clearInterval(id);e.textContent=final;e.classList.remove("rolling");e.classList.add("land");e.removeAttribute("aria-hidden")}},60)}
+
 function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
-function add(c,t){if(!t)return;S.log.push([c,t]);const l=$("#log");l.append(mk([c,t]));l.scrollTop=l.scrollHeight;LS.pclSave=JSON.stringify(S)}
+function add(c,t){if(!t)return;S.log.push([c,t]);const l=$("#log"),e=mk([c,t]);e.classList.add("fresh");l.append(e);l.scrollTop=l.scrollHeight;LS.pclSave=JSON.stringify(S);return e}
 function apply(o){
  add("n",o.text);const hp=Math.trunc(+o.hp)||0;
  S.hp=Math.max(0,Math.min(S.max,S.hp+hp));
@@ -40,7 +54,7 @@ async function send(t){
   add("n",a.narration);let o=a.outcome;
   if(a.check){
    const s=S.st[a.check.stat]??0,d=1+Math.floor(Math.random()*20),tot=d+s,ok=tot>=a.check.dc;
-   add("dice "+(ok?"ok":"no"),`${a.check.stat} check: d20 ${d} + ${s} = ${tot} vs DC ${a.check.dc} - ${ok?"success":"failure"}`);
+   const line=`${a.check.stat} check: d20 ${d} + ${s} = ${tot} vs DC ${a.check.dc} - ${ok?"success":"failure"}`;roll(add("dice "+(ok?"ok":"no"),line),line);
    o=ok?a.check.success:a.check.fail}
   if(o)apply(o);
   S.h.push({role:"user",content:user},{role:"assistant",content:a.narration+" "+(o?.text||"")});
@@ -55,14 +69,15 @@ function move(dx,dy){
  S.x=x;S.y=y;reveal(S);ui();send("I travel to "+T[c][1]+".")}
 function ui(){
  $("#hpt").textContent="HP "+S.hp+"/"+S.max;$("#hpb").style.width=S.hp/S.max*100+"%";
- $("#stats").replaceChildren(...Object.entries(S.st).map(([k,v])=>{const e=document.createElement("span");e.append(k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);return e}));
- $("#inv").textContent="Pack: "+(S.inv.join(", ")||"empty");
+ $("#stats").replaceChildren(...Object.entries(S.st).map(([k,v])=>{const e=document.createElement("span");e.className="chip";e.append(k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);return e}));
+ $("#inv").replaceChildren(...(S.inv.length?S.inv:["empty pack"]).map(i=>{const e=document.createElement("span");e.className="chip item";e.textContent=i;return e}));
  $("#role").value=S.role;
- $("#map").replaceChildren(...[...Array(36)].map((_,i)=>{
+ if(!sc)$("#map").replaceChildren(...[...Array(36)].map((_,i)=>{
   const x=i%6,y=i/6|0,d=document.createElement("div"),c=G[y][x];
   if(S.seen.includes(x+","+y)){d.textContent=T[c][0];d.title=T[c][1]}else{d.className="fog";d.textContent="·"}
   if(x==S.x&&y==S.y){d.className="me";d.textContent="🧙"}
   return d}));
+ if(sc)sc.update({seen:S.seen,x:S.x,y:S.y});
  $("#choices").replaceChildren(...((busy||S.over)?[]:S.choices||[]).map(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
  document.querySelectorAll(".pad button,#f button").forEach(b=>b.disabled=busy||S.over);
  $("#st").textContent=busy?"The story stirs...":(R.via?"via "+R.via:"");
@@ -72,6 +87,8 @@ function start(){if(!S.log.length)send("Begin the adventure with the opening sce
 function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cfg.prov];$("#key").value=cfg.key||"";$("#dlg").showModal()}
 
 $("#cfg").onclick=openCfg;
+$("#x").onclick=()=>$("#dlg").close();
+$("#dlg").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 $("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
 $("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg);R.reset();$("#dlg").close();start()};
 $("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be lost."))return;S=fresh();$("#dlg").close();paint();ui();start()};

@@ -92,26 +92,88 @@ export function buildWorld(grid) {
 }
 
 // Browser entry: renders the diorama into `container`. Returns {update, dispose}, or null if WebGL is unavailable.
-function create(container, { grid }) {
+// state = {seen:["x,y",...], x, y}. onLost fires if the GL context is lost so the caller can fall back to 2D.
+function create(container, { grid, state, onLost }) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  container.append(renderer.domElement);
+  const cv = renderer.domElement; cv.setAttribute("aria-hidden", "true");
+  container.append(cv);
+
   const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x0f1a17, 7, 15);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
-  camera.position.set(0, 6.4, 6.6); camera.lookAt(0, 0, 0.2);
-  scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x2a3326, 1.1));
-  const sun = new THREE.DirectionalLight(0xffe2b0, 1.6); sun.position.set(-4, 7, 3); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xaec6e8, 0x1d2620, 0.95));
+  const sun = new THREE.DirectionalLight(0xffd9a0, 1.3); sun.position.set(-4, 7, 3); scene.add(sun);
+
+  const n = grid.length, off = (n - 1) / 2;
   const world = buildWorld(grid); scene.add(world);
+
+  // Fog of war: an opaque veil over every tile that has not been seen yet.
+  const veils = new Map();
+  world.children.forEach(t => {
+    const m = new THREE.MeshBasicMaterial({ color: 0x070b09, transparent: true, opacity: 1 });
+    const v = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.6, 1.02), m);
+    v.position.set(t.position.x, 0.8, t.position.z);
+    v.userData.goal = 1; scene.add(v); veils.set(t.userData.x + "," + t.userData.y, v);
+  });
+
+  // Player marker: lantern spirit with a ring and a warm light.
+  const marker = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 6), mat(PAL.gold)); body.rotation.x = Math.PI; body.position.y = 0.52;
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe9a8 })); orb.position.y = 0.78;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 24), new THREE.MeshBasicMaterial({ color: PAL.gold, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.45;
+  const lamp = new THREE.PointLight(0xffc870, 2.2, 3.4); lamp.position.y = 0.95;
+  marker.add(body, orb, ring, lamp); scene.add(marker);
+
+  const cur = { x: 0, z: 0 }, goal = { x: 0, z: 0 };
+  function setState(s) {
+    goal.x = s.x - off; goal.z = s.y - off;
+    const seen = new Set(s.seen);
+    veils.forEach((v, k) => { v.userData.goal = seen.has(k) ? 0 : 1; });
+  }
+  setState(state);
+  cur.x = goal.x; cur.z = goal.z;
+  veils.forEach(v => { v.material.opacity = v.userData.goal; v.visible = v.userData.goal > 0; });
+
   const resize = () => {
-    const w = container.clientWidth || 240, h = container.clientHeight || 240;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.render(scene, camera);
+    const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
+
+  let raf = 0, last = performance.now();
+  const look = new THREE.Vector3();
+  const tick = now => {
+    raf = requestAnimationFrame(tick);
+    if (document.hidden) { last = now; return; }
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const k = reduce ? 1 : 1 - Math.exp(-dt * 5);   // smooth travel; snaps when reduced motion is on
+    cur.x += (goal.x - cur.x) * k; cur.z += (goal.z - cur.z) * k;
+    const t = now / 1000, bob = reduce ? 0 : Math.sin(t * 2.2) * 0.04;
+    marker.position.set(cur.x, bob, cur.z);
+    if (!reduce) { ring.rotation.z = t * 0.8; ring.material.opacity = 0.55 + Math.sin(t * 3) * 0.2; lamp.intensity = 2.1 + Math.sin(t * 7) * 0.12; }
+    veils.forEach(v => {
+      const g = v.userData.goal, o = v.material.opacity;
+      v.material.opacity = reduce ? g : o + (g - o) * (1 - Math.exp(-dt * 4));
+      v.visible = v.material.opacity > 0.02;
+    });
+    look.set(cur.x, 0.2, cur.z);
+    camera.position.set(cur.x, 5.2, cur.z + 5.4); camera.lookAt(look);
+    renderer.render(scene, camera);
+  };
+  raf = requestAnimationFrame(tick);
+
+  cv.addEventListener("webglcontextlost", e => { e.preventDefault(); cancelAnimationFrame(raf); onLost?.(); });
   return {
-    scene, camera, world, renderer, update() { renderer.render(scene, camera); },
-    dispose() { ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); }
+    update: setState,
+    dispose() { cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); cv.remove(); }
   };
 }
 
-if (typeof window !== "undefined") window.HollowScene = { create };
+if (typeof window !== "undefined") {
+  window.HollowScene = { create };
+  window.dispatchEvent(new Event("hollowscene-ready"));
+}
