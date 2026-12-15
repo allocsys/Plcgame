@@ -81,3 +81,7 @@ small{color:var(--mute)}
 
 @media (min-width:600px){.view{height:220px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* time of day and camp button */
+.chip.night{color:#9db4e8;border-color:#35466e}
+#camp{flex:none;padding:9px 10px;font-size:14px}

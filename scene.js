@@ -104,7 +104,7 @@ function create(container, { grid, state, onLost }) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0f1a17, 5, 11);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
-  scene.add(new THREE.HemisphereLight(0xaec6e8, 0x1d2620, 0.95));
+  const hemi = new THREE.HemisphereLight(0xaec6e8, 0x1d2620, 0.95); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffd9a0, 1.3); sun.position.set(-4, 7, 3); scene.add(sun);
 
   const n = grid.length, off = (n - 1) / 2;
@@ -129,14 +129,24 @@ function create(container, { grid, state, onLost }) {
   const lamp = new THREE.PointLight(0xffc870, 2.2, 3.4); lamp.position.y = 0.95;
   marker.add(body, orb, ring, lamp); scene.add(marker);
 
+  // Camps: a small tent on the tile.
+  const tents = new Map();
+  const syncCamps = list => (list || []).forEach(k => {
+    if (tents.has(k)) return;
+    const [cx, cy] = k.split(",").map(Number), t = part(new THREE.ConeGeometry(0.13, 0.2, 4), PAL.roof, cx - off + 0.28, 0.24, cy - off + 0.28, Math.PI / 4);
+    scene.add(t); tents.set(k, t);
+  });
+  // Night dims the daylight and warms the lantern.
+  let nightCur = 0, nightGoal = 0;
+  const light = n => { hemi.intensity = 0.95 - 0.5 * n; sun.intensity = 1.3 - 1.0 * n; lamp.distance = 3.4 + 1.2 * n; };
   const cur = { x: 0, z: 0 }, goal = { x: 0, z: 0 };
   function setState(s) {
-    goal.x = s.x - off; goal.z = s.y - off;
+    goal.x = s.x - off; goal.z = s.y - off; nightGoal = s.night ? 1 : 0; syncCamps(s.camps);
     const seen = new Set(s.seen);
     veils.forEach((v, k) => { v.userData.goal = seen.has(k) ? 0 : 1; });
   }
   setState(state);
-  cur.x = goal.x; cur.z = goal.z;
+  cur.x = goal.x; cur.z = goal.z; nightCur = nightGoal; light(nightCur);
   const syncVeils = () => veils.forEach((v, k) => { v.visible = v.material.opacity > 0.02; tiles.get(k).visible = v.material.opacity < 0.98; });
   veils.forEach(v => { v.material.opacity = v.userData.goal; });
   syncVeils();
@@ -158,6 +168,7 @@ function create(container, { grid, state, onLost }) {
     const t = now / 1000, bob = reduce ? 0 : Math.sin(t * 2.2) * 0.04;
     marker.position.set(cur.x, bob, cur.z);
     if (!reduce) { ring.rotation.z = t * 0.8; ring.material.opacity = 0.55 + Math.sin(t * 3) * 0.2; lamp.intensity = 2.1 + Math.sin(t * 7) * 0.12; }
+    nightCur += (nightGoal - nightCur) * (reduce ? 1 : 1 - Math.exp(-dt * 2)); light(nightCur);
     veils.forEach(v => {
       const g = v.userData.goal, o = v.material.opacity;
       v.material.opacity = reduce ? g : o + (g - o) * (1 - Math.exp(-dt * 4));
@@ -174,7 +185,7 @@ function create(container, { grid, state, onLost }) {
     if (on === active) return;
     active = on;
     if (!on) { cancelAnimationFrame(raf); raf = 0; return; }
-    cur.x = goal.x; cur.z = goal.z;
+    cur.x = goal.x; cur.z = goal.z; nightCur = nightGoal; light(nightCur);
     veils.forEach(v => { v.material.opacity = v.userData.goal; });
     last = performance.now(); raf = requestAnimationFrame(tick);
   }

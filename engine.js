@@ -26,7 +26,11 @@
   const roll = (sides, rng = Math.random) => 1 + Math.floor(rng() * sides);
   const rollDice = ([n, s], rng = Math.random) => { let t = 0; for (let i = 0; i < n; i++) t += roll(s, rng); return t; };
 
-  const dcFor = (tier, code) => clamp((TIERS[tier] || TIERS.moderate).dc + (LOC[code] || 0), 5, 20);
+  // Clock: one tick per move, camp and rest. A day is 12 ticks and the last 4 are night, when checks are harder.
+  const DAY_LEN = 12, NIGHT_FROM = 8, NIGHT_DC = 2, REST_TICKS = 4, CAMP_TICKS = 2, MAX_CAMPS = 3;
+  const isNight = t => (t || 0) % DAY_LEN >= NIGHT_FROM;
+  const dayNum = t => Math.floor((t || 0) / DAY_LEN) + 1;
+  const dcFor = (tier, code, night = false) => clamp((TIERS[tier] || TIERS.moderate).dc + (LOC[code] || 0) + (night ? NIGHT_DC : 0), 5, 20);
   // Chance of success: natural 20 always succeeds, natural 1 always fails.
   const odds = (bonus, dc) => clamp(21 - (dc - bonus), 1, 19) / 20;
   const tierFromDc = dc => dc <= 9 ? "trivial" : dc <= 11 ? "easy" : dc <= 13 ? "moderate" : dc <= 16 ? "hard" : "deadly";
@@ -103,7 +107,7 @@
 
   // Roll a check. Pure: returns the effects, mutates nothing (see apply).
   function resolve(check, state, ctx = {}, rng = Math.random) {
-    const bonus = state.st?.[check.stat] ?? 0, dc = dcFor(check.tier, ctx.code);
+    const bonus = state.st?.[check.stat] ?? 0, dc = dcFor(check.tier, ctx.code, ctx.night);
     const d = roll(20, rng), total = d + bonus;
     const crit = d === 20 ? "success" : d === 1 ? "fail" : null;
     const ok = crit ? crit === "success" : total >= dc;
@@ -129,6 +133,28 @@
     return true;
   }
 
+  // Resting: only in a village or at a camp you made. Heals a share of max HP and costs time (so night may fall).
+  const here = s => s.x + "," + s.y;
+  const restPlace = (s, code) => code === "V" ? "village" : (s.camps || []).includes(here(s)) ? "camp" : null;
+  function rest(s, code) {
+    const place = restPlace(s, code);
+    if (s.over) return { ok: false, msg: "" };
+    if (!place) return { ok: false, msg: "You can only rest in a village or at a camp. Make a camp first." };
+    if (s.hp >= s.max) return { ok: false, msg: "You are already rested." };
+    const hp = Math.min(s.max - s.hp, Math.ceil(s.max * (place === "village" ? 0.5 : 0.25)));
+    s.hp += hp; s.time = (s.time || 0) + REST_TICKS;
+    return { ok: true, hp, place, msg: "You rest at the " + place + ". +" + hp + " HP." };
+  }
+  function makeCamp(s, code) {
+    s.camps = s.camps || [];
+    if (s.over) return { ok: false, msg: "" };
+    if (code === "V") return { ok: false, msg: "The village needs no camp." };
+    if (s.camps.includes(here(s))) return { ok: false, msg: "You already have a camp here." };
+    if (s.camps.length >= MAX_CAMPS) return { ok: false, msg: "You can keep at most " + MAX_CAMPS + " camps." };
+    s.camps.push(here(s)); s.time = (s.time || 0) + CAMP_TICKS;
+    return { ok: true, msg: "You make camp." };
+  }
+
   // Apply a resolved check to the game state with clamps. Returns what actually changed.
   function apply(state, r) {
     const before = state.hp;
@@ -142,7 +168,7 @@
     return fx;
   }
 
-  const api = { STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  const api = { STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();
