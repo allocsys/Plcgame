@@ -2,7 +2,7 @@
 // Storage can be blocked, full or hold corrupt data: fall back to memory / defaults instead of crashing at load.
 const mem = new Map(), MEM = new Proxy({ getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }, { get: (t, k) => k in t ? t[k] : mem.get(k), set: (t, k, v) => (mem.set(k, String(v)), true) });
 const $ = s => document.querySelector(s), LS = (() => { try { localStorage.getItem("pcl"); return localStorage } catch { return MEM } })();
-const DEF = { anthropic: "auto", openai: "auto", gemini: "auto" };
+const DEF = { anthropic: "auto", openai: "auto", gemini: "auto", local: "auto" };
 const load = k => { try { return JSON.parse(LS[k]) } catch { return null } };
 const newSeed = () => Math.floor(Math.random() * 2147483646) + 1;
 
@@ -12,7 +12,8 @@ const persist = () => { try { LS.pclSurv = JSON.stringify(S) } catch { } };
 
 // AI calls go through the shared router (router.js): model choice, rotation and cooldowns live there.
 const R = Router.create({ store: LS });
-const ai = (sys, msgs) => R.route(cfg.prov, sys, msgs, cfg.model, cfg.key);
+const ai = (sys, msgs) => R.route(cfg.prov, sys, msgs, cfg.model, cfg.key, cfg.url);
+const ready = () => !!cfg.key || cfg.prov == "local"; // a local server needs no key
 
 const toEnd = () => { const s = $("#story"); s.scrollTop = s.scrollHeight };
 // A log line as a brief toast over the world (your own commands are skipped). The full history stays in the story and the journal.
@@ -57,7 +58,7 @@ function mark(before, res) {
 // Flavour after a local action: an AI call only for key moments (or always), a template line otherwise.
 async function story(list, res) {
   const sumReq = S.h.length >= 20;
-  if (cfg.key && storyMode() != "off" && (list.length || sumReq || storyMode() == "always")) {
+  if (ready() && storyMode() != "off" && (list.length || sumReq || storyMode() == "always")) {
     ui();
     try {
       const user = Turn.storyMessage(S.g, S.world, list, sumReq);
@@ -92,7 +93,7 @@ async function send(t, shown) {
   if (busy || S.g.over) return;
   const plain = Intent.parse(t); // plain commands run in the engine alone, no AI call
   if (plain) return run(plain, t);
-  if (!cfg.key) return openCfg();
+  if (!ready()) return openCfg();
   busy = true; ui(); add("you", "> " + (shown || t));
   const sumReq = S.h.length >= 20, user = Turn.userMessage(S.g, S.world, t, sumReq);
   try {
@@ -211,8 +212,8 @@ function ui() {
 function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
 const OPEN = "[OPENING] I wake up on the shore.";
 const OFFLINE = "You wake up on the shore of an unknown island. Type a command like fish or chop wood, or tap the map to walk. Add an AI key in settings (the gear) for the full story.";
-function start() { if (S.log.length) return; if (cfg.key && storyMode() != "off") send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
-function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#story-mode").value = storyMode(); $("#dlg").showModal() }
+function start() { if (S.log.length) return; if (ready() && storyMode() != "off") send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
+function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#dlg").showModal() }
 
 // Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping food eats, herbs treat, wood opens the craft panel.
 const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"]];
@@ -311,8 +312,9 @@ globalThis.PlcGame = { local, send };
 $("#cfg").onclick = openCfg;
 $("#x").onclick = () => $("#dlg").close();
 $("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
-$("#prov").onchange = e => $("#model").value = DEF[e.target.value];
-$("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), story: $("#story-mode").value }; try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
+const showUrl = () => { $("#url-row").hidden = $("#prov").value != "local" };
+$("#prov").onchange = e => { $("#model").value = DEF[e.target.value]; showUrl() };
+$("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), url: Router.localBase($("#url").value), story: $("#story-mode").value }; try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
 function newGame() { S = Turn.fresh(newSeed()); $("#dlg").close(); $("#end").close(); paint(); ui(); start() }
 $("#new").onclick = () => { if (confirm("Start a new game? Current progress will be lost.")) newGame() };
 $("#again").onclick = newGame;

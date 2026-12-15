@@ -170,3 +170,22 @@ test("gemini: an empty or failed model list falls back to the seed models", asyn
   await R.route("gemini", "s", msgs, "auto", "k");
   assert.equal(calls[0], Router.PROVIDERS.gemini.seed[0]);
 });
+
+test("local: lists models from the given address and needs no key", async () => {
+  const calls = [];
+  const f = async (url, init) => {
+    calls.push([url, init.headers.authorization]);
+    return url.endsWith("/models") ? res(200, { data: [{ id: "nomic-embed" }, { id: "llama3" }] }) : res(200, { choices: [{ message: { content: "hi" } }] });
+  };
+  const R = Router.create({ fetch: f, store: memStore() });
+  assert.equal(await R.route("local", "s", msgs, "auto", "", "http://pc:1234/v1/"), "hi");
+  assert.deepEqual(calls.map(c => c[0]), ["http://pc:1234/v1/models", "http://pc:1234/v1/chat/completions"]);
+  assert.equal(calls[1][1], undefined);
+  assert.equal(R.via, "llama3");
+});
+
+test("local: a bad address falls back to Ollama, and no models gives a clear error", async () => {
+  assert.equal(Router.localBase("javascript:alert(1)"), Router.LOCAL_URL);
+  const R = Router.create({ fetch: async () => res(200, { data: [] }), store: memStore() });
+  await assert.rejects(R.route("local", "s", msgs, "auto", "", ""), /No models found at http:\/\/localhost:11434\/v1/);
+});

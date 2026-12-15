@@ -49,9 +49,10 @@
 <div class="sheethead"><div><span class="crown big" aria-hidden="true" data-icon="boat"></span><h2 id="dlgt">Connect your AI</h2></div><button id="x" type="button" aria-label="Close settings">&times;</button></div>
 <small>Your key stays in this browser and is sent only to the provider you pick. The game engine owns the dice, the map and your fate &mdash; the AI just plans and tells the story.</small>
 <label for="prov">Provider</label>
-<select id="prov"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select>
+<select id="prov"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="local">Local server (Ollama, LM Studio)</option></select>
+<div id="url-row" hidden><label for="url">Server address</label><input id="url" type="url" autocomplete="off"></div>
 <label for="model">Model ("auto" = smart router)</label><input id="model">
-<label for="key">API key</label><input id="key" type="password" autocomplete="off">
+<label for="key">API key (not needed for a local server)</label><input id="key" type="password" autocomplete="off">
 <label for="story-mode">AI story</label>
 <select id="story-mode"><option value="key">Key moments</option><option value="always">Always</option><option value="off">Off (only for free-form commands)</option></select>
 <div class="row"><button id="new" type="button">New game</button><button id="save" type="button" class="primary">Save and play</button></div>
