@@ -23,7 +23,7 @@ const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; level ${S.lvl}; ${Object.keys(S
 const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
 Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","tier":"trivial|easy|moderate|hard|deadly","stakes":"harm|loot|heal|none","success":"1 sentence","fail":"1 sentence","item":"optional short item name when stakes is loot"},"choices":["3 short next actions"],"encounter":null or {"name":"enemy, max 3 words","tier":"trivial|easy|moderate|hard|deadly"}}
 Optional memory fields, to keep the story consistent over a long game: "bible" (ONLY when no STORY BIBLE is given below: 2-3 sentences setting this playthrough's scenario, tone, a hook and 3 named NPCs with goals; the Hollow Tower and the crown stay the goal), "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new or changed NPCs and plot facts worth remembering, max 3 each). Obey the memory below and never contradict it. If the user message contains [SUMMARIZE], also add "summary": at most 110 words that replace EARLIER EVENTS and fold in the 2 oldest exchanges of the history shown.
-Use "encounter" only when a hostile creature or person forces a fight: the engine then runs the combat itself (HP, attacks, defence, fleeing). Narrate only the confrontation, keep "check" null and never write combat results. Later turns may show [ENGINE: combat ...] with the outcome: continue the story from it.
+Use "encounter" only when a hostile creature or person forces a fight: the engine then runs the combat itself (HP, attacks, defence, fleeing). Narrate only the confrontation, keep "check" null and never write combat results. When the message has [ENGINE: event: ...], narrate that event happening as part of the arrival, keep "check" and "encounter" null and never write its result: the engine applies it. Later turns may show [ENGINE: combat ...] with the outcome: continue the story from it.
 Use "check" whenever the outcome is uncertain or risky: the engine then sets the DC, rolls the dice and applies any damage, healing or loot itself. Night makes checks harder: when the STATE line says night, describe darkness and danger. Never write numbers for DC, damage, healing or HP, and never say in "narration" that the player gained or lost HP or items: narrate the attempt only. The "success" and "fail" sentences describe the result and are shown after the roll.
 ${ROLES[S.role]}
 ${Engine.memoryText(S.mem)||"(no memory yet)"}`;
@@ -64,19 +64,20 @@ async function send(t,mv){
  if(!cfg.key)return openCfg();
  const prev=mv&&{x:S.x,y:S.y,seen:[...S.seen],time:S.time},mark=S.log.length;
  if(mv){S.x=mv.x;S.y=mv.y;S.time++;reveal(S);pend=true}
- const win=!!mv&&G[mv.y][mv.x]=="T";
+ const win=!!mv&&G[mv.y][mv.x]=="T",ev=mv&&!win?Engine.rollEvent(G[mv.y][mv.x],Engine.dark(S)):null;
  busy=true;ui();add("you","> "+t);
- const sumReq=S.h.length>=20,user=stateLine()+"\nPLAYER: "+t+(sumReq?"\n[SUMMARIZE]":"")+(win?"\n[ENGINE: the player reaches the Hollow Tower and recovers the lost crown. The game ends here: narrate the ending, with check null and choices [].]":"");
+ const sumReq=S.h.length>=20,user=stateLine()+"\nPLAYER: "+t+(sumReq?"\n[SUMMARIZE]":"")+(ev?"\n[ENGINE: event: "+Engine.eventHint(ev)+"]":"")+(win?"\n[ENGINE: the player reaches the Hollow Tower and recovers the lost crown. The game ends here: narrate the ending, with check null and choices [].]":"");
  try{
   const raw=await ai(SYS(),[...S.h.slice(-10),{role:"user",content:user}]);
   const a=Engine.sanitize(JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1)));
   add("n",a.narration);let r=null,note="";
-  if(a.check&&!win){
+  if(a.check&&!win&&!ev){
    r=Engine.resolve(a.check,S,{code:G[S.y][S.x],night:Engine.dark(S)});
    const line=`${r.stat} check (${r.tier}${Engine.dark(S)?", night":""}): d20 ${r.d} + ${r.bonus} = ${r.total} vs DC ${r.dc} (${Math.round(r.odds*100)}%) - ${r.crit?"critical ":""}${r.ok?"success":"failure"}`;
    roll(add("dice "+(r.ok?"ok":"no"),line),line);
    const fx=apply(r);award(Engine.checkXp(r));note=" [ENGINE: "+(r.ok?"success":"failure")+(r.crit?" (critical)":"")+"; HP change "+fx.hp+(fx.added?"; gained "+fx.added:"")+"]"}
-  if(a.encounter&&!win&&!r&&Engine.startFight(S,a.encounter)){const f=S.fight;add("dice no","\u2694 "+f.name+" ("+f.tier+") attacks! "+f.hp+" HP");note=" [ENGINE: combat with "+f.name+" begins]"}
+  if(ev){const e=Engine.applyEvent(S,ev,{code:G[S.y][S.x]});if(e){add(e.cls,e.text);note=e.note}}
+  else if(a.encounter&&!win&&!r&&Engine.startFight(S,a.encounter)){const f=S.fight;add("dice no","\u2694 "+f.name+" ("+f.tier+") attacks! "+f.hp+" HP");note=" [ENGINE: combat with "+f.name+" begins]"}
   Engine.mergeMemory(S.mem,{bible:a.bible,...a.memory,summary:sumReq?a.summary:""});
   S.h.push({role:"user",content:user.replace("\n[SUMMARIZE]","")},{role:"assistant",content:a.narration+(r?" "+r.text:"")+note});
   if(sumReq&&a.summary)S.h=S.h.slice(-8);else if(S.h.length>60)S.h=S.h.slice(-40);
