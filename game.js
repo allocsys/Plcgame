@@ -139,7 +139,7 @@ function drawMap() {
   c.width = bw; c.height = bh;
   const x = c.getContext("2d"); if (!x) return;
   x.setTransform(cam.zoom, 0, 0, cam.zoom, cam.tx, cam.ty);
-  IsoView.drawScene(x, v, rows, s);
+  IsoView.drawScene(x, v, rows, { ...s, animals: Survival.animals(S.world) });
 }
 // Walk the player along the trail the engine recorded. Purely visual: the engine has already run the plan.
 // Never blocks the game: skipped for reduced motion or a one-tile trail, and always ends within a hard time limit.

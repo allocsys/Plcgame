@@ -50,7 +50,9 @@
     F: { name: "forest", walk: true, cost: 1 },
     S: { name: "sand", walk: true, cost: 1 },
     R: { name: "rocks", walk: true, cost: 2 },
-    W: { name: "water", walk: false, cost: 1 }
+    W: { name: "water", walk: false, cost: 1 },
+    M: { name: "swamp", walk: true, cost: 2 },
+    H: { name: "hills", walk: true, cost: 2 }
   };
   // Small seeded generator so a world is reproducible from its seed.
   function seeded(seed) {
@@ -91,6 +93,9 @@
     // Guarantee a forest and rocks exist, whatever the dice said.
     if (!g.some(r => r.includes("F"))) blob(2, 2, 3, "F", ["G"]);
     if (!g.some(r => r.includes("R"))) blob(w - 3, h - 3, 2, "R", ["G", "F"]);
+    // Swamps and hills come after everything else, so they only take over open grass.
+    for (let i = 0; i < 2; i++) blob(rollDie(w, rng) - 1, rollDie(h, rng) - 1, 1.6 + rng() * 1.4, "M", ["G"]);
+    for (let i = 0; i < 3; i++) blob(rollDie(w, rng) - 1, rollDie(h, rng) - 1, 1.6 + rng() * 1.6, "H", ["G"]);
     // Start on dry land next to the lake shore if possible: the closest walkable tile to the lake.
     let best = null;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -139,16 +144,44 @@
     return null;
   }
 
+  // ---- Animals ----
+  // Spots where deer, boar and fish shoals live. Derived from the world (seed + tiles), so nothing is saved and old saves get them too.
+  const HOMES = { deer: ["G", "H"], boar: ["F", "M"], fish: ["W"] }, SPOTS = { deer: 4, boar: 3, fish: 4 };
+  const spotCache = new WeakMap();
+  function animals(world) {
+    let out = spotCache.get(world);
+    if (out) return out;
+    const rng = seeded((isInt(world.seed) ? world.seed : 1) * 31 + 977);
+    out = [];
+    for (const kind of Object.keys(SPOTS)) {
+      const free = [];
+      world.rows.forEach((row, y) => [...row].forEach((c, x) => {
+        if (HOMES[kind].includes(c) && (kind !== "fish" || neighbours(world, x, y).some(([a, b]) => walkable(world, a, b)))) free.push([x, y]);
+      }));
+      const n = Math.round(SPOTS[kind] * Math.min(1, world.rows.length * world.rows[0].length / 576)); // fewer on small maps
+      for (let i = 0; i < n && free.length; i++) {
+        const [x, y] = free.splice(Math.floor(rng() * free.length), 1)[0];
+        out.push({ x, y, kind });
+      }
+    }
+    spotCache.set(world, out);
+    return out;
+  }
+  // The land animal on tile (x, y), if any, and whether a fish shoal is next to it.
+  const gameAt = (world, x, y) => animals(world).find(a => a.kind !== "fish" && a.x === x && a.y === y)?.kind || null;
+  const shoalNear = (world, x, y) => animals(world).some(a => a.kind === "fish" && Math.abs(a.x - x) + Math.abs(a.y - y) === 1);
+
   // ---- Targets by kind ----
   // The AI (or a tap) names a kind of place; the engine finds the nearest tile that fits, so nobody has to guess coordinates.
   // water = a land tile with water next to it (where you can fish and drink); fire = next to a burning fire; forage = grass or forest.
   const KIND_TEXT = {
     water: "You make your way to the water's edge.", forest: "You head into the trees.", rocks: "You climb up to the rocks.",
     sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.",
-    forage: "You look for a place to forage."
+    swamp: "You wade into the swamp.", hills: "You climb into the hills.",
+    forage: "You look for a place to forage.", game: "You follow the tracks."
   };
-  const KINDS = ["water", "forest", "rocks", "sand", "grass", "fire", "shelter"]; // what a plan may ask for (forage is internal)
-  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", campfire: "fire" };
+  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter"]; // what a plan may ask for (forage and game are internal)
+  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills" };
   const kindOf = v => { const k = String(v || "").trim().toLowerCase(); return KINDS.includes(k) ? k : KIND_ALIAS[k] || null; };
   // Does tile (x, y) meet the kind, for state s?
   function atKind(s, w, kind, x, y) {
@@ -159,7 +192,10 @@
       case "rocks": return c === "R";
       case "sand": return c === "S";
       case "grass": return c === "G";
-      case "forage": return c === "G" || c === "F";
+      case "swamp": return c === "M";
+      case "hills": return c === "H";
+      case "forage": return c === "G" || c === "F" || c === "M" || c === "H";
+      case "game": return c === "F" || (walkable(w, x, y) && !!gameAt(w, x, y));
       case "fire": return (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1);
       case "shelter": return (s.shelters || []).includes(x + "," + y);
       default: return false;
@@ -226,9 +262,9 @@
   const FIRE_TICKS = 20, SIGNAL_TICKS = 30, DRINK = 60;
   const ACTS = {
     goto:    { ticks: 0, base: null, needs: "\"to\": " + KINDS.join("|") + " (nearest one, no coordinates needed), or x and y of a land tile", info: "walk to the nearest place of a kind, or to a tile" },
-    forage:  { ticks: 2, base: 0.6,  needs: "grass or forest", info: "gather berries, sometimes herbs" },
+    forage:  { ticks: 2, base: 0.6,  needs: "grass, forest, swamp or hills", info: "gather berries, sometimes herbs (most in swamps)" },
     fish:    { ticks: 3, base: 0.5,  needs: "water next to you", info: "catch a fish" },
-    hunt:    { ticks: 4, base: 0.35, needs: "forest", info: "hunt small game (risk of injury)" },
+    hunt:    { ticks: 4, base: 0.35, needs: "forest or an animal", info: "hunt; deer and boar give more meat (boar are dangerous)" },
     chop:    { ticks: 3, base: 0.9,  needs: "forest", info: "gather wood" },
     drink:   { ticks: 1, base: null, needs: "water next to you", info: "drink (risky unless a fire boils it)" },
     eat:     { ticks: 1, base: null, needs: "food in the pack", info: "eat the best food you carry" },
@@ -249,12 +285,13 @@
     const a = ACTS[act];
     if (!a || a.base == null) return 1;
     const code = tile(world, s.x, s.y);
-    let p = a.base + (act === "forage" && code === "F" ? 0.15 : 0) - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
+    const bonus = (act === "forage" && code === "F" ? 0.15 : 0) + (act === "hunt" && gameAt(world, s.x, s.y) === "deer" ? 0.2 : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
+    let p = a.base + bonus - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
   }
 
   // The kind of place an act needs you to stand at, when you are not there yet and the act could otherwise work. null = nothing to do.
-  const NEEDS_AT = { fish: "water", drink: "water", chop: "forest", hunt: "forest", forage: "forage" };
+  const NEEDS_AT = { fish: "water", drink: "water", chop: "forest", hunt: "game", forage: "forage" };
   function approach(s, world, act) {
     let kind = NEEDS_AT[act];
     if (act === "cook" && raw(s) > 0) kind = "fire";
@@ -321,10 +358,10 @@
     const roll = () => rng() < chance(s, act, world);
     switch (act) {
       case "forage": {
-        if (code !== "G" && !forest) return r(false, "Nothing to forage here.");
+        if (!atKind(s, world, "forage", s.x, s.y)) return r(false, "Nothing to forage here.");
         const ok = roll(), notes = spend();
         if (!ok) return r(false, "You find nothing edible.", notes);
-        const n = 1 + Math.floor(rng() * 3), herb = forest && rng() < 0.2;
+        const n = 1 + Math.floor(rng() * 3), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
         inv.berries = Math.min(99, inv.berries + n); if (herb) inv.herbs = Math.min(99, inv.herbs + 1);
         return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + ".", notes);
       }
@@ -335,10 +372,11 @@
         return r(ok, ok ? "You catch a fish." : "Nothing bites.", notes);
       }
       case "hunt": {
-        if (!forest) return r(false, "You need a forest to hunt in.");
+        const prey = gameAt(world, s.x, s.y);
+        if (!forest && !prey) return r(false, "There is nothing to hunt here.");
         const ok = roll(), notes = spend();
-        if (ok) { inv.meat = Math.min(99, inv.meat + 1); return r(true, "You bring down small game.", notes); }
-        if (rng() < 0.2 && s.injury < MAX_LEVEL) { s.injury++; return r(false, "The hunt goes wrong and you are hurt.", notes); }
+        if (ok) { inv.meat = Math.min(99, inv.meat + (prey ? 2 : 1)); return r(true, "You bring down " + (prey ? "a " + prey : "small game") + ".", notes); }
+        if (rng() < (prey === "boar" ? 0.4 : 0.2) && s.injury < MAX_LEVEL) { s.injury++; return r(false, "The hunt goes wrong and you are hurt.", notes); }
         return r(false, "The game escapes.", notes);
       }
       case "chop": {
@@ -385,6 +423,7 @@
       case "shelter": {
         if (sheltered(s)) return r(false, "You already have a shelter here.");
         if (code === "R") return r(false, "The rocks are too hard to build on.");
+        if (code === "M") return r(false, "The swamp is too wet to build on.");
         if (inv.wood < WOOD.shelter) return r(false, "You need " + WOOD.shelter + " wood.");
         inv.wood -= WOOD.shelter;
         const notes = spend();
@@ -505,6 +544,7 @@
     return "DAY " + dayNum(s.time) + (isNight(s.time) ? " (night)" : " (day)") + ", weather: " + wx(s).name + ". POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
       + "HP " + s.hp + "/" + s.max + ". hunger " + needLabel(s.hunger) + ", thirst " + needLabel(s.thirst) + ", warmth " + needLabel(s.warmth) + ", energy " + needLabel(s.energy)
       + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". PACK: " + invText(s.inv) + ". "
+      + (gameAt(world, s.x, s.y) ? "There are " + gameAt(world, s.x, s.y) + " tracks here. " : "") + (shoalNear(world, s.x, s.y) ? "Fish shoal in the water here. " : "")
       + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
@@ -514,13 +554,13 @@
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (world.rows[y][x] === code) { n++; sx += x; sy += y; }
       return n ? TERRAIN[code].name + " around " + Math.round(sx / n) + "," + Math.round(sy / n) : null;
     };
-    return "MAP " + w + "x" + h + " (x right, y down): " + ["W", "F", "R", "S"].map(where).filter(Boolean).join("; ") + ".";
+    return "MAP " + w + "x" + h + " (x right, y down): " + ["W", "F", "R", "S", "M", "H"].map(where).filter(Boolean).join("; ") + ".";
   }
 
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
-    seeded, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
+    seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
     menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
