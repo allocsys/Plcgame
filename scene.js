@@ -102,20 +102,23 @@ function create(container, { grid, state, onLost }) {
   container.append(cv);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0f1a17, 5, 11);
+  scene.fog = new THREE.Fog(0x0f1a17, 8, 16);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
   const hemi = new THREE.HemisphereLight(0xaec6e8, 0x1d2620, 0.95); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffd9a0, 1.3); sun.position.set(-4, 7, 3); scene.add(sun);
 
+  // Endless dark ground so the full-screen scene never shows void under the diorama.
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 32), mat(0x1a3324));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; scene.add(ground);
   const n = grid.length, off = (n - 1) / 2;
   const world = buildWorld(grid); scene.add(world);
 
   // Fog of war: a short dark slab over every tile that has not been seen yet; the tile itself is hidden while covered.
   const veils = new Map(), tiles = new Map();
   world.children.forEach(t => {
-    const m = new THREE.MeshBasicMaterial({ color: 0x070b09, transparent: true, opacity: 1 });
-    const v = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.5, 1.02), m);
-    v.position.set(t.position.x, 0.25, t.position.z);
+    const m = new THREE.MeshBasicMaterial({ color: 0x111c15, transparent: true, opacity: 0.94 });
+    const v = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.34, 1.02), m);
+    v.position.set(t.position.x, 0.17, t.position.z);
     const k = t.userData.x + "," + t.userData.y;
     v.userData.goal = 1; scene.add(v); veils.set(k, v); tiles.set(k, t);
   });
@@ -174,8 +177,8 @@ function create(container, { grid, state, onLost }) {
       v.material.opacity = reduce ? g : o + (g - o) * (1 - Math.exp(-dt * 4));
     });
     syncVeils();
-    look.set(cur.x, 0.2, cur.z);
-    camera.position.set(cur.x, 2.4, cur.z + 2.5); camera.lookAt(look);
+    look.set(cur.x * 0.55, 0.2, cur.z * 0.55 + 1.5);
+    camera.position.set(cur.x * 0.55, 7.4, cur.z * 0.55 + 6.0); camera.lookAt(look);
     renderer.render(scene, camera);
   };
   raf = requestAnimationFrame(tick);
