@@ -1,0 +1,105 @@
+// Game rules engine: the code owns every number. The AI only describes intent.
+// Loaded by index.html (global `Engine`) and by the tests (CommonJS).
+(function () {
+  "use strict";
+  const STATS = ["STR", "DEX", "WIS", "CHA"];
+  // Risk tier -> base DC and damage dice [count, sides].
+  const TIERS = {
+    trivial:  { dc: 8,  dmg: [1, 2] },
+    easy:     { dc: 10, dmg: [1, 4] },
+    moderate: { dc: 12, dmg: [1, 6] },
+    hard:     { dc: 15, dmg: [2, 4] },
+    deadly:   { dc: 18, dmg: [2, 6] }
+  };
+  const STAKES = ["harm", "loot", "heal", "none"];
+  // DC modifier by terrain code (see map in game.js). Safer places are easier.
+  const LOC = { V: -1, R: 0, F: 1, H: 1, M: 2, C: 2, W: 0, T: 3 };
+  const LOOT = {
+    V: ["Bread loaf", "Copper coin", "Herb bundle"], R: ["Traveler's coin", "Old map scrap", "Iron nail"],
+    F: ["Wild herbs", "Mushroom", "Hunting knife"], H: ["Flint", "Eagle feather", "Goat cheese"],
+    M: ["Silver coin", "Carved idol", "Rusty key"], C: ["Bone charm", "Glowing shard", "Old torch"],
+    W: [], T: ["Ancient scroll", "Brass key", "Cracked lens"]
+  };
+  const MAX_INV = 8, LOOT_CHANCE = 0.7, MAX_HIT = 0.6; // one event never takes more than 60% of max HP
+
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const roll = (sides, rng = Math.random) => 1 + Math.floor(rng() * sides);
+  const rollDice = ([n, s], rng = Math.random) => { let t = 0; for (let i = 0; i < n; i++) t += roll(s, rng); return t; };
+
+  const dcFor = (tier, code) => clamp((TIERS[tier] || TIERS.moderate).dc + (LOC[code] || 0), 5, 20);
+  // Chance of success: natural 20 always succeeds, natural 1 always fails.
+  const odds = (bonus, dc) => clamp(21 - (dc - bonus), 1, 19) / 20;
+  const tierFromDc = dc => dc <= 9 ? "trivial" : dc <= 11 ? "easy" : dc <= 13 ? "moderate" : dc <= 16 ? "hard" : "deadly";
+
+  const str = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
+  const text = v => str(v && typeof v === "object" ? v.text : v, 300);
+  const itemName = v => str(typeof v === "string" ? v.replace(/[^\p{L} '\-]/gu, "") : "", 24);
+
+  // Reduce whatever the AI sent to a safe intent. Numbers (hp, dc, damage) and unrolled outcomes are dropped.
+  function sanitize(raw) {
+    const a = raw && typeof raw === "object" ? raw : {};
+    const out = {
+      narration: str(a.narration, 900),
+      choices: (Array.isArray(a.choices) ? a.choices : []).map(c => str(c, 80)).filter(Boolean).slice(0, 4),
+      check: null
+    };
+    const c = a.check;
+    if (c && typeof c === "object") {
+      const stat = String(c.stat || "").toUpperCase();
+      if (STATS.includes(stat)) {
+        const dc = +c.dc;
+        out.check = {
+          stat,
+          tier: TIERS[c.tier] ? c.tier : (Number.isFinite(dc) && c.dc != null ? tierFromDc(dc) : "moderate"),
+          stakes: STAKES.includes(c.stakes) ? c.stakes : "harm",
+          success: text(c.success), fail: text(c.fail), item: itemName(c.item)
+        };
+      }
+    }
+    return out;
+  }
+
+  function pickItem(suggested, code, rng) {
+    if (suggested) return suggested;
+    const t = LOOT[code] || [];
+    return t.length ? t[Math.floor(rng() * t.length)] : null;
+  }
+
+  // Roll a check. Pure: returns the effects, mutates nothing (see apply).
+  function resolve(check, state, ctx = {}, rng = Math.random) {
+    const bonus = state.st?.[check.stat] ?? 0, dc = dcFor(check.tier, ctx.code);
+    const d = roll(20, rng), total = d + bonus;
+    const crit = d === 20 ? "success" : d === 1 ? "fail" : null;
+    const ok = crit ? crit === "success" : total >= dc;
+    let hp = 0, item = null;
+    if (check.stakes === "harm" && !ok) {
+      const dice = TIERS[check.tier].dmg, cap = Math.ceil(state.max * MAX_HIT);
+      hp = -Math.min(cap, rollDice(dice, rng) + (crit === "fail" ? rollDice(dice, rng) : 0));
+    } else if (check.stakes === "heal" && ok) {
+      hp = rollDice([crit ? 2 : 1, 4], rng);
+    } else if (check.stakes === "loot" && ok) {
+      if (crit || rng() < LOOT_CHANCE) item = pickItem(check.item, ctx.code, rng);
+    }
+    return {
+      stat: check.stat, tier: check.tier, stakes: check.stakes, d, bonus, total, dc, ok, crit, hp, item,
+      odds: odds(bonus, dc), text: (ok ? check.success : check.fail) || (ok ? "You succeed." : "You fail.")
+    };
+  }
+
+  // Apply a resolved check to the game state with clamps. Returns what actually changed.
+  function apply(state, r) {
+    const before = state.hp;
+    state.hp = clamp(before + r.hp, 0, state.max);
+    const fx = { hp: state.hp - before, added: null, blocked: null };
+    if (r.item) {
+      if (state.inv.includes(r.item)) fx.blocked = "You already carry " + r.item + ".";
+      else if (state.inv.length >= MAX_INV) fx.blocked = "Your pack is full: " + r.item + " left behind.";
+      else { state.inv.push(r.item); fx.added = r.item; }
+    }
+    return fx;
+  }
+
+  const api = { STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else globalThis.Engine = api;
+})();
