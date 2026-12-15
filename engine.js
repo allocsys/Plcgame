@@ -44,7 +44,7 @@
     "bread loaf": heal(3), "goat cheese": heal(3), "mushroom": heal(2), "herb bundle": heal(5), "wild herbs": heal(5),
     "torch": { kind: "light" }, "old torch": { kind: "light" },
     "rusty sword": gear("weapon", "STR", 1), "hunting knife": gear("weapon", "DEX", 1),
-    "bone charm": gear("charm", "WIS", 1), "eagle feather": gear("charm", "DEX", 1)
+    "bone charm": gear("charm", "WIS", 1), "eagle feather": gear("charm", "DEX", 1), "silver locket": gear("charm", "CHA", 1)
   };
   const itemInfo = name => (typeof name === "string" && Object.hasOwn(ITEMS, name.toLowerCase())) ? ITEMS[name.toLowerCase()] : null;
   const itemTip = (name, equipped) => {
@@ -427,8 +427,29 @@
   const GOAL = "Cross the land, reach the Hollow Tower and recover the lost crown.";
   function questLog(s) {
     const m = cleanMemory(s && s.mem);
-    return { goal: GOAL, done: !!(s && s.won), failed: !!(s && s.over && !s.won), bible: m.bible, npcs: m.npcs, facts: m.facts, summary: m.summary };
+    return { hero: heroText(s && typeof s === "object" ? s : {}), goal: GOAL, done: !!(s && s.won), failed: !!(s && s.over && !s.won), bible: m.bible, npcs: m.npcs, facts: m.facts, summary: m.summary };
   }
+
+  // Character creation: a class sets starting HP, stats (4 points, none above 3), kit and equipped gear. The player names the hero.
+  // Classes only change the start: the rules, map and goal stay the same. Unknown ids fall back to the first class.
+  const CLASSES = [
+    { id: "warrior", name: "Warrior", blurb: "Strong and sturdy. A rusty sword and the most HP.", hp: 22, st: { STR: 3, DEX: 1, WIS: 0, CHA: 0 }, inv: ["Rusty sword", "Torch"], eq: { weapon: "Rusty sword", charm: null } },
+    { id: "scout", name: "Scout", blurb: "Quick and watchful. A hunting knife, good at slipping away.", hp: 20, st: { STR: 1, DEX: 2, WIS: 1, CHA: 0 }, inv: ["Hunting knife", "Torch"], eq: { weapon: "Hunting knife", charm: null } },
+    { id: "sage", name: "Sage", blurb: "Wise and frail. A bone charm and a herb bundle.", hp: 18, st: { STR: 1, DEX: 0, WIS: 3, CHA: 0 }, inv: ["Bone charm", "Torch", "Herb bundle"], eq: { weapon: null, charm: "Bone charm" } },
+    { id: "bard", name: "Bard", blurb: "Charming and lucky. A silver locket and a loaf of bread.", hp: 18, st: { STR: 1, DEX: 1, WIS: 0, CHA: 2 }, inv: ["Silver locket", "Torch", "Bread loaf"], eq: { weapon: null, charm: "Silver locket" } }
+  ];
+  const DEFAULT_CLS = "warrior", DEFAULT_NAME = "Wanderer";
+  const heroClass = id => CLASSES.find(c => c.id === id) || CLASSES[0];
+  // Player-typed name: letters, spaces, apostrophes and hyphens only, max 20 characters. Empty or junk becomes the default name.
+  const heroName = v => (typeof v === "string" ? v.replace(/[^\p{L} '\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 20).trim() : "") || DEFAULT_NAME;
+  // Starting values for a new hero (fresh copies, safe to mutate).
+  function makeHero(id, name) {
+    const c = heroClass(id);
+    return { cls: c.id, name: heroName(name), hp: c.hp, max: c.hp, st: { ...c.st }, inv: [...c.inv], eq: { ...c.eq } };
+  }
+  // Validate a stored class and name (also used when loading a save). Old saves get the default class and name.
+  function cleanHero(s) { s.cls = heroClass(s.cls).id; s.name = heroName(s.name); return s; }
+  const heroText = s => heroName(s.name) + " the " + heroClass(s.cls).name;
 
   // Scenarios: a flavour seed for the AI (tone and hook). The goal, map and rules never change; the AI still writes the bible once.
   const SCENARIOS = [
@@ -448,7 +469,7 @@
   function cleanScenario(s) { s.scn = scenario(s.scn).id; return s; }
   const scenarioText = id => { const c = scenario(id); return "SCENARIO: " + c.name + ". TONE: " + c.tone + ". HOOK: " + c.hook + "."; };
 
-  const api = { SCENARIOS, DEFAULT_SCN, scenario, cleanScenario, scenarioText, questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  const api = { CLASSES, DEFAULT_CLS, DEFAULT_NAME, heroClass, heroName, makeHero, cleanHero, heroText, SCENARIOS, DEFAULT_SCN, scenario, cleanScenario, scenarioText, questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();
