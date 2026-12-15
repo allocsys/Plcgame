@@ -238,7 +238,7 @@ button.chip.item:disabled{opacity:.5;cursor:default}
 .rcp b{flex:none;font-size:24px;line-height:1}
 .rcp span{flex:1;font-size:15px}
 .rcp small{font-size:12.5px}
- and status badges float over the world; the clock sits in the top bar */
+/* HUD: compact icon meters and status badges float over the world; the clock sits in the top bar */
 .clock{flex:none;padding:5px 11px;border:1px solid #ffffff2a;border-radius:99px;background:var(--glass);backdrop-filter:blur(8px);font:600 13px system-ui;white-space:nowrap;text-shadow:0 1px 6px #000}
 .clock.night{color:#9db4e8;border-color:#35466e}
 #vitals{position:absolute;z-index:20;top:calc(env(safe-area-inset-top) + 58px);left:12px;right:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
