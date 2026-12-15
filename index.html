@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Hollow Crown - AI RPG</title>
+<style>
+:root{--bg:#0f1a17;--panel:#17261f;--line:#2a3d33;--ink:#ebe3d0;--mute:#93a398;--lamp:#e8b04a;--ok:#7fc08a;--bad:#e0705f}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;max-width:720px;margin:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+h1{font:600 18px Georgia,serif;margin:0;flex:1;color:var(--lamp)}
+select,input,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--lamp)}
+.top{display:flex;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.side{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.stats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}
+.stats b{color:var(--ink)}
+.hpr{display:flex;gap:8px;align-items:center;font-size:13px}
+.hp{height:6px;background:var(--line);border-radius:3px;flex:1;overflow:hidden}
+.hp i{display:block;height:100%;background:var(--ok);transition:width .4s}
+#map{display:grid;grid-template-columns:repeat(6,30px);gap:2px}
+#map div{height:30px;display:grid;place-items:center;background:var(--panel);border-radius:4px;font-size:16px}
+#map .fog{background:#0b1210;color:var(--line)}
+#map .me{outline:2px solid var(--lamp)}
+.pad{display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,34px);gap:3px}
+.pad button{padding:0}
+.pad [data-d="0,-1"]{grid-area:1/2}.pad [data-d="-1,0"]{grid-area:2/1}.pad [data-d="1,0"]{grid-area:2/3}.pad [data-d="0,1"]{grid-area:3/2}
+#log{flex:1;overflow:auto;padding:12px;font:17px/1.6 "Iowan Old Style",Palatino,Georgia,serif}
+#log p{margin:0 0 .9em}
+.you{color:var(--lamp);font:italic 15px system-ui}
+.dice{font:13px ui-monospace,monospace;padding:3px 8px;margin:0 0 .9em;border-left:3px solid var(--mute);color:var(--mute)}
+.dice.ok{border-color:var(--ok);color:var(--ok)}.dice.no{border-color:var(--bad);color:var(--bad)}
+.err{color:var(--bad);font:14px system-ui}
+#st{padding:0 12px;min-height:20px;font-size:13px;color:var(--mute)}
+#choices{display:flex;flex-direction:column;gap:6px;padding:0 12px 8px}
+#choices button{text-align:left}
+form{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--line)}
+form input{flex:1;min-width:0}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(380px,92vw)}
+dialog::backdrop{background:#000a}
+dialog label{display:block;margin:10px 0 4px;color:var(--mute);font-size:13px}
+dialog input,dialog select{width:100%}
+.row{display:flex;gap:8px;justify-content:space-between;margin-top:14px}
+small{color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+<h1>The Hollow Crown</h1>
+<select id="role" aria-label="AI role"><option value="narrator">Narrator</option><option value="director">Director</option><option value="companion">Companion</option><option value="advisor">Advisor</option></select>
+<button id="cfg" aria-label="Settings">&#9881;</button>
+</header>
+<div class="top">
+<div id="map"></div>
+<div class="side">
+<div class="hpr"><span id="hpt"></span><div class="hp"><i id="hpb"></i></div></div>
+<div class="stats" id="stats"></div>
+<div class="stats" id="inv"></div>
+<div class="pad"><button data-d="0,-1" aria-label="North">&uarr;</button><button data-d="-1,0" aria-label="West">&larr;</button><button data-d="1,0" aria-label="East">&rarr;</button><button data-d="0,1" aria-label="South">&darr;</button></div>
+</div>
+</div>
+<div id="log" aria-live="polite"></div>
+<div id="st"></div>
+<div id="choices"></div>
+<form id="f"><input id="in" placeholder="Do anything you can imagine..." autocomplete="off"><button>Act</button></form>
+<dialog id="dlg">
+<h3 style="margin:0 0 4px">Connect your AI</h3>
+<small>Your key stays in this browser and is sent only to the provider you pick.</small>
+<label for="prov">Provider</label>
+<select id="prov"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select>
+<label for="model">Model</label><input id="model">
+<label for="key">API key</label><input id="key" type="password" autocomplete="off">
+<div class="row"><button id="new">New game</button><button id="save">Save and play</button></div>
+</dialog>
+<script>
+const $=s=>document.querySelector(s),LS=localStorage;
+const G=["FFHHHC","FRRMHH","WRVRFF","WWRFTH","WFFMFH","WWFFCH"];
+const T={V:["🏘","Oakhollow Village"],R:["🛤","the Old Road"],F:["🌲","the Whispering Wood"],H:["⛰","the Windy Hills"],M:["🏚","the Sunken Ruins"],C:["🕳","the Bone Cave"],W:["🌊","the Black Lake"],T:["🗼","the Hollow Tower"]};
+const DEF={anthropic:"claude-sonnet-5-5",openai:"gpt-4o-mini",gemini:"gemini-2.5-flash"};
+const ROLES={
+ narrator:"ROLE: NARRATOR. Vivid, atmospheric second-person prose.",
+ director:"ROLE: DIRECTOR. Steer pacing, add twists, complications and foreshadowing; keep stakes rising.",
+ companion:"ROLE: COMPANION. Also voice Fen, a witty, loyal ally travelling with the player; Fen reacts and offers opinions in dialogue.",
+ advisor:"ROLE: ADVISOR. Keep narration brief, then give out-of-character tactical advice about risks and opportunities."};
+let cfg=JSON.parse(LS.pclCfg||'{"prov":"anthropic"}'),busy=false,S=JSON.parse(LS.pclSave||"null")||fresh();
+function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false};reveal(s);return s}
+function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
+const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}]`;
+const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
+Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","dc":8-18,"success":O,"fail":O},"outcome":O or null,"choices":["3 short next actions"]}
+where O={"text":"1-2 sentences","hp":integer -6..4,"add":["item"],"remove":["item"]}. Use "check" for risky actions, otherwise "outcome". Item names are short; only remove items the player has.
+${ROLES[S.role]}`;
+
+async function ai(sys,msgs){
+ const {prov,key,model}=cfg,H={"content-type":"application/json"};let r,j;
+ if(prov=="anthropic"){
+  r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{...H,"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model,max_tokens:900,system:sys,messages:msgs})});
+  j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.content[0].text}
+ if(prov=="openai"){
+  r=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{...H,authorization:"Bearer "+key},body:JSON.stringify({model,response_format:{type:"json_object"},messages:[{role:"system",content:sys},...msgs]})});
+  j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.choices[0].message.content}
+ r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,{method:"POST",headers:H,body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role=="user"?"user":"model",parts:[{text:m.content}]})),generationConfig:{responseMimeType:"application/json"}})});
+ j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.candidates[0].content.parts[0].text}
+
+function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
+function add(c,t){if(!t)return;S.log.push([c,t]);const l=$("#log");l.append(mk([c,t]));l.scrollTop=l.scrollHeight;LS.pclSave=JSON.stringify(S)}
+function apply(o){
+ add("n",o.text);const hp=Math.trunc(+o.hp)||0;
+ S.hp=Math.max(0,Math.min(S.max,S.hp+hp));
+ (o.add||[]).forEach(i=>{if(S.inv.length<8&&!S.inv.includes(i)){S.inv.push(i);add("dice ok","+ "+i)}});
+ (o.remove||[]).forEach(i=>{const k=S.inv.indexOf(i);if(k>=0){S.inv.splice(k,1);add("dice","- "+i)}});
+ if(hp)add("dice "+(hp<0?"no":"ok"),(hp>0?"+":"")+hp+" HP");
+ if(S.hp<=0){S.over=true;add("err","You have fallen. Open settings to start a new game.")}}
+async function send(t){
+ if(busy||S.over)return;
+ if(!cfg.key)return openCfg();
+ busy=true;ui();add("you","> "+t);
+ const user=stateLine()+"\nPLAYER: "+t;
+ try{
+  const raw=await ai(SYS(),[...S.h.slice(-10),{role:"user",content:user}]);
+  const a=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
+  add("n",a.narration);let o=a.outcome;
+  if(a.check){
+   const s=S.st[a.check.stat]??0,d=1+Math.floor(Math.random()*20),tot=d+s,ok=tot>=a.check.dc;
+   add("dice "+(ok?"ok":"no"),`${a.check.stat} check: d20 ${d} + ${s} = ${tot} vs DC ${a.check.dc} - ${ok?"success":"failure"}`);
+   o=ok?a.check.success:a.check.fail}
+  if(o)apply(o);
+  S.h.push({role:"user",content:user},{role:"assistant",content:a.narration+" "+(o?.text||"")});
+  S.choices=(a.choices||[]).slice(0,4);
+ }catch(e){add("err","Error: "+e.message+". Check your key, model and connection, then try again.");S.choices=[t]}
+ busy=false;ui()}
+function move(dx,dy){
+ if(busy||S.over)return;
+ const x=S.x+dx,y=S.y+dy,c=G[y]?.[x];
+ if(!c)return add("err","The map ends there.");
+ if(c=="W")return add("err","The Black Lake blocks the way.");
+ S.x=x;S.y=y;reveal(S);ui();send("I travel to "+T[c][1]+".")}
+function ui(){
+ $("#hpt").textContent="HP "+S.hp+"/"+S.max;$("#hpb").style.width=S.hp/S.max*100+"%";
+ $("#stats").replaceChildren(...Object.entries(S.st).map(([k,v])=>{const e=document.createElement("span");e.append(k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);return e}));
+ $("#inv").textContent="Pack: "+(S.inv.join(", ")||"empty");
+ $("#role").value=S.role;
+ $("#map").replaceChildren(...[...Array(36)].map((_,i)=>{
+  const x=i%6,y=i/6|0,d=document.createElement("div"),c=G[y][x];
+  if(S.seen.includes(x+","+y)){d.textContent=T[c][0];d.title=T[c][1]}else{d.className="fog";d.textContent="·"}
+  if(x==S.x&&y==S.y){d.className="me";d.textContent="🧙"}
+  return d}));
+ $("#choices").replaceChildren(...((busy||S.over)?[]:S.choices||[]).map(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
+ document.querySelectorAll(".pad button,#f button").forEach(b=>b.disabled=busy||S.over);
+ $("#st").textContent=busy?"The story stirs...":"";
+ LS.pclSave=JSON.stringify(S)}
+function paint(){$("#log").replaceChildren(...S.log.map(mk));$("#log").scrollTop=1e9}
+function start(){if(!S.log.length)send("Begin the adventure with the opening scene in Oakhollow Village.")}
+function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cfg.prov];$("#key").value=cfg.key||"";$("#dlg").showModal()}
+
+$("#cfg").onclick=openCfg;
+$("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
+$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg);$("#dlg").close();start()};
+$("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be lost."))return;S=fresh();$("#dlg").close();paint();ui();start()};
+$("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
+$("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
+document.querySelectorAll(".pad button").forEach(b=>b.onclick=()=>move(...b.dataset.d.split(",").map(Number)));
+paint();ui();cfg.key?start():openCfg();
+</script>
+</body>
+</html>
