@@ -164,8 +164,7 @@ function ui() {
   $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("\uD83D\uDD25 fire")] : []), ...(Survival.sheltered(g) ? [badge("\u26FA shelter")] : []),
     ...(g.injury ? [badge("\uD83E\uDE79 injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("\uD83E\uDD12 ill: " + LEVELS[g.illness], "bad")] : []),
     ...(g.signalDays.length ? [badge("\uD83D\uDCE1 " + g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
-  const items = Object.entries(g.inv).filter(([, n]) => n > 0);
-  $("#inv").replaceChildren(...(items.length ? items.map(([k, n]) => chip("\u2726 " + n + " " + k, "item")) : [chip("empty pack", "item")]));
+  drawHotbar(g);
   drawMap();
   const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
   $("#peek").textContent = last ? last[1] : "";
@@ -181,6 +180,39 @@ const OPEN = "[OPENING] I wake up on the shore.";
 const OFFLINE = "You wake up on the shore of an unknown island. Type a command like fish or chop wood, or tap the map to walk. Add an AI key in settings (the gear) for the full story.";
 function start() { if (S.log.length) return; if (cfg.key && storyMode() != "off") send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
 function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#story-mode").value = storyMode(); $("#dlg").showModal() }
+
+// Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping food eats, herbs treat, wood opens the craft panel.
+const ITEMS = [["wood", "\uD83E\uDEB5", "Wood"], ["berries", "\uD83C\uDF53", "Berries"], ["fish", "\uD83D\uDC1F", "Fish"], ["meat", "\uD83E\uDD69", "Meat"], ["cooked", "\uD83C\uDF72", "Cooked food"], ["herbs", "\uD83C\uDF3F", "Herbs"]];
+function slot(icon, name, n, off, tap) {
+  const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; b.textContent = icon; e.append(b);
+  e.title = name; e.setAttribute("aria-label", n == null ? name : name + ": " + n); e.disabled = off; e.onclick = tap;
+  if (n) { const i = document.createElement("i"); i.textContent = n; e.append(i) }
+  return e
+}
+function drawHotbar(g) {
+  const off = busy || g.over, tap = { wood: openCraft, herbs: () => local("treat", "treat") };
+  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off || !g.inv[k], tap[k] || (() => local("eat", "eat")))), slot("\uD83D\uDEE0\uFE0F", "Make and use", null, off, openCraft));
+}
+// Craft panel: what the pack can make or do right now. Walking to the rocks or a fire is the engine's job.
+const WD = Survival.WOOD, RECIPES = [
+  { act: "fire", icon: "\uD83D\uDD25", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
+  { act: "shelter", icon: "\u26FA", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
+  { act: "signal", icon: "\uD83D\uDCE1", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !g.signalDays.includes(Survival.dayNum(g.time)) },
+  { act: "cook", icon: "\uD83C\uDF72", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => g.inv.fish + g.inv.meat > 0 },
+  { act: "treat", icon: "\uD83C\uDF3F", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
+];
+function openCraft() {
+  if (busy || S.g.over) return;
+  $("#recipes").replaceChildren(...RECIPES.map(r => {
+    const e = document.createElement("button"), i = document.createElement("b"), t = document.createElement("span"), c = document.createElement("small");
+    e.type = "button"; e.className = "rcp"; e.disabled = !r.ok(S.g); i.textContent = r.icon; t.textContent = r.name; c.textContent = r.cost; c.style.display = "block"; t.append(c); e.append(i, t);
+    e.onclick = () => { $("#craft").close(); local(r.act, r.name.toLowerCase()) };
+    return e
+  }));
+  $("#craft").showModal()
+}
+$("#cx").onclick = () => $("#craft").close();
+$("#craft").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
 
 // Journal: the goal plus the story memory (tale, people, leads, summary). Text only (textContent), no extra LLM call.
 function openJournal() {
