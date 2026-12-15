@@ -51,7 +51,7 @@ function roll(e,final){ // d20 tumble; the live region already announced the fin
 
 const toEnd=()=>{const s=$("#story");s.scrollTop=s.scrollHeight};
 function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
-function add(c,t){if(!t)return;S.log.push([c,t]);const e=mk([c,t]);e.classList.add("fresh");$("#log").append(e);toEnd();persist();return e}
+function add(c,t){if(!t)return;S.log.push([c,t]);Sfx.play(Sfx.kindFor(c,t));const e=mk([c,t]);e.classList.add("fresh");$("#log").append(e);toEnd();persist();return e}
 function apply(r){
  add("n",r.text);const fx=Engine.apply(S,r);
  if(fx.added)add("dice ok","+ "+fx.added);else if(fx.blocked)add("dice",fx.blocked);
@@ -85,7 +85,7 @@ async function send(t,mv){
   S.h.push({role:"user",content:user.replace("\n[SUMMARIZE]","")},{role:"assistant",content:a.narration+(r?" "+r.text:"")+note});
   if(sumReq&&a.summary)S.h=S.h.slice(-8);else if(S.h.length>60)S.h=S.h.slice(-40);
   S.choices=win?[]:a.choices;
-  if(win&&Engine.arrive(S,"T")){add("dice ok","You recovered the Hollow Crown. You have won.");$("#win").showModal()}
+  if(win&&Engine.arrive(S,"T")){add("dice ok","You recovered the Hollow Crown. You have won.");Sfx.play("win");$("#win").showModal()}
  }catch(e){
   if(prev){S.x=prev.x;S.y=prev.y;S.seen=prev.seen;S.time=prev.time;S.log.length=mark;paint()}else S.choices=[t];
   S.fight=null;pend=false;add("err","Error: "+e.message+". Check your key, model and connection, then try again.")}
@@ -150,7 +150,7 @@ function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cf
 function openQuest(){
  const q=Engine.questLog(S),out=[],el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e},
   ul=a=>{const e=document.createElement("ul");e.append(...a.map(t=>el("li",t)));return e};
- out.push(el("h3","Hero"),el("p",q.hero),el("h3","Scenario"),el("p",Engine.scenario(S.scn).name),el("h3","Goal"),el("p",(q.done?"\u2713 ":"")+q.goal,q.done?"qdone":""));
+ {const pt=el("div","","qpt");pt.innerHTML=Portrait.svg(S.cls);out.push(pt)}out.push(el("h3","Hero"),el("p",q.hero),el("h3","Scenario"),el("p",Engine.scenario(S.scn).name),el("h3","Goal"),el("p",(q.done?"\u2713 ":"")+q.goal,q.done?"qdone":""));
  if(q.failed)out.push(el("p","You have fallen. The crown is still out there.","qfail"));
  out.push(el("h3","Standing"),ul(q.standing.map(f=>f.name+": "+f.label)));
  if(q.bible)out.push(el("h3","The tale"),el("p",q.bible));
@@ -188,7 +188,7 @@ let heroScn=Engine.DEFAULT_SCN,heroCls=Engine.DEFAULT_CLS;
 function openHero(scn){
  heroScn=scn;heroCls=Engine.DEFAULT_CLS;
  const box=$("#herolist"),mark=()=>box.querySelectorAll(".cls").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id==heroCls)));
- box.replaceChildren(...Engine.CLASSES.map(c=>{const b=document.createElement("button"),n=document.createElement("b"),d=document.createElement("span"),k=document.createElement("em");b.type="button";b.className="cls";b.dataset.id=c.id;n.textContent=c.name;d.textContent=c.blurb;k.textContent="HP "+c.hp+" \u00b7 "+Object.entries(c.st).filter(([,v])=>v).map(([s,v])=>s+" +"+v).join(", ");b.append(n,d,k);b.onclick=()=>{heroCls=c.id;mark()};return b}));
+ box.replaceChildren(...Engine.CLASSES.map(c=>{const b=document.createElement("button"),n=document.createElement("b"),d=document.createElement("span"),k=document.createElement("em");b.type="button";b.className="cls";b.dataset.id=c.id;n.textContent=c.name;d.textContent=c.blurb;k.textContent="HP "+c.hp+" \u00b7 "+Object.entries(c.st).filter(([,v])=>v).map(([s,v])=>s+" +"+v).join(", ");const pt=document.createElement("i");pt.className="pt";pt.innerHTML=Portrait.svg(c.id);b.append(pt,n,d,k);b.onclick=()=>{heroCls=c.id;mark()};return b}));
  mark();$("#hname").value="";$("#hero").showModal()}
 $("#hgo").onclick=()=>newGame(heroScn,heroCls,$("#hname").value);
 $("#herox").onclick=()=>$("#hero").close();
@@ -197,4 +197,6 @@ $("#winx").onclick=()=>$("#win").close();
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
 $("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v&&S.fight)return add("err","You are in a fight: attack, defend or flee.");if(v){$("#in").value="";send(v)}};
 document.querySelectorAll(".pad button").forEach(b=>b.onclick=()=>move(...b.dataset.d.split(",").map(Number)));
+Sfx.setEnabled(LS.pclSnd!=="0");
 paint();ui();showMap(LS.pclMap!=="0");cfg.key?start():openCfg();
+{const b=$("#snd"),sync=()=>{b.setAttribute("aria-pressed",String(Sfx.enabled()));b.classList.toggle("off",!Sfx.enabled())};sync();b.onclick=()=>{Sfx.setEnabled(!Sfx.enabled());try{LS.pclSnd=Sfx.enabled()?"1":"0"}catch{}sync();Sfx.play("good")}}

@@ -234,3 +234,9 @@ button.chip.item:disabled{opacity:.5;cursor:default}
 #herolist .cls em{font:600 12px ui-monospace,monospace;font-style:normal;color:var(--ok)}
 #herolist .cls[aria-pressed="true"]{border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp),0 4px 18px #e8b04a33}
 #hero .row{margin-top:18px}
+#snd{width:38px;padding:0;font-size:18px}
+#snd.off{opacity:.45;text-decoration:line-through}
+#herolist .cls{display:grid;grid-template-columns:56px 1fr;column-gap:12px;align-items:center}
+#herolist .cls .pt{grid-row:1/5;width:56px;height:56px;display:block}
+#herolist .cls .pt svg,.qpt svg{width:100%;height:100%;display:block}
+.qpt{width:72px;height:72px;margin:0 0 6px}
