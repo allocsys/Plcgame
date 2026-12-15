@@ -45,7 +45,8 @@ async function run(plan, label) {
     const res = await play(plan);
     S.h.push(...Turn.localHistory(label, res.events, S.g, S.world));
     if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
-    if (S.g.over) { S.choices = []; finish() }
+    S.choices = []; // the AI's story choices are stale once you have acted
+    if (S.g.over) finish();
   } catch (e) { add("err", "Error: " + e.message) }
   busy = false; ui()
 }
@@ -134,7 +135,7 @@ function ui() {
   const items = Object.entries(g.inv).filter(([, n]) => n > 0);
   $("#inv").replaceChildren(...(items.length ? items.map(([k, n]) => chip("\u2726 " + n + " " + k, "item")) : [chip("empty pack", "item")]));
   drawMap();
-  $("#choices").replaceChildren(...((busy || g.over) ? [] : S.choices || []).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }));
+  $("#choices").replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }));
   toEnd();
   document.querySelectorAll("#f input,#f button").forEach(b => b.disabled = busy || g.over);
   $("#st").textContent = busy ? "\u2726 The island stirs" : g.over ? "Game over. Open settings to start a new game." : (R.via ? "via " + R.via : "");

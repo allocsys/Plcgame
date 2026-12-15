@@ -32,3 +32,34 @@ test("plans survive the engine's sanitizer unchanged", () => {
   const world = Sv.genWorld(3), p = I.parse("go to the lake and fish");
   assert.deepEqual(Sv.sanitizePlan(p, world), p);
 });
+
+const state = o => { const w = Sv.genWorld(3); return [{ ...Sv.newGame(w), ...o }, w]; };
+
+test("suggest: critical needs come first, worst first", () => {
+  assert.equal(I.suggest(...state({ thirst: 5 }))[0], "drink");
+  assert.equal(I.suggest(...state({ hunger: 5 }))[0], "forage");
+  assert.equal(I.suggest(...state({ hunger: 5, inv: { ...Sv.newGame(Sv.genWorld(3)).inv, berries: 2 } }))[0], "eat");
+  assert.equal(I.suggest(...state({ energy: 5 }))[0], "sleep");
+  assert.equal(I.suggest(...state({ warmth: 5 }))[0], "chop wood");
+  assert.deepEqual(I.suggest(...state({ thirst: 10, energy: 2 })).slice(0, 2), ["sleep", "drink"]);
+});
+
+test("suggest: injury with herbs, night, raw food", () => {
+  const inv = o => ({ ...Sv.newGame(Sv.genWorld(3)).inv, ...o });
+  assert.equal(I.suggest(...state({ injury: 2, inv: inv({ herbs: 1 }) }))[0], "treat myself");
+  assert.equal(I.suggest(...state({ time: Sv.NIGHT_FROM, inv: inv({ wood: 2 }) }))[0], "light a fire");
+  assert.equal(I.suggest(...state({ inv: inv({ fish: 1, wood: 2 }) }))[0], "light a fire");
+});
+
+test("suggest: at most 3, each one a plain command, none when over", () => {
+  const got = I.suggest(...state({}));
+  assert.equal(got.length, 3);
+  for (const c of got) assert.ok(I.parse(c), c);
+  assert.deepEqual(I.suggest(...state({ over: true })), []);
+});
+
+test("choices: AI ones only when they add something", () => {
+  const local = ["drink", "forage", "fish"];
+  assert.deepEqual(I.choices(local, ["chop wood"]), local);
+  assert.deepEqual(I.choices(local, ["follow the smoke"]), ["drink", "forage", "follow the smoke"]);
+});
