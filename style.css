@@ -39,9 +39,9 @@ header select{max-width:118px}
 #cfg{width:38px;padding:0;font-size:18px}
 
 /* ---- island view ---- */
-.view{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#1d3325,#08100b)}
+.view{position:absolute;inset:0 0 var(--panel-h) 0;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#1d3325,#08100b)}
 body.mapoff .view{visibility:hidden}
-#map{position:absolute;inset:0;display:block;width:100%;height:100%;box-sizing:border-box;object-fit:contain;padding:52px 14px 30px}
+#map{position:absolute;inset:0;display:block;width:100%;height:100%;box-sizing:border-box;object-fit:contain;padding:56px 10px 14px}
 .shade{position:absolute;inset:auto 0 0 0;height:88px;background:linear-gradient(180deg,transparent,rgba(6,10,8,.82));pointer-events:none}
 .quest{
   position:absolute;left:12px;bottom:26px;z-index:5;max-width:56%;
@@ -177,6 +177,7 @@ small{color:var(--mute);line-height:1.55;display:block}
   header{right:auto;width:calc(100% - 480px);padding:16px 20px}
   #sheet{position:absolute;top:0;right:0;bottom:70px;width:460px;height:auto;border-radius:0;border-top:0;border-left:1px solid #e8b04a3d;box-shadow:-18px 0 44px rgba(0,0,0,.45)}
   body.mapoff #sheet{height:auto}
+  .view{inset:0 460px 0 0}
   .pad{bottom:96px;right:484px}
   .grab{display:none}
   .hud{padding-top:18px}
