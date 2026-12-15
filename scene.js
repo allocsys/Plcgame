@@ -103,7 +103,7 @@ function create(container, { grid, state, onLost }) {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0f1a17, 5, 11);
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
   scene.add(new THREE.HemisphereLight(0xaec6e8, 0x1d2620, 0.95));
   const sun = new THREE.DirectionalLight(0xffd9a0, 1.3); sun.position.set(-4, 7, 3); scene.add(sun);
 
@@ -164,7 +164,7 @@ function create(container, { grid, state, onLost }) {
     });
     syncVeils();
     look.set(cur.x, 0.2, cur.z);
-    camera.position.set(cur.x, 3.7, cur.z + 3.9); camera.lookAt(look);
+    camera.position.set(cur.x, 2.4, cur.z + 2.5); camera.lookAt(look);
     renderer.render(scene, camera);
   };
   raf = requestAnimationFrame(tick);
