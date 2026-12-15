@@ -25,7 +25,8 @@ let sc=null;
 function initScene(){
  if(sc)return;const box=$("#scene");box.hidden=false;
  try{sc=window.HollowScene?.create(box,{grid:G,state:{seen:S.seen,x:S.x,y:S.y},onLost:dropScene})||null}catch{sc=null}
- if(sc)$("#map").hidden=true;else box.hidden=true}
+ if(sc)$("#map").hidden=true;else box.hidden=true;
+ if(sc&&document.body.classList.contains("mapoff"))sc.setActive?.(false)}
 function dropScene(){if(sc){sc.dispose();sc=null}$("#scene").hidden=true;$("#map").hidden=false;ui()}
 addEventListener("hollowscene-ready",initScene);if(window.HollowScene)initScene();
 const REDUCE=matchMedia("(prefers-reduced-motion: reduce)");
@@ -34,8 +35,9 @@ function roll(e,final){ // d20 tumble; the live region already announced the fin
  const id=setInterval(()=>{e.textContent="d20 ... "+(1+Math.floor(Math.random()*20));
   if(++n>=10){clearInterval(id);e.textContent=final;e.classList.remove("rolling");e.classList.add("land");e.removeAttribute("aria-hidden")}},60)}
 
+const toEnd=()=>{const s=$("#story");s.scrollTop=s.scrollHeight};
 function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
-function add(c,t){if(!t)return;S.log.push([c,t]);const l=$("#log"),e=mk([c,t]);e.classList.add("fresh");l.append(e);l.scrollTop=l.scrollHeight;LS.pclSave=JSON.stringify(S);return e}
+function add(c,t){if(!t)return;S.log.push([c,t]);const e=mk([c,t]);e.classList.add("fresh");$("#log").append(e);toEnd();LS.pclSave=JSON.stringify(S);return e}
 function apply(r){
  add("n",r.text);const fx=Engine.apply(S,r);
  if(fx.added)add("dice ok","+ "+fx.added);else if(fx.blocked)add("dice",fx.blocked);
@@ -78,12 +80,17 @@ function ui(){
   return d}));
  if(sc)sc.update({seen:S.seen,x:S.x,y:S.y});
  $("#choices").replaceChildren(...((busy||S.over)?[]:S.choices||[]).map(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
+ toEnd();
  document.querySelectorAll(".pad button,#f button").forEach(b=>b.disabled=busy||S.over);
  $("#st").textContent=busy?"The story stirs...":(R.via?"via "+R.via:"");
  LS.pclSave=JSON.stringify(S)}
-function paint(){$("#log").replaceChildren(...S.log.map(mk));$("#log").scrollTop=1e9}
+function paint(){$("#log").replaceChildren(...S.log.map(mk));toEnd()}
 function start(){if(!S.log.length)send("Begin the adventure with the opening scene in Oakhollow Village.")}
 function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cfg.prov];$("#key").value=cfg.key||"";$("#dlg").showModal()}
+
+// Map toggle: hiding the map also stops the 3D render loop. The choice is remembered.
+function showMap(on){document.body.classList.toggle("mapoff",!on);$("#mapt").setAttribute("aria-expanded",String(on));sc?.setActive?.(on);try{LS.pclMap=on?"1":"0"}catch{}}
+$("#mapt").onclick=()=>showMap(document.body.classList.contains("mapoff"));
 
 $("#cfg").onclick=openCfg;
 $("#x").onclick=()=>$("#dlg").close();
@@ -94,4 +101,4 @@ $("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be l
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
 $("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
 document.querySelectorAll(".pad button").forEach(b=>b.onclick=()=>move(...b.dataset.d.split(",").map(Number)));
-paint();ui();cfg.key?start():openCfg();
+paint();ui();showMap(LS.pclMap!=="0");cfg.key?start():openCfg();
