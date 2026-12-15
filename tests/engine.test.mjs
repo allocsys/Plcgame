@@ -158,3 +158,41 @@ test("memory: cleanMemory repairs bad saves, memoryText renders", () => {
   assert.match(t, /STORY BIBLE: B\nNPCS: Mira \(k\)\nFACTS: f\nEARLIER EVENTS: S/);
   assert.equal(E.memoryText(E.emptyMem()), "");
 });
+
+test("clock: day is 12 ticks, last 4 are night, night adds 2 to the DC", () => {
+  assert.equal(E.isNight(7), false);
+  assert.equal(E.isNight(8), true);
+  assert.equal(E.isNight(11), true);
+  assert.equal(E.isNight(12), false);
+  assert.equal(E.dayNum(0), 1);
+  assert.equal(E.dayNum(12), 2);
+  assert.equal(E.dcFor("moderate", "R", true), E.dcFor("moderate", "R") + 2);
+  assert.equal(E.dcFor("deadly", "T", true), 20);
+  const r = E.resolve(chk(), st(), { code: "R", night: true }, seq(d20(10)));
+  assert.equal(r.dc, 14);
+});
+
+test("rest: only at a village or camp, heals a share, costs time", () => {
+  const s = st({ hp: 5, x: 1, y: 1, time: 0, camps: [] });
+  assert.equal(E.rest(s, "F").ok, false);
+  assert.equal(s.hp, 5);
+  const v = E.rest(s, "V");
+  assert.deepEqual([v.ok, v.hp, s.hp, s.time], [true, 10, 15, E.REST_TICKS]);
+  s.camps.push("1,1");
+  const c = E.rest(s, "F");
+  assert.deepEqual([c.ok, c.hp, s.hp], [true, 5, 20]);
+  assert.equal(E.rest(s, "F").msg, "You are already rested.");
+  assert.equal(E.rest(st({ hp: 1, over: true }), "V").ok, false);
+});
+
+test("camp: not in a village, once per tile, at most 3, costs time", () => {
+  const s = st({ x: 0, y: 0, time: 0, camps: [] });
+  assert.equal(E.makeCamp(s, "V").ok, false);
+  assert.equal(E.makeCamp(s, "F").ok, true);
+  assert.equal(s.time, E.CAMP_TICKS);
+  assert.equal(E.makeCamp(s, "F").msg, "You already have a camp here.");
+  [1, 2].forEach(x => { s.x = x; assert.equal(E.makeCamp(s, "F").ok, true); });
+  s.x = 3;
+  assert.equal(E.makeCamp(s, "F").ok, false);
+  assert.equal(s.camps.length, E.MAX_CAMPS);
+});
