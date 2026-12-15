@@ -50,7 +50,24 @@
     return { x: pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, y: pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f };
   }
 
-  const api = { TW, TH, project, unproject, diamond, center, view, toScreen, pick, order, along };
+  // ---- Camera: show a world picture (ww x wh px, as sized by view) through a smaller viewport (vw x vh px) around a focus point. ----
+  // How far to zoom: as close as the viewport width allows (about `target` world px across), never so far out that the map
+  // leaves empty margins (fit), never closer than `max` unless the whole map still needs it (fit wins).
+  function zoomFor(vw, vh, ww, wh, o = {}) {
+    const fit = Math.min(vw / ww, vh / wh), max = o.max ?? 2.2, target = o.target ?? 420;
+    return Math.max(fit, Math.min(max, vw / target));
+  }
+  // The frame for one viewport: screen = world * zoom + (tx, ty). The focus (world px) is centred; the camera stops at the map
+  // edges so no empty space shows beyond them, and a map smaller than the viewport is simply centred.
+  function frame(ww, wh, vw, vh, zoom, focus) {
+    const axis = (W, V, f) => { const size = W * zoom; return size <= V ? (V - size) / 2 : Math.min(0, Math.max(V - size, V / 2 - f * zoom)) };
+    const fx = focus && Number.isFinite(focus.x) ? focus.x : ww / 2, fy = focus && Number.isFinite(focus.y) ? focus.y : wh / 2;
+    return { zoom, tx: axis(ww, vw, fx), ty: axis(wh, vh, fy) };
+  }
+  // Viewport pixel back to world pixel (for picking a tile under a tap).
+  const toWorld = (fr, sx, sy) => ({ x: (sx - fr.tx) / fr.zoom, y: (sy - fr.ty) / fr.zoom });
+
+  const api = { TW, TH, project, unproject, diamond, center, view, toScreen, pick, order, along, zoomFor, frame, toWorld };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Iso = api;
 })();
