@@ -25,9 +25,10 @@ function add(c, t) {
 
 // Run a plan through the engine and show what happened: log lines, the walk, why it stopped. Shared by the AI path and local actions.
 async function play(plan) {
-  const before = scene(S.g), res = Survival.runPlan(S.g, S.world, plan);
+  const before = scene(S.g), snap = { inv: { ...S.g.inv }, hp: S.g.hp }, res = Survival.runPlan(S.g, S.world, plan);
   for (const [c, x] of Turn.logLines(res.events)) add(c, x);
   await walk(res.trail, before);
+  effects(snap);
   if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
   else if (res.stopped == "time") add("dice", "That is enough for now.");
   return res;
@@ -143,6 +144,18 @@ async function walk(trail, before) {
   } catch { } finally { anim = null }
 }
 
+// Feedback over the world: floating "+3 items" and health popups, and a red flash when hurt. Purely visual.
+function effects(snap) {
+  const g = S.g, host = $("#fx"), pops = [];
+  for (const [k, icon] of ITEMS) { const d = g.inv[k] - snap.inv[k]; if (d) pops.push([(d > 0 ? "+" : "\u2212") + Math.abs(d) + " " + icon, d < 0]) }
+  if (g.hp != snap.hp) pops.push([(g.hp > snap.hp ? "+" : "\u2212") + Math.abs(g.hp - snap.hp) + " \u2764\uFE0F", g.hp < snap.hp]);
+  if (g.hp < snap.hp) { document.body.classList.add("hurt"); setTimeout(() => document.body.classList.remove("hurt"), 700) }
+  pops.slice(0, 5).forEach(([t, bad], n) => {
+    const e = document.createElement("span"); e.className = "pop" + (bad ? " bad" : ""); e.textContent = t; e.style.animationDelay = n * 200 + "ms"; host.append(e);
+    setTimeout(() => e.remove(), 2400 + n * 200)
+  })
+}
+
 const NEEDS = [["hunger", "\uD83C\uDF56", "Hunger"], ["thirst", "\uD83D\uDCA7", "Thirst"], ["warmth", "\uD83D\uDD25", "Warmth"], ["energy", "\u26A1", "Energy"]];
 const LEVELS = ["", "mild", "bad", "severe"];
 function chip(text, cls) { const e = document.createElement("span"); e.className = "chip" + (cls ? " " + cls : ""); e.textContent = text; return e }
@@ -161,6 +174,7 @@ function ui() {
     ...NEEDS.map(([k, icon, name]) => { const v = Math.round(g[k]); return meter(icon, name, v, Survival.needLabel(v), v < Survival.LOW) }));
   const night = Survival.isNight(g.time), clock = $("#clock");
   clock.textContent = (night ? "\u263E " : "\u2600 ") + "Day " + Survival.dayNum(g.time) + " \u00B7 " + String((g.time || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"; clock.classList.toggle("night", night);
+  document.body.classList.toggle("night", night); document.body.classList.toggle("fire", Survival.fireNear(g));
   $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("\uD83D\uDD25 fire")] : []), ...(Survival.sheltered(g) ? [badge("\u26FA shelter")] : []),
     ...(g.injury ? [badge("\uD83E\uDE79 injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("\uD83E\uDD12 ill: " + LEVELS[g.illness], "bad")] : []),
     ...(g.signalDays.length ? [badge("\uD83D\uDCE1 " + g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));

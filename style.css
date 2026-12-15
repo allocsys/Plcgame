@@ -241,6 +241,20 @@ button.chip.item:disabled{opacity:.5;cursor:default}
 .rcp b{flex:none;font-size:24px;line-height:1}
 .rcp span{flex:1;font-size:15px}
 .rcp small{font-size:12.5px}
+/* atmosphere over the world: night tint, fire glow, vignette, damage flash, floating popups */
+.view::before,.view::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4}
+.view::before{background:transparent;transition:background .9s}
+body.night .view::before{background:rgba(18,32,92,.26)}
+body.fire .view::before{background:radial-gradient(circle at 50% 45%,rgba(255,150,50,.24),transparent 58%)}
+body.night.fire .view::before{background:radial-gradient(circle at 50% 45%,rgba(255,150,50,.26),transparent 58%),rgba(18,32,92,.2)}
+.view::after{background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.5))}
+body.hurt .view::after{animation:hurt .7s ease-out}
+@keyframes hurt{0%{box-shadow:inset 0 0 90px 24px rgba(224,112,95,.8)}100%{box-shadow:inset 0 0 0 0 rgba(224,112,95,0)}}
+#fx{position:absolute;left:50%;top:40%;transform:translateX(-50%);display:flex;flex-direction:column-reverse;align-items:center;gap:4px;pointer-events:none;z-index:6}
+.pop{font:700 20px system-ui;color:var(--lamp);text-shadow:0 2px 8px #000;animation:pop 1.9s ease-out both}
+.pop.bad{color:var(--bad)}
+@keyframes pop{0%{opacity:0;transform:translateY(14px) scale(.8)}15%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-48px)}}
+
 /* HUD: compact icon meters and status badges float over the world; the clock sits in the top bar */
 .clock{flex:none;padding:5px 11px;border:1px solid #ffffff2a;border-radius:99px;background:var(--glass);backdrop-filter:blur(8px);font:600 13px system-ui;white-space:nowrap;text-shadow:0 1px 6px #000}
 .clock.night{color:#9db4e8;border-color:#35466e}
