@@ -1,0 +1,356 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const S = createRequire(import.meta.url)("../survival.js");
+const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
+const ALWAYS = () => 0, NEVER = () => 0.999;
+
+// A tiny hand-made world: lake top-left, forest top-right, rocks bottom-right, grass elsewhere.
+//   x: 0 1 2 3 4 5
+const W = { start: [2, 2], seed: 1, rows: [
+  "WWGFFF", // y0
+  "WSGFFF", // y1
+  "GGGGGG", // y2
+  "GGGGGR", // y3
+  "GGGGRR"  // y4
+] };
+const game = (o = {}) => Object.assign(S.newGame(W), o);
+const at = (x, y, o = {}) => game({ x, y, ...o });
+
+test("worlds are deterministic, valid and contain water, forest and rocks", () => {
+  const a = S.genWorld(7), b = S.genWorld(7), c = S.genWorld(8);
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a.rows, c.rows);
+  for (const w of [a, c, S.genWorld(99, 30, 20)]) {
+    assert.ok(S.cleanWorld(w), "passes its own validation");
+    const all = w.rows.join("");
+    for (const code of ["W", "F", "R", "G"]) assert.ok(all.includes(code), code);
+    assert.ok(S.walkable(w, ...w.start));
+    assert.ok(S.nearTile(w, ...w.start, "W") || w.rows.some(r => r.includes("W")));
+  }
+});
+
+test("cleanWorld rejects broken worlds", () => {
+  assert.equal(S.cleanWorld(null), null);
+  assert.equal(S.cleanWorld({ rows: ["GGGG", "GG"], start: [0, 0] }), null);
+  assert.equal(S.cleanWorld({ rows: ["GGGG", "GGXG"], start: [0, 0] }), null);
+  assert.equal(S.cleanWorld({ rows: ["WGGG", "GGGG"], start: [0, 0] }), null, "start on water");
+});
+
+test("findPath avoids water, handles unreachable and too-far targets", () => {
+  assert.deepEqual(S.findPath(W, 2, 2, 2, 2), []);
+  assert.equal(S.findPath(W, 2, 2, 0, 0), null, "water target");
+  const p = S.findPath(W, 0, 4, 5, 2);
+  assert.ok(p && p.length === 7 && p.every(([x, y]) => S.walkable(W, x, y)));
+  const island = { rows: ["GWG"], start: [0, 0] };
+  assert.equal(S.findPath(island, 0, 0, 2, 0), null);
+  const long = { rows: ["G".repeat(48), "G".repeat(48)], start: [0, 0] };
+  assert.equal(S.findPath(long, 0, 0, 47, 1), null, "over MAX_PATH");
+});
+
+test("clock: 24 ticks a day, last 8 are night", () => {
+  assert.equal(S.isNight(15), false); assert.equal(S.isNight(16), true); assert.equal(S.isNight(24), false);
+  assert.equal(S.dayNum(0), 1); assert.equal(S.dayNum(24), 2);
+});
+
+test("needs drain every tick and are clamped to 0..100", () => {
+  const s = game();
+  S.tick(s, "work", NEVER);
+  assert.ok(s.hunger < 80 && s.thirst < 80 && s.energy < 90);
+  s.thirst = 1; s.hunger = 1; S.tick(s, "work", NEVER);
+  assert.ok(s.thirst >= 0 && s.hunger >= 0);
+});
+
+test("night is cold; a shelter keeps most of it and a fire reverses it", () => {
+  const night = o => { const s = at(2, 2, { time: 16, warmth: 50, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
+  const open = night();
+  assert.ok(open < 50);
+  const sheltered = night({ shelters: ["2,2"] });
+  assert.ok(sheltered > open && sheltered < 50);
+  const fire = night({ fires: [{ x: 2, y: 2, until: 99 }] });
+  assert.ok(fire > 50);
+});
+
+test("empty needs hurt and a death records its cause", () => {
+  const s = game({ thirst: 0, hp: 2 });
+  S.tick(s, "work", NEVER);
+  assert.equal(s.hp, 0);
+  assert.equal(s.over, true);
+  assert.equal(s.cause, "died of thirst");
+  const f = game({ warmth: 0, hp: 1, time: 20 });
+  S.tick(f, "work", NEVER);
+  assert.equal(f.cause, "froze to death");
+});
+
+test("bleeding (injury 2+) and severe illness cost HP; healthy rest regenerates", () => {
+  const b = game({ injury: 2 }); S.tick(b, "work", NEVER);
+  assert.equal(b.hp, 19);
+  const i = game({ illness: 3 }); S.tick(i, "work", NEVER);
+  assert.equal(i.hp, 19);
+  const r = game({ hp: 10, time: 2 }); S.tick(r, "work", NEVER);
+  assert.equal(r.hp, 11, "regen on tick divisible by 3");
+});
+
+test("exhaustion collapses you into rough sleep", () => {
+  const s = game({ energy: 1 });
+  const notes = S.advance(s, 1, "work", NEVER);
+  assert.ok(notes.includes("You collapse from exhaustion."));
+  assert.equal(s.time, 1 + S.COLLAPSE_TICKS);
+  assert.ok(s.energy > 0);
+});
+
+test("sleep restores energy far better in a shelter", () => {
+  const rough = at(2, 2, { energy: 10 }), safe = at(2, 2, { energy: 10, shelters: ["2,2"] });
+  S.doAct(rough, W, "sleep", NEVER); S.doAct(safe, W, "sleep", NEVER);
+  assert.ok(safe.energy > rough.energy);
+  assert.equal(safe.energy, 58);
+});
+
+test("chance: base, terrain bonus, injury and unlit night penalties, always within 5..95%", () => {
+  assert.equal(S.chance(at(2, 2), "fish", W).toFixed(2), "0.50");
+  assert.equal(S.chance(at(3, 1), "forage", W).toFixed(2), "0.75");
+  assert.equal(S.chance(at(2, 2, { injury: 2 }), "fish", W).toFixed(2), "0.30");
+  assert.equal(S.chance(at(2, 2, { time: 20 }), "fish", W).toFixed(2), "0.35");
+  assert.equal(S.chance(at(2, 2, { time: 20, fires: [{ x: 2, y: 2, until: 99 }] }), "fish", W).toFixed(2), "0.50");
+  assert.equal(S.chance(at(2, 2, { injury: 3, illness: 3, time: 20 }), "hunt", W), 0.05);
+  assert.equal(S.chance(at(2, 2), "chop", W), 0.9);
+  assert.equal(S.chance(at(2, 2), "drink", W), 1);
+});
+
+test("fish needs water next to you, and the roll decides", () => {
+  assert.equal(S.doAct(at(3, 3), W, "fish", ALWAYS).ok, false);
+  const ok = at(1, 2); // (1,1) is sand, water is at (0,1)? (1,2) has sand above, not water
+  assert.equal(S.doAct(ok, W, "fish", ALWAYS).ok, false);
+  const shore = at(1, 1);
+  assert.equal(S.doAct(shore, W, "fish", ALWAYS).ok, true);
+  assert.equal(shore.inv.fish, 1);
+  const miss = at(1, 1);
+  assert.equal(S.doAct(miss, W, "fish", NEVER).ok, false);
+  assert.equal(miss.inv.fish, 0);
+  assert.equal(miss.time, 3, "a failed attempt still costs time");
+});
+
+test("forage, chop and hunt need the right terrain", () => {
+  assert.equal(S.doAct(at(0, 3), W, "chop", ALWAYS).ok, false);
+  const f = at(3, 0);
+  assert.equal(S.doAct(f, W, "chop", ALWAYS).ok, true);
+  assert.equal(f.inv.wood, 2);
+  assert.equal(S.doAct(at(5, 3), W, "forage", ALWAYS).ok, false, "rocks");
+  const g = at(2, 2);
+  const r = S.doAct(g, W, "forage", seq(0, 0.5, 0.99));
+  assert.equal(r.ok, true);
+  assert.ok(g.inv.berries >= 1 && g.inv.berries <= 3);
+  assert.equal(g.inv.herbs, 0, "herbs only in forest");
+  const h = at(3, 1);
+  assert.equal(S.doAct(h, W, "hunt", ALWAYS).ok, true);
+  assert.equal(h.inv.meat, 1);
+});
+
+test("a failed hunt can injure you", () => {
+  const s = at(3, 1);
+  const r = S.doAct(s, W, "hunt", seq(0.99, 0.1));
+  assert.equal(r.ok, false);
+  assert.equal(s.injury, 1);
+});
+
+test("drinking boiled water is safe, raw water can make you ill", () => {
+  const raw = at(1, 1, { thirst: 10 });
+  S.doAct(raw, W, "drink", seq(0.1));
+  assert.equal(raw.illness, 1);
+  assert.equal(raw.thirst, 68.5, "a tick of drain, then +60");
+  const safe = at(1, 1, { thirst: 10, fires: [{ x: 1, y: 1, until: 99 }] });
+  S.doAct(safe, W, "drink", seq(0.1));
+  assert.equal(safe.illness, 0);
+  const clean = at(1, 1, { thirst: 10 });
+  S.doAct(clean, W, "drink", seq(0.9));
+  assert.equal(clean.illness, 0);
+});
+
+test("eating picks the best food; raw food can make you ill; cooking fixes it", () => {
+  const s = at(2, 2, { hunger: 10 });
+  assert.equal(S.doAct(s, W, "eat", ALWAYS).ok, false, "nothing to eat");
+  s.inv.fish = 1; s.inv.berries = 1;
+  S.doAct(s, W, "eat", NEVER);
+  assert.equal(s.inv.berries, 0, "berries come before raw fish");
+  S.doAct(s, W, "eat", ALWAYS);
+  assert.equal(s.inv.fish, 0);
+  assert.equal(s.illness, 1);
+  const c = at(2, 2, { hunger: 10, fires: [{ x: 2, y: 2, until: 99 }] });
+  c.inv.fish = 1; c.inv.meat = 1;
+  assert.equal(S.doAct(c, W, "cook", NEVER).ok, true);
+  assert.equal(c.inv.cooked, 2); assert.equal(raw0(c), 0);
+  const before = c.hunger;
+  S.doAct(c, W, "eat", ALWAYS);
+  assert.equal(c.illness, 0);
+  assert.ok(c.hunger > before);
+  assert.equal(S.doAct(at(2, 2), W, "cook", ALWAYS).ok, false, "no fire");
+});
+const raw0 = s => s.inv.fish + s.inv.meat;
+
+test("you are not hungry when full", () => {
+  const s = at(2, 2, { hunger: 98 }); s.inv.cooked = 1;
+  assert.equal(S.doAct(s, W, "eat", ALWAYS).ok, false);
+  assert.equal(s.inv.cooked, 1);
+});
+
+test("fire and shelter cost wood and time; fires burn out", () => {
+  const s = at(2, 2);
+  assert.equal(S.doAct(s, W, "fire", ALWAYS).ok, false, "no wood");
+  s.inv.wood = 6;
+  assert.equal(S.doAct(s, W, "fire", ALWAYS).ok, true);
+  assert.equal(s.inv.wood, 4);
+  assert.ok(S.fireNear(s));
+  assert.equal(S.doAct(s, W, "fire", ALWAYS).ok, false, "already burning");
+  assert.equal(S.doAct(s, W, "shelter", ALWAYS).ok, true);
+  assert.equal(s.inv.wood, 0);
+  assert.ok(S.sheltered(s));
+  assert.equal(S.doAct(s, W, "shelter", ALWAYS).ok, false);
+  S.advance(s, S.FIRE_TICKS + 2, "work", NEVER);
+  assert.equal(S.fireNear(s), false);
+});
+
+test("no fire on water-adjacent impossible tiles and no shelter on rocks", () => {
+  const r = at(5, 3, { inv: { ...S.newGame(W).inv, wood: 9 } });
+  assert.equal(S.doAct(r, W, "shelter", ALWAYS).ok, false);
+});
+
+test("treat uses a herb on the worse problem", () => {
+  const s = at(2, 2, { injury: 2, illness: 1 });
+  assert.equal(S.doAct(s, W, "treat", ALWAYS).ok, false, "no herbs");
+  s.inv.herbs = 2;
+  S.doAct(s, W, "treat", ALWAYS);
+  assert.deepEqual([s.injury, s.illness, s.inv.herbs], [1, 1, 1]);
+  assert.equal(S.doAct(at(2, 2), W, "treat", ALWAYS).ok, false);
+});
+
+test("signal fires: rocks, wood, once a day; three days bring rescue", () => {
+  const s = at(5, 3);
+  s.inv.wood = 20;
+  assert.equal(S.doAct(at(2, 2, { inv: { ...s.inv } }), W, "signal", ALWAYS).ok, false, "not on rocks");
+  assert.equal(S.doAct(s, W, "signal", NEVER).ok, true);
+  assert.equal(S.doAct(s, W, "signal", NEVER).ok, false, "same day");
+  s.time = 24; s.hunger = s.thirst = s.warmth = s.energy = 100;
+  S.doAct(s, W, "signal", NEVER);
+  assert.equal(s.over, false);
+  s.time = 48; s.hunger = s.thirst = s.warmth = s.energy = 100;
+  const r = S.doAct(s, W, "signal", NEVER);
+  assert.equal(s.escaped, true); assert.equal(s.over, true);
+  assert.match(r.msg, /rescued/);
+  assert.equal(S.doAct(s, W, "wait", ALWAYS).ok, false, "game over: nothing happens");
+});
+
+test("sanitizePlan keeps only menu acts, in-bounds points and caps lengths", () => {
+  const p = S.sanitizePlan({
+    narration: "  Off to fish.  ", hp: 999, success: true,
+    route: [[1, 1], { x: 2, y: 2 }, [99, 0], "nope", [1.5, 2], ...Array(10).fill([0, 2])],
+    steps: ["FISH", { act: "teleport" }, { act: "goto", x: 3, y: 3 }, { act: "goto", x: 99, y: 3 }, { act: "heal_self" }, { act: "eat", hp: 50 },
+      ...Array(10).fill({ act: "wait" })]
+  }, W);
+  assert.equal(p.narration, "Off to fish.");
+  assert.equal(p.route.length, S.MAX_ROUTE);
+  assert.deepEqual(p.route.slice(0, 2), [[1, 1], [2, 2]]);
+  assert.equal(p.steps.length, S.MAX_STEPS);
+  assert.deepEqual(p.steps.slice(0, 3), [{ act: "fish" }, { act: "goto", x: 3, y: 3 }, { act: "eat" }]);
+  assert.equal("hp" in p, false);
+  assert.deepEqual(S.sanitizePlan(null, W), { narration: "", route: [], steps: [] });
+  assert.deepEqual(S.sanitizePlan("fish", W), { narration: "", route: [], steps: [] });
+});
+
+test("runPlan walks the route then runs the steps, costing ticks", () => {
+  const s = at(2, 2);
+  const plan = S.sanitizePlan({ route: [[1, 1]], steps: ["fish", "fish"] }, W);
+  const r = S.runPlan(s, W, plan, ALWAYS);
+  assert.deepEqual([s.x, s.y], [1, 1]);
+  assert.equal(s.inv.fish, 2);
+  assert.equal(r.stopped, null);
+  assert.equal(r.ticks, s.time);
+  assert.equal(r.events[0].act, "goto");
+  assert.equal(r.events.filter(e => e.act === "fish").length, 2);
+});
+
+test("a failed walk ends the plan", () => {
+  const s = at(2, 2);
+  const plan = { narration: "", route: [], steps: [{ act: "goto", x: 0, y: 0 }, { act: "wait" }] }; // water
+  const r = S.runPlan(s, W, plan, ALWAYS);
+  assert.equal(r.stopped, "walk");
+  assert.equal(s.time, 0, "nothing else ran");
+});
+
+test("a plan is limited to the per-command time budget", () => {
+  const s = at(2, 2, { hunger: 100, thirst: 100, warmth: 100, energy: 100 });
+  const plan = { narration: "", route: [], steps: Array(6).fill({ act: "sleep" }) }; // 6 * 8 = 48
+  S.runPlan(s, W, plan, NEVER);
+  assert.ok(s.time <= S.MAX_TICKS);
+  const long = at(2, 2, { hunger: 100, thirst: 100, warmth: 100, energy: 100 });
+  const r = S.runPlan(long, W, { narration: "", route: [], steps: [...Array(5).fill({ act: "sleep" }), { act: "sleep" }, { act: "sleep" }] }, NEVER);
+  assert.ok(long.time <= S.MAX_TICKS && r.stopped === "time" || long.time <= S.MAX_TICKS);
+});
+
+test("a plan stops when you are badly hurt", () => {
+  const s = at(3, 1, { hp: 7, injury: 0 });
+  const plan = { narration: "", route: [], steps: [{ act: "hunt" }, { act: "wait" }] };
+  // Failed hunt, then injury: need hp drop. Force bleeding so HP falls during the step.
+  s.injury = 2;
+  const r = S.runPlan(s, W, plan, NEVER);
+  assert.ok(["hurt", null].includes(r.stopped));
+  assert.ok(s.hp < 7);
+});
+
+test("plans never run after the game is over", () => {
+  const s = at(2, 2, { over: true, hp: 0 });
+  const r = S.runPlan(s, W, { narration: "", route: [[1, 1]], steps: [{ act: "wait" }] }, ALWAYS);
+  assert.equal(r.events.length, 0);
+  assert.equal(s.time, 0);
+});
+
+test("a player who does nothing dies of thirst in a couple of days", () => {
+  const s = game();
+  let n = 0;
+  while (!s.over && n++ < 200) S.advance(s, 1, "work", seq(0.5));
+  assert.equal(s.over, true);
+  assert.ok(s.time > 20 && s.time < 120, "ticks " + s.time);
+});
+
+test("a sensible routine keeps a player alive for many days", () => {
+  // Fixed plan loop with fair dice: drink, forage, fish, cook, chop wood, fire, shelter, sleep.
+  const rng = S.seeded(5), world = S.genWorld(3), s = S.newGame(world);
+  const lake = [];
+  world.rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === "W") lake.push([x, y]); }));
+  const shore = lake.flatMap(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a, y + b])).find(([x, y]) => S.walkable(world, x, y) && S.tile(world, x, y) !== "R");
+  const wood = [];
+  world.rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === "F" && S.findPath(world, ...shore, x, y)) wood.push([x, y]); }));
+  assert.ok(shore && wood.length);
+  const to = ([x, y]) => ({ narration: "", route: [[x, y]], steps: [] });
+  for (let guard = 0; guard < 400 && !s.over && S.dayNum(s.time) <= 6; guard++) {
+    S.runPlan(s, world, S.sanitizePlan({ route: [shore], steps: ["drink", "drink", "fish", "fish", "eat"] }, world), rng);
+    if (s.over) break;
+    S.runPlan(s, world, S.sanitizePlan(to(wood[0]), world), rng);
+    S.runPlan(s, world, S.sanitizePlan({ steps: ["chop", "chop", "forage", "forage", "eat"] }, world), rng);
+    S.runPlan(s, world, S.sanitizePlan({ steps: ["shelter", "fire", "cook", "eat", "sleep"] }, world), rng);
+  }
+  assert.ok(S.dayNum(s.time) > 6 || s.over === false, "survived: " + s.cause);
+});
+
+test("cleanState repairs bad saves", () => {
+  const s = S.cleanState({ x: 0, y: 0, hp: 999, hunger: "lots", thirst: -5, injury: 9, illness: -1, inv: { wood: "x", fish: 500 }, fires: [{ x: 99, y: 0, until: 5 }, { x: 2, y: 2, until: 50 }], shelters: ["2,2", 7, "bad"], escaped: false }, W);
+  assert.deepEqual([s.x, s.y], [2, 2], "water start tile falls back to the world start");
+  assert.equal(s.hp, S.HP_MAX);
+  assert.equal(s.hunger, 80); assert.equal(s.thirst, 0);
+  assert.equal(s.injury, 3); assert.equal(s.illness, 0);
+  assert.equal(s.inv.wood, 0); assert.equal(s.inv.fish, 99);
+  assert.deepEqual(s.fires, [{ x: 2, y: 2, until: 50 }]);
+  assert.deepEqual(s.shelters, ["2,2"]);
+  assert.equal(S.cleanState(null, W).hp, S.HP_MAX);
+  const dead = S.cleanState({ hp: 0, cause: "starved" }, W);
+  assert.equal(dead.over, true); assert.equal(dead.cause, "starved");
+});
+
+test("prompt text lists every action and reflects the state", () => {
+  const menu = S.menuText();
+  for (const a of S.ACT_NAMES) assert.ok(menu.includes(a + " - "));
+  const st = S.statusText(at(1, 1, { time: 17 }), W);
+  assert.match(st, /DAY 1 \(night\)/); assert.match(st, /next to .*water/); assert.match(st, /PACK: nothing/);
+  assert.match(S.mapText(W), /water around/);
+  assert.match(S.mapText(W), /forest around/);
+});

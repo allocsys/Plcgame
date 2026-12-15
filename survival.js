@@ -1,0 +1,431 @@
+// Survival engine: the code owns every number and every roll. The AI only plans.
+// One LLM call per player command returns a plan ({ route, steps }) built from ACTS; this module
+// validates the plan (sanitizePlan), then executes it tick by tick (runPlan), rolling every chance.
+// Loaded by index.html (global `Survival`) and by the tests (CommonJS). No DOM, no network.
+(function () {
+  "use strict";
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const isInt = Number.isInteger;
+
+  // ---- Clock ----
+  // One tick per move, action step or sleep hour. A day is 24 ticks and the last 8 are night.
+  const DAY_LEN = 24, NIGHT_FROM = 16;
+  const isNight = t => (t || 0) % DAY_LEN >= NIGHT_FROM;
+  const dayNum = t => Math.floor((t || 0) / DAY_LEN) + 1;
+
+  // ---- Needs (0 = empty, 100 = full) ----
+  const MAX_NEED = 100, HP_MAX = 20, LOW = 20;
+  const RATE = { hunger: 1.2, thirst: 1.5, energy: 1, sleepEnergy: 6, sleepRough: 0.5 };
+  const WARM = { day: 1, night: -3, fire: 4, shelterKeeps: 0.4 }; // shelter keeps 40% of the cold; fire adds heat
+  const DMG = { thirst: 2, hunger: 1, cold: 2, bleed: 1, sick: 1 }; // HP lost per tick while the cause lasts
+  const MAX_LEVEL = 3; // injury and illness severity 0..3
+  const REGEN_EVERY = 3, REGEN_AT = 40;
+  const COLLAPSE_TICKS = 6;
+
+  // ---- World ----
+  const TERRAIN = {
+    G: { name: "grass", walk: true, cost: 1 },
+    F: { name: "forest", walk: true, cost: 1 },
+    S: { name: "sand", walk: true, cost: 1 },
+    R: { name: "rocks", walk: true, cost: 2 },
+    W: { name: "water", walk: false, cost: 1 }
+  };
+  // Small seeded generator so a world is reproducible from its seed.
+  function seeded(seed) {
+    let a = (isInt(seed) ? seed : 1) >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rollDie = (sides, rng = Math.random) => 1 + Math.floor(rng() * sides);
+  const size = w => ({ w: w.rows[0].length, h: w.rows.length });
+  const inside = (w, x, y) => isInt(x) && isInt(y) && y >= 0 && y < w.rows.length && x >= 0 && x < w.rows[0].length;
+  const tile = (w, x, y) => inside(w, x, y) ? w.rows[y][x] : null;
+  const walkable = (w, x, y) => !!TERRAIN[tile(w, x, y)]?.walk;
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const neighbours = (w, x, y) => DIRS.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => inside(w, a, b));
+  const nearTile = (w, x, y, code) => neighbours(w, x, y).some(([a, b]) => tile(w, a, b) === code);
+
+  // Generate a w*h island: a lake near the centre with a sand shore, forests and rocky outcrops.
+  function genWorld(seed, w = 24, h = 24) {
+    const rng = seeded(seed);
+    w = clamp(isInt(w) ? w : 24, 12, 48); h = clamp(isInt(h) ? h : 24, 12, 48);
+    const g = Array.from({ length: h }, () => Array(w).fill("G"));
+    const blob = (cx, cy, r, code, only) => {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const d = Math.hypot(x - cx, y - cy) + (rng() - 0.5) * 1.4;
+        if (d <= r && (!only || only.includes(g[y][x]))) g[y][x] = code;
+      }
+    };
+    const mx = Math.floor(w / 2), my = Math.floor(h / 2);
+    const lx = mx + rollDie(7, rng) - 4, ly = my + rollDie(7, rng) - 4;
+    blob(lx, ly, 4.5, "S"); blob(lx, ly, 3, "W");
+    for (let i = 0; i < 5; i++) blob(rollDie(w, rng) - 1, rollDie(h, rng) - 1, 2 + rng() * 2.5, "F", ["G"]);
+    for (let i = 0; i < 3; i++) blob(rollDie(w, rng) - 1, rollDie(h, rng) - 1, 1.5 + rng() * 1.5, "R", ["G", "F"]);
+    // Guarantee a forest and rocks exist, whatever the dice said.
+    if (!g.some(r => r.includes("F"))) blob(2, 2, 3, "F", ["G"]);
+    if (!g.some(r => r.includes("R"))) blob(w - 3, h - 3, 2, "R", ["G", "F"]);
+    // Start on dry land next to the lake shore if possible: the closest walkable tile to the lake.
+    let best = null;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!TERRAIN[g[y][x]].walk || g[y][x] === "R") continue;
+      const d = Math.hypot(x - lx, y - ly);
+      if (d >= 6 && (!best || d < best.d)) best = { x, y, d };
+    }
+    best = best || { x: 0, y: 0 };
+    const rows = g.map(r => r.join(""));
+    return { rows, start: [best.x, best.y], seed: isInt(seed) ? seed : 1 };
+  }
+  // Check a stored world (also used when loading a save). Returns a safe world or null.
+  function cleanWorld(v) {
+    if (!v || !Array.isArray(v.rows) || !v.rows.length || v.rows.length > 48) return null;
+    const w = v.rows[0]?.length;
+    if (!isInt(w) || w < 4 || w > 48) return null;
+    const rows = v.rows.map(r => typeof r === "string" && r.length === w && [...r].every(c => TERRAIN[c]) ? r : null);
+    if (rows.includes(null)) return null;
+    const s = Array.isArray(v.start) ? v.start : [0, 0];
+    const start = walkable({ rows }, s[0], s[1]) ? [s[0], s[1]] : null;
+    if (!start) return null;
+    return { rows, start, seed: isInt(v.seed) ? v.seed : 1 };
+  }
+  // Shortest walkable path (breadth first). Returns the tiles after the start, or null if unreachable or too far.
+  const MAX_PATH = 40;
+  function findPath(w, x0, y0, x1, y1) {
+    if (!inside(w, x0, y0) || !inside(w, x1, y1) || !walkable(w, x1, y1)) return null;
+    if (x0 === x1 && y0 === y1) return [];
+    const key = (x, y) => y * w.rows[0].length + x, prev = new Map([[key(x0, y0), null]]);
+    let frontier = [[x0, y0]];
+    while (frontier.length) {
+      const next = [];
+      for (const [x, y] of frontier) for (const [a, b] of neighbours(w, x, y)) {
+        const k = key(a, b);
+        if (prev.has(k) || !walkable(w, a, b)) continue;
+        prev.set(k, [x, y]);
+        if (a === x1 && b === y1) {
+          const path = [];
+          for (let c = [a, b]; c && !(c[0] === x0 && c[1] === y0); c = prev.get(key(c[0], c[1]))) path.unshift(c);
+          return path.length <= MAX_PATH ? path : null;
+        }
+        next.push([a, b]);
+      }
+      frontier = next;
+    }
+    return null;
+  }
+
+  // ---- State ----
+  const FOOD = ["cooked", "berries", "fish", "meat"];
+  const emptyInv = () => ({ wood: 0, berries: 0, fish: 0, meat: 0, cooked: 0, herbs: 0 });
+  function newGame(world) {
+    const [x, y] = world.start;
+    return {
+      v: 1, x, y, time: 0, hp: HP_MAX, max: HP_MAX,
+      hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
+      inv: emptyInv(), fires: [], shelters: [], signalDays: [],
+      over: false, escaped: false, cause: null
+    };
+  }
+  const here = s => s.x + "," + s.y;
+  const fireNear = s => (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1);
+  const sheltered = s => (s.shelters || []).includes(here(s));
+  const level = n => clamp(isInt(n) ? n : 0, 0, MAX_LEVEL);
+  const num = (n, d) => Number.isFinite(n) ? clamp(Math.round(n), 0, MAX_NEED) : d;
+  // Validate stored state against the world (also used when loading a save).
+  function cleanState(v, world) {
+    const s = v && typeof v === "object" ? v : {};
+    const out = newGame(world);
+    if (inside(world, s.x, s.y) && walkable(world, s.x, s.y)) { out.x = s.x; out.y = s.y; }
+    out.time = isInt(s.time) && s.time >= 0 ? s.time : 0;
+    out.hp = isInt(s.hp) ? clamp(s.hp, 0, HP_MAX) : HP_MAX;
+    for (const k of ["hunger", "thirst", "warmth", "energy"]) out[k] = num(s[k], out[k]);
+    out.injury = level(s.injury); out.illness = level(s.illness);
+    for (const k of Object.keys(out.inv)) out.inv[k] = isInt(s.inv?.[k]) ? clamp(s.inv[k], 0, 99) : 0;
+    out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => ({ x: f.x, y: f.y, until: f.until })).slice(-6);
+    out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
+    out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
+    out.escaped = s.escaped === true;
+    out.over = s.over === true || out.hp <= 0 || out.escaped;
+    out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : out.hp <= 0 ? "died" : null;
+    return out;
+  }
+
+  // ---- Actions the AI may pick from ----
+  // `ticks` is the time the step costs, `base` its base chance (null = always works). The engine checks the requirement first.
+  const ESCAPE_SIGNALS = 3; // signal fires lit on three different days bring a rescue (the optional ending)
+  const WOOD = { fire: 2, shelter: 4, signal: 6 };
+  const FIRE_TICKS = 20, SIGNAL_TICKS = 30, DRINK = 60;
+  const ACTS = {
+    goto:    { ticks: 0, base: null, needs: "x and y of a land tile", info: "walk to a tile" },
+    forage:  { ticks: 2, base: 0.6,  needs: "grass or forest", info: "gather berries, sometimes herbs" },
+    fish:    { ticks: 3, base: 0.5,  needs: "water next to you", info: "catch a fish" },
+    hunt:    { ticks: 4, base: 0.35, needs: "forest", info: "hunt small game (risk of injury)" },
+    chop:    { ticks: 3, base: 0.9,  needs: "forest", info: "gather wood" },
+    drink:   { ticks: 1, base: null, needs: "water next to you", info: "drink (risky unless a fire boils it)" },
+    eat:     { ticks: 1, base: null, needs: "food in the pack", info: "eat the best food you carry" },
+    cook:    { ticks: 2, base: null, needs: "a fire next to you and raw fish or meat", info: "cook all raw food" },
+    fire:    { ticks: 3, base: null, needs: WOOD.fire + " wood", info: "light a campfire (burns " + FIRE_TICKS + " ticks)" },
+    shelter: { ticks: 6, base: null, needs: WOOD.shelter + " wood", info: "build a shelter on this tile" },
+    sleep:   { ticks: 8, base: null, needs: "nothing (a shelter and fire make it safe)", info: "sleep 8 ticks" },
+    treat:   { ticks: 2, base: null, needs: "herbs and an injury or illness", info: "use a herb to treat" },
+    signal:  { ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue" },
+    wait:    { ticks: 1, base: null, needs: "nothing", info: "pass a tick" }
+  };
+  const ACT_NAMES = Object.keys(ACTS);
+  // Menu text for the prompt: what the AI may choose from.
+  const menuText = () => ACT_NAMES.map(a => a + " - " + ACTS[a].info + " [needs " + ACTS[a].needs + "]").join("\n");
+
+  // Chance of an act working right now: base, minus injury, illness and unlit night work, kept within 5%..95%.
+  function chance(s, act, world) {
+    const a = ACTS[act];
+    if (!a || a.base == null) return 1;
+    const code = tile(world, s.x, s.y);
+    let p = a.base + (act === "forage" && code === "F" ? 0.15 : 0) - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0);
+    return clamp(p, 0.05, 0.95);
+  }
+
+  // ---- Time ----
+  const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
+  // Advance one tick. mode is "move", "work" or "sleep". Returns notes about what just happened (low needs, damage).
+  function tick(s, mode, rng = Math.random) {
+    const notes = [], before = { hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy };
+    s.time++;
+    s.fires = (s.fires || []).filter(f => f.until > s.time);
+    const sleeping = mode === "sleep", cover = sheltered(s), warm = fireNear(s), sick = s.illness > 0 ? 1.25 : 1;
+    s.hunger -= RATE.hunger * (sleeping ? 0.5 : 1) * sick;
+    s.thirst -= RATE.thirst * (sleeping ? 0.5 : 1) * sick;
+    s.energy += sleeping ? (cover ? RATE.sleepEnergy : RATE.sleepRough * RATE.sleepEnergy) : -RATE.energy * (mode === "move" ? 1.2 : 1);
+    let cold = isNight(s.time) ? WARM.night : WARM.day;
+    if (cold < 0 && cover) cold *= WARM.shelterKeeps;
+    s.warmth += cold + (warm ? WARM.fire : 0);
+    for (const k of ["hunger", "thirst", "warmth", "energy"]) s[k] = clamp(s[k], 0, MAX_NEED);
+    // Damage from empty needs and from untreated injury or illness.
+    let dmg = (s.thirst <= 0 ? DMG.thirst : 0) + (s.hunger <= 0 ? DMG.hunger : 0) + (s.warmth <= 0 ? DMG.cold : 0)
+      + (s.injury >= 2 ? DMG.bleed : 0) + (s.illness >= MAX_LEVEL ? DMG.sick : 0);
+    if (dmg) { s.hp = Math.max(0, s.hp - dmg); }
+    else if (s.hp < s.max && s.time % REGEN_EVERY === 0 && s.injury === 0 && s.illness === 0 && s.hunger >= REGEN_AT && s.thirst >= REGEN_AT && s.warmth >= REGEN_AT) s.hp++;
+    // Chills make you ill; rest in the warm and dry heals a mild illness or injury on its own.
+    if (s.warmth < LOW && rng() < 0.06) level2(s, "illness", 1);
+    if (s.illness === 1 && sleeping && cover && s.warmth >= 50 && rng() < 0.1) level2(s, "illness", -1);
+    if (s.injury === 1 && s.energy >= 50 && s.hunger >= REGEN_AT && rng() < 0.04) level2(s, "injury", -1);
+    for (const [k, label] of [["hunger", "You are starving."], ["thirst", "You are parched."], ["warmth", "You are freezing."], ["energy", "You can barely stay awake."]])
+      if (before[k] >= LOW && s[k] < LOW) notes.push(label);
+    if (s.hp <= 0) { s.over = true; s.cause = s.thirst <= 0 ? "died of thirst" : s.warmth <= 0 ? "froze to death" : s.hunger <= 0 ? "starved" : s.injury >= 2 ? "bled out" : "died of illness"; notes.push("You die: " + s.cause + "."); }
+    return notes;
+  }
+  // Advance n ticks. Exhaustion makes you collapse and sleep rough for a few ticks. Returns notes.
+  function advance(s, n, mode, rng = Math.random) {
+    const notes = [];
+    for (let i = 0; i < n && !s.over; i++) {
+      notes.push(...tick(s, mode, rng));
+      if (!s.over && s.energy <= 0 && mode !== "sleep") {
+        notes.push("You collapse from exhaustion.");
+        for (let j = 0; j < COLLAPSE_TICKS && !s.over; j++) notes.push(...tick(s, "sleep", rng));
+      }
+    }
+    return notes;
+  }
+
+  // ---- Executing one act ----
+  const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
+  const raw = s => s.inv.fish + s.inv.meat;
+  // Do one non-walking act. Mutates state, rolls with rng. Returns { act, ok, msg, notes }.
+  function doAct(s, world, act, rng = Math.random) {
+    const a = ACTS[act], code = tile(world, s.x, s.y), r = (ok, msg, notes = []) => ({ act, ok, msg, notes });
+    if (!a || act === "goto") return r(false, "Unknown action.");
+    if (s.over) return r(false, "");
+    const forest = code === "F", water = nearTile(world, s.x, s.y, "W"), inv = s.inv;
+    const spend = () => advance(s, a.ticks, "work", rng);
+    const roll = () => rng() < chance(s, act, world);
+    switch (act) {
+      case "forage": {
+        if (code !== "G" && !forest) return r(false, "Nothing to forage here.");
+        const ok = roll(), notes = spend();
+        if (!ok) return r(false, "You find nothing edible.", notes);
+        const n = 1 + Math.floor(rng() * 3), herb = forest && rng() < 0.2;
+        inv.berries = Math.min(99, inv.berries + n); if (herb) inv.herbs = Math.min(99, inv.herbs + 1);
+        return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + ".", notes);
+      }
+      case "fish": {
+        if (!water) return r(false, "There is no water next to you.");
+        const ok = roll(), notes = spend();
+        if (ok) inv.fish = Math.min(99, inv.fish + 1);
+        return r(ok, ok ? "You catch a fish." : "Nothing bites.", notes);
+      }
+      case "hunt": {
+        if (!forest) return r(false, "You need a forest to hunt in.");
+        const ok = roll(), notes = spend();
+        if (ok) { inv.meat = Math.min(99, inv.meat + 1); return r(true, "You bring down small game.", notes); }
+        if (rng() < 0.2 && s.injury < MAX_LEVEL) { s.injury++; return r(false, "The hunt goes wrong and you are hurt.", notes); }
+        return r(false, "The game escapes.", notes);
+      }
+      case "chop": {
+        if (!forest) return r(false, "You need a forest to gather wood.");
+        const ok = roll(), notes = spend();
+        if (ok) inv.wood = Math.min(99, inv.wood + 2);
+        return r(ok, ok ? "You gather 2 wood." : "You find no usable wood.", notes);
+      }
+      case "drink": {
+        if (!water) return r(false, "There is no water next to you.");
+        const boiled = fireNear(s), notes = spend();
+        s.thirst = Math.min(MAX_NEED, s.thirst + DRINK);
+        const sick = !boiled && rng() < 0.25 && s.illness < MAX_LEVEL;
+        if (sick) s.illness++;
+        return r(true, "You drink" + (boiled ? " boiled water." : ".") + (sick ? " It makes you ill." : ""), notes);
+      }
+      case "eat": {
+        const f = bestFood(s);
+        if (!f) return r(false, "You have nothing to eat.");
+        if (s.hunger >= MAX_NEED - 5) return r(false, "You are not hungry.");
+        const notes = spend(), gain = { cooked: 40, berries: 10, fish: 30, meat: 35 }[f];
+        inv[f]--; s.hunger = Math.min(MAX_NEED, s.hunger + gain);
+        const sick = (f === "fish" || f === "meat") && rng() < 0.4 && s.illness < MAX_LEVEL;
+        if (sick) s.illness++;
+        return r(true, "You eat " + (f === "cooked" ? "cooked food" : f === "berries" ? "berries" : "raw " + f) + " (+" + gain + " hunger)." + (sick ? " The raw food makes you ill." : ""), notes);
+      }
+      case "cook": {
+        if (!fireNear(s)) return r(false, "You need a fire next to you.");
+        if (!raw(s)) return r(false, "You have nothing raw to cook.");
+        const n = raw(s), notes = spend();
+        inv.cooked = Math.min(99, inv.cooked + n); inv.fish = 0; inv.meat = 0;
+        return r(true, "You cook " + n + " portion" + (n > 1 ? "s" : "") + ".", notes);
+      }
+      case "fire": {
+        if (code === "W") return r(false, "You cannot light a fire on water.");
+        if (fireNear(s)) return r(false, "A fire is already burning here.");
+        if (inv.wood < WOOD.fire) return r(false, "You need " + WOOD.fire + " wood.");
+        inv.wood -= WOOD.fire;
+        const notes = spend();
+        s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + FIRE_TICKS }].slice(-6);
+        return r(true, "You light a campfire.", notes);
+      }
+      case "shelter": {
+        if (sheltered(s)) return r(false, "You already have a shelter here.");
+        if (code === "R") return r(false, "The rocks are too hard to build on.");
+        if (inv.wood < WOOD.shelter) return r(false, "You need " + WOOD.shelter + " wood.");
+        inv.wood -= WOOD.shelter;
+        const notes = spend();
+        s.shelters = [...(s.shelters || []), here(s)].slice(-6);
+        return r(true, "You build a shelter.", notes);
+      }
+      case "sleep": {
+        const notes = advance(s, a.ticks, "sleep", rng);
+        return r(true, sheltered(s) ? "You sleep under your shelter." : "You sleep rough.", notes);
+      }
+      case "treat": {
+        if (!inv.herbs) return r(false, "You have no herbs.");
+        if (!s.injury && !s.illness) return r(false, "You need no treatment.");
+        inv.herbs--;
+        const notes = spend(), what = s.injury >= s.illness ? "injury" : "illness";
+        s[what]--;
+        return r(true, "You treat your " + what + ".", notes);
+      }
+      case "signal": {
+        if (code !== "R") return r(false, "A signal fire needs high ground: go to the rocks.");
+        if (s.signalDays.includes(dayNum(s.time))) return r(false, "You already lit a signal today.");
+        if (inv.wood < WOOD.signal) return r(false, "You need " + WOOD.signal + " wood.");
+        inv.wood -= WOOD.signal;
+        const notes = spend();
+        s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + SIGNAL_TICKS }].slice(-6);
+        s.signalDays = [...s.signalDays, dayNum(s.time)].slice(-ESCAPE_SIGNALS);
+        if (s.signalDays.length >= ESCAPE_SIGNALS) { s.escaped = s.over = true; s.cause = "rescued"; return r(true, "A ship answers your third signal. You are rescued!", notes); }
+        return r(true, "Your signal fire burns bright (" + s.signalDays.length + "/" + ESCAPE_SIGNALS + ").", notes);
+      }
+      default: { // wait
+        return r(true, "You wait.", spend());
+      }
+    }
+  }
+
+  // ---- Plans ----
+  // The AI returns { narration, route: [[x,y],...], steps: [{act, x?, y?}] }. Anything else is dropped. Numbers the AI invents
+  // (hp, chances, results) never reach the state: the engine rolls everything itself.
+  const MAX_ROUTE = 6, MAX_STEPS = 6, MAX_TICKS = 48, STOP_HP = 0.3;
+  const pt = (w, p) => {
+    const x = Array.isArray(p) ? p[0] : p?.x, y = Array.isArray(p) ? p[1] : p?.y;
+    return inside(w, x, y) ? [x, y] : null;
+  };
+  function sanitizePlan(raw, world) {
+    const a = raw && typeof raw === "object" ? raw : {};
+    const route = (Array.isArray(a.route) ? a.route : []).map(p => pt(world, p)).filter(Boolean).slice(0, MAX_ROUTE);
+    const steps = [];
+    for (const s of Array.isArray(a.steps) ? a.steps : []) {
+      const act = String(typeof s === "string" ? s : s?.act || "").toLowerCase();
+      if (!ACTS[act]) continue;
+      if (act === "goto") { const p = pt(world, s); if (p) steps.push({ act, x: p[0], y: p[1] }); }
+      else steps.push({ act });
+      if (steps.length >= MAX_STEPS) break;
+    }
+    return { narration: typeof a.narration === "string" ? a.narration.trim().slice(0, 600) : "", route, steps };
+  }
+
+  // Walk to a tile one step at a time. Returns { ok, msg }. Stops early if you are badly hurt or the time budget runs out.
+  function walkTo(s, world, x, y, ctx, events, rng) {
+    const path = findPath(world, s.x, s.y, x, y);
+    if (!path) { events.push({ act: "goto", ok: false, msg: "You cannot find a way there.", notes: [] }); return false; }
+    const hp0 = s.hp;
+    for (const [px, py] of path) {
+      const cost = TERRAIN[tile(world, px, py)].cost;
+      if (ctx.budget < cost) { events.push({ act: "goto", ok: false, msg: "You stop to get your bearings.", notes: [] }); return false; }
+      s.x = px; s.y = py; ctx.budget -= cost;
+      const notes = advance(s, cost, "move", rng);
+      if (notes.length) events.push({ act: "goto", ok: !s.over, msg: "", notes });
+      if (s.over) return false;
+      if (s.hp < hp0 && s.hp <= s.max * STOP_HP) { events.push({ act: "goto", ok: false, msg: "You stop, in no state to go on.", notes: [] }); return false; }
+    }
+    events.push({ act: "goto", ok: true, msg: "You arrive at " + TERRAIN[tile(world, x, y)].name + ".", notes: [] });
+    return true;
+  }
+
+  // Execute a sanitized plan. Mutates state. Returns { events, ticks, stopped } where each event is { act, ok, msg, notes }.
+  // A failed walk ends the plan (the rest assumed you got there). A failed act only costs time. Plans also end on death, rescue,
+  // low health or when the per-command time budget is used up.
+  function runPlan(s, world, plan, rng = Math.random) {
+    const events = [], start = s.time, ctx = { budget: MAX_TICKS };
+    let stopped = null;
+    const todo = [...plan.route.map(([x, y]) => ({ act: "goto", x, y })), ...plan.steps];
+    for (const st of todo) {
+      if (s.over) break;
+      if (st.act === "goto") { if (!walkTo(s, world, st.x, st.y, ctx, events, rng)) { stopped = s.over ? null : "walk"; break; } continue; }
+      if (ctx.budget < ACTS[st.act].ticks) { stopped = "time"; break; }
+      const hp0 = s.hp, ev = doAct(s, world, st.act, rng);
+      ctx.budget -= ACTS[st.act].ticks;
+      events.push(ev);
+      if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
+    }
+    return { events, ticks: s.time - start, stopped };
+  }
+
+  // ---- Text for the prompt and the UI ----
+  const needLabel = v => v >= 80 ? "fine" : v >= 50 ? "okay" : v >= LOW ? "low" : "critical";
+  const levelLabel = n => ["none", "mild", "bad", "severe"][level(n)];
+  const invText = inv => Object.entries(inv).filter(([, n]) => n > 0).map(([k, n]) => n + " " + k).join(", ") || "nothing";
+  function statusText(s, world) {
+    const code = tile(world, s.x, s.y), around = neighbours(world, s.x, s.y).map(([x, y]) => TERRAIN[tile(world, x, y)].name);
+    return "DAY " + dayNum(s.time) + (isNight(s.time) ? " (night)" : " (day)") + ". POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
+      + "HP " + s.hp + "/" + s.max + ". hunger " + needLabel(s.hunger) + ", thirst " + needLabel(s.thirst) + ", warmth " + needLabel(s.warmth) + ", energy " + needLabel(s.energy)
+      + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". PACK: " + invText(s.inv) + ". "
+      + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
+  }
+  // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
+  function mapText(world) {
+    const { w, h } = size(world), where = code => {
+      let n = 0, sx = 0, sy = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (world.rows[y][x] === code) { n++; sx += x; sy += y; }
+      return n ? TERRAIN[code].name + " around " + Math.round(sx / n) + "," + Math.round(sy / n) : null;
+    };
+    return "MAP " + w + "x" + h + " (x right, y down): " + ["W", "F", "R", "S"].map(where).filter(Boolean).join("; ") + ".";
+  }
+
+  const api = {
+    DAY_LEN, NIGHT_FROM, isNight, dayNum, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
+    ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
+    seeded, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, newGame, cleanState, fireNear, sheltered,
+    menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else globalThis.Survival = api;
+})();
