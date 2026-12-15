@@ -71,7 +71,7 @@ small{color:var(--mute)}
 <small>Your key stays in this browser and is sent only to the provider you pick.</small>
 <label for="prov">Provider</label>
 <select id="prov"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select>
-<label for="model">Model</label><input id="model">
+<label for="model">Model (Gemini: "auto" rotates free models)</label><input id="model">
 <label for="key">API key</label><input id="key" type="password" autocomplete="off">
 <div class="row"><button id="new">New game</button><button id="save">Save and play</button></div>
 </dialog>
@@ -79,7 +79,7 @@ small{color:var(--mute)}
 const $=s=>document.querySelector(s),LS=localStorage;
 const G=["FFHHHC","FRRMHH","WRVRFF","WWRFTH","WFFMFH","WWFFCH"];
 const T={V:["🏘","Oakhollow Village"],R:["🛤","the Old Road"],F:["🌲","the Whispering Wood"],H:["⛰","the Windy Hills"],M:["🏚","the Sunken Ruins"],C:["🕳","the Bone Cave"],W:["🌊","the Black Lake"],T:["🗼","the Hollow Tower"]};
-const DEF={anthropic:"claude-sonnet-5-5",openai:"gpt-4o-mini",gemini:"gemini-2.5-flash"};
+const DEF={anthropic:"claude-sonnet-5-5",openai:"gpt-4o-mini",gemini:"auto"};
 const ROLES={
  narrator:"ROLE: NARRATOR. Vivid, atmospheric second-person prose.",
  director:"ROLE: DIRECTOR. Steer pacing, add twists, complications and foreshadowing; keep stakes rising.",
@@ -95,15 +95,55 @@ where O={"text":"1-2 sentences","hp":integer -6..4,"add":["item"],"remove":["ite
 ${ROLES[S.role]}`;
 
 async function ai(sys,msgs){
- const {prov,key,model}=cfg,H={"content-type":"application/json"};let r,j;
+ const {prov,key,model}=cfg,H={"content-type":"application/json"};via=prov=="gemini"?"":model;let r,j;
  if(prov=="anthropic"){
   r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{...H,"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model,max_tokens:900,system:sys,messages:msgs})});
   j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.content[0].text}
  if(prov=="openai"){
   r=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{...H,authorization:"Bearer "+key},body:JSON.stringify({model,response_format:{type:"json_object"},messages:[{role:"system",content:sys},...msgs]})});
   j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.choices[0].message.content}
- r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,{method:"POST",headers:H,body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role=="user"?"user":"model",parts:[{text:m.content}]})),generationConfig:{responseMimeType:"application/json"}})});
- j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j.candidates[0].content.parts[0].text}
+ return geminiRoute(sys,msgs,model,key)}
+
+// ---- Gemini router: rotates free-tier models, cools down failing ones ----
+// Tiers in order (high free quota first); models inside a tier take turns.
+const GEM=[["gemini-3.5-flash-lite","gemini-3.1-flash-lite"],["gemini-3.8-flash","gemini-3.6-flash"],["gemma-4-31b-it","gemma-4-26b-a4b-it"]];
+let HL=JSON.parse(LS.pclHealth||"{}"),rot=0,via="";
+const saveHL=()=>LS.pclHealth=JSON.stringify(HL);
+const cool=(m,ms,why)=>{HL[m]={until:Date.now()+ms,why};saveHL()};
+function pacificMidnightMs(){const p=new Date(new Date().toLocaleString("en-US",{timeZone:"America/Los_Angeles"})),n=new Date(p);n.setHours(24,0,0,0);return n-p}
+function classify(st,j){
+ const msg=j?.error?.message||"",q=JSON.stringify(j?.error?.details||[]);
+ if(st==401||/API key not valid|API_KEY_INVALID/i.test(msg+q))return{fatal:true};
+ if(st==429){
+  if(/limit: 0/i.test(msg))return{ms:864e5,why:"no free quota"};
+  if(/PerDay/i.test(q+msg))return{ms:pacificMidnightMs(),why:"daily quota"};
+  const d=q.match(/"retryDelay":"(\d+(?:\.\d+)?)s"/);return{ms:(d?Math.ceil(+d[1]):60)*1e3+1e3,why:"rate limit"}}
+ if(st==403||st==404||/no longer available|not found|deprecated/i.test(msg))return{ms:864e5,why:"unavailable"};
+ if(st>=500)return{ms:3e4,why:"overloaded"};
+ return{ms:6e4,why:"error"}}
+async function geminiRoute(sys,msgs,custom,key){
+ const order=[];
+ if(custom&&custom!="auto")order.push(custom);
+ GEM.forEach(t=>{const k=rot%t.length;order.push(...t.slice(k),...t.slice(0,k))});
+ rot++;
+ const list=[...new Set(order)],tried=[];
+ for(const m of list){
+  const h=HL[m];if(h&&h.until>Date.now()){tried.push(m+" ("+h.why+")");continue}
+  const body={contents:msgs.map(x=>({role:x.role=="user"?"user":"model",parts:[{text:x.content}]}))};
+  if(m.startsWith("gemma"))body.contents[0].parts[0].text=sys+"\n\n"+body.contents[0].parts[0].text;
+  else{body.systemInstruction={parts:[{text:sys}]};body.generationConfig={responseMimeType:"application/json"}}
+  let r,j;
+  try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});j=await r.json().catch(()=>({}))}
+  catch(e){throw new Error("Network error: "+e.message)}
+  if(r.ok){
+   const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+   if(t){via=m;return t}
+   cool(m,6e4,"empty reply");tried.push(m+" (empty reply)");continue}
+  const c=classify(r.status,j);
+  if(c.fatal)throw new Error(j.error?.message||"Invalid API key");
+  cool(m,c.ms,c.why);tried.push(m+" ("+c.why+")")}
+ const s=Math.max(1,Math.round((Math.min(...list.map(m=>HL[m]?.until||1/0))-Date.now())/1e3));
+ throw new Error("All Gemini models are busy or out of quota: "+tried.join(", ")+". Next try in about "+(s>5400?Math.round(s/3600)+" h":s>90?Math.round(s/60)+" min":s+" s"))}
 
 function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
 function add(c,t){if(!t)return;S.log.push([c,t]);const l=$("#log");l.append(mk([c,t]));l.scrollTop=l.scrollHeight;LS.pclSave=JSON.stringify(S)}
@@ -150,7 +190,7 @@ function ui(){
   return d}));
  $("#choices").replaceChildren(...((busy||S.over)?[]:S.choices||[]).map(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
  document.querySelectorAll(".pad button,#f button").forEach(b=>b.disabled=busy||S.over);
- $("#st").textContent=busy?"The story stirs...":"";
+ $("#st").textContent=busy?"The story stirs...":(via?"via "+via:"");
  LS.pclSave=JSON.stringify(S)}
 function paint(){$("#log").replaceChildren(...S.log.map(mk));$("#log").scrollTop=1e9}
 function start(){if(!S.log.length)send("Begin the adventure with the opening scene in Oakhollow Village.")}
@@ -158,7 +198,7 @@ function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cf
 
 $("#cfg").onclick=openCfg;
 $("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
-$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg);$("#dlg").close();start()};
+$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg);HL={};saveHL();$("#dlg").close();start()};
 $("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be lost."))return;S=fresh();$("#dlg").close();paint();ui();start()};
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
 $("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
