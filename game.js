@@ -167,7 +167,8 @@ function ui() {
   drawMap();
   const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
   $("#peek").textContent = last ? last[1] : "";
-  dock();.replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }));
+  $("#choices").replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }));
+  dock();
   toEnd();
   document.querySelectorAll("#f input,#f button").forEach(b => b.disabled = busy || g.over);
   $("#st").textContent = busy ? "\u2726 The island stirs" : g.over ? "Game over. Open settings to start a new game." : (R.via ? "via " + R.via : "");
