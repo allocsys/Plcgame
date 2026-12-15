@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const T = require("../turn.js"), Sv = require("../survival.js"), E = require("../engine.js");
+const T = require("../turn.js"), Sv = require("../survival.js"), Mem = require("../memory.js");
 
 test("system prompt: carries the action menu, the map and the memory", () => {
   const { world, mem } = T.fresh(3);
@@ -12,7 +12,7 @@ test("system prompt: carries the action menu, the map and the memory", () => {
   for (const a of Sv.ACT_NAMES) assert.ok(p.includes("\n" + a + " - "), a);
   assert.ok(p.includes("STORY BIBLE: A cook wrecked in a storm."));
   assert.ok(p.includes("(no memory yet)") === false);
-  assert.ok(T.system(world, E.emptyMem()).includes("(no memory yet)"));
+  assert.ok(T.system(world, Mem.emptyMem()).includes("(no memory yet)"));
   const rows = T.mapRows(world).split("\n");
   assert.equal(rows.length, world.rows.length + 1);
   assert.equal(rows[1], "00  " + world.rows[0]);
@@ -62,7 +62,7 @@ test("readReply: an empty or odd plan is fine, never throws on shape", () => {
   const r = T.readReply('{"narration":7,"route":"x","steps":null,"choices":"y","memory":5}', world);
   assert.deepEqual(r.plan, { narration: "", route: [], steps: [] });
   assert.deepEqual(r.choices, []);
-  assert.deepEqual(r.update, E.emptyMem());
+  assert.deepEqual(r.update, Mem.emptyMem());
 });
 
 test("logLines: classes follow the result, notes are warnings", () => {
