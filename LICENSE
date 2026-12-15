@@ -1,0 +1,22 @@
+Copyright (c) 2026 allocsys. All rights reserved.
+
+This software, including its source code, game design, text and all other
+content in this repository (the "Software"), is proprietary. No license or
+other right is granted to any person, by implication, estoppel or otherwise.
+
+Without prior written permission from the copyright holder you may not use,
+copy, modify, merge, publish, distribute, sublicense, sell, host, make
+derivative works of, or reverse engineer the Software, in whole or in part,
+for any purpose, commercial or non-commercial.
+
+Viewing the source code in this repository does not grant any of these rights.
+
+Third-party components keep their own licenses. The vendored three.js library
+in the vendor/ directory is licensed under the MIT License; see
+vendor/LICENSE-three.txt.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.

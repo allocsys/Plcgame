@@ -31,3 +31,6 @@ Static site: import the repo into Vercel (no build settings needed).
 - Character creation, combat, XP
 - Portraits, sound, richer map
 - Local model support
+
+## License
+All rights reserved, see `LICENSE`. The vendored three.js is MIT (`vendor/LICENSE-three.txt`).
