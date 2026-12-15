@@ -124,6 +124,12 @@ body.busy #st::after{content:"";animation:dots 1.2s steps(4) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 
 /* ---- choices: big thumb cards ---- */
+#foe{flex:none;display:flex;align-items:center;gap:10px;margin:2px 14px 7px;padding:7px 12px;border:1px solid #c94f3d66;border-radius:12px;background:#c94f3d1a;font-size:13px}
+#foe[hidden]{display:none}
+#foe b{white-space:nowrap}
+#foe .hp{max-width:none}
+#foe .hp i{background:linear-gradient(90deg,#c94f3d,#e07a5f);box-shadow:0 0 10px #c94f3d88}
+#foe span{white-space:nowrap;color:var(--dim,#b9c2b8)}
 #choices{flex:none;display:flex;flex-direction:column;gap:7px;padding:2px 14px 9px;counter-reset:choice}
 #choices:empty{display:none}
 #choices button{
