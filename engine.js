@@ -144,6 +144,7 @@
       choices: (Array.isArray(a.choices) ? a.choices : []).map(c => str(c, 80)).filter(Boolean).slice(0, 4),
       check: null,
       encounter: null,
+      standing: null,
       bible: clean(a.bible, 600),
       memory: { npcs: cleanNpcs(a.memory?.npcs), facts: cleanFacts(a.memory?.facts) },
       summary: clean(a.summary, 700)
@@ -152,6 +153,11 @@
     if (en && typeof en === "object") {
       const name = clean(en.name, 24);
       if (name) out.encounter = { name, tier: TIERS[en.tier] ? en.tier : "moderate" };
+    }
+    // Standing: the AI may only name a faction and a direction. Any size is reduced to one step; the engine decides if it counts.
+    const sd = a.standing, fid = factionInfo(sd?.faction)?.id, sh = Math.sign(+sd?.shift);
+    if (fid && sh) {
+      out.standing = { faction: fid, shift: sh };
     }
     const c = a.check;
     if (c && typeof c === "object") {
@@ -177,7 +183,7 @@
 
   // Roll a check. Pure: returns the effects, mutates nothing (see apply).
   function resolve(check, state, ctx = {}, rng = Math.random) {
-    const bonus = statBonus(state, check.stat) + (fenOn(state) ? FEN_HELP : 0), dc = dcFor(check.tier, ctx.code, ctx.night);
+    const bonus = statBonus(state, check.stat) + (fenOn(state) ? FEN_HELP : 0), dc = clamp(dcFor(check.tier, ctx.code, ctx.night) + (Number.isInteger(ctx.rep) ? clamp(ctx.rep, -REP_DC, REP_DC) : 0), 5, 20);
     const d = roll(20, rng), total = d + bonus;
     const crit = d === 20 ? "success" : d === 1 ? "fail" : null;
     const ok = crit ? crit === "success" : total >= dc;
@@ -427,7 +433,7 @@
   const GOAL = "Cross the land, reach the Hollow Tower and recover the lost crown.";
   function questLog(s) {
     const m = cleanMemory(s && s.mem);
-    return { hero: heroText(s && typeof s === "object" ? s : {}), goal: GOAL, done: !!(s && s.won), failed: !!(s && s.over && !s.won), bible: m.bible, npcs: m.npcs, facts: m.facts, summary: m.summary };
+    return { hero: heroText(s && typeof s === "object" ? s : {}), goal: GOAL, done: !!(s && s.won), failed: !!(s && s.over && !s.won), bible: m.bible, npcs: m.npcs, facts: m.facts, summary: m.summary, standing: standingList(s) };
   }
 
   // Character creation: a class sets starting HP, stats (4 points, none above 3), kit and equipped gear. The player names the hero.
@@ -469,7 +475,55 @@
   function cleanScenario(s) { s.scn = scenario(s.scn).id; return s; }
   const scenarioText = id => { const c = scenario(id); return "SCENARIO: " + c.name + ". TONE: " + c.tone + ". HOOK: " + c.hook + "."; };
 
-  const api = { CLASSES, DEFAULT_CLS, DEFAULT_NAME, heroClass, heroName, makeHero, cleanHero, heroText, SCENARIOS, DEFAULT_SCN, scenario, cleanScenario, scenarioText, questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  // Factions: three groups, each with a standing from -3 to +3 (0 is neutral). The AI may propose a shift of one step per turn;
+  // the engine validates it, limits how often a faction can change (REP_COOL ticks) and applies it. Standing of REP_AT or more in
+  // the faction that holds the land you stand in makes checks there REP_DC easier, -REP_AT or less makes them REP_DC harder.
+  const FACTIONS = [
+    { id: "folk", name: "Oakhollow Folk", blurb: "Villagers and travellers of the Old Road.", land: ["V", "R"] },
+    { id: "wardens", name: "Crown Wardens", blurb: "Sworn watchers of the wild places.", land: ["F", "H"] },
+    { id: "court", name: "Hollow Court", blurb: "Whispering servants of the tower.", land: ["M", "C", "T"] }
+  ];
+  const REP_MAX = 3, REP_COOL = 2, REP_DC = 1, REP_AT = 2;
+  const REP_LABELS = ["Hated", "Hostile", "Wary", "Neutral", "Friendly", "Trusted", "Revered"];
+  const factionInfo = id => FACTIONS.find(f => f.id === id) || null;
+  const freshRep = () => Object.fromEntries(FACTIONS.map(f => [f.id, 0]));
+  const repLabel = n => REP_LABELS[clamp(Number.isInteger(n) ? n : 0, -REP_MAX, REP_MAX) + REP_MAX];
+  const repOf = (s, id) => { const n = s && s.rep && typeof s.rep === "object" ? s.rep[id] : 0; return Number.isInteger(n) ? clamp(n, -REP_MAX, REP_MAX) : 0; };
+  const repText = s => "standing: " + FACTIONS.map(f => f.name + " " + repLabel(repOf(s, f.id))).join(", ");
+  const standingList = s => FACTIONS.map(f => { const n = repOf(s, f.id); return { id: f.id, name: f.name, blurb: f.blurb, n, label: repLabel(n) }; });
+  // DC modifier from the faction that holds this terrain: -REP_DC when trusted, +REP_DC when hostile, otherwise 0.
+  function repMod(s, code) {
+    const f = FACTIONS.find(x => x.land.includes(code));
+    if (!f) return 0;
+    const n = repOf(s, f.id);
+    return n >= REP_AT ? -REP_DC : n <= -REP_AT ? REP_DC : 0;
+  }
+  // Apply an AI-proposed standing shift ({ faction, shift }). Mutates state. Returns { id, name, from, to, label, up } or null
+  // when it was invalid, the game is over, the faction changed too recently or the standing is already at the limit.
+  function shiftRep(s, st) {
+    const f = st && factionInfo(st.faction), sh = Math.sign(st && st.shift);
+    if (!f || !sh || !s || s.over) return null;
+    const t = s.time || 0, last = s.repAt && typeof s.repAt === "object" ? s.repAt[f.id] : null;
+    if (Number.isInteger(last) && t - last < REP_COOL) return null;
+    const from = repOf(s, f.id), to = clamp(from + sh, -REP_MAX, REP_MAX);
+    if (to === from) return null;
+    if (!s.rep || typeof s.rep !== "object") s.rep = freshRep();
+    if (!s.repAt || typeof s.repAt !== "object") s.repAt = {};
+    s.rep[f.id] = to; s.repAt[f.id] = t;
+    return { id: f.id, name: f.name, from, to, label: repLabel(to), up: sh > 0 };
+  }
+  // Validate stored standing (also used when loading a save). Old saves start neutral with no cooldown.
+  function cleanRep(s) {
+    const o = s.rep && typeof s.rep === "object" ? s.rep : {}, at = s.repAt && typeof s.repAt === "object" ? s.repAt : {};
+    s.rep = {}; s.repAt = {};
+    for (const f of FACTIONS) {
+      s.rep[f.id] = Number.isInteger(o[f.id]) ? clamp(o[f.id], -REP_MAX, REP_MAX) : 0;
+      if (Number.isInteger(at[f.id]) && at[f.id] >= 0) s.repAt[f.id] = at[f.id];
+    }
+    return s;
+  }
+
+  const api = { FACTIONS, REP_MAX, REP_COOL, REP_DC, REP_AT, factionInfo, freshRep, repLabel, repOf, repText, repMod, shiftRep, cleanRep, standingList, CLASSES, DEFAULT_CLS, DEFAULT_NAME, heroClass, heroName, makeHero, cleanHero, heroText, SCENARIOS, DEFAULT_SCN, scenario, cleanScenario, scenarioText, questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();

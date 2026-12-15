@@ -656,3 +656,68 @@ test("heroText names the hero and class for the prompt, quest log and STATE line
   assert.equal(E.heroText({}), E.DEFAULT_NAME + " the " + E.CLASSES[0].name);
   assert.equal(E.questLog(st({ cls: "bard", name: "Lyra" })).hero, "Lyra the Bard");
 });
+
+test("factions: sanitize keeps only a faction id and a one-step direction", () => {
+  const s = x => E.sanitize({ narration: "n", standing: x }).standing;
+  assert.deepEqual(s({ faction: "folk", shift: 5 }), { faction: "folk", shift: 1 });
+  assert.deepEqual(s({ faction: "court", shift: -9 }), { faction: "court", shift: -1 });
+  assert.equal(s({ faction: "nobody", shift: 1 }), null);
+  assert.equal(s({ faction: "folk", shift: 0 }), null);
+  assert.equal(s({ faction: "folk", shift: "x" }), null);
+  assert.equal(s(null), null);
+  assert.equal(E.sanitize({ narration: "n" }).standing, null);
+});
+
+test("factions: labels, text and fresh standing", () => {
+  assert.equal(E.repLabel(0), "Neutral");
+  assert.equal(E.repLabel(-3), "Hated");
+  assert.equal(E.repLabel(3), "Revered");
+  assert.equal(E.repLabel(99), "Revered");
+  assert.equal(E.repLabel("x"), "Neutral");
+  assert.deepEqual(E.freshRep(), { folk: 0, wardens: 0, court: 0 });
+  assert.match(E.repText({ rep: { folk: 2 } }), /Oakhollow Folk Trusted.*Crown Wardens Neutral/);
+  assert.equal(E.standingList({}).length, 3);
+});
+
+test("factions: shiftRep moves one step, caps at limits and respects cooldown", () => {
+  const s = st({ rep: E.freshRep(), repAt: {}, time: 0 });
+  const r = E.shiftRep(s, { faction: "folk", shift: 1 });
+  assert.equal(r.to, 1); assert.equal(r.up, true); assert.equal(s.rep.folk, 1);
+  assert.equal(E.shiftRep(s, { faction: "folk", shift: 1 }), null); // same tick: cooldown
+  s.time = E.REP_COOL;
+  assert.equal(E.shiftRep(s, { faction: "folk", shift: 1 }).to, 2);
+  assert.equal(E.shiftRep(s, { faction: "wardens", shift: -1 }).to, -1); // other faction unaffected
+  s.rep.court = 3; s.time = 50;
+  assert.equal(E.shiftRep(s, { faction: "court", shift: 1 }), null); // at the cap
+  assert.equal(E.shiftRep(s, { faction: "bad", shift: 1 }), null);
+  assert.equal(E.shiftRep(s, { faction: "folk", shift: 0 }), null);
+  assert.equal(E.shiftRep({ ...s, over: true }, { faction: "folk", shift: 1 }), null);
+});
+
+test("factions: land modifier changes check DC by one, clamped", () => {
+  const s = st({ rep: { folk: 2, wardens: -2, court: 1 } });
+  assert.equal(E.repMod(s, "V"), -1);
+  assert.equal(E.repMod(s, "F"), 1);
+  assert.equal(E.repMod(s, "T"), 0);
+  assert.equal(E.repMod(s, "?"), 0);
+  const base = E.resolve(chk(), s, { code: "R" }, seq(d20(10))).dc;
+  assert.equal(E.resolve(chk(), s, { code: "R", rep: -1 }, seq(d20(10))).dc, base - 1);
+  assert.equal(E.resolve(chk(), s, { code: "R", rep: 1 }, seq(d20(10))).dc, base + 1);
+  assert.equal(E.resolve(chk(), s, { code: "R", rep: 50 }, seq(d20(10))).dc, base + 1);
+  assert.equal(E.resolve(chk({ tier: "deadly" }), s, { code: "T", rep: 1 }, seq(d20(10))).dc, 20);
+});
+
+test("factions: cleanRep repairs bad saves, keeps valid values", () => {
+  const a = E.cleanRep({});
+  assert.deepEqual(a.rep, { folk: 0, wardens: 0, court: 0 }); assert.deepEqual(a.repAt, {});
+  const b = E.cleanRep({ rep: { folk: 9, wardens: "x", court: -2 }, repAt: { folk: 4, court: -1, wardens: 1.5 } });
+  assert.deepEqual(b.rep, { folk: 3, wardens: 0, court: -2 });
+  assert.deepEqual(b.repAt, { folk: 4 });
+  assert.deepEqual(E.cleanRep({ rep: [1], repAt: 5 }).rep, { folk: 0, wardens: 0, court: 0 });
+});
+
+test("factions: quest log lists standing", () => {
+  const q = E.questLog({ rep: { folk: 1 } });
+  assert.equal(q.standing.find(f => f.id === "folk").label, "Friendly");
+  assert.equal(E.questLog(null).standing.length, 3);
+});
