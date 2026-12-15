@@ -1,0 +1,60 @@
+// One icon set for the whole UI: 24x24 line icons drawn with currentColor, so the palette in style.css colours them.
+// Replaces emoji, which look different on every device. No DOM access at load; el() and mount() need a document.
+// Loaded by index.html (global `Icons`) and by the tests (CommonJS).
+(function () {
+  "use strict";
+  // Each icon is one string; every capital M starts a new sub-path.
+  const P = {
+    heart: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z",
+    food: "M14.5 3.5a5 5 0 0 1 4 7.5l-2.5 2.5-6-6L12.5 5a5 5 0 0 1 2-1.5z M10 14l-5.5 5.5 M4 17l3 3",
+    drop: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
+    flame: "M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.5 1 2 2 2 0-3-1-5 1-8z",
+    bolt: "M13 2L5 14h6l-1 8 8-12h-6z",
+    wood: "M3 9h15a3 3 0 0 1 0 6H3z M3 9a3 3 0 0 0 0 6 M18 12h.01",
+    berries: "M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0z M12.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0z M10 11c0-3 2-5 5-6 M14 9c0-2 1-3 2-4",
+    fish: "M2 12c3-5 9-7 14-3l6-3v12l-6-3c-5 4-11 2-14-3z M8 11.5h.01",
+    meat: "M6 10c0-4 5-6 9-4s5 7 1 10-10 2-10-6z M10 11a2 2 0 1 0 4 0a2 2 0 1 0-4 0z",
+    pot: "M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z M2 10h2 M20 10h2 M9 6c0-1 1-1 1-2 M13 6c0-1 1-1 1-2",
+    herb: "M5 19C5 10 10 5 20 4c0 10-5 15-14 15z M5 19l8-8",
+    tools: "M13 4l7 7-3 3-7-7z M10 9L4 15l3 3 6-6",
+    chat: "M4 5h16v11H9l-5 4z",
+    tent: "M12 4L3 19h18z M10 19l2-5 2 5",
+    signal: "M12 12h.01 M8.5 8.5a5 5 0 0 0 0 7 M15.5 8.5a5 5 0 0 1 0 7 M5.5 5.5a9 9 0 0 0 0 13 M18.5 5.5a9 9 0 0 1 0 13",
+    bandage: "M8.5 4.5l11 11a3 3 0 0 1-4.2 4.2l-11-11a3 3 0 0 1 4.2-4.2z M9 12l3 3",
+    sick: "M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z M12 9v7",
+    moon: "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z",
+    sun: "M16 12a4 4 0 1 0-8 0a4 4 0 1 0 8 0z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4",
+    menu: "M4 7h16 M4 12h16 M4 17h16",
+    book: "M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z M4 20a2 2 0 0 0 2 2h13v-4",
+    note: "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+    gear: "M19 12a7 7 0 1 0-14 0a7 7 0 1 0 14 0z M14.5 12a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1",
+    boat: "M12 3v13 M12 4c4 2 6 6 7 11h-7 M12 7c-3 2-5 5-6 8h6 M3 17h18l-2.5 4h-13z"
+  };
+  const NS = "http://www.w3.org/2000/svg";
+  const ATTRS = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" };
+  const has = n => Object.prototype.hasOwnProperty.call(P, n);
+  const paths = n => has(n) ? P[n].split(/(?=M)/).map(s => s.trim()) : [];
+
+  // The icon as SVG text (for tests and for anything that needs a string). Unknown names give "".
+  function markup(n, cls) {
+    if (!has(n)) return "";
+    const a = Object.entries(ATTRS).map(([k, v]) => k + '="' + v + '"').join(" ");
+    return '<svg class="ic ic-' + n + (cls ? " " + cls : "") + '" ' + a + ">" + paths(n).map(d => '<path d="' + d + '"/>').join("") + "</svg>";
+  }
+  // The icon as a DOM element. Unknown names give an empty icon, so a typo never breaks the UI.
+  function el(n, cls) {
+    const s = document.createElementNS(NS, "svg");
+    for (const [k, v] of Object.entries(ATTRS)) s.setAttribute(k, v);
+    s.setAttribute("class", "ic ic-" + n + (cls ? " " + cls : ""));
+    for (const d of paths(n)) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); s.append(p) }
+    return s;
+  }
+  // Fill every empty [data-icon] element under root with its icon.
+  function mount(root) {
+    for (const e of (root || document).querySelectorAll("[data-icon]")) if (!e.firstChild) e.append(el(e.dataset.icon));
+  }
+
+  const api = { names: Object.keys(P), has, paths, markup, el, mount };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else globalThis.Icons = api;
+})();
