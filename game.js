@@ -1,0 +1,81 @@
+const $=s=>document.querySelector(s),LS=localStorage;
+const G=["FFHHHC","FRRMHH","WRVRFF","WWRFTH","WFFMFH","WWFFCH"];
+const T={V:["🏘","Oakhollow Village"],R:["🛤","the Old Road"],F:["🌲","the Whispering Wood"],H:["⛰","the Windy Hills"],M:["🏚","the Sunken Ruins"],C:["🕳","the Bone Cave"],W:["🌊","the Black Lake"],T:["🗼","the Hollow Tower"]};
+const DEF={anthropic:"auto",openai:"auto",gemini:"auto"};
+const ROLES={
+ narrator:"ROLE: NARRATOR. Vivid, atmospheric second-person prose.",
+ director:"ROLE: DIRECTOR. Steer pacing, add twists, complications and foreshadowing; keep stakes rising.",
+ companion:"ROLE: COMPANION. Also voice Fen, a witty, loyal ally travelling with the player; Fen reacts and offers opinions in dialogue.",
+ advisor:"ROLE: ADVISOR. Keep narration brief, then give out-of-character tactical advice about risks and opportunities."};
+let cfg=JSON.parse(LS.pclCfg||'{"prov":"anthropic"}'),busy=false,S=JSON.parse(LS.pclSave||"null")||fresh();
+function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false};reveal(s);return s}
+function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
+const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}]`;
+const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
+Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","dc":8-18,"success":O,"fail":O},"outcome":O or null,"choices":["3 short next actions"]}
+where O={"text":"1-2 sentences","hp":integer -6..4,"add":["item"],"remove":["item"]}. Use "check" for risky actions, otherwise "outcome". Item names are short; only remove items the player has.
+${ROLES[S.role]}`;
+
+// AI calls go through the shared router (router.js): model choice, rotation and cooldowns live there.
+const R=Router.create({store:LS});
+const ai=(sys,msgs)=>R.route(cfg.prov,sys,msgs,cfg.model,cfg.key);
+
+function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
+function add(c,t){if(!t)return;S.log.push([c,t]);const l=$("#log");l.append(mk([c,t]));l.scrollTop=l.scrollHeight;LS.pclSave=JSON.stringify(S)}
+function apply(o){
+ add("n",o.text);const hp=Math.trunc(+o.hp)||0;
+ S.hp=Math.max(0,Math.min(S.max,S.hp+hp));
+ (o.add||[]).forEach(i=>{if(S.inv.length<8&&!S.inv.includes(i)){S.inv.push(i);add("dice ok","+ "+i)}});
+ (o.remove||[]).forEach(i=>{const k=S.inv.indexOf(i);if(k>=0){S.inv.splice(k,1);add("dice","- "+i)}});
+ if(hp)add("dice "+(hp<0?"no":"ok"),(hp>0?"+":"")+hp+" HP");
+ if(S.hp<=0){S.over=true;add("err","You have fallen. Open settings to start a new game.")}}
+async function send(t){
+ if(busy||S.over)return;
+ if(!cfg.key)return openCfg();
+ busy=true;ui();add("you","> "+t);
+ const user=stateLine()+"\nPLAYER: "+t;
+ try{
+  const raw=await ai(SYS(),[...S.h.slice(-10),{role:"user",content:user}]);
+  const a=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
+  add("n",a.narration);let o=a.outcome;
+  if(a.check){
+   const s=S.st[a.check.stat]??0,d=1+Math.floor(Math.random()*20),tot=d+s,ok=tot>=a.check.dc;
+   add("dice "+(ok?"ok":"no"),`${a.check.stat} check: d20 ${d} + ${s} = ${tot} vs DC ${a.check.dc} - ${ok?"success":"failure"}`);
+   o=ok?a.check.success:a.check.fail}
+  if(o)apply(o);
+  S.h.push({role:"user",content:user},{role:"assistant",content:a.narration+" "+(o?.text||"")});
+  S.choices=(a.choices||[]).slice(0,4);
+ }catch(e){add("err","Error: "+e.message+". Check your key, model and connection, then try again.");S.choices=[t]}
+ busy=false;ui()}
+function move(dx,dy){
+ if(busy||S.over)return;
+ const x=S.x+dx,y=S.y+dy,c=G[y]?.[x];
+ if(!c)return add("err","The map ends there.");
+ if(c=="W")return add("err","The Black Lake blocks the way.");
+ S.x=x;S.y=y;reveal(S);ui();send("I travel to "+T[c][1]+".")}
+function ui(){
+ $("#hpt").textContent="HP "+S.hp+"/"+S.max;$("#hpb").style.width=S.hp/S.max*100+"%";
+ $("#stats").replaceChildren(...Object.entries(S.st).map(([k,v])=>{const e=document.createElement("span");e.append(k+" ");const b=document.createElement("b");b.textContent="+"+v;e.append(b);return e}));
+ $("#inv").textContent="Pack: "+(S.inv.join(", ")||"empty");
+ $("#role").value=S.role;
+ $("#map").replaceChildren(...[...Array(36)].map((_,i)=>{
+  const x=i%6,y=i/6|0,d=document.createElement("div"),c=G[y][x];
+  if(S.seen.includes(x+","+y)){d.textContent=T[c][0];d.title=T[c][1]}else{d.className="fog";d.textContent="·"}
+  if(x==S.x&&y==S.y){d.className="me";d.textContent="🧙"}
+  return d}));
+ $("#choices").replaceChildren(...((busy||S.over)?[]:S.choices||[]).map(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>send(c);return b}));
+ document.querySelectorAll(".pad button,#f button").forEach(b=>b.disabled=busy||S.over);
+ $("#st").textContent=busy?"The story stirs...":(R.via?"via "+R.via:"");
+ LS.pclSave=JSON.stringify(S)}
+function paint(){$("#log").replaceChildren(...S.log.map(mk));$("#log").scrollTop=1e9}
+function start(){if(!S.log.length)send("Begin the adventure with the opening scene in Oakhollow Village.")}
+function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cfg.prov];$("#key").value=cfg.key||"";$("#dlg").showModal()}
+
+$("#cfg").onclick=openCfg;
+$("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
+$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg);R.reset();$("#dlg").close();start()};
+$("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be lost."))return;S=fresh();$("#dlg").close();paint();ui();start()};
+$("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
+$("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
+document.querySelectorAll(".pad button").forEach(b=>b.onclick=()=>move(...b.dataset.d.split(",").map(Number)));
+paint();ui();cfg.key?start():openCfg();
