@@ -457,3 +457,77 @@ test("eventHint names the event for the AI without numbers", () => {
   assert.match(E.eventHint({ kind: "shrine" }), /shrine/);
   assert.match(E.eventHint({ kind: "cache" }), /cache/);
 });
+
+// ---- companion Fen ----
+const withFen = (o = {}) => fighter({ fen: E.freshFen(), ...o });
+
+test("Fen on his feet adds his help to checks; down or lost he adds nothing", () => {
+  const on = E.resolve(chk(), withFen(), {}, seq(d20(10), 0.5));
+  assert.deepEqual([on.bonus - 2, on.fen], [E.FEN_HELP, true]);
+  const down = E.resolve(chk(), withFen({ fen: { hp: 0, max: 12, gone: false } }), {}, seq(d20(10), 0.5));
+  assert.deepEqual([down.bonus, down.fen], [2, false]);
+  assert.equal(E.resolve(chk(), withFen({ fen: { hp: 0, max: 12, gone: true } }), {}, seq(d20(10), 0.5)).bonus, 2);
+  assert.equal(E.resolve(chk(), fighter(), {}, seq(d20(10), 0.5)).fen, false);
+});
+
+test("Fen strikes in a fight and can finish the enemy", () => {
+  const s = withFen(); E.startFight(s, enc({ tier: "trivial" })); // 4 hp, AC 8
+  // you miss (nat 1); Fen d20 15 + 2 beats AC 8 and d4 4 kills; no loot
+  const r = E.fightRound(s, "attack", {}, seq(d20(1), d20(15), die(4, 4), 0.99));
+  assert.equal(r.end, "won");
+  assert.equal(s.hp, 20);
+  assert.match(r.lines.join(" "), /Fen strikes Wolf for 4/);
+});
+
+test("a foe may target Fen: he goes down, and only a critical hit kills him", () => {
+  const down = withFen(); down.fen.hp = 3; E.startFight(down, enc({ tier: "moderate" }));
+  // you miss, Fen misses, foe picks Fen (0 < 1/3), d20 15 + 2 beats AC 11, d6 4 drops him to 0
+  const r = E.fightRound(down, "attack", {}, seq(d20(1), d20(1), 0, d20(15), die(4, 6)));
+  assert.deepEqual([down.fen.hp, down.fen.gone, down.hp, E.fenOn(down)], [0, false, 20, false]);
+  assert.match(r.lines.join(" "), /knocks Fen down/);
+  const dead = withFen(); dead.fen.hp = 3; E.startFight(dead, enc({ tier: "moderate" }));
+  E.fightRound(dead, "attack", {}, seq(d20(1), d20(1), 0, d20(20), die(3, 6), die(3, 6)));
+  assert.deepEqual([dead.fen.hp, dead.fen.gone], [0, true]);
+  const hurt = withFen(); E.startFight(hurt, enc({ tier: "moderate" }));
+  E.fightRound(hurt, "attack", {}, seq(d20(1), d20(1), 0, d20(20), die(1, 6), die(1, 6)));
+  assert.deepEqual([hurt.fen.hp, hurt.fen.gone], [10, false]);
+});
+
+test("a foe not aiming at Fen hits you as before, and a downed Fen is never targeted or helps", () => {
+  const s = withFen(); E.startFight(s, enc({ tier: "moderate" }));
+  // you miss, Fen misses, foe picks you (0.9), d20 15 + 2 beats AC 11, d6 3
+  E.fightRound(s, "attack", {}, seq(d20(1), d20(1), 0.9, d20(15), die(3, 6)));
+  assert.deepEqual([s.hp, s.fen.hp], [17, 12]);
+  const d = withFen({ fen: { hp: 0, max: 12, gone: false } }); E.startFight(d, enc({ tier: "moderate" }));
+  // no Fen rolls at all: you miss, then the foe's own attack goes straight to you
+  E.fightRound(d, "attack", {}, seq(d20(1), d20(15), die(3, 6)));
+  assert.equal(d.hp, 17);
+});
+
+test("rest and shrines heal Fen and revive a downed Fen; a dead Fen stays dead", () => {
+  const s = withFen({ hp: 20, x: 0, y: 0, time: 0, camps: [] }); s.fen.hp = 0;
+  const r = E.rest(s, "V");
+  assert.deepEqual([r.ok, s.fen.hp, E.fenOn(s)], [true, 6, true]);
+  assert.match(r.msg, /Fen recovers 6/);
+  assert.equal(E.rest(withFen({ hp: 20 }), "V").msg, "You are already rested.");
+  const t = withFen({ hp: 20 }); t.fen.hp = 2;
+  assert.match(E.applyEvent(t, { kind: "shrine" }).text, /Fen recovers 4/);
+  assert.equal(t.fen.hp, 6);
+  const gone = withFen({ hp: 10, fen: { hp: 0, max: 12, gone: true } });
+  assert.match(E.applyEvent(gone, { kind: "shrine" }).text, /\+6 HP/);
+  assert.equal(gone.fen.hp, 0);
+});
+
+test("cleanFen: old saves get a fresh Fen, bad values are repaired, lost stays lost", () => {
+  assert.deepEqual(E.cleanFen(st()).fen, E.freshFen());
+  assert.deepEqual(E.cleanFen(st({ fen: "x" })).fen, E.freshFen());
+  assert.equal(E.cleanFen(st({ fen: { hp: 99, max: 99 } })).fen.hp, E.FEN_MAX);
+  assert.equal(E.cleanFen(st({ fen: { hp: -3 } })).fen.hp, 0);
+  assert.deepEqual(E.cleanFen(st({ fen: { hp: 5, gone: true } })).fen, { hp: 0, max: E.FEN_MAX, gone: true });
+});
+
+test("fenStatus tells the AI where Fen stands", () => {
+  assert.match(E.fenStatus(withFen()), /with you, 12\/12 HP/);
+  assert.match(E.fenStatus(withFen({ fen: { hp: 0, max: 12, gone: false } })), /down/);
+  assert.match(E.fenStatus(withFen({ fen: { hp: 0, max: 12, gone: true } })), /lost/);
+});

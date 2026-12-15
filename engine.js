@@ -177,7 +177,7 @@
 
   // Roll a check. Pure: returns the effects, mutates nothing (see apply).
   function resolve(check, state, ctx = {}, rng = Math.random) {
-    const bonus = statBonus(state, check.stat), dc = dcFor(check.tier, ctx.code, ctx.night);
+    const bonus = statBonus(state, check.stat) + (fenOn(state) ? FEN_HELP : 0), dc = dcFor(check.tier, ctx.code, ctx.night);
     const d = roll(20, rng), total = d + bonus;
     const crit = d === 20 ? "success" : d === 1 ? "fail" : null;
     const ok = crit ? crit === "success" : total >= dc;
@@ -191,9 +191,33 @@
       if (crit || rng() < LOOT_CHANCE) item = pickItem(check.item, ctx.code, rng);
     }
     return {
-      stat: check.stat, tier: check.tier, stakes: check.stakes, d, bonus, total, dc, ok, crit, hp, item,
+      stat: check.stat, tier: check.tier, stakes: check.stakes, fen: fenOn(state), d, bonus, total, dc, ok, crit, hp, item,
       odds: odds(bonus, dc), text: (ok ? check.success : check.fail) || (ok ? "You succeed." : "You fail.")
     };
+  }
+
+  // Companion Fen: a party member with his own HP. On his feet he adds FEN_HELP to every check and strikes in fights, and foes
+  // may target him. At 0 HP he is down (out of action until you rest or visit a shrine); a critical hit that drops him kills him for good.
+  const FEN_MAX = 12, FEN_HELP = 1, FEN_ATK = 2, FEN_AC = 11, FEN_TARGET = 1 / 3;
+  const freshFen = () => ({ hp: FEN_MAX, max: FEN_MAX, gone: false });
+  const fenOn = s => !!(s.fen && !s.fen.gone && s.fen.hp > 0);
+  const fenHurt = s => !!(s.fen && !s.fen.gone && s.fen.hp < s.fen.max);
+  const fenStatus = s => !s.fen ? "not travelling with the player" : s.fen.gone ? "lost (dead, never present again)"
+    : s.fen.hp > 0 ? "with you, " + s.fen.hp + "/" + s.fen.max + " HP" : "down, wounded and unable to help until he rests";
+  // Heal Fen by a share of his max HP (this also gets a downed Fen back on his feet). Returns the HP restored.
+  function healFen(s, share) {
+    if (!s.fen || s.fen.gone) return 0;
+    const hp = Math.min(s.fen.max - s.fen.hp, Math.ceil(s.fen.max * share));
+    s.fen.hp += hp;
+    return hp;
+  }
+  // Validate a stored Fen (also used when loading a save). Old saves get a fresh Fen; a lost Fen stays lost.
+  function cleanFen(s) {
+    const f = s.fen && typeof s.fen === "object" ? s.fen : null;
+    if (!f) { s.fen = freshFen(); return s; }
+    s.fen = f.gone === true ? { hp: 0, max: FEN_MAX, gone: true }
+      : { hp: Number.isInteger(f.hp) ? clamp(f.hp, 0, FEN_MAX) : FEN_MAX, max: FEN_MAX, gone: false };
+    return s;
   }
 
   // Quest: reaching the Hollow Tower recovers the crown and ends the game. Returns true only the first time.
@@ -210,10 +234,10 @@
     const place = restPlace(s, code);
     if (s.over) return { ok: false, msg: "" };
     if (!place) return { ok: false, msg: "You can only rest in a village or at a camp. Make a camp first." };
-    if (s.hp >= s.max) return { ok: false, msg: "You are already rested." };
-    const hp = Math.min(s.max - s.hp, Math.ceil(s.max * (place === "village" ? 0.5 : 0.25)));
+    if (s.hp >= s.max && !fenHurt(s)) return { ok: false, msg: "You are already rested." };
+    const share = place === "village" ? 0.5 : 0.25, hp = Math.min(s.max - s.hp, Math.ceil(s.max * share)), fen = healFen(s, share);
     s.hp += hp; s.time = (s.time || 0) + REST_TICKS;
-    return { ok: true, hp, place, msg: "You rest at the " + place + ". +" + hp + " HP." };
+    return { ok: true, hp, fen, place, msg: "You rest at the " + place + "." + (hp ? " +" + hp + " HP." : "") + (fen ? " Fen recovers " + fen + " HP." : "") };
   }
   function makeCamp(s, code) {
     s.camps = s.camps || [];
@@ -261,7 +285,27 @@
     if (!f || s.over || !ACTIONS.includes(action)) return null;
     const foe = FOES[f.tier], night = !!ctx.night, lines = [];
     let end = null, item = null;
+    const hurtFen = () => {
+      const d = roll(20, rng), crit = d === 20;
+      if (!(crit || (d !== 1 && d + foe.atk >= FEN_AC))) { lines.push(f.name + " lunges at Fen and misses."); return; }
+      const dmg = rollDice(TIERS[f.tier].dmg, rng) + (crit ? rollDice(TIERS[f.tier].dmg, rng) : 0);
+      s.fen.hp = Math.max(0, s.fen.hp - dmg);
+      if (s.fen.hp > 0) lines.push(f.name + " wounds Fen for " + dmg + " (" + s.fen.hp + "/" + s.fen.max + " HP).");
+      else if (crit) { s.fen.gone = true; lines.push(f.name + " strikes Fen down for good. Fen is dead."); }
+      else lines.push(f.name + " knocks Fen down. He is out of the fight.");
+    };
+    // Fen strikes after your action. Returns true if his blow kills the enemy.
+    const assist = () => {
+      if (!fenOn(s)) return false;
+      const d = roll(20, rng), ac = TIERS[f.tier].dc + (night ? NIGHT_DC : 0), crit = d === 20;
+      if (!(crit || (d !== 1 && d + FEN_ATK >= ac))) { lines.push("Fen misses."); return false; }
+      const dmg = roll(4, rng) + (crit ? roll(4, rng) : 0);
+      f.hp = Math.max(0, f.hp - dmg);
+      lines.push("Fen strikes " + f.name + " for " + dmg + ".");
+      return f.hp <= 0;
+    };
     const hurt = () => {
+      if (fenOn(s) && rng() < FEN_TARGET) return hurtFen();
       const d = roll(20, rng), ac = armour(s) + (action === "defend" ? GUARD : 0);
       const crit = d === 20, ok = crit || (d !== 1 && d + foe.atk >= ac);
       if (!ok) { lines.push(f.name + " misses (d20 " + d + " + " + foe.atk + " vs AC " + ac + ")."); return; }
@@ -279,15 +323,16 @@
         f.hp = Math.max(0, f.hp - dmg);
         lines.push("You strike " + f.name + (crit ? " hard" : "") + " for " + dmg + " (d20 " + d + " + " + bonus + " vs " + ac + ").");
       } else lines.push("You miss (d20 " + d + " + " + bonus + " vs " + ac + ").");
-      if (f.hp <= 0) end = "won";
+      if (f.hp <= 0 || assist()) end = "won";
       else hurt();
     } else if (action === "defend") {
       lines.push("You raise your guard.");
-      hurt();
+      if (assist()) end = "won";
+      else hurt();
     } else {
       const d = roll(20, rng), bonus = statBonus(s, "DEX"), dc = FLEE_BASE + FOES[f.tier].atk + (night ? NIGHT_DC : 0);
       if (d === 20 || (d !== 1 && d + bonus >= dc)) { end = "fled"; lines.push("You slip away (d20 " + d + " + " + bonus + " vs " + dc + ")."); }
-      else { lines.push("You fail to escape (d20 " + d + " + " + bonus + " vs " + dc + ")."); hurt(); }
+      else { lines.push("You fail to escape (d20 " + d + " + " + bonus + " vs " + dc + ")."); if (assist()) end = "won"; else hurt(); }
     }
     if (!end && s.hp <= 0) end = "lost";
     if (end === "won") {
@@ -330,9 +375,9 @@
       return f ? { cls: "dice no", text: "\u2694 " + f.name + " (" + f.tier + ") ambushes you! " + f.hp + " HP", note: " [ENGINE: combat with " + f.name + " begins]" } : null;
     }
     if (ev.kind === "shrine") {
-      const hp = Math.min(s.max - s.hp, Math.ceil(s.max * SHRINE_HEAL));
+      const hp = Math.min(s.max - s.hp, Math.ceil(s.max * SHRINE_HEAL)), fen = healFen(s, SHRINE_HEAL);
       s.hp += hp;
-      return hp ? { cls: "dice ok", text: "The shrine restores you. +" + hp + " HP", note: " [ENGINE: shrine; HP change +" + hp + "]" }
+      return hp || fen ? { cls: "dice ok", text: "The shrine restores you." + (hp ? " +" + hp + " HP" : "") + (fen ? " Fen recovers " + fen + " HP." : ""), note: " [ENGINE: shrine; HP change +" + hp + (fen ? "; Fen +" + fen : "") + "]" }
         : { cls: "dice", text: "The shrine is peaceful, but you need no healing.", note: " [ENGINE: shrine; no effect]" };
     }
     if (ev.kind === "cache") {
@@ -378,7 +423,7 @@
     return s;
   }
 
-  const api = { EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  const api = { FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();
