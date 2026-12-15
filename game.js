@@ -154,37 +154,37 @@ async function walk(trail, before) {
 // Feedback over the world: floating "+3 items" and health popups, and a red flash when hurt. Purely visual.
 function effects(snap) {
   const g = S.g, host = $("#fx"), pops = [];
-  for (const [k, icon] of ITEMS) { const d = g.inv[k] - snap.inv[k]; if (d) pops.push([(d > 0 ? "+" : "\u2212") + Math.abs(d) + " " + icon, d < 0]) }
-  if (g.hp != snap.hp) pops.push([(g.hp > snap.hp ? "+" : "\u2212") + Math.abs(g.hp - snap.hp) + " \u2764\uFE0F", g.hp < snap.hp]);
+  for (const [k, icon] of ITEMS) { const d = g.inv[k] - snap.inv[k]; if (d) pops.push([(d > 0 ? "+" : "\u2212") + Math.abs(d), d < 0, icon]) }
+  if (g.hp != snap.hp) pops.push([(g.hp > snap.hp ? "+" : "\u2212") + Math.abs(g.hp - snap.hp), g.hp < snap.hp, "heart"]);
   if (g.hp < snap.hp) { document.body.classList.add("hurt"); setTimeout(() => document.body.classList.remove("hurt"), 700) }
-  pops.slice(0, 5).forEach(([t, bad], n) => {
-    const e = document.createElement("span"); e.className = "pop" + (bad ? " bad" : ""); e.textContent = t; e.style.animationDelay = n * 200 + "ms"; host.append(e);
+  pops.slice(0, 5).forEach(([t, bad, ic], n) => {
+    const e = document.createElement("span"); e.className = "pop" + (bad ? " bad" : ""); e.textContent = t + " "; e.append(Icons.el(ic)); e.style.animationDelay = n * 200 + "ms"; host.append(e);
     setTimeout(() => e.remove(), 2400 + n * 200)
   })
 }
 
-const NEEDS = [["hunger", "\uD83C\uDF56", "Hunger"], ["thirst", "\uD83D\uDCA7", "Thirst"], ["warmth", "\uD83D\uDD25", "Warmth"], ["energy", "\u26A1", "Energy"]];
+const NEEDS = [["hunger", "food", "Hunger"], ["thirst", "drop", "Thirst"], ["warmth", "flame", "Warmth"], ["energy", "bolt", "Energy"]];
 const LEVELS = ["", "mild", "bad", "severe"];
 function chip(text, cls) { const e = document.createElement("span"); e.className = "chip" + (cls ? " " + cls : ""); e.textContent = text; return e }
-function badge(text, cls) { const e = document.createElement("span"); e.className = "badge" + (cls ? " " + cls : ""); e.textContent = text; return e }
+function badge(icon, text, cls) { const e = document.createElement("span"); e.className = "badge" + (cls ? " " + cls : ""); e.append(Icons.el(icon), " " + text); return e }
 // One HUD meter: an icon over a fill; red and pulsing while low.
 function meter(icon, name, pct, text, low) {
   const e = document.createElement("span"), u = document.createElement("u"), b = document.createElement("b");
   e.className = "vm" + (low ? " low" : ""); e.title = name + ": " + text; e.setAttribute("role", "img"); e.setAttribute("aria-label", name + " " + text);
-  u.style.width = Math.max(0, Math.min(100, pct)) + "%"; b.textContent = icon; e.append(u, b); return e
+  u.style.width = Math.max(0, Math.min(100, pct)) + "%"; b.append(Icons.el(icon)); e.append(u, b); return e
 }
 function ui() {
   const g = S.g, w = S.world;
   document.body.classList.toggle("busy", busy);
   $("#loc").textContent = Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name.replace(/^./, c => c.toUpperCase()) + " (" + g.x + "," + g.y + ")";
-  $("#meters").replaceChildren(meter("\u2764\uFE0F", "Health", g.hp / g.max * 100, g.hp + "/" + g.max, g.hp / g.max <= .3),
+  $("#meters").replaceChildren(meter("heart", "Health", g.hp / g.max * 100, g.hp + "/" + g.max, g.hp / g.max <= .3),
     ...NEEDS.map(([k, icon, name]) => { const v = Math.round(g[k]); return meter(icon, name, v, Survival.needLabel(v), v < Survival.LOW) }));
   const night = Survival.isNight(g.time), clock = $("#clock");
-  clock.textContent = (night ? "\u263E " : "\u2600 ") + "Day " + Survival.dayNum(g.time) + " \u00B7 " + String((g.time || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"; clock.classList.toggle("night", night);
+  clock.replaceChildren(Icons.el(night ? "moon" : "sun"), " Day " + Survival.dayNum(g.time) + " \u00B7 " + String((g.time || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"); clock.classList.toggle("night", night);
   document.body.classList.toggle("night", night); document.body.classList.toggle("fire", Survival.fireNear(g));
-  $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("\uD83D\uDD25 fire")] : []), ...(Survival.sheltered(g) ? [badge("\u26FA shelter")] : []),
-    ...(g.injury ? [badge("\uD83E\uDE79 injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("\uD83E\uDD12 ill: " + LEVELS[g.illness], "bad")] : []),
-    ...(g.signalDays.length ? [badge("\uD83D\uDCE1 " + g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
+  $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []),
+    ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
+    ...(g.signalDays.length ? [badge("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
   drawHotbar(g);
   drawMap();
   const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
@@ -203,30 +203,30 @@ function start() { if (S.log.length) return; if (cfg.key && storyMode() != "off"
 function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#story-mode").value = storyMode(); $("#dlg").showModal() }
 
 // Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping food eats, herbs treat, wood opens the craft panel.
-const ITEMS = [["wood", "\uD83E\uDEB5", "Wood"], ["berries", "\uD83C\uDF53", "Berries"], ["fish", "\uD83D\uDC1F", "Fish"], ["meat", "\uD83E\uDD69", "Meat"], ["cooked", "\uD83C\uDF72", "Cooked food"], ["herbs", "\uD83C\uDF3F", "Herbs"]];
+const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"]];
 function slot(icon, name, n, off, tap) {
-  const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; b.textContent = icon; e.append(b);
+  const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; b.append(Icons.el(icon)); e.append(b);
   e.title = name; e.setAttribute("aria-label", n == null ? name : name + ": " + n); e.disabled = off; e.onclick = tap;
   if (n) { const i = document.createElement("i"); i.textContent = n; e.append(i) }
   return e
 }
 function drawHotbar(g) {
   const off = busy || g.over, tap = { wood: openCraft, herbs: () => local("treat", "treat") };
-  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off || !g.inv[k], tap[k] || (() => local("eat", "eat")))), slot("\uD83D\uDEE0\uFE0F", "Make and use", null, off, openCraft), (() => { const s = slot("\uD83D\uDCAC", "Say something", null, off, toggleSay); s.classList.add("say"); return s })());
+  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off || !g.inv[k], tap[k] || (() => local("eat", "eat")))), slot("tools", "Make and use", null, off, openCraft), (() => { const s = slot("chat", "Say something", null, off, toggleSay); s.classList.add("say"); return s })());
 }
 // Craft panel: what the pack can make or do right now. Walking to the rocks or a fire is the engine's job.
 const WD = Survival.WOOD, RECIPES = [
-  { act: "fire", icon: "\uD83D\uDD25", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
-  { act: "shelter", icon: "\u26FA", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
-  { act: "signal", icon: "\uD83D\uDCE1", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !g.signalDays.includes(Survival.dayNum(g.time)) },
-  { act: "cook", icon: "\uD83C\uDF72", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => g.inv.fish + g.inv.meat > 0 },
-  { act: "treat", icon: "\uD83C\uDF3F", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
+  { act: "fire", icon: "flame", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
+  { act: "shelter", icon: "tent", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
+  { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !g.signalDays.includes(Survival.dayNum(g.time)) },
+  { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => g.inv.fish + g.inv.meat > 0 },
+  { act: "treat", icon: "herb", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
 ];
 function openCraft() {
   if (busy || S.g.over) return;
   $("#recipes").replaceChildren(...RECIPES.map(r => {
     const e = document.createElement("button"), i = document.createElement("b"), t = document.createElement("span"), c = document.createElement("small");
-    e.type = "button"; e.className = "rcp"; e.disabled = !r.ok(S.g); i.textContent = r.icon; t.textContent = r.name; c.textContent = r.cost; c.style.display = "block"; t.append(c); e.append(i, t);
+    e.type = "button"; e.className = "rcp"; e.disabled = !r.ok(S.g); i.append(Icons.el(r.icon)); t.textContent = r.name; c.textContent = r.cost; c.style.display = "block"; t.append(c); e.append(i, t);
     e.onclick = () => { $("#craft").close(); local(r.act, r.name.toLowerCase()) };
     return e
   }));
@@ -305,5 +305,6 @@ $("#again").onclick = newGame;
 $("#endx").onclick = () => $("#end").close();
 $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; document.body.classList.remove("say"); send(v) } };
 Sfx.setEnabled(LS.pclSnd !== "0");
+Icons.mount(document);
 paint(); ui(); start();
-{ const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()); b.textContent = "\u266B Sound " + (Sfx.enabled() ? "on" : "off") }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
+{ const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()); b.replaceChildren(Icons.el("note"), " Sound " + (Sfx.enabled() ? "on" : "off")) }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
