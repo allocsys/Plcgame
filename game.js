@@ -15,11 +15,18 @@ const R = Router.create({ store: LS });
 const ai = (sys, msgs) => R.route(cfg.prov, sys, msgs, cfg.model, cfg.key);
 
 const toEnd = () => { const s = $("#story"); s.scrollTop = s.scrollHeight };
+// A log line as a brief toast over the world (your own commands are skipped). The full history stays in the story and the journal.
+function toast(c, t) {
+  if (c == "you") return;
+  const host = $("#toasts"), e = document.createElement("p"); e.className = "toast " + c; e.textContent = t; host.append(e);
+  while (host.children.length > 3) host.firstChild.remove();
+  setTimeout(() => e.remove(), Math.min(8000, 3200 + t.length * 25))
+}
 function mk([c, t]) { const e = document.createElement("p"); e.className = c; e.textContent = t; return e }
 function add(c, t) {
   if (!t) return;
   S.log.push([c, t]); if (S.log.length > Turn.MAX_LOG) S.log.shift();
-  Sfx.play(Sfx.kindFor(c, t));
+  Sfx.play(Sfx.kindFor(c, t)); toast(c, t);
   const e = mk([c, t]); e.classList.add("fresh"); $("#log").append(e); toEnd(); persist(); return e
 }
 
@@ -239,9 +246,13 @@ function openJournal() {
   if (m.facts.length) out.push(el("h3", "Leads"), ul(m.facts));
   if (m.summary) out.push(el("h3", "So far"), el("p", m.summary));
   if (!m.bible && !m.npcs.length && !m.facts.length && !m.summary) out.push(el("p", "Nothing noted yet. Play on and the story will fill this in.", "qempty"));
+  if (S.log.length) out.push(el("h3", "Log"), ...S.log.map(mk));
   $("#qbody").replaceChildren(...out); $("#qlog").showModal()
 }
 $("#qbtn").onclick = openJournal;
+// One menu: journal, sound, settings. Any choice closes it.
+$("#menu").onclick = () => $("#menu-dlg").showModal();
+$("#menu-dlg").addEventListener("click", e => { if (e.target == e.currentTarget || e.target.closest("#mx,.sheet>button")) e.currentTarget.close() });
 $("#qx").onclick = () => $("#qlog").close();
 $("#qlog").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
 
@@ -295,4 +306,4 @@ $("#endx").onclick = () => $("#end").close();
 $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; document.body.classList.remove("say"); send(v) } };
 Sfx.setEnabled(LS.pclSnd !== "0");
 paint(); ui(); start();
-{ const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()) }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
+{ const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()); b.textContent = "\u266B Sound " + (Sfx.enabled() ? "on" : "off") }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
