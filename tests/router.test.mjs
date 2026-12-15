@@ -107,3 +107,36 @@ test("network errors and unknown providers surface clearly", async () => {
   await assert.rejects(R.route("gemini", "s", msgs, "auto", "k"), /Network error: offline/);
   await assert.rejects(R.route("nope", "s", msgs, "auto", "k"), /Unknown provider: nope/);
 });
+
+// A fetch that never answers but honours the abort signal, like the real one.
+const hang = (url, init) => new Promise((_, rej) => init.signal.addEventListener("abort", () => rej(Object.assign(new Error("aborted"), { name: "AbortError" }))));
+
+test("timeout: a hung model is cooled down and the next one answers", async () => {
+  const calls = [];
+  const f = (url, init) => {
+    const m = url.match(/models\/([^:]+):/)[1];
+    calls.push(m);
+    return m == "gemini-3.5-flash-lite" ? hang(url, init) : Promise.resolve(res(200, { candidates: [{ content: { parts: [{ text: "ok" }] } }] }));
+  };
+  const store = memStore(), R = Router.create({ fetch: f, store, timeoutMs: 20 });
+  assert.equal(await R.route("gemini", "s", msgs, "auto", "k"), "ok");
+  assert.deepEqual(calls, ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
+  assert.equal(JSON.parse(store.m.get("pclHealth"))["gem:gemini-3.5-flash-lite"].why, "timeout");
+});
+
+test("timeout: two hung requests in a row give a clear error instead of hanging", async () => {
+  const R = Router.create({ fetch: hang, store: memStore(), timeoutMs: 20 });
+  await assert.rejects(R.route("gemini", "s", msgs, "auto", "k"), /Gemini is not answering.*timeout/);
+});
+
+test("timeout: a hung model list falls back to the seed models", async () => {
+  const calls = [];
+  const f = (url, init) => {
+    if (url.endsWith("/models")) return hang(url, init);
+    calls.push(JSON.parse(init.body).model);
+    return Promise.resolve(res(200, { choices: [{ message: { content: "ok" } }] }));
+  };
+  const R = Router.create({ fetch: f, store: memStore(), timeoutMs: 20 });
+  assert.equal(await R.route("openai", "s", msgs, "auto", "sk-test123"), "ok");
+  assert.ok(Router.PROVIDERS.openai.seed.includes(calls[0]));
+});
