@@ -143,6 +143,22 @@ function paint(){$("#log").replaceChildren(...S.log.map(mk));toEnd()}
 function start(){if(!S.log.length)send("Begin the adventure with the opening scene in Oakhollow Village.")}
 function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cfg.prov];$("#key").value=cfg.key||"";$("#dlg").showModal()}
 
+// Quest log: goal plus the story memory (tale, people, leads, summary). Text only (textContent), no extra LLM call.
+function openQuest(){
+ const q=Engine.questLog(S),out=[],el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e},
+  ul=a=>{const e=document.createElement("ul");e.append(...a.map(t=>el("li",t)));return e};
+ out.push(el("h3","Goal"),el("p",(q.done?"\u2713 ":"")+q.goal,q.done?"qdone":""));
+ if(q.failed)out.push(el("p","You have fallen. The crown is still out there.","qfail"));
+ if(q.bible)out.push(el("h3","The tale"),el("p",q.bible));
+ if(q.npcs.length)out.push(el("h3","People"),ul(q.npcs.map(n=>n.name+(n.note?": "+n.note:""))));
+ if(q.facts.length)out.push(el("h3","Leads"),ul(q.facts));
+ if(q.summary)out.push(el("h3","So far"),el("p",q.summary));
+ if(!q.bible&&!q.npcs.length&&!q.facts.length&&!q.summary)out.push(el("p","Nothing noted yet. Play on and the story will fill this in.","qempty"));
+ $("#qbody").replaceChildren(...out);$("#qlog").showModal()}
+$("#qbtn").onclick=openQuest;
+$("#qx").onclick=()=>$("#qlog").close();
+$("#qlog").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
+
 // Map toggle: hiding the map also stops the 3D render loop. The choice is remembered.
 function showMap(on){document.body.classList.toggle("mapoff",!on);$("#mapt").setAttribute("aria-expanded",String(on));sc?.setActive?.(on);try{LS.pclMap=on?"1":"0"}catch{}}
 $("#mapt").onclick=()=>showMap(document.body.classList.contains("mapoff"));

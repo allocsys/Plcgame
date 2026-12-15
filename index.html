@@ -30,6 +30,7 @@
 <div class="grab" aria-hidden="true"></div>
 <div class="hud">
 <div class="where"><span id="loc">Oakhollow Village</span><div class="hpr"><span id="hpt"></span><div class="hp"><i id="hpb"></i></div></div></div>
+<button id="qbtn" type="button" aria-haspopup="dialog">Quest</button>
 <button id="mapt" type="button" aria-controls="world" aria-expanded="true">Map</button>
 </div>
 <div class="chips"><div class="stats" id="stats" aria-label="Stats"></div><div class="stats" id="inv" aria-label="Inventory"></div></div>
@@ -50,6 +51,12 @@
 <label for="model">Model ("auto" = smart router)</label><input id="model">
 <label for="key">API key</label><input id="key" type="password" autocomplete="off">
 <div class="row"><button id="new" type="button">New game</button><button id="save" type="button" class="primary">Save and play</button></div>
+</div>
+</dialog>
+<dialog id="qlog" aria-labelledby="qlogt">
+<div class="sheet">
+<div class="sheethead"><div><span class="crown big" aria-hidden="true">&#9819;</span><h2 id="qlogt">Quest log</h2></div><button id="qx" type="button" aria-label="Close quest log">&times;</button></div>
+<div id="qbody"></div>
 </div>
 </dialog>
 <dialog id="win" aria-labelledby="wint">
