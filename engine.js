@@ -250,8 +250,8 @@
     const from = s.lvl || 1;
     s.xp = (s.xp || 0) + n;
     const to = levelFor(s.xp), up = to - from;
-    s.lvl = Math.max(from, to);
-    if (up > 0) { s.pts = (s.pts || 0) + up; s.max += up * LVL_HP; s.hp = Math.min(s.max, s.hp + up * LVL_HP); }
+    s.lvl = Math.max(from, to); s.pts = s.pts || 0;
+    if (up > 0) { s.pts += up; s.max += up * LVL_HP; s.hp = Math.min(s.max, s.hp + up * LVL_HP); }
     return { xp: n, levels: Math.max(0, up) };
   }
   // Spend one stat point. Returns true if it was spent.
