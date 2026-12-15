@@ -5,6 +5,8 @@ A browser RPG where **you bring your own API key** (Claude, OpenAI or Gemini) an
 ## Play
 Open `index.html` (or the deployed site), pick a provider, paste your key, and go. The key is stored only in your browser (localStorage) and sent only to the provider you choose.
 
+**Running locally:** serve the folder over http, for example `python3 -m http.server` and open `http://localhost:8000`. Opening `index.html` directly (`file://`) works, but browsers block the ES-module 3D scene there, so you silently get the 2D map instead.
+
 ## How it works
 - **Code owns the rules** (`engine.js`): map, movement, HP, stats, inventory, DCs, d20 rolls with crits, damage, healing and loot are all computed by code. DC comes from a risk tier plus a terrain modifier; damage dice scale with the tier; a single event never removes more than 60% of max HP; loot and healing happen only on a successful roll.
 - **AI owns the story**: it narrates and describes intent as JSON (stat, risk tier, stakes, result sentences). Any numbers or unrolled outcomes it sends are ignored.
