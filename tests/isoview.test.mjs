@@ -9,7 +9,9 @@ const Iso = require("../iso.js"), V = require("../isoview.js"), Survival = requi
 function rec() {
   const log = [], pts = [];
   const x = { fills: [], log };
-  for (const m of ["beginPath", "closePath", "stroke"]) x[m] = () => log.push(m);
+  for (const m of ["beginPath", "closePath", "stroke", "save", "restore", "ellipse"]) x[m] = () => log.push(m);
+  x.rects = [];
+  x.fillRect = () => { x.rects.push(x.globalCompositeOperation); log.push("rect") };
   x.moveTo = (a, b) => { pts.push([a, b]); log.push("m" + a + "," + b) };
   x.lineTo = (a, b) => { pts.push([a, b]); log.push("l" + a + "," + b) };
   x.fill = () => { x.fills.push(x.fillStyle); log.push("f" + x.fillStyle) };
@@ -59,4 +61,45 @@ test("water, grass, sand and rock keep their own colours; unknown codes do not c
   }
   assert.doesNotThrow(() => paint(["?G"]));
   assert.equal(paint(["?"]).x.fills.at(-1), "#000000");
+});
+
+const PLAYER = "#d9573f", TENT = "#cdb68a", FLAME = "#e8742a";
+const sceneFills = (rows, o) => { const v = Iso.view(rows[0].length, rows.length, { lift: 34 }), x = rec(); V.drawScene(x, v, rows, o); return { v, x } };
+
+test("drawScene without things paints just the terrain", () => {
+  const rows = ["WWW", "WWW", "WWW"];
+  assert.deepEqual(sceneFills(rows).x.log, paint(rows).x.log);
+});
+
+test("the player is painted after the tiles behind it and before the tiles in front", () => {
+  const { x } = sceneFills(["WWW", "WWW", "WWW"], { player: { x: 1, y: 1 } });
+  assert.equal(x.fills.length, 12, "9 tiles plus shadow, body and head");
+  assert.equal(x.fills.indexOf(PLAYER), 6, "five tiles and the shadow come first");
+  assert.ok(x.fills.slice(7).length == 5, "head, then the four tiles in front");
+});
+
+test("shelters and fires are drawn, and a tile with nothing on it is left alone", () => {
+  const rows = ["GGG", "GGG", "GGG"], { x } = sceneFills(rows, { shelters: [[0, 0]], fires: [{ x: 2, y: 2 }] });
+  assert.ok(x.fills.includes(TENT) && x.fills.includes(FLAME));
+  assert.ok(!x.fills.includes(PLAYER));
+  assert.equal(x.fills.length, 27 + 4 + 4, "27 for grass, 4 for the tent, 4 for the fire");
+});
+
+test("things outside the map or with bad coordinates are ignored", () => {
+  const rows = ["GG", "GG"], bad = { player: { x: 9, y: 0 }, shelters: [[-1, 0], [0.5, 0]], fires: [{ x: 0, y: 7 }, { x: "a", y: 0 }] };
+  assert.doesNotThrow(() => sceneFills(rows, bad));
+  assert.deepEqual(sceneFills(rows, bad).x.log, paint(rows).x.log);
+});
+
+test("night tints only painted pixels and adds a glow around each fire", () => {
+  const rows = ["GGG", "GGG"], day = sceneFills(rows, { fires: [{ x: 1, y: 0 }] }).x, night = sceneFills(rows, { fires: [{ x: 1, y: 0 }], night: true }).x;
+  assert.deepEqual(day.rects, []);
+  assert.deepEqual(night.rects, ["source-atop"]);
+  assert.equal(night.fills.length, day.fills.length + 2, "two glow layers");
+  assert.deepEqual(sceneFills(rows, { night: true }).x.fills, paint(rows).x.fills, "no fire, no glow");
+});
+
+test("scene points stay inside the canvas on a generated world", () => {
+  const w = Survival.genWorld(5), g = Survival.newGame(w), { v, x } = sceneFills(w.rows, { player: { x: g.x, y: g.y }, shelters: [[g.x, g.y]], fires: [{ x: g.x, y: g.y }], night: true });
+  for (const [px, py] of x.pts) { assert.ok(px >= 0 && px <= v.width, "x " + px); assert.ok(py >= 0 && py <= v.height, "y " + py) }
 });

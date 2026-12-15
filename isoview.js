@@ -50,12 +50,62 @@
   }
 
   // Paint every tile of rows (array of equal-length strings), back to front, using the view v from Iso.view.
-  function drawTerrain(x, v, rows) {
+  // after(i, j), when given, runs right after each tile, so things standing on it are hidden by tiles drawn later (in front of it).
+  function drawTerrain(x, v, rows, after) {
     const h = rows.length, w = h ? rows[0].length : 0;
-    for (const [i, j] of Iso.order(w, h)) drawTile(x, v, rows, i, j);
+    for (const [i, j] of Iso.order(w, h)) { drawTile(x, v, rows, i, j); if (after) after(i, j) }
   }
 
-  const api = { LOOK, shade, drawTerrain };
+  // ---- Things standing on tiles: shelter, fire, player. p is the middle of the tile top, s scales with the tile size. ----
+  const up = (rows, i, j) => (LOOK[rows[j][i]] || UNKNOWN).up;
+  function spot(v, rows, i, j) { const p = Iso.toScreen(v, i + .5, j + .5); return { x: p.x, y: p.y - up(rows, i, j) } }
+  function ell(x, cx, cy, rx, ry, fill) { x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.fillStyle = fill; x.fill() }
+  const pt = (p, s, dx, dy) => ({ x: p.x + dx * s, y: p.y + dy * s });
+
+  function drawTent(x, p, s) {
+    ell(x, p.x, p.y + 2 * s, 11 * s, 4 * s, "rgba(0,0,0,.3)");
+    poly(x, [pt(p, s, -10, 3), pt(p, s, 0, 3), pt(p, s, 0, -14)], "#cdb68a");
+    poly(x, [pt(p, s, 0, 3), pt(p, s, 10, 3), pt(p, s, 0, -14)], "#a68c62");
+    poly(x, [pt(p, s, -2.5, 3), pt(p, s, 2.5, 3), pt(p, s, 0, -5)], "#3a2e1e");
+  }
+  function drawFire(x, p, s) {
+    ell(x, p.x, p.y + 2 * s, 8 * s, 3 * s, "rgba(0,0,0,.3)");
+    poly(x, [pt(p, s, -7, 3), pt(p, s, -6, 0), pt(p, s, 7, 3), pt(p, s, 6, 6)], "#4a3220");
+    poly(x, [pt(p, s, -5, 1), pt(p, s, 5, 1), pt(p, s, 0, -13)], "#e8742a");
+    poly(x, [pt(p, s, -2.6, 1), pt(p, s, 2.6, 1), pt(p, s, 0, -7)], "#ffd25a");
+  }
+  function drawPlayer(x, p, s) {
+    ell(x, p.x, p.y + 1 * s, 6 * s, 2.6 * s, "rgba(0,0,0,.35)");
+    poly(x, [pt(p, s, -3.6, 1), pt(p, s, 3.6, 1), pt(p, s, 2.6, -9), pt(p, s, -2.6, -9)], "#d9573f");
+    ell(x, p.x, p.y - 12 * s, 3.2 * s, 3.2 * s, "#f0cfa0");
+  }
+  // Outline of the tile the player stands on.
+  function ring(x, v, rows, i, j) {
+    const o = Iso.toScreen(v, 0, 0), u = up(rows, i, j), d = Iso.diamond(i, j, v.tw, v.th);
+    x.beginPath(); d.forEach((q, k) => k ? x.lineTo(q.x + o.x, q.y + o.y - u) : x.moveTo(q.x + o.x, q.y + o.y - u)); x.closePath();
+    x.strokeStyle = "#e8b04a"; x.lineWidth = 2; x.stroke();
+  }
+
+  // Terrain plus things. o = { player: {x, y}, shelters: [[i, j]], fires: [{x, y}], night: bool }.
+  // At night the picture is tinted blue (only where something was painted) and each fire gets a warm glow.
+  function drawScene(x, v, rows, o = {}) {
+    const at = new Map(), put = (i, j, k) => { const key = i + "," + j; if (!at.has(key)) at.set(key, []); at.get(key).push(k) }, s = v.tw / Iso.TW;
+    const inside = (i, j) => Number.isInteger(i) && Number.isInteger(j) && j >= 0 && j < rows.length && i >= 0 && i < rows[0].length;
+    (o.shelters || []).forEach(([i, j]) => inside(i, j) && put(i, j, "tent"));
+    (o.fires || []).forEach(f => inside(f.x, f.y) && put(f.x, f.y, "fire"));
+    if (o.player && inside(o.player.x, o.player.y)) put(o.player.x, o.player.y, "player");
+    drawTerrain(x, v, rows, (i, j) => {
+      const ks = at.get(i + "," + j); if (!ks) return;
+      const p = spot(v, rows, i, j);
+      for (const k of ks) { if (k == "tent") drawTent(x, p, s); else if (k == "fire") drawFire(x, p, s); else { ring(x, v, rows, i, j); drawPlayer(x, p, s) } }
+    });
+    if (o.night) {
+      x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40,.38)"; x.fillRect(0, 0, v.width, v.height); x.restore();
+      for (const f of o.fires || []) if (inside(f.x, f.y)) { const p = spot(v, rows, f.x, f.y); ell(x, p.x, p.y, 28 * s, 14 * s, "rgba(255,170,60,.2)"); ell(x, p.x, p.y, 14 * s, 7 * s, "rgba(255,190,80,.22)") }
+    }
+  }
+
+  const api = { LOOK, shade, drawTerrain, drawScene };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.IsoView = api;
 })();

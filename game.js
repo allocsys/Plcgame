@@ -56,21 +56,13 @@ function finish() {
   $("#end").showModal()
 }
 
-// ---- Map: isometric view of the island (terrain from isoview.js; player, fire and shelter markers are drawn on top) ----
+// ---- Map: isometric view of the island (isoview.js paints the terrain, the player, fires and shelters) ----
 function drawMap() {
   const c = $("#map"), rows = S.world.rows, w = rows[0].length, h = rows.length, g = S.g;
   const v = Iso.view(w, h, { lift: 34 });
   c.width = v.width; c.height = v.height;
   const x = c.getContext("2d"); if (!x) return;
-  IsoView.drawTerrain(x, v, rows);
-  x.font = "16px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
-  const mark = (i, j, ch, up = 0) => { const p = Iso.toScreen(v, i + .5, j + .5); x.fillText(ch, p.x, p.y - 4 - up) };
-  g.shelters.forEach(p => { const [a, b] = p.split(",").map(Number); mark(a, b, "\u26FA", 4) });
-  g.fires.filter(f => f.until > g.time).forEach(f => mark(f.x, f.y, "\uD83D\uDD25", 4));
-  const d = Iso.diamond(g.x, g.y, v.tw, v.th), o = Iso.toScreen(v, 0, 0);
-  x.strokeStyle = "#e8b04a"; x.lineWidth = 2; x.beginPath(); d.forEach((p, k) => k ? x.lineTo(p.x + o.x, p.y + o.y) : x.moveTo(p.x + o.x, p.y + o.y)); x.closePath(); x.stroke();
-  mark(g.x, g.y, "\uD83E\uDDCD", 8);
-  if (Survival.isNight(g.time)) { x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40,.38)"; x.fillRect(0, 0, v.width, v.height); x.globalCompositeOperation = "source-over" }
+  IsoView.drawScene(x, v, rows, { player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), fires: g.fires.filter(f => f.until > g.time), night: Survival.isNight(g.time) });
 }
 
 const NEEDS = [["hunger", "\uD83C\uDF56", "Hunger"], ["thirst", "\uD83D\uDCA7", "Thirst"], ["warmth", "\uD83D\uDD25", "Warmth"], ["energy", "\u26A1", "Energy"]];
