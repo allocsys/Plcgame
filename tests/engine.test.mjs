@@ -554,3 +554,32 @@ test("questLog is read-only and tolerates missing or broken memory", () => {
     assert.match(q.goal, /crown/);
   }
 });
+
+test("scenarios: unique ids, complete fields, all keep the crown goal", () => {
+  assert.ok(E.SCENARIOS.length >= 3);
+  assert.equal(new Set(E.SCENARIOS.map(c => c.id)).size, E.SCENARIOS.length);
+  for (const c of E.SCENARIOS) {
+    for (const k of ["id", "name", "blurb", "tone", "hook"]) assert.ok(typeof c[k] === "string" && c[k].length > 0, c.id + "." + k);
+    assert.match(c.hook, /crown/);
+  }
+  assert.equal(E.scenario(E.DEFAULT_SCN).id, E.DEFAULT_SCN);
+});
+
+test("scenario lookup falls back to the default for unknown ids", () => {
+  for (const bad of [undefined, null, "", "nope", 5, {}, "__proto__", "constructor"]) assert.equal(E.scenario(bad).id, E.DEFAULT_SCN);
+  assert.equal(E.scenario("heist").id, "heist");
+});
+
+test("cleanScenario repairs saves and keeps valid ids", () => {
+  assert.equal(E.cleanScenario({}).scn, E.DEFAULT_SCN);
+  assert.equal(E.cleanScenario({ scn: "bogus" }).scn, E.DEFAULT_SCN);
+  assert.equal(E.cleanScenario({ scn: "haunt" }).scn, "haunt");
+});
+
+test("scenarioText names the scenario, tone and hook for the prompt", () => {
+  for (const c of E.SCENARIOS) {
+    const t = E.scenarioText(c.id);
+    assert.ok(t.includes(c.name) && t.includes(c.tone) && t.includes(c.hook));
+  }
+  assert.equal(E.scenarioText("nope"), E.scenarioText(E.DEFAULT_SCN));
+});
