@@ -452,3 +452,102 @@ test("on generated islands fish, drink and chop work from the start tile whateve
     }
   }
 });
+
+// ---- Weather ----
+const dayOf = kind => { for (let d = 2; d < 500; d++) if (S.weatherOfDay(W.seed, d) === kind) return d; throw new Error("no " + kind + " day"); };
+const hour = (d, h) => (d - 1) * S.DAY_LEN + h; // the tick at hour h of day d
+
+test("weather is seeded per day: deterministic, day 1 clear, every kind occurs, odds roughly as designed", () => {
+  assert.equal(S.weatherOfDay(7, 1), "clear"); assert.equal(S.weatherOfDay(7, 0), "clear"); assert.equal(S.weatherOfDay(7, "x"), "clear");
+  const n = { clear: 0, rain: 0, cold: 0, storm: 0 };
+  let total = 0;
+  for (let seed = 1; seed <= 20; seed++) for (let d = 2; d <= 201; d++) {
+    const k = S.weatherOfDay(seed, d);
+    assert.equal(k, S.weatherOfDay(seed, d), "same seed and day, same weather");
+    assert.ok(S.WEATHER[k], k); n[k]++; total++;
+  }
+  assert.ok(n.clear / total > 0.55 && n.clear / total < 0.7, "clear " + n.clear / total);
+  assert.ok(n.rain / total > 0.15 && n.rain / total < 0.26, "rain " + n.rain / total);
+  assert.ok(n.cold / total > 0.06 && n.cold / total < 0.14, "cold " + n.cold / total);
+  assert.ok(n.storm / total > 0.04 && n.storm / total < 0.12, "storm " + n.storm / total);
+  assert.notDeepEqual([2, 3, 4, 5, 6, 7, 8, 9].map(d => S.weatherOfDay(1, d)), [2, 3, 4, 5, 6, 7, 8, 9].map(d => S.weatherOfDay(2, d)));
+});
+
+test("a state carries the world seed for its weather and cleanState never trusts a stored one", () => {
+  assert.equal(game().wseed, W.seed);
+  const s = S.cleanState({ wseed: 12345, time: hour(dayOf("storm"), 3) }, W);
+  assert.equal(s.wseed, W.seed);
+  assert.equal(S.weatherOf(s), "storm");
+  assert.equal(S.weatherOf(game({ time: 5 })), "clear");
+});
+
+test("bad weather chills you on top of day or night, and a shelter keeps most of it out", () => {
+  const warmth = (kind, o = {}) => { const s = at(2, 2, { time: hour(dayOf(kind), 4), warmth: 80, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
+  assert.equal(warmth("rain"), 80 + S.WARM.day + S.WEATHER.rain.chill);
+  assert.equal(warmth("cold"), 80 + S.WARM.day + S.WEATHER.cold.chill);
+  assert.equal(warmth("storm"), 80 + S.WARM.day + S.WEATHER.storm.chill);
+  assert.ok(warmth("storm") < warmth("rain") && warmth("rain") < 81);
+  // Night in a storm: much colder in the open, and a shelter keeps 40% of it.
+  const night = o => { const s = at(2, 2, { time: hour(dayOf("storm"), 18), warmth: 80, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
+  const open = night({}), cover = night({ shelters: ["2,2"] });
+  assert.ok(Math.abs(open - (80 + S.WARM.night + S.WEATHER.storm.chill)) < 1e-9);
+  assert.ok(Math.abs(cover - (80 + (S.WARM.night + S.WEATHER.storm.chill) * S.WARM.shelterKeeps)) < 1e-9);
+  assert.ok(cover > open);
+  // A fire still wins against the rain.
+  const fire = night({ fires: [{ x: 2, y: 2, until: 999 }] });
+  assert.ok(fire > open);
+});
+
+test("rain and storms burn open fires down faster; a fire on a sheltered tile is safe", () => {
+  const left = (kind, o = {}) => { const s = at(2, 2, { time: hour(dayOf(kind), 4), fires: [{ x: 2, y: 2, until: hour(dayOf(kind), 4) + 10 }], ...o }); S.tick(s, "work", NEVER); return s.fires[0].until - hour(dayOf(kind), 4); };
+  assert.equal(left("cold"), 10);
+  assert.equal(left("rain"), 10 - (S.WEATHER.rain.drain - 1));
+  assert.equal(left("storm"), 10 - (S.WEATHER.storm.drain - 1));
+  assert.equal(left("storm", { shelters: ["2,2"] }), 10);
+  // A fire that was nearly out is gone by the next tick.
+  const s = at(2, 2, { time: hour(dayOf("storm"), 4), fires: [{ x: 2, y: 2, until: hour(dayOf("storm"), 4) + 2 }] });
+  S.tick(s, "work", NEVER);
+  assert.deepEqual(s.fires, []);
+});
+
+test("a storm will not let you light a fire in the open (and costs no wood); rain still does", () => {
+  const light = (kind, o = {}) => { const s = at(2, 2, { time: hour(dayOf(kind), 4), inv: { ...S.newGame(W).inv, wood: 5 }, ...o }); const r = S.doAct(s, W, "fire", ALWAYS); return { r, wood: s.inv.wood, fires: s.fires.length }; };
+  const storm = light("storm");
+  assert.equal(storm.r.ok, false); assert.match(storm.r.msg, /storm/i); assert.equal(storm.wood, 5); assert.equal(storm.fires, 0);
+  const covered = light("storm", { shelters: ["2,2"] });
+  assert.equal(covered.r.ok, true); assert.equal(covered.wood, 3); assert.equal(covered.fires, 1);
+  assert.equal(light("rain").r.ok, true);
+  assert.equal(light("cold").r.ok, true);
+});
+
+test("outdoor work is harder in bad weather unless you are under a shelter", () => {
+  const p = (kind, o = {}) => S.chance(at(2, 2, { time: hour(dayOf(kind), 4), ...o }), "fish", W);
+  const clear = S.chance(at(2, 2, { time: hour(1, 4) }), "fish", W);
+  assert.equal(clear, S.ACTS.fish.base);
+  assert.ok(Math.abs(p("rain") - (clear - S.WEATHER.rain.work)) < 1e-9);
+  assert.ok(Math.abs(p("storm") - (clear - S.WEATHER.storm.work)) < 1e-9);
+  assert.equal(p("cold"), clear);
+  assert.equal(p("storm", { shelters: ["2,2"] }), clear);
+  assert.equal(S.chance(at(2, 2, { time: hour(dayOf("storm"), 4) }), "drink", W), 1, "acts without a roll are untouched");
+});
+
+test("a new day announces a change of weather once, and the status line tells the AI", () => {
+  let d = 3; while (S.weatherOfDay(W.seed, d) === S.weatherOfDay(W.seed, d - 1)) d++;
+  const kind = S.weatherOfDay(W.seed, d), s = at(2, 2, { time: hour(d, 0) - 1 });
+  const notes = S.tick(s, "work", NEVER);
+  assert.ok(notes.includes(S.WEATHER[kind].start), notes.join("|"));
+  assert.equal(S.tick(s, "work", NEVER).includes(S.WEATHER[kind].start), false, "not again on the next tick");
+  let same = 3; while (S.weatherOfDay(W.seed, same) !== S.weatherOfDay(W.seed, same - 1)) same++;
+  assert.equal(S.tick(at(2, 2, { time: hour(same, 0) - 1 }), "work", NEVER).length, 0, "no note when the weather stays");
+  assert.match(S.statusText(at(1, 1, { time: hour(dayOf("storm"), 3) }), W), /weather: storm/);
+  assert.match(S.statusText(at(1, 1, { time: 3 }), W), /weather: clear/);
+});
+
+test("a plan that works in clear weather still runs in a storm without errors, and saves round-trip", () => {
+  const s = at(2, 2, { time: hour(dayOf("storm"), 2), inv: { ...S.newGame(W).inv, wood: 8 } });
+  const res = S.runPlan(s, W, S.sanitizePlan({ steps: ["shelter", "fire", "sleep"] }, W), seq(0.1));
+  assert.ok(res.events.length >= 3);
+  const back = S.cleanState(JSON.parse(JSON.stringify(s)), W);
+  assert.equal(back.time, s.time); assert.equal(back.wseed, s.wseed); assert.equal(S.weatherOf(back), S.weatherOf(s));
+  assert.deepEqual(back.fires, s.fires); assert.deepEqual(back.shelters, s.shelters);
+});

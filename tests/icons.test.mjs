@@ -58,3 +58,15 @@ test("index.html loads icons.js before game.js", () => {
   const html = read("index.html");
   assert.ok(html.indexOf('src="icons.js"') > 0 && html.indexOf('src="icons.js"') < html.indexOf('src="game.js"'));
 });
+
+test("every weather has an icon, and the page has the overlay and styles for it", () => {
+  const Sv = require("../survival.js"), css = read("style.css");
+  for (const [k, w] of Object.entries(Sv.WEATHER)) {
+    assert.ok(Icons.has(w.icon), k + ": icon " + w.icon);
+    assert.ok(Icons.markup(w.icon).includes("<path"), k);
+    if (k !== "clear") assert.ok(css.includes("body.wx-" + k + " .wx"), k + ": overlay style");
+  }
+  assert.match(read("index.html"), /id="wx"[^>]*aria-hidden="true"/);
+  assert.match(read("game.js"), /classList\.toggle\("wx-" \+ k/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.wx::before\{display:none\}\}/);
+});

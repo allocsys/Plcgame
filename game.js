@@ -192,7 +192,9 @@ function ui() {
   const night = Survival.isNight(g.time), clock = $("#clock");
   clock.replaceChildren(Icons.el(night ? "moon" : "sun"), " Day " + Survival.dayNum(g.time) + " \u00B7 " + String((g.time || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"); clock.classList.toggle("night", night);
   document.body.classList.toggle("night", night); document.body.classList.toggle("fire", Survival.fireNear(g));
-  $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []),
+  const wk = Survival.weatherOf(g), wd = Survival.WEATHER[wk];
+  for (const k of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + k, k == wk);
+  $("#badges").replaceChildren(...(wk != "clear" ? [badge(wd.icon, wd.name)] : []), ...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []),
     ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
     ...(g.signalDays.length ? [badge("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
   drawHotbar(g);

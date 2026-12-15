@@ -26,6 +26,7 @@ Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":
 - The narration describes the attempt and the mood, written BEFORE the dice are rolled: never say whether something worked, never write numbers, items found, HP or damage. The engine shows the results itself.
 - Only if the player's message starts with [OPENING]: route [] and steps [], narrate the arrival on the shore, and add "bible" (2 sentences: who the castaway is, how they were wrecked, the tone). Do not invent places that are not on the MAP.
 - If the player's message starts with [STORY]: nothing to plan (route [] steps []). The engine has already shown what happened; write 1-2 sentences of mood for the listed moment, without stating outcomes or numbers.\n- Optional memory fields to keep the tale consistent: "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new story facts, max 3; nothing about the map), and if the user message contains [SUMMARIZE] also "summary": at most 110 words that replace EARLIER EVENTS.
+- STATE names the day's weather (clear, rain, cold snap or storm). Let it colour the narration and, when it is bad, favour a shelter and a fire. The engine decides what it does: rain and storms burn open fires down faster, cold chills you, and a storm stops you lighting a fire in the open until you have a shelter. Never change the weather.
 - Escape is optional: a signal fire on the rocks, on 3 different days, brings a rescue ship. Never mention it unless the player asks about rescue.
 ACTIONS:
 ${Sv.menuText()}

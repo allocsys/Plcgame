@@ -63,3 +63,22 @@ test("choices: AI ones only when they add something", () => {
   assert.deepEqual(I.choices(local, ["chop wood"]), local);
   assert.deepEqual(I.choices(local, ["follow the smoke"]), ["drink", "forage", "follow the smoke"]);
 });
+
+test("suggestions put a shelter first when the weather turns, and never suggest a fire a storm would snuff out", () => {
+  const world = { start: [2, 2], seed: 1, rows: ["WWGFFF", "WSGFFF", "GGGGGG", "GGGGGG", "GGGGGR"] };
+  const day = kind => { for (let d = 2; d < 500; d++) if (Sv.weatherOfDay(1, d) === kind) return d; };
+  const at = (kind, o = {}) => ({ ...Sv.newGame(world), time: (day(kind) - 1) * Sv.DAY_LEN + 4, ...o, inv: { ...Sv.newGame(world).inv, ...(o.inv || {}) } });
+  // Plenty of wood in a storm: shelter, not a fire.
+  const stormy = I.suggest(at("storm", { inv: { wood: 8 } }), world);
+  assert.ok(stormy.includes("build a shelter"), stormy.join());
+  assert.ok(!stormy.includes("light a fire"), stormy.join());
+  // Cold and wet with the wood for it: the shelter is still offered.
+  assert.ok(I.suggest(at("rain", { inv: { wood: 8 } }), world).includes("build a shelter"));
+  assert.ok(I.suggest(at("cold", { inv: { wood: 8 } }), world).includes("build a shelter"));
+  // Too little wood: go and get some.
+  assert.ok(I.suggest(at("storm"), world).includes("chop wood"));
+  // Under a shelter, or in clear weather, no weather advice.
+  const shelter = at("storm", { inv: { wood: 8 }, shelters: ["2,2"] });
+  assert.ok(!I.suggest(shelter, world).includes("build a shelter"));
+  assert.ok(I.suggest(at("storm", { warmth: 10, inv: { wood: 8 }, shelters: ["2,2"] }), world).includes("light a fire"), "in a shelter a fire can be lit in a storm");
+});

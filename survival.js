@@ -13,6 +13,28 @@
   const isNight = t => (t || 0) % DAY_LEN >= NIGHT_FROM;
   const dayNum = t => Math.floor((t || 0) / DAY_LEN) + 1;
 
+  // ---- Weather ----
+  // One weather per day, rolled from the world seed and the day number (day 1 is always clear), so it needs no stored state and the same
+  // world always has the same weather. chill = warmth lost per tick on top of day or night (a shelter keeps most of it out), drain = how many
+  // ticks an open fire burns down per tick (a fire on a sheltered tile is safe), work = chance lost on outdoor jobs (unless sheltered).
+  const WEATHER = {
+    clear: { name: "clear", icon: "sun", chill: 0, drain: 1, work: 0, start: "The sky clears." },
+    rain: { name: "rain", icon: "rain", chill: -1, drain: 2, work: 0.1, start: "Rain sets in." },
+    cold: { name: "cold snap", icon: "snow", chill: -2, drain: 1, work: 0, start: "A bitter cold settles over the island." },
+    storm: { name: "storm", icon: "storm", chill: -2, drain: 3, work: 0.2, start: "A storm breaks over the island." }
+  };
+  const WEATHER_ODDS = [["clear", 0.62], ["rain", 0.2], ["cold", 0.1], ["storm", 0.08]];
+  function weatherOfDay(seed, day) {
+    if (!isInt(day) || day <= 1) return "clear";
+    const r = seeded((isInt(seed) ? seed : 1) * 7919 + day * 104729)();
+    let sum = 0;
+    for (const [k, p] of WEATHER_ODDS) { sum += p; if (r < sum) return k; }
+    return "clear";
+  }
+  // The weather code now ("clear", "rain", "cold" or "storm") and its row in WEATHER, for a state s.
+  const weatherOf = s => weatherOfDay(s.wseed, dayNum(s.time));
+  const wx = s => WEATHER[weatherOf(s)];
+
   // ---- Needs (0 = empty, 100 = full) ----
   const MAX_NEED = 100, HP_MAX = 20, LOW = 20;
   const RATE = { hunger: 1.2, thirst: 1.5, energy: 1, sleepEnergy: 6, sleepRough: 0.5 };
@@ -167,7 +189,7 @@
   function newGame(world) {
     const [x, y] = world.start;
     return {
-      v: 1, x, y, time: 0, hp: HP_MAX, max: HP_MAX,
+      v: 1, x, y, time: 0, hp: HP_MAX, max: HP_MAX, wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
       inv: emptyInv(), fires: [], shelters: [], signalDays: [],
       over: false, escaped: false, cause: null
@@ -227,7 +249,7 @@
     const a = ACTS[act];
     if (!a || a.base == null) return 1;
     const code = tile(world, s.x, s.y);
-    let p = a.base + (act === "forage" && code === "F" ? 0.15 : 0) - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0);
+    let p = a.base + (act === "forage" && code === "F" ? 0.15 : 0) - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
   }
 
@@ -246,12 +268,16 @@
   function tick(s, mode, rng = Math.random) {
     const notes = [], before = { hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy };
     s.time++;
+    const w = wx(s);
+    if (s.time % DAY_LEN === 0 && weatherOfDay(s.wseed, dayNum(s.time - 1)) !== weatherOf(s)) notes.push(w.start);
+    // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
+    if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= w.drain - 1;
     s.fires = (s.fires || []).filter(f => f.until > s.time);
     const sleeping = mode === "sleep", cover = sheltered(s), warm = fireNear(s), sick = s.illness > 0 ? 1.25 : 1;
     s.hunger -= RATE.hunger * (sleeping ? 0.5 : 1) * sick;
     s.thirst -= RATE.thirst * (sleeping ? 0.5 : 1) * sick;
     s.energy += sleeping ? (cover ? RATE.sleepEnergy : RATE.sleepRough * RATE.sleepEnergy) : -RATE.energy * (mode === "move" ? 1.2 : 1);
-    let cold = isNight(s.time) ? WARM.night : WARM.day;
+    let cold = (isNight(s.time) ? WARM.night : WARM.day) + w.chill;
     if (cold < 0 && cover) cold *= WARM.shelterKeeps;
     s.warmth += cold + (warm ? WARM.fire : 0);
     for (const k of ["hunger", "thirst", "warmth", "energy"]) s[k] = clamp(s[k], 0, MAX_NEED);
@@ -349,6 +375,7 @@
       case "fire": {
         if (code === "W") return r(false, "You cannot light a fire on water.");
         if (fireNear(s)) return r(false, "A fire is already burning here.");
+        if (weatherOf(s) === "storm" && !sheltered(s)) return r(false, "The storm snuffs out your tinder. Build a shelter first.");
         if (inv.wood < WOOD.fire) return r(false, "You need " + WOOD.fire + " wood.");
         inv.wood -= WOOD.fire;
         const notes = spend();
@@ -475,7 +502,7 @@
   const invText = inv => Object.entries(inv).filter(([, n]) => n > 0).map(([k, n]) => n + " " + k).join(", ") || "nothing";
   function statusText(s, world) {
     const code = tile(world, s.x, s.y), around = neighbours(world, s.x, s.y).map(([x, y]) => TERRAIN[tile(world, x, y)].name);
-    return "DAY " + dayNum(s.time) + (isNight(s.time) ? " (night)" : " (day)") + ". POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
+    return "DAY " + dayNum(s.time) + (isNight(s.time) ? " (night)" : " (day)") + ", weather: " + wx(s).name + ". POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
       + "HP " + s.hp + "/" + s.max + ". hunger " + needLabel(s.hunger) + ", thirst " + needLabel(s.thirst) + ", warmth " + needLabel(s.warmth) + ", energy " + needLabel(s.energy)
       + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". PACK: " + invText(s.inv) + ". "
       + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
@@ -491,7 +518,7 @@
   }
 
   const api = {
-    DAY_LEN, NIGHT_FROM, isNight, dayNum, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
+    DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
     menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
