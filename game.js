@@ -191,7 +191,7 @@ function slot(icon, name, n, off, tap) {
 }
 function drawHotbar(g) {
   const off = busy || g.over, tap = { wood: openCraft, herbs: () => local("treat", "treat") };
-  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off || !g.inv[k], tap[k] || (() => local("eat", "eat")))), slot("\uD83D\uDEE0\uFE0F", "Make and use", null, off, openCraft));
+  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off || !g.inv[k], tap[k] || (() => local("eat", "eat")))), slot("\uD83D\uDEE0\uFE0F", "Make and use", null, off, openCraft), (() => { const s = slot("\uD83D\uDCAC", "Say something", null, off, toggleSay); s.classList.add("say"); return s })());
 }
 // Craft panel: what the pack can make or do right now. Walking to the rocks or a fire is the engine's job.
 const WD = Survival.WOOD, RECIPES = [
@@ -241,6 +241,14 @@ addEventListener("resize", dock);
 if (typeof ResizeObserver == "function") new ResizeObserver(dock).observe($("#sheet"));
 
 // Tap a tile on the map to walk there. The canvas is drawn "contain" inside its padding, so map the tap back to canvas pixels first.
+// Tap-to-act: a short plan from a tap, run by the engine like any local action (no AI call).
+function tapPlan(steps, label) {
+  if (busy || S.g.over) return;
+  const plan = Survival.sanitizePlan({ steps }, S.world);
+  if (plan.steps.length) run(plan, label)
+}
+// The free-text box is tucked away on phones: the say slot shows it.
+function toggleSay() { const on = document.body.classList.toggle("say"); if (on) $("#in").focus(); dock() }
 $("#map").addEventListener("click", e => {
   if (isOpen()) return setOpen(false); // a tap on the world first closes the story
   if (busy || S.g.over) return;
@@ -249,7 +257,15 @@ $("#map").addEventListener("click", e => {
   if (!c.width || !c.height || cw <= 0 || ch <= 0) return;
   const k = Math.min(cw / c.width, ch / c.height), ox = pl + (cw - c.width * k) / 2, oy = pt + (ch - c.height * k) / 2;
   const rows = S.world.rows, t = Iso.pick(Iso.view(rows[0].length, rows.length, { lift: 34 }), rows[0].length, rows.length, (e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k);
-  if (t && Survival.walkable(S.world, t.i, t.j) && (t.i != S.g.x || t.j != S.g.y)) local({ act: "goto", x: t.i, y: t.j });
+  if (!t) return;
+  if (t.i == S.g.x && t.j == S.g.y) return openCraft(); // tap yourself: make and use
+  const code = Survival.tile(S.world, t.i, t.j), go = (x, y) => ({ act: "goto", x, y });
+  if (code == "W") { // tap water: walk to the nearest shore tile beside it and drink
+    const d = ([a, b]) => Math.abs(a - S.g.x) + Math.abs(b - S.g.y), shore = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [t.i + a, t.j + b]).filter(([a, b]) => Survival.walkable(S.world, a, b)).sort((p, q) => d(p) - d(q))[0];
+    if (shore) tapPlan([go(shore[0], shore[1]), { act: "drink" }], "drink");
+  } else if (!Survival.walkable(S.world, t.i, t.j)) return;
+  else if (code == "F") tapPlan([go(t.i, t.j), { act: "chop" }], "chop wood"); // tap a tree: walk there and chop
+  else local(go(t.i, t.j));
 });
 globalThis.PlcGame = { local, send };
 
@@ -262,7 +278,7 @@ function newGame() { S = Turn.fresh(newSeed()); $("#dlg").close(); $("#end").clo
 $("#new").onclick = () => { if (confirm("Start a new game? Current progress will be lost.")) newGame() };
 $("#again").onclick = newGame;
 $("#endx").onclick = () => $("#end").close();
-$("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; send(v) } };
+$("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; document.body.classList.remove("say"); send(v) } };
 Sfx.setEnabled(LS.pclSnd !== "0");
 paint(); ui(); start();
 { const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()) }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
