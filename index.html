@@ -12,8 +12,7 @@
 <header>
 <div class="brand"><span class="crown" aria-hidden="true">&#9973;</span><h1>Castaway</h1></div>
 <div id="clock" class="clock"></div>
-<button id="snd" type="button" aria-label="Sound" aria-pressed="true">&#9835;</button>
-<button id="cfg" aria-label="Settings">&#9881;</button>
+<button id="menu" type="button" aria-label="Menu" aria-haspopup="dialog">&#9776;</button>
 </header>
 <div id="vitals"><div id="meters" class="meters" aria-label="Vitals"></div><div id="badges" class="badges" aria-label="Status"></div></div>
 <section class="view" id="world" aria-label="Island">
@@ -25,7 +24,6 @@
 <button id="grab" class="grab" type="button" aria-expanded="false" aria-controls="story" aria-label="Show the story"></button>
 <div class="hud">
 <div class="where"><span id="loc">Oakhollow Village</span></div>
-<button id="qbtn" type="button" aria-haspopup="dialog">Journal</button>
 </div>
 <div id="inv" class="hotbar" role="toolbar" aria-label="Pack"></div>
 <div id="peek" aria-hidden="true"></div>
@@ -36,6 +34,15 @@
 <div id="choices" aria-label="Suggested actions"></div>
 </main>
 <form id="f"><input id="in" aria-label="What do you do?" placeholder="What do you do?" autocomplete="off" enterkeyhint="send"><button aria-label="Act">Act</button></form>
+<div id="toasts" aria-hidden="true"></div>
+<dialog id="menu-dlg" aria-labelledby="menut">
+<div class="sheet">
+<div class="sheethead"><div><h2 id="menut">Menu</h2></div><button id="mx" type="button" aria-label="Close menu">&times;</button></div>
+<button id="qbtn" type="button" aria-haspopup="dialog">&#128214; Journal</button>
+<button id="snd" type="button" aria-pressed="true">&#9835; Sound</button>
+<button id="cfg" type="button" aria-haspopup="dialog">&#9881; Settings</button>
+</div>
+</dialog>
 <dialog id="dlg" aria-labelledby="dlgt">
 <div class="sheet">
 <div class="sheethead"><div><span class="crown big" aria-hidden="true">&#9973;</span><h2 id="dlgt">Connect your AI</h2></div><button id="x" type="button" aria-label="Close settings">&times;</button></div>
