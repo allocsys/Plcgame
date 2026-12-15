@@ -234,7 +234,41 @@
     return { lines, end, hp: s.hp - before, item, round: f.round };
   }
 
-  const api = { FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  // Progression: successful checks and won fights give XP. Level L needs 5*L*(L-1) total XP (10, 30, 60, ...).
+  // Each level-up grants 1 stat point to spend and +2 max HP (healed). Stats cap at +MAX_STAT.
+  const XP_CHECK = { trivial: 1, easy: 2, moderate: 4, hard: 7, deadly: 12 };
+  const XP_FIGHT = { trivial: 3, easy: 6, moderate: 10, hard: 17, deadly: 28 };
+  const MAX_LVL = 10, MAX_STAT = 5, LVL_HP = 2;
+  const xpAt = l => 5 * l * (l - 1);
+  const levelFor = xp => { let l = 1; while (l < MAX_LVL && xp >= xpAt(l + 1)) l++; return l; };
+  const checkXp = r => (r && r.ok && XP_CHECK[r.tier]) || 0;
+  const fightXp = f => (f && XP_FIGHT[f.tier]) || 0;
+  // Add XP. Mutates state. Returns { xp, levels } (levels gained).
+  function gainXp(s, n) {
+    n = Number.isInteger(n) && n > 0 ? n : 0;
+    if (s.over || !n) return { xp: 0, levels: 0 };
+    const from = s.lvl || 1;
+    s.xp = (s.xp || 0) + n;
+    const to = levelFor(s.xp), up = to - from;
+    s.lvl = Math.max(from, to);
+    if (up > 0) { s.pts = (s.pts || 0) + up; s.max += up * LVL_HP; s.hp = Math.min(s.max, s.hp + up * LVL_HP); }
+    return { xp: n, levels: Math.max(0, up) };
+  }
+  // Spend one stat point. Returns true if it was spent.
+  function spend(s, stat) {
+    if (s.over || !(s.pts > 0) || !STATS.includes(stat) || !s.st || !Number.isInteger(s.st[stat]) || s.st[stat] >= MAX_STAT) return false;
+    s.st[stat]++; s.pts--;
+    return true;
+  }
+  // Validate stored progress (also used when loading a save): level follows XP, points never exceed what levels allow.
+  function cleanProgress(s) {
+    const xp = Number.isInteger(s.xp) && s.xp > 0 ? Math.min(s.xp, xpAt(MAX_LVL) * 2) : 0, lvl = levelFor(xp);
+    s.xp = xp; s.lvl = lvl;
+    s.pts = Number.isInteger(s.pts) ? clamp(s.pts, 0, lvl - 1) : 0;
+    return s;
+  }
+
+  const api = { XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();
