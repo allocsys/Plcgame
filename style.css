@@ -206,3 +206,14 @@ form #camp:hover:not(:disabled){background:var(--raise)}
 button.chip.item{font:inherit;cursor:pointer}
 button.chip.item:disabled{opacity:.5;cursor:default}
 .chip.item.eq{color:var(--lamp);border-color:var(--lamp)}
+
+/* quest log */
+#qbtn{min-height:36px;padding:5px 14px;font-size:13px;font-weight:600;border-radius:99px}
+#qlog .sheet{max-height:78dvh;overflow-y:auto;overscroll-behavior:contain}
+#qlog h3{margin:16px 0 6px;font:700 10.5px system-ui;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+#qlog p{margin:0 0 .6em;font:16px/1.55 var(--serif)}
+#qlog ul{margin:0;padding-left:18px;font:15.5px/1.5 var(--serif)}
+#qlog li{margin-bottom:.4em}
+#qlog .qdone{color:var(--ok)}
+#qlog .qfail{color:var(--bad)}
+#qlog .qempty{color:var(--mute)}
