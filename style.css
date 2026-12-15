@@ -77,7 +77,7 @@ header select{max-width:118px}
   #peek{display:block}
   body.open #peek{display:none}
   body.open #sheet{height:var(--panel-h)}
-  body:not(.open) #story,body:not(.open) .chips{display:none}
+  body:not(.open) #story{display:none}
   body:not(.open) #choices{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:8px;padding:2px 14px 8px}
   body:not(.open) #choices::-webkit-scrollbar{display:none}
   body:not(.open) #choices button{flex:none;min-height:40px;padding:6px 14px;border-radius:99px;font-size:14px;white-space:nowrap}
@@ -228,7 +228,17 @@ button.chip.item:disabled{opacity:.5;cursor:default}
 #snd{width:38px;padding:0;font-size:18px}
 #snd.off{opacity:.45;text-decoration:line-through}
 
-/* HUD: compact icon meters and status badges float over the world; the clock sits in the top bar */
+/* hotbar: pack items as slots with counts; the last slot opens the craft panel */
+.hotbar{flex:none;display:flex;gap:6px;padding:6px 12px 4px}
+.slot{position:relative;flex:1;min-width:0;max-width:58px;height:46px;min-height:46px;padding:0;border-radius:12px;background:linear-gradient(180deg,var(--raise),var(--panel));border-color:#ffffff22}
+.slot b{display:block;font-size:22px;line-height:1}
+.slot i{position:absolute;right:4px;bottom:1px;font:700 11.5px system-ui;color:var(--lamp);text-shadow:0 1px 3px #000}
+#recipes{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.rcp{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 13px;border-radius:var(--r);text-align:left;background:linear-gradient(180deg,var(--raise),var(--panel))}
+.rcp b{flex:none;font-size:24px;line-height:1}
+.rcp span{flex:1;font-size:15px}
+.rcp small{font-size:12.5px}
+ and status badges float over the world; the clock sits in the top bar */
 .clock{flex:none;padding:5px 11px;border:1px solid #ffffff2a;border-radius:99px;background:var(--glass);backdrop-filter:blur(8px);font:600 13px system-ui;white-space:nowrap;text-shadow:0 1px 6px #000}
 .clock.night{color:#9db4e8;border-color:#35466e}
 #vitals{position:absolute;z-index:20;top:calc(env(safe-area-inset-top) + 58px);left:12px;right:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
