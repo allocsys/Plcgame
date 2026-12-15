@@ -40,7 +40,17 @@
     return out;
   }
 
-  const api = { TW, TH, project, unproject, diamond, center, view, toScreen, pick, order };
+  // Point at position t along a trail [[x, y], ...]: t = 0 is the first point, t = n-1 the last, in between is a straight blend.
+  // Out-of-range t is clamped. Returns null for an empty trail.
+  function along(pts, t) {
+    const n = pts.length;
+    if (!n) return null;
+    if (n == 1) return { x: pts[0][0], y: pts[0][1] };
+    const u = Math.max(0, Math.min(n - 1, Number.isFinite(t) ? t : 0)), k = Math.min(Math.floor(u), n - 2), f = u - k;
+    return { x: pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, y: pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f };
+  }
+
+  const api = { TW, TH, project, unproject, diamond, center, view, toScreen, pick, order, along };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Iso = api;
 })();

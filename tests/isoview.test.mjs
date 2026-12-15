@@ -103,3 +103,12 @@ test("scene points stay inside the canvas on a generated world", () => {
   const w = Survival.genWorld(5), g = Survival.newGame(w), { v, x } = sceneFills(w.rows, { player: { x: g.x, y: g.y }, shelters: [[g.x, g.y]], fires: [{ x: g.x, y: g.y }], night: true });
   for (const [px, py] of x.pts) { assert.ok(px >= 0 && px <= v.width, "x " + px); assert.ok(py >= 0 && py <= v.height, "y " + py) }
 });
+
+test("a player between tiles is drawn at the exact spot but ordered by the nearest tile", () => {
+  const rows = ["WWW", "WWW", "WWW"], at = p => sceneFills(rows, { player: p }).x;
+  const a = at({ x: 1, y: 1 }), b = at({ x: 1.4, y: 1 }), c = at({ x: 1.6, y: 1 });
+  assert.equal(b.fills.indexOf(PLAYER), a.fills.indexOf(PLAYER), "1.4 still belongs to tile 1");
+  assert.ok(c.fills.indexOf(PLAYER) > a.fills.indexOf(PLAYER), "1.6 belongs to tile 2, drawn later");
+  assert.notDeepEqual(a.log, b.log, "the sprite moved");
+  for (const p of [{ x: NaN, y: 1 }, { x: 1, y: Infinity }, { x: -0.7, y: 1 }, { x: 2.6, y: 1 }]) assert.deepEqual(at(p).log, paint(rows).x.log);
+});

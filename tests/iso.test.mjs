@@ -62,3 +62,17 @@ test("order lists every tile once, back to front", () => {
   assert.deepEqual(o[0], [0, 0]);
   assert.deepEqual(o[o.length - 1], [w - 1, h - 1]);
 });
+
+test("along walks a trail: ends are exact, in between blends, out of range clamps", () => {
+  const t = [[0, 0], [2, 0], [2, 4]];
+  assert.deepEqual(Iso.along(t, 0), { x: 0, y: 0 });
+  assert.deepEqual(Iso.along(t, 0.5), { x: 1, y: 0 });
+  assert.deepEqual(Iso.along(t, 1), { x: 2, y: 0 });
+  assert.deepEqual(Iso.along(t, 1.5), { x: 2, y: 2 });
+  assert.deepEqual(Iso.along(t, 2), { x: 2, y: 4 });
+  assert.deepEqual(Iso.along(t, -3), { x: 0, y: 0 });
+  assert.deepEqual(Iso.along(t, 99), { x: 2, y: 4 });
+  assert.deepEqual(Iso.along(t, NaN), { x: 0, y: 0 });
+  assert.deepEqual(Iso.along([[3, 1]], 5), { x: 3, y: 1 });
+  assert.equal(Iso.along([], 0), null);
+});

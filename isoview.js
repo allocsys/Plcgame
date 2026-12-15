@@ -86,18 +86,23 @@
     x.strokeStyle = "#e8b04a"; x.lineWidth = 2; x.stroke();
   }
 
-  // Terrain plus things. o = { player: {x, y}, shelters: [[i, j]], fires: [{x, y}], night: bool }.
+  // Terrain plus things. o = { player: {x, y} (may be fractional), shelters: [[i, j]], fires: [{x, y}], night: bool }.
   // At night the picture is tinted blue (only where something was painted) and each fire gets a warm glow.
   function drawScene(x, v, rows, o = {}) {
     const at = new Map(), put = (i, j, k) => { const key = i + "," + j; if (!at.has(key)) at.set(key, []); at.get(key).push(k) }, s = v.tw / Iso.TW;
     const inside = (i, j) => Number.isInteger(i) && Number.isInteger(j) && j >= 0 && j < rows.length && i >= 0 && i < rows[0].length;
     (o.shelters || []).forEach(([i, j]) => inside(i, j) && put(i, j, "tent"));
     (o.fires || []).forEach(f => inside(f.x, f.y) && put(f.x, f.y, "fire"));
-    if (o.player && inside(o.player.x, o.player.y)) put(o.player.x, o.player.y, "player");
+    // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
+    const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
+    if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj)) put(pi, pj, "player");
     drawTerrain(x, v, rows, (i, j) => {
       const ks = at.get(i + "," + j); if (!ks) return;
       const p = spot(v, rows, i, j);
-      for (const k of ks) { if (k == "tent") drawTent(x, p, s); else if (k == "fire") drawFire(x, p, s); else { ring(x, v, rows, i, j); drawPlayer(x, p, s) } }
+      for (const k of ks) {
+        if (k == "tent") drawTent(x, p, s); else if (k == "fire") drawFire(x, p, s);
+        else { ring(x, v, rows, i, j); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, j) }, s) }
+      }
     });
     if (o.night) {
       x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40,.38)"; x.fillRect(0, 0, v.width, v.height); x.restore();

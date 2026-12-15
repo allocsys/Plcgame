@@ -33,8 +33,9 @@ async function send(t, shown) {
     const raw = await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]);
     const a = Turn.readReply(raw, S.world);
     add("n", a.plan.narration);
-    const res = Survival.runPlan(S.g, S.world, a.plan);
+    const before = scene(S.g), res = Survival.runPlan(S.g, S.world, a.plan);
     for (const [c, x] of Turn.logLines(res.events)) add(c, x);
+    await walk(res.trail, before);
     if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
     else if (res.stopped == "time") add("dice", "That is enough for now.");
     Engine.mergeMemory(S.mem, { ...a.update, summary: sumReq ? a.update.summary : "" });
@@ -57,12 +58,33 @@ function finish() {
 }
 
 // ---- Map: isometric view of the island (isoview.js paints the terrain, the player, fires and shelters) ----
+let anim = null; // while the walk plays: the scene as it was before the plan, with the player between tiles
+const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), night: Survival.isNight(g.time) });
 function drawMap() {
   const c = $("#map"), rows = S.world.rows, w = rows[0].length, h = rows.length, g = S.g;
   const v = Iso.view(w, h, { lift: 34 });
   c.width = v.width; c.height = v.height;
   const x = c.getContext("2d"); if (!x) return;
-  IsoView.drawScene(x, v, rows, { player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), fires: g.fires.filter(f => f.until > g.time), night: Survival.isNight(g.time) });
+  IsoView.drawScene(x, v, rows, anim || scene(g));
+}
+// Walk the player along the trail the engine recorded. Purely visual: the engine has already run the plan.
+// Never blocks the game: skipped for reduced motion or a one-tile trail, and always ends within a hard time limit.
+const STEP_MS = 140, WALK_MAX_MS = 3600;
+async function walk(trail, before) {
+  const calm = typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (calm || !trail || trail.length < 2 || typeof requestAnimationFrame != "function") return;
+  const total = Math.min(WALK_MAX_MS, (trail.length - 1) * STEP_MS);
+  try {
+    await new Promise(done => {
+      const t0 = performance.now(), cap = setTimeout(done, total + 1500);
+      const frame = now => {
+        const t = Math.min(1, (now - t0) / total);
+        anim = { ...before, player: Iso.along(trail, t * (trail.length - 1)) }; drawMap();
+        if (t < 1) requestAnimationFrame(frame); else { clearTimeout(cap); done() }
+      };
+      requestAnimationFrame(frame);
+    });
+  } catch { } finally { anim = null }
 }
 
 const NEEDS = [["hunger", "\uD83C\uDF56", "Hunger"], ["thirst", "\uD83D\uDCA7", "Thirst"], ["warmth", "\uD83D\uDD25", "Warmth"], ["energy", "\u26A1", "Energy"]];
