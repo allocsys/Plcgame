@@ -11,7 +11,9 @@
     F: { top: "#34593a", up: 4, tree: 15 },
     S: { top: "#c9b57a", up: 3 },
     R: { top: "#80837f", up: 11 },
-    W: { top: "#2b5f8f", up: 0 }
+    W: { top: "#2b5f8f", up: 0 },
+    M: { top: "#4b5339", up: 2 },
+    H: { top: "#6d7c42", up: 9 }
   };
   const UNKNOWN = { top: "#000000", up: 0 };
 
@@ -42,6 +44,12 @@
       poly(x, [d[2], d[1], { x: d[1].x, y: d[1].y + look.up }, { x: d[2].x, y: d[2].y + look.up }], shade(look.top, .78));
     }
     poly(x, d, top);
+    const mx = (d[1].x + d[3].x) / 2, my = (d[0].y + d[2].y) / 2, u = v.tw / Iso.TW;
+    if (k === "M") { // a puddle and a few reeds
+      ell(x, mx - 4 * u, my + u, 6 * u, 2.4 * u, "#2f4a52");
+      for (const dx of [3, 6, 9]) poly(x, [{ x: mx + dx * u - u, y: my + u }, { x: mx + dx * u + u, y: my + u }, { x: mx + dx * u, y: my - (4 + jt * 4) * u }], "#8a8f4e");
+    }
+    if (k === "H") poly(x, [{ x: mx - 9 * u, y: my + u }, { x: mx + 9 * u, y: my + u }, { x: mx + (jt - .5) * 4 * u, y: my - (6 + jt * 3) * u }], shade(look.top, 1.18));
     if (look.tree) {
       const cx = (d[1].x + d[3].x) / 2, by = (d[0].y + d[2].y) / 2 + 3, hw = v.tw * .2, h = look.tree * (.85 + jt * .3);
       poly(x, [{ x: cx - hw, y: by }, { x: cx + hw, y: by }, { x: cx, y: by - h }], shade("#1f4a2a", .9 + jt * .3));
@@ -79,6 +87,17 @@
     poly(x, [pt(p, s, -3.6, 1), pt(p, s, 3.6, 1), pt(p, s, 2.6, -9), pt(p, s, -2.6, -9)], "#d9573f");
     ell(x, p.x, p.y - 12 * s, 3.2 * s, 3.2 * s, "#f0cfa0");
   }
+  // Animals: deer and boar stand on their tile, a fish shoal is two ripples of fins on the water.
+  function drawAnimal(x, p, s, kind) {
+    if (kind === "fish") { for (const [dx, dy] of [[-4, -1], [4, 2]]) poly(x, [pt(p, s, dx - 3, dy), pt(p, s, dx + 2, dy - 2), pt(p, s, dx + 2, dy + 2)], "#a8dcea"); return }
+    const body = kind === "deer" ? "#b98555" : "#4a3b35";
+    ell(x, p.x, p.y + s, 6 * s, 2.4 * s, "rgba(0,0,0,.3)");
+    ell(x, p.x, p.y - 4 * s, 5.5 * s, 3.4 * s, body);
+    ell(x, p.x + 5 * s, p.y - (kind === "deer" ? 8 : 4) * s, 2.4 * s, 2.2 * s, body);
+    for (const dx of [-3.5, 2.5]) poly(x, [pt(p, s, dx, -3), pt(p, s, dx + 1.4, -3), pt(p, s, dx + .7, 1.5)], body);
+    if (kind === "deer") poly(x, [pt(p, s, 4, -9.5), pt(p, s, 3, -14), pt(p, s, 6, -9.5)], "#e6d3ac");
+    else poly(x, [pt(p, s, 6.6, -3.5), pt(p, s, 9, -5), pt(p, s, 7.4, -2.6)], "#eee6d2");
+  }
   // Outline of the tile the player stands on.
   function ring(x, v, rows, i, j) {
     const o = Iso.toScreen(v, 0, 0), u = up(rows, i, j), d = Iso.diamond(i, j, v.tw, v.th);
@@ -91,6 +110,7 @@
   function drawScene(x, v, rows, o = {}) {
     const at = new Map(), put = (i, j, k) => { const key = i + "," + j; if (!at.has(key)) at.set(key, []); at.get(key).push(k) }, s = v.tw / Iso.TW;
     const inside = (i, j) => Number.isInteger(i) && Number.isInteger(j) && j >= 0 && j < rows.length && i >= 0 && i < rows[0].length;
+    (o.animals || []).forEach(a => inside(a.x, a.y) && put(a.x, a.y, a.kind));
     (o.shelters || []).forEach(([i, j]) => inside(i, j) && put(i, j, "tent"));
     (o.fires || []).forEach(f => inside(f.x, f.y) && put(f.x, f.y, "fire"));
     // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
@@ -100,7 +120,7 @@
       const ks = at.get(i + "," + j); if (!ks) return;
       const p = spot(v, rows, i, j);
       for (const k of ks) {
-        if (k == "tent") drawTent(x, p, s); else if (k == "fire") drawFire(x, p, s);
+        if (k == "tent") drawTent(x, p, s); else if (k == "fire") drawFire(x, p, s); else if (k != "player") drawAnimal(x, p, s, k);
         else { ring(x, v, rows, i, j); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, j) }, s) }
       }
     });

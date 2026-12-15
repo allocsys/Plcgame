@@ -551,3 +551,20 @@ test("a plan that works in clear weather still runs in a storm without errors, a
   assert.equal(back.time, s.time); assert.equal(back.wseed, s.wseed); assert.equal(S.weatherOf(back), S.weatherOf(s));
   assert.deepEqual(back.fires, s.fires); assert.deepEqual(back.shelters, s.shelters);
 });
+
+test("animals are deterministic and live on fitting terrain", () => {
+  const w = S.genWorld(5), a = S.animals(w);
+  assert.deepEqual(a, S.animals(S.genWorld(5)));
+  const home = { deer: "GH", boar: "FM", fish: "W" };
+  assert.ok(a.length > 0);
+  for (const s of a) assert.ok(home[s.kind].includes(S.tile(w, s.x, s.y)), s.kind);
+});
+
+test("swamp and hills appear, and a deer spot can be hunted outside the forest", () => {
+  const all = [1, 2, 3, 4, 5].map(n => S.genWorld(n).rows.join("")).join("");
+  assert.ok(all.includes("M") && all.includes("H"));
+  const w = { rows: Array(24).fill("G".repeat(24)), start: [0, 0], seed: 3 }, deer = S.animals(w).find(a => a.kind === "deer");
+  const g = S.newGame(w); g.x = deer.x; g.y = deer.y;
+  assert.ok(S.doAct(g, w, "hunt", () => 0).ok);
+  assert.equal(g.inv.meat, 2);
+});
