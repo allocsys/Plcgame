@@ -224,3 +224,13 @@ button.chip.item:disabled{opacity:.5;cursor:default}
 #scnlist .scn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;min-height:64px;padding:11px 14px;border-radius:var(--r);background:linear-gradient(180deg,var(--raise),var(--panel));border-color:#ffffff1f}
 #scnlist .scn b{font:600 17px var(--serif);color:var(--lamp)}
 #scnlist .scn span{font-size:14px;line-height:1.4;color:var(--mute)}
+
+/* hero creator */
+#hero .sheet{max-height:86dvh;overflow-y:auto;overscroll-behavior:contain}
+#herolist{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+#herolist .cls{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;min-height:64px;padding:11px 14px;border-radius:var(--r);background:linear-gradient(180deg,var(--raise),var(--panel));border-color:#ffffff1f}
+#herolist .cls b{font:600 17px var(--serif);color:var(--lamp)}
+#herolist .cls span{font-size:14px;line-height:1.4;color:var(--mute)}
+#herolist .cls em{font:600 12px ui-monospace,monospace;font-style:normal;color:var(--ok)}
+#herolist .cls[aria-pressed="true"]{border-color:var(--lamp);box-shadow:0 0 0 1px var(--lamp),0 4px 18px #e8b04a33}
+#hero .row{margin-top:18px}
