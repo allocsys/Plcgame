@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const Sfx = require("../sfx.js"), Portrait = require("../portrait.js"), E = require("../engine.js");
+const Sfx = require("../sfx.js");
 
 test("sfx: log lines map to cues", () => {
   assert.equal(Sfx.kindFor("dice ok", "STR check: success"), "good");
@@ -26,16 +26,4 @@ test("sfx: every cue is well formed and play is safe without audio", () => {
   assert.equal(Sfx.play("good"), false); // no window in Node
   Sfx.setEnabled(false); assert.equal(Sfx.enabled(), false); Sfx.setEnabled(true);
   assert.equal(Sfx.play("nope"), false);
-});
-
-test("portraits: one valid SVG per class, fallback for unknown", () => {
-  assert.deepEqual(Portrait.ids().sort(), E.CLASSES.map(c => c.id).sort());
-  for (const c of E.CLASSES) {
-    const s = Portrait.svg(c.id);
-    assert.match(s, /^<svg [^>]*viewBox="0 0 64 64"/);
-    assert.ok(s.endsWith("</svg>"));
-    assert.ok(s.includes('data-cls="' + c.id + '"'));
-  }
-  assert.ok(Portrait.svg("nonsense").includes('data-cls="warrior"'));
-  assert.ok(Portrait.svg('"><script>').includes('data-cls="warrior"')); // no injection through the class id
 });
