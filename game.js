@@ -104,7 +104,7 @@ $("#cfg").onclick=openCfg;
 $("#x").onclick=()=>$("#dlg").close();
 $("#dlg").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 $("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
-$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg)}catch{};R.reset();$("#dlg").close();start()};
+$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};try{LS.pclCfg=JSON.stringify(cfg)}catch{}R.reset();$("#dlg").close();start()};
 $("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be lost."))return;S=fresh();$("#dlg").close();paint();ui();start()};
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
 $("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
