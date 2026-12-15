@@ -32,7 +32,7 @@ body.mapoff .view{display:none}
 #map .fog{background:#0b1210;color:var(--line)}
 #map .me{outline:2px solid var(--lamp)}
 [hidden]{display:none!important}
-.hpr{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600}
+.hpr{white-space:nowrap;display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600}
 .hp{height:8px;background:var(--line);border-radius:4px;width:96px;overflow:hidden}
 .hp i{display:block;height:100%;background:var(--ok);transition:width .4s}
 .stats{display:flex;flex-wrap:wrap;gap:4px 6px;font-size:13px;color:var(--mute)}
