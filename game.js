@@ -165,7 +165,9 @@ function ui() {
   const items = Object.entries(g.inv).filter(([, n]) => n > 0);
   $("#inv").replaceChildren(...(items.length ? items.map(([k, n]) => chip("\u2726 " + n + " " + k, "item")) : [chip("empty pack", "item")]));
   drawMap();
-  $("#choices").replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }));
+  const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
+  $("#peek").textContent = last ? last[1] : "";
+  dock();.replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }));
   toEnd();
   document.querySelectorAll("#f input,#f button").forEach(b => b.disabled = busy || g.over);
   $("#st").textContent = busy ? "\u2726 The island stirs" : g.over ? "Game over. Open settings to start a new game." : (R.via ? "via " + R.via : "");
@@ -194,12 +196,18 @@ $("#qbtn").onclick = openJournal;
 $("#qx").onclick = () => $("#qlog").close();
 $("#qlog").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
 
-// Map toggle: the choice is remembered.
-function showMap(on) { document.body.classList.toggle("mapoff", !on); $("#mapt").setAttribute("aria-expanded", String(on)); try { LS.pclMap = on ? "1" : "0" } catch { } }
-$("#mapt").onclick = () => showMap(document.body.classList.contains("mapoff"));
+// Pull-up story sheet (phones): collapsed it is a slim bar (needs, last line, suggestions) and the world fills the screen; open shows the full story.
+const isOpen = () => document.body.classList.contains("open");
+// --dock = height of the collapsed bar, so the island is centred in the free space above it.
+function dock() { if (isOpen()) return; const h = innerHeight - $("#sheet").getBoundingClientRect().top; if (h > 0 && h < innerHeight) document.documentElement.style.setProperty("--dock", Math.round(h) + "px") }
+function setOpen(on) { document.body.classList.toggle("open", on); const b = $("#grab"); b.setAttribute("aria-expanded", String(on)); b.setAttribute("aria-label", on ? "Hide the story" : "Show the story"); if (on) toEnd(); else dock() }
+$("#grab").onclick = $("#peek").onclick = () => setOpen(!isOpen());
+addEventListener("resize", dock);
+if (typeof ResizeObserver == "function") new ResizeObserver(dock).observe($("#sheet"));
 
 // Tap a tile on the map to walk there. The canvas is drawn "contain" inside its padding, so map the tap back to canvas pixels first.
 $("#map").addEventListener("click", e => {
+  if (isOpen()) return setOpen(false); // a tap on the world first closes the story
   if (busy || S.g.over) return;
   const c = $("#map"), r = c.getBoundingClientRect(), cs = getComputedStyle(c), pl = parseFloat(cs.paddingLeft) || 0, pt = parseFloat(cs.paddingTop) || 0;
   const cw = r.width - pl - (parseFloat(cs.paddingRight) || 0), ch = r.height - pt - (parseFloat(cs.paddingBottom) || 0);
@@ -221,5 +229,5 @@ $("#again").onclick = newGame;
 $("#endx").onclick = () => $("#end").close();
 $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; send(v) } };
 Sfx.setEnabled(LS.pclSnd !== "0");
-paint(); ui(); showMap(LS.pclMap !== "0"); start();
+paint(); ui(); start();
 { const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()) }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
