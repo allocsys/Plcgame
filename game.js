@@ -11,19 +11,19 @@ const ROLES={
  advisor:"ROLE: ADVISOR. Keep narration brief, then give out-of-character tactical advice about risks and opportunities."};
 const load=k=>{try{return JSON.parse(LS[k])}catch{return null}};
 const okSave=s=>s&&typeof s=="object"&&Number.isFinite(s.hp)&&Number.isFinite(s.max)&&s.max>0&&s.st&&typeof s.st=="object"&&[s.inv,s.seen,s.h,s.log].every(Array.isArray)&&G[s.y]?.[s.x]!==undefined;
-const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.mem=Engine.cleanMemory(s.mem);s.time=Number.isInteger(s.time)&&s.time>=0?s.time:0;s.camps=[...new Set(Array.isArray(s.camps)?s.camps:[])].filter(k=>/^\d,\d$/.test(k)&&G[+k[2]]?.[+k[0]]&&G[+k[2]][+k[0]]!="V").slice(0,Engine.MAX_CAMPS);s.won=!!s.won;s.over=!!s.over||s.won;s.fight=s.over?null:Engine.cleanFight(s.fight);Engine.cleanGear(s);Engine.cleanProgress(s);Engine.cleanFen(s);Engine.cleanScenario(s);return s};
+const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.mem=Engine.cleanMemory(s.mem);s.time=Number.isInteger(s.time)&&s.time>=0?s.time:0;s.camps=[...new Set(Array.isArray(s.camps)?s.camps:[])].filter(k=>/^\d,\d$/.test(k)&&G[+k[2]]?.[+k[0]]&&G[+k[2]][+k[0]]!="V").slice(0,Engine.MAX_CAMPS);s.won=!!s.won;s.over=!!s.over||s.won;s.fight=s.over?null:Engine.cleanFight(s.fight);Engine.cleanGear(s);Engine.cleanProgress(s);Engine.cleanFen(s);Engine.cleanScenario(s);Engine.cleanHero(s);return s};
 let cfg=load("pclCfg"),busy=false,S=load("pclSave");
 if(!cfg||typeof cfg!="object"||!DEF[cfg.prov])cfg={prov:"anthropic"};
 S=okSave(S)?tidy(S):fresh();
 let pend=false; // a travel move is in flight: do not persist it until the AI has answered
 const persist=()=>{if(pend)return;try{LS.pclSave=JSON.stringify(S)}catch{}};
-function fresh(scn){const s={scn:Engine.scenario(scn).id,hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false,mem:Engine.emptyMem(),time:0,camps:[],fight:null,xp:0,lvl:1,pts:0,eq:{weapon:"Rusty sword",charm:null},lit:0,fen:Engine.freshFen()};reveal(s);return s}
+function fresh(scn,cls,name){const h=Engine.makeHero(cls,name),s={scn:Engine.scenario(scn).id,cls:h.cls,name:h.name,hp:h.hp,max:h.max,st:h.st,inv:h.inv,x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false,won:false,mem:Engine.emptyMem(),time:0,camps:[],fight:null,xp:0,lvl:1,pts:0,eq:h.eq,lit:0,fen:Engine.freshFen()};reveal(s);return s}
 function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
-const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; level ${S.lvl}; ${Object.keys(S.st).map(k=>k+" +"+Engine.statBonus(S,k)).join(", ")}; items: ${S.inv.join(", ")||"none"}${Object.values(S.eq).filter(Boolean).length?" (equipped: "+Object.values(S.eq).filter(Boolean).join(", ")+")":""}; companion Fen: ${Engine.fenStatus(S)}; location: ${T[G[S.y][S.x]][1]}; time: day ${Engine.dayNum(S.time)}, ${Engine.isNight(S.time)?"night":"daylight"}${Engine.lit(S)?", torch lit":""}${S.fight?"; in combat with "+S.fight.name:""}]`;
+const stateLine=()=>`[STATE hero ${Engine.heroText(S)}; hp ${S.hp}/${S.max}; level ${S.lvl}; ${Object.keys(S.st).map(k=>k+" +"+Engine.statBonus(S,k)).join(", ")}; items: ${S.inv.join(", ")||"none"}${Object.values(S.eq).filter(Boolean).length?" (equipped: "+Object.values(S.eq).filter(Boolean).join(", ")+")":""}; companion Fen: ${Engine.fenStatus(S)}; location: ${T[G[S.y][S.x]][1]}; time: day ${Engine.dayNum(S.time)}, ${Engine.isNight(S.time)?"night":"daylight"}${Engine.lit(S)?", torch lit":""}${S.fight?"; in combat with "+S.fight.name:""}]`;
 const SYS=()=>`You run "The Hollow Crown", a dark-fantasy RPG. The player must cross the land and reach the Hollow Tower to recover the lost crown. The game ENGINE owns all numbers, the map and the dice: never invent rolls, never move the player, never contradict the STATE line. For risky actions, request a check instead of deciding the result.
 Reply with ONLY JSON: {"narration":"2-3 short paragraphs, max 110 words","check":null or {"stat":"STR|DEX|WIS|CHA","tier":"trivial|easy|moderate|hard|deadly","stakes":"harm|loot|heal|none","success":"1 sentence","fail":"1 sentence","item":"optional short item name when stakes is loot"},"choices":["3 short next actions"],"encounter":null or {"name":"enemy, max 3 words","tier":"trivial|easy|moderate|hard|deadly"}}
 Optional memory fields, to keep the story consistent over a long game: "bible" (ONLY when no STORY BIBLE is given below: 2-3 sentences setting this playthrough's scenario (follow the SCENARIO line), tone, a hook and 3 named NPCs with goals; the Hollow Tower and the crown stay the goal), "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new or changed NPCs and plot facts worth remembering, max 3 each). Obey the memory below and never contradict it. If the user message contains [SUMMARIZE], also add "summary": at most 110 words that replace EARLIER EVENTS and fold in the 2 oldest exchanges of the history shown.
-Use "encounter" only when a hostile creature or person forces a fight: the engine then runs the combat itself (HP, attacks, defence, fleeing). Narrate only the confrontation, keep "check" null and never write combat results. When the message has [ENGINE: event: ...], narrate that event happening as part of the arrival, keep "check" and "encounter" null and never write its result: the engine applies it. Later turns may show [ENGINE: combat ...] with the outcome: continue the story from it. The STATE line gives companion Fen's status: with you he speaks and acts as the player's ally, down means wounded and silent, lost means dead and gone. Keep him consistent with it and never write his HP, wounds or death yourself: the engine decides.
+Use "encounter" only when a hostile creature or person forces a fight: the engine then runs the combat itself (HP, attacks, defence, fleeing). Narrate only the confrontation, keep "check" null and never write combat results. When the message has [ENGINE: event: ...], narrate that event happening as part of the arrival, keep "check" and "encounter" null and never write its result: the engine applies it. Later turns may show [ENGINE: combat ...] with the outcome: continue the story from it. The STATE line names the player's hero: address the player by that name and keep the class in mind. The STATE line gives companion Fen's status: with you he speaks and acts as the player's ally, down means wounded and silent, lost means dead and gone. Keep him consistent with it and never write his HP, wounds or death yourself: the engine decides.
 Use "check" whenever the outcome is uncertain or risky: the engine then sets the DC, rolls the dice and applies any damage, healing or loot itself. Night makes checks harder: when the STATE line says night, describe darkness and danger. Never write numbers for DC, damage, healing or HP, and never say in "narration" that the player gained or lost HP or items: narrate the attempt only. The "success" and "fail" sentences describe the result and are shown after the roll.
 ${Engine.scenarioText(S.scn)}
 ${ROLES[S.role]}
@@ -148,7 +148,7 @@ function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cf
 function openQuest(){
  const q=Engine.questLog(S),out=[],el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e},
   ul=a=>{const e=document.createElement("ul");e.append(...a.map(t=>el("li",t)));return e};
- out.push(el("h3","Scenario"),el("p",Engine.scenario(S.scn).name),el("h3","Goal"),el("p",(q.done?"\u2713 ":"")+q.goal,q.done?"qdone":""));
+ out.push(el("h3","Hero"),el("p",q.hero),el("h3","Scenario"),el("p",Engine.scenario(S.scn).name),el("h3","Goal"),el("p",(q.done?"\u2713 ":"")+q.goal,q.done?"qdone":""));
  if(q.failed)out.push(el("p","You have fallen. The crown is still out there.","qfail"));
  if(q.bible)out.push(el("h3","The tale"),el("p",q.bible));
  if(q.npcs.length)out.push(el("h3","People"),ul(q.npcs.map(n=>n.name+(n.note?": "+n.note:""))));
@@ -170,16 +170,26 @@ $("#x").onclick=()=>$("#dlg").close();
 $("#dlg").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 $("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
 $("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};try{LS.pclCfg=JSON.stringify(cfg)}catch{}R.reset();$("#dlg").close();start()};
-function newGame(id){S=fresh(id);$("#dlg").close();$("#win").close();$("#scn").close();paint();ui();start()}
+function newGame(id,cls,name){S=fresh(id,cls,name);$("#dlg").close();$("#win").close();$("#scn").close();$("#hero").close();paint();ui();start()}
 // Scenario picker: shown before every new game. Buttons are built with textContent, no extra LLM call.
 function openScn(){
  const box=$("#scnlist");
- box.replaceChildren(...Engine.SCENARIOS.map(c=>{const b=document.createElement("button"),n=document.createElement("b"),d=document.createElement("span");b.type="button";b.className="scn";n.textContent=c.name;d.textContent=c.blurb;b.append(n,d);b.onclick=()=>newGame(c.id);return b}));
+ box.replaceChildren(...Engine.SCENARIOS.map(c=>{const b=document.createElement("button"),n=document.createElement("b"),d=document.createElement("span");b.type="button";b.className="scn";n.textContent=c.name;d.textContent=c.blurb;b.append(n,d);b.onclick=()=>openHero(c.id);return b}));
  $("#scn").showModal()}
 $("#new").onclick=()=>{if(confirm("Start a new game? Current progress will be lost."))openScn()};
 $("#again").onclick=openScn;
 $("#scnx").onclick=()=>$("#scn").close();
 $("#scn").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
+// Character creation: shown after the scenario. Pick a class and name the hero. Built with textContent, no extra LLM call.
+let heroScn=Engine.DEFAULT_SCN,heroCls=Engine.DEFAULT_CLS;
+function openHero(scn){
+ heroScn=scn;heroCls=Engine.DEFAULT_CLS;
+ const box=$("#herolist"),mark=()=>box.querySelectorAll(".cls").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id==heroCls)));
+ box.replaceChildren(...Engine.CLASSES.map(c=>{const b=document.createElement("button"),n=document.createElement("b"),d=document.createElement("span"),k=document.createElement("em");b.type="button";b.className="cls";b.dataset.id=c.id;n.textContent=c.name;d.textContent=c.blurb;k.textContent="HP "+c.hp+" \u00b7 "+Object.entries(c.st).filter(([,v])=>v).map(([s,v])=>s+" +"+v).join(", ");b.append(n,d,k);b.onclick=()=>{heroCls=c.id;mark()};return b}));
+ mark();$("#hname").value="";$("#hero").showModal()}
+$("#hgo").onclick=()=>newGame(heroScn,heroCls,$("#hname").value);
+$("#herox").onclick=()=>$("#hero").close();
+$("#hero").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 $("#winx").onclick=()=>$("#win").close();
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
 $("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v&&S.fight)return add("err","You are in a fight: attack, defend or flee.");if(v){$("#in").value="";send(v)}};
