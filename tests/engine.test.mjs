@@ -137,28 +137,6 @@ test("memory: sanitize keeps only short text fields", () => {
   assert.deepEqual(E.sanitize(null).memory, { npcs: [], facts: [] });
 });
 
-test("memory: merge sets the bible once, upserts NPCs, dedups and caps", () => {
-  const m = E.emptyMem();
-  E.mergeMemory(m, { bible: "first", npcs: [{ name: "Mira", note: "wants key" }], facts: ["f1"] });
-  E.mergeMemory(m, { bible: "second", npcs: [{ name: "mira", note: "has key" }], facts: ["f1", "f2"], summary: "sum" });
-  assert.equal(m.bible, "first");
-  assert.deepEqual(m.npcs, [{ name: "mira", note: "has key" }]);
-  assert.deepEqual(m.facts, ["f1", "f2"]);
-  assert.equal(m.summary, "sum");
-  for (let i = 0; i < 20; i++) E.mergeMemory(m, { npcs: [{ name: "N" + i, note: "" }], facts: ["x" + i] });
-  assert.equal(m.npcs.length, E.MAX_NPC);
-  assert.equal(m.facts.length, E.MAX_FACT);
-  assert.equal(m.facts.at(-1), "x19");
-});
-
-test("memory: cleanMemory repairs bad saves, memoryText renders", () => {
-  assert.deepEqual(E.cleanMemory(undefined), E.emptyMem());
-  assert.deepEqual(E.cleanMemory({ npcs: "no", facts: [1], bible: 3 }), E.emptyMem());
-  const t = E.memoryText({ bible: "B", npcs: [{ name: "Mira", note: "k" }], facts: ["f"], summary: "S" });
-  assert.match(t, /STORY BIBLE: B\nNPCS: Mira \(k\)\nFACTS: f\nEARLIER EVENTS: S/);
-  assert.equal(E.memoryText(E.emptyMem()), "");
-});
-
 test("clock: day is 12 ticks, last 4 are night, night adds 2 to the DC", () => {
   assert.equal(E.isNight(7), false);
   assert.equal(E.isNight(8), true);

@@ -1,11 +1,11 @@
 // Turn helpers for the survival game: everything game.js does that needs no DOM, so the tests can cover it.
 // Builds the prompt, turns the AI reply into a safe plan, turns engine events into log lines, validates saves.
-// Loaded by index.html (global `Turn`) after survival.js and engine.js, and by the tests (CommonJS).
+// Loaded by index.html (global `Turn`) after survival.js and memory.js, and by the tests (CommonJS).
 (function () {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
   const Sv = node ? require("./survival.js") : globalThis.Survival;
-  const En = node ? require("./engine.js") : globalThis.Engine; // story memory only (cleanMemory, memoryText)
+  const Mem = node ? require("./memory.js") : globalThis.Memory;
 
   const SAVE_V = 2, MAX_LOG = 200, MAX_HIST = 60;
   const str = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
@@ -17,7 +17,7 @@
     return "    " + Array.from({ length: w }, (_, i) => i % 10).join("") + "\n" + world.rows.map((r, y) => pad(y) + "  " + r).join("\n");
   }
   function system(world, mem) {
-    const m = En.memoryText(En.cleanMemory(mem));
+    const m = Mem.memoryText(Mem.cleanMemory(mem));
     return `You narrate and plan a survival game: a castaway alone on a wild island. The game ENGINE owns the map, the clock, every number and every dice roll. You never invent results, never move the player yourself and never contradict the STATE line.
 The player only types what they want to do ("let's fish", "find shelter before dark"). You turn that intent into a short plan the engine can run, using only the ACTIONS below. The engine validates the plan, walks the route, rolls the chances and applies the results.
 Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":[[x,y],...],"steps":[{"act":"fish"},...],"choices":["up to 3 short next commands"]}
@@ -44,7 +44,7 @@ ${m || "(no memory yet)"}`;
   }
   const cleanChoices = v => (Array.isArray(v) ? v : []).map(c => str(c, 60)).filter(Boolean).slice(0, 3);
   // Memory update proposed by the AI, cleaned with the same caps as a stored memory.
-  const cleanUpdate = p => En.cleanMemory({ bible: p?.bible, npcs: p?.memory?.npcs, facts: p?.memory?.facts, summary: p?.summary });
+  const cleanUpdate = p => Mem.cleanMemory({ bible: p?.bible, npcs: p?.memory?.npcs, facts: p?.memory?.facts, summary: p?.summary });
   // One reply -> { plan, choices, update }. Everything the AI sent beyond this is dropped.
   function readReply(raw, world) {
     const p = parseReply(raw);
@@ -77,14 +77,14 @@ ${m || "(no memory yet)"}`;
   // A fresh game from a seed: { v, world, g, log, h, mem, choices }.
   function fresh(seed) {
     const world = Sv.genWorld(seed);
-    return { v: SAVE_V, world, g: Sv.newGame(world), log: [], h: [], mem: En.emptyMem(), choices: [] };
+    return { v: SAVE_V, world, g: Sv.newGame(world), log: [], h: [], mem: Mem.emptyMem(), choices: [] };
   }
   // Validate a stored save. Returns a safe save or null (then the caller starts a new game).
   function cleanSave(v) {
     if (!v || typeof v !== "object" || v.v !== SAVE_V) return null;
     const world = Sv.cleanWorld(v.world);
     if (!world) return null;
-    return { v: SAVE_V, world, g: Sv.cleanState(v.g, world), log: cleanLog(v.log), h: cleanHistory(v.h), mem: En.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
+    return { v: SAVE_V, world, g: Sv.cleanState(v.g, world), log: cleanLog(v.log), h: cleanHistory(v.h), mem: Mem.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
   }
 
   const api = { SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, endText, cleanHistory, cleanLog, fresh, cleanSave };

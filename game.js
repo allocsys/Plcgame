@@ -38,7 +38,7 @@ async function send(t, shown) {
     await walk(res.trail, before);
     if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
     else if (res.stopped == "time") add("dice", "That is enough for now.");
-    Engine.mergeMemory(S.mem, { ...a.update, summary: sumReq ? a.update.summary : "" });
+    Memory.mergeMemory(S.mem, { ...a.update, summary: sumReq ? a.update.summary : "" });
     S.h.push({ role: "user", content: user.replace("\n[SUMMARIZE]", "") }, { role: "assistant", content: a.plan.narration + Turn.outcome(res.events, S.g, S.world) });
     if (sumReq && a.update.summary) S.h = S.h.slice(-8); else if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
     S.choices = S.g.over ? [] : a.choices;
@@ -122,7 +122,7 @@ function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model 
 
 // Journal: the goal plus the story memory (tale, people, leads, summary). Text only (textContent), no extra LLM call.
 function openJournal() {
-  const m = Engine.cleanMemory(S.mem), out = [], el = (t, x, c) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; return e },
+  const m = Memory.cleanMemory(S.mem), out = [], el = (t, x, c) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; return e },
     ul = a => { const e = document.createElement("ul"); e.append(...a.map(t => el("li", t))); return e };
   out.push(el("h3", "Goal"), el("p", "Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days (" + S.g.signalDays.length + " so far)."));
   if (S.g.over) out.push(el("p", Turn.endText(S.g), S.g.escaped ? "qdone" : "qfail"));
