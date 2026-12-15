@@ -423,7 +423,14 @@
     return s;
   }
 
-  const api = { FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
+  // Quest log: a read-only view of the goal and the story memory for the quest panel. It changes no state and costs no LLM call.
+  const GOAL = "Cross the land, reach the Hollow Tower and recover the lost crown.";
+  function questLog(s) {
+    const m = cleanMemory(s && s.mem);
+    return { goal: GOAL, done: !!(s && s.won), failed: !!(s && s.over && !s.won), bible: m.bible, npcs: m.npcs, facts: m.facts, summary: m.summary };
+  }
+
+  const api = { questLog, FEN_MAX, FEN_HELP, freshFen, fenOn, fenStatus, healFen, cleanFen, EVENT_CHANCE, EVENTS, rollEvent, eventHint, applyEvent, LIT_TICKS, SLOTS, ITEMS, itemInfo, itemTip, statBonus, lit, dark, useItem, cleanGear, XP_CHECK, XP_FIGHT, MAX_LVL, MAX_STAT, LVL_HP, xpAt, levelFor, checkXp, fightXp, gainXp, spend, cleanProgress, FOES, ACTIONS, startFight, cleanFight, fightRound, STATS, TIERS, STAKES, LOC, LOOT, MAX_INV, LOOT_CHANCE, MAX_HIT, roll, rollDice, dcFor, odds, tierFromDc, sanitize, resolve, apply, arrive, isNight, dayNum, restPlace, rest, makeCamp, DAY_LEN, NIGHT_DC, REST_TICKS, CAMP_TICKS, MAX_CAMPS, emptyMem, cleanMemory, mergeMemory, memoryText, MAX_NPC, MAX_FACT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Engine = api;
 })();
