@@ -1,4 +1,6 @@
-const $=s=>document.querySelector(s),LS=localStorage;
+// Storage can be blocked, full or hold corrupt data: fall back to memory / defaults instead of crashing at load.
+const mem=new Map(),MEM=new Proxy({getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)},{get:(t,k)=>k in t?t[k]:mem.get(k),set:(t,k,v)=>(mem.set(k,String(v)),true)});
+const $=s=>document.querySelector(s),LS=(()=>{try{localStorage.getItem("pcl");return localStorage}catch{return MEM}})();
 const G=["FFHHHC","FRRMHH","WRVRFF","WWRFTH","WFFMFH","WWFFCH"];
 const T={V:["🏘","Oakhollow Village"],R:["🛤","the Old Road"],F:["🌲","the Whispering Wood"],H:["⛰","the Windy Hills"],M:["🏚","the Sunken Ruins"],C:["🕳","the Bone Cave"],W:["🌊","the Black Lake"],T:["🗼","the Hollow Tower"]};
 const DEF={anthropic:"auto",openai:"auto",gemini:"auto"};
@@ -7,7 +9,13 @@ const ROLES={
  director:"ROLE: DIRECTOR. Steer pacing, add twists, complications and foreshadowing; keep stakes rising.",
  companion:"ROLE: COMPANION. Also voice Fen, a witty, loyal ally travelling with the player; Fen reacts and offers opinions in dialogue.",
  advisor:"ROLE: ADVISOR. Keep narration brief, then give out-of-character tactical advice about risks and opportunities."};
-let cfg=JSON.parse(LS.pclCfg||'{"prov":"anthropic"}'),busy=false,S=JSON.parse(LS.pclSave||"null")||fresh();
+const load=k=>{try{return JSON.parse(LS[k])}catch{return null}};
+const okSave=s=>s&&typeof s=="object"&&Number.isFinite(s.hp)&&Number.isFinite(s.max)&&s.max>0&&s.st&&typeof s.st=="object"&&[s.inv,s.seen,s.h,s.log].every(Array.isArray)&&G[s.y]?.[s.x]!==undefined;
+const tidy=s=>{s.log=s.log.filter(e=>Array.isArray(e)&&typeof e[0]=="string"&&typeof e[1]=="string");s.choices=Array.isArray(s.choices)?s.choices:[];if(!ROLES[s.role])s.role="narrator";s.over=!!s.over;return s};
+let cfg=load("pclCfg"),busy=false,S=load("pclSave");
+if(!cfg||typeof cfg!="object"||!DEF[cfg.prov])cfg={prov:"anthropic"};
+S=okSave(S)?tidy(S):fresh();
+const persist=()=>{try{LS.pclSave=JSON.stringify(S)}catch{}};
 function fresh(){const s={hp:20,max:20,st:{STR:2,DEX:1,WIS:1,CHA:0},inv:["Rusty sword","Torch"],x:2,y:2,seen:[],h:[],role:"narrator",log:[],choices:[],over:false};reveal(s);return s}
 function reveal(s){for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(s.x+i)+","+(s.y+j);if(!s.seen.includes(k))s.seen.push(k)}}
 const stateLine=()=>`[STATE hp ${S.hp}/${S.max}; ${Object.entries(S.st).map(([k,v])=>k+" +"+v).join(", ")}; items: ${S.inv.join(", ")||"none"}; location: ${T[G[S.y][S.x]][1]}]`;
@@ -37,7 +45,7 @@ function roll(e,final){ // d20 tumble; the live region already announced the fin
 
 const toEnd=()=>{const s=$("#story");s.scrollTop=s.scrollHeight};
 function mk([c,t]){const e=document.createElement(c.startsWith("dice")?"div":"p");e.className=c;e.textContent=t;return e}
-function add(c,t){if(!t)return;S.log.push([c,t]);const e=mk([c,t]);e.classList.add("fresh");$("#log").append(e);toEnd();LS.pclSave=JSON.stringify(S);return e}
+function add(c,t){if(!t)return;S.log.push([c,t]);const e=mk([c,t]);e.classList.add("fresh");$("#log").append(e);toEnd();persist();return e}
 function apply(r){
  add("n",r.text);const fx=Engine.apply(S,r);
  if(fx.added)add("dice ok","+ "+fx.added);else if(fx.blocked)add("dice",fx.blocked);
@@ -83,7 +91,7 @@ function ui(){
  toEnd();
  document.querySelectorAll(".pad button,#f button").forEach(b=>b.disabled=busy||S.over);
  $("#st").textContent=busy?"The story stirs...":(R.via?"via "+R.via:"");
- LS.pclSave=JSON.stringify(S)}
+ persist()}
 function paint(){$("#log").replaceChildren(...S.log.map(mk));toEnd()}
 function start(){if(!S.log.length)send("Begin the adventure with the opening scene in Oakhollow Village.")}
 function openCfg(){$("#prov").value=cfg.prov;$("#model").value=cfg.model||DEF[cfg.prov];$("#key").value=cfg.key||"";$("#dlg").showModal()}
@@ -96,7 +104,7 @@ $("#cfg").onclick=openCfg;
 $("#x").onclick=()=>$("#dlg").close();
 $("#dlg").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 $("#prov").onchange=e=>$("#model").value=DEF[e.target.value];
-$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg);R.reset();$("#dlg").close();start()};
+$("#save").onclick=()=>{cfg={prov:$("#prov").value,model:$("#model").value.trim()||DEF[$("#prov").value],key:$("#key").value.trim()};LS.pclCfg=JSON.stringify(cfg)}catch{};R.reset();$("#dlg").close();start()};
 $("#new").onclick=()=>{if(!confirm("Start a new game? Current progress will be lost."))return;S=fresh();$("#dlg").close();paint();ui();start()};
 $("#role").onchange=e=>{S.role=e.target.value;add("dice","AI role: "+S.role)};
 $("#f").onsubmit=e=>{e.preventDefault();const v=$("#in").value.trim();if(v){$("#in").value="";send(v)}};
