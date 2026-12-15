@@ -27,6 +27,8 @@ The island is drawn on a 2D canvas as an isometric view (`iso.js` for the math, 
 ## Develop
 `node scripts/check.mjs` (syntax) and `node --test tests/*.test.mjs` (unit tests). Both run in GitHub Actions on every PR. Work on branches and merge through PRs; documentation-only changes skip CI.
 
+**Browser smoke test** (by hand, not in CI, nothing added to the repo's dependencies): in any scratch folder run `npm i playwright-core`, then from the repo `PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core/index.mjs node scripts/smoke.mjs`. It serves the repo, opens it in headless Chrome at phone size with no API key, plays a few turns, opens the menu, journal, craft panel and settings, checks that nothing overflows the screen and that the console stays clean. Set `CHROME` for another Chrome path and `SHOTS=/dir` to save screenshots.
+
 ## Deploy
 Static site: import the repo into Vercel (no build settings needed). Only `main` deploys.
 

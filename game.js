@@ -215,7 +215,7 @@ function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model 
 // Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping food eats, herbs treat, wood opens the craft panel.
 const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"]];
 function slot(icon, name, n, off, tap) {
-  const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; b.append(Icons.el(icon)); e.append(b);
+  const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; e.className = "slot"; b.append(Icons.el(icon)); e.append(b);
   e.title = name; e.setAttribute("aria-label", n == null ? name : name + ": " + n); e.disabled = off; e.onclick = tap;
   if (n) { const i = document.createElement("i"); i.textContent = n; e.append(i) }
   return e

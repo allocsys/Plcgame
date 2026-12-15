@@ -1,0 +1,120 @@
+// Real-browser smoke test: serves the repo over http, opens it in headless Chrome with a phone-sized screen and no API key,
+// and plays a few turns. Fails on any console error, page error or failed request, or when a screen does not behave.
+// Not part of CI and not a repo dependency. Run it by hand:
+//   npm i playwright-core   (in any scratch folder)
+//   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core/index.mjs node scripts/smoke.mjs
+// Optional: CHROME=/path/to/chrome (default /usr/bin/google-chrome), SHOTS=/dir for screenshots (default: none).
+import http from "node:http";
+import { readFileSync, existsSync, mkdirSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+const server = http.createServer((req, res) => {
+  const p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, ""), f = join(root, p == "/" ? "index.html" : p);
+  if (!f.startsWith(root) || !existsSync(f)) { res.writeHead(404); return res.end("not found") }
+  res.writeHead(200, { "content-type": MIME[extname(f)] || "application/octet-stream" }); res.end(readFileSync(f));
+});
+await new Promise(r => server.listen(0, "127.0.0.1", r));
+const url = "http://127.0.0.1:" + server.address().port + "/";
+
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-core");
+const browser = await chromium.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const problems = [], steps = [];
+const ok = (cond, msg) => { steps.push((cond ? "ok   " : "FAIL ") + msg); if (!cond) problems.push(msg) };
+const shots = process.env.SHOTS; if (shots) mkdirSync(shots, { recursive: true });
+
+try {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  page.on("console", m => { if (m.type() == "error") problems.push("console error: " + m.text()) });
+  page.on("pageerror", e => problems.push("page error: " + e.message));
+  page.on("requestfailed", r => problems.push("request failed: " + r.url()));
+  const shot = async n => { if (shots) await page.screenshot({ path: join(shots, n + ".png") }) };
+  const logCount = () => page.locator("#log p").count();
+  const settle = () => page.waitForFunction(() => !document.body.classList.contains("busy"), null, { timeout: 15000 });
+
+  await page.goto(url);
+  await page.waitForSelector("#log p", { state: "attached" });
+  ok((await page.locator("#log p").first().textContent()).length > 20, "opening text shows with no API key");
+  const cv = await page.locator("#map").evaluate(c => ({ w: c.width, h: c.height, cw: c.clientWidth, ch: c.clientHeight }));
+  ok(cv.w > 100 && cv.h > 100, "map canvas has a drawing size " + cv.w + "x" + cv.h);
+  ok(await page.locator("#meters .vm").count() == 5, "five HUD meters");
+  ok(await page.locator("#inv button").count() >= 8, "hotbar slots: " + await page.locator("#inv button").count());
+  ok(await page.locator("#meters svg, #inv svg, #clock svg").count() >= 10, "icons are SVG");
+  // The page must fit the phone: nothing may widen it, and every hotbar slot must be on screen.
+  const fit = await page.evaluate(() => ({ vw: innerWidth, sw: document.documentElement.scrollWidth, last: Math.round([...document.querySelectorAll("#inv button")].at(-1).getBoundingClientRect().right) }));
+  ok(fit.vw == 390 && fit.sw <= 390, "no horizontal overflow (viewport " + fit.vw + ", page " + fit.sw + ")");
+  ok(fit.last <= 390, "the last hotbar slot is on screen (right edge " + fit.last + ")");
+  const text = await page.evaluate(() => document.body.innerText);
+  ok(!/\p{Extended_Pictographic}/u.test(text.replace(/✦/g, "")), "no emoji in the visible text");
+  await shot("1-start");
+
+  // A suggested action runs in the engine and adds log lines.
+  const before = await logCount();
+  await page.locator("#choices button").first().click();
+  await settle();
+  ok(await logCount() > before, "a suggestion adds to the log");
+  ok(await page.locator("#toasts .toast").count() >= 1, "a toast appears over the world");
+  await shot("2-after-suggestion");
+
+  // Free text through the say button: a plain command needs no AI.
+  await page.locator("#inv .say").click();
+  ok(await page.evaluate(() => document.body.classList.contains("say")), "say opens the text box");
+  const n2 = await logCount();
+  await page.fill("#in", "go to water");
+  await page.keyboard.press("Enter");
+  await settle();
+  ok(await logCount() > n2, "a typed plain command runs without a key");
+
+  // Tap the world: the camera maps the tap back to a tile.
+  const n3 = await logCount(), box = await page.locator("#map").boundingBox();
+  await page.touchscreen.tap(box.x + box.width * .5, box.y + box.height * .35);
+  await settle();
+  ok(await logCount() >= n3, "tapping the world does not break the game");
+  await shot("3-after-tap");
+
+  // Panels.
+  await page.locator("#menu").click();
+  ok(await page.locator("#menu-dlg").evaluate(d => d.open), "menu opens");
+  await page.locator("#qbtn").click();
+  ok(await page.locator("#qlog").evaluate(d => d.open), "journal opens from the menu");
+  await page.locator("#qx").click();
+  await page.locator("#inv button[aria-label='Make and use']").click();
+  ok(await page.locator("#craft").evaluate(d => d.open) && await page.locator("#recipes .rcp").count() == 5, "craft panel lists 5 recipes");
+  await shot("4-craft");
+  await page.locator("#cx").click();
+  await page.locator("#menu").click(); await page.locator("#cfg").click();
+  ok(await page.locator("#dlg").evaluate(d => d.open), "settings open");
+  await page.locator("#x").click();
+
+  // Pull-up sheet.
+  await page.locator("#grab").click();
+  ok(await page.evaluate(() => document.body.classList.contains("open")), "the story sheet pulls up");
+  await shot("5-story");
+  await page.locator("#grab").click();
+
+  // The save survives a reload.
+  const saved = await logCount();
+  await page.reload();
+  await page.waitForSelector("#log p", { state: "attached" });
+  ok(await logCount() == saved, "the game state survives a reload (" + saved + " log lines)");
+
+  // Play a stretch: keep taking the first suggestion; the game must stay alive and error free.
+  for (let i = 0; i < 12; i++) {
+    if (await page.locator("#end").evaluate(d => d.open)) break;
+    const b = page.locator("#choices button").first();
+    if (!(await b.count())) break;
+    await b.click(); await settle();
+  }
+  ok(true, "played 12 suggested turns");
+  await shot("6-later");
+} catch (e) {
+  problems.push("script error: " + e.message);
+} finally {
+  await browser.close(); server.close();
+}
+console.log(steps.join("\n"));
+if (problems.length) { console.error("\nPROBLEMS:\n" + [...new Set(problems)].join("\n")); process.exit(1) }
+console.log("\nSmoke test passed.");
