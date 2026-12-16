@@ -553,7 +553,7 @@
         if (prey === "boar") {
           if (rng() >= 0.6) return r(false, "The boar catches your scent and trots off.", notes);
           // It charges: fight if that is the better bet, otherwise run.
-          const odds = boarOdds(s), enc = odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
+          const odds = boarOdds(s), enc = opts?.fight || odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
           Object.assign(out, { enc, won });
           if (won && enc === "fight") { stock(s, "meat", 3); inv.hides = Math.min(99, inv.hides + 1); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide."; return out; }
           if (won) { out.msg = "The boar charges. You slip away through the trees."; return out; }
@@ -704,6 +704,10 @@
   // The AI returns { narration, route: [[x,y],...], steps: [{act, x?, y?}] }. Anything else is dropped. Numbers the AI invents
   // (hp, chances, results) never reach the state: the engine rolls everything itself.
   const MAX_ROUTE = 6, MAX_STEPS = 6, MAX_TICKS = 48, STOP_HP = 0.3;
+  // "gather 6 wood" / "fish until I have 3": the act repeats until the pack holds enough (bounded by the time budget).
+  const YIELDS = { chop: ["wood"], forage: ["berries", "herbs", "leaves"], fish: ["fish"], hunt: ["meat", "hides"] };
+  const MAX_WANT = 30, MAX_REPEAT = 20;
+  const wantOf = (act, w) => w && typeof w === "object" && (YIELDS[act] || []).includes(w.item) && isInt(w.n) && w.n >= 1 && w.n <= MAX_WANT ? { item: w.item, n: w.n, total: w.total === true } : null;
   const pt = (w, p) => {
     const x = Array.isArray(p) ? p[0] : p?.x, y = Array.isArray(p) ? p[1] : p?.y;
     return inside(w, x, y) ? [x, y] : null;
@@ -723,7 +727,10 @@
       else if (act === "make" || act === "wear") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; if (GARMENTS[item] && (act === "wear" || GARMENTS[item].make)) steps.push({ act, item }); }
       else if (act === "strip") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(SLOTS.includes(item) || GARMENTS[item] ? { act, item } : { act }); }
       else if (act === "boil" || (act === "drink" && s && typeof s === "object" && s.boil === true)) steps.push({ act: "drink", boil: true }); // one meaning: boil, then drink
-      else steps.push({ act });
+      else {
+        const want = s && typeof s === "object" ? wantOf(act, s.want) : null;
+        steps.push({ act, ...(want ? { want } : {}), ...(act === "hunt" && s?.fight === true ? { fight: true } : {}) });
+      }
       if (steps.length >= MAX_STEPS) break;
     }
     return { narration: typeof a.narration === "string" ? a.narration.trim().slice(0, 600) : "", route, steps };
@@ -858,9 +865,11 @@
       }
       // Do whatever the act needs first (find food, gather wood, light a fire), one engine-chosen step at a time.
       let said = null;
-      const t0 = s.time;
-      for (let tries = 0; !stopped && !s.over; tries++) {
-        const pre = tries < MAX_PREP && s.time - t0 < PREP_TICKS ? prerequisite(s, world, st, tries) : null;
+      let t0 = s.time, prep = 0, repeats = 0;
+      const want = st.want, goal = want ? (want.total ? want.n : s.inv[want.item] + want.n) : 0;
+      if (want && s.inv[want.item] >= goal) { events.push({ act: "plan", ok: true, msg: "You already have " + s.inv[want.item] + " " + want.item + ".", notes: [] }); continue; }
+      for (; !stopped && !s.over; prep++) {
+        const tries = prep, pre = tries < MAX_PREP && s.time - t0 < PREP_TICKS ? prerequisite(s, world, st, tries) : null;
         const cur = pre ? { act: pre.act } : st;
         if (pre && pre.why !== said) { said = pre.why; events.push({ act: "plan", ok: true, msg: pre.why, notes: [] }); }
         // Not at the right place for this act (the plan's route was off or missing): walk to the nearest right place first.
@@ -872,8 +881,12 @@
         ctx.budget -= s.time - tm0;
         events.push(ev);
         if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
-        if (!pre) break;
+        if (!pre) {
+          if (!want || s.inv[want.item] >= goal || ++repeats >= MAX_REPEAT) break;
+          prep = -1; t0 = s.time; // another go, with a fresh allowance for getting ready
+        }
       }
+      if (want && !s.over && s.inv[want.item] < goal) events.push({ act: "plan", ok: false, msg: "You stop with " + s.inv[want.item] + " of " + goal + " " + want.item + ".", notes: [] });
       if (stopped === "over") stopped = null;
       if (stopped) break;
     }
@@ -905,7 +918,7 @@
 
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
-    ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
+    YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
