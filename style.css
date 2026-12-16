@@ -234,7 +234,8 @@ button.chip.item:disabled{opacity:.5;cursor:default}
 #snd.off{opacity:.6}
 /* toasts: brief log lines over the world; the full history stays in the journal */
 #toasts{position:absolute;z-index:15;left:12px;right:12px;bottom:calc(var(--dock) + 12px);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
-.toast{margin:0;max-width:min(92%,420px);padding:8px 14px;border-radius:14px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid #ffffff2a;font:italic 15px/1.4 var(--serif);text-align:center;animation:toast .35s ease both;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.toast{margin:0;max-width:min(92%,420px);padding:8px 14px;border-radius:14px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid #ffffff2a;font:italic 15px/1.4 var(--serif);text-align:center;animation:toast .35s ease both}
+.toast span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .toast.err{color:var(--bad)}
 .toast.dice{font:600 13px ui-monospace,monospace;color:var(--mute)}
 .toast.dice.ok{color:var(--ok)}.toast.dice.no{color:var(--bad)}
