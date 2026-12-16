@@ -116,17 +116,25 @@ export function planRaftLaunch(s, opts = {}, rng) {
   const load = raftLoad(s, boarded, cap);
   const odds = raftOdds(s, { supplies: load.score, boarded: boarded.length });
   const lostOdds = raftLostOdds(s, { supplies: load.score });
-  // Consent, in fixed actor order. One refusal holds the launch.
+  // Consent, in fixed actor order. One refusal holds the launch, and it
+  // stands until time passes: a refusal spends no time, so without this
+  // pressing Launch again would re-roll it (and stack its cost) until it
+  // worked. The same ask at the same tick gets the same answer.
+  const askKey = boarded.map(x => x.id).join(",") + ":" + cap;
   for (const a of boarded) {
     if (a === hero) continue;
+    const no = s.raftNo;
+    if (no && no.time === s.time && no.id === a.id && no.key === askKey) return fail(no.msg, no.notes);
     const ans = boardingConsent(s, a, odds, boarded.includes(hero), rng);
     if (!ans.accept) {
       const why = ans.reasons.length ? " (" + ans.reasons.join("; ") + ")" : "";
       const counter = ans.counter
         ? " They counter: wait for a calmer sea, a sounder hull, or more supplies aboard." : "";
       const line = reactionLine(s, a);
-      return fail(actorName(a) + " refuses to sail" + why + "." + counter,
-        [...notes, ...(line ? [line] : [])]);
+      const msg = actorName(a) + " refuses to sail" + why + "." + counter;
+      const out = [...notes, ...(line ? [line] : [])];
+      s.raftNo = { time: s.time, id: a.id, key: askKey, msg, notes: out };
+      return fail(msg, out);
     }
   }
   return { ok: true, boarded, left, capacity, cap, load, odds, lostOdds,
@@ -187,10 +195,11 @@ export function resolveRaftVoyage(s, plan, roll, fateRolls) {
     if (a.injury < MAX_LEVEL) a.injury++;
   }
   if (broke && washed.length) stock(actorView(s, washed[0]), "planks", 2);
-  for (const a of lost) {
-    a.hp = 0;
+  // They all go down together: mark every loss first, so a companion who is
+  // about to drown is never promoted to hero (and "You die" prints once).
+  for (const a of lost) a.hp = 0;
+  for (const a of lost)
     notes.push(...handleDeath(s, a, "lost at sea", { grave: false }));
-  }
   if (lone && lost.length)
     return { ok: false, notes, boarded, left: [], lost, washed,
       msg: "The sea takes the raft apart far from shore. You are lost at sea." };

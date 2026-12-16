@@ -45,7 +45,7 @@ export function cleanCrisis(v, time = 0) {
   } : null;
   return { kind: v.kind, stage: v.stage === "done" ? "done" : "warning",
     actorId: v.actorId, since: isInt(v.since) ? clamp(v.since, 0, time) : time,
-    until: v.until, stolen };
+    until: v.until, stolen, ...(isInt(v.triedAt) ? { triedAt: clamp(v.triedAt, 0, time) } : {}) };
 }
 export const activeCrisis = s => s?.crisis && CRISIS_KINDS.includes(s.crisis.kind) ? s.crisis : null;
 
@@ -246,9 +246,9 @@ export function resolveCrisis(s, choice, rng) {
   const pick = String(choice || "").replace("-", "").toLowerCase();
   if (pick === "share") {
     const gave = shareWith(s, a);
-    if (!gave.food && !gave.water && c.stage === "warning")
+    if (!gave.food && !gave.water) // sharing nothing is not sharing, at any stage
       return fail("You have no food or clean water of your own to share. Gather some first.");
-    if (gave.food || gave.water) recordConduct(s, "shareLoot", { targets: [a] });
+    recordConduct(s, "shareLoot", { targets: [a] });
     rel.grievance = clamp(rel.grievance - 18, 0, 100);
     rel.bond = clamp(rel.bond + 6, 0, 100);
     recordParty(s, "conduct", a, "The hero shared supplies with " + name + " and the crisis eased.");
@@ -283,6 +283,9 @@ export function resolveCrisis(s, choice, rng) {
       msg: "You let the theft go. " + name + " keeps the supplies, and knows you chose not to fight over them." };
   }
   if (pick === "confront") {
+    // A failed confront leaves the crisis open and costs no time, so the same
+    // tick would roll the same failure and stack its cost on every press.
+    if (c.triedAt === s.time) return fail("You have just pressed " + name + " and it did not help. Give it time.");
     const hero = heroOf(s);
     const p = clamp(0.5 + (leading(hero.char) - 3) * 0.06 + (charisma(hero.char) - 3) * 0.05
       + (rel.bond - 45) * 0.004 - rel.grievance * 0.004 + (conductOf(s) - 30) * 0.004
@@ -328,7 +331,7 @@ export function resolveCrisis(s, choice, rng) {
     }
     rel.grievance = clamp(rel.grievance + 10, 0, 100);
     rel.bond = clamp(rel.bond - 8, 0, 100);
-    s.crisis = { ...c, until: Math.min(c.until, s.time + 24) };
+    s.crisis = { ...c, until: Math.min(c.until, s.time + 24), triedAt: s.time };
     return { ok: true, notes: [], outcome: "worse",
       msg: "The confrontation goes badly. " + name + " is closer to breaking, not further." };
   }
