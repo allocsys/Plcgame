@@ -638,7 +638,7 @@ test("planner: eat with nothing in the pack forages first, and a named item is n
 });
 test("planner: tries another source after repeated failures and stays inside the time budget", () => {
   const world = S.genWorld(7), g = S.newGame(world);
-  g.hunger = 40; g.spear = true;
+  g.hunger = 40; g.tools.spear = 20;
   assert.notEqual(S.prerequisite(g, world, { act: "eat" }, 2).act, "forage");
   const r = S.runPlan(g, world, S.sanitizePlan({ steps: [{ act: "eat" }] }, world), () => 0.999);
   assert.ok(r.events.length < 120);
@@ -653,7 +653,7 @@ test("spear: costs wood and improves fishing", () => {
   const world = S.genWorld(7), g = S.newGame(world), before = S.chance(g, "fish", world);
   g.inv.wood = 1;
   assert.ok(S.doAct(g, world, "spear", () => 0.5).ok);
-  assert.equal(g.inv.wood, 0); assert.ok(g.spear);
+  assert.equal(g.inv.wood, 0); assert.equal(g.tools.spear, 20);
   assert.ok(S.chance(g, "fish", world) > before);
 });
 

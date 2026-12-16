@@ -14,14 +14,16 @@
     for (const item of Object.keys(MATERIALS)) {
       if (MATERIALS[item].risky && !q.fit(s)) continue; // no hunting ahead for someone hurt or worn out; the step itself can still try
       let total = 0, away = false, users = 0, far = false;
-      let tooled = false;
+      const tooled = new Set();
       const redundant = [];
       for (const st of todo) {
         if (st.act === MATERIALS[item].act && (!away || st.want)) break; // the plan already gathers it from here
         if (st.act === MATERIALS[item].act) { redundant.push(st); continue; }
         if (st.act === "goto" || q.travels(s, st.act, st)) away = true;
         let n = q.acts[st.act]?.bill?.(s, st, away, q)[item] || 0;
-        if (item === "wood" && q.acts[st.act]?.tool === "spear" && !tooled && q.wantsSpear?.(s)) { n += q.WOOD.spear; tooled = true; } // one spear serves every hunt
+        if (item === "wood" && q.acts[st.act]?.tool === "spear" && !tooled.has("spear") && q.wantsSpear?.(s)) { n += q.WOOD.spear; tooled.add("spear"); } // one spear serves every hunt
+        // A broken or nearly broken tool is remade or mended before its job, so its materials are gathered ahead too, once per tool.
+        for (const { tool, cost } of q.toolWork?.(s, st.act) || []) if (!tooled.has(tool)) { tooled.add(tool); n += cost[item] || 0; }
         if (n) { total += n; users++; far = far || away; }
       }
       if (total > s.inv[item] && (far || users > 1) && q.hasNear(s, MATERIALS[item].kind)) out.push({ item, total, redundant });
@@ -115,7 +117,7 @@
     if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal)) return null;
     const chilled = s.warmth < CHILLED, foul = FOUL.includes(q.weather(s)) && !q.sheltered(s);
     if (!chilled && !foul && !q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return null;
-    const G = q.GARMENTS, worth = k => G[k] ? G[k].warm + G[k].rain : 0, gain = k => worth(k) - worth(s.worn?.[G[k].slot]);
+    const G = q.GARMENTS, worth = k => G[k] ? (G[k].warm + G[k].rain) * (q.wearFactor?.(s, k) ?? 1) : 0, gain = k => worth(k) - worth(s.worn?.[G[k].slot]); // worn-thin clothes are worth half
     const best = list => list.filter(k => gain(k) > 1e-9).sort((a, b) => gain(b) - gain(a))[0];
     const own = best(s.gear || []);
     if (own) return { say: temper(s) + "I put on the " + G[own].name + " against the chill.", steps: [{ act: "wear", item: own }] };
@@ -197,7 +199,19 @@
     return { say: temper(s) + "Water is right here, so I top up my containers.", steps: [{ act: "fill" }] };
   }
 
-  const api = { fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // Tools kept in repair. Before a job that uses a known tool which is broken or nearly worn out, he gathers what it needs
+  // and remakes or mends it first (the step's own prep does the gathering). Not when the job in hand is the making itself,
+  // and not for a tool he has never had: that is ordered, or learned for the spear (wantsSpear in survival.js).
+  const TOOL_SKIP = ["make", "repair", "spear", "gather"];
+  function toolDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || TOOL_SKIP.includes(goal) || TOOL_SKIP.includes(act)) return null;
+    const work = q.toolWork?.(s, act) || [];
+    if (!work.length) return null;
+    const names = work.map(({ name, step }) => step.act === "repair" ? "mend my " + name : "make a new " + name);
+    return { say: temper(s) + "Before that, I " + names.join(" and ") + ".", steps: work.map(w => w.step) };
+  }
+
+  const api = { fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

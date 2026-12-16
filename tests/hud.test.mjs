@@ -25,12 +25,12 @@ test("clock and sky follow the time of day and weather", () => {
 
 test("badges list what is true of the castaway, in a stable order", () => {
   const [g] = fresh();
-  assert.deepEqual(Hud.badges({ ...g, spear: false, wet: 0, injury: 0, illness: 0, signalDays: [], worn: {} }).filter(b => b.icon == "bandage" || b.icon == "tools"), []);
-  const b = Hud.badges({ ...g, spear: true, injury: 2, illness: 1, wet: 80, signalDays: [1] });
+  assert.deepEqual(Hud.badges({ ...g, tools: { spear: null }, wet: 0, injury: 0, illness: 0, signalDays: [], worn: {} }).filter(b => b.icon == "bandage" || b.icon == "tools"), []);
+  const b = Hud.badges({ ...g, tools: { spear: 20 }, injury: 2, illness: 1, wet: 80, signalDays: [1] });
   const texts = b.map(x => x.text);
-  assert.ok(texts.includes("spear") && texts.includes("injury: bad") && texts.includes("ill: mild"));
-  assert.ok(b.find(x => x.text == "injury: bad").cls == "bad" && !("cls" in b.find(x => x.text == "spear")));
-  assert.ok(texts.indexOf("spear") < texts.indexOf("injury: bad"));
+  assert.ok(texts.includes("spear 20") && texts.includes("injury: bad") && texts.includes("ill: mild"));
+  assert.ok(b.find(x => x.text == "injury: bad").cls == "bad" && !("cls" in b.find(x => x.text == "spear 20")));
+  assert.ok(texts.indexOf("spear 20") < texts.indexOf("injury: bad"));
   assert.ok(texts.some(t => t.startsWith("1/")), "escape signals show as n/total");
 });
 

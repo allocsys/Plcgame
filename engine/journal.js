@@ -29,10 +29,10 @@
     const xp = g.xp[k], n = Ch.levelOf(xp);
     return n + (n < Ch.MAX_LEVEL ? " (" + Math.floor((xp - Ch.xpFor(n)) / (Ch.xpFor(n + 1) - Ch.xpFor(n)) * 100) + "% to " + (n + 1) + ")" : "");
   }
-  function garment(n) {
+  function garment(g, n) {
     if (!n) return "nothing";
-    const d = Survival.GARMENTS[n];
-    return d.name + " (" + Math.round(d.warm * 100) + "% warmer, sheds " + Math.round(d.rain * 100) + "% of rain)";
+    const d = Survival.GARMENTS[n], thin = Survival.wearFactor(g, n) < 1;
+    return d.name + " (" + Math.round(d.warm * 100) + "% warmer, sheds " + Math.round(d.rain * 100) + "% of rain" + (thin ? "; worn thin, half protection" : "") + ")";
   }
   // The sheet is split into pages so none is a long scroll: [{ title, blocks }]. A "dl" block is rows of [name, value, note?].
   const dl = rows => ({ tag: "dl", rows });
@@ -47,7 +47,8 @@
     const abilities = [h("Stats"), dl(Object.entries(Ch.STATS).map(([k, d]) => [d.name, c[k] + "/5", d.info])),
       h("Skills"), dl(Ch.SKILLS.map(k => [cap(k), skill(g, k)]))];
     const condition = [h("Condition"), dl(Cond.report(g).map(r => [cap(r.key), r.now ? r.now : "fine", (r.now ? r.nowWhy + ". " : "") + "Debt " + r.debt + "/100" + (r.long ? ", " + r.long + " (" + r.longWhy + ")" : "")])),
-      h("Clothing"), dl([...Survival.SLOTS.map(k => [k, g.worn[k]]), ...(g.gear || []).map(n => ["pack", n])].map(([k, n]) => [cap(k), garment(n)])), p("You are " + Survival.wetLabel(g.wet) + ".")];
+      h("Clothing"), dl([...Survival.SLOTS.map(k => [k, g.worn[k]]), ...(g.gear || []).map(n => ["pack", n])].map(([k, n]) => [cap(k), garment(g, n)])), p("You are " + Survival.wetLabel(g.wet) + "."),
+      ...(Object.keys(Survival.TOOLS).some(k => Survival.toolKnown(g, k)) ? [h("Tools"), dl(Object.keys(Survival.TOOLS).filter(k => Survival.toolKnown(g, k)).map(k => [cap(Survival.TOOLS[k].name), Survival.toolUses(g, k) === 0 ? "broken" : Survival.toolUses(g, k) + " of " + Survival.TOOLS[k].uses + " uses left", Survival.TOOLS[k].info]))] : [])];
     const knows = [h("Knows"), ...(known.length ? known.map(k => p(Ch.TOPICS[k])) : [p("Nothing in particular yet. Mistakes teach.")])];
     return [{ title: "About", blocks: about }, { title: "Abilities", blocks: abilities }, { title: "Condition", blocks: condition }, { title: "Knows", blocks: knows }];
   }

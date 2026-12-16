@@ -10,11 +10,12 @@
 //  risky          gathering it can hurt, so it is only gathered ahead by someone fit
 //  ages           what happens in an abandoned camp: "keep", "decay" (slowly) or nothing (rots)
 //  holds, boils   a water container: drinks it carries, and whether carried water can be boiled in it
-//  make           materials the `make` action builds it from (containers; garments live in survival.js)
+//  make           materials the `make` action builds it from (containers; garments and tools live in survival.js)
 (function () {
   "use strict";
   const ITEMS = {
     wood: { name: "Wood", icon: "wood", words: ["wood", "firewood", "logs", "sticks"], from: "chop", get: ["Gather wood", "walks to the nearest forest"], ahead: "forest", ages: "decay" },
+    stones: { name: "Stones", icon: "stones", words: ["stones", "stone"], from: "gather", get: ["Gather stones", "walks to the nearest rocks or hills"], ahead: "stones", ages: "keep" },
     berries: { name: "Berries", icon: "berries", words: ["berries"], from: "forage", get: ["Gather berries", "forage for food"], eat: { gain: 10, order: 2 }, life: { gone: 72 } },
     fish: { name: "Fish", icon: "fish", words: ["fish"], from: "fish", get: ["Catch fish", "walks to the nearest water"], eat: { gain: 30, order: 4, cooksTo: "cooked" }, life: { risky: 24, gone: 72 } },
     meat: { name: "Meat", icon: "meat", words: ["meat"], from: "hunt", get: ["Hunt for meat", "walks to the nearest forest or animal"], eat: { gain: 35, order: 5, cooksTo: "cooked" }, life: { risky: 24, gone: 72 } },
@@ -25,8 +26,7 @@
     hides: { name: "Hides", icon: "hide", words: ["hides", "hide"], from: "hunt", get: ["Hunt for hides", "deer and boar give a hide"], ahead: "game", risky: true, ages: "keep" },
     bamboo: { name: "Bamboo", icon: "bamboo", words: ["bamboo"], from: "forage", get: ["Look for bamboo", "forage in the forest"], ahead: "forest", ages: "keep" },
     flask: { name: "Bamboo flask", icon: "flask", words: ["flask", "flasks", "bamboo flask"], from: "make", get: ["Make a flask", "1 bamboo and 1 leaves; holds 2 drinks"], holds: 2, boils: true, make: { bamboo: 1, leaves: 1 }, ages: "keep" },
-    // Until stones exist (phase 3), the pot is clay dug and lined with what is at hand: wood to fire it, leaves to line it.
-    pot: { name: "Clay pot", icon: "claypot", words: ["pot", "pots", "clay pot"], from: "make", get: ["Make a clay pot", "3 wood and 2 leaves; holds 4 drinks"], holds: 4, boils: true, make: { wood: 3, leaves: 2 }, ages: "keep" }
+    pot: { name: "Clay pot", icon: "claypot", words: ["pot", "pots", "clay pot"], from: "make", get: ["Make a clay pot", "3 stones; holds 4 drinks"], holds: 4, boils: true, make: { stones: 3 }, ages: "keep" }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = ITEMS;
   else globalThis.Items = ITEMS;

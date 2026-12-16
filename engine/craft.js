@@ -17,14 +17,25 @@
     { act: { act: "drink", boil: true }, icon: "flask", name: "Boil carried water", cost: "dirty water you carry, at a fire", ok: g => (g.water?.dirty || 0) > 0 },
     ...Object.entries(Survival.ITEMS).filter(([, it]) => it.make).map(([k, it]) => ({ act: { act: "make", item: k }, icon: it.icon, name: "Make a " + it.name.toLowerCase(), cost: Object.entries(it.make).map(([m, n]) => n + " " + m).join(", ") + "; holds " + it.holds + " drinks", ok: g => !g.inv[k] && Object.entries(it.make).every(([m, n]) => g.inv[m] >= n) })),
     ...Object.entries(Survival.GARMENTS).filter(([, d]) => d.make).map(([k, d]) => ({ act: { act: "make", item: k }, icon: "shirt", name: d.name.replace(/^./, c => c.toUpperCase()), cost: Object.entries(d.make).map(([m, n]) => n + " " + m).join(", "), ok: g => Object.entries(d.make).every(([m, n]) => g.inv[m] >= n) && g.worn[d.slot] != k && !(g.gear || []).includes(k) })),
+    { act: "gather", icon: "stones", name: "Gather stones", cost: "at the rocks or hills", ok: () => true },
     { act: "treat", icon: "herb", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
   ];
+  const costText = recipe => Object.entries(recipe).map(([m, n]) => n + " " + m).join(", ");
+  const canPay = (g, recipe) => Object.entries(recipe).every(([m, n]) => g.inv[m] >= n);
 
   function options(g) {
     // Clothes you carry can be put on and worn ones taken off, so these entries depend on the pack.
     const G = Survival.GARMENTS, dress = [...(g.gear || []).map(k => ({ act: { act: "wear", item: k }, icon: "shirt", name: "Wear " + G[k].name, cost: "in your pack", ok: () => true })),
       ...Survival.SLOTS.filter(k => g.worn[k]).map(k => ({ act: { act: "strip", item: k }, icon: "shirt", name: "Take off " + G[g.worn[k]].name, cost: "it goes into your pack", ok: () => true }))];
-    return [...RECIPES, ...dress].map(r => ({ act: r.act, icon: r.icon, name: r.name, cost: r.cost, enabled: !!r.ok(g) }));
+    // Tools: make one he has not got (or remake a broken one), mend one that is worn. Worn clothes can be mended too.
+    const tools = Object.entries(Survival.TOOLS).flatMap(([k, t]) => {
+      const left = Survival.toolUses(g, k), mend = Survival.repairCost(g, k);
+      return [...(left > 0 ? [] : [{ act: k === "spear" ? "spear" : { act: "make", item: k }, icon: t.icon, name: (left === 0 ? "Remake a " : "Make a ") + t.name, cost: costText(t.make) + "; " + t.info + " (" + t.uses + " uses)", ok: () => canPay(g, t.make) }]),
+        ...(mend ? [{ act: { act: "repair", item: k }, icon: t.icon, name: "Mend your " + t.name, cost: costText(mend) + "; " + left + " of " + t.uses + " uses left", ok: () => canPay(g, mend) }] : [])];
+    });
+    const mendClothes = [...new Set([...Survival.SLOTS.map(k => g.worn[k]).filter(Boolean), ...(g.gear || [])])]
+      .flatMap(k => { const mend = Survival.repairCost(g, k); return mend ? [{ act: { act: "repair", item: k }, icon: "shirt", name: "Mend your " + G[k].name, cost: costText(mend) + (Survival.wearFactor(g, k) < 1 ? "; worn thin, half protection" : ""), ok: () => canPay(g, mend) }] : []; });
+    return [...RECIPES, ...tools, ...mendClothes, ...dress].map(r => ({ act: r.act, icon: r.icon, name: r.name, cost: r.cost, enabled: !!r.ok(g) }));
   }
 
   const api = { options };

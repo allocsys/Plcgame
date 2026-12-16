@@ -25,7 +25,8 @@
   function badges(g) {
     const b = (icon, text, cls) => cls ? { icon, text, cls } : { icon, text };
     const w = g.water || { clean: 0, dirty: 0 };
-    return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(Survival.sheltered(g) ? [b("tent", "shelter")] : []), ...(g.spear ? [b("tools", "spear")] : []),
+    return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(Survival.sheltered(g) ? [b("tent", "shelter")] : []),
+      ...Object.keys(Survival.TOOLS).filter(k => Survival.hasTool(g, k)).map(k => b(Survival.TOOLS[k].icon, Survival.TOOLS[k].name + " " + Survival.toolUses(g, k), Survival.toolNearly(g, k) ? "bad" : undefined)),
       ...(Survival.waterCap(g) ? [b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined)] : []),
       ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
       ...Survival.SLOTS.filter(k => g.worn[k]).map(k => b("shirt", Survival.GARMENTS[g.worn[k]].name)),

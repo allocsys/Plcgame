@@ -55,14 +55,14 @@ test("yield: place, tools and skill raise the haul; strain, dark and weather cut
   const forest = (o = {}) => at(3, 1, { time: noon, ...o });
   assert.equal(S.plenty(forest(), "chop", W), 1);
   assert.equal(S.plenty(forest(), "eat", W), 1, "no haul for acts that bring nothing in");
-  assert.ok(S.plenty(at(1, 1, { time: noon, spear: true }), "fish", W) > S.plenty(at(1, 1, { time: noon }), "fish", W), "a spear helps at the water");
+  assert.ok(S.plenty(at(1, 1, { time: noon, tools: { spear: 20 } }), "fish", W) > S.plenty(at(1, 1, { time: noon }), "fish", W), "a spear helps at the water");
   assert.ok(S.plenty(withSkill(forest(), "building", 8), "chop", W) > 1);
   assert.ok(S.plenty(forest({ injury: 3, illness: 2 }), "chop", W) < 0.7);
   assert.ok(S.plenty(forest({ time: hour(1, 20) }), "chop", W) < 1, "dark");
   assert.ok(S.plenty(forest({ time: hour(dayOf("storm"), 4) }), "chop", W) < 1, "storm");
   const f = S.plenty(forest({ injury: 3, illness: 3, energy: 0, hunger: 0, thirst: 0, time: hour(dayOf("storm"), 22) }), "chop", W);
   assert.ok(f >= 0.5 && f <= 1.6, "kept within 0.5..1.6: " + f);
-  const best = S.plenty(withSkill(at(1, 1, { time: noon, spear: true, char: Ch.clean({ traits: ["nimble"] }) }), "fishing", 10), "fish", W);
+  const best = S.plenty(withSkill(at(1, 1, { time: noon, tools: { spear: 20 }, char: Ch.clean({ traits: ["nimble"] }) }), "fishing", 10), "fish", W);
   assert.ok(best <= 1.6);
 });
 
@@ -74,8 +74,8 @@ test("the haul on the ground follows the same factors", () => {
   assert.ok(chop({ char: Ch.clean({ traits: ["nimble"] }), xp: { building: Ch.xpFor(8) } }) >= 3);
   const fish = o => { const s = at(1, 1, { time: noon, ...o }); S.doAct(s, W, "fish", SOLID); return s.inv.fish; };
   assert.equal(fish({}), 1);
-  assert.ok(S.plenty(at(1, 1, { time: noon, spear: true, xp: { fishing: Ch.xpFor(10) } }), "fish", W) > 1.4, "a skilled spear fisher is close to a second fish");
-  assert.equal(fish({ spear: true, xp: { fishing: Ch.xpFor(10) } }), 1, "but one fish is still the usual haul at an ordinary spot");
+  assert.ok(S.plenty(at(1, 1, { time: noon, tools: { spear: 20 }, xp: { fishing: Ch.xpFor(10) } }), "fish", W) > 1.4, "a skilled spear fisher is close to a second fish");
+  assert.equal(fish({ tools: { spear: 20 }, xp: { fishing: Ch.xpFor(10) } }), 1, "but one fish is still the usual haul at an ordinary spot");
 });
 
 test("luck: the best slice of a success is a stroke of luck (+1 haul, a tick saved), the worst slice of a failure a mishap (a tick lost)", () => {

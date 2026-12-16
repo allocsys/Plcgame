@@ -304,12 +304,12 @@
       case "fish": crouch = .8; lean = .8; handL = [3.4, -6.4 + sin(t * 1.8) * .5]; handR = [5, -5.6 + sin(t * 1.8) * .5]; tool = "rod"; break;
       case "hunt": { const k = cyc(.7), th = k < .6 ? 0 : sin((k - .6) / .4 * P); // crouch, then thrust
         crouch = 2.4; lean = 1.4 + th * 2; handL = [2 + th * 3.4, -6.8]; handR = [4.6 + th * 3.4, -6]; tool = "spear"; break }
-      case "forage": case "bed": case "dry": case "collect": case "fill": { const bend = (sin(t * 2.2) + 1) / 2;
+      case "forage": case "bed": case "dry": case "collect": case "fill": case "gather": { const bend = (sin(t * 2.2) + 1) / 2;
         crouch = bend * 2.6; lean = bend * 2.4; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8, -4.4 + bend * 3]; break }
       case "fire": case "stoke": case "cook": case "boil": crouch = 3; lean = 1.6;
         handL = [2.6 + sin(t * 7) * 1.1, -3.6]; handR = [4.4 - sin(t * 7) * 1.1, -3.2]; tool = "sparks"; break;
-      case "shelter": case "make": case "spear": case "rack": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
-        crouch = 1.2; lean = .8 + hit; handL = [-3.8, -5.4]; handR = [4.2, -9.4 + hit * 4.6]; tool = pose == "make" ? "needle" : "hammer"; break }
+      case "shelter": case "make": case "spear": case "rack": case "repair": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
+        crouch = 1.2; lean = .8 + hit; handL = [-3.8, -5.4]; handR = [4.2, -9.4 + hit * 4.6]; tool = pose == "make" || pose == "repair" ? "needle" : "hammer"; break }
       case "eat": case "drink": { const lift = (sin(t * 2.6) + 1) / 2;
         handL = [-4.7, -4.9]; handR = [4.7 - lift * 3.4, -4.9 - lift * 6.4]; tool = pose == "eat" ? "food" : "cup"; break }
       case "sleep": lying = true; break;

@@ -65,13 +65,13 @@ test("desperate hunger eats raw food and says why; a foggy head forgets to cook"
 });
 
 test("exhaustion keeps him from choosing a risky hunt, but a typed hunt goes ahead", () => {
-  const at = o => { const g = man7({ hunger: 40, spear: true, x: 0, y: 0, ...o }); return [0, 1, 2, 3, 4, 5].map(t => Sv.prerequisite(g, w7, { act: "eat" }, t)?.act); };
+  const at = o => { const g = man7({ hunger: 40, tools: { spear: 20 }, x: 0, y: 0, ...o }); return [0, 1, 2, 3, 4, 5].map(t => Sv.prerequisite(g, w7, { act: "eat" }, t)?.act); };
   assert.ok(at({ energy: 90 }).includes("hunt"));
   const worn = at({ energy: 10 });
   assert.ok(!worn.includes("hunt") && worn.length === 6);
   assert.equal(Cd.shuns(man7({ energy: 10 }), "hunt"), true);
   assert.equal(Cd.shuns(man7({ energy: 90 }), "hunt"), false);
-  const g = man7({ energy: 10, spear: true });
+  const g = man7({ energy: 10, tools: { spear: 20 } });
   assert.ok(acts7(plan7(g, [{ act: "hunt" }])).includes("hunt"), "an explicit order is obeyed");
   assert.match(Cd.report(man7({ energy: 10 })).find(x => x.key === "sleep").nowWhy, /risky hunt/);
 });

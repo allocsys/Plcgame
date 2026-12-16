@@ -150,7 +150,7 @@ test("old save migrates: fresh stamp plus stock becomes one batch, racks and dry
   save.v = 5; save.g.time = 30; save.g.inv.fish = 2; save.g.inv.meat = 1;
   save.g.fresh = { fish: 6, meat: 30 }; delete save.g.batches; delete save.g.racks; delete save.g.drying;
   const c = T.cleanSave(JSON.parse(JSON.stringify(save)));
-  assert.equal(c.v, T.SAVE_V); assert.equal(T.SAVE_V, 6);
+  assert.equal(c.v, T.SAVE_V); assert.equal(T.SAVE_V, 7);
   assert.deepEqual(c.g.batches.fish, [[2, 6]]); assert.deepEqual(c.g.batches.meat, [[1, 30]]);
   assert.deepEqual(c.g.racks, []); assert.deepEqual(c.g.drying, []);
   assert.equal(c.g.fresh, undefined, "the old field is gone");
@@ -172,7 +172,7 @@ test("abandoned camps: racks weather like shelters and what hung on them ages", 
 
 test("legacy loot is stocked in batches when a camp is found", () => {
   const g = man({ time: 50 });
-  g.camps = [{ x: grass[0] + 1, y: grass[1], who: "Mara", bg: "hunter", days: 9, cause: "starved", died: 40, journal: [], found: false, loot: { inv: { dried: 2, wood: 3 }, gear: [], spear: false }, spoiled: 1 }];
+  g.camps = [{ x: grass[0] + 1, y: grass[1], who: "Mara", bg: "hunter", days: 9, cause: "starved", died: 40, journal: [], found: false, loot: { inv: { dried: 2, wood: 3 }, gear: [], tools: { spear: null, axe: null, knife: null, line: null } }, spoiled: 1 }];
   const events = [];
   S.discover(g, events);
   assert.equal(g.inv.dried, 2); assert.deepEqual(g.batches.dried, [[2, 50]]); assert.equal(g.inv.wood, 3);
