@@ -1,0 +1,50 @@
+// What the HUD shows, as plain data: no DOM, icons are only names. The view (view/hud.js) draws it and decides when a redraw is needed.
+// meters(g), clock(t), sky(g, t), badges(g), location(g, w), peek(log, busy, thinking), status(s) -> plain objects and strings.
+(function () {
+  "use strict";
+  const node = typeof module !== "undefined" && module.exports;
+  const Survival = node ? require("./survival.js") : globalThis.Survival;
+  const Conditions = node ? require("./conditions.js") : globalThis.Conditions;
+
+  const NEEDS = [["hunger", "food", "Hunger"], ["thirst", "drop", "Thirst"], ["warmth", "flame", "Warmth"], ["energy", "bolt", "Energy"]];
+  const LEVELS = ["", "mild", "bad", "severe"];
+  const cap = s => s.replace(/^./, c => c.toUpperCase());
+
+  // Health and the four needs: [{ icon, name, pct, text, low }]. v is Survival.vitals(g) (playback passes the interpolated values).
+  function meters(g, v = Survival.vitals(g)) {
+    return [{ icon: "heart", name: "Health", pct: v.hp / g.max * 100, text: v.hp + "/" + g.max, low: v.hp / g.max <= .3 },
+      ...NEEDS.map(([k, icon, name]) => { const n = Math.round(v[k]); return { icon, name, pct: n, text: Survival.needLabel(n), low: n < Survival.LOW } })];
+  }
+  const clock = t => ({ night: Survival.isNight(t), icon: Survival.isNight(t) ? "moon" : "sun", text: "Day " + Survival.dayNum(t) + " \u00B7 " + String((t || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00" });
+  // How dark it is (0..1 as a string, for a CSS variable) and the weather at time t; icon and name are null when the sky is clear.
+  function sky(g, t) {
+    const code = Survival.weatherAt(g.wseed, Math.floor(t)).code, w = Survival.WEATHER[code];
+    return { dark: (1 - Survival.daylight(t)).toFixed(2), code, icon: code != "clear" ? w.icon : null, name: code != "clear" ? w.name : null };
+  }
+  // The status badges in the order they show: [{ icon, text, cls? }].
+  function badges(g) {
+    const b = (icon, text, cls) => cls ? { icon, text, cls } : { icon, text };
+    return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(Survival.sheltered(g) ? [b("tent", "shelter")] : []), ...(g.spear ? [b("tools", "spear")] : []),
+      ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
+      ...Survival.SLOTS.filter(k => g.worn[k]).map(k => b("shirt", Survival.GARMENTS[g.worn[k]].name)),
+      ...Conditions.labels(g).map(l => b("sick", l, "bad")), ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
+      ...(g.signalDays.length ? [b("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : [])];
+  }
+  const location = (g, w) => cap(Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name) + " (" + g.x + "," + g.y + ")";
+  // The line in the slim bar: while the game thinks, what it is doing; otherwise the last line of the story (your own commands and dice lines are skipped).
+  function peek(log, busy, thinking) {
+    const last = [...log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
+    return busy && thinking ? thinking + "\u2026" : last ? last[1] : "";
+  }
+  // The status line under the input. s: { busy, thinking, locked, over, permadeath, via }.
+  function status(s) {
+    return s.busy ? "\u2726 " + (s.thinking || "The island stirs")
+      : s.locked ? "Permadeath: this castaway is gone for good. Begin again as a new castaway."
+      : s.over ? "Game over. Open settings to start a new game."
+      : s.permadeath ? "Permadeath" + (s.via ? " \u00b7 via " + s.via : "")
+      : s.via ? "via " + s.via : "";
+  }
+
+  const api = { NEEDS, LEVELS, meters, clock, sky, badges, location, peek, status };
+  if (node) module.exports = api; else globalThis.Hud = api;
+})();

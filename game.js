@@ -284,8 +284,6 @@ function effects(snap) {
   })
 }
 
-const NEEDS = [["hunger", "food", "Hunger"], ["thirst", "drop", "Thirst"], ["warmth", "flame", "Warmth"], ["energy", "bolt", "Energy"]];
-const LEVELS = ["", "mild", "bad", "severe"];
 function chip(text, cls) { const e = document.createElement("span"); e.className = "chip" + (cls ? " " + cls : ""); e.textContent = text; return e }
 function badge(icon, text, cls) { const e = document.createElement("span"); e.className = "badge" + (cls ? " " + cls : ""); e.append(Icons.el(icon), " " + text); return e }
 // One HUD meter: an icon over a fill; red and pulsing while low.
@@ -300,25 +298,24 @@ function paintMeters(v) {
   const key = JSON.stringify([v, S.g.max]);
   if (key == shownMeters) return;
   shownMeters = key;
-  $("#meters").replaceChildren(meter("heart", "Health", v.hp / S.g.max * 100, v.hp + "/" + S.g.max, v.hp / S.g.max <= .3),
-    ...NEEDS.map(([k, icon, name]) => { const n = Math.round(v[k]); return meter(icon, name, n, Survival.needLabel(n), n < Survival.LOW) }));
+  $("#meters").replaceChildren(...Hud.meters(S.g, v).map(m => meter(m.icon, m.name, m.pct, m.text, m.low)));
 }
 function paintClock(t) {
   if (t === shownClock) return;
   shownClock = t;
-  const night = Survival.isNight(t), clock = $("#clock");
-  clock.replaceChildren(Icons.el(night ? "moon" : "sun"), " Day " + Survival.dayNum(t) + " \u00B7 " + String((t || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"); clock.classList.toggle("night", night);
-  document.body.classList.toggle("night", night);
+  const c = Hud.clock(t), clock = $("#clock");
+  clock.replaceChildren(Icons.el(c.icon), " " + c.text); clock.classList.toggle("night", c.night);
+  document.body.classList.toggle("night", c.night);
 }
 // The sky over the world: how dark it is (a CSS variable, so it fades) and the weather overlay and badge at time t.
 let shownSky = "";
 function paintSky(t) {
-  document.body.style.setProperty("--dark", (1 - Survival.daylight(t)).toFixed(2));
-  const wk = Survival.weatherAt(S.g.wseed, Math.floor(t)).code;
-  if (wk === shownSky) return;
-  shownSky = wk;
-  for (const k of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + k, k == wk);
-  const old = $("#badges .sky"), next = wk != "clear" ? badge(Survival.WEATHER[wk].icon, Survival.WEATHER[wk].name, "sky") : null;
+  const k = Hud.sky(S.g, t);
+  document.body.style.setProperty("--dark", k.dark);
+  if (k.code === shownSky) return;
+  shownSky = k.code;
+  for (const c of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + c, c == k.code);
+  const old = $("#badges .sky"), next = k.icon ? badge(k.icon, k.name, "sky") : null;
   if (old) next ? old.replaceWith(next) : old.remove(); else if (next) $("#badges").prepend(next);
 }
 // Redrawing replaces the hotbar and suggestion buttons: remember where keyboard focus was, and give it back once the turn is over.
@@ -338,26 +335,21 @@ function ui() {
   const g = S.g, w = S.world;
   holdFocus();
   document.body.classList.toggle("busy", busy);
-  $("#loc").textContent = Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name.replace(/^./, c => c.toUpperCase()) + " (" + g.x + "," + g.y + ")";
+  $("#loc").textContent = Hud.location(g, w);
   paintMeters(Survival.vitals(g)); paintClock(g.time);
   document.body.classList.toggle("fire", Survival.fireNear(g));
-  $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []), ...(g.spear ? [badge("tools", "spear")] : []),
-    ...(g.wet >= 25 ? [badge("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [badge("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [badge("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [badge("bed", "bed")] : []),
-    ...Survival.SLOTS.filter(k => g.worn[k]).map(k => badge("shirt", Survival.GARMENTS[g.worn[k]].name)),
-    ...Conditions.labels(g).map(l => badge("sick", l, "bad")), ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
-    ...(g.signalDays.length ? [badge("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
+  $("#badges").replaceChildren(...Hud.badges(g).map(b => badge(b.icon, b.text, b.cls)));
   shownSky = ""; paintSky(g.time);
   closeItemMenu(false); drawHotbar(g);
   drawMap();
-  const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
-  $("#peek").textContent = busy && thinking ? thinking + "\u2026" : last ? last[1] : "";
+  $("#peek").textContent = Hud.peek(S.log, busy, thinking);
   $("#choices").replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }),
     ...(Turn.isLocked(S) && !busy ? [Object.assign(document.createElement("button"), { textContent: "A new castaway", onclick: () => openChar(true, true) })] : []));
   dock();
   toEnd();
   document.querySelectorAll("#f input,#f button").forEach(b => b.disabled = busy || g.over);
   giveFocus();
-  $("#st").textContent = busy ? "\u2726 " + (thinking || "The island stirs") : Turn.isLocked(S) ? "Permadeath: this castaway is gone for good. Begin again as a new castaway." : g.over ? "Game over. Open settings to start a new game." : (S.mode == "permadeath" ? "Permadeath" + (R.via ? " \u00b7 via " + R.via : "") : R.via ? "via " + R.via : "");
+  $("#st").textContent = Hud.status({ busy, thinking, locked: Turn.isLocked(S), over: g.over, permadeath: S.mode == "permadeath", via: R.via });
   persist()
 }
 function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
@@ -424,23 +416,11 @@ $("#itemmenu").addEventListener("keydown", e => {
 });
 addEventListener("resize", () => closeItemMenu(false));
 // Craft panel: what the pack can make or do right now. Walking to the rocks or a fire is the engine's job.
-const WD = Survival.WOOD, RECIPES = [
-  { act: "fire", icon: "flame", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
-  { act: "shelter", icon: "tent", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
-  { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !g.signalDays.includes(Survival.dayNum(g.time)) },
-  { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => Survival.raw(g) > 0 },
-  { act: "bed", icon: "bed", name: "Bed of leaves", cost: Survival.BED.leaves + " leaves, better rest on open ground", ok: g => g.inv.leaves >= Survival.BED.leaves && !Survival.sheltered(g) && !Survival.bedHere(g) },
-  ...Object.entries(Survival.GARMENTS).filter(([, d]) => d.make).map(([k, d]) => ({ act: { act: "make", item: k }, icon: "shirt", name: d.name.replace(/^./, c => c.toUpperCase()), cost: Object.entries(d.make).map(([m, n]) => n + " " + m).join(", "), ok: g => Object.entries(d.make).every(([m, n]) => g.inv[m] >= n) && g.worn[d.slot] != k && !(g.gear || []).includes(k) })),
-  { act: "treat", icon: "herb", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
-];
 function openCraft() {
   if (busy || S.g.over) return;
-  // Clothes you carry can be put on and worn ones taken off, so these entries depend on the pack.
-  const G = Survival.GARMENTS, dress = [...(S.g.gear || []).map(k => ({ act: { act: "wear", item: k }, icon: "shirt", name: "Wear " + G[k].name, cost: "in your pack", ok: () => true })),
-    ...Survival.SLOTS.filter(k => S.g.worn[k]).map(k => ({ act: { act: "strip", item: k }, icon: "shirt", name: "Take off " + G[S.g.worn[k]].name, cost: "it goes into your pack", ok: () => true }))];
-  $("#recipes").replaceChildren(...[...RECIPES, ...dress].map(r => {
+  $("#recipes").replaceChildren(...Craft.options(S.g).map(r => {
     const e = document.createElement("button"), i = document.createElement("b"), t = document.createElement("span"), c = document.createElement("small");
-    e.type = "button"; e.className = "rcp"; e.disabled = !r.ok(S.g); i.append(Icons.el(r.icon)); t.textContent = r.name; c.textContent = r.cost; c.style.display = "block"; t.append(c); e.append(i, t);
+    e.type = "button"; e.className = "rcp"; e.disabled = !r.enabled; i.append(Icons.el(r.icon)); t.textContent = r.name; c.textContent = r.cost; c.style.display = "block"; t.append(c); e.append(i, t);
     e.onclick = () => { $("#craft").close(); local(r.act, r.name.toLowerCase()) };
     return e
   }));

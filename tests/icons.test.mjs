@@ -34,13 +34,14 @@ test("markup is a line icon that takes its colour from the page", () => {
 });
 
 test("every icon name the UI uses exists", () => {
-  const html = read("index.html"), js = read("game.js"), used = new Set();
+  const html = read("index.html"), js = ["game.js", "engine/hud.js", "engine/craft.js"].map(read).join("\n"), used = new Set(["moon", "sun"]); // the clock icons are picked by hud.js
   for (const m of html.matchAll(/data-icon="([a-z]+)"/g)) used.add(m[1]);
   for (const m of js.matchAll(/Icons\.el\("([a-z]+)"/g)) used.add(m[1]);
   for (const it of Object.values(createRequire(import.meta.url)("../engine/items.js"))) used.add(it.icon);
   for (const t of js.matchAll(/const (?:NEEDS|ITEMS) = (\[[\s\S]*?\]\]);/g)) for (const m of t[1].matchAll(/\["[a-z]+", "([a-z]+)", "[^"]+"\]/g)) used.add(m[1]);
   for (const m of js.matchAll(/icon: "([a-z]+)"/g)) used.add(m[1]); // recipes
-  for (const m of js.matchAll(/\b(?:meter|slot|badge)\("([a-z]+)"/g)) used.add(m[1]);
+  for (const m of js.matchAll(/\b(?:meter|slot|badge|b)\("([a-z]+)"/g)) used.add(m[1]);
+  for (const m of js.matchAll(/icon: "([a-z]+)", name/g)) used.add(m[1]); // the health meter
   assert.ok(used.size >= 20, "found the icon names: " + used.size);
   for (const n of used) assert.ok(Icons.has(n), "missing icon: " + n);
 });
@@ -68,6 +69,6 @@ test("every weather has an icon, and the page has the overlay and styles for it"
     if (k !== "clear") assert.ok(css.includes("body.wx-" + k + " .wx"), k + ": overlay style");
   }
   assert.match(read("index.html"), /id="wx"[^>]*aria-hidden="true"/);
-  assert.match(read("game.js"), /classList\.toggle\("wx-" \+ k/);
+  assert.match(read("game.js"), /classList\.toggle\("wx-" \+ \w+/);
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{body:not\(\.motion-on\) \.wx::before\{display:none\}\}/);
 });
