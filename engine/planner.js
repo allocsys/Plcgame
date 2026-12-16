@@ -172,6 +172,22 @@
     return !live.some(f => gap(f) <= 1) && live.some(f => gap(f) <= FEED_RANGE && f.until - s.time <= q.FIRE_LOW + gap(f));
   }
 
+  // A fire before dark against night predators. From day 3 the engine rolls an encounter each night tick away from a fire
+  // (survival.js predatorRisk: forest and swamp worst, shelter a quarter, raw food draws them); at dusk, or already dark,
+  // with that risk at 1% a tick or more he lights a fire before carrying on with hard work, gathering the wood first.
+  // Urgent goals go first, a storm in the open makes it futile, and sleep has its own prep for this. Once a command
+  // (survival.js keeps the flag), so a fire that will not catch is not retried all evening.
+  const PRED_SKIP = ["fire", "stoke", "sleep", "shelter", "bed", "eat", "cook", "drink", "boil", "fill", "treat", "wait", "goto"];
+  function predatorDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || PRED_SKIP.includes(goal)) return null;
+    if (!q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return null; // only as dusk draws in, or after dark
+    if ((q.predatorRisk?.(s) ?? 0) < 0.01) return null; // a fire already, the first two days, or sheltered open ground
+    if (q.weather(s) === "storm" && !q.sheltered(s)) return null; // no fire lights in a storm in the open
+    if (s.inv.wood < q.WOOD.fire && !q.hasNear(s, "forest")) return null;
+    const known = s.predators?.sign > 0 || s.predators?.met === true;
+    return { say: temper(s) + (known ? "Something hunts after dark, so I light a fire before night." : "Night is coming, so I light a fire before it is dark."), steps: [{ act: "fire" }] };
+  }
+
   // A surplus of raw food near a rack. Three or more raw portions, a rack a short walk away and no pressing hunger: he hangs the lot
   // to dry before it turns, rather than carrying it until it rots. Once a command (survival.js keeps the flag).
   const HANG_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto", "fill", "drink", "boil"], HANG_AT = 3, HANG_RANGE = 6;
@@ -222,7 +238,7 @@
     return { say: temper(s) + "I'm hungry, and a trap has been set a while, so I check it first.", steps: [{ act: "check" }] };
   }
 
-  const api = { trapDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  const api = { trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

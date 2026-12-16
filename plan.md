@@ -7,6 +7,7 @@ Update (2026-12-16): Phase 2 (#6, #7) is implemented on `feat/carried-water` off
 Update (2026-12-16): Phase 3 (#5, #10) is implemented on `feat/gear-wear-tools` off `8cc7850` (#122), 432/432 tests pass; #9 and #11-#12 remain.
 Update (2026-12-16): Phase 4 (#9) is implemented on `feat/traps-nets` off `6792b92` (#123), 444/444 tests pass; #11-#12 remain.
 Update (2026-12-16): Phase 5 (#11) is implemented on `feat/exploration-sites` off `a00427a` (#124), 454/454 tests pass; #12 remains.
+Update (2026-12-16): Phase 6 (#12) is implemented on `feat/night-predators` off `8fec034` (#125), 462/462 tests pass. All six phases are done; #4-#12 are complete.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -25,7 +26,7 @@ All numbers are starting values, to be tuned by play.
 | 3 | #5 gear wear, #10 stone tools and line | Done. Tool model is needed by traps and predators |
 | 4 | #9 traps and nets | Done. Needs batches and durability |
 | 5 | #11 exploration sites | Done. Can give loot from all of the above |
-| 6 | #12 night predators | Balance last, against the final gear |
+| 6 | #12 night predators | Done. Balance last, against the final gear |
 
 ## Phase 1: spoilage and preservation (#4, #8) — done
 **Bug:** `stock()` stamps `fresh[k]` only when the stack is empty, so a new catch added to old raw stock counts as spoiled.
@@ -81,14 +82,15 @@ As built: placement prefers its ground (wreck on sand by the water, cave in rock
 
 **Tests:** deterministic placement on walkable tiles for many seeds, loot once, old save works.
 
-## Phase 6: night predators (#12)
+## Phase 6: night predators (#12) — done
+As built: the roll is in `tick()` (`predatorTick`), one per night tick from day 3, using the turn's `rng`; `predatorRisk` is the single source for the chance (forest/swamp 4%, elsewhere 1%, shelter or cave a quarter of that, carried raw food half again, a burning fire beside him zero), so the planner and HUD ask the same question at dusk. Resolution reuses `boarOdds` and picks the better bet; a spear use is spent on a fight and fighting/fleeing train, as with a boar. A sleeper wakes with 60% (moved by intuition) or is mauled asleep. Failure is injury only, never direct damage, so death comes only through wounds left to bleed. Saved as `predators: { sign, met, last }` (the day the sign was found, whether one has closed in, the last encounter tick for the painter's eyes); no save bump, an old save has seen no sign, and a legacy castaway starts unwarned. The sign shows on the first at-risk night and nothing closes in that night, so first contact is at least a night later. The planner lights a fire before dark (`predatorDue`, risk 1% a tick or more, once a command), sleep lights or feeds one first for anyone who has seen the sign, and the HUD warns "predators tonight" at dusk when no fire will last the night. Its eyes glow beside him in the dynamic layer the night it closes in.
 1. Engine roll each night tick away from safety. Base 4% in forest or swamp, 1% elsewhere; none on day 1 or 2.
 2. Fire nearby blocks it, shelter cuts 75%; carried raw food raises it.
 3. Resolve like `boarOdds`: fight (fighting, spear) or flee (sneaking); failure means injury. Sleepers get one chance to wake.
 4. Planner: light a fire before dark when predators are likely; HUD warning at dusk; log lines.
 5. Sign-of-danger line the night before first contact.
 
-**Tests:** seeded simulations for risk bands: with fire about zero deaths, exposed sleeper at real but survivable risk.
+**Tests:** seeded simulations for risk bands: with fire about zero deaths, exposed sleeper at real but survivable risk. As built (2,000 nights each): by a fire 0 encounters; exposed forest sleeper 28.6% encounter, 19.7% hurt; sheltered forest sleeper 7.8% / 4.8%; open ground awake 7.8%; raw food in the forest 39.8% against 28.6% plain; no deaths in any band.
 
 ## Rendering performance — done (`perf/static-layer`)
 Ambient repaint used to repaint the whole island every frame (about 41,800 canvas ops, 7,278 fills, ~18ms a frame in headless Chrome at phone size; idle rAF about 28fps). Now the static picture is cached in offscreen layers, one per diagonal band (i+j) so occlusion stays exact, blitted cropped to the viewport with only dynamic bits repainted (sparkle, animals, player, flames, pennants, strips, cursor, ambient, night tint). Warm frame: about 1,180 ops, 253 fills, ~1ms; idle rAF about 54fps headless. Also: viewport culling, backing resolution capped at 2x (already was), no canvas backing-store reset per frame, no ambient double-draw during playback, adaptive ambient rate (60/30/20fps). Tree/grass sway is frozen into the layers at t=0 (under a world pixel); all other animation is unchanged. Layers rebuild on island/camp/view/scale change only. Perf guard tests in `tests/isoview.test.mjs`.
@@ -96,4 +98,4 @@ Ambient repaint used to repaint the whole island every frame (about 41,800 canva
 ## Open questions
 - Should rotten food vanish (planned) or stay in the pack as risky food? Answered in Phase 1: it vanishes.
 - Should breaking clothes ever leave the castaway with none? Answered in Phase 3: no, they floor at worn-out half protection and can be repaired.
-- Should predators be able to kill in one night, or only injure?
+- Should predators be able to kill in one night, or only injure? Answered in Phase 6: only injure; death comes through wounds left to bleed.

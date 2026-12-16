@@ -380,12 +380,20 @@
   const MAX_BATCHES = 4, MAX_RACKS = 3, DRY_TICKS = 24, SMOKE_TICKS = 8;
   const emptyBatches = () => Object.fromEntries(PERISH.map(k => [k, []]));
   const startWear = c => ({ body: Ch.BACKGROUNDS[c.bg]?.wear in GARMENTS ? Ch.BACKGROUNDS[c.bg].wear : "shirt", head: null });
+  // Night predators (below, by boarOdds): sign is the day the warning tracks were found (0 = not yet), met whether one has
+  // closed in, last the tick of the latest encounter (the painter's eyes). A save from before predators has seen no sign.
+  const emptyPredators = () => ({ sign: 0, met: false, last: null });
+  const cleanPredators = (v, time) => ({
+    sign: isInt(v?.sign) && v.sign > 0 ? Math.min(v.sign, dayNum(time)) : 0,
+    met: v?.met === true,
+    last: isInt(v?.last) && v.last >= 0 ? Math.min(v.last, time) : null
+  });
   function newGame(world, char) {
     const [x, y] = world.start, c = Ch.clean(char), max = HP_MAX + Ch.mods(c).hp, worn = startWear(c);
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: { spear: null, axe: null, knife: null, line: null }, fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], sites: Sites.emptySites(), signalDays: [], camps: [], used: {},
+      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: { spear: null, axe: null, knife: null, line: null }, fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], camps: [], used: {},
       debt: Cd.emptyDebt(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
@@ -565,6 +573,7 @@
     out.drying = cleanDrying(s.drying, out.racks, out.time);
     out.traps = cleanTraps(s.traps, world, out.time);
     out.sites = Sites.cleanSites(s.sites); // a save from before sites has found none of them
+    out.predators = cleanPredators(s.predators, out.time); // a save from before predators has seen no sign of them
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
     out.camps = cleanCamps(s.camps, world);
     out.used = cleanUsed(s.used, out.time);
@@ -762,6 +771,51 @@
     };
   }
 
+  // ---- Night predators ----
+  // Something hunts after dark from day 3 on (the first two nights are his to learn the island). Each night tick away from a
+  // fire rolls once: forest and swamp are its ground, open ground is safer, a shelter (or the cave) cuts the chance by
+  // three quarters, and raw fish or meat in the pack draws it. A burning fire beside him blocks it outright, which is the
+  // counterplay the planner and the HUD point at. An encounter resolves like a boar charge (boarOdds: fight with fighting
+  // and a spear, or flee on sneaking), except a sleeper first gets one chance to wake and failing that is mauled asleep.
+  // Failure is injury, never direct damage: one night cannot kill a healthy castaway, only wounds left to bleed can.
+  const PREDATORS = { fromDay: 3, rough: 0.04, calm: 0.01, shelter: 0.25, raw: 1.5, wake: 0.6 };
+  // The chance one night tick here brings an encounter, as things stand now (the planner and HUD ask at dusk, before dark).
+  function predatorRisk(s, world) {
+    if (dayNum(s.time) < PREDATORS.fromDay || fireNear(s)) return 0;
+    const code = world ? tile(world, s.x, s.y) : null;
+    let p = code === "F" || code === "M" ? PREDATORS.rough : PREDATORS.calm;
+    if (sheltered(s, world)) p *= PREDATORS.shelter;
+    if (RAW.some(k => s.inv?.[k] > 0)) p *= PREDATORS.raw; // the smell of raw food carries
+    return p;
+  }
+  const predatorsKnown = s => s.predators?.sign > 0 || s.predators?.met === true;
+  // One night tick's predator roll, appending any log lines to notes. The first at-risk night only shows the sign (tracks
+  // and a howl, once) and nothing closes in that night, so first contact is never unannounced.
+  function predatorTick(s, mode, rng, world, notes) {
+    if (!isNight(s.time) || s.hp <= 0 || s.over) return;
+    const p = predatorRisk(s, world);
+    if (!p) return;
+    s.predators = { ...emptyPredators(), ...s.predators };
+    if (!s.predators.sign && !s.predators.met) {
+      s.predators.sign = dayNum(s.time);
+      notes.push((mode === "sleep" ? "You wake in the dark to fresh tracks circling close" : "In the dark you find fresh tracks circling close")
+        + ", and something howls far off. Whatever hunts here, a fire would keep it away.");
+      return;
+    }
+    if (s.predators.sign === dayNum(s.time) && !s.predators.met) return; // the sign's own night: warned, not yet hunted
+    if (rng() >= p) return;
+    s.predators.met = true; s.predators.last = s.time;
+    const mauled = line => { if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt); notes.push(line); };
+    if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + mods(s).sense, 0.35, 0.85))
+      return mauled("Something lunges out of the dark and mauls you before you can wake. You drive it off, hurt.");
+    const odds = boarOdds(s), enc = odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc];
+    const woke = mode === "sleep" ? "You wake to eyes in the dark. " : "Eyes shine in the dark, close. ";
+    if (enc === "fight") { const note = useTool(s, "spear"); if (note) notes.push(note); } // a spear spent on the fight, win or lose
+    if (won) notes.push(woke + (enc === "fight" ? "You stand your ground and drive the predator off." : "You slip away from the predator through the dark."));
+    else mauled(woke + (enc === "fight" ? "You fight the predator off, but it hurts you first." : "You run from the predator, but it catches you and hurts you."));
+    notes.push(...train(s, enc, won)); // fighting and fleeing train, as with a boar
+  }
+
   // The kind of place an act needs you to stand at, when you are not there yet and the act could otherwise work. null = nothing to do.
   const NEEDS_AT = Object.fromEntries(Object.entries(ACTS).filter(([, a]) => a.at).map(([k, a]) => [k, a.at]));
   function approach(s, world, act, step) {
@@ -879,6 +933,7 @@
     if (sleeping && !cover && !bedHere(s) && !warm && isNight(s.time) && rng() < 0.05) { level2(s, "illness", 1); notes.push("The cold ground chills you to the bone."); }
     if (s.illness === 1 && sleeping && cover && s.warmth >= 50 && rng() < 0.1) level2(s, "illness", -1);
     if (s.injury === 1 && s.energy >= 50 && s.hunger >= REGEN_AT && rng() < 0.04) level2(s, "injury", -1);
+    predatorTick(s, mode, rng, world, notes); // after the tick's own damage: a wound from tonight bleeds from the next tick
     if (hot && !wasHot) notes.push("You are overheating in these heavy clothes.");
     for (const [k, label] of [["hunger", "You are starving."], ["thirst", "You are parched."], ["warmth", "You are freezing."], ["energy", "You can barely stay awake."]])
       if (before[k] >= LOW && s[k] < LOW) notes.push(label);
@@ -902,7 +957,7 @@
 
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -1024,8 +1079,8 @@
       const cost = TERRAIN[tile(world, px, py)].cost;
       if (ctx.budget < cost) { events.push({ act: "goto", ok: false, msg: "You stop to get your bearings.", notes: [] }); return false; }
       s.x = px; s.y = py; ctx.budget -= cost; ctx.trail.push([px, py]);
-      const notes = advance(s, cost, "move", rng, world);
-      if (notes.length) events.push({ act: "goto", ok: !s.over, msg: "", notes });
+      const seen0 = s.predators?.last, notes = advance(s, cost, "move", rng, world);
+      if (notes.length) events.push({ act: "goto", ok: !s.over, msg: "", notes, ...(s.predators?.last !== seen0 ? { predator: true } : {}) }); // the painter shows its eyes for this step
       if (s.over) return false;
       discover(s, events, world);
       if (s.hp < hp0 && s.hp <= s.max * STOP_HP) { events.push({ act: "goto", ok: false, msg: "You stop, in no state to go on.", notes: [] }); return false; }
@@ -1124,6 +1179,7 @@
       home: s => !!homeShelter(s, world),
       fit: s => !s.injury && !s.illness && s.energy >= 35 && !Cd.shuns(s, "hunt"),
       smoking,
+      predatorRisk: s => predatorRisk(s, world),
       wantsSpear,
       toolWork, wearFactor
     };
@@ -1156,7 +1212,8 @@
         const kind = approach(s, world, cur.act, cur) || (hold && !atKind(s, world, hold, s.x, s.y) ? hold : null);
         if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? "over" : "walk"; break; }
         if (ctx.budget < ticksFor(s, cur.act)) { stopped = "time"; break; }
-        const hp0 = s.hp, tm0 = s.time, ev = doAct(s, world, cur.act, rng, cur);
+        const hp0 = s.hp, tm0 = s.time, seen0 = s.predators?.last, ev = doAct(s, world, cur.act, rng, cur);
+        if (s.predators?.last !== seen0) ev.predator = true; // the painter shows its eyes for this step
         ctx.budget -= s.time - tm0;
         events.push(ev);
         if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
@@ -1196,6 +1253,9 @@
       // Hungry, with a trap set a while ago a short walk away, he checks it before looking for food some other way. Once a command.
       const trap = !ctx.trapped && !stopped && !s.over && Pl.trapDue(s, act, goal, q);
       if (trap) { ctx.trapped = true; say(true, trap.say); achieve(trap.steps[0], false); }
+      // Dusk with predators likely and no fire: light one before dark. Once a command, so a failed lighting is not retried.
+      const guard = !ctx.guarded && !stopped && !s.over && Pl.predatorDue(s, act, goal, q);
+      if (guard) { ctx.guarded = true; say(true, guard.say); achieve(guard.steps[0], false); }
       for (const { need, below, giveUp, say: line } of Pl.pressing(s, act, goal, q)) {
         if (stopped || s.over) continue;
         const fits = !need.takes || ctx.budget >= ACTS[need.takes].ticks; // no time left to deal with it: only the fail check below applies
@@ -1292,6 +1352,7 @@
       + ((s.traps || []).length ? "Traps set (check to collect): " + s.traps.map(t => TRAPS[t.kind].name + " at " + t.x + "," + t.y + " (set " + (s.time - t.set) + " ticks ago, " + t.uses + " uses left)").join("; ") + ". " : "")
       + ((s.drying || []).length ? "On the rack: " + s.drying.map(d => d.n + " " + d.kind + (s.time >= d.done ? " (dried, ready to collect)" : " (drying)")).join(", ") + ". " : "")
       + (PERISH.some(k => goingOff(s, k)) ? "Some food in the pack is going off. " : "")
+      + (predatorsKnown(s) && predatorRisk(s, world) >= 0.01 && s.time % DAY_LEN >= 12 ? "Predators hunt after dark and no fire burns near you; a fire keeps them away. " : "")
       + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
@@ -1310,7 +1371,7 @@
     SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,
-    vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+    vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Survival = api;

@@ -303,7 +303,7 @@
         }
       },
       fire: {
-        ticks: 3, base: 0.8,  needs: WOOD.fire + " wood", info: "light a campfire (burns " + FIRE_TICKS + " ticks; wet wood and a poor hand may fail)",
+        ticks: 3, base: 0.8,  needs: WOOD.fire + " wood", info: "light a campfire (burns " + FIRE_TICKS + " ticks, keeps night predators away; wet wood and a poor hand may fail)",
         skill: "firemaking",
         trains: ["firemaking"],
         worky: true,
@@ -358,11 +358,24 @@
         bill: (s, st, away, q) => !away || !q.knows(s, "bed") ? {} : q.hasNear(s, "forest") ? { wood: WOOD.shelter } : q.hasNear(s, "forage") ? { leaves: BED.leaves } : {},
         prep(c, E) {
           const { s, w, inv, wood } = c;
-          const { ACTS, BED, WOOD, bedHere, builder, fireNear, homeGo, isNight, nearKind, recalls, sheltered, stormy, tile, weatherOf } = E;
+          const { ACTS, BED, WOOD, bedHere, builder, fireNear, homeGo, isNight, nearKind, predatorRisk, predatorsKnown, recalls, sheltered, stormy, tile, weatherOf } = E;
           // Anyone sleeps in the shelter (or on the bed) he already has when it is close, instead of lying down rough or building a second one.
           const home = homeGo(s, w, "You have a shelter close by, so you go back to it to sleep.", "You have a bed close by, so you go back to it to sleep.");
           if (home) return home;
-          if (!recalls(s, "bed")) return null;
+          // A fire before sleeping: against the cold under cover, or against night predators wherever he lies (a sleeper
+          // cannot stoke, so a fire that will not last the sleep is fed first). predatorOnly is for someone who has seen
+          // the sign but knows nothing of beds: the lesson he has learned still gets him a fire.
+          const fireStep = predatorOnly => {
+            const cold = isNight(s.time) || weatherOf(s) !== "clear";
+            // Hunted only if the sleep reaches the night, and as if the fire were out: it may not last the sleep.
+            const hunted = predatorRisk({ ...s, fires: [] }, w) >= 0.01 && Array.from({ length: ACTS.sleep.ticks }, (_, i) => isNight(s.time + i + 1)).some(Boolean);
+            if ((hunted || cold && !predatorOnly) && inv.wood >= WOOD.stoke && (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1 && f.until - s.time <= ACTS.sleep.ticks))
+              return { act: "stoke", why: "The fire will not last the night, so you feed it before sleeping." };
+            if (!fireNear(s) && !stormy(s, w) && inv.wood >= WOOD.fire && (hunted || !predatorOnly && sheltered(s, w) && cold))
+              return { act: "fire", why: hunted ? "Something hunts after dark, so you light a fire before sleeping." : "It is cold out, so you light a fire before sleeping." };
+            return null;
+          };
+          if (!recalls(s, "bed")) return predatorsKnown(s) ? fireStep(true) : null;
           const code = tile(w, s.x, s.y), rough = code !== "R" && code !== "M" && code !== "W" || E.caveHere(s, w); // the cave floor takes a bed like a shelter floor
           // A camp for the night: a shelter, and a bed of leaves inside it when the leaves are already in the pack (the dusk camp and the planner gather them in daylight, not now); with no wood, a bed alone.
           if (rough && !sheltered(s, w) && !bedHere(s)) {
@@ -374,10 +387,7 @@
           } else if (rough && sheltered(s, w) && !bedHere(s) && builder(s)) {
             if (inv.leaves >= BED.leaves) return { act: "bed", why: "You lay a bed of leaves in the shelter before lying down." };
           }
-          const cold = isNight(s.time) || weatherOf(s) !== "clear";
-          // A fire that will not last the sleep is fed first (a sleeper cannot stoke it).
-          if (cold && inv.wood >= WOOD.stoke && (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1 && f.until - s.time <= ACTS.sleep.ticks)) return { act: "stoke", why: "The fire will not last the night, so you feed it before sleeping." };
-          return sheltered(s, w) && !fireNear(s) && cold && !stormy(s, w) && inv.wood >= WOOD.fire ? { act: "fire", why: "It is cold out, so you light a fire before sleeping." } : null;
+          return fireStep(false);
         },
         run(c, E) {
           const { s, world, rng, a, r } = c;

@@ -94,8 +94,8 @@ ${m || "(no memory yet)"}`;
     let at = 0, t = start.t, v = start.v;
     for (const [n, ev] of (events || []).entries()) {
       const end = { t1: ev.t ?? t, v1: ev.v || v }, to = ev.at ?? at;
-      if (to > at) out.push({ kind: "walk", trail: trail.slice(at, to + 1), t0: t, v0: v, ...end, ms: Math.round(k * Math.min(WALK_MAX_MS, (to - at) * STEP_MS)) });
-      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, ...(ev.item ? { item: ev.item } : {}), label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, ms: Math.round(k * Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS)), ok: !!ev.ok, stages: Steps.stagesFor(ev.act, { seed: seed * 31 + t * 7 + n, ticks: end.t1 - t, ok: !!ev.ok, label: WORK[ev.act] }) });
+      if (to > at) out.push({ kind: "walk", trail: trail.slice(at, to + 1), t0: t, v0: v, ...end, predator: !!ev.predator, ms: Math.round(k * Math.min(WALK_MAX_MS, (to - at) * STEP_MS)) });
+      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, ...(ev.item ? { item: ev.item } : {}), label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, predator: !!ev.predator, ms: Math.round(k * Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS)), ok: !!ev.ok, stages: Steps.stagesFor(ev.act, { seed: seed * 31 + t * 7 + n, ticks: end.t1 - t, ok: !!ev.ok, label: WORK[ev.act] }) });
       at = to; t = end.t1; v = end.v1;
       const lines = logLines([ev]);
       if (lines.length) out.push({ kind: "say", lines });
