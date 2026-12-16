@@ -1,151 +1,22 @@
 import Ch from "./character/character.js";
-import Act from "./run/actions.js";
-import Items from "./items/items.js";
 import Cd from "./character/conditions.js";
-import Mood from "./character/mood.js";
 import Dreams from "./character/dreams.js";
+import { level, mods, sicken, vitals, weak } from "./character/health.js";
+import Mood from "./character/mood.js";
+import { DAY_LEN, NIGHT_FROM, SEASONS, SEASON_LEN, SEASON_ORDER, YEAR_LEN, dayNum, daylight, isNight, seasonAt, seasonDay, seasonOf, seasonOfDay } from "./core/clock.js";
+import { COLLAPSE_TICKS, DMG, HP_MAX, LOW, MAX_LEVEL, MAX_NEED, RATE, REGEN_AT, REGEN_EVERY, WARM } from "./core/needs.js";
+import { clamp, isInt, listOf, rollDie, seeded } from "./core/util.js";
+import { TURN, WEATHER, WEATHER_DAILY, WEATHER_ODDS, forecast, raining, turnNote, weatherAt, weatherOf, weatherOfDay, windfall, wx } from "./core/weather.js";
+import Items from "./items/items.js";
 import Pl from "./planning/planner.js";
+import Act from "./run/actions.js";
 import Sites from "./world/sites.js";
 let __api;
 // Survival engine: the code owns every number and every roll. The AI only plans.
-// One LLM call per player command returns a plan ({ route, steps }) built from ACTS; this module
-// validates the plan (sanitizePlan), then executes it tick by tick (runPlan), rolling every chance.
-// Loaded by index.html (global `Survival`) and by the tests (CommonJS). No DOM, no network.
+// Being split into domain modules (plan.md R3); what remains here imports the
+// extracted sections back, and engine/index.js is the facade callers use.
 (function () {
   "use strict";
-  const mods = s => Ch.mods(s.char);
-  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-  const isInt = Number.isInteger;
-
-  // ---- Clock and seasons ----
-  // One tick per move, action step or sleep hour. A day is 24 ticks; how many of them are night depends on the season.
-  // Seasons are derived from the day count alone (30 days each, a 120-day year, day 1 in spring), so nothing is saved
-  // and an old save simply finds itself in whatever season its day falls in. SEASONS is the one table every system
-  // reads: nightFrom/dusk/dawn set the daylight length (spring is the old 16:00 night, so the first month plays as
-  // before; summer nights are 7 ticks, winter nights 10, and predator exposure, warmth and dark work follow), odds
-  // are the weather shares a fresh draw uses that season, temp is the season warmth baseline added to weather chill, garden/yield/forage/fish/hunt are haul and growth
-  // multipliers, and eggs is the chance a nest holds eggs when foraged. All numbers are starting values.
-  const DAY_LEN = 24, NIGHT_FROM = 16, SEASON_LEN = 30, YEAR_LEN = SEASON_LEN * 4;
-  const dayNum = t => Math.floor((t || 0) / DAY_LEN) + 1;
-  const SEASON_ORDER = ["spring", "summer", "autumn", "winter"];
-  const SEASONS = {
-    spring: { name: "spring", icon: "garden", temp: 0.5, nightFrom: 16, dusk: [14, 17], dawn: [21.5, 24], garden: 1, yield: 1, forage: 1, fish: 1, hunt: 1, eggs: 0.75,
-      odds: [["clear", 0.48], ["calm", 0.18], ["fog", 0.06], ["rain", 0.12], ["heat", 0.04], ["cold", 0.03], ["storm", 0.04], ["thunder", 0.05]],
-      turn: "The season turns: spring is here, and the island greens again." },
-    summer: { name: "summer", icon: "sun", temp: 1.5, nightFrom: 17, dusk: [15, 18], dawn: [20.5, 23.5], garden: 1.3, yield: 1.2, forage: 1.15, fish: 1.1, hunt: 1, eggs: 0.55,
-      odds: [["clear", 0.42], ["calm", 0.14], ["fog", 0.03], ["rain", 0.06], ["heat", 0.22], ["cold", 0], ["storm", 0.06], ["thunder", 0.07]],
-      turn: "The season turns: summer is here, with long days and a hot sun." },
-    autumn: { name: "autumn", icon: "leaf", temp: -0.5, nightFrom: 15, dusk: [13.5, 16.5], dawn: [21.75, 24], garden: 0.7, yield: 1, forage: 1.25, fish: 1, hunt: 1.05, eggs: 0.35,
-      odds: [["clear", 0.30], ["calm", 0.06], ["fog", 0.16], ["rain", 0.26], ["heat", 0.01], ["cold", 0.10], ["storm", 0.07], ["thunder", 0.04]],
-      turn: "The season turns: autumn is here, and winter is on its way. Time to put food by." },
-    winter: { name: "winter", icon: "snow", temp: -2, nightFrom: 14, dusk: [13, 16], dawn: [22, 24], garden: 0.35, yield: 0.6, forage: 0.65, fish: 0.8, hunt: 0.85, eggs: 0.15,
-      odds: [["clear", 0.30], ["calm", 0.08], ["fog", 0.08], ["rain", 0.14], ["heat", 0], ["cold", 0.26], ["storm", 0.12], ["thunder", 0.02]],
-      turn: "The season turns: winter is here, with short days and long, cold nights." }
-  };
-  const seasonOfDay = day => SEASON_ORDER[Math.floor(((Math.max(1, isInt(day) ? day : 1) - 1) % YEAR_LEN) / SEASON_LEN)];
-  const seasonDay = day => ((Math.max(1, isInt(day) ? day : 1) - 1) % SEASON_LEN) + 1; // 1..30 within the season
-  const seasonAt = t => seasonOfDay(dayNum(t));
-  const seasonOf = s => seasonAt(s?.time);
-  const isNight = t => (((t || 0) % DAY_LEN) + DAY_LEN) % DAY_LEN >= SEASONS[seasonAt(t)].nightFrom;
-
-  // Daylight 0 (dark) .. 1 (full day): dusk and dawn each fade over a few hours around the night boundaries,
-  // and both move with the season, so a winter afternoon is already dim and a summer evening is still light.
-  const ramp = (x, [a, b]) => clamp((x - a) / (b - a), 0, 1);
-  function daylight(t) {
-    const h = (((t || 0) % DAY_LEN) + DAY_LEN) % DAY_LEN, { dusk, dawn } = SEASONS[seasonAt(t)];
-    return h < 12 ? ramp(h + DAY_LEN, dawn) : h < dawn[0] ? 1 - ramp(h, dusk) : ramp(h, dawn);
-  }
-
-  // ---- Weather ----
-  // One weather per day, derived from the world seed and the day number (day 1 is always clear), so it needs no stored state and the same
-  // world always has the same weather. Days come in spells: each day keeps yesterday's weather with chance STAY, else a fresh kind is drawn
-  // from WEATHER_ODDS (that transition keeps WEATHER_ODDS as the long-run share of each kind, while spells run a few days). The chain is
-  // restarted from the odds every SPELL_BLOCK days, so a day's weather costs at most that many seeded rolls, however far in it is.
-  // WEATHER is the one effects table every system reads (through wx(), which blends the numbers over the evening turn):
-  //  level  place on the clear -> storm ladder the sky climbs and descends in the turn   chill  warmth a tick on top of day or night
-  //  drain  ticks an open fire burns down per tick   work  chance lost on outdoor jobs   wet  wetness a tick in the open
-  //  thirst/dry/spoil/rest/pred  multipliers: thirst drain, drying (racks and wet clothes), how fast food ages, sleep energy in the open,
-  //  night-predator risk   sight  extra chance lost on jobs that need eyes (forage, hunt, fish)   fire  chance added lighting a fire in
-  //  dry weather   bolt  lightning injury chance a tick in the open. A shelter keeps most of it out, as before.
-  const WEATHER = {
-    clear: { name: "clear", icon: "sun", level: 0, chill: 0, drain: 1, work: 0, wet: 0, thirst: 1, dry: 1, spoil: 1, sight: 0, rest: 1, pred: 1, fire: 0, bolt: 0, start: "The sky clears.", sign: "A clean sunset and a steady breeze" },
-    calm: { name: "calm clear", icon: "calm", level: 0, chill: 0.5, drain: 1, work: -0.05, wet: 0, thirst: 0.9, dry: 1.5, spoil: 0.9, sight: 0, rest: 1.15, pred: 1, fire: 0.03, bolt: 0, start: "A calm, golden stillness settles over the island.", sign: "Glass-flat water and birdsong at dusk" },
-    overcast: { name: "overcast", icon: "cloud", level: 1, chill: 0, drain: 1, work: 0, wet: 0, thirst: 1, dry: 0.75, spoil: 1, sight: 0.02, rest: 0.95, pred: 1, fire: 0, bolt: 0, start: "Clouds gather.", ease: "The rain stops, but the sky stays grey.", sign: "A flat grey lid of cloud" },
-    fog: { name: "fog", icon: "fog", level: 1, chill: -0.5, drain: 1, work: 0.04, wet: 2, thirst: 0.95, dry: 0.5, spoil: 1.05, sight: 0.12, rest: 0.9, pred: 1.5, fire: -0.05, bolt: 0, start: "Fog rolls in off the water and swallows the island.", ease: "The rain thins into fog.", sign: "Mist creeping over the water and sounds gone muffled" },
-    drizzle: { name: "drizzle", icon: "drizzle", level: 2, chill: -0.5, drain: 1, work: 0.05, wet: 3, thirst: 1, dry: 0, spoil: 1.05, sight: 0.03, rest: 0.9, pred: 0.9, fire: -0.08, bolt: 0, start: "A light drizzle begins.", ease: "The rain thins to a drizzle.", sign: "A damp wind and low, hurrying cloud" },
-    rain: { name: "rain", icon: "rain", level: 3, chill: -1, drain: 2, work: 0.1, wet: 8, thirst: 1, dry: 0, spoil: 1.1, sight: 0.04, rest: 0.85, pred: 0.75, fire: 0, bolt: 0, start: "Rain sets in.", ease: "The storm eases to steady rain.", sign: "Clouds piling up and the air smelling of rain" },
-    heat: { name: "heatwave", icon: "heat", level: 0, chill: 1.5, drain: 1, work: 0.03, wet: 0, thirst: 1.5, dry: 2, spoil: 1.4, sight: 0.02, rest: 0.85, pred: 0.75, fire: 0.05, bolt: 0, start: "A heatwave settles over the island; the air shimmers.", sign: "Ants streaming uphill and heat still rising off the rocks at dusk" },
-    cold: { name: "cold snap", icon: "snow", level: 0, chill: -2, drain: 1, work: 0, wet: 0, thirst: 0.9, dry: 0.5, spoil: 0.6, sight: 0, rest: 0.85, pred: 0.9, fire: -0.03, bolt: 0, start: "A bitter cold settles over the island.", sign: "A wind with teeth in it and hard, bright stars" },
-    storm: { name: "storm", icon: "storm", level: 4, chill: -2, drain: 3, work: 0.2, wet: 14, thirst: 1, dry: 0, spoil: 1.1, sight: 0.06, rest: 0.7, pred: 0.5, fire: 0, bolt: 0, start: "A storm breaks over the island.", sign: "A falling hush, then wind worrying at the trees" },
-    thunder: { name: "thunderstorm", icon: "thunder", level: 4, chill: -2, drain: 3, work: 0.22, wet: 14, thirst: 1, dry: 0, spoil: 1.1, sight: 0.08, rest: 0.65, pred: 0.5, fire: 0, bolt: 0.004, start: "Thunder cracks overhead and the sky opens.", sign: "Towering clouds, birds gone quiet and a charge in the air" }
-  };
-  // The kinds a whole day can have (overcast and drizzle are only the sky turning). WEATHER_ODDS is the spring
-  // (mild) table; each season draws from its own shares in SEASONS.
-  const WEATHER_DAILY = ["clear", "calm", "fog", "rain", "heat", "cold", "storm", "thunder"];
-  const WEATHER_ODDS = SEASONS.spring.odds;
-  const WEATHER_STAY = 0.35, SPELL_BLOCK = 30;
-  const pickWeather = (r, day) => { let sum = 0; for (const [k, p] of SEASONS[seasonOfDay(day)].odds) { sum += p; if (r < sum) return k; } return "clear"; };
-  const weatherCache = new Map(); // a day's weather is asked for constantly (every chance, pace and tick); it never changes
-  function weatherOfDay(seed, day) {
-    if (!isInt(day) || day <= 1) return "clear";
-    const sd = isInt(seed) ? seed : 1, key = sd + ":" + day, hit = weatherCache.get(key);
-    if (hit) return hit;
-    const start = 2 + Math.floor((day - 2) / SPELL_BLOCK) * SPELL_BLOCK;
-    let kind = pickWeather(seeded(sd * 7919 + start * 104729)(), start);
-    for (let d = start + 1; d <= day; d++) { const rng = seeded(sd * 7919 + d * 104729); if (rng() >= WEATHER_STAY) kind = pickWeather(rng(), d); }
-    if (weatherCache.size > 4096) weatherCache.clear();
-    weatherCache.set(key, kind);
-    return kind;
-  }
-  // Weather turns gradually: over the last TURN ticks of a day the sky moves toward tomorrow's weather, one step of the wet ladder at a
-  // time. Kinds off the ladder (calm, heat, cold, fog, thunder) take over once they are half arrived and the ladder is at their level,
-  // so a heatwave fades through overcast into rain and a thunderstorm builds through rain like a storm does.
-  const TURN = 5, LADDER = ["clear", "overcast", "drizzle", "rain", "storm"], OFF_LADDER = ["calm", "heat", "cold", "fog", "thunder"];
-  const turnShare = t => clamp((((t || 0) % DAY_LEN) - (DAY_LEN - TURN - 1)) / (TURN + 1), 0, 1);
-  function weatherAt(seed, t) {
-    const day = dayNum(t), a = weatherOfDay(seed, day), b = weatherOfDay(seed, day + 1), p = turnShare(t);
-    if (p === 0 || a === b) return { code: a, chill: WEATHER[a].chill };
-    const mix = (x, y) => x + (y - x) * p, level = Math.round(mix(WEATHER[a].level, WEATHER[b].level));
-    const special = OFF_LADDER.find(k => WEATHER[k].level === level && mix(a === k ? 1 : 0, b === k ? 1 : 0) >= 0.5);
-    return { code: special || LADDER[level], chill: mix(WEATHER[a].chill, WEATHER[b].chill) };
-  }
-  // The weather code now, and its effects row with every number blended over the turn, for a state s.
-  const weatherOf = s => weatherAt(s.wseed, s.time).code;
-  const WX_NUM = ["chill", "drain", "work", "wet", "thirst", "dry", "spoil", "sight", "rest", "pred", "fire", "bolt"];
-  function wx(s) {
-    const day = dayNum(s.time), a = weatherOfDay(s.wseed, day), b = weatherOfDay(s.wseed, day + 1), p = turnShare(s.time), row = { ...WEATHER[weatherOf(s)] };
-    if (p > 0 && a !== b) for (const k of WX_NUM) row[k] = WEATHER[a][k] + (WEATHER[b][k] - WEATHER[a][k]) * p;
-    row.chill += SEASONS[seasonAt(s.time)].temp; // the season's own warmth, under whatever weather
-    return row;
-  }
-  // What to say when the sky changes from one code to the next.
-  const turnNote = (from, to) => from === to ? null : WEATHER[to].level < WEATHER[from].level && WEATHER[to].ease ? WEATHER[to].ease : WEATHER[to].start;
-  // Reading tomorrow's sky: the castaway's best guess, rolled once from the seed and the day (the same guess all day, right or wrong).
-  // Intuition and an outdoors background make it likelier to be right; nobody is ever certain. The planner and HUD act on the guess,
-  // never on the true tomorrow, and no LLM call is involved. Returns { code, name, icon, sure, accuracy, text }.
-  function forecast(s) {
-    const day = dayNum(s.time), tomorrow = weatherOfDay(s.wseed, day + 1);
-    const outdoors = ["survivalist", "hunter"].includes(s.char?.bg) ? 0.1 : 0;
-    const skyEdge = isInt(s.omens?.skyUntil) && s.omens.skyUntil > s.time ? 0.1 : 0; // a sky omen (birds, a red sky) sharpens the reading for a day
-    const accuracy = clamp(0.45 + 0.09 * (((s.char?.intuition ?? 3)) - 1) + outdoors + skyEdge + ((s.lookouts || []).some(([x, y]) => x === s.x && y === s.y) ? 0.15 : 0), 0.45, 0.95); // a lookout platform reads the sky better
-    const rng = seeded((isInt(s.wseed) ? s.wseed : 1) * 31337 + day * 99991 + 7);
-    const code = rng() < accuracy ? tomorrow
-      : WEATHER_DAILY[(WEATHER_DAILY.indexOf(tomorrow) + 1 + Math.floor(rng() * (WEATHER_DAILY.length - 1))) % WEATHER_DAILY.length];
-    const w = WEATHER[code], sure = accuracy >= 0.75, season = seasonOfDay(day + 1), turns = season !== seasonOfDay(day);
-    return { code, name: w.name, icon: w.icon, sure, accuracy, season, turns,
-      text: w.sign + (sure ? ": tomorrow looks like " : ": tomorrow might bring ") + w.name + "." + (turns ? " The season turns tomorrow: " + season + " begins." : "") };
-  }
-  // Fallen branches after a storm or thunderstorm: chopping brings in more the day after (derived, nothing saved).
-  const windfall = s => ["storm", "thunder"].includes(weatherOfDay(s.wseed, dayNum(s.time) - 1));
-
-  // ---- Needs (0 = empty, 100 = full) ----
-  const MAX_NEED = 100, HP_MAX = 20, LOW = 20;
-  const RATE = { hunger: 1.2, thirst: 1.5, energy: 1, sleepEnergy: 6, sleepRough: 0.5 };
-  const WARM = { day: 1, night: -3, fire: 4, shelterKeeps: 0.4 }; // shelter keeps 40% of the cold; fire adds heat
-  const DMG = { thirst: 2, hunger: 1, cold: 2, bleed: 1, sick: 1 }; // HP lost per tick while the cause lasts
-  const MAX_LEVEL = 3; // injury and illness severity 0..3
-  const REGEN_EVERY = 3, REGEN_AT = 40;
-  const COLLAPSE_TICKS = 6;
 
   // ---- World ----
   const TERRAIN = {
@@ -157,18 +28,6 @@ let __api;
     M: { name: "swamp", walk: true, cost: 2 },
     H: { name: "hills", walk: true, cost: 2 }
   };
-  // Small seeded generator so a world is reproducible from its seed.
-  function seeded(seed) {
-    let a = (isInt(seed) ? seed : 1) >>> 0;
-    return () => {
-      a = (a + 0x6D2B79F5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  const rollDie = (sides, rng = Math.random) => 1 + Math.floor(rng() * sides);
   const size = w => ({ w: w.rows[0].length, h: w.rows.length });
   const inside = (w, x, y) => isInt(x) && isInt(y) && y >= 0 && y < w.rows.length && x >= 0 && x < w.rows[0].length;
   const tile = (w, x, y) => inside(w, x, y) ? w.rows[y][x] : null;
@@ -755,7 +614,6 @@ let __api;
     return g;
   }
   const foundCamps = s => (s.camps || []).filter(c => c.found);
-  const listOf = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   // Walking next to an unfound camp finds it: you read the journal and take what is left. Events go through `events` so they play back and log.
   function discover(s, events, world) {
     // A site is found by walking next to it, like a camp: seen from then on, shown on the map, and
@@ -805,16 +663,6 @@ let __api;
     s.inv.wood -= WOOD.stoke;
     f.until = s.time + Math.min(capOf(f), f.until - s.time + FIRE_LEVELS[fireLevelAt(s, f.x, f.y)].stoke);
     return f;
-  }
-  const level = n => clamp(isInt(n) ? n : 0, 0, MAX_LEVEL);
-  // Fall (or sink) ill from a named cause: the one door illness comes through, so the record in
-  // s.sick (since, cause, care, last change) is always kept. Returns true when the level rose.
-  function sicken(s, cause) {
-    const cur = Cd.cleanSick(s.sick, s.time, s.illness);
-    if (s.illness >= MAX_LEVEL) { s.sick = cur; return false; }
-    s.illness = level(s.illness + 1);
-    s.sick = { ...cur, since: cur.since ?? s.time, cause: Cd.CAUSES.includes(cause) ? cause : "unknown", changed: s.time };
-    return true;
   }
   const num = (n, d) => Number.isFinite(n) ? clamp(Math.round(n), 0, MAX_NEED) : d;
   // Batches from a save, reconciled with inv (the total): counts are kept oldest first and trimmed or topped up (fresh) to match it.
@@ -985,7 +833,6 @@ let __api;
   const POLLUTION = { spring: 0, rain: 0.08, lake: 0.25, swamp: 0.55 };
   const WATER_NAME = { spring: "spring water", rain: "rainwater", lake: "lake water", swamp: "swamp water" };
   const SPOIL_RISK = 0.25, SPOIL_AFTER = DAY_LEN, MAX_SICK = 0.9;
-  const raining = s => ["rain", "storm", "thunder"].includes(weatherOf(s));
   // The water you could drink at tile (x, y): rain (anywhere, cleanest), the lake when water is next to the tile, or swamp water on a swamp tile.
   // { kind, name, pollution } or null.
   function waterAt(s, world, x, y) {
@@ -1128,7 +975,6 @@ let __api;
   };
   // Tired, hungry or thirsty (each below LOW) all make work harder.
   const stiff = s => (s.stiff || 0) > s.time; // a night on the bare ground
-  const weak = s => (s.energy < LOW) + (s.hunger < LOW) + (s.thirst < LOW);
   // Wood stays dry under cover or in dry weather; rain and storm soak it.
   const dry = (s, world) => sheltered(s, world) || !["rain", "storm", "thunder"].includes(weatherOf(s));
 
@@ -1945,7 +1791,6 @@ let __api;
     }
     return null;
   }
-  const vitals = s => ({ hp: s.hp, hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy });
   // Execute a sanitized plan. Each event is stamped with t (the clock), at (index in the trail) and v (health and needs) as of the moment
   // it happened, so the UI can play the plan back over time. Mutates state. Returns { events, ticks, stopped, trail } where each event is { act, ok, msg, notes } and trail is the tiles walked, [[x, y], ...] from the start.
   // A failed walk ends the plan (the rest assumed you got there). A failed act only costs time. Plans also end on death, rescue,
@@ -2202,7 +2047,6 @@ let __api;
     };
     return "MAP " + w + "x" + h + " (x right, y down): " + ["W", "F", "R", "S", "M", "H"].map(where).filter(Boolean).join("; ") + ".";
   }
-
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, nextShipIn, shipHint, mirrorOdds, mirrorSky, inheritedSkills, INHERIT_SHARE, INHERIT_CAP, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
