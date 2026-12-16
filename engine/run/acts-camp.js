@@ -89,7 +89,7 @@ export const campActs = (D, H) => {
     run(c, E) {
       const { s, world, rng, a, r } = c;
       const { STIFF_TICKS, advance, bedHere, caveHere, sheltered } = E;
-      const bare = !sheltered(s, world) && !bedHere(s), notes = advance(s, a.ticks, "sleep", rng, world);
+      const bare = !sheltered(s, world) && !bedHere(s), notes = c.opts?.noAdvance ? [] : advance(s, a.ticks, "sleep", rng, world); // companion sleep already ticked in sleep mode
       if (bare && !s.over) { s.stiff = s.time + STIFF_TICKS; notes.push("You wake stiff and sore from the bare ground."); }
       return r(true, caveHere(s, world) ? (bedHere(s) ? "You sleep on a bed of leaves in the cave." : "You sleep in the cave, out of the weather.") : E.hutHere(s) && bedHere(s) ? "You sleep on a bed of leaves in your hut." : E.hutHere(s) ? "You sleep in your hut, warm and dry." : sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
     }

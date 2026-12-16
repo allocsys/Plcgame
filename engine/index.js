@@ -5,7 +5,10 @@ import { PARTY_CAP, PERSONAL as PERSONAL_FIELDS, actorName, actorView, actorsOf,
 import { REL_EVENTS, applyRelEvent, bondLabel, charisma, cleanRel, ensureRel, fightChance, hasTrait, leading, relOf, refusesToLeave, startRel, willHelp, willShareLast, willingness } from "./actors/bond.js";
 import { CONDUCT_EVENTS, RATIONS, applyRation, conductLabel, conductOf, conductRisk, exposureCheck, grievanceFactor, justified, perceivedConduct, recordConduct, setRation, shareOut } from "./actors/conduct.js";
 import { ARRIVALS, PICK_CAP, POOL_SIZE, arrivalChance, candidatePool, dismissNewcomer, generateChar, offerJoin, pickCandidates, rollArrival } from "./actors/gen.js";
-import { PROPOSAL_KINDS, STANCES, makeProposal, needFit, needUrgency, persuade, persuasionTerms } from "./actors/talk.js";
+import { PROPOSAL_KINDS, STANCES, applyProposal, makeProposal, needFit, needUrgency, persuade, persuasionTerms } from "./actors/talk.js";
+import { CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf } from "./planning/camp-sense.js";
+import { ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanOrder, cleanTask, freshClaims, moveItem, resolveClaims, taskLabel } from "./planning/party.js";
+import "./run/party.js"; // registers companion execution with tick (C4)
 import { DOG, DOG_FOOD, cleanDog, dogDist, dogFood, dogHurt, dogLabel, dogNear, dogOf, dogPos, dogPresent, dogTamed, dogWith, emptyDog, feedDog } from "./actors/dog.js";
 import { PREDATORS, boarOdds, emptyPredators, predatorRisk, predatorsKnown } from "./actors/predators.js";
 import Cd from "./character/conditions.js";
@@ -53,7 +56,9 @@ import { HOME_RANGE, atKind, findNear, findWhere, homeBed, homeShelter, scanLook
 const api = {
   PARTY_CAP, PERSONAL_FIELDS, makeActor, actorView, actorsOf, heroOf, aliveActors, actorAlive, actorName, partySize, addActor, promoteNext, stockCap, stockBack, REGROWTH_PER_EXTRA,
   REL_EVENTS, startRel, cleanRel, relOf, ensureRel, applyRelEvent, willingness, willShareLast, willHelp, refusesToLeave, fightChance, bondLabel, leading, charisma, hasTrait,
-  PROPOSAL_KINDS, STANCES, makeProposal, needFit, needUrgency, persuasionTerms, persuade,
+  PROPOSAL_KINDS, STANCES, makeProposal, needFit, needUrgency, persuasionTerms, persuade, applyProposal,
+  CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf,
+  ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanTask, cleanOrder, freshClaims, moveItem, resolveClaims, taskLabel,
   POOL_SIZE, PICK_CAP, ARRIVALS, generateChar, candidatePool, pickCandidates, arrivalChance, rollArrival, offerJoin, dismissNewcomer,
   CONDUCT_EVENTS, RATIONS, conductOf, perceivedConduct, conductLabel, conductRisk, justified, grievanceFactor, recordConduct, exposureCheck, setRation, shareOut, applyRation,
   DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,

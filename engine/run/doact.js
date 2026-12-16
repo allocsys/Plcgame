@@ -1,8 +1,9 @@
 // Executing one act: perform() rolls and applies it through actions.js; doAct()
 // wraps it with accidents, mood, training, dreams and milestones.
-import { aliveActors, heroOf } from "../actors/actor.js";
+import { actorName, aliveActors, heroOf } from "../actors/actor.js";
 import { applyRelEvent } from "../actors/bond.js";
-import { recordConduct } from "../actors/conduct.js";
+import { applyRation } from "../actors/conduct.js";
+import { rollArrival } from "../actors/gen.js";
 import { dogTamed } from "../actors/dog.js";
 import Cd from "../character/conditions.js";
 import { mods } from "../character/health.js";
@@ -11,6 +12,8 @@ import { dreamNotes, milestoneNotes } from "../character/omens.js";
 import { train } from "../character/skills.js";
 import { MAX_LEVEL, RATE } from "../core/needs.js";
 import { restQuality } from "../items/clothing.js";
+import Items from "../items/items.js";
+import { moveItem } from "../planning/party.js";
 import { ACTS, WORKY } from "./acts.js";
 import { CRIT, chance, plenty, ticksFor } from "./conditions.js";
 import { env } from "./prereq.js";
@@ -23,8 +26,21 @@ import Sites from "../world/sites.js";
 
 export function doAct(s, world, act, rng = Math.random, opts = {}) {
   const t0 = s.time, hurt0 = s.injury, was = { dog: dogTamed(s), raft: !!s.raft, site: Sites.KINDS.some(k => seenSite(s, k)) };
+  const actor = Array.isArray(s.actors) ? s.actors.find(a => a.char === s.char) : null;
+  const hero = heroOf(s);
+  // Visible AI + claims (C4): the hero's current step is their task while it
+  // runs, claimed so companions coordinate around it instead of duplicating.
+  if (actor && actor === hero && !opts.noAdvance)
+    actor.task = { act, reason: opts.reason || "ordered", claim: ["fish","hunt","forage","chop","gather","dig"].includes(act)
+        ? act + ":" + s.x + "," + s.y : ["fire","shelter","bed","rack","bench","storage","firepit","hearth","hut","garden","lookout"].includes(act)
+        ? "build:" + act : null,
+      x: s.x, y: s.y, item: opts.item || null, phase: "work", left: 1, wait: 0,
+      at: s.time, until: s.time + 24, ordered: false, helpId: null };
+  const pool = act === "eat" ? Object.keys(Items).filter(k => Items[k].eat && !Items[k].eat.cooksTo)
+    .reduce((n, k) => n + (s.inv?.[k] || 0), 0) : 0; // ready portions before the meal, for rationing
   const ev = perform(s, world, act, rng, opts);
-  const risk = WORKY.includes(act) && s.time > t0 && !s.over ? Cd.effects(s).accident : 0;
+  if (actor && actor === hero && actor.task && !opts.noAdvance) { actor.task.claim = null; actor.task.left = 0; }
+  const risk = WORKY.includes(act) && (s.time > t0 || opts.noAdvance) && !s.over ? Cd.effects(s).accident : 0;
   if (risk && rng() < risk - mods(s).sense && s.injury < MAX_LEVEL) { s.injury++; ev.notes.push("Your hands are clumsy with tiredness and you hurt yourself."); }
   // What the act leaves him feeling (mood.js): a good sleep under cover rests him, bare ground leaves
   // him sore, time by a fire warms him, a fresh injury makes him sore. Notes join the act's own.
@@ -35,17 +51,38 @@ export function doAct(s, world, act, rng = Math.random, opts = {}) {
     if (fireNear(s)) ev.notes.push(...Mood.grant(s, "warmed"));
   }
   if (ev.ok && act === "wait" && fireNear(s)) ev.notes.push(...Mood.grant(s, "warmed")); // resting by the fire
-  // Party meals (C3/M5): the hero eating or drinking beside companions is a
-  // shared meal when nobody is going short; eating first while a companion
-  // beside them is hungry, under hero-first rationing, is conduct they judge
-  // (necessity — the hero worse off — costs nothing, conduct.js).
-  if (ev.ok && (act === "eat" || act === "drink") && Array.isArray(s.actors) && s.char === heroOf(s)?.char) {
+  // Party meals (C3/M5, applied C4): eating or drinking beside the party is
+  // a shared meal. The ration policy shares the ready portions out
+  // (shareOut via applyRation: relation, conduct and ignoring included) and
+  // surplus portions actually move to the companions beside the eater.
+  // Eating first while a companion beside them is hungry, under hero-first
+  // rationing, is conduct they judge (necessity costs nothing, conduct.js).
+  if (ev.ok && (act === "eat" || act === "drink") && actor && aliveActors(s).length > 1) {
     const need = act === "eat" ? "hunger" : "thirst";
-    for (const c of aliveActors(s).slice(1)) {
-      if (Math.abs(c.x - s.x) + Math.abs(c.y - s.y) > 2) continue;
-      if (s.ration === "heroFirst" && c[need] < 40)
-        recordConduct(s, "feedSelfFirst", { companion: c, heroNeed: s[need], compNeed: c[need] });
-      else if (c[need] >= 40) applyRelEvent(c, "sharedMeal", 0.5);
+    const near = aliveActors(s).filter(c => c !== actor && Math.abs(c.x - actor.x) + Math.abs(c.y - actor.y) <= 2);
+    if (near.length && actor === hero) {
+      const { shares, ignored } = applyRation(s, Math.max(pool, near.length + 1), need, rng, { ateFirst: true });
+      if (act === "eat") for (const c of near) {
+        let share = shares.find(x => x.id === c.id)?.share || 0;
+        if (ignored.includes(c.id)) share++; // they take more than their share
+        const food = Object.keys(Items).find(k => Items[k].eat && !Items[k].eat.cooksTo && actor.inv[k] > 0);
+        if (share > 0 && food && moveItem(actor, c, food, share))
+          ev.notes.push(actorName(c) + " takes their share (" + share + " " + food + ").");
+      }
+    } else if (near.length) {
+      applyRelEvent(actor, "sharedMeal", 0.5);
+      if (act === "eat" && pool > near.length) for (const c of near) {
+        const food = Object.keys(Items).find(k => Items[k].eat && !Items[k].eat.cooksTo && actor.inv[k] > 0);
+        if (food && moveItem(actor, c, food, 1)) ev.notes.push(actorName(actor) + " shares " + food + " with " + actorName(c) + ".");
+      }
+    }
+  }
+  // Arrival hook (C3b/C4): searching the wreck or cave may turn up a survivor.
+  if (ev.ok && act === "search" && world) {
+    const site = Sites.siteAt(world, s.x, s.y);
+    if (site && ["wreck", "cave"].includes(site.kind)) {
+      const n = rollArrival(s, site.kind, rng, world);
+      if (n) ev.notes.push(n.char.name + " is here — " + (site.kind === "wreck" ? "another survivor of the wreck" : "a hermit in the cave") + ", watching to see what you do.");
     }
   }
   if (ev.ok && act === "sleep") ev.notes.push(...dreamNotes(s, world)); // one dream a day, on waking; a nightmare can cancel the rested feeling
@@ -59,7 +96,7 @@ export function doAct(s, world, act, rng = Math.random, opts = {}) {
     ...(act === "raft" && !was.raft && s.raft ? ["raft"] : []), ...(!was.dog && dogTamed(s) ? ["dog"] : []),
     ...(!was.site && Sites.KINDS.some(k => seenSite(s, k)) ? ["site"] : []) // spotted from a lookout (climb); walking finds mark themselves in discover()
   ]));
-  if (s.time > t0 && !(s.over && !s.escaped)) { ev.gains = train(s, act, ev.ok); if (ev.enc) ev.gains.push(...train(s, ev.enc, ev.won)); }
+  if ((s.time > t0 || opts.noAdvance) && !(s.over && !s.escaped)) { ev.gains = train(s, act, ev.ok); if (ev.enc) ev.gains.push(...train(s, ev.enc, ev.won)); }
   return ev;
 }
 
@@ -79,7 +116,9 @@ function perform(s, world, act, rng, opts) {
     luck = ok ? (u < p * CRIT ? 1 : 0) : u > 1 - (1 - p) * CRIT ? -1 : 0;
     return ok;
   };
-  const spend = () => { const t = ticksFor(s, act, world); return advance(s, t + (luck < 0 ? 1 : luck > 0 && t >= 3 ? -1 : 0), "work", rng, world); };
+  // noAdvance: a companion task already spent its ticks one per shared tick
+  // (run/party.js); the act resolves now without moving the clock again.
+  const spend = () => { if (opts.noAdvance) return []; const t = ticksFor(s, act, world); return advance(s, t + (luck < 0 ? 1 : luck > 0 && t >= 3 ? -1 : 0), "work", rng, world); };
   const fate = ok => ok ? (luck > 0 ? " A stroke of luck." : "") : luck < 0 ? " Bad luck." : "";
   const f = plenty(s, act, world), bonus = () => luck > 0 ? 1 : 0;
   const c = { s, world, rng, opts, a, code, r, forest, water, inv, roll, spend, fate, f, bonus, act };

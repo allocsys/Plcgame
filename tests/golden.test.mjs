@@ -7,6 +7,9 @@
 // Regenerated again for Companion C3/C3b/M1/L1/M5: additive saved fields only (actor rel, party conduct,
 // ration, newcomer) — verified by stripping those four keys before hashing, which reproduces the previous
 // hashes exactly, so lone-hero values and logs are unchanged.
+// Regenerated again for Companion C4/M7: additive saved fields only (actor stance, campSense, task, order)
+// — verified against main by stripping those four keys before hashing, which reproduces the previous hashes
+// exactly, so lone-hero values and logs are unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";

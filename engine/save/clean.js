@@ -27,6 +27,8 @@ import { cleanWater, waterCap } from "../items/water.js";
 import { cleanCamps, cleanLegacyGift } from "./legacy.js";
 import { newGame } from "./state.js";
 import { cleanUsed } from "../world/depletion.js";
+import { cleanCampSense } from "../planning/camp-sense.js";
+import { cleanOrder, cleanTask } from "../planning/party.js";
 import { inside, nearTile, tile, walkable } from "../world/gen.js";
 import { ESCAPE_SIGNALS } from "../world/ship.js";
 import Sites from "../world/sites.js";
@@ -132,6 +134,9 @@ function cleanActor(raw, world, time, id, heroChar) {
   out.omens = Dreams.cleanOmens(s.omens, time, dayNum(time)); // additive: an old save has dreamed nothing recorded and seen no omen
   out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
   out.rel = cleanRel(s.rel, out.char, heroChar); // additive: an old save starts from trait/background defaults
+  out.stance = ["follow", "work", "guard"].includes(s.stance) ? s.stance : "follow"; // additive (C4): old saves follow
+  out.campSense = cleanCampSense(s.campSense); // additive (M7): no lessons learned yet
+  out.task = cleanTask(s.task, time); out.order = cleanOrder(s.order, time); // additive (C4): idle, no orders
   out.deathCause = out.hp <= 0 && typeof s.deathCause === "string" ? s.deathCause.slice(0, 60) : null;
   return out;
 }

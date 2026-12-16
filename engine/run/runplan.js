@@ -14,6 +14,9 @@ import { smoking } from "../items/spoilage.js";
 import { toolWork } from "../items/tools.js";
 import { carried, waterAt } from "../items/water.js";
 import Pl from "../planning/planner.js";
+import { campDuplicate, isBuildAct, learnCamp, noteSiting, placementWalk } from "../planning/camp-sense.js";
+import { heroOf } from "../actors/actor.js";
+import "./party.js"; // registers the companion runner with tick (C4)
 import { ACTS } from "./acts.js";
 import { approach } from "./approach.js";
 import { ticksFor } from "./conditions.js";
@@ -57,6 +60,33 @@ export function runPlan(s, world, plan, rng = Math.random) {
   const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
   // Carry out one step, doing whatever it needs first. needs = interrupt the work for hunger, thirst, cold or exhaustion.
   function achieve(st, needs) {
+    // The hero's current step is their visible task (C4), claimed so
+    // companions coordinate around it from the first tick of the walk.
+    const heroActor = heroOf(s);
+    if (heroActor) heroActor.task = { act: st.act, reason: needs ? "ordered" : "getting ready",
+      claim: ["fire","shelter","bed","rack","bench","storage","firepit","hearth","hut","garden","lookout"].includes(st.act) ? "build:" + st.act : null,
+      x: s.x, y: s.y, item: st.item || null, phase: "work", left: 1, wait: 0, at: s.time, until: s.time + 24, ordered: false, helpId: null };
+    // Camp sense (M7), hero included: never a second fire while one burns
+    // near camp, no duplicate building within camp range — walk to, stoke or
+    // upgrade what stands, and learn the lesson. A new building far from the
+    // camp cluster is sited with the camp first, as well as this actor can.
+    if (isBuildAct(st.act) && !st.campChecked && !stopped && !s.over) {
+      const hero = heroOf(s), dup = campDuplicate(s, hero, st.act);
+      if (dup) {
+        say(true, dup.why);
+        const lesson = learnCamp(hero, "duplicate");
+        if (lesson) say(true, lesson);
+        if (!walkTo(s, world, dup.x, dup.y, ctx, events, rng, "You arrive at the camp " + (st.act === "fire" ? "fire." : st.act + "."))) { stopped = s.over ? "over" : "walk"; return; }
+        if (dup.act !== "goto") achieve({ act: dup.act, campChecked: true }, false);
+        return;
+      }
+      const place = placementWalk(s, world, hero, st.act);
+      if (place) {
+        say(true, "You site it with the camp, where it belongs.");
+        if (!walkTo(s, world, place.x, place.y, ctx, events, rng, "You arrive at the camp.")) { stopped = s.over ? "over" : "walk"; return; }
+        st = { ...st, campChecked: true };
+      }
+    }
     // An explicit order to boil water is never swapped for a plain drink: if no fire can be made, the step is skipped instead.
     if (st.act === "drink" && st.boil && !fireNear(s) && s.inv.wood < WOOD.fire && !nearKind(s, world, "forest") && !(carried(s).clean && !carried(s).dirty && !waterAt(s, world, s.x, s.y))) {
       say(false, "You have no wood and no way to make a fire, so you cannot boil water.");
@@ -92,10 +122,11 @@ export function runPlan(s, world, plan, rng = Math.random) {
       const kind = approach(s, world, cur.act, cur) || (hold && !atKind(s, world, hold, s.x, s.y) ? hold : null);
       if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? "over" : "walk"; break; }
       if (ctx.budget < ticksFor(s, cur.act)) { stopped = "time"; break; }
-      const hp0 = s.hp, tm0 = s.time, seen0 = s.predators?.last, ev = doAct(s, world, cur.act, rng, cur);
+      const hp0 = s.hp, tm0 = s.time, seen0 = s.predators?.last, ev = doAct(s, world, cur.act, rng, { ...cur, reason: pre ? "getting ready" : "ordered" });
       if (s.predators?.last !== seen0) ev.predator = true; // the painter shows its eyes for this step
       ctx.budget -= s.time - tm0;
       events.push(ev);
+      if (ev.ok && isBuildAct(cur.act)) { const lesson = noteSiting(s, heroOf(s), cur.act); if (lesson) say(true, lesson); }
       if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
       if (!pre) {
         if (!want || s.inv[want.item] >= goal || ++repeats >= MAX_REPEAT) break;
