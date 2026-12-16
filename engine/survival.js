@@ -5,11 +5,15 @@ import { level, mods, sicken, vitals, weak } from "./character/health.js";
 import Mood from "./character/mood.js";
 import { DAY_LEN, NIGHT_FROM, SEASONS, SEASON_LEN, SEASON_ORDER, YEAR_LEN, dayNum, daylight, isNight, seasonAt, seasonDay, seasonOf, seasonOfDay } from "./core/clock.js";
 import { COLLAPSE_TICKS, DMG, HP_MAX, LOW, MAX_LEVEL, MAX_NEED, RATE, REGEN_AT, REGEN_EVERY, WARM } from "./core/needs.js";
-import { clamp, isInt, listOf, rollDie, seeded } from "./core/util.js";
+import { clamp, isInt, listOf, seeded } from "./core/util.js";
 import { TURN, WEATHER, WEATHER_DAILY, WEATHER_ODDS, forecast, raining, turnNote, weatherAt, weatherOf, weatherOfDay, windfall, wx } from "./core/weather.js";
 import Items from "./items/items.js";
 import Pl from "./planning/planner.js";
 import Act from "./run/actions.js";
+import { ANIMALS, animalAt, animals, gameAt, shoalNear } from "./world/animals.js";
+import { SPENT_MSG, STOCKS, cleanUsed, spent, take, thinned, usedAt } from "./world/depletion.js";
+import { DIRS, MAX_PATH, TERRAIN, cleanWorld, findPath, genWorld, inside, nearTile, neighbours, size, tile, walkable } from "./world/gen.js";
+import { KINDS, KIND_TEXT, atSite, kindOf, seenSite, siteState } from "./world/kinds.js";
 import Sites from "./world/sites.js";
 let __api;
 // Survival engine: the code owns every number and every roll. The AI only plans.
@@ -17,186 +21,6 @@ let __api;
 // extracted sections back, and engine/index.js is the facade callers use.
 (function () {
   "use strict";
-
-  // ---- World ----
-  const TERRAIN = {
-    G: { name: "grass", walk: true, cost: 1 },
-    F: { name: "forest", walk: true, cost: 1 },
-    S: { name: "sand", walk: true, cost: 1 },
-    R: { name: "rocks", walk: true, cost: 2 },
-    W: { name: "water", walk: false, cost: 1 },
-    M: { name: "swamp", walk: true, cost: 2 },
-    H: { name: "hills", walk: true, cost: 2 }
-  };
-  const size = w => ({ w: w.rows[0].length, h: w.rows.length });
-  const inside = (w, x, y) => isInt(x) && isInt(y) && y >= 0 && y < w.rows.length && x >= 0 && x < w.rows[0].length;
-  const tile = (w, x, y) => inside(w, x, y) ? w.rows[y][x] : null;
-  const walkable = (w, x, y) => !!TERRAIN[tile(w, x, y)]?.walk;
-  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const neighbours = (w, x, y) => DIRS.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => inside(w, a, b));
-  const nearTile = (w, x, y, code) => neighbours(w, x, y).some(([a, b]) => tile(w, a, b) === code);
-
-  // Generate a w*h island: a lake near the centre with a sand shore, forests and rocky outcrops.
-  function genWorld(seed, w = 24, h = 24) {
-    const rng = seeded(seed);
-    w = clamp(isInt(w) ? w : 24, 12, 48); h = clamp(isInt(h) ? h : 24, 12, 48);
-    const g = Array.from({ length: h }, () => Array(w).fill("G"));
-    const blob = (cx, cy, r, code, only) => {
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const d = Math.hypot(x - cx, y - cy) + (rng() - 0.5) * 1.4;
-        if (d <= r && (!only || only.includes(g[y][x]))) g[y][x] = code;
-      }
-    };
-    const mx = Math.floor(w / 2), my = Math.floor(h / 2);
-    const lx = mx + rollDie(7, rng) - 4, ly = my + rollDie(7, rng) - 4;
-    blob(lx, ly, 4.5, "S"); blob(lx, ly, 3, "W");
-    for (let i = 0; i < 5; i++) blob(rollDie(w, rng) - 1, rollDie(h, rng) - 1, 2 + rng() * 2.5, "F", ["G"]);
-    for (let i = 0; i < 3; i++) blob(rollDie(w, rng) - 1, rollDie(h, rng) - 1, 1.5 + rng() * 1.5, "R", ["G", "F"]);
-    // Guarantee a forest and rocks exist, whatever the dice said.
-    if (!g.some(r => r.includes("F"))) blob(2, 2, 3, "F", ["G"]);
-    if (!g.some(r => r.includes("R"))) blob(w - 3, h - 3, 2, "R", ["G", "F"]);
-    // Swamps and hills come after everything else, so they only take over open grass.
-    for (let i = 0; i < 2; i++) blob(rollDie(w, rng) - 1, rollDie(h, rng) - 1, 1.6 + rng() * 1.4, "M", ["G"]);
-    for (let i = 0; i < 3; i++) blob(rollDie(w, rng) - 1, rollDie(h, rng) - 1, 1.6 + rng() * 1.6, "H", ["G"]);
-    // Start on dry land next to the lake shore if possible: the closest walkable tile to the lake.
-    let best = null;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      if (!TERRAIN[g[y][x]].walk || g[y][x] === "R") continue;
-      const d = Math.hypot(x - lx, y - ly);
-      if (d >= 6 && (!best || d < best.d)) best = { x, y, d };
-    }
-    best = best || { x: 0, y: 0 };
-    const rows = g.map(r => r.join(""));
-    return { rows, start: [best.x, best.y], seed: isInt(seed) ? seed : 1 };
-  }
-  // Check a stored world (also used when loading a save). Returns a safe world or null.
-  function cleanWorld(v) {
-    if (!v || !Array.isArray(v.rows) || !v.rows.length || v.rows.length > 48) return null;
-    const w = v.rows[0]?.length;
-    if (!isInt(w) || w < 4 || w > 48) return null;
-    const rows = v.rows.map(r => typeof r === "string" && r.length === w && [...r].every(c => TERRAIN[c]) ? r : null);
-    if (rows.includes(null)) return null;
-    const s = Array.isArray(v.start) ? v.start : [0, 0];
-    const start = walkable({ rows }, s[0], s[1]) ? [s[0], s[1]] : null;
-    if (!start) return null;
-    return { rows, start, seed: isInt(v.seed) ? v.seed : 1 };
-  }
-  // Shortest walkable path (breadth first). Returns the tiles after the start, or null if unreachable or too far.
-  const MAX_PATH = 40;
-  function findPath(w, x0, y0, x1, y1) {
-    if (!inside(w, x0, y0) || !inside(w, x1, y1) || !walkable(w, x1, y1)) return null;
-    if (x0 === x1 && y0 === y1) return [];
-    const key = (x, y) => y * w.rows[0].length + x, prev = new Map([[key(x0, y0), null]]);
-    let frontier = [[x0, y0]];
-    while (frontier.length) {
-      const next = [];
-      for (const [x, y] of frontier) for (const [a, b] of neighbours(w, x, y)) {
-        const k = key(a, b);
-        if (prev.has(k) || !walkable(w, a, b)) continue;
-        prev.set(k, [x, y]);
-        if (a === x1 && b === y1) {
-          const path = [];
-          for (let c = [a, b]; c && !(c[0] === x0 && c[1] === y0); c = prev.get(key(c[0], c[1]))) path.unshift(c);
-          return path.length <= MAX_PATH ? path : null;
-        }
-        next.push([a, b]);
-      }
-      frontier = next;
-    }
-    return null;
-  }
-
-  // ---- Animals ----
-  // Spots where the island's animals live. Derived from the world (seed + tiles), so nothing is saved and old saves get them too.
-  // One table per kind: homes (terrain it lives on), spots (how many on a full-size island), shore (only beside water),
-  // hunt (chance added when hunted on its tile; absent = not hunted: crabs are foraged, fish are fished), meat (portions a
-  // kill gives before haul and knife), hide/shell/feathers (what else a kill leaves), sign (what the status line reports
-  // standing there) and note (the journal's line). Deer, boar and fish come first, so their spots are exactly where they
-  // always were; no two animals share a tile.
-  const ANIMALS = {
-    deer: { homes: ["G", "H"], spots: 4, hunt: 0.2, meat: 2, hide: true, sign: "deer tracks", note: "deer on the grass and hills (hunt: meat and a hide)" },
-    boar: { homes: ["F", "M"], spots: 3, hunt: 0, meat: 2, hide: true, sign: "boar tracks", note: "boar in the forest and swamp (hunt: meat and a hide, but they charge)" },
-    fish: { homes: ["W"], spots: 4, shore: true, sign: "a fish shoal", note: "fish shoals in the water (fish beside one)" },
-    goat: { homes: ["H", "R"], spots: 3, hunt: 0.1, meat: 2, hide: true, sign: "goat tracks", note: "goats on the hills and rocks (hunt: meat and a hide)" },
-    crab: { homes: ["S"], spots: 4, shore: true, sign: "crabs scuttling", note: "crabs on the shore (forage: easy small food, turns fast)" },
-    snake: { homes: ["M", "F"], spots: 3, hunt: 0.05, meat: 1, bite: { win: 0.15, lose: 0.4 }, sign: "a snake coiled", note: "snakes in the swamp and forest (hunt: meat, but it may bite)" },
-    turtle: { homes: ["S"], spots: 2, shore: true, hunt: 0.25, meat: 2, shell: true, sign: "a turtle", note: "turtles on the shore (hunt: slow, meat and a shell that carries a drink)" },
-    bird: { homes: ["F", "G"], spots: 4, hunt: -0.05, meat: 1, feathers: 2, sign: "a bird's nest", note: "birds nesting in the forest and grass (forage: eggs and feathers; hunt: meat and feathers)" }
-  };
-  const spotCache = new WeakMap();
-  function animals(world) {
-    let out = spotCache.get(world);
-    if (out) return out;
-    const rng = seeded((isInt(world.seed) ? world.seed : 1) * 31 + 977);
-    out = [];
-    for (const [kind, d] of Object.entries(ANIMALS)) {
-      const taken = new Set(out.map(a => a.x + "," + a.y)), free = [];
-      world.rows.forEach((row, y) => [...row].forEach((c, x) => {
-        if (d.homes.includes(c) && !taken.has(x + "," + y) && (!d.shore || neighbours(world, x, y).some(([a, b]) => kind === "fish" ? walkable(world, a, b) : tile(world, a, b) === "W"))) free.push([x, y]);
-      }));
-      const n = Math.round(d.spots * Math.min(1, world.rows.length * world.rows[0].length / 576)); // fewer on small maps
-      for (let i = 0; i < n && free.length; i++) {
-        const [x, y] = free.splice(Math.floor(rng() * free.length), 1)[0];
-        out.push({ x, y, kind });
-      }
-    }
-    spotCache.set(world, out);
-    return out;
-  }
-  // The animal on tile (x, y), if any; the huntable prey there (crabs are foraged and fish are fished, so neither counts);
-  // and whether a fish shoal is next to it.
-  const animalAt = (world, x, y) => animals(world).find(a => a.x === x && a.y === y)?.kind || null;
-  const gameAt = (world, x, y) => { const k = animalAt(world, x, y); return k && ANIMALS[k].hunt != null ? k : null; };
-  const shoalNear = (world, x, y) => animals(world).some(a => a.kind === "fish" && Math.abs(a.x - x) + Math.abs(a.y - y) === 1);
-
-  // ---- Depletion ----
-  // Ground, trees, shoals and game run out. Each success takes one unit from that tile; a unit grows back every `back` ticks. Saved as
-  // s.used = { "act:x,y": [units taken, time of the last take] }, so nothing needs updating per tick.
-  const STOCKS = { forage: { cap: 4, back: 12 }, chop: { cap: 6, back: 16 }, fish: { cap: 6, back: 8 }, hunt: { cap: 3, back: 24 }, gather: { cap: 6, back: 48 }, dig: { cap: 6, back: 48 } };
-  const MAX_USED = 200;
-  const usedAt = (s, act, x, y) => {
-    const u = s.used?.[act + ":" + x + "," + y];
-    return u ? Math.max(0, u[0] - Math.max(0, s.time - u[1]) / STOCKS[act].back) : 0;
-  };
-  const spent = (s, act, x, y) => !!STOCKS[act] && usedAt(s, act, x, y) > STOCKS[act].cap - 1; // not a whole unit left
-  // 0 while at least half is left, up to 0.5 as the last of it goes: thinner pickings before it runs out.
-  const thinned = (s, act, x = s.x, y = s.y) => STOCKS[act] ? Math.max(0, usedAt(s, act, x, y) / STOCKS[act].cap - 0.5) : 0;
-  function take(s, act, x = s.x, y = s.y) {
-    if (!STOCKS[act]) return;
-    const used = { ...s.used, [act + ":" + x + "," + y]: [usedAt(s, act, x, y) + 1, s.time] };
-    const keys = Object.keys(used);
-    if (keys.length > MAX_USED) for (const k of keys.sort((a, b) => used[a][1] - used[b][1]).slice(0, keys.length - MAX_USED)) delete used[k];
-    s.used = used;
-  }
-  const cleanUsed = (v, time) => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {})
-    .filter(([k, u]) => /^(forage|chop|fish|hunt|gather|dig):\d+,\d+$/.test(k) && Array.isArray(u) && Number.isFinite(u[0]) && u[0] > 0 && isInt(u[1]))
-    .slice(-MAX_USED).map(([k, u]) => [k, [Math.min(u[0], 20), clamp(u[1], 0, time)]]));
-  const SPENT_MSG = { forage: "This patch is picked clean.", chop: "There is no loose wood left here.", fish: "This stretch is fished out.", hunt: "The game has moved off from here.", gather: "There are no loose stones left here.", dig: "The clay here is dug out." };
-
-  // ---- Targets by kind ----
-  // The AI (or a tap) names a kind of place; the engine finds the nearest tile that fits, so nobody has to guess coordinates.
-  // water = a land tile with water next to it (where you can fish and drink); fire = next to a burning fire; forage = grass or forest.
-  const KIND_TEXT = {
-    water: "You make your way to the water's edge.", forest: "You head into the trees.", rocks: "You climb up to the rocks.",
-    sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.", remains: "You make your way to the old camp.", rack: "You go to the drying rack.",
-    swamp: "You wade into the swamp.", hills: "You climb into the hills.",
-    fishing: "You look for a place to fish.", forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge.", bed: "You go back to your bed of leaves.", stones: "You look for loose stones.",
-    crabs: "You make your way to where the crabs scuttle.", nest: "You look for a bird's nest.", turtle: "You follow the turtle's trail in the sand.",
-    trap: "You go to check your trap.", snare: "You look for a good place for a snare.", fishtrap: "You look for a good place for a fish trap.",
-    wreck: "You make your way to the wreck.", cave: "You make your way to the cave.", spring: "You make your way to the spring.", site: "You make your way there.",
-    hut: "You return to your hut.", storage: "You go to the storage pit.", firepit: "You go to the stone firepit.", lookout: "You go to the lookout platform.", garden: "You go to the garden plot.", bench: "You go to your workbench.", clay: "You look for clay to dig.",
-    upgradable: "You return to your shelter.", storageroom: "You go to the storage pit.", storagefull: "You go to the storage pit.", gardenempty: "You go to the garden plot.", gardenripe: "You go to the garden plot.", shore: "You make your way to the shore.", raft: "You go to your raft.", dog: "You go to the dog."
-  };
-  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains", "rack", "trap", "wreck", "cave", "spring", "hut", "storage", "firepit", "lookout", "garden", "bench", "raft", "dog"]; // what a plan may ask for (forage, game, the trap spots and any site are internal)
-  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills", "drying rack": "rack", traps: "trap", snare: "trap", fishtrap: "trap", "fish trap": "trap", shipwreck: "wreck", boat: "wreck", cavern: "cave", "storage pit": "storage", chest: "storage", storehouse: "storage", pit: "storage", "fire pit": "firepit", hearth: "firepit", platform: "lookout", tower: "lookout", plot: "garden", "garden plot": "garden", workbench: "bench", "work bench": "bench", "my raft": "raft", puppy: "dog", companion: "dog" };
-  const kindOf = v => { const k = String(v || "").trim().toLowerCase(); return KINDS.includes(k) ? k : KIND_ALIAS[k] || null; };
-  // Sites (sites.js) are placed by the seed; the state only remembers seen and looted. A site he has
-  // not found yet is not a place he can be sent to, so the kinds below ask for seen first: nobody
-  // beelines to a wreck he has never laid eyes on. Standing on one is another matter (waterAt,
-  // sheltered): he is there, found or not.
-  const siteState = (s, k) => s.sites?.[k] || {};
-  const seenSite = (s, k) => siteState(s, k).seen === true;
-  const atSite = (w, kind, x, y) => { const p = Sites.siteOf(w, kind); return !!p && p.x === x && p.y === y; };
   // Does tile (x, y) meet the kind, for state s?
   function atKind(s, w, kind, x, y) {
     const c = tile(w, x, y);
