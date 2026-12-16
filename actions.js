@@ -38,6 +38,12 @@
         trains: ["fishing"],
         worky: true, labour: true,
         at: "water",
+        tool: "spear", // carved first by someone who knows it helps (planner.js gathers its wood ahead)
+        prep(c, E) {
+          const { s, wood } = c;
+          const { WOOD, wantsSpear } = E;
+          return wantsSpear(s) ? wood(WOOD.spear, "a spear") || (s.inv.wood >= WOOD.spear ? { act: "spear", why: "You know a spear helps, so you carve one first." } : null) : null;
+        },
         run(c, E) {
           const { s, r, water, roll, spend, fate, f, bonus } = c;
           const { haul, stock } = E;
@@ -54,6 +60,12 @@
         trains: ["hunting", "sneaking"],
         worky: true, labour: true,
         at: "game",
+        tool: "spear", // carved first by someone who knows it helps (planner.js gathers its wood ahead)
+        prep(c, E) {
+          const { s, wood } = c;
+          const { WOOD, wantsSpear } = E;
+          return wantsSpear(s) ? wood(WOOD.spear, "a spear") || (s.inv.wood >= WOOD.spear ? { act: "spear", why: "You know a spear helps, so you carve one first." } : null) : null;
+        },
         run(c, E) {
           const { s, world, rng, opts, r, forest, inv, roll, spend, fate, f, bonus } = c;
           const { MAX_LEVEL, boarOdds, gameAt, haul, level, mods, stock } = E;

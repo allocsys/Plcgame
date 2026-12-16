@@ -610,7 +610,7 @@
 
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { recalls, Items, ACTS, BED, DRINK, EAT, ESCAPE_SIGNALS, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, raining, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, waterAt, waterRisk, wearIt, weatherOf });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, EAT, ESCAPE_SIGNALS, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, raining, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, waterAt, waterRisk, wearIt, weatherOf });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -746,6 +746,8 @@
   // What has to happen before `act` can work: the next { act, why } to do first, or null when nothing is missing (or nothing can be done
   // about it). Called again after every step, so a failed catch or a burnt-out fire is simply planned for again.
   const nearKind = (s, w, kind) => !!findNear(w, s, kind);
+  // Worth carving a spear before a hunt or a catch: he has none, and practice or going badly hungry has taught him it helps.
+  const wantsSpear = s => !s.spear && (skill(s, "hunting") >= 1 || skill(s, "fishing") >= 1 || (s.lessons?.hunger || 0) >= Ch.lessonsNeeded(s.char));
   // Where the next meal should come from. After two empty tries at one source, the other is tried.
   function foodSource(s, w, tries, needRaw) {
     const opts = [];
@@ -799,7 +801,8 @@
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
       isNight, weather: weatherOf, WOOD, LOW, BED, GARMENTS, HEAVY, overheating, knows, bedHere, builder, dayNum,
       home: s => !!homeShelter(s, world),
-      fit: s => !s.injury && !s.illness && s.energy >= 35 && !Cd.shuns(s, "hunt")
+      fit: s => !s.injury && !s.illness && s.energy >= 35 && !Cd.shuns(s, "hunt"),
+      wantsSpear
     };
     const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
     // Carry out one step, doing whatever it needs first. needs = interrupt the work for hunger, thirst, cold or exhaustion.
