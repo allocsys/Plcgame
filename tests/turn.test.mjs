@@ -276,8 +276,8 @@ test("itemMenu: wood explains what is missing for each build", () => {
   const { world, g } = T.fresh(3);
   const why = () => T.itemMenu("wood", g, world).actions.filter(a => a.cmd !== "chop" && a.cmd !== "stoke").map(a => a.why);
   g.inv.wood = 1;
-  assert.deepEqual(why().map(w => /^Needs \d wood \(you have 1\)$/.test(w)), [true, true, true]);
-  g.inv.wood = 9;
+  assert.deepEqual(why().map(w => /^Needs \d+ wood \(you have 1\)$/.test(w)), [true, true, true]);
+  g.inv.wood = 10;
   assert.deepEqual(why(), ["", "", ""]);
   g.signalDays = [Sv.dayNum(g.time)];
   assert.match(why()[2], /already lit a signal today/);
