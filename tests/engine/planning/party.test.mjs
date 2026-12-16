@@ -238,3 +238,38 @@ test("old saves default stance, campSense, task and order; junk is cleaned", () 
   assert.equal(rt.actors[1].task.act, "fish");
   assert.equal(rt.actors[1].stance, "work");
 });
+
+test("relation hooks: failed plan, rescue, share and go orders; caution acts sooner", () => {
+  // A plan that fails costs bond (hunting with no spear).
+  const g = party();
+  const bond0 = g.actors[1].rel.bond;
+  S.persuade(g, g.actors[1], S.makeProposal("do", { act: "hunt" }), () => 0);
+  run(g, Array.from({ length: 5 }, () => ({ act: "wait" })), S.seeded(3));
+  assert.ok(g.actors[1].rel.bond < bond0, "planFailed landed");
+  // Rescue: medicine carried to a badly hurt hero.
+  const h = party();
+  h.actors[1].stance = "work"; h.actors[1].inv.medicine = 1; h.injury = 2;
+  const hb = h.actors[1].rel.bond;
+  run(h, [{ act: "wait" }, { act: "wait" }], S.seeded(3));
+  assert.equal(h.inv.medicine, 1, "medicine moved to the hero");
+  assert.ok(h.actors[1].rel.bond > hb + 5, "rescue is remembered");
+  // Share and go orders are carried out by the planner.
+  const m = party();
+  m.actors[1].inv.cooked = 2;
+  S.persuade(m, m.actors[1], S.makeProposal("share", { item: "cooked" }), () => 0);
+  run(m, [{ act: "wait" }, { act: "wait" }], S.seeded(3));
+  assert.equal(m.inv.cooked, 1); assert.equal(m.actors[1].inv.cooked, 1);
+  const v = party();
+  S.persuade(v, v.actors[1], S.makeProposal("go", { to: "forest" }), () => 0);
+  run(v, Array.from({ length: 4 }, () => ({ act: "wait" })), S.seeded(3));
+  assert.ok(v.actors[1].y <= 1, "she walked to the forest: " + v.actors[1].x + "," + v.actors[1].y);
+  // Caution moves the need line: the cautious actor treats thirst as urgent
+  // sooner than the reckless one.
+  const c = party();
+  c.actors[1].stance = "work"; c.actors[1].thirst = 50;
+  c.actors[1].char = { ...c.actors[1].char, traits: ["cautious"] };
+  const cautious = S.candidatesFor(c, c.actors[1], world).find(x => x.act === "drink").score;
+  c.actors[1].char = { ...c.actors[1].char, traits: ["reckless"] };
+  const reckless = S.candidatesFor(c, c.actors[1], world).find(x => x.act === "drink").score;
+  assert.ok(cautious > reckless, `cautious ${cautious} > reckless ${reckless}`);
+});

@@ -11,7 +11,7 @@
 import { actorName, actorView, aliveActors, heroOf, isAlive } from "../actors/actor.js";
 import { willHelp } from "../actors/bond.js";
 import Ch from "../character/character.js";
-import { dayNum, isNight } from "../core/clock.js";
+import { isNight } from "../core/clock.js";
 import { clamp, isInt } from "../core/util.js";
 import { weatherOf } from "../core/weather.js";
 import { BUILDINGS, canPayBuild, gardenRipe, storedCount } from "../items/buildings.js";
@@ -19,7 +19,7 @@ import { FIRE_LOW, WOOD } from "../items/fire.js";
 import Items from "../items/items.js";
 import { hasTool, toolUses } from "../items/tools.js";
 import { carried, waterCap } from "../items/water.js";
-import { fireNear, sheltered } from "../world/camp.js";
+import { fireNear } from "../world/camp.js";
 import { stockCap, usedAt } from "../world/depletion.js";
 import { atKind, findNear, findWhere, homeShelter } from "../world/targets.js";
 import { campCentre, campDuplicate, campPlacement, structuresOf } from "./camp-sense.js";
@@ -326,4 +326,3 @@ export function chooseAssignments(s, world, idle) {
   const entries = idle.filter(a => isAlive(a)).map(actor => ({ actor, candidates: candidatesFor(s, actor, world) }));
   return resolveClaims(entries, freshClaims(s));
 }
-export { dayNum };

@@ -10,9 +10,8 @@
 // repeating a wasted duplicate or a badly sited building after paying for it
 // once or twice. Pure logic over plain state; no DOM, no rolls.
 import Ch from "../character/character.js";
-import { clamp, isInt } from "../core/util.js";
-import { BUILDINGS, FIRE_LEVELS, canPayBuild, fireLevelAt, storedCount } from "../items/buildings.js";
-import { STORE_CAP } from "../items/buildings.js";
+import { clamp } from "../core/util.js";
+import { BUILDINGS, FIRE_LEVELS, STORE_CAP, canPayBuild, fireLevelAt, storedCount } from "../items/buildings.js";
 import { tile, walkable } from "../world/gen.js";
 
 export const CAMP_RANGE = 8; // a structure this close (Manhattan) is "the camp's"
@@ -208,4 +207,3 @@ export function noteTrek(actor, steps) {
   return steps >= 10 ? learnCamp(actor, "trek") : null;
 }
 export const isBuildAct = act => BUILD_ACTS_CAMP.includes(act);
-export { isInt };
