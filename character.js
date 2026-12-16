@@ -52,6 +52,12 @@
     m.learn *= [0.5, 0.75, 1, 1.25, 1.5][(c.int ?? INT.def) - 1];
     return m;
   }
-  const api = { POINTS, AGE, INT, BACKGROUNDS, TRAITS, clean, spent, mods };
+  // ---- Skills: xp per skill; level n starts at 10 * n^2 xp. ----
+  const SKILLS = ["fishing", "hunting", "firemaking", "foraging", "building", "crafting", "cooking", "medicine", "sneaking", "fighting"], MAX_LEVEL = 10;
+  const xpFor = n => 10 * n * n;
+  const levelOf = xp => Math.min(MAX_LEVEL, Math.floor(Math.sqrt(Math.max(0, xp || 0) / 10)));
+  const startXp = c => Object.fromEntries(SKILLS.map(k => [k, xpFor(BACKGROUNDS[c.bg]?.skills[k] || 0)]));
+  const cleanXp = (v, c) => { const base = startXp(c); for (const k of SKILLS) if (Number.isFinite(v?.[k])) base[k] = Math.max(0, Math.min(xpFor(MAX_LEVEL), v[k])); return base; };
+  const api = { SKILLS, MAX_LEVEL, xpFor, levelOf, startXp, cleanXp, POINTS, AGE, INT, BACKGROUNDS, TRAITS, clean, spent, mods };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else globalThis.Character = api;
 })();
