@@ -96,11 +96,15 @@ export const actorName = a => a?.char?.name || "Your companion";
 // or relative ("so you…", "what you do", "before you can wake") or the
 // start of a clause makes it a subject. A past-tense verb after it
 // ("knows you chose…") is a subject clause despite the verb before.
-const YOU_PREP = new Set("to for with in on at by from into through over under beside behind without of upon against toward towards".split(" "));
+const YOU_PREP = new Set("to for with in on at by from into through over under beside behind without of upon against toward towards near about around past".split(" "));
 const YOU_CONJ = new Set("so and but or when while as if unless until whenever where what who that because then otherwise before after than".split(" "));
-const YOU_VERB = new Set("make cover shelter follow hurt throw take trap lose keep give leave wake bite warm cut settle watch read feed help tell find need stop spare soak steady chill place maul lunge see let get bring send hold carry".split(" "));
+const YOU_VERB = new Set("make cover shelter follow hurt throw take lose keep give leave wake bite warm cut settle watch read feed help tell find need stop spare soak steady chill maul lunge see let get bring send hold carry charge".split(" "));
 const YOU_OBJECT_NEXT = new Set("ill well-fed thirsty inspired warm early strength back down out off up away home first too again now there here".split(" "));
 const YOU_PAST_NEXT = new Set("chose left sat slept found got went came took made did was were had".split(" "));
+// A verb or auxiliary after "you" makes it a subject clause ("a place you
+// know", "something you cannot hear", "tiles you pick") unless the word
+// before is itself a verb ("watching you go" stays an object).
+const YOU_VERB_NEXT = new Set("are have can cannot could will would should must do carry go build make gather light stand fetch carve boil watch walk upgrade spot look know find feed work want wake take stay sleep share settle run read plan pick pass own keep hunt eat handle happen like need try use see hear feel".split(" "));
 export function thirdPerson(text) {
   const cap = (m, word) => /^[A-Z]/.test(m) ? word[0].toUpperCase() + word.slice(1) : word;
   return String(text)
@@ -119,6 +123,8 @@ export function thirdPerson(text) {
       if (prev && YOU_PREP.has(prev)) return cap(m, "them");
       if (clauseStart || (prev && YOU_CONJ.has(prev))) return cap(m, "they");
       if (next && YOU_OBJECT_NEXT.has(next)) return cap(m, "them");
+      if (!next) return cap(m, "them"); // sentence-final "you" is an object ("too far to charge you")
+      if (next && YOU_VERB_NEXT.has(next) && !(prev && (YOU_VERB.has(prev) || (/(ing|ed)$/.test(prev) && !/thing$/.test(prev))))) return cap(m, "they");
       if (prev && (YOU_VERB.has(prev) || /s$/.test(prev) || /(ing|ed)$/.test(prev))) return cap(m, "them");
       return cap(m, "they");
     });

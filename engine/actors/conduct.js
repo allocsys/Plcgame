@@ -37,6 +37,9 @@ export const cleanConduct = v => {
     exposures: Number.isInteger(o.exposures) && o.exposures > 0 ? Math.min(o.exposures, 999) : 0,
     // A ration policy changed but not yet judged at a shared meal (#176).
     pending: RATIONS.includes(o.pending) ? o.pending : null,
+    // The policy pending replaced (#194): a fair-policy bonus is reform,
+    // judged only when switching away from heroFirst.
+    pendingFrom: RATIONS.includes(o.pendingFrom) ? o.pendingFrom : null,
     // Last in-game day a fair-policy bonus was judged (#176 reopened):
     // toggling + one meal each time cannot farm it more than once a day.
     policyDay: Number.isInteger(o.policyDay) && o.policyDay >= 0 ? o.policyDay : -1 };
@@ -45,8 +48,9 @@ export const cleanRation = v => RATIONS.includes(v) ? v : "equal";
 export function ensureConduct(s) {
   if (!s.conduct || typeof s.conduct !== "object") s.conduct = cleanConduct(null);
   const clean = cleanConduct(s.conduct); // hand-built states may lack fields
-  for (const k of ["score", "masked", "exposures", "pending", "policyDay"])
+  for (const k of ["score", "masked", "exposures", "pending", "pendingFrom", "policyDay"])
     if (s.conduct[k] === undefined || (k === "pending" && !RATIONS.includes(s.conduct.pending))
+        || (k === "pendingFrom" && !RATIONS.includes(s.conduct.pendingFrom))
         || (k === "policyDay" && !(Number.isInteger(s.conduct.policyDay) && s.conduct.policyDay >= -1)))
       s.conduct[k] = clean[k];
   if (!RATIONS.includes(s.ration)) s.ration = "equal";
@@ -189,12 +193,12 @@ export function exposureCheck(s, rng) {
 export function setRation(s, policy) {
   if (!s || !RATIONS.includes(policy)) return null;
   const conduct = ensureConduct(s);
-  const changed = s.ration !== policy;
+  const changed = s.ration !== policy, from = s.ration;
   s.ration = policy;
   const objectors = aliveActors(s).slice(1)
     .filter(c => policy === "heroFirst" && (relOf(c).bond < 55 || relOf(c).grievance > 20 || hasTrait(c, "fairMinded")))
     .map(c => c.id);
-  if (changed && aliveActors(s).length > 1) conduct.pending = policy;
+  if (changed && aliveActors(s).length > 1) { conduct.pending = policy; conduct.pendingFrom = from; }
   return { policy, objectors };
 }
 
@@ -247,16 +251,17 @@ export function applyRation(s, total, needKind = "hunger", rng, opts = {}) {
   // out: a companion got a share, or the hero took under heroFirst (the
   // selfish case is judged even when nobody else got anything).
   const conduct = ensureConduct(s);
-  if (conduct.pending && conduct.pending !== s.ration) conduct.pending = null; // superseded
+  if (conduct.pending && conduct.pending !== s.ration) { conduct.pending = null; conduct.pendingFrom = null; } // superseded
   if (conduct.pending && total > 0 && companions.length
       && (conduct.pending === "heroFirst" || companions.some(c => shareOf(c) > 0))) {
-    const pending = conduct.pending;
-    conduct.pending = null;
+    const pending = conduct.pending, pendingFrom = conduct.pendingFrom;
+    conduct.pending = null; conduct.pendingFrom = null;
     // The heroFirst penalty is judged every time — a toggle must not dodge
-    // it — but a fair-policy bonus lands at most once per in-game day, so
-    // toggle + one shared meal, repeated, farms nothing (#176 reopened).
+    // it. A fair-policy bonus is reform, not routine: judged only when
+    // switching away from heroFirst, and at most once per in-game day, so
+    // alternating need/equal with a meal a day farms nothing (#176, #194).
     const today = dayNum(s.time);
-    if (pending === "heroFirst" || conduct.policyDay !== today) {
+    if (pending === "heroFirst" || (pendingFrom === "heroFirst" && conduct.policyDay !== today)) {
       if (pending !== "heroFirst") conduct.policyDay = today;
       recordConduct(s, pending === "heroFirst" ? "rationHeroFirst" : pending === "need" ? "rationNeed" : "rationEqual",
         { heroNeed, compNeed: Math.min(...companions.map(needOf)) });

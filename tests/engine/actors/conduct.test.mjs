@@ -211,10 +211,17 @@ test("rationing: toggling the policy farms nothing; conduct lands at the shared 
   S.setRation(g, "need");
   assert.equal(g.conduct.score, 50, "declaring need-based sharing is still just words");
   S.applyRation(g, 4, "hunger", () => 0.99);
-  assert.equal(g.conduct.score, 52, "sharing by need at a real meal credits conduct once");
-  assert.ok(g.actors[1].rel.grievance < 40, "the shared meal amends grievance");
+  assert.equal(g.conduct.score, 50, "equal -> need is routine, not reform: no bonus (#194)");
+  assert.ok(g.actors[1].rel.grievance < 40, "the shared meal still amends grievance");
+  // Reform is credited: abandoning heroFirst for need, judged at the meal.
+  g.hunger = 85; g.actors[1].hunger = 20; // unjustified: hero is better fed
+  S.setRation(g, "heroFirst"); S.applyRation(g, 4, "hunger", () => 0.99);
+  const penalised = g.conduct.score;
+  assert.ok(penalised < 50, "heroFirst judged at the shared meal");
+  S.setRation(g, "need"); S.applyRation(g, 4, "hunger", () => 0.99);
+  assert.equal(g.conduct.score, penalised + 2, "switching away from heroFirst credits reform once");
   S.applyRation(g, 4, "hunger", () => 0.99);
-  assert.equal(g.conduct.score, 52, "later meals under the same policy do not re-credit it");
+  assert.equal(g.conduct.score, penalised + 2, "later meals under the same policy do not re-credit it");
   // Old saves: no pending policy; junk pending is dropped, a real one survives.
   const raw = JSON.parse(JSON.stringify(g)); delete raw.conduct.pending;
   assert.equal(S.cleanState(raw, world).conduct.pending, null, "old save defaults to no pending ration");
@@ -284,12 +291,16 @@ test("rationing: toggle + one shared meal, repeated, farms no more than one bonu
     "grievance not farmed away: " + farmed.actors[1].rel.grievance + " vs " + control.actors[1].rel.grievance);
   assert.ok(farmed.actors[1].rel.bond <= control.actors[1].rel.bond + 1,
     "bond not farmed: " + farmed.actors[1].rel.bond + " vs " + control.actors[1].rel.bond);
-  // A new day earns the bonus again — the cooldown is daily, not permanent.
-  const before = farmed.conduct.score;
-  farmed.time += 48; // DAY_LEN ticks
-  S.setRation(farmed, farmed.ration === "need" ? "equal" : "need");
-  S.applyRation(farmed, 4, "hunger", () => 1);
-  assert.ok(farmed.conduct.score > before, "next day's fair policy is judged again");
+  // Alternating once a day for 20 days farms nothing either (#194):
+  // need/equal switches are routine, only reform from heroFirst credits.
+  const daily = party();
+  daily.actors[1].rel.bond = 40; daily.actors[1].rel.grievance = 40;
+  for (let d = 0; d < 20; d++) {
+    S.setRation(daily, d % 2 ? "equal" : "need");
+    S.applyRation(daily, 4, "hunger", () => 1);
+    daily.time += 48; // DAY_LEN ticks
+  }
+  assert.equal(daily.conduct.score, 50, "20 days of alternating fair policies: no bonus farmed");
   // The heroFirst penalty is never dodged by the cooldown.
   const selfish = party();
   selfish.hunger = 85; selfish.actors[1].hunger = 20;
