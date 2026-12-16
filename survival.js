@@ -297,7 +297,7 @@
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
       inv: emptyInv(), fresh: emptyFresh(0), spear: false, fires: [], shelters: [], beds: [], signalDays: [], camps: [],
-      debt: Cd.emptyDebt(), wet: 0, worn: startWear(c), gear: [], stiff: 0, campTry: 0,
+      debt: Cd.emptyDebt(), wet: 0, worn: startWear(c), gear: [], stiff: 0, campTry: 0, dressTry: 0,
       over: false, escaped: false, cause: null
     };
   }
@@ -404,7 +404,7 @@
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
     out.spear = s.spear === true;
     out.beds = (Array.isArray(s.beds) ? s.beds : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
-    out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
+    out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.dressTry = isInt(s.dressTry) && s.dressTry > 0 ? s.dressTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
     out.gear = [...new Set(Array.isArray(s.gear) ? s.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
     if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
     for (const k of RAW) out.fresh[k] = isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time; // old saves: the stock counts as fresh
@@ -797,7 +797,7 @@
       hasNear: (s, kind) => !!findNear(world, s, kind),
       travels: (s, act) => !!approach(s, world, act),
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
-      isNight, weather: weatherOf, WOOD, LOW, BED, knows, bedHere, builder, dayNum,
+      isNight, weather: weatherOf, WOOD, LOW, BED, GARMENTS, knows, bedHere, builder, dayNum,
       home: s => !!homeShelter(s, world)
     };
     const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
@@ -846,6 +846,12 @@
       if (camp && !stopped && !s.over) {
         s.campTry = dayNum(s.time); say(true, camp.say);
         for (const step of camp.steps) { if (stopped || s.over || ctx.budget < ACTS[step.act].ticks) break; achieve(step, false); }
+      }
+      const dress = Pl.dressDue(s, act, goal, q);
+      if (dress && !stopped && !s.over && ctx.budget >= ACTS[dress.steps[0].act].ticks) {
+        if (dress.made) s.dressTry = dayNum(s.time);
+        say(true, dress.say);
+        for (const step of dress.steps) { if (stopped || s.over) break; achieve(step, false); }
       }
       for (const { need, below, giveUp, say: line } of Pl.pressing(s, act, goal, q)) {
         if (stopped || s.over) continue;
