@@ -3,6 +3,7 @@
 import Sv from "../index.js";
 import Steps from "../planning/steps.js";
 import { str } from "../save/format.js";
+import { endingFacts } from "../actors/rescue.js";
 
 // ---- Showing the result ----
 // Engine events -> log lines [class, text]. Classes match what sfx.js and style.css know: "dice ok", "dice no", "dice".
@@ -63,6 +64,27 @@ export const localHistory = (label, events, g, world) => [
   { role: "user", content: "PLAYER (tapped, no AI): " + str(label, 80) },
   { role: "assistant", content: outcome(events, g, world).trim() }
 ];
-export const endText = (g, mode) => g.escaped ? (g.cause === "rescued by raft" ? "You sail beyond the horizon and a ship finds you. You are rescued!" : "A ship answers your signal fires. You are rescued!")
-  : "You did not survive: you " + (g.cause || "died") + "." + (mode === "permadeath" ? " This castaway is gone for good." : "");
+export function endText(g, mode) {
+  const party = Array.isArray(g.actors) && g.actors.length > 1;
+  if (!party) return g.escaped ? (g.cause === "rescued by raft" ? "You sail beyond the horizon and a ship finds you. You are rescued!" : "A ship answers your signal fires. You are rescued!")
+    : "You did not survive: you " + (g.cause || "died") + "." + (mode === "permadeath" ? " This castaway is gone for good." : "");
+  // Party ending (C6): who boarded, who stayed, who died, and the dog.
+  const f = endingFacts(g), bits = [];
+  const names = list => list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list.at(-1) : list[0] || "";
+  if (g.escaped) {
+    bits.push(g.cause === "rescued by raft" ? "You sail beyond the horizon and a ship finds you. You are rescued!"
+      : "A ship answers your signal. You are rescued!");
+    const others = f.boarded.filter(n => n !== g.char?.name);
+    if (others.length) bits.push(names(others) + " boarded with you.");
+    if (f.dog) bits.push("The dog made it aboard too.");
+    if (f.left.length) bits.push(names(f.left) + (f.left.length > 1 ? " were" : " was") + " left behind on the island.");
+  } else {
+    bits.push("The party did not survive: you " + (g.cause || "died") + ".");
+    if (f.boarded.length) bits.push(names(f.boarded) + (f.boarded.length > 1 ? " were" : " was") + " taken off the island earlier.");
+    if (f.left.length) bits.push(names(f.left) + (f.left.length > 1 ? " remain" : " remains") + " on the island.");
+  }
+  for (const d of f.died) if (g.escaped || d.name !== g.char?.name) bits.push(d.name + " " + d.cause + ".");
+  if (mode === "permadeath" && !g.escaped) bits.push("This party is gone for good.");
+  return bits.join(" ");
+}
 

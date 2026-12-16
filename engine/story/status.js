@@ -69,6 +69,7 @@ export function statusText(s, world) {
     + (Dreams.DREAMS[s.omens?.dreamKind] && dayNum(s.time) - s.omens.dreamDay <= 1 ? "Last night: " + Dreams.DREAMS[s.omens.dreamKind].label + ". " : "")
     + (Dreams.OMENS[s.omens?.omenKind] && dayNum(s.time) - s.omens.omenDay <= 1 ? "Recent omen: " + Dreams.OMENS[s.omens.omenKind].label + ". " : "")
     + (s.legacyGift ? "Inherited from " + s.legacyGift.who + ": " + (Object.keys(s.legacyGift.skills).length ? Object.entries(s.legacyGift.skills).map(([k, xp]) => k + " level " + Ch.levelOf(xp)).join(", ") : "no skills") + ". " : "")
+    + (s.rescue && !s.over ? "A rescue boat waits at " + s.rescue.x + "," + s.rescue.y + " with room for " + s.rescue.room + " for about " + Math.max(0, s.rescue.until - s.time) + " more hours. " : "")
     + "Signals seen: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + (s.inv.mirror ? " (a signal mirror in the pack: flash it on a clear ship day)" : "") + ".";
 }
 

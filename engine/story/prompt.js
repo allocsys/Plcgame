@@ -2,6 +2,7 @@
 import Sv from "../index.js";
 import Ch from "../character/character.js";
 import Mem from "./memory.js";
+import { partySummary } from "./party-prompt.js";
 
 // ---- Prompt ----
 // The map is sent as text so the AI can pick real tiles: a column ruler, then one row per line with its y.
@@ -9,9 +10,12 @@ export function mapRows(world) {
   const w = world.rows[0].length, pad = n => String(n).padStart(2, "0");
   return "    " + Array.from({ length: w }, (_, i) => i % 10).join("") + "\n" + world.rows.map((r, y) => pad(y) + "  " + r).join("\n");
 }
-export function system(world, mem) {
+export function system(world, mem, g) {
   const m = Mem.memoryText(Mem.cleanMemory(mem));
-  return `You narrate and plan a survival game: a castaway alone on a wild island. The game ENGINE owns the map, the clock, every number and every dice roll. You never invent results, never move the player yourself and never contradict the STATE line.
+  const party = g && Array.isArray(g.actors) && g.actors.length > 1;
+  return `You narrate and plan a survival game: ${party
+    ? "a party of castaways on a wild island. The player controls only the hero; companions act on their own engine planner (their task and reason are in the PARTY line). Narrate the whole party by name, but plan steps only for the hero: never give companions orders, never decide whether they agree, refuse, bond or grieve — the engine decides outcomes and relation, you only word them. Dialogue reactions in the log are engine facts, not yours to invent."
+    : "a castaway alone on a wild island."} The game ENGINE owns the map, the clock, every number and every dice roll. You never invent results, never move the player yourself and never contradict the STATE line.
 The player only types what they want to do ("let's fish", "find shelter before dark"). You turn that intent into a short plan the engine can run, using only the ACTIONS below. The engine validates the plan, walks the route, rolls the chances and applies the results.
 Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":[[x,y],...],"steps":[{"act":"fish"},...],"choices":["up to 3 short next commands"]}
 - "route": up to ${Sv.MAX_ROUTE} waypoints (land tiles you pick from the MAP) the castaway walks through first; the engine finds the path between them. Use [] to stay where you are. Do NOT guess coordinates for water, forest or rocks: the engine itself walks to the nearest water before fish, drink and fill, to the nearest forest before chop (hunt goes to the nearest forest or animal), to a fire before cook, to the rocks before signal and to a found place (wreck, cave, spring) before search. To go somewhere on purpose use {"act":"goto","to":"${Sv.KINDS.join('|')}"}; use route waypoints only for a specific tile.
@@ -28,5 +32,6 @@ ${mapRows(world)}
 ${m || "(no memory yet)"}`;
 }
 const who = c => c ? " CHARACTER: " + (c.name ? c.name + ", " : "") + c.age + ", " + Ch.BACKGROUNDS[c.bg].name.toLowerCase() + Object.entries(Ch.STATS).filter(([k]) => k === "int" || c[k] !== Ch.STAT.def).map(([k, d]) => ", " + d.name.toLowerCase() + " " + c[k] + "/5").join("") + (c.traits.length ? ", " + c.traits.map(k => Ch.TRAITS[k].name.toLowerCase()).join(", ") : "") + "." : "";
-export const userMessage = (g, world, text, summarize) => "[STATE " + Sv.statusText(g, world) + who(g.char) + "]\nPLAYER: " + text + (summarize ? "\n[SUMMARIZE]" : "");
+export const userMessage = (g, world, text, summarize) => "[STATE " + Sv.statusText(g, world) + who(g.char)
+  + (partySummary(g) ? " " + partySummary(g) : "") + "]\nPLAYER: " + text + (summarize ? "\n[SUMMARIZE]" : "");
 

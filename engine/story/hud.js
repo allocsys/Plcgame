@@ -1,6 +1,8 @@
 import Survival from "../index.js";
 import Conditions from "../character/conditions.js";
 import Mood from "../character/mood.js";
+import { conductLine, reactionLine } from "../actors/react.js";
+import { rescueCandidates } from "../actors/rescue.js";
 let __api;
 // What the HUD shows, as plain data: no DOM, icons are only names. The view (view/hud.js) draws it and decides when a redraw is needed.
 // meters(g), clock(t), sky(g, t), badges(g), location(g, w), peek(log, busy, thinking), status(s) -> plain objects and strings.
@@ -35,7 +37,10 @@ let __api;
     const w = g.water || { clean: 0, dirty: 0 };
     // Dusk warning: predators likely tonight and no fire that will last it (a fire about to die warns too).
     const shortFire = (g.fires || []).some(f => f.until > g.time && Math.abs(f.x - g.x) + Math.abs(f.y - g.y) <= 1 && f.until - g.time <= 8);
-    const hunted = world && g.time % Survival.DAY_LEN >= 12 && Survival.predatorRisk(shortFire ? { ...g, fires: [] } : g, world) >= 0.01;
+    // Any living actor's ground counts (C6): a companion out in the forest
+    // warns the party even when the hero is by the fire.
+    const hunted = world && g.time % Survival.DAY_LEN >= 12 && Survival.aliveActors(g)
+      .some(a => Survival.predatorRisk(shortFire && a === Survival.heroOf(g) ? { ...g, fires: [] } : Survival.actorView(g, a), world) >= 0.01);
     const fc = Survival.forecast(g), notable = ["heat", "cold", "storm", "thunder"].includes(fc.code) && g.time % Survival.DAY_LEN >= 8;
     const mood = Mood.band(g), effects = Mood.report(g);
     // Gear: every tool and worn garment in one badge. It only turns bad for a broken tool or the
@@ -63,7 +68,8 @@ let __api;
     // A raft is only alarming when the hull is actually going: under 40, not merely scratched.
     const raft = g.raft ? b("raft", "raft " + g.raft.hull + "/100", g.raft.hull < 40 ? "bad" : undefined) : null;
     const water = Survival.waterCap(g) ? b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined) : null;
-    const danger = [...(hunted ? [b("moon", "predators tonight", "bad")] : []),
+    const danger = [...(g.rescue && !g.over ? [b("signal", "boat: room " + g.rescue.room + ", " + Math.max(0, g.rescue.until - g.time) + "h")] : []),
+      ...(hunted ? [b("moon", "predators tonight", "bad")] : []),
       ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + (Survival.illnessLabel(g) || LEVELS[g.illness]), "bad")] : []),
       ...(() => { const ls = Conditions.labels(g), needs = ls.filter(l => ["starving", "underfed", "hungry", "thirsty", "parched"].includes(l));
         const worst = needs.includes("starving") ? "starving" : needs.find(l => l != "underfed") || needs[0];
@@ -119,7 +125,7 @@ let __api;
     // Living companions and a waiting newcomer as map figures (C5): position,
     // worn clothes and current task act (the pose), so the iso scene can draw
     // each actor distinctly. Empty/null for a lone hero.
-    actors: Survival.actorsOf(g).slice(1).filter(a => a.hp > 0).map(a => ({ id: a.id, name: Survival.actorName(a), x: a.x, y: a.y, worn: a.worn || {}, stance: a.stance || "follow", act: a.task?.act || null })),
+    actors: Survival.actorsOf(g).slice(1).filter(a => Survival.actorAlive(a)).map(a => ({ id: a.id, name: Survival.actorName(a), x: a.x, y: a.y, worn: a.worn || {}, stance: a.stance || "follow", act: a.task?.act || null })),
     newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", x: g.newcomer.x, y: g.newcomer.y } : null,
     predator: g.predators?.last != null && Survival.isNight(g.time) && Survival.dayNum(g.predators.last) === Survival.dayNum(g.time) }); // its eyes linger the night it closed in
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
@@ -163,11 +169,14 @@ let __api;
   const sheetOf = c => c ? { name: c.name || "A stranger", age: c.age, bg: c.bg, traits: [...(c.traits || [])],
     stats: Object.fromEntries(["int", "intuition", "strength", "endurance", "dex", "will"].map(k => [k, c[k]])) } : null;
   const party = g => ({
-    conduct: Survival.conductLabel(g), ration: g.ration || "equal",
+    conduct: Survival.conductLabel(g), conductLine: conductLine(g), ration: g.ration || "equal",
+    rescue: g.rescue && !g.over ? { room: g.rescue.room, x: g.rescue.x, y: g.rescue.y, via: g.rescue.via,
+      ticksLeft: Math.max(0, g.rescue.until - g.time), candidates: rescueCandidates(g) } : null,
     newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", kind: g.newcomer.kind,
       x: g.newcomer.x, y: g.newcomer.y, arrivedAt: g.newcomer.arrivedAt, leavesAt: g.newcomer.leavesAt,
       char: sheetOf(g.newcomer.char) } : null,
-    actors: Survival.actorsOf(g).map((a, i) => ({ id: a.id, name: Survival.actorName(a), hero: i === 0, alive: a.hp > 0,
+    actors: Survival.actorsOf(g).map((a, i) => ({ id: a.id, name: Survival.actorName(a), hero: i === 0, alive: Survival.actorAlive(a),
+      fate: a.fate || null, deathCause: a.deathCause || null, reaction: i === 0 ? "" : reactionLine(g, a),
       x: a.x, y: a.y, hp: a.hp, max: a.max, mood: Math.round(Survival.moodOf(a)), moodBand: Survival.moodBand(a).kind,
       bond: i === 0 ? null : Math.round(a.rel?.bond ?? 45), respect: i === 0 ? null : Math.round(a.rel?.respect ?? 45),
       bondLabel: i === 0 ? null : Survival.bondLabel(a), grievance: i === 0 ? 0 : Math.round(a.rel?.grievance ?? 0),

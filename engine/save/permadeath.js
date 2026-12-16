@@ -21,7 +21,11 @@ export function journalOf(save) {
   const best = Ch.SKILLS.map(k => [k, Ch.levelOf(g.xp?.[k])]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
   if (best) head.push("I have got good at " + best[0] + " (level " + best[1] + ").");
   const story = (save.log || []).filter(e => e[0] === "n").slice(-3).map(e => e[1].slice(0, 140));
-  return [...head, ...story].slice(0, 5).concat("The last page is dated day " + Sv.dayNum(g.time) + ".");
+  // Party permadeath (C6): the journal names the party's dead and rescued;
+  // the run locked only when nobody was left, so this is the whole party.
+  const party = (g.actors || []).length > 1 ? (g.actors || []).slice(1).map(a =>
+    (a.char?.name || "A companion") + (a.hp <= 0 ? " " + (a.deathCause || "died") : a.fate === "rescued" ? " was taken off the island" : " was left on the island") + ".") : [];
+  return [...head, ...party, ...story].slice(0, 6).concat("The last page is dated day " + Sv.dayNum(g.time) + ".");
 }
 export const deathRecord = save => ({ name: save.g.char.name, bg: save.g.char.bg, age: save.g.char.age, days: Sv.dayNum(save.g.time), cause: save.g.cause || "died", journal: journalOf(save) });
 // How long the island waits: a few days, weeks or months. The exact number is rolled from the world, so the same death always gives the same gap.

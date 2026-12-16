@@ -36,7 +36,7 @@ export const PERSONAL = ["x", "y", "hp", "max", "char", "xp", "lessons", "hunger
   "injury", "illness", "sick", "inv", "batches", "water", "tools", "torchUntil", "debt", "mood", "effects",
   "meals", "lastRest", "omens", "wet", "worn", "wear", "gear", "stiff", "campTry", "dressTry", "healTry", "rel",
   "stance", "campSense", "task", "order"];
-const ACTOR_ONLY = ["id", "deathCause"];
+const ACTOR_ONLY = ["id", "deathCause", "fate"];
 const OWN = new Set([...PERSONAL, ...ACTOR_ONLY]);
 
 const startWear = c => ({ body: Ch.BACKGROUNDS[c.bg]?.wear in GARMENTS ? Ch.BACKGROUNDS[c.bg].wear : "shirt", head: null });
@@ -51,7 +51,7 @@ export function makeActor(char, x, y, id = 0) {
     inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(),
     torchUntil: 0, debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null,
     omens: Dreams.emptyOmens(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [],
-    stiff: 0, campTry: 0, dressTry: 0, healTry: 0, rel: startRel(c, null), deathCause: null,
+    stiff: 0, campTry: 0, dressTry: 0, healTry: 0, rel: startRel(c, null), deathCause: null, fate: null,
     stance: "follow", campSense: 0, task: null, order: null
   };
 }
@@ -85,7 +85,9 @@ export const actorName = a => a?.char?.name || "Your companion";
 // test, or a spread snapshot): then the state itself is the one actor.
 export const actorsOf = s => Array.isArray(s?.actors) && s.actors.length ? s.actors : [s];
 export const heroOf = s => actorsOf(s)[0];
-export const isAlive = a => !!a && a.hp > 0;
+// Alive and still on the island: a rescued actor (fate, C6) keeps their hp
+// but no longer ticks, draws stocks or can be promoted.
+export const isAlive = a => !!a && a.hp > 0 && a.fate !== "rescued";
 export const aliveActors = s => actorsOf(s).filter(isAlive);
 // Living party size, the number balance scaling keys off. At least 1, so a
 // dead or actor-less state scales like a lone hero instead of dividing by 0.
@@ -96,7 +98,11 @@ export const partySize = s => Math.max(1, aliveActors(s).length);
 // actor object or an index into s.actors. The hero's view is the state itself.
 export function actorView(s, who) {
   const actor = typeof who === "number" ? actorsOf(s)[who] : who;
-  if (!actor || actor === heroOf(s)) return s;
+  // The hero's view is the state itself — but only from the root state.
+  // From a companion's view, the hero still needs their own proxy, or
+  // personal fields would land on the companion (C6 death grief found it).
+  const root = !Array.isArray(s?.actors) || s.char === s.actors[0]?.char;
+  if (!actor || (actor === heroOf(s) && root)) return s;
   return new Proxy({}, {
     get: (_, k) => OWN.has(k) ? actor[k] : s[k],
     set: (_, k, v) => { if (OWN.has(k)) actor[k] = v; else s[k] = v; return true; },

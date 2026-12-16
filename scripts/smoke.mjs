@@ -282,6 +282,25 @@ try {
   ok(await page.evaluate(() => PlcGame.state.g.actors.length) == 3, "the new game starts with the picked party");
   ok(await page.locator("#party .pchip").count() == 2, "the strip shows the new companions");
 
+  // Rescue boarding (C6): the boat dialog opens once, the chip reopens it,
+  // and boarding the hero ends the game with the ending dialog.
+  await page.evaluate(() => {
+    const g = PlcGame.state.g;
+    g.rescue = { until: g.time + 12, room: 2, x: g.x, y: g.y, via: "signal" };
+    PlcGame.ui();
+  });
+  ok(await page.locator("#party-dlg").evaluate(d => d.open), "rescue boat dialog opens");
+  ok(await page.locator("#party-body .pcard").count() == 3, "boarding choice covers the party");
+  ok(/room for 2/.test(await page.locator("#party-body .pnote").textContent()), "the boat's room is stated");
+  await shot("8f-rescue");
+  await page.locator("#party-body .row button", { hasText: "Gather first" }).click();
+  ok(await page.locator("#party .pchip.newcomer").count() == 1, "the boat waits as a strip chip");
+  await page.locator("#party .pchip.newcomer").click();
+  ok(await page.locator("#party-dlg").evaluate(d => d.open), "the chip reopens the boat dialog");
+  await page.locator("#party-body .pgo").click();
+  ok(await page.evaluate(() => PlcGame.state.g.escaped) == true, "boarding the hero rescues");
+  ok(await page.locator("#end").evaluate(d => d.open), "the ending dialog shows");
+
 } catch (e) {
   problems.push("script error: " + e.message);
 } finally {

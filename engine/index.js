@@ -6,6 +6,10 @@ import { REL_EVENTS, applyRelEvent, bondLabel, charisma, cleanRel, ensureRel, fi
 import { CONDUCT_EVENTS, RATIONS, applyRation, conductLabel, conductOf, conductRisk, exposureCheck, grievanceFactor, justified, perceivedConduct, recordConduct, setRation, shareOut } from "./actors/conduct.js";
 import { ARRIVALS, PICK_CAP, POOL_SIZE, arrivalChance, candidatePool, dismissNewcomer, generateChar, offerJoin, pickCandidates, rollArrival } from "./actors/gen.js";
 import { PROPOSAL_KINDS, STANCES, applyProposal, makeProposal, needFit, needUrgency, persuade, persuasionTerms } from "./actors/talk.js";
+import { PARTY_LOG_MAX, cleanPartyLog, memoryLine, partyLogLines, recordParty } from "./actors/party-log.js";
+import { conductLine, reactionLine } from "./actors/react.js";
+import { handleDeath, heroCausedDeath } from "./actors/death.js";
+import { RESCUE, boardRescue, cleanRescue, dismissRescue, endingFacts, expireRescue, finishRaftEscape, openRescue, raftBoarding, rescueCandidates } from "./actors/rescue.js";
 import { CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf } from "./planning/camp-sense.js";
 import { ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanOrder, cleanTask, freshClaims, moveItem, resolveClaims, taskLabel } from "./planning/party.js";
 import "./run/party.js"; // registers companion execution with tick (C4)
@@ -61,6 +65,8 @@ const api = {
   ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanTask, cleanOrder, freshClaims, moveItem, resolveClaims, taskLabel,
   POOL_SIZE, PICK_CAP, ARRIVALS, generateChar, candidatePool, pickCandidates, arrivalChance, rollArrival, offerJoin, dismissNewcomer,
   CONDUCT_EVENTS, RATIONS, conductOf, perceivedConduct, conductLabel, conductRisk, justified, grievanceFactor, recordConduct, exposureCheck, setRation, shareOut, applyRation,
+  PARTY_LOG_MAX, cleanPartyLog, recordParty, memoryLine, partyLogLines, conductLine, reactionLine, handleDeath, heroCausedDeath,
+  RESCUE, cleanRescue, openRescue, rescueCandidates, boardRescue, dismissRescue, expireRescue, raftBoarding, finishRaftEscape, endingFacts,
   DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
   ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, nextShipIn, shipHint, mirrorOdds, mirrorSky, inheritedSkills, INHERIT_SHARE, INHERIT_CAP, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
   SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,

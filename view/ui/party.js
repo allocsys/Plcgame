@@ -1,5 +1,5 @@
 import Icons from "../icons.js";
-import { PROPOSALS, RATIONS, cardBlurb, chips, colourFor, initialOf, needRows, pickFull, pickLabel, proposalLabel, relationRows, taskText, togglePick } from "./party-model.js";
+import { PROPOSALS, RATIONS, boardLabel, cardBlurb, chips, colourFor, defaultBoard, initialOf, needRows, pickFull, pickLabel, proposalLabel, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
 let __api;
 // The party UI (plan.md Companion C5): candidate picker, arrival prompt,
 // party strip, actor sheet with switcher, and the dialogue panel. Plain data
@@ -88,8 +88,10 @@ let __api;
     stripKey = key;
     box.hidden = !list.length;
     box.replaceChildren(...list.map(c => {
-      const b = btn(null, "pchip" + (c.newcomer ? " newcomer" : ""), () => c.newcomer ? hooks.onNewcomer() : hooks.onActor(c.id));
-      b.setAttribute("aria-label", c.newcomer ? "Meet " + c.name + ", waiting" : c.name + ", " + c.taskText + ", mood " + c.moodBand);
+      const b = btn(null, "pchip" + (c.newcomer || c.rescue ? " newcomer" : ""),
+        () => c.rescue ? hooks.onRescue() : c.newcomer ? hooks.onNewcomer() : hooks.onActor(c.id));
+      b.setAttribute("aria-label", c.rescue ? c.name + ", " + c.taskText
+        : c.newcomer ? "Meet " + c.name + ", waiting" : c.name + ", " + c.taskText + ", mood " + c.moodBand);
       const t = el("span", null, "pchip-t");
       t.append(el("b", c.name), el("small", c.taskText));
       const av = el("span", null, "pav"); av.append(avatar(c.name, c.colour));
@@ -125,7 +127,8 @@ let __api;
     for (const a of party.actors) {
       const b = btn(null, "ptab" + (a.id === actor.id ? " on" : "") + (a.alive ? "" : " dead"), () => hooks.onSwitch(a.id));
       b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(a.id === actor.id));
-      b.append(avatar(a.name, colourFor(a.id)), el("span", a.hero ? a.name + " (you)" : a.name + (a.alive ? "" : " — dead")));
+      b.append(avatar(a.name, colourFor(a.id)), el("span", a.hero ? a.name + " (you)"
+        : a.name + (a.fate === "rescued" ? " — rescued" : a.alive ? "" : " — dead")));
       tabs.append(b);
     }
     const kids = [tabs];
@@ -137,7 +140,8 @@ let __api;
     kids.push(el("p", packLine(actor), "pnote"));
     if (party.actors.filter(a => a.alive).length > 1) {
       kids.push(el("h3", "How the party shares", "ph3"),
-        el("p", "They read you as " + party.conduct + ". Rations: " + RATIONS.find(r => r.key === party.ration)?.label.toLowerCase() + ".", "pnote"));
+        el("p", (party.conductLine || "They read you as " + party.conduct + ".")
+          + " Rations: " + RATIONS.find(r => r.key === party.ration)?.label.toLowerCase() + ".", "pnote"));
       const seg = el("div", null, "pseg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Rationing policy");
       for (const r of RATIONS) {
         const b = btn(r.label, party.ration === r.key ? "on" : "", () => hooks.onRation(r.key));
@@ -155,6 +159,7 @@ let __api;
     const { actor } = view;
     const kids = [el("p", actor.name + " is " + (actor.task ? taskText(actor.task) : "waiting") +
       ". Mood " + actor.moodBand + ", bond " + (actor.bondLabel || actor.bond) + ".", "pnote")];
+    if (actor.reaction) kids.push(el("p", actor.reaction, "poutcome")); // L2: how they read their leader
     const grid = el("div", null, "pprops");
     for (const p of PROPOSALS) grid.append(iconBtn(p.icon, p.label, "pprop", () => hooks.onProposal(p.proposal, p.label)));
     kids.push(grid);
@@ -176,6 +181,35 @@ let __api;
     open("Talk to " + actor.name, ...kids);
   }
 
-  __api = { picker, arrival, strip, sheet, dialogue, close };
+  // Rescue boarding (C6): the boat's room and window, who is at the signal
+  // point, and the deliberate choice of who boards and who is left.
+  function rescue(party, hooks) {
+    const r = party.rescue;
+    if (!r) return close();
+    let selected = defaultBoard(party);
+    const note = el("p", null, "pnote"), list = el("div", null, "pgrid"), go = btn(null, "primary pgo", () => hooks.onBoard(selected));
+    const draw = () => {
+      note.textContent = "The boat has room for " + r.room + " and will wait about " + r.ticksLeft
+        + " more hours at the signal point. Who boards?";
+      list.replaceChildren(...rescueRows(party, selected).map(c => {
+        const on = c.selected, b = btn(null, "pcard" + (on ? " on" : ""), () => { selected = toggleBoard(selected, c.id, r.room); draw() });
+        b.setAttribute("aria-pressed", String(on));
+        if (!c.here || (!on && selected.length >= r.room)) b.disabled = true;
+        const head = el("div", null, "pcard-head");
+        head.append(avatar(c.name, colourFor(c.id), "big"),
+          (() => { const t = el("div"); t.append(el("b", c.name + (c.hero ? " (you)" : "")), el("small", c.note)); return t })());
+        b.append(head, el("span", on ? "Boarding" : c.here ? "Tap to board" : "Not here yet", "ppick"));
+        return b;
+      }));
+      go.textContent = boardLabel(party, selected);
+      go.disabled = !selected.length;
+    };
+    draw();
+    const row = el("div", null, "row");
+    row.append(btn("Wave it off", "", hooks.onWave), btn("Gather first", "", close));
+    open("The rescue boat", note, list, go, row);
+  }
+
+  __api = { picker, arrival, strip, sheet, dialogue, rescue, close };
 })();
 export default __api;

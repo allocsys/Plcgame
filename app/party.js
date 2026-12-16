@@ -27,7 +27,7 @@ export function createParty(D) {
   const companions = () => Survival.actorsOf(g()).slice(1).filter(a => a.hp > 0);
   const actorById = id => Survival.actorsOf(g()).find(a => a.id === id);
   const partyData = () => Hud.party(g());
-  let seenNewcomer = ""; // arrival prompt shows once per newcomer, then the chip reopens it
+  let seenNewcomer = "", seenRescue = ""; // prompts show once, then their chip reopens them
 
   // Candidate picker after hero creation: the pool derives from the new
   // game's seed, so the same seed always offers the same faces. Confirm
@@ -41,9 +41,13 @@ export function createParty(D) {
   // Strip + menu entry + the one-time arrival prompt, called from ui().
   function drawParty() {
     const data = partyData();
-    PartyView.strip(data, { onActor: openActor, onNewcomer: () => openArrival() });
+    PartyView.strip(data, { onActor: openActor, onNewcomer: () => openArrival(), onRescue: openRescue });
     const menuBtn = D.$("#pbtn");
-    if (menuBtn) menuBtn.hidden = !(data.actors.some(a => !a.hero && a.alive) || data.newcomer);
+    if (menuBtn) menuBtn.hidden = !(data.actors.some(a => !a.hero && a.alive) || data.newcomer || data.rescue);
+    if (data.rescue && !D.busy && !g().over) {
+      const key = data.rescue.x + "," + data.rescue.y + ":" + data.rescue.room + ":" + (g().time + data.rescue.ticksLeft);
+      if (key !== seenRescue && !document.querySelector("dialog[open]")) { seenRescue = key; openRescue(); }
+    }
     const n = data.newcomer;
     if (n && !D.busy && !g().over) {
       const key = n.kind + ":" + n.name + ":" + n.arrivedAt;
@@ -78,6 +82,27 @@ export function createParty(D) {
     });
   }
 
+  // Rescue boarding (C6): the engine decides room/window/conduct; this
+  // only asks who boards and reports. Hero aboard ends the game.
+  function openRescue() {
+    const data = partyData();
+    if (!data.rescue) return PartyView.close();
+    PartyView.rescue(data, {
+      onBoard: ids => {
+        const res = Survival.boardRescue(g(), ids);
+        for (const line of res.notes) D.add(res.ok ? "n" : "dice", line);
+        if (!res.ok && res.msg) D.add("dice", res.msg);
+        PartyView.close(); D.persist(); D.ui();
+        if (g().over) D.finish?.();
+      },
+      onWave: () => {
+        const line = Survival.dismissRescue(g());
+        if (line) D.add("n", line);
+        PartyView.close(); D.persist(); D.ui();
+      }
+    });
+  }
+
   function openActor(id) {
     const data = partyData();
     const actor = data.actors.find(a => a.id === id) || data.actors[1] || data.actors[0];
@@ -91,6 +116,10 @@ export function createParty(D) {
         if (res && before !== key) {
           D.add("n", "Rations from now on: " + rationLabel(key).toLowerCase() + "." +
             (res.objectors?.length ? " Not everyone is pleased." : ""));
+          for (const id of res.objectors || []) {
+            const a = actorById(id), line = a && Survival.reactionLine(g(), a);
+            if (line) D.add("n", line);
+          }
           D.persist(); D.ui();
         }
         openActor(actor.id);
@@ -166,5 +195,5 @@ export function createParty(D) {
     openActor((data.actors.find(a => !a.hero && a.alive) || data.actors[0]).id);
   }
 
-  return { openPicker, drawParty, openArrival, openActor, openTalk, openParty, handleText };
+  return { openPicker, drawParty, openArrival, openActor, openTalk, openParty, openRescue, handleText };
 }

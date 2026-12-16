@@ -115,7 +115,7 @@ export function resolveClaims(entries, taken = new Map()) {
 const APPROACH = { fish: "fishing", hunt: "game", forage: "forage", chop: "forest", gather: "stones",
   dig: "clay", drink: "drink", fill: "drink", cook: "fire", stoke: "fire", check: "trap",
   dry: "rack", collect: "rack", stash: "storage", retrieve: "storage", plant: "gardenempty",
-  harvest: "gardenripe", search: "site" };
+  harvest: "gardenripe", search: "site", signal: "rocks", flash: "rocks" };
 const GATHER = ["fish", "hunt", "forage", "chop", "gather", "dig"];
 
 // Ranked candidate jobs for one actor. Pure reading of state + world.

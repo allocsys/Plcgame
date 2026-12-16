@@ -1,6 +1,28 @@
 // Action logic (plan.md R4.1): Rescue: signal, respects, flash.
 // bill/prep/run per act; tables in engine/data/acts-rescue.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
+import { aliveActors } from "../actors/actor.js";
+import { recordParty } from "../actors/party-log.js";
+import { RESCUE, openRescue } from "../actors/rescue.js";
+
+// A seen signal: count it, remember it, and on the third either rescue a
+// lone hero at once (unchanged) or open the boat window for a party (C6).
+function seenSignal(c, E, via, word) {
+  const { s, r, notes, rng } = c;
+  s.signalDays = [...s.signalDays, E.dayNum(s.time)].slice(-E.ESCAPE_SIGNALS);
+  recordParty(s, "signal", null, "A ship saw the " + word + " (" + s.signalDays.length + "/" + E.ESCAPE_SIGNALS + ").");
+  if (s.signalDays.length < E.ESCAPE_SIGNALS)
+    return r(true, via === "flash"
+      ? "Far out, the sail dips in answer to your flash (" + s.signalDays.length + "/" + E.ESCAPE_SIGNALS + ")."
+      : "A ship dips its flag at your smoke (" + s.signalDays.length + "/" + E.ESCAPE_SIGNALS + ").", notes);
+  const boat = openRescue(s, via, s.x, s.y, rng);
+  if (!boat) { s.escaped = s.over = true; s.cause = "rescued";
+    return r(true, via === "flash" ? "The third ship to catch your flash turns for shore. You are rescued!"
+      : "The third ship to see your smoke turns for shore. You are rescued!", notes); }
+  return r(true, "The third ship turns for shore and lowers a boat — room for " + boat.room
+    + " of " + aliveActors(s).length + ", and it will wait about " + RESCUE.waitTicks
+    + " hours at the signal point. Gather everyone here and choose who boards.", notes);
+}
 export const rescueActs = (D, H) => {
   const { WOOD } = D;
   return {
@@ -24,9 +46,8 @@ export const rescueActs = (D, H) => {
         s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + SIGNAL_TICKS, signal: true }].slice(-6); // signal: additive, so the painter can raise its tall smoke column; an old save's fires are plain campfires
         notes.push(...moodGrant(s, "hopeful")); // lighting a signal is hope, seen or not; a seen one also lifts the mood target (mood.js)
         if (!seen) return r(true, "Your signal fire burns, but no ship passes to see it.", notes);
-        s.signalDays = [...s.signalDays, day].slice(-ESCAPE_SIGNALS);
-        if (s.signalDays.length >= ESCAPE_SIGNALS) { s.escaped = s.over = true; s.cause = "rescued"; return r(true, "The third ship to see your smoke turns for shore. You are rescued!", notes); }
-        return r(true, "A ship dips its flag at your smoke (" + s.signalDays.length + "/" + ESCAPE_SIGNALS + ").", notes);
+        void day;
+        return seenSignal({ ...c, notes }, E, "signal", "signal fire");
       }
     },
     respects: {
@@ -57,9 +78,7 @@ export const rescueActs = (D, H) => {
         notes.push(...moodGrant(s, "hopeful")); // flashing at the horizon is hope, seen or not
         if (!E.shipToday(s)) return r(true, "You flash the mirror at an empty horizon. No ship passes to see it. (" + E.shipHint(s).text + ")", notes);
         if (rng() >= E.mirrorOdds(s)) return r(true, "You flash the mirror at the passing sail, again and again. It does not turn. Perhaps tomorrow, or smoke would carry further.", notes);
-        s.signalDays = [...s.signalDays, dayNum(s.time)].slice(-ESCAPE_SIGNALS);
-        if (s.signalDays.length >= ESCAPE_SIGNALS) { s.escaped = s.over = true; s.cause = "rescued"; return r(true, "The third ship to catch your flash turns for shore. You are rescued!", notes); }
-        return r(true, "Far out, the sail dips in answer to your flash (" + s.signalDays.length + "/" + ESCAPE_SIGNALS + ").", notes);
+        return seenSignal({ ...c, notes }, E, "flash", "mirror flash");
       }
     },
   };

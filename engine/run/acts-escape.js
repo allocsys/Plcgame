@@ -1,6 +1,9 @@
 // Action logic (plan.md R4.1): Garden, escape and the dog: plant, harvest, salt, cure, light, raft, launch, feed, call, stay, wait.
 // bill/prep/run per act; tables in engine/data/acts-escape.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
+import { aliveActors, heroOf } from "../actors/actor.js";
+import { handleDeath } from "../actors/death.js";
+import { finishRaftEscape } from "../actors/rescue.js";
 export const escapeActs = (D, H) => {
   const { WOOD, BUILDINGS, Items } = D;
   const { gatherFor } = H;
@@ -143,11 +146,16 @@ export const escapeActs = (D, H) => {
         const roll = rng(), fateRoll = roll < odds ? null : rng();
         const notes = spend();
         if (roll < odds) {
-          s.escaped = s.over = true; s.cause = "rescued by raft";
+          finishRaftEscape(s); // who the raft takes: the branch-6 seam (actors/rescue.js)
           return r(true, "You push the raft out through the surf and sail. Days later, a ship's lookout spots your sail. You are rescued!", notes);
         }
         if (fateRoll < lost) {
-          s.hp = 0; s.over = true; s.cause = "lost at sea";
+          // Lost at sea is this actor's death (C6): companions ashore carry
+          // on under a new hero; a lone hero's game ends as before. The
+          // raft is gone either way.
+          s.raft = null; s.hp = 0;
+          const actor = aliveActors(s).find(a => a.char === s.char) || heroOf(s);
+          notes.push(...handleDeath(s, actor, "lost at sea", { grave: false }));
           return r(false, "The sea takes the raft apart far from shore. You are lost at sea.", notes);
         }
         s.raft.hull -= 35;

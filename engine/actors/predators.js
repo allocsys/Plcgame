@@ -1,6 +1,7 @@
 // Night predators and boar fights: sign first, then encounters after dark;
 // fire, shelter, a hut, a lookout and the dog all keep them off.
 import { DOG, dogDist, dogHurt, dogOf, dogWith } from "./dog.js";
+import { actorsOf, isAlive } from "./actor.js";
 import Ch from "../character/character.js";
 import Cd from "../character/conditions.js";
 import { level, mods } from "../character/health.js";
@@ -19,6 +20,14 @@ import { tile } from "../world/gen.js";
 
 // Night predators (below, by boarOdds): sign is the day the warning tracks were found (0 = not yet), met whether one has
 // closed in, last the tick of the latest encounter (the painter's eyes). A save from before predators has seen no sign.
+// Party rules (C6): sign knowledge is SHARED party knowledge — whoever finds
+// tracks warns the camp, and a later joiner is told; there is one hunter, so
+// at most one encounter a tick however the party is spread (last === time
+// blocks the rest, in fixed actor order). Position, fire, shelter, torch,
+// raw food and the dog are per actor (this actor's view). Company deters:
+// living actors within 2 tiles divide this actor's risk by sqrt(count), so
+// three together face about 1.7x a lone hero's encounter chance a tick, not
+// 3x, and split-up actors keep their own ground's risk.
 export const emptyPredators = () => ({ sign: 0, met: false, last: null });
 
 export const cleanPredators = (v, time) => ({
@@ -58,6 +67,8 @@ export function predatorRisk(s, world) {
   if (lookoutHere(s)) p *= 0.5; // seen coming from the platform
   if (RAW.some(k => s.inv?.[k] > 0)) p *= PREDATORS.raw; // the smell of raw food carries
   if (dogWith(s) && dogDist(s) <= 2) p *= DOG.pred; // a dog on watch makes it think twice
+  const company = actorsOf(s).filter(a => isAlive(a) && Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2).length;
+  if (company > 1) p /= Math.sqrt(company); // more eyes, more noise: company deters (C6)
   return p * wx(s).pred; // fog hides it, a storm keeps it denned up
 
 }
@@ -85,6 +96,7 @@ export function predatorTick(s, mode, rng, world, notes) {
     return;
   }
   if (s.predators.sign === dayNum(s.time) && !s.predators.met) return; // the sign's own night: warned, not yet hunted
+  if (s.predators.last === s.time) return; // one hunter: it has already closed in this tick (C6)
   if (rng() >= p) return;
   s.predators.met = true; s.predators.last = s.time;
   const mauled = line => { if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt); notes.push(line); };

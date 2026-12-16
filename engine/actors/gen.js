@@ -15,6 +15,7 @@ import Sites from "../world/sites.js";
 import { PARTY_CAP, addActor, aliveActors, heroOf, makeActor } from "./actor.js";
 import { cleanRel, startRel } from "./bond.js";
 import { makeProposal, persuade } from "./talk.js";
+import { recordParty } from "./party-log.js";
 
 export const POOL_SIZE = 4, PICK_CAP = 2; // offer about 4, pick up to 2, party cap 3 (plan.md defaults)
 const NAMES = ["Mara", "Ivo", "Sana", "Tomas", "Priya", "Jonas", "Lena", "Kofi", "Anya", "Ruth",
@@ -118,6 +119,7 @@ export function rollArrival(s, kind, rng, world) {
   s.newcomer = { kind, char, x: site ? site.x : hero.x, y: site ? site.y : hero.y,
     arrivedAt: s.time || 0, leavesAt: (s.time || 0) + NEWCOMER_STAYS,
     rel: startRel(char, hero.char) };
+  recordParty(s, "arrival", null, char.name + " appeared near the party, watching.");
   return s.newcomer;
 }
 
@@ -147,10 +149,15 @@ export function offerJoin(s, rng) {
   actor.hunger = def.hunger; actor.thirst = def.thirst; actor.energy = def.energy;
   for (const [k, v] of Object.entries(def.inv)) if (k in actor.inv) actor.inv[k] = v;
   const answer = persuade(s, actor, makeProposal("join"), rng);
-  if (answer.outcome !== "accept") { n.rel = actor.rel; return { ...answer, actor: null }; }
+  if (answer.outcome !== "accept") {
+    n.rel = actor.rel;
+    recordParty(s, "refuse", null, n.char.name + " would not join the party yet.");
+    return { ...answer, actor: null };
+  }
   const joined = addActor(s, actor);
   if (!joined) return { ...answer, outcome: "full", actor: null }; // at the living cap: they wait, or move on
   s.newcomer = null;
+  recordParty(s, "join", joined, joined.char.name + " joined the party.");
   return { ...answer, actor: joined };
 }
 
@@ -158,5 +165,6 @@ export function offerJoin(s, rng) {
 export function dismissNewcomer(s) {
   const n = s?.newcomer || null;
   if (s) s.newcomer = null;
+  if (n) recordParty(s, "refuse", null, n.char.name + " was turned away and moved on alone.");
   return n;
 }

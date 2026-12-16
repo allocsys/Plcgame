@@ -11,6 +11,7 @@ import { mapRows, system, userMessage } from "./prompt.js";
 import { parseReply, cleanChoices, cleanUpdate, readReply } from "./reply.js";
 import { logLines, timeline, PLAY_MAX_MS, PACE, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, endText } from "./events.js";
 import { ITEM_NAMES, itemMenu } from "./item-menu.js";
-import { startMarks, moments, thinkingLine, storyMessage, narrate } from "./narration.js";
+import { startMarks, moments, partySnapshot, thinkingLine, storyMessage, narrate } from "./narration.js";
+import { PARTY_PROMPT, partySummary } from "./party-prompt.js";
 
-export default { stageAt: Steps.stageAt, ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, PACE, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, findFacts, MAX_LEGACY };
+export default { stageAt: Steps.stageAt, ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, PACE, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, partySnapshot, thinkingLine, storyMessage, narrate, endText, PARTY_PROMPT, partySummary, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, findFacts, MAX_LEGACY };
