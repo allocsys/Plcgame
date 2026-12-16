@@ -1,5 +1,5 @@
 import Icons from "../icons.js";
-import { CRISIS_WORDS, PROPOSALS, RATIONS, SUPPLY_CHOICES, boardLabel, cardBlurb, chips, colourFor, crisisChoices, defaultBoard, defaultRaftBoard, initialOf, needRows, pickFull, pickLabel, proposalLabel, raftLaunchLabel, raftRows, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
+import { CRISIS_WORDS, GROUP_PROPOSALS, PROPOSALS, WORK_ORDERS, RATIONS, SUPPLY_CHOICES, boardLabel, cardBlurb, chips, colourFor, crisisChoices, defaultBoard, defaultRaftBoard, initialOf, needRows, pickFull, pickLabel, proposalLabel, raftLaunchLabel, raftRows, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
 let __api;
 // The party UI (plan.md Companion C5): candidate picker, arrival prompt,
 // party strip, actor sheet with switcher, and the dialogue panel. Plain data
@@ -151,6 +151,10 @@ let __api;
     const head = el("div", null, "pcard plain"); head.append(...card(view.card, colourFor(actor.id))); kids.push(head, needs(actor));
     if (!actor.hero && actor.alive) { const talk = iconBtn("talk", "Talk to " + actor.name, "primary ptalk", () => hooks.onTalk(actor.id));
       talk.disabled = !!view.off; kids.push(talk); }
+    if (party.actors.filter(a => !a.hero && a.alive).length > 1) {
+      const all = iconBtn("party", "Give everyone an order", "pmeet", hooks.onEveryone);
+      all.disabled = !!view.off; kids.push(all);
+    }
     if (!actor.hero) kids.push(dl(relationRows(actor)));
     else kids.push(el("p", "Mood: " + actor.moodBand + " (" + actor.mood + ").", "pnote"));
     kids.push(el("p", packLine(actor), "pnote"));
@@ -169,6 +173,50 @@ let __api;
     open(actor.hero ? "Your party" : actor.name, ...kids);
   }
 
+  // Stance/rest buttons plus the camp work list (folded, so the panel stays
+  // short on a phone), shared by the one-to-one and whole-party panels.
+  function proposalGrid(proposals, disabled, onProposal) {
+    const grid = el("div", null, "pprops");
+    for (const p of proposals) {
+      const b = iconBtn(p.icon, p.label, "pprop", () => onProposal(p.proposal, p.label));
+      b.disabled = disabled; grid.append(b);
+    }
+    return grid;
+  }
+  let workOpen = false; // the list stays open across the repaint after an order
+  function workList(disabled, onProposal) {
+    const box = el("details", null, "pwork");
+    box.open = workOpen;
+    box.ontoggle = () => { workOpen = box.open };
+    box.append(el("summary", "Camp work"));
+    for (const group of WORK_ORDERS) {
+      const grid = el("div", null, "pprops");
+      for (const o of group.orders) {
+        const b = btn(o.label, "pprop", () => onProposal(o.proposal, o.label));
+        b.disabled = disabled; grid.append(b);
+      }
+      box.append(el("h3", group.title, "ph3"), grid);
+    }
+    return box;
+  }
+
+  // Whole-party orders: the same proposal to each living companion, each
+  // answering for themselves; counter-offers can be accepted one by one.
+  // view: { names, outcomes, counters, off, askWait }.
+  function everyone(view, hooks) {
+    const disabled = !!view.off || !!view.askWait;
+    const kids = [el("p", "Ask " + view.names.join(", ") + ". Each answers for themselves.", "pnote"),
+      ...view.outcomes.map(line => el("p", line, "poutcome")),
+      ...(view.askWait && !view.off ? [el("p", "They have just answered — give them a moment before asking again.", "pnote")] : []),
+      proposalGrid(GROUP_PROPOSALS, disabled, hooks.onProposal), workList(disabled, hooks.onProposal)];
+    for (const c of view.counters) {
+      const agree = btn("Agree with " + c.name + ": " + proposalLabel(c.counter), "primary", () => hooks.onAcceptCounter(c));
+      agree.disabled = !!view.off; kids.push(agree);
+    }
+    kids.push(btn("Back", "pback", hooks.onBack));
+    open("Order everyone", ...kids);
+  }
+
   // Dialogue panel: proposal buttons, a free-text line (routed through the
   // same proposal parser as typed commands), and the outcome — including a
   // counter-offer that can be accepted as-is. view: { actor, outcome, counter }.
@@ -177,15 +225,11 @@ let __api;
     const kids = [el("p", actor.name + " is " + (actor.task ? taskText(actor.task) : "waiting") +
       ". Mood " + actor.moodBand + ", bond " + (actor.bondLabel || actor.bond) + ".", "pnote")];
     if (actor.reaction) kids.push(el("p", actor.reaction, "poutcome")); // L2: how they read their leader
-    const grid = el("div", null, "pprops");
-    for (const p of PROPOSALS) {
-      const b = iconBtn(p.icon, p.label, "pprop", () => hooks.onProposal(p.proposal, p.label));
-      b.disabled = !!view.off || !!actor.askWait; // #171 busy/over, #168 just answered
-      grid.append(b);
-    }
-    kids.push(grid);
+    if (view.outcome) kids.push(el("p", view.outcome, "poutcome"));
+    const disabled = !!view.off || !!actor.askWait; // #171 busy/over, #168 just answered
     if (actor.askWait && !view.off)
       kids.push(el("p", actor.name + " has just answered — give them a moment before asking again.", "pnote"));
+    kids.push(proposalGrid(PROPOSALS, disabled, hooks.onProposal), workList(disabled, hooks.onProposal));
     const form = el("form", null, "ptalk-form"), input = el("input");
     input.placeholder = "Or say it: “" + actor.name + ", guard the camp”";
     input.setAttribute("aria-label", "Say something to " + actor.name);
@@ -196,7 +240,6 @@ let __api;
     form.append(input, say);
     form.onsubmit = e => { e.preventDefault(); const v = input.value.trim(); if (v) { input.value = ""; hooks.onText(v) } };
     kids.push(form);
-    if (view.outcome) kids.push(el("p", view.outcome, "poutcome"));
     if (view.counter) {
       const row = el("div", null, "row");
       const agree = btn("Agree: " + proposalLabel(view.counter), "primary", () => hooks.onAcceptCounter(view.counter));
@@ -291,6 +334,6 @@ let __api;
     open(c.stage === "done" ? "The theft" : words.title, ...kids);
   }
 
-  __api = { picker, arrival, strip, sheet, dialogue, rescue, raft, crisis, close };
+  __api = { picker, arrival, strip, sheet, dialogue, everyone, rescue, raft, crisis, close };
 })();
 export default __api;

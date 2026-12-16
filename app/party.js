@@ -152,6 +152,7 @@ export function createParty(D) {
       onSwitch: openActor,
       onNewcomer: () => openArrival(),
       onTalk: openTalk,
+      onEveryone: () => openEveryone({ from: actor.id }),
       onRation: key => {
         if (off()) return;
         const before = g().ration;
@@ -205,6 +206,39 @@ export function createParty(D) {
       },
       onDeclineCounter: () => openTalk(id, { outcome: "You leave it there." }),
       onBack: openActor
+    });
+  }
+
+  // Whole-party panel (todo #3): one proposal, each companion's own answer.
+  function openEveryone(state = {}) {
+    const crew = companions();
+    if (!crew.length) return openActor(state.from);
+    const rows = partyData().actors;
+    PartyView.everyone({
+      names: crew.map(a => Survival.actorName(a)), outcomes: state.outcomes || [], counters: state.counters || [],
+      askWait: crew.every(a => rows.find(r => r.id === a.id)?.askWait), off: off()
+    }, {
+      onProposal: (proposal, label) => {
+        if (off()) return;
+        const outcomes = [], counters = [];
+        for (const a of companions()) {
+          const res = propose(a, proposal, label, false);
+          if (!res) continue;
+          const name = Survival.actorName(a);
+          outcomes.push(outcomeLine(name, res, proposal));
+          if (res.outcome === "counter") counters.push({ id: a.id, name, counter: res.counter });
+        }
+        openEveryone({ from: state.from, outcomes, counters });
+      },
+      onAcceptCounter: c => {
+        const real = actorById(c.id);
+        if (off() || !real) return;
+        Survival.applyProposal(real, c.counter, g().time);
+        const line = "You agree: " + c.name + " will " + proposalLabel(c.counter) + ".";
+        D.add("n", line); D.persist(); D.ui();
+        openEveryone({ from: state.from, outcomes: [line], counters: (state.counters || []).filter(x => x.id !== c.id) });
+      },
+      onBack: () => openActor(state.from)
     });
   }
 

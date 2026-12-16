@@ -4,7 +4,8 @@ import Sv from "../../engine/index.js";
 import Turn from "../../engine/story/turn.js";
 import Hud from "../../engine/story/hud.js";
 import Icons from "../../view/icons.js";
-import { PROPOSALS, RATIONS, arrivalLine, boardLabel, chips, colourFor, defaultBoard, hasPartyChrome, needRows, outcomeLine, pickLabel, proposalLabel, relationRows, rescueRows, toggleBoard, togglePick } from "../../view/ui/party-model.js";
+import { ACT_LABEL } from "../../engine/planning/party.js";
+import { GROUP_PROPOSALS, PROPOSALS, WORK_ORDERS, RATIONS, arrivalLine, boardLabel, chips, colourFor, defaultBoard, hasPartyChrome, needRows, outcomeLine, pickLabel, proposalLabel, relationRows, rescueRows, toggleBoard, togglePick } from "../../view/ui/party-model.js";
 
 // Companion C5 UI-adjacent logic: picker limits, party view-model, dialogue
 // wording, and the engine data the UI draws (Hud.party / Hud.scene / fresh).
@@ -171,4 +172,16 @@ test("#171 party controls are off while busy or game over; #168 wait wording", a
   assert.equal(Hud.party(S.g).actors[1].askWait, true, "refused this tick: askWait on the sheet data");
   S.g.time += 1;
   assert.equal(Hud.party(S.g).actors[1].askWait, false, "a tick later the ask is open again");
+});
+
+test("delegation UI: every work order is a real, labelled act the engine accepts", () => {
+  const orders = WORK_ORDERS.flatMap(g => g.orders);
+  assert.equal(new Set(orders.map(o => o.key)).size, orders.length);
+  for (const o of orders) {
+    const p = Sv.makeProposal(o.proposal.kind, o.proposal);
+    assert.equal(p.act, o.key);
+    assert.ok(ACT_LABEL[o.key], o.key + " is a companion act");
+    assert.equal(proposalLabel(p), o.label.toLowerCase());
+  }
+  assert.ok(!GROUP_PROPOSALS.some(p => p.key === "share"), "sharing is one-to-one");
 });
