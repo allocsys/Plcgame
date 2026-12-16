@@ -20,6 +20,7 @@ import Ch from "../character/character.js";
 import Cd from "../character/conditions.js";
 import Dreams from "../character/dreams.js";
 import Mood from "../character/mood.js";
+import { startRel } from "./bond.js";
 import { HP_MAX } from "../core/needs.js";
 import { GARMENTS } from "../items/clothing.js";
 import { emptyBatches, emptyInv } from "../items/food.js";
@@ -33,7 +34,7 @@ export const PARTY_CAP = 3; // hero plus up to two companions (plan.md default, 
 // cause, shared).
 export const PERSONAL = ["x", "y", "hp", "max", "char", "xp", "lessons", "hunger", "thirst", "warmth", "energy",
   "injury", "illness", "sick", "inv", "batches", "water", "tools", "torchUntil", "debt", "mood", "effects",
-  "meals", "lastRest", "omens", "wet", "worn", "wear", "gear", "stiff", "campTry", "dressTry", "healTry"];
+  "meals", "lastRest", "omens", "wet", "worn", "wear", "gear", "stiff", "campTry", "dressTry", "healTry", "rel"];
 const ACTOR_ONLY = ["id", "deathCause"];
 const OWN = new Set([...PERSONAL, ...ACTOR_ONLY]);
 
@@ -49,7 +50,7 @@ export function makeActor(char, x, y, id = 0) {
     inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(),
     torchUntil: 0, debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null,
     omens: Dreams.emptyOmens(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [],
-    stiff: 0, campTry: 0, dressTry: 0, healTry: 0, deathCause: null
+    stiff: 0, campTry: 0, dressTry: 0, healTry: 0, rel: startRel(c, null), deathCause: null
   };
 }
 
@@ -105,12 +106,14 @@ export function actorView(s, who) {
   });
 }
 
-// Add an actor to the party (recruitment, C3b, builds on this). Returns the
-// actor, or null when the party is already at the cap. Ids are never reused
-// within a game, so later tie-breaks by id stay stable when someone dies.
+// Add an actor to the party (recruitment, C3b). Returns the actor, or null
+// when the living party is already at the cap. Decision (C3b): the cap is a
+// living cap — a death frees a slot for a recruit, while the dead stay in
+// actors[] (they stay dead, and losses still weigh on morale). Ids are never
+// reused within a game, so later tie-breaks by id stay stable.
 export function addActor(s, actor) {
   if (!Array.isArray(s.actors)) s.actors = [heroOf(s)];
-  if (s.actors.length >= PARTY_CAP) return null;
+  if (aliveActors(s).length >= PARTY_CAP) return null;
   actor.id = Math.max(-1, ...s.actors.map(a => Number.isInteger(a.id) ? a.id : -1)) + 1;
   s.actors.push(actor);
   return actor;

@@ -36,7 +36,16 @@ let __api;
     chilly: { name: "Feels the cold", cost: -2, up: "", down: "loses warmth faster", fx: { cold: 1.35 } },
     glutton: { name: "Glutton", cost: -2, up: "", down: "always hungry", fx: { hunger: 1.3 } },
     slowHealer: { name: "Slow healer", cost: -2, up: "", down: "health comes back slowly", fx: { heal: 2 } },
-    slowLearner: { name: "Slow learner", cost: -2, up: "", down: "skills grow slowly", fx: { learn: 0.7 } }
+    slowLearner: { name: "Slow learner", cost: -2, up: "", down: "skills grow slowly", fx: { learn: 0.7 } },
+    // Social traits (Companion C3): they move relation, persuasion and grievance (actors/bond.js,
+    // talk.js, conduct.js), not the body — fx stays empty except wary's caution. They matter on
+    // both sides: a loyal hero is trusted sooner, a proud companion resents orders.
+    loyal: { name: "Loyal", cost: 2, up: "sticks with the party, forgives a rough leader longer", down: "slow to walk away from a bad situation", fx: {} },
+    fairMinded: { name: "Fair-minded", cost: 1, up: "trusted to share things out evenly", down: "hates favoritism, including their own", fx: {} },
+    pragmatic: { name: "Pragmatic", cost: 1, up: "judges a plan by whether it works", down: "little patience for comfort or ceremony", fx: {} },
+    stubborn: { name: "Stubborn", cost: -1, up: "hard to shift once set on a course", down: "resists being talked round", fx: {} },
+    proud: { name: "Proud", cost: -1, up: "carries themselves like a leader", down: "resents taking orders", fx: {} },
+    wary: { name: "Wary", cost: -1, up: "slow to trust strangers and schemes", down: "starts every alliance at arm's length", fx: { caution: 5 } }
   };
   const clampInt = (v, lo, hi, d) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d;
   const spent = c => c.traits.reduce((n, t) => n + TRAITS[t].cost, 0) + Object.keys(STATS).reduce((s, k) => s + ((c[k] ?? STAT.def) - STAT.def) * STAT.cost, 0);

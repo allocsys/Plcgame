@@ -131,9 +131,25 @@ let __api;
     if (ctx.discoveries) add("places found", Math.min(9, 3 * ctx.discoveries));
     if (ctx.signals) add("signals seen (" + ctx.signals + ")", Math.min(12, 6 * ctx.signals));
     if (ctx.raft) add(ctx.raft >= 1 ? "a raft ready on the shore" : "a raft taking shape", Math.round(8 * Math.min(1, ctx.raft)));
-    const day = Math.floor((s.time || 0) / 24) + 1, alone = ctx.dog ? 0 : Math.min(12, Math.max(0, day - 2) * 1.5);
+    const day = Math.floor((s.time || 0) / 24) + 1, party = Number.isFinite(ctx.party) ? ctx.party : 1;
+    const alone = ctx.dog || party > 1 ? 0 : Math.min(12, Math.max(0, day - 2) * 1.5);
     if (alone) add("days alone", has(s, "hopeful") || has(s, "inspired") ? -alone / 2 : -alone);
     if (ctx.dog) add("company (" + (ctx.dogName || "the dog") + ")", 8); // a companion at his heels: no days-alone drag, and a lift of its own
+    // Morale in a party (plan.md M1, pairs with C3): company, bond, grievance,
+    // losses, shared meals and the leader's perceived conduct. All ctx-driven
+    // and absent for a lone hero, whose mood reads exactly as before.
+    if (party > 1) {
+      add("company", 6);
+      if (Number.isFinite(ctx.bond)) add(ctx.bond >= 50 ? "trust in the party" : "a strained party", clamp((ctx.bond - 50) / 5, -10, 10));
+      if (ctx.grievance) add("grievances held", -Math.min(10, ctx.grievance / 4));
+      if (ctx.sharedMeal) add("meals shared", 4);
+      if (Number.isFinite(ctx.conduct)) add(ctx.conduct >= 50 ? "a fair leader" : "an unfair leader", clamp((ctx.conduct - 50) / 10, -5, 5));
+      const traits = s.char?.traits || [];
+      if (traits.includes("loyal")) add("loyalty", 2);
+      if (traits.includes("wary")) add("wariness", -2);
+      if (traits.includes("proud") && ctx.grievance > 15) add("wounded pride", -3);
+    }
+    if (ctx.losses) add("companions lost", -Math.min(16, 8 * ctx.losses));
     if (Number.isFinite(ctx.restQ)) add(ctx.restQ >= 1 ? "a good last rest" : ctx.restQ >= 0.75 ? "a fair last rest" : "a rough last rest", ctx.restQ >= 1 ? 6 : ctx.restQ >= 0.75 ? 2 : -6);
     for (const [k, label] of [["hunger", "hunger"], ["thirst", "thirst"], ["warmth", "the cold"], ["energy", "tiredness"]])
       if (Number.isFinite(s[k])) add(label, s[k] < 20 ? -6 : s[k] < 35 ? -3 : 0);
@@ -151,7 +167,7 @@ let __api;
     if ((s.warmth < 20 || (s.wet >= 60 && ["cold", "rain", "storm", "thunder", "fog"].includes(ctx.weather))) && !ctx.fire) notes.push(...grant(s, "chilled"));
     if (s.illness >= 2) notes.push(...grant(s, "feverish", 6)); // refreshed while it burns, gone soon after it breaks
     const day = Math.floor((s.time || 0) / 24) + 1;
-    if ((s.time || 0) % 24 === 0 && day >= 4 && moodOf(s) < 60 && !ctx.dog && !has(s, "hopeful") && !has(s, "inspired")) notes.push(...grant(s, "lonely")); // a settled, hopeful camp is spared; so is a man with a dog
+    if ((s.time || 0) % 24 === 0 && day >= 4 && moodOf(s) < 60 && !ctx.dog && !(ctx.party > 1) && !has(s, "hopeful") && !has(s, "inspired")) notes.push(...grant(s, "lonely")); // a settled, hopeful camp is spared; so is a man with a dog or a party
     return notes;
   }
 
@@ -176,10 +192,15 @@ let __api;
     .filter(m => m && foods.includes(m.kind) && Number.isInteger(m.at) && m.at <= time && time - m.at <= MEAL_MEMORY)
     .map(m => ({ kind: m.kind, at: Math.max(0, m.at) })).slice(-MAX_MEALS);
   // Rows for the character sheet and status text: label, time left, what it does.
+  // Morale effects beyond the modifiers table (M1): refusal chance and
+  // willingness to follow, read by persuasion/planner; work speed is
+  // modifiers().pace, fights are bond.js fightChance with this mood.
+  const refusalChance = s => clamp((45 - moodOf(s)) / 150, 0, 0.35);
+  const followWillingness = s => clamp(0.35 + moodOf(s) / 150, 0, 1);
   const report = s => active(s).map(e => ({ kind: e.kind, label: EFFECTS[e.kind].label, icon: EFFECTS[e.kind].icon, good: EFFECTS[e.kind].good, left: e.until - (s.time || 0), why: EFFECTS[e.kind].why }));
   const labels = s => report(s).map(r => r.label);
 
-  const api = { START, DRIFT, MAX_ACTIVE, MEAL_MEMORY, BOUNDS, BANDS, EFFECTS, moodOf, band, active, has, avoids, modifiers, grant, expire, meals, variety, ate, target, age, cleanMood, cleanEffects, cleanMeals, report, labels };
+  const api = { START, DRIFT, MAX_ACTIVE, MEAL_MEMORY, BOUNDS, BANDS, EFFECTS, moodOf, band, active, has, avoids, modifiers, grant, expire, meals, variety, ate, target, age, cleanMood, cleanEffects, cleanMeals, report, labels, refusalChance, followWillingness };
   __api = api;
 })();
 export default __api;

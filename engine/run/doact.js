@@ -1,5 +1,8 @@
 // Executing one act: perform() rolls and applies it through actions.js; doAct()
 // wraps it with accidents, mood, training, dreams and milestones.
+import { aliveActors, heroOf } from "../actors/actor.js";
+import { applyRelEvent } from "../actors/bond.js";
+import { recordConduct } from "../actors/conduct.js";
 import { dogTamed } from "../actors/dog.js";
 import Cd from "../character/conditions.js";
 import { mods } from "../character/health.js";
@@ -32,6 +35,19 @@ export function doAct(s, world, act, rng = Math.random, opts = {}) {
     if (fireNear(s)) ev.notes.push(...Mood.grant(s, "warmed"));
   }
   if (ev.ok && act === "wait" && fireNear(s)) ev.notes.push(...Mood.grant(s, "warmed")); // resting by the fire
+  // Party meals (C3/M5): the hero eating or drinking beside companions is a
+  // shared meal when nobody is going short; eating first while a companion
+  // beside them is hungry, under hero-first rationing, is conduct they judge
+  // (necessity — the hero worse off — costs nothing, conduct.js).
+  if (ev.ok && (act === "eat" || act === "drink") && Array.isArray(s.actors) && s.char === heroOf(s)?.char) {
+    const need = act === "eat" ? "hunger" : "thirst";
+    for (const c of aliveActors(s).slice(1)) {
+      if (Math.abs(c.x - s.x) + Math.abs(c.y - s.y) > 2) continue;
+      if (s.ration === "heroFirst" && c[need] < 40)
+        recordConduct(s, "feedSelfFirst", { companion: c, heroNeed: s[need], compNeed: c[need] });
+      else if (c[need] >= 40) applyRelEvent(c, "sharedMeal", 0.5);
+    }
+  }
   if (ev.ok && act === "sleep") ev.notes.push(...dreamNotes(s, world)); // one dream a day, on waking; a nightmare can cancel the rested feeling
   if (s.injury > hurt0 && !ev.notes.some(n => /sore/.test(n))) ev.notes.push(...Mood.grant(s, "sore"));
   // Firsts land as the act finishes: a fire or signal lit (seen by a ship or not), a shelter
