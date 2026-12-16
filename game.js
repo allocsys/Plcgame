@@ -310,6 +310,8 @@ function ui() {
   const wk = Survival.weatherOf(g), wd = Survival.WEATHER[wk];
   for (const k of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + k, k == wk);
   $("#badges").replaceChildren(...(wk != "clear" ? [badge(wd.icon, wd.name)] : []), ...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []), ...(g.spear ? [badge("tools", "spear")] : []),
+    ...(g.wet >= 25 ? [badge("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [badge("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [badge("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [badge("bed", "bed")] : []),
+    ...Survival.SLOTS.filter(k => g.worn[k]).map(k => badge("shirt", Survival.GARMENTS[g.worn[k]].name)),
     ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
     ...(g.signalDays.length ? [badge("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
   closeItemMenu(false); drawHotbar(g);
@@ -331,7 +333,7 @@ function start() { if (S.log.length) return; if (ready() && storyMode() != "off"
 function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#dlg").showModal() }
 
 // Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping an item opens its menu (openItemMenu).
-const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"]];
+const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"], ["leaves", "leaf", "Leaves"], ["hides", "hide", "Hides"]];
 function slot(icon, name, n, off, tap, menu) { // a pack slot with n = 0 is greyed but still opens its menu, to gather more
   const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; e.className = "slot"; b.append(Icons.el(icon)); e.append(b);
   if (n === 0) e.classList.add("empty");
@@ -393,11 +395,16 @@ const WD = Survival.WOOD, RECIPES = [
   { act: "shelter", icon: "tent", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
   { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !g.signalDays.includes(Survival.dayNum(g.time)) },
   { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => g.inv.fish + g.inv.meat > 0 },
+  { act: "bed", icon: "bed", name: "Bed of leaves", cost: Survival.BED.leaves + " leaves, better rest on open ground", ok: g => g.inv.leaves >= Survival.BED.leaves && !Survival.sheltered(g) && !Survival.bedHere(g) },
+  ...Object.entries(Survival.GARMENTS).filter(([, d]) => d.make).map(([k, d]) => ({ act: { act: "make", item: k }, icon: "shirt", name: d.name.replace(/^./, c => c.toUpperCase()), cost: Object.entries(d.make).map(([m, n]) => n + " " + m).join(", "), ok: g => Object.entries(d.make).every(([m, n]) => g.inv[m] >= n) && g.worn[d.slot] != k && !(g.gear || []).includes(k) })),
   { act: "treat", icon: "herb", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
 ];
 function openCraft() {
   if (busy || S.g.over) return;
-  $("#recipes").replaceChildren(...RECIPES.map(r => {
+  // Clothes you carry can be put on and worn ones taken off, so these entries depend on the pack.
+  const G = Survival.GARMENTS, dress = [...(S.g.gear || []).map(k => ({ act: { act: "wear", item: k }, icon: "shirt", name: "Wear " + G[k].name, cost: "in your pack", ok: () => true })),
+    ...Survival.SLOTS.filter(k => S.g.worn[k]).map(k => ({ act: { act: "strip", item: k }, icon: "shirt", name: "Take off " + G[S.g.worn[k]].name, cost: "it goes into your pack", ok: () => true }))];
+  $("#recipes").replaceChildren(...[...RECIPES, ...dress].map(r => {
     const e = document.createElement("button"), i = document.createElement("b"), t = document.createElement("span"), c = document.createElement("small");
     e.type = "button"; e.className = "rcp"; e.disabled = !r.ok(S.g); i.append(Icons.el(r.icon)); t.textContent = r.name; c.textContent = r.cost; c.style.display = "block"; t.append(c); e.append(i, t);
     e.onclick = () => { $("#craft").close(); local(r.act, r.name.toLowerCase()) };
@@ -506,6 +513,7 @@ function charSheet(c) {
   return [el("h3", (c.name || "The castaway") + ", " + c.age), el("p", B.name + ". " + B.info), el("p", "Intelligence " + c.int + "/5"),
     ...c.traits.map(k => { const t = Character.TRAITS[k]; return el("p", t.name + ": " + [t.up, t.down].filter(Boolean).join("; ")) }),
     el("h3", "Skills"), ...Character.SKILLS.map(k => { const xp = S.g.xp[k], n = Character.levelOf(xp); return el("p", k[0].toUpperCase() + k.slice(1) + " " + n + (n < Character.MAX_LEVEL ? " (" + Math.floor((xp - Character.xpFor(n)) / (Character.xpFor(n + 1) - Character.xpFor(n)) * 100) + "% to " + (n + 1) + ")" : "")) }),
+    el("h3", "Clothing"), ...[...Survival.SLOTS.map(k => [k, S.g.worn[k]]), ...(S.g.gear || []).map(n => ["pack", n])].map(([k, n]) => el("p", k[0].toUpperCase() + k.slice(1) + ": " + (n ? Survival.GARMENTS[n].name + " (" + Math.round(Survival.GARMENTS[n].warm * 100) + "% warmer, sheds " + Math.round(Survival.GARMENTS[n].rain * 100) + "% of rain)" : "nothing"))), el("p", "You are " + Survival.wetLabel(S.g.wet) + "."),
     el("h3", "Knows"), ...Object.keys(Character.TOPICS).filter(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)).map(k => el("p", Character.TOPICS[k])),
     ...(Object.keys(Character.TOPICS).some(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)) ? [] : [el("p", "Nothing in particular yet. Mistakes teach.")])];
 }

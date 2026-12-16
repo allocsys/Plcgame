@@ -4,12 +4,12 @@
   "use strict";
   const POINTS = 4, AGE = { min: 16, max: 70, def: 30 }, INT = { min: 1, max: 5, def: 3, cost: 2 };
   const BACKGROUNDS = {
-    castaway: { name: "Castaway", info: "Nobody in particular. No special training.", skills: {}, knows: [] },
-    survivalist: { name: "Survivalist", info: "Knows to boil water, cook meat and keep off the bare ground.", skills: { firemaking: 3, foraging: 2, building: 2, crafting: 2 }, knows: ["boil", "cook", "bed", "storm", "treat"] },
-    hunter: { name: "Hunter", info: "Quiet feet and a steady hand.", skills: { hunting: 3, sneaking: 3, fighting: 2 }, knows: ["cook", "storm"] },
-    fisher: { name: "Fisher", info: "Grew up on boats.", skills: { fishing: 4, cooking: 2, crafting: 1 }, knows: ["cook"] },
-    medic: { name: "Medic", info: "Knows what dirty water does to a body.", skills: { medicine: 4, cooking: 1 }, knows: ["boil", "cook", "treat"] },
-    office: { name: "Office worker", info: "Has never lit a fire without a lighter.", skills: {}, knows: [] }
+    castaway: { name: "Castaway", info: "Nobody in particular. No special training.", skills: {}, knows: [], wear: "shirt" },
+    survivalist: { name: "Survivalist", info: "Knows to boil water, cook meat and keep off the bare ground.", skills: { firemaking: 3, foraging: 2, building: 2, crafting: 2 }, knows: ["boil", "cook", "bed", "storm", "treat"], wear: "jacket" },
+    hunter: { name: "Hunter", info: "Quiet feet and a steady hand.", skills: { hunting: 3, sneaking: 3, fighting: 2 }, knows: ["cook", "storm"], wear: "jacket" },
+    fisher: { name: "Fisher", info: "Grew up on boats.", skills: { fishing: 4, cooking: 2, crafting: 1 }, knows: ["cook"], wear: "oilskin" },
+    medic: { name: "Medic", info: "Knows what dirty water does to a body.", skills: { medicine: 4, cooking: 1 }, knows: ["boil", "cook", "treat"], wear: "scrubs" },
+    office: { name: "Office worker", info: "Has never lit a fire without a lighter.", skills: {}, knows: [], wear: "suit" }
   };
   // Effects: hp adds to max health; hunger, thirst, tire, cold, sick, heal (time to heal) and learn multiply; sneak and work add to odds; hurt adds injury levels taken.
   const TRAITS = {

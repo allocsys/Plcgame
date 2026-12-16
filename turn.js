@@ -73,7 +73,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", make: "Sewing", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
   const STEP_MS = 140, WALK_MAX_MS = 3600, PLAY_MAX_MS = 9000;
   function timeline(events, trail, start) {
     const out = [];
@@ -114,10 +114,11 @@ ${m || "(no memory yet)"}`;
   // ---- Item menu ----
   // Tapping a pack item opens a small menu instead of acting at once: what you can do with it right now (and why not, when you cannot) and a
   // "Check" text about it. Each action's cmd goes straight to localPlan, so the menu can never offer something the engine would refuse to parse.
-  const ITEM_NAMES = { wood: "Wood", berries: "Berries", fish: "Fish", meat: "Meat", cooked: "Cooked food", herbs: "Herbs" };
+  const ITEM_NAMES = { wood: "Wood", berries: "Berries", fish: "Fish", meat: "Meat", cooked: "Cooked food", herbs: "Herbs", leaves: "Leaves", hides: "Hides" };
   // How to get more of an item: [label, act, hint]. Always offered; the engine walks to the right place. Cooked food comes from cooking.
   const GATHER = { wood: ["Gather wood", "chop", "walks to the nearest forest"], berries: ["Gather berries", "forage", "forage for food"], fish: ["Catch fish", "fish", "walks to the nearest water"],
-    meat: ["Hunt for meat", "hunt", "walks to the nearest forest or animal"], herbs: ["Gather herbs", "forage", "forage, most herbs are in swamps"] };
+    meat: ["Hunt for meat", "hunt", "walks to the nearest forest or animal"], herbs: ["Gather herbs", "forage", "forage, most herbs are in swamps"],
+    leaves: ["Gather leaves", "forage", "forage, most leaves are under trees"], hides: ["Hunt for hides", "hunt", "deer and boar give a hide"] };
   const burning = g => (g.fires || []).some(f => f.until > g.time);
   function itemMenu(item, g, world) {
     if (!Object.hasOwn(ITEM_NAMES, item) || !g || !world) return null;
@@ -128,6 +129,7 @@ ${m || "(no memory yet)"}`;
     const hungerNow = " Right now your hunger is " + Sv.needLabel(Math.round(g.hunger)) + ".";
     const odds = r => Math.round(r * 10) + " in 10";
     const none = n < 1 ? "You have none" : "";
+    const lack0 = need => n < need ? "Needs " + need + " (you have " + n + ")" : "";
     let info = "";
     if (item === "wood") {
       add("Light a campfire", "fire", W.fire + " wood, burns " + Sv.FIRE_TICKS + " hours",
@@ -149,6 +151,19 @@ ${m || "(no memory yet)"}`;
       add("Cook all raw food", "cook", "at a fire, then +" + E.cooked.gain + " hunger each and safe", g.inv.fish + g.inv.meat < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger, but " + (know ? "you know it can make you ill, about " + odds(risk) + " times." : "you cannot say whether it is safe.") + turned
         + " Cooked at a fire it is safe and restores " + E.cooked.gain + "." + hungerNow;
+    } else if (item === "leaves" || item === "hides") {
+      const garments = Object.entries(Sv.GARMENTS).filter(([, d]) => d.make && d.make[item]);
+      if (item === "leaves") {
+        add("Make a bed", "bed", Sv.BED.leaves + " leaves, rest better on open ground",
+          lack0(Sv.BED.leaves) || (Sv.sheltered(g) ? "Your shelter already has a floor of boughs" : Sv.bedHere(g) ? "You already have a bed here" : code === "R" ? "The rocks are too hard" : code === "M" ? "The swamp is too wet" : code === "W" ? "You cannot make a bed on water" : ""));
+      }
+      for (const [key, d] of garments) {
+        const cost = d.make[item];
+        add("Make a " + d.name, { act: "make", item: key }, cost + " " + item + ", " + Math.round(d.warm * 100) + "% warmer, sheds " + Math.round(d.rain * 100) + "% of rain",
+          lack0(cost) || (g.worn[d.slot] === key || (g.gear || []).includes(key) ? "You already have a " + d.name : ""), "make a " + d.name);
+      }
+      info = "You carry " + n + " " + item + ". " + (item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor). " : "Hides come from deer and boar. ")
+        + "Garments keep the cold out and the rain off; heavy ones are hot at midday.";
     } else {
       add("Treat wounds", "treat", "uses 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
       info = "You carry " + n + " herbs. One treats an injury or an illness. Foraging finds them, most often in swamps.";
@@ -194,6 +209,10 @@ ${m || "(no memory yet)"}`;
     treat: ["You tend to yourself with care."],
     spear: ["You shave the point with a sharp stone."],
     signal: ["You look long at the empty horizon."],
+    bed: ["You pile and flatten the leaves.", "Fern fronds make a soft layer."],
+    make: ["You work the material with a sharp stone.", "Stitch by stitch it holds together."],
+    wear: ["You pull it on and shrug it into place."],
+    strip: ["You peel it off and fold it away."],
     wait: ["The tide creeps along the shore.", "Clouds drift by."]
   };
   function narrate(events, g, world, rng = Sv.seeded(world.seed + g.time)) {
