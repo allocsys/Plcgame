@@ -67,6 +67,7 @@ ${m || "(no memory yet)"}`;
     for (const ev of events || []) {
       if (ev.msg) out.push([ev.act === "plan" ? "dice" : ev.act === "goto" ? (ev.ok ? "dice" : "dice no") : ev.ok ? "dice ok" : "dice no", ev.msg]);
       for (const n of ev.notes || []) out.push(["dice no", n]);
+      for (const n of ev.gains || []) out.push(["dice ok", n]);
     }
     return out;
   }

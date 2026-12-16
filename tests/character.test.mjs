@@ -30,3 +30,19 @@ test("v3 saves get a default character", () => {
   delete old.g.char;
   assert.equal(T.cleanSave(old).g.char.bg, "castaway");
 });
+
+test("backgrounds set starting skills", () => {
+  assert.equal(S.skill(make({ bg: "fisher" }), "fishing"), 4);
+  assert.equal(S.skill(make({ bg: "office" }), "fishing"), 0);
+});
+test("skills grow by doing, failures teach less, dumb characters learn slower", () => {
+  const a = make({ int: 3 }), b = make({ int: 3 }), dumb = make({ int: 1 });
+  S.train(a, "fish", true); S.train(b, "fish", false); S.train(dumb, "fish", true);
+  assert.ok(a.xp.fishing > b.xp.fishing && b.xp.fishing > 0 && dumb.xp.fishing < a.xp.fishing);
+  let notes = []; for (let i = 0; i < 5; i++) notes.push(...S.train(a, "fish", true));
+  assert.ok(notes.includes("Your fishing is now level 1."));
+});
+test("xp survives a save", () => {
+  const s = T.fresh(3); s.g.xp.cooking = 123;
+  assert.equal(T.cleanSave(JSON.parse(JSON.stringify(s))).g.xp.cooking, 123);
+});

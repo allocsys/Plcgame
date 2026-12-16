@@ -227,7 +227,7 @@
   function newGame(world, char) {
     const [x, y] = world.start, c = Ch.clean(char), max = HP_MAX + Ch.mods(c).hp;
     return {
-      v: 1, x, y, time: 0, hp: max, max, char: c, wseed: isInt(world.seed) ? world.seed : 1,
+      v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
       inv: emptyInv(), spear: false, fires: [], shelters: [], signalDays: [],
       over: false, escaped: false, cause: null
@@ -252,6 +252,7 @@
     out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
     out.spear = s.spear === true;
+    out.xp = Ch.cleanXp(s.xp, out.char);
     out.escaped = s.escaped === true;
     out.over = s.over === true || out.hp <= 0 || out.escaped;
     out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : out.hp <= 0 ? "died" : null;
@@ -357,9 +358,26 @@
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
   const raw = s => s.inv.fish + s.inv.meat;
+  // Which skills an act trains. A success teaches more than a failure; intelligence and traits set the speed.
+  const TRAINS = { forage: ["foraging"], fish: ["fishing"], hunt: ["hunting", "sneaking"], chop: ["building"], shelter: ["building"], fire: ["firemaking"], signal: ["firemaking"], spear: ["crafting"], cook: ["cooking"], treat: ["medicine"] };
+  const skill = (s, k) => Ch.levelOf(s.xp?.[k]);
+  function train(s, act, ok) {
+    const notes = [];
+    for (const k of TRAINS[act] || []) {
+      const before = skill(s, k);
+      s.xp = { ...s.xp, [k]: Math.min(Ch.xpFor(Ch.MAX_LEVEL), (s.xp?.[k] || 0) + Math.round((ok ? 6 : 3) * mods(s).learn * 10) / 10) };
+      if (skill(s, k) > before) notes.push("Your " + k + " is now level " + skill(s, k) + ".");
+    }
+    return notes;
+  }
+  function doAct(s, world, act, rng = Math.random, opts = {}) {
+    const t0 = s.time, ev = perform(s, world, act, rng, opts);
+    if (s.time > t0 && !(s.over && !s.escaped)) ev.gains = train(s, act, ev.ok);
+    return ev;
+  }
   // Do one non-walking act. Mutates state, rolls with rng. Returns { act, ok, msg, notes }.
   // opts.item names the food to eat (otherwise the best one in the pack).
-  function doAct(s, world, act, rng = Math.random, opts = {}) {
+  function perform(s, world, act, rng, opts) {
     const a = ACTS[act], code = tile(world, s.x, s.y), r = (ok, msg, notes = []) => ({ act, ok, msg, notes });
     if (!a || act === "goto") return r(false, "Unknown action.");
     if (s.over) return r(false, "");
@@ -638,7 +656,7 @@
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
-    vitals, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+    vitals, skill, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Survival = api;
