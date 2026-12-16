@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/index.js";
-import T from "../engine/story/turn.js";
-import Mood from "../engine/character/mood.js";
-import Intent from "../engine/planning/intent.js";
-import Craft from "../engine/items/craft.js";
-import Tiles from "../engine/world/tiles.js";
-import Journal from "../engine/story/journal.js";
-import Hud from "../engine/story/hud.js";
+import S from "../../../engine/index.js";
+import T from "../../../engine/story/turn.js";
+import Mood from "../../../engine/character/mood.js";
+import Intent from "../../../engine/planning/intent.js";
+import Craft from "../../../engine/items/craft.js";
+import Tiles from "../../../engine/world/tiles.js";
+import Journal from "../../../engine/story/journal.js";
+import Hud from "../../../engine/story/hud.js";
 
 // A state on a clear ship day at mid-morning, mirror in pack, standing on rocks.
 function shipDayState(over = {}) {

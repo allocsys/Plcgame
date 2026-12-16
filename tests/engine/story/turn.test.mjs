@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import T from "../engine/story/turn.js";
-import Sv from "../engine/index.js";
-import Mem from "../engine/story/memory.js";
+import T from "../../../engine/story/turn.js";
+import Sv from "../../../engine/index.js";
+import Mem from "../../../engine/story/memory.js";
 
 
 test("system prompt: carries the action menu, the map and the memory", () => {
@@ -364,7 +364,7 @@ test("pacing: easing is monotonic from 0 to 1, and reduce-motion no longer skips
 });
 
 test("animations setting: reduce-motion rules only apply without motion-on, and the setting is wired", () => {
-  const rd = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), css = rd("view/style.css"), js = rd("app/settings.js"), html = rd("index.html");
+  const rd = f => readFileSync(new URL("../../../" + f, import.meta.url), "utf8"), css = rd("view/style.css"), js = rd("app/settings.js"), html = rd("index.html");
   assert.ok(!/prefers-reduced-motion/.test(js), "app/settings.js must not read the reduce-motion setting");
   for (const m of css.matchAll(/@media \(prefers-reduced-motion:reduce\)\{([^}]*)/g)) assert.match(m[1], /body:not\(\.motion-on\)/);
   assert.match(html, /id="motion"/);

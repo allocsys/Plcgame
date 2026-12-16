@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import Sfx from "../view/sfx.js";
+import Sfx from "../../view/sfx.js";
 
 
 test("sfx: log lines map to cues", () => {

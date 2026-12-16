@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import Sv from "../engine/index.js";
-import Pl from "../engine/planning/planner.js";
-import Ch from "../engine/character/character.js";
+import Sv from "../../../engine/index.js";
+import Pl from "../../../engine/planning/planner.js";
+import Ch from "../../../engine/character/character.js";
 
 // Forest on the left, lake on the right, grass between.
 const world = { rows: Array(5).fill("FFGGGGGGGGSW"), start: [3, 2], seed: 1 };
@@ -57,7 +57,7 @@ test("a new item is one entry: pack, typing, gathering and the menu pick it up",
     const w = Sv.genWorld(1), g = Sv.newGame(w);
     g.inv.coconut = 2;
     console.log(JSON.stringify([Sv.FOOD.includes("coconut"), I.parse("gather 3 coconuts").steps[0].act, T.itemMenu("coconut", g, w).actions.map(a => a.label)]));`;
-  const out = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: new URL("..", import.meta.url) }));
+  const out = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd: new URL("../../..", import.meta.url) }));
   assert.deepEqual(out, [true, "forage", ["Eat", "Stash food in the pit", "Gather coconuts"]]);
 });
 

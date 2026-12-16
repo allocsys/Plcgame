@@ -2,12 +2,12 @@
 // (nothing saved), shifting weather odds, daylight, garden/forage/animal yields and the painter's tint.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/index.js";
-import Pl from "../engine/planning/planner.js";
-import Hud from "../engine/story/hud.js";
-import Journal from "../engine/story/journal.js";
-import V from "../view/iso/isoview.js";
-import Iso from "../view/iso/iso.js";
+import S from "../../../engine/index.js";
+import Pl from "../../../engine/planning/planner.js";
+import Hud from "../../../engine/story/hud.js";
+import Journal from "../../../engine/story/journal.js";
+import V from "../../../view/iso/isoview.js";
+import Iso from "../../../view/iso/iso.js";
 
 const world = S.genWorld(7);
 const tileOf = code => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === code) return [x, y]; };

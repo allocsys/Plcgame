@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import Tiles from "../engine/world/tiles.js";
-import Sv from "../engine/index.js";
+import Tiles from "../../../engine/world/tiles.js";
+import Sv from "../../../engine/index.js";
 const w = Sv.genWorld(1), g = Sv.newGame(w), rows = w.rows, all = [];
 for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[0].length; i++) all.push({ i, j, c: Sv.tile(w, i, j) });
 const find = c => all.find(t => t.c == c && !(t.i == g.x && t.j == g.y));

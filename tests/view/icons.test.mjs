@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import Icons from "../view/icons.js";
-import Sv from "../engine/index.js";
-import Items from "../engine/items/items.js";
+import Icons from "../../view/icons.js";
+import Sv from "../../engine/index.js";
+import Items from "../../engine/items/items.js";
 
-const read = f => readFileSync(new URL("../" + f, import.meta.url), "utf8");
+const read = f => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
 
 test("every icon has well-formed path data that starts inside the 24x24 box", () => {
   assert.ok(Icons.names.length >= 20);

@@ -1,17 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/index.js";
-import I from "../engine/planning/intent.js";
-import Craft from "../engine/items/craft.js";
-import Tiles from "../engine/world/tiles.js";
-import Journal from "../engine/story/journal.js";
-import Hud from "../engine/story/hud.js";
-import Turn from "../engine/story/turn.js";
-import Planner from "../engine/planning/planner.js";
-import Mood from "../engine/character/mood.js";
-import Iso from "../view/iso/iso.js";
-import V from "../view/iso/isoview.js";
-import Icons from "../view/icons.js";
+import S from "../../../engine/index.js";
+import I from "../../../engine/planning/intent.js";
+import Craft from "../../../engine/items/craft.js";
+import Tiles from "../../../engine/world/tiles.js";
+import Journal from "../../../engine/story/journal.js";
+import Hud from "../../../engine/story/hud.js";
+import Turn from "../../../engine/story/turn.js";
+import Planner from "../../../engine/planning/planner.js";
+import Mood from "../../../engine/character/mood.js";
+import Iso from "../../../view/iso/iso.js";
+import V from "../../../view/iso/isoview.js";
+import Icons from "../../../view/icons.js";
 
 
 const world = S.genWorld(7), OK = () => 0.3;

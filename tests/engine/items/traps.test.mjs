@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/index.js";
-import T from "../engine/story/turn.js";
-import I from "../engine/planning/intent.js";
-import Hud from "../engine/story/hud.js";
-import Craft from "../engine/items/craft.js";
-import Tiles from "../engine/world/tiles.js";
-import Journal from "../engine/story/journal.js";
-import V from "../view/iso/isoview.js";
-import Iso from "../view/iso/iso.js";
-import Icons from "../view/icons.js";
+import S from "../../../engine/index.js";
+import T from "../../../engine/story/turn.js";
+import I from "../../../engine/planning/intent.js";
+import Hud from "../../../engine/story/hud.js";
+import Craft from "../../../engine/items/craft.js";
+import Tiles from "../../../engine/world/tiles.js";
+import Journal from "../../../engine/story/journal.js";
+import V from "../../../view/iso/isoview.js";
+import Iso from "../../../view/iso/iso.js";
+import Icons from "../../../view/icons.js";
 
 const world = S.genWorld(7), OK = () => 0.3, NEVER = () => 0.999;
 const tilesOf = code => { const out = []; for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === code) out.push([x, y]); return out; };

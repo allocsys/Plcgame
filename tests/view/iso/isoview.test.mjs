@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import Iso from "../view/iso/iso.js";
-import V from "../view/iso/isoview.js";
-import Survival from "../engine/index.js";
+import Iso from "../../../view/iso/iso.js";
+import V from "../../../view/iso/isoview.js";
+import Survival from "../../../engine/index.js";
 
 
 // A recording stand-in for a canvas 2D context.

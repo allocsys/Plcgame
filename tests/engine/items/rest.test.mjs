@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/index.js";
-import P from "../engine/planning/planner.js";
+import S from "../../../engine/index.js";
+import P from "../../../engine/planning/planner.js";
 
 const world = S.genWorld(7), OK = () => 0.3;
 const man = (o = {}) => Object.assign(S.newGame(world, { bg: "survivalist" }), { hunger: 90, thirst: 90, energy: 90 }, o);

@@ -1,7 +1,7 @@
 // The live-key script against mock providers, so it is known to work before real keys are used.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { check } from "../scripts/live.mjs";
+import { check } from "../../../scripts/live.mjs";
 
 const reply = JSON.stringify({ narration: "Waves.", route: [], steps: [{ act: "forage" }], choices: [] });
 const res = (status, body) => ({ ok: status < 300, status, headers: { get: () => null }, json: async () => body });

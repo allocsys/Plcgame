@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/index.js";
-import Ch from "../engine/character/character.js";
-import I from "../engine/planning/intent.js";
+import S from "../../../engine/index.js";
+import Ch from "../../../engine/character/character.js";
+import I from "../../../engine/planning/intent.js";
 
 const world = S.genWorld(7), OK = () => 0.3, SICK = () => 0, NEVER = () => 0.999;
 const man = (bg, o = {}, char = {}) => Object.assign(S.newGame(world, { bg, ...char }), o);

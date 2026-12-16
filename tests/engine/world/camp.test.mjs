@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/index.js";
+import S from "../../../engine/index.js";
 
 const world = S.genWorld(7), OK = () => 0.3;
 const man = (bg, o = {}, char = {}) => Object.assign(S.newGame(world, { bg, ...char }), o);

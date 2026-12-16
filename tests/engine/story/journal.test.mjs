@@ -1,8 +1,8 @@
 // The journal and character sheet as plain blocks.
 import test from "node:test";
 import assert from "node:assert/strict";
-import Journal from "../engine/story/journal.js";
-import Turn from "../engine/story/turn.js";
+import Journal from "../../../engine/story/journal.js";
+import Turn from "../../../engine/story/turn.js";
 
 const texts = list => list.flatMap(b => b.rows ? b.rows.flat() : b.items || [b.text]);
 
