@@ -20,7 +20,7 @@ import { milestoneFacts } from "../character/omens.js";
 import { dayNum } from "../core/clock.js";
 import { MAX_NEED } from "../core/needs.js";
 import { clamp, isInt } from "../core/util.js";
-import { BUILDINGS, GROW_TICKS, STORE_CAP } from "../items/buildings.js";
+import { BUILDINGS, GROW_TICKS, STORE_CAP, cleanTentUp } from "../items/buildings.js";
 import { GARMENTS, HUT_REST, SLOTS, cleanWear } from "../items/clothing.js";
 import { TORCH_TICKS } from "../items/fire.js";
 import { DRY_TICKS, FOOD, MAX_BATCHES, MAX_RACKS, PERISH, RAW, emptyBatches } from "../items/food.js";
@@ -176,6 +176,7 @@ export function cleanState(v, world) {
   out.legacyGift = cleanLegacyGift(s.legacyGift); // additive: an old save inherited nothing recorded
   out.beds = (Array.isArray(s.beds) ? s.beds : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
   out.huts = [...new Set((Array.isArray(s.huts) ? s.huts : []).filter(p => out.shelters.includes(p)))].slice(-BUILDINGS.hut.max);
+  out.tentUp = cleanTentUp(s.tentUp, out.shelters); // additive: an old save sleeps one, uninsulated
   out.stores = cleanStores(s.stores, world, out.time);
   out.firepits = cleanPairs(s.firepits, world, BUILDINGS.firepit.max, BUILDINGS.firepit.ground)
     .map(([x, y]) => { const old = (Array.isArray(s.firepits) ? s.firepits : []).find(p => Array.isArray(p) && p[0] === x && p[1] === y); const lv = clamp(isInt(old?.[2]) ? old[2] : 1, 1, 3); return lv > 1 ? [x, y, lv] : [x, y]; });

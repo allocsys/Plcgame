@@ -271,7 +271,7 @@ test("surfaces: intent, craft, tiles, journal, HUD scene and badges, goto kinds"
   const journal = Journal.journal({ g: built, world, mem: {} }).flatMap(b => [b.text || "", ...(b.items || [])]).join("\n");
   assert.match(journal, /Buildings/); assert.match(journal, /hut at/); assert.match(journal, /storage pit at/);
   const scene = Hud.scene(built, world);
-  assert.deepEqual(scene.huts, [[at[0], at[1]]]); assert.equal(scene.gardens[0].ripe, true);
+  assert.deepEqual(scene.huts, [[at[0], at[1], 1, 0]], "scene hut carries tent capacity/insulation"); assert.equal(scene.gardens[0].ripe, true);
   const after = Hud.after(scene, { act: "garden", ok: true });
   assert.equal(after.gardens.length, 2, "playback scene picks up the new plot");
   assert.equal(Hud.after(scene, { act: "harvest", ok: true }).gardens[0].ripe, false, "and a harvest empties it");

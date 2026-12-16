@@ -9,7 +9,7 @@ import { HANG_RANGE } from "./due-stores.js";
 // hungry with nothing ready to eat, he fetches stored food or harvests a ripe plot before looking
 // elsewhere; with a surplus in the pack and a pit near, he stashes it to age slowly; an empty plot
 // and berries to spare, he plants. Building one unasked is never done: that is ordered.
-const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "hearth", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill", "raft", "enlarge", "launch", "flash", "respects", "light", "salt", "cure"];
+const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "expand", "insulate", "storage", "firepit", "hearth", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill", "raft", "enlarge", "launch", "flash", "respects", "light", "salt", "cure"];
 const BUILD_RANGE = 6;
 export function buildingDue(s, act, goal, q) {
   if (!q.acts[act]?.labour || BUILD_SKIP.includes(goal)) return null;

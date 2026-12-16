@@ -2,7 +2,7 @@
 // bill/prep/run per act; tables in engine/data/acts-build.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
 export const buildActs = (D, H) => {
-  const { BUILDINGS } = D;
+  const { BUILDINGS, TENT_EXPAND, TENT_INSULATE } = D;
   const { gatherFor, building } = H;
   return {
     wear: {
@@ -51,6 +51,56 @@ export const buildActs = (D, H) => {
       },
       put(s, E) { s.huts = [...(s.huts || []), E.here(s)].slice(-BUILDINGS.hut.max); }
     }),
+    expand: {
+      bill: s => { const cap = s.tentUp?.[s.x + "," + s.y]?.cap || 1; return cap < 3 ? { ...TENT_EXPAND[cap + 1] } : {}; },
+      prep(c, E) {
+        const { s } = c;
+        if (!(s.shelters || []).includes(E.here(s))) return null;
+        const cap = E.tentUpAt(s, s.x, s.y).cap;
+        return cap < 3 ? gatherFor(c, E, TENT_EXPAND[cap + 1], "the tent expansion", true) : null;
+      },
+      run(c, E) {
+        const { s, r, inv, spend } = c, at = E.here(s);
+        if (!(s.shelters || []).includes(at))
+          return r(false, "There is no shelter here to expand. Build one first, then add a wing.");
+        const up = E.tentUpAt(s, s.x, s.y);
+        if (up.cap >= 3) return r(false, "The " + (E.hutHere(s) ? "hut" : "shelter") + " already sleeps three — the whole party.");
+        const cost = TENT_EXPAND[up.cap + 1];
+        if (!E.canPayBuild(inv, cost))
+          return r(false, "A wing for sleeper " + (up.cap + 1) + " wants " + Object.entries(cost).map(([m, n]) => n + " " + m).join(" and ") + ".");
+        E.payBuild(inv, cost);
+        s.tentUp = { ...(s.tentUp || {}), [at]: { cap: up.cap + 1, ins: up.ins } };
+        const notes = spend(), hut = E.hutHere(s);
+        return r(true, up.cap + 1 === 2
+          ? "You raise a lean-to wing against the " + (hut ? "hut" : "shelter") + ": it sleeps two now, side by side under one roof."
+          : "You add a second wing and lengthen the ridge: the " + (hut ? "hut" : "shelter") + " sleeps three, the whole party.", notes);
+      }
+    },
+    insulate: {
+      bill: s => { const ins = s.tentUp?.[s.x + "," + s.y]?.ins || 0; return ins < 2 ? { ...TENT_INSULATE[ins].make } : {}; },
+      prep(c, E) {
+        const { s } = c;
+        if (!(s.shelters || []).includes(E.here(s))) return null;
+        const ins = E.tentUpAt(s, s.x, s.y).ins;
+        return ins < 2 ? gatherFor(c, E, TENT_INSULATE[ins].make, "the insulation", true) : null;
+      },
+      run(c, E) {
+        const { s, r, inv, spend } = c, at = E.here(s);
+        if (!(s.shelters || []).includes(at))
+          return r(false, "There is no shelter here to insulate. Build one first, then line its walls.");
+        const up = E.tentUpAt(s, s.x, s.y);
+        if (up.ins >= 2) return r(false, "The walls are already clay-daubed and double: as warm as building gets.");
+        const next = TENT_INSULATE[up.ins];
+        if (!E.canPayBuild(inv, next.make))
+          return r(false, "The " + next.name + " wants " + Object.entries(next.make).map(([m, n]) => n + " " + m).join(" and ") + ".");
+        E.payBuild(inv, next.make);
+        s.tentUp = { ...(s.tentUp || {}), [at]: { cap: up.cap, ins: up.ins + 1 } };
+        const notes = spend(), hut = E.hutHere(s);
+        return r(true, up.ins + 1 === 1
+          ? "You line the " + (hut ? "hut" : "shelter") + " walls with leaves and hide panels and hang a door flap: the wind finds far fewer gaps."
+          : "You daub the walls with clay over a second skin of leaves: thick, still air inside, and the cold mostly stays out.", notes);
+      }
+    },
     storage: building("storage", 6, {
       here: (E, s) => !!E.storeAt(s, s.x, s.y), count: s => (s.stores || []).length,
       done: "You dig a storage pit and line it with wood and stones.",

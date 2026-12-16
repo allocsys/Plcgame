@@ -8,11 +8,10 @@ import Mood from "./mood.js";
 import { DAY_LEN, dayNum, seasonOf } from "../core/clock.js";
 import { clamp, isInt, seeded } from "../core/util.js";
 import { WEATHER, WEATHER_DAILY, weatherOf, weatherOfDay } from "../core/weather.js";
-import { hutHere } from "../items/buildings.js";
 import { bedHere } from "../items/clothing.js";
 import { RAFT_PARTS } from "../items/raft.js";
 import { foundCamps } from "../save/legacy.js";
-import { fireNear, sheltered } from "../world/camp.js";
+import { fireNear, hutCover, sheltered } from "../world/camp.js";
 import { nearTile, tile } from "../world/gen.js";
 import { seenSite } from "../world/kinds.js";
 import { nextShipIn } from "../world/ship.js";
@@ -35,7 +34,7 @@ const partyFacts = s => {
     sharedMeal: rels.some(r => r.meals > 0) || undefined,
     conduct: alive.length > 1 && s.conduct ? clamp((s.conduct.score ?? 50) + (s.conduct.masked || 0), 0, 100) : undefined };
 };
-export const moodContext = (s, world) => ({ ...partyFacts(s), weather: weatherOf(s), sheltered: sheltered(s, world), hut: hutHere(s), bed: bedHere(s), fire: fireNear(s),
+export const moodContext = (s, world) => ({ ...partyFacts(s), weather: weatherOf(s), sheltered: sheltered(s, world), hut: hutCover(s), bed: bedHere(s), fire: fireNear(s),
   discoveries: Sites.KINDS.filter(k => seenSite(s, k)).length + foundCamps(s).length, signals: (s.signalDays || []).length,
   raft: s.raft ? 1 : Math.min(1, (s.inv?.raftpart || 0) / RAFT_PARTS),
   dog: dogTamed(s) && (dogOf(s).following || dogDist(s) <= 1), dogName: dogOf(s).name,

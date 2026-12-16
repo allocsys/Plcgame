@@ -9,7 +9,7 @@ import Mood from "../character/mood.js";
 import { DAY_LEN, SEASON_LEN, dayNum, isNight, seasonDay, seasonOf } from "../core/clock.js";
 import { LOW } from "../core/needs.js";
 import { forecast, weatherOf, windfall, wx } from "../core/weather.js";
-import { FIRE_LEVELS, STORE_CAP, benchHere, fireLevelAt, gardenRipe, hutHere, lookoutHere, storedCount } from "../items/buildings.js";
+import { FIRE_LEVELS, STORE_CAP, benchHere, fireLevelAt, gardenRipe, hutHere, lookoutHere, storedCount, tentCapAt, tentInsAt } from "../items/buildings.js";
 import { GARMENTS, SLOTS, bedHere, overheating, stiff, wearFactor, wetLabel } from "../items/clothing.js";
 import { torchLit } from "../items/fire.js";
 import { PERISH } from "../items/food.js";
@@ -20,7 +20,7 @@ import { TRAPS } from "../items/traps.js";
 import { carried, waterCap } from "../items/water.js";
 import { foundCamps } from "../save/legacy.js";
 import { ANIMALS, animalAt, animals, shoalNear } from "../world/animals.js";
-import { caveHere, fireNear, sheltered } from "../world/camp.js";
+import { caveHere, fireNear, hutCover, shelterFull, sheltered } from "../world/camp.js";
 import { STOCKS, spent } from "../world/depletion.js";
 import { TERRAIN, neighbours, size, tile } from "../world/gen.js";
 import { seenSite, siteState } from "../world/kinds.js";
@@ -47,7 +47,7 @@ export function statusText(s, world) {
     + (Sites.KINDS.some(k => seenSite(s, k)) ? "Places found (goto wreck|cave|spring, search to look through one): " + Sites.KINDS.filter(k => seenSite(s, k)).map(k => { const p = Sites.siteOf(world, k); return Sites.SITES[k].name + " at " + p.x + "," + p.y + (k === "wreck" && siteState(s, k).looted ? " (searched)" : ""); }).join("; ") + ". " : "")
     + (weatherOf(s) === "fog" ? "Fog hides tracks and shoals. " : (animalAt(world, s.x, s.y) ? "Sign here: " + ANIMALS[animalAt(world, s.x, s.y)].sign + ". " : "") + (shoalNear(world, s.x, s.y) && animalAt(world, s.x, s.y) !== "fish" ? "Fish shoal in the water here. " : ""))
     + (windfall(s) ? "Fallen branches litter the ground after the storm. " : "")
-    + (foundCamps(s).length ? "Old camps found (goto remains; respects at a grave once a day teaches its lesson): " + foundCamps(s).map(c => c.who + "'s grave at " + c.x + "," + c.y + " (lasted " + c.days + " days, " + c.cause + ")").join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (shipHint(s).text + " ") + (fireNear(s) ? "A fire burns here. " : "") + (caveHere(s, world) ? "The cave shelters you here. " : hutHere(s) ? "You are in your hut. " : sheltered(s) ? "You are in your shelter. " : "")
+    + (foundCamps(s).length ? "Old camps found (goto remains; respects at a grave once a day teaches its lesson): " + foundCamps(s).map(c => c.who + "'s grave at " + c.x + "," + c.y + " (lasted " + c.days + " days, " + c.cause + ")").join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (shipHint(s).text + " ") + (fireNear(s) ? "A fire burns here. " : "") + (caveHere(s, world) ? "The cave shelters you here. " : shelterFull(s) ? "The " + (hutHere(s) ? "hut" : "shelter") + " here sleeps " + tentCapAt(s, s.x, s.y) + " and is full; expand the tent so the whole party fits. " : hutCover(s) || sheltered(s) ? "You are in your " + (hutCover(s) ? "hut" : "shelter") + " (sleeps " + tentCapAt(s, s.x, s.y) + (tentInsAt(s, s.x, s.y) ? ", insulation " + tentInsAt(s, s.x, s.y) : "") + "). " : "")
     + (waterCap(s) ? "Carried water: " + carried(s).clean + " clean, " + carried(s).dirty + " dirty" + (carried(s).dirty ? " (unboiled)" : "") + " of " + waterCap(s) + " drinks. " : "")
     + ((s.racks || []).length ? "Drying racks at " + s.racks.map(([x, y]) => x + "," + y).join("; ") + ". " : "")
     + ((s.traps || []).length ? "Traps set (check to collect): " + s.traps.map(t => TRAPS[t.kind].name + " at " + t.x + "," + t.y + " (set " + (s.time - t.set) + " ticks ago, " + t.uses + " uses left)").join("; ") + ". " : "")

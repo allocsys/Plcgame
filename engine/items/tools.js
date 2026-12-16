@@ -25,7 +25,7 @@ export const TOOLS = {
 
 export const emptyTools = () => Object.fromEntries(Object.keys(TOOLS).map(k => [k, null]));
 
-export const BUILD_ACTS = ["shelter", "rack", "hut", "storage", "firepit", "lookout", "garden", "bench"]; // the jobs a hammer speeds (and wears on)
+export const BUILD_ACTS = ["shelter", "rack", "hut", "expand", "insulate", "storage", "firepit", "lookout", "garden", "bench"]; // the jobs a hammer speeds (and wears on)
 
 export const TOOL_FOR = { fish: ["spear", "line", "rod"], hunt: ["spear", "knife", "bow"], chop: ["axe", "saw"], dig: ["shovel"],
   ...Object.fromEntries(BUILD_ACTS.map(a => [a, a === "storage" || a === "garden" ? ["hammer", "shovel"] : ["hammer"]])) }; // the jobs each tool is used (and worn) on

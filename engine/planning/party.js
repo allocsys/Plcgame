@@ -14,7 +14,7 @@ import Ch from "../character/character.js";
 import { isNight } from "../core/clock.js";
 import { clamp, isInt } from "../core/util.js";
 import { weatherOf } from "../core/weather.js";
-import { BUILDINGS, canPayBuild, gardenRipe, storedCount } from "../items/buildings.js";
+import { BUILDINGS, TENT_EXPAND, TENT_INSULATE, canPayBuild, gardenRipe, storedCount, tentCapAt, tentInsAt } from "../items/buildings.js";
 import { FIRE_LOW, WOOD } from "../items/fire.js";
 import Items from "../items/items.js";
 import { hasTool, toolUses } from "../items/tools.js";
@@ -28,14 +28,14 @@ export const CLAIM_TTL = 24; // a claim older than a turn (one command's budget)
 export const ACT_SKILL = { fish: "fishing", hunt: "hunting", forage: "foraging", chop: "building",
   gather: "foraging", dig: "foraging", fire: "firemaking", stoke: "firemaking", shelter: "building",
   bed: "building", rack: "building", bench: "building", storage: "building", firepit: "building",
-  hearth: "building", hut: "building", garden: "building", lookout: "building", cook: "cooking",
+  hearth: "building", hut: "building", expand: "building", insulate: "building", garden: "building", lookout: "building", cook: "cooking",
   treat: "medicine", spear: "crafting", make: "crafting", repair: "crafting", check: "hunting" };
 export const ACT_LABEL = { goto: "walking", wait: "waiting", sleep: "sleeping", eat: "eating",
   drink: "drinking", fill: "fetching water", fish: "fishing", hunt: "hunting", forage: "foraging",
   chop: "chopping wood", gather: "gathering stones", dig: "digging clay", fire: "lighting a fire",
   stoke: "tending the fire", shelter: "building a shelter", bed: "laying a bed", rack: "building a rack",
   bench: "building a workbench", storage: "digging a storage pit", firepit: "ringing a firepit",
-  hearth: "upgrading the firepit", hut: "upgrading the shelter", garden: "digging a garden plot",
+  hearth: "upgrading the firepit", hut: "upgrading the shelter", expand: "expanding the tent", insulate: "insulating the tent", garden: "digging a garden plot",
   lookout: "building a lookout", cook: "cooking", treat: "treating wounds", spear: "carving a spear",
   make: "making gear", repair: "mending gear", check: "checking traps", dry: "hanging food to dry",
   collect: "collecting dried food", stash: "stashing food", retrieve: "fetching stored food",
@@ -154,7 +154,7 @@ export function candidatesFor(s, actor, world) {
       const p = campPlacement(s, world, actor, act);
       return add(act, score, reason, { ...opts, x: p.x, y: p.y, claim: "build:" + act });
     }
-    if (act === "hearth" || act === "hut") {
+    if (act === "hearth" || act === "hut" || act === "expand" || act === "insulate") {
       const p = structuresOf(s, act === "hearth" ? "firepit" : "shelter", actor)[0];
       return p ? add(act, score, reason, { ...opts, x: p.x, y: p.y, claim: "build:" + act }) : undefined;
     }
@@ -267,6 +267,15 @@ export function candidatesFor(s, actor, world) {
     if (shelter && shelter.d <= 8 && !(s.beds || []).includes(shelter.x + "," + shelter.y) && inv.leaves >= 4)
       job("bed", 58, "a bed in the shelter");
     if (shelter && !shelter.hut && canPayBuild(inv, BUILDINGS.hut.make)) job("hut", 56, "the shelter could be a hut");
+    // Tent capacity: party bigger than the roof means someone sleeps rough —
+    // expand the standing tent instead of a duplicate shelter (M7).
+    if (shelter && shelter.d <= 8 && party.length > tentCapAt(s, shelter.x, shelter.y)
+        && canPayBuild(inv, TENT_EXPAND[tentCapAt(s, shelter.x, shelter.y) + 1]))
+      job("expand", 62, "the tent sleeps " + tentCapAt(s, shelter.x, shelter.y) + ", the party is " + party.length);
+    if (shelter && shelter.d <= 8 && tentInsAt(s, shelter.x, shelter.y) < 2
+        && ["cold", "storm", "thunder"].includes(weatherOf(s))
+        && canPayBuild(inv, TENT_INSULATE[tentInsAt(s, shelter.x, shelter.y)].make))
+      job("insulate", 50, "foul weather coming, the tent walls are thin");
     const pit = structuresOf(s, "firepit", actor)[0];
     if (!pit && shelter && inv.stones >= 4) job("firepit", 54, "a stone firepit for the camp");
     else if (pit && pit.level < 3 && canPayBuild(inv, { clay: 4, bricks: 2 })) job("hearth", 52, "the firepit could be upgraded");
@@ -315,7 +324,7 @@ export function orderFeasible(s, actor, world) {
   if (order.kind === "go") return !!order.to && !!findNear(world, view, order.to);
   if (order.kind !== "do" || !order.act) return true;
   if (["fire", "shelter", "bed", "rack", "bench", "storage", "firepit", "garden", "lookout"].includes(order.act)) return true;
-  if (order.act === "hearth" || order.act === "hut")
+  if (order.act === "hearth" || order.act === "hut" || order.act === "expand" || order.act === "insulate")
     return structuresOf(s, order.act === "hearth" ? "firepit" : "shelter", actor).length > 0;
   const kind = APPROACH[order.act];
   if (!kind) return true;

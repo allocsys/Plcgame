@@ -35,6 +35,10 @@ export function suggest(g, world) {
   if (night && !fire) add(warmUp());
   if ((night || foul) && home) add(goHome);
   if ((night || foul) && canShelter) add("build a shelter");
+  // Party bigger than the tent: someone sleeps rough until it grows a wing.
+  const homeTile = Sv.homeShelter(g, world);
+  if (homeTile && Sv.partySize(g) > Sv.tentCapAt(g, homeTile[0], homeTile[1])
+      && Sv.canPayBuild(g.inv, Sv.TENT_EXPAND[Sv.tentCapAt(g, homeTile[0], homeTile[1]) + 1])) add("expand the tent");
   if (foul && !canShelter && !home && !Sv.sheltered(g, world)) add("chop wood");
   // Useful next steps.
   if ((g.drying || []).some(d => g.time >= d.done)) add("collect the dried food");

@@ -91,7 +91,7 @@ export const campActs = (D, H) => {
       const { STIFF_TICKS, advance, bedHere, caveHere, sheltered } = E;
       const bare = !sheltered(s, world) && !bedHere(s), notes = c.opts?.noAdvance ? [] : advance(s, a.ticks, "sleep", rng, world); // companion sleep already ticked in sleep mode
       if (bare && !s.over) { s.stiff = s.time + STIFF_TICKS; notes.push("You wake stiff and sore from the bare ground."); }
-      return r(true, caveHere(s, world) ? (bedHere(s) ? "You sleep on a bed of leaves in the cave." : "You sleep in the cave, out of the weather.") : E.hutHere(s) && bedHere(s) ? "You sleep on a bed of leaves in your hut." : E.hutHere(s) ? "You sleep in your hut, warm and dry." : sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
+      return r(true, caveHere(s, world) ? (bedHere(s) ? "You sleep on a bed of leaves in the cave." : "You sleep in the cave, out of the weather.") : E.hutCover(s) && bedHere(s) ? "You sleep on a bed of leaves in your hut." : E.hutCover(s) ? "You sleep in your hut, warm and dry." : sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : E.shelterFull(s) ? "The " + (E.hutHere(s) ? "hut" : "shelter") + " is full, so you sleep rough beside it — expand the tent and everyone fits." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
     }
   },
   treat: {

@@ -48,6 +48,8 @@ export function approach(s, world, act, step) {
     if (want) return atSite(world, want, s.x, s.y) ? null : want;
     return Sites.siteAt(world, s.x, s.y) ? null : "site";
   }
+  if (act === "expand" || act === "insulate")
+    return (s.shelters || []).includes(s.x + "," + s.y) ? null : (s.shelters || []).length ? "shelter" : null;
   if (act === "hut") return atKind(s, world, "upgradable", s.x, s.y) || hutHere(s) ? null : findNear(world, s, "upgradable") ? "upgradable" : null;
   if (act === "stash") return atKind(s, world, "storageroom", s.x, s.y) ? null : findNear(world, s, "storageroom") ? "storageroom" : "storage";
   if (act === "retrieve") return atKind(s, world, "storagefull", s.x, s.y) ? null : findNear(world, s, "storagefull") ? "storagefull" : "storage";

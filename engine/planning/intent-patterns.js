@@ -41,6 +41,8 @@ export const ACTS = [
   ["flash", `(?:flash|signal with|use)${some}(?: signal)? mirror|flash${some} (?:at${some} )?(?:ship|sail|horizon)|mirror flash`],
   ["respects", `(?:pay|paying)${some} respects(?: at${some} (?:grave|cairn|remains|old camp))?|visit${some} (?:grave|cairn|remains)|mourn(?: at${some} (?:grave|cairn))?|remember${some} (?:dead|predecessor)`],
   ["launch", `(?:launch|push out|set sail(?: on)?|sail away(?: on)?|leave|escape)(?: on)?${some} raft|launch${some} raft|set sail|sail away`],
+  ["expand", `(?:expand|enlarge|extend|widen|make bigger)${some} (?:tent|shelter|hut|lean-to)|add${some} (?:a )?(?:wing|lean-to|room)(?: to${some} (?:tent|shelter|hut))?|make${some} (?:tent|shelter|hut) bigger`],
+  ["insulate", `(?:insulate|line|daub|warm up)${some} (?:tent|shelter|hut|lean-to)(?: walls)?|(?:insulate|line|daub)${some} walls|insulation|line${some} walls`],
   ["enlarge", `(?:enlarge|expand|upgrade|widen|make bigger|build bigger)${some} raft|make${some} raft bigger`],
   ["raft", `(?:build|assemble|make|lash together|mend|repair)${some} raft|raft`],
   ["light", `(?:light|kindle)${some} torch|torch`],

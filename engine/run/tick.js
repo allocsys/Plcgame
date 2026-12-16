@@ -19,13 +19,13 @@ import { DAY_LEN, SEASONS, dayNum, daylight, isNight, seasonOf, seasonOfDay } fr
 import { COLLAPSE_TICKS, DMG, LOW, MAX_LEVEL, MAX_NEED, RATE, REGEN_AT, REGEN_EVERY, WARM } from "../core/needs.js";
 import { clamp, isInt, seeded } from "../core/util.js";
 import { turnNote, weatherOf, weatherOfDay, wx } from "../core/weather.js";
-import { FIRE_LEVELS, OVERRIPE, STORE_RATE, fireLevelAt, firepitAt, hutHere } from "../items/buildings.js";
+import { FIRE_LEVELS, OVERRIPE, STORE_RATE, fireLevelAt, firepitAt } from "../items/buildings.js";
 import { GARMENTS, SLOTS, WET, bedHere, clothes, overheating, restQuality } from "../items/clothing.js";
 import { torchLit } from "../items/fire.js";
 import { DRY_TICKS, PERISH, SMOKE_TICKS } from "../items/food.js";
 import Items from "../items/items.js";
 import { CAMP_RANGE } from "../planning/camp-sense.js";
-import { fireNear, sheltered, stokeFire } from "../world/camp.js";
+import { coverKeeps, fireNear, hutCover, sheltered, stokeFire, wetChillShare } from "../world/camp.js";
 import { tile } from "../world/gen.js";
 import { SAIL_NOTE, shipToday } from "../world/ship.js";
 
@@ -210,10 +210,10 @@ function tickOne(s, mode, rng, world, personalOnly, actor, rawNotes) {
   s.thirst -= RATE.thirst * m.thirst * (sleeping ? 0.5 : fx.drain) * sick * (hot ? 1.25 : 1) * (cover ? 1 + (w.thirst - 1) / 2 : w.thirst);
   s.energy += sleeping ? RATE.sleepEnergy * restQuality(s, world) * fx.rest * ill.rest * (cover ? 1 : w.rest) : -RATE.energy * m.tire * ill.tire * fx.drain * (mode === "move" ? 1.2 : 1) * (hot ? 1.2 : 1);
   let cold = WARM.night + (WARM.day - WARM.night) * daylight(s.time) + w.chill;
-  if (cold < 0 && cover) cold *= hutHere(s) ? WARM.shelterKeeps / 2 : WARM.shelterKeeps; // hut walls keep twice the cold out
+  if (cold < 0 && cover) cold *= coverKeeps(s, world); // hut walls keep twice the cold out; insulation keeps more (camp.js)
   if (cold < 0) cold *= m.cold * ill.cold * (1 - dress.warm); // clothes keep part of the cold out
   // Wet clothes pull heat away (a shelter keeps most of that off too); rain soaks you unless you are under cover or your clothes shed it, and fire, cover and clear air dry you.
-  cold -= s.wet / WET.chill * (hutHere(s) ? 0.25 : cover ? 0.5 : 1);
+  cold -= s.wet / WET.chill * wetChillShare(s, world);
   s.warmth += cold + (warm ? WARM.fire : torchLit(s) ? 1 : 0); // a torch is a little warmth in the hand
   if (w.wet && !cover) s.wet += w.wet * (1 - dress.rain);
   else s.wet -= warm ? WET.dryFire : cover ? WET.dryCover : WET.dryClear * w.dry;
@@ -243,7 +243,7 @@ function tickOne(s, mode, rng, world, personalOnly, actor, rawNotes) {
       notes.push("You are sick where you stand, and feel wrung out.");
     }
     const hardship = (s.warmth < 35 ? 1 : 0) + (s.wet >= 60 ? 1 : 0) + (s.hunger < LOW ? 1 : 0) + (s.thirst < LOW ? 1 : 0) + (!sleeping && mode === "work" && s.illness >= 2 ? 1 : 0);
-    const resting = sleeping ? (hutHere(s) ? 2 : cover ? 1.6 : bedHere(s) || warm ? 1.1 : 0.4) : warm || cover ? 0.35 : 0.15;
+    const resting = sleeping ? (hutCover(s) ? 2 : cover ? 1.6 : bedHere(s) || warm ? 1.1 : 0.4) : warm || cover ? 0.35 : 0.15;
     const fed = s.hunger >= 40 && s.thirst >= 40 && s.warmth >= 40 ? 1.3 : s.hunger < LOW || s.thirst < LOW ? 0.5 : 1;
     // Recovery is rest's work: sleeping, or awake only under remedy care by cover or fire.
     const recover = s.time > s.sick.changed ? [0, 0.09, 0.045, 0.018][s.illness] * resting * fed * (care ? 2.2 : 1) * (sleeping || care && (cover || warm) ? 1 : 0) : 0; // a stage just gained holds the tick

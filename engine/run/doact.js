@@ -32,7 +32,7 @@ export function doAct(s, world, act, rng = Math.random, opts = {}) {
   // runs, claimed so companions coordinate around it instead of duplicating.
   if (actor && actor === hero && !opts.noAdvance)
     actor.task = { act, reason: opts.reason || "ordered", claim: ["fish","hunt","forage","chop","gather","dig"].includes(act)
-        ? act + ":" + s.x + "," + s.y : ["fire","shelter","bed","rack","bench","storage","firepit","hearth","hut","garden","lookout"].includes(act)
+        ? act + ":" + s.x + "," + s.y : ["fire","shelter","bed","rack","bench","storage","firepit","hearth","hut","expand","insulate","garden","lookout"].includes(act)
         ? "build:" + act : null,
       x: s.x, y: s.y, item: opts.item || null, phase: "work", left: 1, wait: 0,
       at: s.time, until: s.time + 24, ordered: false, helpId: null };

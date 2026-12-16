@@ -22,7 +22,7 @@ import { doAct } from "./doact.js";
 import { registerCompanionRunner } from "./tick.js";
 
 const LABOUR = ["fish", "hunt", "forage", "chop", "gather", "dig", "shelter", "bed", "rack", "bench",
-  "storage", "firepit", "hearth", "hut", "garden", "lookout", "spear", "make", "repair", "search"];
+  "storage", "firepit", "hearth", "hut", "expand", "insulate", "garden", "lookout", "spear", "make", "repair", "search"];
 
 
 function urgentInterrupt(s, actor) {

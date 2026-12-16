@@ -70,3 +70,39 @@ export const gardenYield = s => Math.max(1, Math.round(GARDEN_YIELD * SEASONS[se
 export const benchAt = (s, x, y) => (s.benches || []).some(([a, b]) => a === x && b === y);
 
 export const benchHere = s => benchAt(s, s.x, s.y);
+
+// Tent expansions and insulation: a shelter or hut sleeps one by default;
+// expand adds a lean-to wing per extra sleeper (cap 3, the party cap), and
+// insulation lines the walls in two steps. Saved additively as
+// s.tentUp = { "x,y": { cap, ins } } — an old save has none, so every
+// standing shelter reads capacity 1, insulation 0. Costs are starting
+// values; payBuild substitutions apply (planks/rope/bricks stand in).
+export const TENT_EXPAND = { 2: { wood: 3, leaves: 3 }, 3: { wood: 4, leaves: 4, hides: 1 } }; // cost to reach that capacity
+export const TENT_INSULATE = [
+  { name: "leaf-and-hide lining", make: { leaves: 4, hides: 1 } },
+  { name: "clay-daubed double walls", make: { clay: 4, leaves: 2, hides: 1 } }
+]; // index 0 builds insulation 1, index 1 builds insulation 2
+export const TENT_CAP_MAX = 3, TENT_INS_MAX = 2;
+
+export const tentUpAt = (s, x, y) => {
+  const u = s?.tentUp?.[x + "," + y];
+  return { cap: clamp(isInt(u?.cap) ? u.cap : 1, 1, TENT_CAP_MAX),
+    ins: clamp(isInt(u?.ins) ? u.ins : 0, 0, TENT_INS_MAX) };
+};
+export const tentCapAt = (s, x, y) => tentUpAt(s, x, y).cap;
+export const tentInsAt = (s, x, y) => tentUpAt(s, x, y).ins;
+
+// Save validation: keep only upgrades standing on a shelter tile, clamped;
+// a base tent (cap 1, ins 0) stores nothing.
+export function cleanTentUp(v, shelters) {
+  const out = {};
+  if (!v || typeof v !== "object") return out;
+  for (const p of shelters || []) {
+    const u = v[p];
+    if (!u || typeof u !== "object") continue;
+    const cap = clamp(isInt(u.cap) ? u.cap : 1, 1, TENT_CAP_MAX);
+    const ins = clamp(isInt(u.ins) ? u.ins : 0, 0, TENT_INS_MAX);
+    if (cap > 1 || ins > 0) out[p] = { cap, ins };
+  }
+  return out;
+}

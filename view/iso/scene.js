@@ -56,11 +56,12 @@ function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
   const w = rows[0].length, h = rows.length;
   const places = (list, xy) => (list || []).map(xy).filter(Boolean).sort().join(";");
   const pair = p => Array.isArray(p) && inside(p[0], p[1]) ? p[0] + "," + p[1] : null;
-  const sig = "t" + places(o.shelters, pair) + "|r" + places(o.racks, pair) + "|g" + places(o.remains, pair)
+  const upPair = p => Array.isArray(p) && inside(p[0], p[1]) ? p[0] + "," + p[1] + ":" + (p[2] || 1) + "." + (p[3] || 0) : null;
+  const sig = "t" + places(o.shelters, upPair) + "|r" + places(o.racks, pair) + "|g" + places(o.remains, pair)
     + "|x" + places(o.traps, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.kind === "fishtrap" ? "fishtrap" : "snare") : null)
     + "|p" + places(o.sites, t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) ? t.x + "," + t.y + ":" + t.kind + (t.looted ? "!" : "") : null)
     + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y + (f.signal ? "!" : "") : null)
-    + "|h" + places(o.huts, pair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, p => Array.isArray(p) ? p[0] + "," + p[1] + ":" + (p[2] || 1) : "") + "|l" + places(o.lookouts, pair)
+    + "|h" + places(o.huts, upPair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, p => Array.isArray(p) ? p[0] + "," + p[1] + ":" + (p[2] || 1) : "") + "|l" + places(o.lookouts, pair)
     + "|d" + places(o.gardens, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty") : null)
     + "|b" + places(o.benches, pair)
     + "|a" + (o.raft && inside(o.raft.x, o.raft.y) ? o.raft.x + "," + o.raft.y + ":" + (o.raft.hull < 60 ? "torn" : "sound") + ":" + (o.raft.size || 1) : "");
@@ -71,8 +72,8 @@ function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
   if (cache.key !== key || !cache.bands) {
     const statics = new Map(), putS = (i, j, k) => { const at = i + "," + j; if (!statics.has(at)) statics.set(at, []); statics.get(at).push(k) };
     const hutTiles = new Set((o.huts || []).map(pair).filter(Boolean));
-    (o.shelters || []).forEach(p => pair(p) && !hutTiles.has(p[0] + "," + p[1]) && putS(p[0], p[1], "tent"));
-    (o.huts || []).forEach(p => pair(p) && putS(p[0], p[1], "hut"));
+    (o.shelters || []).forEach(p => pair(p) && !hutTiles.has(p[0] + "," + p[1]) && putS(p[0], p[1], "tent:" + (p[2] || 1) + "." + (p[3] || 0)));
+    (o.huts || []).forEach(p => pair(p) && putS(p[0], p[1], "hut:" + (p[2] || 1) + "." + (p[3] || 0)));
     (o.stores || []).forEach(p => pair(p) && putS(p[0], p[1], "store"));
     (o.firepits || []).forEach(p => pair(p) && putS(p[0], p[1], "firepit:" + (p[2] || 1)));
     (o.lookouts || []).forEach(p => pair(p) && putS(p[0], p[1], "lookout"));
@@ -105,7 +106,7 @@ function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
         const ks = statics.get(i + "," + j); if (!ks) continue;
         const p = spot(v, rows, i, j);
         for (const k of ks) {
-          if (k == "tent") drawTent(bx, p, s, 0, "base"); else if (k == "hut") drawHut(bx, p, s, 0, "base");
+          if (k.startsWith("tent")) drawTent(bx, p, s, 0, "base", { cap: +k[5] || 1, ins: +k[7] || 0 }); else if (k.startsWith("hut")) drawHut(bx, p, s, 0, "base", { cap: +k[4] || 1, ins: +k[6] || 0 });
           else if (k == "store") drawStore(bx, p, s); else if (k.startsWith("firepit")) drawFirepit(bx, p, s, +k.slice(8) || 1);
           else if (k == "lookout") drawLookout(bx, p, s);
           else if (k.startsWith("garden:")) drawGarden(bx, p, s, k !== "garden:empty", k === "garden:ripe");
@@ -231,8 +232,8 @@ export function drawScene(x, v, rows, o = {}) {
   const at = new Map(), put = (i, j, k) => { const key = i + "," + j; if (!at.has(key)) at.set(key, []); at.get(key).push(k) };
   (o.animals || []).forEach(a => a && inside(a.x, a.y) && put(a.x, a.y, a.kind));
   const hutTiles = new Set((o.huts || []).filter(p => Array.isArray(p) && inside(p[0], p[1])).map(p => p[0] + "," + p[1]));
-  (o.shelters || []).forEach(([i, j]) => inside(i, j) && !hutTiles.has(i + "," + j) && put(i, j, "tent"));
-  (o.huts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "hut"));
+  (o.shelters || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && !hutTiles.has(p[0] + "," + p[1]) && put(p[0], p[1], "tent:" + (p[2] || 1) + "." + (p[3] || 0)));
+  (o.huts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "hut:" + (p[2] || 1) + "." + (p[3] || 0)));
   (o.stores || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "store"));
   (o.firepits || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "firepit:" + (p[2] || 1)));
   (o.lookouts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "lookout"));
@@ -270,7 +271,7 @@ export function drawScene(x, v, rows, o = {}) {
     const ks = at.get(i + "," + j); if (!ks) return;
     const p = spot(v, rows, i, j);
     for (const k of ks) {
-      if (k == "tent") drawTent(x, p, s, t); else if (k == "hut") drawHut(x, p, s, t);
+      if (k.startsWith("tent")) drawTent(x, p, s, t, undefined, { cap: +k[5] || 1, ins: +k[7] || 0 }); else if (k.startsWith("hut")) drawHut(x, p, s, t, undefined, { cap: +k[4] || 1, ins: +k[6] || 0 });
       else if (k == "store") drawStore(x, p, s); else if (k.startsWith("firepit")) drawFirepit(x, p, s, +k.slice(8) || 1);
       else if (k == "lookout") drawLookout(x, p, s);
       else if (k.startsWith("garden:")) drawGarden(x, p, s, k !== "garden:empty", k === "garden:ripe");
