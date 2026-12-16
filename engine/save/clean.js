@@ -10,6 +10,7 @@ import { cleanDog } from "../actors/dog.js";
 import { cleanPredators } from "../actors/predators.js";
 import { cleanPartyLog } from "../actors/party-log.js";
 import { cleanEnding, cleanRescue } from "../actors/rescue.js";
+import { cleanCrisis } from "../actors/extremes.js";
 import Ch from "../character/character.js";
 import Cd from "../character/conditions.js";
 import Dreams from "../character/dreams.js";
@@ -166,6 +167,7 @@ export function cleanState(v, world) {
   out.partyLog = cleanPartyLog(s.partyLog, out.time); // additive (C6): an old save remembers nothing yet
   out.rescue = cleanRescue(s.rescue, out.time); // additive (C6): no boat waiting in an old save
   out.ending = cleanEnding(s.ending);
+  out.crisis = cleanCrisis(s.crisis, out.time); // additive (L3): no crisis in an old save
   out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => f.signal === true ? { x: f.x, y: f.y, until: f.until, signal: true } : { x: f.x, y: f.y, until: f.until }).slice(-6); // signal is additive: an old save's fires load as campfires
   out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
   out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);

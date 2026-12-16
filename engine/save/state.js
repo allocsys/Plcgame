@@ -23,7 +23,7 @@ export function newGame(world, char, party = []) {
   const state = attachHero({
     v: 1, time: 0, wseed: isInt(world.seed) ? world.seed : 1,
     actors,
-    conduct: cleanConduct(null), ration: "equal", newcomer: null, partyLog: [], rescue: null, ending: null,
+    conduct: cleanConduct(null), ration: "equal", newcomer: null, partyLog: [], rescue: null, ending: null, crisis: null,
     fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], mirrorDay: 0, legacyGift: null, camps: [], used: {}, raft: null, dog: emptyDog(world.seed),
     milestones: [], over: false, escaped: false, cause: null
   });

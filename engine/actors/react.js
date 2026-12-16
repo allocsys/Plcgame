@@ -30,6 +30,9 @@ const LINES = {
   wary: ["I knew the shares would slide your way.", "Watching you is becoming a job of its own."],
   grievance: ["We need to talk about how things are shared.", "It isn't the hunger. It's who eats first."],
   hostile: ["Don't ask me for anything. Not today.", "We're done pretending this is fair."],
+  theft: ["I count the portions. Mine keeps coming up short.", "Stores are for the party. All of the party."],
+  desertion: ["I could walk to the far side and never look back.", "Don't be surprised if my pack is gone one morning."],
+  mutiny: ["We follow orders that keep us alive. Not these.", "Ask the others how they read your leadership."],
   // The other end: trust earned.
   devoted: ["Where you go, I go. That's settled.", "You kept us alive. I remember that."],
   content: ["Fair shares, fair orders. I can work with that.", "We're a party. It feels like one."]
@@ -39,10 +42,12 @@ const LINES = {
 // to say. Bands: hostile (bond done), grievance (held, trait-worded),
 // devoted/content (trust, only when conduct reads fair or better).
 export function reactionLine(s, companion) {
-  if (!s || !companion || companion === heroOf(s) || companion.hp <= 0 || companion.fate === "rescued") return "";
+  if (!s || !companion || companion === heroOf(s) || companion.hp <= 0 || companion.fate) return "";
   const rel = relOf(companion), label = conductLabel(s);
   let band = null;
-  if (rel.bond < 20 || rel.grievance >= 55) band = "hostile";
+  if (s.crisis?.actorId === companion.id && ["theft", "desertion", "mutiny"].includes(s.crisis.kind))
+    band = s.crisis.kind; // L3 warning sign, in their own words
+  else if (rel.bond < 20 || rel.grievance >= 55) band = "hostile";
   else if (rel.grievance >= 15 || (rel.bond < 35 && ["selfish", "tyrannical"].includes(label)))
     band = ["fairMinded", "proud", "loyal", "pragmatic", "wary"].find(t => hasTrait(companion, t)) || "grievance";
   else if (rel.bond >= 75 && perceivedConduct(s) >= 50) band = "devoted";

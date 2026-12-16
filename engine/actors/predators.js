@@ -1,7 +1,8 @@
 // Night predators and boar fights: sign first, then encounters after dark;
 // fire, shelter, a hut, a lookout and the dog all keep them off.
 import { DOG, dogDist, dogHurt, dogOf, dogWith } from "./dog.js";
-import { actorsOf, isAlive } from "./actor.js";
+import { actorName, actorsOf, heroOf, isAlive } from "./actor.js";
+import { crisisLoyalty } from "./conduct.js";
 import Ch from "../character/character.js";
 import Cd from "../character/conditions.js";
 import { level, mods } from "../character/health.js";
@@ -99,13 +100,25 @@ export function predatorTick(s, mode, rng, world, notes) {
   if (s.predators.last === s.time) return; // one hunter: it has already closed in this tick (C6)
   if (rng() >= p) return;
   s.predators.met = true; s.predators.last = s.time;
+  // L3 crisis loyalty: a companion beside the target backs them when the
+  // hero has earned it — better odds, same single roll, named in the log.
+  const me = actorsOf(s).find(a => a.char === s.char);
+  const backer = actorsOf(s).filter(a => isAlive(a) && a !== me
+    && Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2)
+    .sort((a, b) => crisisLoyalty(s, b) - crisisLoyalty(s, a))[0];
+  const backing = backer ? crisisLoyalty(s, me === heroOf(s) ? backer : me) : 0;
   const mauled = line => { if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt); notes.push(line); };
-  if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + mods(s).sense + Mood.modifiers(s).wake + Cd.effects(s).wake + (dogWith(s) && dogDist(s) <= 2 ? DOG.wake : 0), 0.35, 0.9)) { // rested and hopeful wake easier; feverish sleeps through it; the dog barks you awake
+  if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + backing / 150 + mods(s).sense + Mood.modifiers(s).wake + Cd.effects(s).wake + (dogWith(s) && dogDist(s) <= 2 ? DOG.wake : 0), 0.35, 0.9)) { // rested and hopeful wake easier; feverish sleeps through it; the dog barks you awake
     mauled("Something lunges out of the dark and mauls you before you can wake. You drive it off, hurt.");
     notes.push(...dogHurt(s, rng, 0.5, "throwing himself at the predator"));
     return;
   }
-  const odds = boarOdds(s), enc = odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc];
+  const odds = boarOdds(s);
+  if (backing > 0) { odds.fight = clamp(odds.fight + backing / 200, 0.05, 0.92);
+    odds.flee = clamp(odds.flee + backing / 250, 0.1, 0.92); }
+  const enc = odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc];
+  if (backing > 0) notes.push(actorName(backer) + " is beside "
+    + (me === heroOf(s) ? "you" : actorName(me)) + " in the dark, without being asked.");
   const woke = mode === "sleep" ? "You wake to eyes in the dark. " : "Eyes shine in the dark, close. ";
   if (enc === "fight") { // a bow and an arrow if he has them, else a spear spent on the fight, win or lose
     if (hasTool(s, "bow") && s.inv.arrows > 0) { s.inv.arrows--; const note = useTool(s, "bow"); if (note) notes.push(note); }

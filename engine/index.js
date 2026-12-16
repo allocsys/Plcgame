@@ -11,6 +11,7 @@ import { conductLine, reactionLine } from "./actors/react.js";
 import { handleDeath, heroCausedDeath } from "./actors/death.js";
 import { RAFT_GATHER, RESCUE, boardRescue, cleanRescue, dismissRescue, endingFacts, expireRescue, finishRaftEscape, openRescue, raftBoarding, raftCandidates, rescueCandidates } from "./actors/rescue.js";
 import { boardingConsent, planRaftLaunch, raftLoad, resolveRaftVoyage, takeRaftSupplies } from "./actors/voyage.js";
+import { CRISIS_KINDS, EXTREMES, activeCrisis, cleanCrisis, dailyExtremes, expireCrisis, extremeKind, extremeRisk, resolveCrisis } from "./actors/extremes.js";
 import { CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf } from "./planning/camp-sense.js";
 import { ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanOrder, cleanTask, freshClaims, moveItem, resolveClaims, taskLabel } from "./planning/party.js";
 import "./run/party.js"; // registers companion execution with tick (C4)
@@ -67,7 +68,7 @@ const api = {
   POOL_SIZE, PICK_CAP, ARRIVALS, generateChar, candidatePool, pickCandidates, arrivalChance, rollArrival, offerJoin, dismissNewcomer,
   CONDUCT_EVENTS, RATIONS, conductOf, perceivedConduct, conductLabel, conductRisk, crisisLoyalty, justified, grievanceFactor, recordConduct, exposureCheck, setRation, shareOut, applyRation,
   PARTY_LOG_MAX, cleanPartyLog, recordParty, memoryLine, partyLogLines, conductLine, reactionLine, handleDeath, heroCausedDeath,
-  RESCUE, RAFT_GATHER, cleanRescue, openRescue, rescueCandidates, boardRescue, dismissRescue, expireRescue, raftBoarding, raftCandidates, finishRaftEscape, endingFacts, boardingConsent, planRaftLaunch, raftLoad, takeRaftSupplies, resolveRaftVoyage,
+  RESCUE, RAFT_GATHER, cleanRescue, openRescue, rescueCandidates, boardRescue, dismissRescue, expireRescue, raftBoarding, raftCandidates, finishRaftEscape, endingFacts, boardingConsent, planRaftLaunch, raftLoad, takeRaftSupplies, resolveRaftVoyage, EXTREMES, CRISIS_KINDS, cleanCrisis, activeCrisis, extremeRisk, extremeKind, dailyExtremes, expireCrisis, resolveCrisis,
   DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
   ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, nextShipIn, shipHint, mirrorOdds, mirrorSky, inheritedSkills, INHERIT_SHARE, INHERIT_CAP, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
   SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,
