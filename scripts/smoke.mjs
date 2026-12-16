@@ -89,6 +89,14 @@ try {
   ok(await page.locator("#dlg").evaluate(d => d.open), "settings open");
   await page.locator("#x").click();
 
+  // Saved games.
+  await page.locator("#menu").click(); await page.locator("#gbtn").click();
+  await page.fill("#gname", "first"); await page.locator("#gsave").click();
+  ok(await page.locator("#glist li").count() == 1, "a named game is listed");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.locator("#gexport").click()]);
+  ok(dl.suggestedFilename() == "castaway-first.json", "the game downloads as a file");
+  await page.locator("#gx").click();
+
   // Pull-up sheet.
   await page.locator("#grab").click();
   ok(await page.evaluate(() => document.body.classList.contains("open")), "the story sheet pulls up");
