@@ -95,7 +95,7 @@ async function play(plan) {
   // The engine is done: save the outcome now (a reload mid-playback loses nothing), then play it back.
   for (const [c, x] of Turn.logLines(res.events)) record(c, x);
   persist();
-  await playback(Turn.timeline(res.events, res.trail, start, S.world.seed), before);
+  await playback(Turn.timeline(res.events, res.trail, start, S.world.seed, cfg.pace), before);
   effects(snap);
   if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
   else if (res.stopped == "time") add("dice", "That is enough for now.");
@@ -364,7 +364,7 @@ function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
 const OPEN = "[OPENING] I wake up on the shore.";
 const OFFLINE = "You wake up on the shore of an unknown island. Type a command like fish or chop wood, or tap the map to walk. Add an AI key in settings (the gear) for the full story.";
 function start() { if (S.log.length) return; if (ready() && storyMode() != "off") send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
-function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#motion").value = cfg.motion == "on" ? "on" : "auto"; $("#dlg").showModal() }
+function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#motion").value = cfg.motion == "on" ? "on" : "auto"; $("#pace").value = Turn.PACE[cfg.pace] ? cfg.pace : "normal"; $("#dlg").showModal() }
 
 // Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping an item opens its menu (openItemMenu).
 const ITEMS = Object.entries(Survival.ITEMS).map(([k, it]) => [k, it.icon, it.name]);
@@ -540,7 +540,7 @@ $("#x").onclick = () => $("#dlg").close();
 $("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
 const showUrl = () => { $("#url-row").hidden = $("#prov").value != "local" };
 $("#prov").onchange = e => { $("#model").value = DEF[e.target.value]; showUrl() };
-$("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), url: Router.localBase($("#url").value), story: $("#story-mode").value, motion: $("#motion").value == "on" ? "on" : "auto" }; applyMotion(); try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
+$("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), url: Router.localBase($("#url").value), story: $("#story-mode").value, motion: $("#motion").value == "on" ? "on" : "auto", pace: $("#pace").value }; applyMotion(); try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
 function newGame() { openChar(true) }
 // Character dialog: creation for a new game, a read-only sheet for the running one.
 function charSheet(c) {
