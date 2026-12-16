@@ -19,7 +19,7 @@
       for (const st of todo) {
         if (st.act === MATERIALS[item].act && (!away || st.want)) break; // the plan already gathers it from here
         if (st.act === MATERIALS[item].act) { redundant.push(st); continue; }
-        if (st.act === "goto" || q.travels(s, st.act)) away = true;
+        if (st.act === "goto" || q.travels(s, st.act, st)) away = true;
         let n = q.acts[st.act]?.bill?.(s, st, away, q)[item] || 0;
         if (item === "wood" && q.acts[st.act]?.tool === "spear" && !tooled && q.wantsSpear?.(s)) { n += q.WOOD.spear; tooled = true; } // one spear serves every hunt
         if (n) { total += n; users++; far = far || away; }
@@ -51,14 +51,17 @@
   const DUSK_AHEAD = 4; // hours: food is sorted out before dark, not after
   const away = (s, q) => harsh(s, q) ? "hard" : "find";
   const stocked = s => Object.keys(Items).some(k => Items[k].eat && s.inv[k] > 0);
+  // Carried water (survival.js owns the state; the planner only reads it): capacity from the containers in the pack.
+  const waterCap = s => Object.entries(Items).reduce((n, [k, it]) => n + (it.holds ? (s.inv?.[k] || 0) * it.holds : 0), 0);
+  const carriedWater = s => (s.water?.clean > 0 ? s.water.clean : 0) + (s.water?.dirty > 0 ? s.water.dirty : 0);
   // Checked before each attempt at a piece of work.
   //  supply  how hard the need is to meet now          below  the level he reacts at, for each answer
   //  step    how to deal with it                       enough stop dealing with it
   //  takes   the act whose full time must still fit    fail   said when the work stops because of this need
   //  busy    goals that already deal with it           feeds  true if an act brings in what is missing
   const NEEDS = [
-    { key: "thirst", below: { ready: 35, find: 50, hard: 60 }, enough: 50, supply: (s, q) => q.within(s, "drink", 4) ? "ready" : away(s, q),
-      busy: ["drink", "boil"], step: { act: "drink" }, say: "I'm getting thirsty, so I stop for a drink first.", fail: "I'm too thirsty to keep this up and there's no water I can get to." },
+    { key: "thirst", below: { ready: 35, find: 50, hard: 60 }, enough: 50, supply: (s, q) => carriedWater(s) > 0 || q.within(s, "drink", 4) ? "ready" : away(s, q),
+      busy: ["drink", "boil", "fill"], step: { act: "drink" }, say: "I'm getting thirsty, so I stop for a drink first.", fail: "I'm too thirsty to keep this up and there's no water I can get to." },
     { key: "hunger", below: { ready: 35, raw: 40, find: 50, hard: 65 }, enough: 50,
       supply: (s, q) => Object.keys(Items).some(k => Items[k].eat && !Items[k].eat.cooksTo && s.inv[k] > 0) ? "ready" : stocked(s) ? "raw" : away(s, q),
       busy: ["eat", "cook"], feeds: (s, act) => !stocked(s) && Object.values(Items).some(it => it.eat && it.from === act),
@@ -70,7 +73,7 @@
   // Work that can't wait is only interrupted at the normal limit: what gets him food or water, a fire or shelter against the cold, and the
   // wood for them.
   function essential(s, act, goal, q) {
-    if (["eat", "cook", "drink", "boil"].includes(goal)) return true;
+    if (["eat", "cook", "drink", "boil", "fill"].includes(goal)) return true;
     if (goal === "sleep" && ["shelter", "bed", "chop", "forage", "fire"].includes(act)) return true; // the camp for the night cannot wait
     if (goal === "shelter" && harsh(s, q)) return true;
     if (goal === "fire" && (harsh(s, q) || s.warmth < 50)) return true;
@@ -93,7 +96,7 @@
   // A camp before dark. A character who knows how (`q.builder`) puts up a shelter, lays a bed in it and lights a fire when night is coming and
   // he has none nearby, once a day, before carrying on with hard work. Returns { say, steps } or null. The steps are plain acts: whatever each needs
   // first (wood, leaves) is fetched by the act itself, and tiredness or hunger only make them slower and rougher, they do not stop it.
-  const CAMP_SKIP = ["shelter", "bed", "sleep", "fire", "stoke", "eat", "cook", "drink", "boil", "treat", "wait", "goto"];
+  const CAMP_SKIP = ["shelter", "bed", "sleep", "fire", "stoke", "eat", "cook", "drink", "boil", "fill", "treat", "wait", "goto"];
   function campDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || CAMP_SKIP.includes(goal) || !q.builder(s) || s.campTry === q.dayNum(s.time) || q.home(s)) return null;
     if (q.isNight(s.time) || !q.isNight(s.time + foresight(s))) return null; // only as dusk draws in
@@ -107,7 +110,7 @@
   // Dressing for cold and wet. What he owns goes on when it beats what he wears; in foul weather or once chilled he also makes a garment,
   // once a day, if the materials are in the pack or (leaves) near. Returns { say, steps, made } or null.
   const FOUL = ["drizzle", "rain", "storm", "cold"], CHILLED = 40, DRESS_SKIP = ["make", "wear", "strip", "sleep"];
-  const DRESS_ACTS = ["wear", "make", "strip"], URGENT = ["drink", "boil", "eat", "cook", "fire", "shelter"];
+  const DRESS_ACTS = ["wear", "make", "strip"], URGENT = ["drink", "boil", "fill", "eat", "cook", "fire", "shelter"];
   function dressDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal)) return null;
     const chilled = s.warmth < CHILLED, foul = FOUL.includes(q.weather(s)) && !q.sheltered(s);
@@ -146,7 +149,7 @@
 
   // Wounds and sickness. Herbs in the pack are used before hard work. Without them, someone who knows herbs help looks for some when they grow
   // near (a few tries, once a day). He who knows about herbs also knows when a case is severe: one he cannot treat makes him leave the job, once a day (insisting goes on).
-  const TRIES = 3, SEVERE = 2, HEALTH_SKIP = ["treat", "sleep", "eat", "cook", "drink", "boil"];
+  const TRIES = 3, SEVERE = 2, HEALTH_SKIP = ["treat", "sleep", "eat", "cook", "drink", "boil", "fill"];
   function healthDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || HEALTH_SKIP.includes(goal) || !(s.injury || s.illness)) return null;
     const what = s.injury >= s.illness ? "injury" : "illness", severe = Math.max(s.injury, s.illness) >= SEVERE;
@@ -169,7 +172,7 @@
 
   // A surplus of raw food near a rack. Three or more raw portions, a rack a short walk away and no pressing hunger: he hangs the lot
   // to dry before it turns, rather than carrying it until it rots. Once a command (survival.js keeps the flag).
-  const HANG_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto"], HANG_AT = 3, HANG_RANGE = 6;
+  const HANG_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto", "fill", "drink", "boil"], HANG_AT = 3, HANG_RANGE = 6;
   function hangDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || HANG_SKIP.includes(goal) || s.hunger < 40) return null;
     const raw = Object.keys(Items).filter(k => Items[k].eat?.cooksTo).reduce((n, k) => n + (s.inv[k] || 0), 0);
@@ -177,7 +180,24 @@
     return { say: temper(s) + "I have more raw food than I need, so I hang it on the rack to dry.", steps: [{ act: "dry" }] };
   }
 
-  const api = { fireDue, healthDue, DRY, coolDue, dryDue, hangDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // Carried water, kept topped up. Before a trip longer than TRIP steps he fills up while a source is still near (within
+  // FILL_RANGE); passing a source before hard work, he refills in passing. Once a command either way (survival.js keeps the flag),
+  // and only with room in the containers, so a full flask never detours and an empty-handed man never tries.
+  const TRIP = 8, FILL_RANGE = 12, PASSING = 2, FILL_SKIP = ["fill", "drink", "boil", "goto", "sleep", "wait"];
+  const room = s => waterCap(s) > carriedWater(s);
+  function fillDue(s, st, q) {
+    if (!st || ["fill", "drink", "boil", "sleep", "wait"].includes(st.act) || st.to === "water" || !room(s)) return null;
+    if ((q.trip?.(s, st) || 0) <= TRIP) return null;
+    if (!q.atWater?.(s) && !q.within(s, "drink", FILL_RANGE)) return null;
+    return { say: temper(s) + "It is a long way, so I fill my containers before setting out.", steps: [{ act: "fill" }] };
+  }
+  function refillDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || FILL_SKIP.includes(goal) || !room(s)) return null;
+    if (!q.atWater?.(s) && !q.within(s, "drink", PASSING)) return null;
+    return { say: temper(s) + "Water is right here, so I top up my containers.", steps: [{ act: "fill" }] };
+  }
+
+  const api = { fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

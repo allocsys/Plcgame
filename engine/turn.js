@@ -30,7 +30,7 @@
     return `You narrate and plan a survival game: a castaway alone on a wild island. The game ENGINE owns the map, the clock, every number and every dice roll. You never invent results, never move the player yourself and never contradict the STATE line.
 The player only types what they want to do ("let's fish", "find shelter before dark"). You turn that intent into a short plan the engine can run, using only the ACTIONS below. The engine validates the plan, walks the route, rolls the chances and applies the results.
 Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":[[x,y],...],"steps":[{"act":"fish"},...],"choices":["up to 3 short next commands"]}
-- "route": up to ${Sv.MAX_ROUTE} waypoints (land tiles you pick from the MAP) the castaway walks through first; the engine finds the path between them. Use [] to stay where you are. Do NOT guess coordinates for water, forest or rocks: the engine itself walks to the nearest water before fish and drink, to the nearest forest before chop (hunt goes to the nearest forest or animal), to a fire before cook and to the rocks before signal. To go somewhere on purpose use {"act":"goto","to":"${Sv.KINDS.join('|')}"}; use route waypoints only for a specific tile.
+- "route": up to ${Sv.MAX_ROUTE} waypoints (land tiles you pick from the MAP) the castaway walks through first; the engine finds the path between them. Use [] to stay where you are. Do NOT guess coordinates for water, forest or rocks: the engine itself walks to the nearest water before fish, drink and fill, to the nearest forest before chop (hunt goes to the nearest forest or animal), to a fire before cook and to the rocks before signal. To go somewhere on purpose use {"act":"goto","to":"${Sv.KINDS.join('|')}"}; use route waypoints only for a specific tile.
 - "steps": up to ${Sv.MAX_STEPS} actions done in order after the walk, each {"act": name}; a step may also be {"act":"goto","x":n,"y":n} to walk mid-plan. Plan only what the intent needs; do not pad it. Keep the player alive: if a need is low, say so in the narration and put it first.
 - The narration describes the attempt and the mood, written BEFORE the dice are rolled: never say whether something worked, never write numbers, items found, HP or damage. The engine shows the results itself.
 - Only if the player's message starts with [OPENING]: route [] and steps [], narrate the arrival on the shore, and add "bible" (2 sentences: who the castaway is, how they were wrecked, the tone). Do not invent places that are not on the MAP.
@@ -75,7 +75,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", make: "Sewing", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", make: "Sewing", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
@@ -128,7 +128,7 @@ ${m || "(no memory yet)"}`;
   // "Check" text about it. Each action's cmd goes straight to localPlan, so the menu can never offer something the engine would refuse to parse.
   const ITEM_NAMES = Object.fromEntries(Object.entries(Sv.ITEMS).map(([k, it]) => [k, it.name]));
   // How to get more of an item: [label, act, hint]. Always offered; the engine walks to the right place. Cooked food comes from cooking.
-  const GATHER = Object.fromEntries(Object.entries(Sv.ITEMS).filter(([, it]) => it.from).map(([k, it]) => [k, [it.get[0], it.from, it.get[1]]]));
+  const GATHER = Object.fromEntries(Object.entries(Sv.ITEMS).filter(([, it]) => it.from).map(([k, it]) => [k, [it.get[0], it.from === "make" ? { act: "make", item: k } : it.from, it.get[1]]]));
   const burning = g => (g.fires || []).some(f => f.until > g.time);
   function itemMenu(item, g, world) {
     if (!Object.hasOwn(ITEM_NAMES, item) || !g || !world) return null;
@@ -183,6 +183,20 @@ ${m || "(no memory yet)"}`;
       }
       info = "You carry " + n + " " + item + ". " + (item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor). " : "Hides come from deer and boar. ")
         + "Garments keep the cold out and the rain off; heavy ones are hot at midday.";
+    } else if (Sv.ITEMS[item].holds) {
+      const cap = Sv.waterCap(g), w = Sv.carried(g), know = Sv.knows(g, "boil"), risk = Sv.sickRisk(g, w.risk);
+      add("Fill containers", "fill", "at the shore, in a swamp, or in rain", none || (cap > w.clean + w.dirty ? "" : "Your containers are already full"));
+      add("Drink", "drink", "clean water first, then a source, then dirty", "");
+      add("Boil carried water", { act: "drink", boil: true }, "at a fire; dirty water becomes clean", w.dirty ? "" : "You carry no dirty water", "boil water");
+      info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + (n > 1 ? "s" : "") + ". It holds " + Sv.ITEMS[item].holds + " drinks and can boil water over a fire. "
+        + "Right now you carry " + w.clean + " clean and " + w.dirty + " dirty of " + cap + " drinks. "
+        + (w.dirty ? know ? "The dirty water can make you ill, about " + odds(risk) + " times, unless you boil it first." : "You cannot say whether the dirty water is safe; boiling it would settle it."
+          : "Fill it at the shore or in a swamp and the water stays dirty until boiled; rain caught in it counts clean.")
+        + " Right now your thirst is " + Sv.needLabel(Math.round(g.thirst)) + ".";
+    } else if (item === "bamboo") {
+      add("Make a bamboo flask", { act: "make", item: "flask" }, "1 bamboo and 1 leaves; holds 2 drinks",
+        g.inv.flask ? "You already have a bamboo flask" : lack0(1) || (g.inv.leaves < 1 ? "Needs 1 leaves (you have " + g.inv.leaves + ")" : ""), "make a flask");
+      info = "You carry " + n + " bamboo. Foraging in the forest turns it up. A length of it, stopped with leaves, makes a flask that holds 2 drinks and can boil water over a fire.";
     } else if (item === "herbs") {
       add("Treat wounds", "treat", "uses 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
       info = "You carry " + n + " herbs. One treats an injury or an illness. Foraging finds them, most often in swamps.";
@@ -243,6 +257,7 @@ ${m || "(no memory yet)"}`;
     chop: ["The sound of work carries through the trees.", "Sap and salt hang in the air.", "Birds scatter at the noise."],
     drink: ["The water is cool on your lips.", "You kneel at the edge."],
     boil: ["Bubbles break the surface of the water.", "You wait for the water to roll."],
+    fill: ["Water sloshes as it fills.", "You watch the level rise."],
     eat: ["You make the moment last.", "You sit and take stock."],
     cook: ["Smoke curls into the air.", "The smell of cooking drifts off."],
     fire: ["Dry twigs, patient hands.", "You shield the tinder from the wind."],

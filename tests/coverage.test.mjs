@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), Sv = require("../engine/survival.js"), Items = require("../engine/items.js"), P = require("../engine/planner.js");
 
-// Every item and action has to be part of some flow the planner knows (gathered ahead, billed by an act, answering a need, or prepared by the
+// Every item and action has to be part of some flow the planner knows (gathered ahead, billed by an act, carrying water, answering a need, or prepared by the
 // act that uses it), so nothing can be added without deciding how the castaway uses it. GAPS lists what is known to be missing; each todo that
 // closes one removes it here, and the test fails when a listed gap is already closed so the list cannot go stale.
 const GAPS = { items: [], ahead: [], acts: [] };
@@ -18,8 +18,8 @@ const billed = () => {
   return out;
 };
 
-test("every item is gathered ahead, eaten, or billed by an act", () => {
-  const b = billed(), loose = Object.keys(Items).filter(k => !Items[k].ahead && !Items[k].eat && !b.has(k)).sort();
+test("every item is gathered ahead, eaten, carries water, or is billed by an act", () => {
+  const b = billed(), loose = Object.keys(Items).filter(k => !Items[k].ahead && !Items[k].eat && !Items[k].holds && !b.has(k)).sort();
   assert.deepEqual(loose, [...GAPS.items].sort(), "items with no flow: " + loose + " (remove them from GAPS when fixed)");
 });
 

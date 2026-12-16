@@ -39,7 +39,8 @@
     ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar))?|track(?: a| the)? (?:deer|boar|animal|game|prey)|shikar karo`],
     ["fish", `(?:go )?(?:fish|fishing|catch${some} fish|cast a line)(?: (?:in|at) the (?:water|lake|river))?|(?:machli|machhli) (?:pakdo|pakadna)`],
     ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water|pani (?:ubalo|ubaalo)`, { boil: true }],
-    ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river))?|(?:pani|paani) (?:piyo|pee ?lo)`],
+    ["fill", `(?:fill|refill)${some}(?: (?:bamboo )?(?:flask|pot|bottle|container|water))?(?: with water)?|fill up(?: with water)?|collect${some} water|pani bharo`],
+    ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river)| from${some} (?:flask|pot))?|(?:pani|paani) (?:piyo|pee ?lo)`],
     ["cook", `(?:cook|roast|grill|fry)(?:${some} (?:food|fish|meat))?|khana (?:pakao|banao)`],
     ["eat", `eat(?:${some} (?:food|something|fish|meat|berries|dried(?: food)?))?|have (?:a meal|something to eat)|(?:grab|have|get) a bite|khana khao|khao`],
     ["chop", `(?:go )?(?:chop|(?:chop|cut|gather|collect|get|find|pick up|fetch)(?: down)?${some} (?:wood|firewood|trees?|sticks|logs))|(?:lakdi|lakri) (?:kato|lao|ikattha karo|ikatha karo)`],
@@ -49,6 +50,7 @@
   const GOTO = new RegExp("^(?:go|head|walk|return|run|sneak|hurry)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");
   const GOTO_HI = new RegExp("^(?:(?:the |my )?(" + Object.keys(PLACES).join("|") + ") (?:ko )?(?:jao|chalo|ja)|(?:chalo|jao) (" + Object.keys(PLACES).join("|") + ") (?:ko|tak))$");
   const MAKE = new RegExp("^(?:make|sew|craft|stitch)" + some + " " + garment + "$");
+  const MAKE_BOX = new RegExp("^(?:make|craft|build)" + some + " (bamboo flask|flask|clay pot|pot)$");
   const WEAR = new RegExp("^(?:wear|put on|don)" + some + " " + garment + "$|^put" + some + " " + garment + " on$");
   const STRIP = new RegExp("^(?:take off|remove)" + some + " (?:" + garment + "|(clothes|headgear))$|^take" + some + " " + garment + " off$");
   const LEAD = /^(?:(?:ok|okay|please|now|lets|let's|i'll|i will|i want to|i wanna|i'd like to|i|try to|go and) )+/;
@@ -78,6 +80,7 @@
     if (hit) return { act: hit[0], ...hit[2] };
     if ((m = c.match(GOTO))) return { act: "goto", to: PLACES[m[1]] };
     if ((m = c.match(GOTO_HI))) return { act: "goto", to: PLACES[m[1] || m[2]] };
+    if ((m = c.match(MAKE_BOX))) return { act: "make", item: m[1].includes("flask") ? "flask" : "pot" };
     if ((m = c.match(MAKE))) { const k = CLOTHES[m[1]]; return Sv.GARMENTS[k].make ? { act: "make", item: k } : null; }
     if ((m = c.match(WEAR))) return { act: "wear", item: CLOTHES[m[1] || m[2]] };
     if ((m = c.match(STRIP))) return { act: "strip", item: m[2] ? (m[2] === "headgear" ? "head" : "body") : CLOTHES[m[1] || m[3]] };
@@ -90,7 +93,7 @@
   // A word equally close to two known words is left alone. Only the whole clause matching a pattern counts in the end, so this cannot
   // turn chatter into a command on its own.
   const VOCAB = new Set([PLACES, CLOTHES, ITEM, NUMBERS].flatMap(o => Object.keys(o).join(" ").match(/[a-z]{4,}/g) || [])
-    .concat([...ACTS.map(a => a[1]), GOTO, MAKE, WEAR, STRIP, COUNT, UNTIL].flatMap(re => re.source.match(/[a-z]{4,}/g) || [])));
+    .concat([...ACTS.map(a => a[1]), GOTO, MAKE, MAKE_BOX, WEAR, STRIP, COUNT, UNTIL].flatMap(re => re.source.match(/[a-z]{4,}/g) || [])));
   // Damerau-Levenshtein (adjacent swaps count as one slip), stopping early once every cell is past the limit.
   function slips(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -175,6 +178,9 @@
     if ((g.drying || []).some(d => g.time >= d.done)) add("collect the dried food");
     if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood");
     if (Sv.raw(g) >= 3 && Sv.findNear(world, g, "rack", 6)) add("hang the food to dry");
+    if (g.water?.dirty > 0 && fire) add("boil water");
+    if (Sv.waterCap(g) > Sv.waterCarried(g) && Sv.waterAt(g, world, g.x, g.y)) add("fill up");
+    if (g.inv.bamboo && !g.inv.flask) add("make a flask");
     if (g.thirst < 60) add("drink");
     if (g.hunger < 60) add(food ? "eat" : "forage");
     if (g.inv.wood < Sv.WOOD.shelter) add("chop wood"); else if (canShelter) add("build a shelter");

@@ -24,7 +24,9 @@
   // The status badges in the order they show: [{ icon, text, cls? }].
   function badges(g) {
     const b = (icon, text, cls) => cls ? { icon, text, cls } : { icon, text };
+    const w = g.water || { clean: 0, dirty: 0 };
     return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(Survival.sheltered(g) ? [b("tent", "shelter")] : []), ...(g.spear ? [b("tools", "spear")] : []),
+      ...(Survival.waterCap(g) ? [b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined)] : []),
       ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
       ...Survival.SLOTS.filter(k => g.worn[k]).map(k => b("shirt", Survival.GARMENTS[g.worn[k]].name)),
       ...Conditions.labels(g).map(l => b("sick", l, "bad")), ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + LEVELS[g.illness], "bad")] : []),

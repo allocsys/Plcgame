@@ -9,27 +9,28 @@
 // c is the situation, E the engine (survival.js). To add an action, add an entry; survival.js needs no change.
 (function () {
   "use strict";
-  function create({ WOOD, BED, GARMENTS, FIRE_TICKS, KINDS }) {
+  function create({ WOOD, BED, GARMENTS, FIRE_TICKS, KINDS, Items }) {
     return {
       goto: {
         ticks: 0, base: null, needs: "\"to\": " + KINDS.join("|") + " (nearest one, no coordinates needed), or x and y of a land tile", info: "walk to the nearest place of a kind, or to a tile"
       },
       forage: {
-        ticks: 2, base: 0.6,  needs: "grass, forest, swamp or hills", info: "gather berries, sometimes herbs (most in swamps)",
+        ticks: 2, base: 0.6,  needs: "grass, forest, swamp or hills", info: "gather berries, sometimes herbs (most in swamps); in the forest, bamboo for a flask until you have one",
         skill: "foraging",
         trains: ["foraging"],
         worky: true, labour: true,
         at: "forage",
         run(c, E) {
-          const { s, world, rng, code, r, forest, roll, spend, fate, f, bonus } = c;
+          const { s, world, rng, code, r, forest, inv, roll, spend, fate, f, bonus } = c;
           const { atKind, haul, skill, stock } = E;
           if (!atKind(s, world, "forage", s.x, s.y)) return r(false, "Nothing to forage here.");
           const ok = roll(), notes = spend();
           if (!ok) return r(false, "You find nothing edible." + fate(false), notes);
           const n = haul(1 + Math.floor(rng() * 3) + (skill(s, "foraging") >= 4 ? 1 : 0), f) + bonus(), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
           const leaves = code === "F" ? 2 : code === "M" ? 0 : 1; // no dice: foraging among trees turns up more leaves
-          stock(s, "berries", n); if (herb) stock(s, "herbs", 1); stock(s, "leaves", leaves);
-          return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + (leaves ? ", plus " + leaves + " leaves" : "") + "." + fate(true), notes);
+          const bamboo = forest && !inv.flask && !inv.bamboo && rng() < 0.45; // a flask's worth, until he has one: more would only pile up
+          stock(s, "berries", n); if (herb) stock(s, "herbs", 1); stock(s, "leaves", leaves); if (bamboo) stock(s, "bamboo", 1);
+          return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + (leaves ? ", plus " + leaves + " leaves" : "") + (bamboo ? " and a length of bamboo" : "") + "." + fate(true), notes);
         }
       },
       fish: {
@@ -105,18 +106,21 @@
         }
       },
       drink: {
-        ticks: 1, base: null, needs: "water next to you, rain, or a swamp underfoot", info: "drink (lake and swamp water can make you ill unless a fire boils it; rainwater is cleaner); {\"act\":\"drink\",\"boil\":true} is the same as boil",
+        ticks: 1, base: null, needs: "carried water, water next to you, rain, or a swamp underfoot", info: "drink: carried clean water first, then a source, then carried dirty water (lake and swamp water can make you ill unless boiled; rainwater is cleaner); {\"act\":\"drink\",\"boil\":true} is the same as boil",
         at: "drink",
-        bill: (s, st, away, q) => !st.boil || (!away && q.hasNear(s, "fire")) ? {} : { wood: WOOD.fire },
+        bill: (s, st, away, q) => !st.boil || (s.water?.clean > 0 && !s.water?.dirty) || (!away && q.hasNear(s, "fire")) ? {} : { wood: WOOD.fire },
         prep(c, E) {
           const { s, w, step, inv, wood } = c;
-          const { HOME_RANGE, LOW, WOOD, atKind, findWhere, fireNear, homeGo, recalls, raining, stormy, waterAt } = E;
-          // Boiling is asked for (boil: true: always) or done by habit when the character knows better, unless he is desperate for a drink or it is raining.
+          const { HOME_RANGE, LOW, WOOD, atKind, carried, findWhere, fireNear, homeGo, recalls, raining, stormy, waterAt } = E;
+          const insist = step.boil === true, wtr = carried(s);
+          if (!insist && wtr.clean) return null; // clean water in hand needs no fire
           if (fireNear(s)) return null;
-          const insist = step.boil === true;
+          if (insist && wtr.clean && !wtr.dirty && !waterAt(s, w, s.x, s.y)) return null; // already boiled, and no source to boil instead
+          // Boiling is asked for (boil: true: always) or done by habit when the character knows better, unless he is desperate for a drink or it is raining.
           if (!insist && (s.thirst < LOW - 5 || !recalls(s, "boil") || raining(s))) return null; // rainwater is clean enough: no kettle by habit
-          // A fire that already burns within reach, with water to boil beside it, is used rather than lighting another.
-          const lit = findWhere(w, s, (x, y) => atKind(s, w, "fire", x, y) && !!waterAt(s, w, x, y), HOME_RANGE);
+          // A fire that already burns within reach is used rather than lighting another: beside water for a source drink, anywhere
+          // when the water to boil is already carried.
+          const lit = findWhere(w, s, (x, y) => atKind(s, w, "fire", x, y) && (wtr.dirty > 0 || !!waterAt(s, w, x, y)), HOME_RANGE);
           if (lit) return { act: "goto", x: lit[0], y: lit[1], why: "A fire is already burning nearby, so you boil the water there." };
           if (stormy(s)) return !insist ? null : homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
           return wood(WOOD.fire, "a fire to boil water") || (inv.wood >= WOOD.fire ? { act: "fire", why: insist ? "You boil the water first, so you light a fire." : "You know lake water can make you ill, so you light a fire to boil it." } : null);
@@ -124,24 +128,67 @@
         runAs: "boil"
       },
       boil: {
-        ticks: 2, base: null, needs: "water as for drink; a fire is lit first when there is none", info: "boil water and drink it: always safe",
+        ticks: 2, base: null, needs: "carried dirty water and a fire, or water as for drink with a fire lit first", info: "boil the dirty water you carry at any fire (needs a pot or bamboo flask) and drink, or boil at a source: always safe",
         skill: "cooking",
         trains: ["cooking"],
         worky: true,
         at: "drink",
         run(c, E) {
-          const { s, world, rng, opts, r, spend, act } = c;
-          const { DRINK, MAX_LEVEL, MAX_NEED, fireNear, learn, waterAt, waterRisk } = E;
-          // A boil order (the boil act, or a drink with boil: true) is never swapped for a raw drink: no fire, no drink.
-          const src = waterAt(s, world, s.x, s.y), boil = act === "boil" || opts?.boil === true;
-          if (!src) return r(false, "There is no water next to you.");
-          if (boil && !fireNear(s)) return r(false, "You need a fire next to you to boil water.");
-          const boiled = fireNear(s), notes = spend();
-          s.thirst = Math.min(MAX_NEED, s.thirst + DRINK);
-          const sick = !boiled && rng() < waterRisk(s, src, boiled) && s.illness < MAX_LEVEL;
-          if (sick) { s.illness++; const l = learn(s, "boil"); if (l) notes.push(l); }
-          const what = boiled ? "You drink boiled " + (src.kind === "lake" ? "water" : src.name) + "." : src.kind === "lake" ? "You drink." : "You drink " + src.name + ".";
-          return r(true, what + (sick ? " It makes you ill." : ""), notes);
+          const { s, world, rng, opts, r, inv, spend, act } = c;
+          const { DRINK, MAX_LEVEL, MAX_NEED, canBoil, carried, fireNear, learn, setWater, sickRisk, waterAt, waterRisk } = E;
+          // One drink, in order: carried clean, then a source, then carried dirty. A boil order (the boil act, or a drink with
+          // boil: true) is never swapped for a raw drink: it boils the carried dirty water first, else the source, and with no
+          // fire it does not drink at all (clean water in hand is already boiled, so that one needs no fire). A plain drink
+          // beside a fire boils what it drinks, as it always has at a source.
+          const src = waterAt(s, world, s.x, s.y), boil = act === "boil" || opts?.boil === true, fire = fireNear(s), w = carried(s);
+          const vessel = inv.pot && inv.flask ? "containers" : inv.pot ? "clay pot" : "bamboo flask";
+          const drink = (what, risk) => {
+            const notes = spend();
+            s.thirst = Math.min(MAX_NEED, s.thirst + DRINK);
+            const sick = risk > 0 && rng() < risk && s.illness < MAX_LEVEL;
+            if (sick) { s.illness++; const l = learn(s, "boil"); if (l) notes.push(l); }
+            return r(true, what + (sick ? " It makes you ill." : ""), notes);
+          };
+          const boilCarried = () => {
+            if (!canBoil(s)) return r(false, "You need a pot or a bamboo flask to boil carried water.");
+            const n = w.dirty, notes = spend();
+            // Boiling the lot, then drinking one if he is thirsty: boiling a supply for the road should not waste a drink on a full belly.
+            if (s.thirst < MAX_NEED - 5) { setWater(s, w.clean + n - 1, 0, 0); s.thirst = Math.min(MAX_NEED, s.thirst + DRINK); return r(true, "You boil " + n + " drink" + (n > 1 ? "s" : "") + " of carried water in your " + vessel + " and drink.", notes); }
+            setWater(s, w.clean + n, 0, 0);
+            return r(true, "You boil " + n + " drink" + (n > 1 ? "s" : "") + " of carried water in your " + vessel + ". It is clean now.", notes);
+          };
+          if (w.dirty && fire && (boil || !w.clean && !src)) return boilCarried();
+          if (!boil && w.clean) { setWater(s, w.clean - 1, w.dirty, w.risk); return drink("You drink clean water from your " + vessel + ".", 0); }
+          if (src) {
+            if (boil && !fire) return r(false, "You need a fire next to you to boil water.");
+            return drink(fire ? "You drink boiled " + (src.kind === "lake" ? "water" : src.name) + "." : src.kind === "lake" ? "You drink." : "You drink " + src.name + ".", waterRisk(s, src, fire));
+          }
+          if (w.clean) { setWater(s, w.clean - 1, w.dirty, w.risk); return drink("You drink clean water from your " + vessel + ".", 0); }
+          if (w.dirty) {
+            if (boil) return r(false, "You need a fire next to you to boil water.");
+            setWater(s, 0, w.dirty - 1, w.dirty > 1 ? w.risk : 0);
+            return drink("You drink the dirty water you carry.", sickRisk(s, w.risk));
+          }
+          return r(false, "There is no water next to you.");
+        }
+      },
+      fill: {
+        ticks: 1, base: null, needs: "a flask or pot with room, at the shore, in a swamp, or in rain", info: "fill your containers: rain counts clean, lake and swamp water stays dirty until boiled",
+        at: "drink",
+        run(c, E) {
+          const { s, world, r, spend } = c;
+          const { carried, setWater, waterAt, waterCap } = E;
+          const cap = waterCap(s), w = carried(s), src = waterAt(s, world, s.x, s.y);
+          if (!cap) return r(false, "You need a flask or a pot to carry water in. Make one first.");
+          if (!src) return r(false, "There is no water here to fill from.");
+          const add = cap - w.clean - w.dirty;
+          if (add <= 0) return r(false, "Your containers are already full.");
+          const notes = spend();
+          // Rain caught in a container is clean; the rest is dirty at the worst pollution collected, until boiled.
+          if (src.kind === "rain") setWater(s, w.clean + add, w.dirty, w.risk);
+          else setWater(s, w.clean, w.dirty + add, Math.max(w.risk, src.pollution));
+          const now = carried(s);
+          return r(true, (src.kind === "rain" ? "You catch rainwater" : "You fill up with " + src.name) + ": " + now.clean + " clean, " + now.dirty + " dirty of " + cap + " drinks carried.", notes);
         }
       },
       eat: {
@@ -478,22 +525,41 @@
         }
       },
       make: {
-        ticks: 3, base: null, needs: "materials: " + Object.entries(GARMENTS).filter(([, g]) => g.make).map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ")).join("; "), info: "sew a garment from leaves or hides and put it on: {\"act\":\"make\",\"item\":\"hidecoat\"} (leafcloak, hidecoat, hidecap)",
+        ticks: 3, base: null, needs: "materials: " + [...Object.entries(GARMENTS).filter(([, g]) => g.make), ...Object.entries(Items).filter(([, it]) => it.make)].map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ")).join("; "),
+        info: "sew a garment (leafcloak, hidecoat, hidecap) and put it on, or make a water container (flask holds 2 drinks, pot holds 4; both can boil): {\"act\":\"make\",\"item\":\"flask\"}",
         skill: "crafting",
         trains: ["crafting"],
         worky: true, labour: true,
-        bill: (s, st, away, q) => GARMENTS[st.item]?.make || {},
+        bill: (s, st) => GARMENTS[st.item]?.make || Items[st.item]?.make || {},
         prep(c, E) {
-          const { s, w, step, inv } = c;
-          const { GARMENTS, nearKind } = E;
-          const g = GARMENTS[step.item], lack = g?.make && Object.entries(g.make).find(([m, n]) => inv[m] < n);
+          const { s, w, step, inv, wood } = c;
+          const { GARMENTS, Items, atKind, findWhere, nearKind, tile } = E;
+          const recipe = GARMENTS[step.item]?.make || Items[step.item]?.make;
+          if (!recipe || (Items[step.item]?.holds && inv[step.item] > 0)) return null; // one flask and one pot is what he can carry
+          const lack = Object.entries(recipe).find(([m, n]) => inv[m] < n);
           if (!lack) return null;
-          if (lack[0] === "leaves") return nearKind(s, w, "forage") ? { act: "forage", why: "You need " + lack[1] + " leaves for a " + g.name + ", so you gather some first." } : null;
-          return nearKind(s, w, "game") ? { act: "hunt", why: "You need " + lack[1] + " hide" + (lack[1] > 1 ? "s" : "") + " for a " + g.name + ", so you go hunting." } : null;
+          const name = GARMENTS[step.item]?.name || Items[step.item].name.toLowerCase(), [m, n] = lack;
+          if (m === "wood") return wood(n, "a " + name);
+          if (m === "hides") return nearKind(s, w, "game") ? { act: "hunt", why: "You need " + n + " hide" + (n > 1 ? "s" : "") + " for a " + name + ", so you go hunting." } : null;
+          if (m === "bamboo") {
+            if (tile(w, s.x, s.y) === "F") return { act: "forage", why: "You need bamboo for a flask, so you forage in the forest first." };
+            const grove = findWhere(w, s, (x, y) => tile(w, x, y) === "F" && atKind(s, w, "forage", x, y));
+            return grove ? { act: "goto", x: grove[0], y: grove[1], why: "Bamboo grows in the forest, so you go looking there first.", arrive: "You arrive in the forest." } : null;
+          }
+          return nearKind(s, w, "forage") ? { act: "forage", why: "You need " + n + " " + m + " for a " + name + ", so you gather some first." } : null;
         },
         run(c, E) {
           const { s, opts, r, inv, spend } = c;
-          const { GARMENTS, wearIt } = E;
+          const { GARMENTS, Items, stock, wearIt } = E;
+          const it = Items[opts?.item];
+          if (it?.holds) {
+            if (inv[opts.item] > 0) return r(false, "You already have a " + it.name.toLowerCase() + ".");
+            if (Object.entries(it.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + Object.entries(it.make).map(([m, n]) => n + " " + m).join(" and ") + " for a " + it.name.toLowerCase() + ".");
+            for (const [m, n] of Object.entries(it.make)) inv[m] -= n;
+            const notes = spend();
+            stock(s, opts.item, 1);
+            return r(true, "You make a " + it.name.toLowerCase() + ". It holds " + it.holds + " drinks and can boil water over a fire.", notes);
+          }
           const g = GARMENTS[opts?.item];
           if (!g || !g.make) return r(false, "You do not know what to make.");
           if (Object.entries(g.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(" and ") + " for a " + g.name + ".");

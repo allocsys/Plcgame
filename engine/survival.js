@@ -327,7 +327,7 @@
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), batches: emptyBatches(), spear: false, fires: [], shelters: [], beds: [], racks: [], drying: [], signalDays: [], camps: [], used: {},
+      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, spear: false, fires: [], shelters: [], beds: [], racks: [], drying: [], signalDays: [], camps: [], used: {},
       debt: Cd.emptyDebt(), wet: 0, worn: startWear(c), gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
@@ -467,6 +467,7 @@
     out.gear = [...new Set(Array.isArray(s.gear) ? s.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
     if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
     out.batches = cleanBatches(s, out);
+    out.water = cleanWater(s.water, waterCap(out));
     out.racks = cleanRacks(s.racks, world);
     out.drying = cleanDrying(s.drying, out.racks, out.time);
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
@@ -514,6 +515,22 @@
   // Chance that something with this base risk makes the character ill: his stomach (iron gut, weak stomach) and being run down both count.
   const sickRisk = (s, base) => clamp(base * mods(s).sick * Cd.effects(s).sick * (s.hp < s.max * 0.5 ? 1.25 : 1), 0, MAX_SICK);
   const waterRisk = (s, src, boiled) => boiled || !src ? 0 : sickRisk(s, src.pollution);
+  // Carried water: s.water = { clean, dirty, risk } drinks. Rain caught in a container counts clean; lake and swamp water is dirty until
+  // boiled, and `risk` is the worst pollution in the dirty share (topping up with cleaner water never dilutes it). Capacity is whatever
+  // the containers in the pack hold (items.js `holds`); one flask and one pot can be made, loot may add more.
+  const waterCap = s => Object.entries(Items).reduce((n, [k, it]) => n + (it.holds ? (s.inv?.[k] || 0) * it.holds : 0), 0);
+  const canBoil = s => Object.entries(Items).some(([k, it]) => it.boils && s.inv?.[k] > 0);
+  const carried = s => ({ clean: isInt(s.water?.clean) && s.water.clean > 0 ? s.water.clean : 0, dirty: isInt(s.water?.dirty) && s.water.dirty > 0 ? s.water.dirty : 0, risk: Number.isFinite(s.water?.risk) ? clamp(s.water.risk, 0, MAX_SICK) : 0 });
+  const waterCarried = s => { const w = carried(s); return w.clean + w.dirty; };
+  function setWater(s, clean, dirty, risk) { s.water = { clean, dirty, risk: dirty > 0 ? clamp(risk || 0, 0, MAX_SICK) : 0 }; return s.water; }
+  // Carried water from a save, reconciled with the containers owned: over capacity, the dirty share goes first; dirty water with no
+  // recorded risk counts as lake water. A save from before containers has no water at all and starts empty.
+  function cleanWater(v, cap) {
+    let clean = isInt(v?.clean) ? clamp(v.clean, 0, cap) : 0, dirty = isInt(v?.dirty) ? clamp(v.dirty, 0, cap) : 0;
+    if (clean + dirty > cap) { dirty = Math.max(0, cap - clean); clean = Math.min(clean, cap); }
+    const risk = dirty > 0 ? (Number.isFinite(v?.risk) && v.risk > 0 ? clamp(v.risk, 0, MAX_SICK) : POLLUTION.lake) : 0;
+    return { clean, dirty, risk };
+  }
   // Age of the oldest portion carried (0 when there is none, or none batched), and whether it has turned risky.
   const stockAge = (s, k) => { const b = s.batches?.[k]?.[0]; return b ? Math.max(0, s.time - b[1]) : 0; };
   const spoiled = (s, k) => Items[k]?.life?.risky != null && stockAge(s, k) >= Items[k].life.risky;
@@ -546,7 +563,7 @@
   // A burning fire beside a rack smokes what hangs on it, rain or not.
   const smoking = s => (s.racks || []).some(([x, y]) => (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1));
   // The registry of actions lives in actions.js.
-  const ACTS = Act.create({ WOOD, BED, GARMENTS, FIRE_TICKS, KINDS });
+  const ACTS = Act.create({ WOOD, BED, GARMENTS, FIRE_TICKS, KINDS, Items });
   const ACT_NAMES = Object.keys(ACTS);
   // Menu text for the prompt: what the AI may choose from.
   const menuText = () => ACT_NAMES.map(a => a + " - " + ACTS[a].info + " [needs " + ACTS[a].needs + "]").join("\n");
@@ -622,9 +639,18 @@
 
   // The kind of place an act needs you to stand at, when you are not there yet and the act could otherwise work. null = nothing to do.
   const NEEDS_AT = Object.fromEntries(Object.entries(ACTS).filter(([, a]) => a.at).map(([k, a]) => [k, a.at]));
-  function approach(s, world, act) {
+  function approach(s, world, act, step) {
     let kind = NEEDS_AT[act];
-    if (kind === "drink" && waterAt(s, world, s.x, s.y)) return null; // already at a source (a swamp underfoot counts)
+    if (act === "forage" && step?.want?.item === "bamboo") return tile(world, s.x, s.y) === "F" ? null : "forest"; // bamboo only grows among trees
+    if (kind === "drink") {
+      const w = carried(s), boil = act === "boil" || step?.boil === true;
+      if (!boil && w.clean) return null; // clean water in hand is drunk where he stands
+      if (boil && w.dirty) return null; // carried water boils at any fire; the fire is the prep's problem
+      if (w.dirty && fireNear(s) && canBoil(s)) return null; // a plain drink beside a fire boils the carried water where he stands
+      if (boil && w.clean && !waterAt(s, world, s.x, s.y)) return null; // already boiled: nothing to fetch
+      if (waterAt(s, world, s.x, s.y)) return null; // already at a source (a swamp underfoot counts)
+      if (!boil && w.dirty && !findNear(world, s, "drink")) return null; // no source in reach: the dirty water is the last resort
+    }
     if (act === "cook" && raw(s) > 0) kind = "fire";
     if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time)) && !raining(s)) kind = "rocks";
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
@@ -727,7 +753,7 @@
 
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -824,7 +850,7 @@
         if (kind) steps.push({ act, to: kind }); else if (p) steps.push({ act, x: p[0], y: p[1] });
       }
       else if (act === "eat" && s && typeof s === "object" && FOOD.includes(s.item)) steps.push({ act, item: s.item });
-      else if (act === "make" || act === "wear") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; if (GARMENTS[item] && (act === "wear" || GARMENTS[item].make)) steps.push({ act, item }); }
+      else if (act === "make" || act === "wear") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; if ((GARMENTS[item] && (act === "wear" || GARMENTS[item].make)) || (act === "make" && Items[item]?.make)) steps.push({ act, item }); }
       else if (act === "strip") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(SLOTS.includes(item) || GARMENTS[item] ? { act, item } : { act }); }
       else if (act === "boil" || (act === "drink" && s && typeof s === "object" && s.boil === true)) steps.push({ act: "drink", boil: true }); // one meaning: boil, then drink
       else {
@@ -890,7 +916,7 @@
     const act = step.act, inv = s.inv;
     const wood = (n, what) => inv.wood < n && nearKind(s, w, "forest") ? { act: "chop", why: "You need " + n + " wood for " + what + ", so you gather some first." } : null;
     const food = needRaw => {
-      if (s.thirst < 35 && nearKind(s, w, "water")) return { act: "drink", why: "You are parched, so you drink before going on." };
+      if (s.thirst < 35 && (carried(s).clean || nearKind(s, w, "water"))) return { act: "drink", why: "You are parched, so you drink before going on." };
       const shy = nearKind(s, w, "game") && Cd.shuns(s, "hunt");
       const src = foodSource(s, w, tries, needRaw), lead = shy ? "You are too worn out to risk a hunt" : needRaw ? "You have nothing to cook" : "You have nothing to eat";
       if (!src) return null;
@@ -903,6 +929,23 @@
   }
   const MAX_PREP = 10, PREP_TICKS = 18; // at most this much time is spent getting ready for one step
 
+  // Steps to the nearest tile of a kind (or to x, y), breadth first within MAX_PATH; null when out of reach. The planner's trip length.
+  function findDist(w, s, kind, x, y) {
+    if (!inside(w, s.x, s.y)) return null;
+    const wd = w.rows[0].length, key = (a, b) => b * wd + a, seen = new Set([key(s.x, s.y)]);
+    let frontier = [[s.x, s.y]];
+    for (let d = 0; d <= MAX_PATH && frontier.length; d++) {
+      for (const [a, b] of frontier) if (kind ? atKind(s, w, kind, a, b) : a === x && b === y) return d;
+      const next = [];
+      for (const [a, b] of frontier) for (const [c, e] of neighbours(w, a, b)) {
+        const k = key(c, e);
+        if (seen.has(k) || !walkable(w, c, e)) continue;
+        seen.add(k); next.push([c, e]);
+      }
+      frontier = next;
+    }
+    return null;
+  }
   const vitals = s => ({ hp: s.hp, hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy });
   // Execute a sanitized plan. Each event is stamped with t (the clock), at (index in the trail) and v (health and needs) as of the moment
   // it happened, so the UI can play the plan back over time. Mutates state. Returns { events, ticks, stopped, trail } where each event is { act, ok, msg, notes } and trail is the tiles walked, [[x, y], ...] from the start.
@@ -917,7 +960,10 @@
     const q = {
       acts: ACTS, fireNear, sheltered,
       hasNear: (s, kind) => !!findNear(world, s, kind),
-      travels: (s, act) => !!approach(s, world, act),
+      travels: (s, act, st) => !!approach(s, world, act, st),
+      atWater: s => !!waterAt(s, world, s.x, s.y),
+      trip: (s, st) => st.act === "goto" ? (st.to ? findDist(world, s, st.to) : findDist(world, s, null, st.x, st.y)) ?? 0
+        : approach(s, world, st.act, st) ? findDist(world, s, approach(s, world, st.act, st)) ?? 0 : 0,
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
       isNight, weather: weatherOf, FIRE_LOW, WOOD, LOW, BED, GARMENTS, HEAVY, overheating, knows, bedHere, builder, dayNum,
       home: s => !!homeShelter(s, world),
@@ -929,7 +975,7 @@
     // Carry out one step, doing whatever it needs first. needs = interrupt the work for hunger, thirst, cold or exhaustion.
     function achieve(st, needs) {
       // An explicit order to boil water is never swapped for a plain drink: if no fire can be made, the step is skipped instead.
-      if (st.act === "drink" && st.boil && !fireNear(s) && s.inv.wood < WOOD.fire && !nearKind(s, world, "forest")) {
+      if (st.act === "drink" && st.boil && !fireNear(s) && s.inv.wood < WOOD.fire && !nearKind(s, world, "forest") && !(carried(s).clean && !carried(s).dirty && !waterAt(s, world, s.x, s.y))) {
         say(false, "You have no wood and no way to make a fire, so you cannot boil water.");
         return;
       }
@@ -945,13 +991,13 @@
         if (pre && pre.why !== said) { said = pre.why; say(true, pre.why); }
         // The next thing to do is to walk to something you already have (your shelter, a burning fire): go, then look again.
         if (pre && pre.act === "goto") {
-          if (!walkTo(s, world, pre.x, pre.y, ctx, events, rng, "You arrive at " + (atKind(s, world, "shelter", pre.x, pre.y) ? "your shelter." : atKind(s, world, "bed", pre.x, pre.y) ? "your bed." : atKind(s, world, "rack", pre.x, pre.y) ? "the drying rack." : "the fire."))) stopped = s.over ? "over" : "walk";
+          if (!walkTo(s, world, pre.x, pre.y, ctx, events, rng, pre.arrive || "You arrive at " + (atKind(s, world, "shelter", pre.x, pre.y) ? "your shelter." : atKind(s, world, "bed", pre.x, pre.y) ? "your bed." : atKind(s, world, "rack", pre.x, pre.y) ? "the drying rack." : "the fire."))) stopped = s.over ? "over" : "walk";
           t0 = s.time; // the walk is not part of the time allowed for getting ready
           continue;
         }
         // Not at the right place for this act (the plan's route was off or missing): walk to the nearest right place first.
-        const hold = pre && (st.act === "drink" && cur.act === "fire" && !raining(s) ? "water" : st.act === "treat" && cur.act === "forage" ? "forest" : null);
-        const kind = approach(s, world, cur.act) || (hold && !atKind(s, world, hold, s.x, s.y) ? hold : null);
+        const hold = pre && (st.act === "drink" && cur.act === "fire" && !raining(s) && !carried(s).dirty ? "water" : st.act === "treat" && cur.act === "forage" ? "forest" : null);
+        const kind = approach(s, world, cur.act, cur) || (hold && !atKind(s, world, hold, s.x, s.y) ? hold : null);
         if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? "over" : "walk"; break; }
         if (ctx.budget < ticksFor(s, cur.act)) { stopped = "time"; break; }
         const hp0 = s.hp, tm0 = s.time, ev = doAct(s, world, cur.act, rng, cur);
@@ -1004,6 +1050,9 @@
         // Still badly off, or help is far and it did not work: the job is left for later.
         if (need.fail && s[need.key] < giveUp && !stopped && !s.over) { say(false, need.fail); stopped = "needs"; }
       }
+      // Passing a source with room in the containers, he tops up, once a command.
+      const refill = !ctx.filled && !stopped && !s.over && Pl.refillDue(s, act, goal, q);
+      if (refill) { ctx.filled = true; say(true, refill.say); achieve(refill.steps[0], false); }
       // A surplus of raw food near a rack is hung to dry before it turns, once a command, after pressing needs are dealt with.
       const hang = !ctx.hung && !stopped && !s.over && Pl.hangDue(s, act, goal, q);
       if (hang) { ctx.hung = true; say(true, hang.say); achieve(hang.steps[0], false); }
@@ -1036,6 +1085,9 @@
         achieve({ act: Pl.MATERIALS[item].act, want: { item, n: total, total: true } }, true);
         if (s.inv[item] >= total) redundant.forEach(st => skip.add(st));
       }
+      // Setting out on a long trip with room in the containers, he fills up first while water is still near.
+      const fill = !ctx.filled && !stopped && !s.over && Pl.fillDue(s, todo[from], q);
+      if (fill) { ctx.filled = true; say(true, fill.say); achieve(fill.steps[0], true); }
     }
     for (let i = 0; i < todo.length; i++) {
       const st = todo[i];
@@ -1068,6 +1120,7 @@
       + "Wearing: " + (SLOTS.map(k => GARMENTS[s.worn?.[k]]?.name).filter(Boolean).join(", ") || "nothing") + (s.gear?.length ? " (also carrying: " + s.gear.map(g => GARMENTS[g].name).join(", ") + ")" : "") + ", " + wetLabel(s.wet) + (Cd.labels(s).length ? ", " + Cd.labels(s).join(", ") : "") + (stiff(s) ? ", stiff from the ground" : "") + (overheating(s) ? ", overheating" : "") + ". " + (bedHere(s) ? (sheltered(s) ? "A bed of leaves is laid in your shelter here. " : "A bed of leaves is here. ") : "")
       + (gameAt(world, s.x, s.y) ? "There are " + gameAt(world, s.x, s.y) + " tracks here. " : "") + (shoalNear(world, s.x, s.y) ? "Fish shoal in the water here. " : "")
       + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (shipToday(s) ? "A ship is passing today. " : "") + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "")
+      + (waterCap(s) ? "Carried water: " + carried(s).clean + " clean, " + carried(s).dirty + " dirty" + (carried(s).dirty ? " (unboiled)" : "") + " of " + waterCap(s) + " drinks. " : "")
       + ((s.racks || []).length ? "Drying racks at " + s.racks.map(([x, y]) => x + "," + y).join("; ") + ". " : "")
       + ((s.drying || []).length ? "On the rack: " + s.drying.map(d => d.n + " " + d.kind + (s.time >= d.done ? " (dried, ready to collect)" : " (drying)")).join(", ") + ". " : "")
       + (PERISH.some(k => goingOff(s, k)) ? "Some food in the pack is going off. " : "")
@@ -1087,7 +1140,7 @@
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
-    GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, raining,
+    GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, raining, waterCap, waterCarried, canBoil, carried,
     vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

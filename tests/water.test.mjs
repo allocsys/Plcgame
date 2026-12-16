@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), T = require("../engine/turn.js"), I = require("../engine/intent.js");
+const require = createRequire(import.meta.url), S = require("../engine/survival.js"), T = require("../engine/turn.js"), I = require("../engine/intent.js"), Hud = require("../engine/hud.js"), Craft = require("../engine/craft.js"), Pl = require("../engine/planner.js");
 const world = S.genWorld(7), OK = () => 0.3, SICK = () => 0, NEVER = () => 0.999;
 const shore = (() => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.atKind({}, world, "water", x, y)) return [x, y]; })();
 const man = (o = {}, char = {}) => Object.assign(S.newGame(world, { bg: "office", ...char }), o);
@@ -148,4 +148,189 @@ test("Check text: the character only quotes odds he knows, but anyone notices ol
 
 test("intent: boil water is still a plain local command", () => {
   assert.deepEqual(I.parse("boil water").steps, [{ act: "drink", boil: true }]);
+});
+
+const forestTile = (() => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === "F") return [x, y]; })();
+const inland = (() => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === "G" && !S.nearTile(world, x, y, "W")) return [x, y]; })();
+const withBox = (g, box = "flask", water = { clean: 0, dirty: 0, risk: 0 }) => { g.inv[box] = 1; g.water = water; return g; };
+
+test("containers: bamboo is foraged in the forest, then made into a flask; a pot holds more", () => {
+  const g = at(...forestTile), rolls = [0, 0.5, 0.9, 0.1];
+  const e = S.doAct(g, world, "forage", () => rolls.shift() ?? 0.9);
+  assert.equal(e.ok, true); assert.equal(g.inv.bamboo, 1); assert.match(e.msg, /bamboo/);
+  assert.equal(S.waterCap(g), 0);
+  assert.equal(S.doAct(g, world, "make", OK, { item: "flask" }).ok, true);
+  assert.equal(g.inv.flask, 1); assert.equal(g.inv.bamboo, 0); assert.equal(S.waterCap(g), 2);
+  g.inv.bamboo = 1; g.inv.leaves = 2;
+  assert.equal(S.doAct(g, world, "make", OK, { item: "flask" }).ok, false, "one flask is what he can carry");
+  g.inv.wood = 3;
+  assert.equal(S.doAct(g, world, "make", OK, { item: "pot" }).ok, true);
+  assert.equal(S.waterCap(g), 6, "flask 2 + pot 4");
+  assert.deepEqual(S.sanitizePlan({ steps: [{ act: "make", item: "flask" }, { act: "make", item: "pot" }, { act: "fill" }] }, world).steps,
+    [{ act: "make", item: "flask" }, { act: "make", item: "pot" }, { act: "fill" }]);
+  // A make order gathers what it lacks: bamboo from the forest first.
+  const h = at(...forestTile);
+  const r = S.runPlan(h, world, S.sanitizePlan({ steps: [{ act: "make", item: "flask" }] }, world), () => 0.1);
+  assert.equal(h.inv.flask, 1, r.events.map(e => e.msg).join("\n"));
+  const want = at(...inland);
+  S.runPlan(want, world, S.sanitizePlan({ steps: [{ act: "forage", want: { item: "bamboo", n: 1 } }] }, world), () => 0.1);
+  assert.equal(want.inv.bamboo, 1, "gathering bamboo walks to the forest, not the nearest grass");
+});
+
+test("fill: capacity caps it, lake and swamp are dirty at the worst risk, rain is clean", () => {
+  const g = withBox(at(...shore));
+  assert.equal(S.doAct(g, world, "fill", OK).ok, true);
+  assert.deepEqual(g.water, { clean: 0, dirty: 2, risk: S.POLLUTION.lake });
+  assert.equal(S.doAct(g, world, "fill", OK).ok, false, "already full");
+  assert.match(S.doAct(at(...shore), world, "fill", OK).msg, /flask or a pot/);
+  assert.equal(S.doAct(withBox(at(...inland)), world, "fill", OK).ok, false, "no source inland in clear weather");
+  const swamp = withBox(at(...swampTile), "pot", { clean: 0, dirty: 1, risk: S.POLLUTION.lake });
+  S.doAct(swamp, world, "fill", OK);
+  assert.deepEqual(swamp.water, { clean: 0, dirty: 4, risk: S.POLLUTION.swamp }, "topping up with swamp water sets the worst risk");
+  swamp.x = shore[0]; swamp.y = shore[1]; swamp.water.dirty = 3;
+  S.doAct(swamp, world, "fill", OK);
+  assert.equal(swamp.water.risk, S.POLLUTION.swamp, "cleaner water on top never dilutes it");
+  const wet = withBox(rainy());
+  S.doAct(wet, world, "fill", OK);
+  assert.deepEqual(wet.water, { clean: 2, dirty: 0, risk: 0 }, "rain caught in a container counts clean");
+});
+
+test("drink order: carried clean, then a source, then carried dirty", () => {
+  const clean = withBox(at(...shore, { thirst: 10 }), "flask", { clean: 1, dirty: 1, risk: S.POLLUTION.swamp });
+  const e = S.doAct(clean, world, "drink", SICK);
+  assert.match(e.msg, /clean water/); assert.deepEqual(clean.water, { clean: 0, dirty: 1, risk: S.POLLUTION.swamp }); assert.equal(clean.illness, 0);
+  const source = withBox(at(...shore, { thirst: 10 }), "flask", { clean: 0, dirty: 1, risk: S.POLLUTION.swamp });
+  S.doAct(source, world, "drink", () => 0.3); // safe for the lake (25%), ill from the swamp water he carries (55%)
+  assert.equal(source.water.dirty, 1, "the source is drunk before the dirty water"); assert.equal(source.illness, 0);
+  const dirty = withBox(at(...inland, { thirst: 10 }), "flask", { clean: 0, dirty: 1, risk: S.POLLUTION.swamp });
+  const d = S.doAct(dirty, world, "drink", () => 0.3);
+  assert.match(d.msg, /dirty water.*ill/); assert.equal(dirty.water.dirty, 0); assert.equal(dirty.water.risk, 0); assert.equal(dirty.illness, 1);
+  // Clean water is drunk where he stands: no walk to the shore.
+  const here = withBox(at(...inland, { thirst: 10 }), "flask", { clean: 1, dirty: 0, risk: 0 });
+  const r = S.runPlan(here, world, S.sanitizePlan({ steps: [{ act: "drink" }] }, world), OK);
+  assert.ok(!r.events.some(e => e.act === "goto")); assert.equal(here.water.clean, 0);
+  // Dirty water with no source in reach is drunk rather than dying beside it.
+  const dry = { rows: ["GGG", "GGG", "GGG"], start: [0, 0], seed: 1 };
+  const lost = withBox(Object.assign(S.newGame(dry), { thirst: 10 }), "flask", { clean: 0, dirty: 1, risk: S.POLLUTION.lake });
+  const lr = S.runPlan(lost, dry, S.sanitizePlan({ steps: [{ act: "drink" }] }, dry), NEVER);
+  assert.equal(lost.water.dirty, 0, lr.events.map(e => e.msg).join("\n")); assert.ok(lost.thirst > 60);
+});
+
+test("boil makes carried water safe at any fire, and stores it when he is not thirsty", () => {
+  const g = withBox(at(...inland, { thirst: 10, fires: [{ x: inland[0], y: inland[1], until: 99 }] }), "flask", { clean: 0, dirty: 2, risk: S.POLLUTION.swamp });
+  const e = S.doAct(g, world, "boil", SICK);
+  assert.equal(e.ok, true); assert.match(e.msg, /boil 2 drinks/);
+  assert.deepEqual(g.water, { clean: 1, dirty: 0, risk: 0 }, "boiled the lot, drank one"); assert.equal(g.illness, 0); assert.ok(g.thirst > 60);
+  const full = withBox(at(...inland, { thirst: 100, fires: g.fires }), "flask", { clean: 0, dirty: 2, risk: S.POLLUTION.lake });
+  S.doAct(full, world, "boil", SICK);
+  assert.deepEqual(full.water, { clean: 2, dirty: 0, risk: 0 }, "a supply boiled for the road is not wasted on a full belly");
+  const cold = withBox(at(...inland, { thirst: 10 }), "flask", { clean: 0, dirty: 2, risk: S.POLLUTION.lake });
+  assert.equal(S.doAct(cold, world, "boil", SICK).ok, false); assert.equal(cold.water.dirty, 2, "no fire, no raw drink");
+  const bare = at(...inland, { thirst: 10, fires: g.fires, water: { clean: 0, dirty: 1, risk: S.POLLUTION.lake } });
+  assert.match(S.doAct(bare, world, "boil", SICK).msg, /pot or a bamboo flask/);
+  // A boil order inland lights its own fire instead of walking to the shore.
+  const camp = withBox(at(...inland, { thirst: 40 }), "pot", { clean: 0, dirty: 3, risk: S.POLLUTION.lake });
+  camp.inv.wood = 2;
+  const r = S.runPlan(camp, world, S.sanitizePlan({ steps: [{ act: "boil" }] }, world), OK);
+  assert.deepEqual(r.events.filter(e => e.act !== "goto" && e.act !== "plan").map(e => e.act), ["fire", "drink"]);
+  assert.deepEqual(camp.water, { clean: 2, dirty: 0, risk: 0 });
+  // A plain drink beside a camp fire boils the carried water where he stands.
+  const plain = withBox(at(...inland, { thirst: 40, fires: g.fires }), "flask", { clean: 0, dirty: 2, risk: S.POLLUTION.swamp });
+  const pr = S.runPlan(plain, world, S.sanitizePlan({ steps: [{ act: "drink" }] }, world), SICK);
+  assert.ok(!pr.events.some(e => e.act === "goto")); assert.deepEqual(plain.water, { clean: 1, dirty: 0, risk: 0 }); assert.equal(plain.illness, 0);
+});
+
+test("planner: carried water is ready supply, fills before a long trip, refills in passing", () => {
+  const thirst = Pl.NEEDS.find(n => n.key === "thirst");
+  const q = { within: () => false, isNight: () => false, weather: () => "clear" };
+  assert.equal(thirst.supply(withBox(man(), "flask", { clean: 0, dirty: 1, risk: 0.25 }), q), "ready");
+  assert.equal(thirst.supply(man(), q), "find");
+  const rows = Array(5).fill("WSGGGGGGGGGFFFF"), w2 = { rows, start: [1, 2], seed: 1 };
+  const trip = (g, steps) => S.runPlan(g, w2, S.sanitizePlan({ steps }, w2), OK);
+  const far = withBox(Object.assign(S.newGame(w2), { x: 1, y: 2 }));
+  const r = trip(far, [{ act: "goto", to: "forest" }]);
+  const acts = r.events.map(e => e.act);
+  assert.ok(acts.indexOf("fill") >= 0 && acts.indexOf("fill") < acts.lastIndexOf("goto"), r.events.map(e => e.msg).join("\n"));
+  assert.equal(far.water.dirty, 2, "filled before setting out");
+  const near = withBox(Object.assign(S.newGame(w2), { x: 1, y: 2 }));
+  assert.ok(!trip(near, [{ act: "goto", x: 6, y: 2 }]).events.some(e => e.act === "fill"), "a short trip does not detour");
+  const passing = withBox(Object.assign(S.newGame(w2), { x: 1, y: 2 }), "pot", { clean: 0, dirty: 3, risk: S.POLLUTION.lake });
+  const pr = trip(passing, [{ act: "forage" }, { act: "forage" }]);
+  assert.equal(pr.events.filter(e => e.act === "fill").length, 1, "topped up once, in passing");
+  assert.equal(passing.water.dirty, 4);
+});
+
+test("a camp far from water survives longer with carried water, in a seeded run", () => {
+  let seed = 1;
+  while (Array.from({ length: 24 }, (_, i) => S.weatherOfDay(seed, i + 2)).some(c => c === "rain" || c === "storm")) seed++;
+  const w2 = { rows: Array(5).fill("WS" + "G".repeat(17) + "F"), start: [19, 2], seed };
+  const run = flask => {
+    const g = Object.assign(S.newGame(w2, { bg: "office" }), { x: 19, y: 2, thirst: 30 });
+    if (flask) withBox(g, "flask", { clean: 2, dirty: 0, risk: 0 });
+    const rng = S.seeded(123);
+    for (let i = 0; i < 3000 && !g.over; i++) {
+      g.hunger = 100; g.energy = 100; g.warmth = 90; // the camp is fed and warm; only water is scarce
+      if (g.thirst < 40) {
+        S.runPlan(g, w2, S.sanitizePlan({ steps: [{ act: "drink" }] }, w2), rng);
+        S.runPlan(g, w2, S.sanitizePlan({ steps: [{ act: "goto", x: 19, y: 2 }] }, w2), rng);
+      } else S.tick(g, "work", rng, w2);
+    }
+    assert.ok(g.over, "both runs end");
+    return g.time;
+  };
+  assert.ok(run(true) > run(false) + 30, "two clean drinks in hand are worth days of walking");
+});
+
+test("saves: an old save has no water and no containers; corrupt water is reconciled with capacity", () => {
+  const old = JSON.parse(JSON.stringify(man({ time: 60 })));
+  delete old.water; delete old.inv.flask; delete old.inv.pot; delete old.inv.bamboo;
+  const c = S.cleanState(old, world);
+  assert.deepEqual(c.water, { clean: 0, dirty: 0, risk: 0 }); assert.equal(c.inv.flask, 0); assert.equal(S.waterCap(c), 0);
+  const save = T.fresh(7); delete save.g.water; delete save.g.inv.flask; delete save.g.inv.pot;
+  assert.deepEqual(T.cleanSave(save).g.water, { clean: 0, dirty: 0, risk: 0 }, "no save-version bump for an additive field");
+  const both = man(); both.inv.flask = 1; both.inv.pot = 1; both.water = { clean: 99, dirty: 99, risk: 9 };
+  assert.deepEqual(S.cleanState(JSON.parse(JSON.stringify(both)), world).water, { clean: 6, dirty: 0, risk: 0 }, "over capacity, the dirty share goes first");
+  both.water = { clean: 1, dirty: 99, risk: 0 };
+  assert.deepEqual(S.cleanState(JSON.parse(JSON.stringify(both)), world).water, { clean: 1, dirty: 5, risk: S.POLLUTION.lake }, "dirty with no risk counts as lake water");
+  const none = man({ water: { clean: 2, dirty: 2, risk: 0.55 } });
+  assert.deepEqual(S.cleanState(JSON.parse(JSON.stringify(none)), world).water, { clean: 0, dirty: 0, risk: 0 }, "no container, no carried water");
+  assert.deepEqual(S.newGame(world).water, { clean: 0, dirty: 0, risk: 0 });
+});
+
+test("HUD badge, Check text, craft panel and plain commands cover containers", () => {
+  const g = withBox(at(...shore), "flask", { clean: 1, dirty: 1, risk: S.POLLUTION.swamp });
+  assert.ok(Hud.badges(g).some(b => b.text === "1 clean · 1 dirty"));
+  assert.ok(!Hud.badges(at(...shore)).some(b => /clean/.test(b.text)), "no container, no water badge");
+  const blind = T.itemMenu("flask", g, world);
+  assert.match(blind.info, /1 clean and 1 dirty of 2/); assert.match(blind.info, /cannot say whether the dirty water is safe/);
+  g.lessons.boil = 2;
+  assert.match(T.itemMenu("flask", g, world).info, /about \d+ in 10/, "one who knows boiling quotes the risk");
+  assert.ok(blind.actions.some(a => a.label === "Fill containers") && blind.actions.some(a => a.label === "Boil carried water"));
+  const opts = Craft.options(g);
+  assert.equal(opts.find(o => o.name === "Boil carried water").enabled, true);
+  assert.equal(opts.find(o => o.name === "Fill containers").enabled, false, "already full");
+  assert.equal(opts.find(o => o.name === "Make a clay pot").enabled, false);
+  g.inv.wood = 3; g.inv.leaves = 2;
+  assert.equal(Craft.options(g).find(o => o.name === "Make a clay pot").enabled, true);
+  assert.deepEqual(I.parse("fill the flask").steps, [{ act: "fill" }]);
+  assert.deepEqual(I.parse("refill my pot").steps, [{ act: "fill" }]);
+  assert.deepEqual(I.parse("make a flask").steps, [{ act: "make", item: "flask" }]);
+  assert.deepEqual(I.parse("make a clay pot").steps, [{ act: "make", item: "pot" }]);
+  assert.deepEqual(I.parse("drink from my flask").steps, [{ act: "drink" }]);
+  assert.deepEqual(I.parse("pani bharo").steps, [{ act: "fill" }]);
+  const thirsty = withBox(at(...shore, { thirst: 80, hunger: 80 }));
+  assert.ok(I.suggest(thirsty, world).includes("fill up"));
+});
+
+test("containers keep in an abandoned camp and come with its loot", () => {
+  const prev = man(); prev.inv.flask = 1; prev.inv.pot = 1; prev.inv.bamboo = 1; prev.cause = "died";
+  const next = S.legacyGame(world, {}, prev, 90, ["I was here."]);
+  const camp = next.camps.at(-1);
+  assert.equal(camp.loot.inv.flask, 1); assert.equal(camp.loot.inv.pot, 1); assert.equal(camp.loot.inv.bamboo, 1);
+  next.x = camp.x; next.y = camp.y;
+  const events = [];
+  S.discover(next, events);
+  assert.equal(next.inv.flask, 1); assert.equal(next.inv.pot, 1);
+  assert.ok(events.some(e => /flask/.test(e.msg)), events.map(e => e.msg).join("\n"));
+  assert.equal(S.waterCap(next), 6);
 });
