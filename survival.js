@@ -456,8 +456,37 @@
   const ACT_SKILL = { forage: "foraging", fish: "fishing", hunt: "hunting", chop: "building", shelter: "building", fire: "firemaking", signal: "firemaking", spear: "crafting", cook: "cooking", boil: "cooking", treat: "medicine", bed: "building", make: "crafting" };
   const SKILL_STEP = 0.04, SKILL_FAST = 0.05, WEAK_COST = 0.05;
   const skillOf = (s, act) => ACT_SKILL[act] ? Ch.levelOf(s.xp?.[ACT_SKILL[act]]) : 0;
-  // Time an act takes for this character: skilled hands are quicker.
-  const ticksFor = (s, act) => { const t = ACTS[act].ticks; return t < 2 ? t : Math.max(Math.ceil(t / 2), Math.round(t * (1 - SKILL_FAST * skillOf(s, act)))); };
+  // ---- Conditions: one model behind an act's time, chance and yield ----
+  // Place (weather, light, terrain, game and shoals), the character (skill, traits, tools, injury, illness, tiredness, hunger, thirst, cold,
+  // stiffness) and luck (the luck of the day, plus the roll itself) all push the three numbers the same way: a bad day is slow, unlikely and meagre.
+  const FORTUNE = 0.04, CRIT = 0.12; // a lucky or unlucky day moves every chance by up to 4 points; 12% of the winning (or losing) band is a stroke of luck (or a mishap)
+  function fortune(s) { // -1 (bad day) .. 1 (good day), seeded from the world and the day, so it needs no saved state; day 1 is always fair
+    if (dayNum(s.time) <= 1) return 0;
+    return seeded((isInt(s.wseed) ? s.wseed : 1) * 6007 + dayNum(s.time) * 7919 + 17)() * 2 - 1;
+  }
+  const strain = s => 0.1 * s.injury + 0.1 * s.illness + WEAK_COST * weak(s) + (stiff(s) ? WEAK_COST : 0) + (s.warmth < LOW ? WEAK_COST : 0);
+  const gloom = s => fireNear(s) ? 0 : 1 - daylight(s.time); // working in the dark without a fire
+  const WORKY = ["forage", "fish", "hunt", "chop", "shelter", "fire", "signal", "spear", "cook", "boil", "treat", "bed", "make"];
+  // How long an act drags on: 1 is the usual pace. Strain, dark and bad weather slow it; good hands speed it.
+  function pace(s, act) {
+    if (!WORKY.includes(act)) return 1;
+    return clamp(1 + 2 * strain(s) + 0.15 * gloom(s) + (sheltered(s) ? 0 : 2 * wx(s).work) - 0.8 * mods(s).work, 0.7, 2);
+  }
+  // How much an act brings in: 1 is the usual haul. Place, tools and skill raise it; strain, dark and weather cut it; a good day lifts it a little.
+  function plenty(s, act, world) {
+    if (!["forage", "fish", "hunt", "chop"].includes(act)) return 1;
+    const place = act === "fish" ? (shoalNear(world, s.x, s.y) ? 0.25 : 0) : act === "hunt" ? (gameAt(world, s.x, s.y) ? 0.15 : 0) : act === "forage" ? (tile(world, s.x, s.y) === "F" ? 0.1 : 0) : 0;
+    const tool = s.spear ? (act === "fish" ? 0.15 : act === "hunt" ? 0.1 : 0) : 0;
+    return clamp(1 + place + tool + 0.03 * skillOf(s, act) + 0.5 * mods(s).work - strain(s) - 0.2 * gloom(s) - (sheltered(s) ? 0 : 1.5 * wx(s).work) + 0.1 * fortune(s), 0.5, 1.6);
+  }
+  const haul = (base, f) => Math.max(1, Math.round(base * f));
+  // Time an act takes for this character, as expected before any luck: skilled hands are quicker, strain and weather slow it.
+  const ticksFor = (s, act) => {
+    const t = ACTS[act].ticks;
+    if (t < 1) return t;
+    const f = (1 - SKILL_FAST * skillOf(s, act)) * pace(s, act);
+    return t === 1 ? (f >= 1.5 ? 2 : 1) : clamp(Math.round(t * f), Math.ceil(t / 2), t * 2);
+  };
   // Tired, hungry or thirsty (each below LOW) all make work harder.
   const stiff = s => (s.stiff || 0) > s.time; // a night on the bare ground
   const weak = s => (s.energy < LOW) + (s.hunger < LOW) + (s.thirst < LOW);
@@ -474,8 +503,8 @@
     const code = tile(world, s.x, s.y);
     const bonus = (act === "forage" && code === "F" ? 0.15 : 0) + (act === "hunt" && gameAt(world, s.x, s.y) === "deer" ? 0.2 : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
     const spear = s.spear ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0;
-    const m = mods(s), hurt = 0.1 * s.injury + 0.1 * s.illness + WEAK_COST * weak(s) + (stiff(s) ? WEAK_COST : 0);
-    let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt;
+    const m = mods(s), hurt = strain(s);
+    let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt + FORTUNE * fortune(s);
     if (act === "fire") p += (dry(s) ? (weatherOf(s) === "drizzle" && !sheltered(s) ? -0.08 : 0) : -0.2) + (sheltered(s) ? 0.05 : 0);
     else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) + (opts?.sneak ? SNEAK_SHOT : 0) : 0) - (fireNear(s) ? 0 : 0.15 * (1 - daylight(s.time))) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
@@ -603,49 +632,59 @@
     if (!a || act === "goto") return r(false, "Unknown action.");
     if (s.over) return r(false, "");
     const forest = code === "F", water = nearTile(world, s.x, s.y, "W"), inv = s.inv;
-    const spend = () => advance(s, ticksFor(s, act), "work", rng);
-    const roll = () => rng() < chance(s, act, world, opts);
+    // The roll itself carries the luck: the best slice of a success is a stroke of luck (+1 haul, a tick saved on a long job), the worst
+    // slice of a failure a mishap (a tick lost). No extra random numbers are drawn.
+    let luck = 0;
+    const roll = () => {
+      const p = chance(s, act, world, opts), u = rng(), ok = u < p;
+      luck = ok ? (u < p * CRIT ? 1 : 0) : u > 1 - (1 - p) * CRIT ? -1 : 0;
+      return ok;
+    };
+    const spend = () => { const t = ticksFor(s, act); return advance(s, t + (luck < 0 ? 1 : luck > 0 && t >= 3 ? -1 : 0), "work", rng); };
+    const fate = ok => ok ? (luck > 0 ? " A stroke of luck." : "") : luck < 0 ? " Bad luck." : "";
+    const f = plenty(s, act, world), bonus = () => luck > 0 ? 1 : 0;
     switch (act) {
       case "forage": {
         if (!atKind(s, world, "forage", s.x, s.y)) return r(false, "Nothing to forage here.");
         const ok = roll(), notes = spend();
-        if (!ok) return r(false, "You find nothing edible.", notes);
-        const n = 1 + Math.floor(rng() * 3) + (skill(s, "foraging") >= 4 ? 1 : 0), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
+        if (!ok) return r(false, "You find nothing edible." + fate(false), notes);
+        const n = haul(1 + Math.floor(rng() * 3) + (skill(s, "foraging") >= 4 ? 1 : 0), f) + bonus(), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
         const leaves = code === "F" ? 2 : code === "M" ? 0 : 1; // no dice: foraging among trees turns up more leaves
         inv.berries = Math.min(99, inv.berries + n); if (herb) inv.herbs = Math.min(99, inv.herbs + 1); inv.leaves = Math.min(99, inv.leaves + leaves);
-        return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + (leaves ? ", plus " + leaves + " leaves" : "") + ".", notes);
+        return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + (leaves ? ", plus " + leaves + " leaves" : "") + "." + fate(true), notes);
       }
       case "fish": {
         if (!water) return r(false, "There is no water next to you.");
         const ok = roll(), notes = spend();
-        if (ok) stock(s, "fish", 1);
-        return r(ok, ok ? "You catch a fish." : "Nothing bites.", notes);
+        const n = haul(1, f) + bonus();
+        if (ok) stock(s, "fish", n);
+        return r(ok, (ok ? (n > 1 ? "You catch " + n + " fish." : "You catch a fish.") : "Nothing bites.") + fate(ok), notes);
       }
       case "hunt": {
         const prey = gameAt(world, s.x, s.y);
         if (!forest && !prey) return r(false, "There is nothing to hunt here.");
         const ok = roll(), notes = spend();
-        if (ok) { stock(s, "meat", prey ? 2 : 1); if (prey) inv.hides = Math.min(99, inv.hides + 1); return r(true, "You bring down " + (prey ? "a " + prey + " and keep the hide" : "small game") + ".", notes); }
+        if (ok) { stock(s, "meat", haul(prey ? 2 : 1, f) + bonus()); if (prey) inv.hides = Math.min(99, inv.hides + 1); return r(true, "You bring down " + (prey ? "a " + prey + " and keep the hide" : "small game") + "." + fate(true), notes); }
         if (prey === "boar") {
           if (rng() >= 0.6) return r(false, "The boar catches your scent and trots off.", notes);
           // It charges: fight if that is the better bet, otherwise run.
           const odds = boarOdds(s), enc = opts?.fight ? "fight" : opts?.flee ? "flee" : odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
           Object.assign(out, { enc, won });
-          if (won && enc === "fight") { stock(s, "meat", 3); inv.hides = Math.min(99, inv.hides + 1); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide."; return out; }
+          if (won && enc === "fight") { stock(s, "meat", haul(3, f)); inv.hides = Math.min(99, inv.hides + 1); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide."; return out; }
           if (won) { out.msg = "The boar charges. You slip away through the trees."; return out; }
           if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
           out.msg = enc === "fight" ? "The boar charges. You lose the fight and are hurt." : "The boar charges. You cannot outrun it and are hurt.";
           return out;
         }
         if (rng() < 0.2 && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
-        return r(false, "The game escapes.", notes);
+        return r(false, "The game escapes." + fate(false), notes);
       }
       case "chop": {
         if (!forest) return r(false, "You need a forest to gather wood.");
         const ok = roll(), notes = spend();
-        const n = 2 + (skill(s, "building") >= 4 ? 1 : 0);
+        const n = haul(2 + (skill(s, "building") >= 4 ? 1 : 0), f) + bonus();
         if (ok) inv.wood = Math.min(99, inv.wood + n);
-        return r(ok, ok ? "You gather " + n + " wood." : "You find no usable wood.", notes);
+        return r(ok, (ok ? "You gather " + n + " wood." : "You find no usable wood.") + fate(ok), notes);
       }
       case "drink":
       case "boil": {
@@ -685,9 +724,9 @@
         if (inv.wood < WOOD.fire) return r(false, "You need " + WOOD.fire + " wood.");
         inv.wood -= WOOD.fire;
         const ok = roll(), notes = spend();
-        if (!ok) { inv.wood += 1; return r(false, dry(s) ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.", notes); }
+        if (!ok) { inv.wood += 1; return r(false, (dry(s) ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.") + fate(false), notes); }
         s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + FIRE_TICKS }].slice(-6);
-        return r(true, "You light a campfire.", notes);
+        return r(true, "You light a campfire." + fate(true), notes);
       }
       case "shelter": {
         if (sheltered(s)) return r(false, "You already have a shelter here.");
@@ -1001,7 +1040,7 @@
     YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
-    vitals, knows, learn, skill, skillOf, ticksFor, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+    vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Survival = api;

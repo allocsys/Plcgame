@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), S = require("../survival.js"), Ch = require("../character.js");
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 const ALWAYS = () => 0, NEVER = () => 0.999;
+// A roll that succeeds without being a stroke of luck (ALWAYS, at 0, is the luckiest roll there is: one extra in the haul).
+const SOLID = () => 0.2;
 
 const W = { start: [2, 2], seed: 1, rows: ["WWGFFF", "WSGFFF", "GGGGGG", "GGGGGR", "GGGGRR"] };
 const game = (o = {}) => Object.assign(S.newGame(W), o);
@@ -38,10 +40,10 @@ test("skilled hands are quicker, never below half the time; yields grow with ski
   assert.equal(S.ticksFor(at(2, 2), "chop"), S.ACTS.chop.ticks);
   assert.equal(S.ticksFor(withSkill(at(2, 2), "building", 10), "chop"), Math.ceil(S.ACTS.chop.ticks / 2));
   assert.equal(S.ticksFor(withSkill(at(2, 2), "fishing", 10), "wait"), S.ACTS.wait.ticks, "one-tick acts stay one tick");
-  const chop = lvl => { const s = withSkill(at(3, 1), "building", lvl), t0 = s.time; S.doAct(s, W, "chop", ALWAYS); return { wood: s.inv.wood, ticks: s.time - t0 }; };
+  const chop = lvl => { const s = withSkill(at(3, 1), "building", lvl), t0 = s.time; S.doAct(s, W, "chop", SOLID); return { wood: s.inv.wood, ticks: s.time - t0 }; };
   assert.equal(chop(0).wood, 2); assert.equal(chop(4).wood, 3);
   assert.ok(chop(6).ticks < chop(0).ticks);
-  const forage = lvl => { const s = withSkill(at(2, 2), "foraging", lvl); S.doAct(s, W, "forage", ALWAYS); return s.inv.berries; };
+  const forage = lvl => { const s = withSkill(at(2, 2), "foraging", lvl); S.doAct(s, W, "forage", SOLID); return s.inv.berries; };
   assert.equal(forage(4), forage(0) + 1);
 });
 
@@ -49,7 +51,7 @@ test("fire: dry tinder lights, wet wood is worse, cover and firemaking help; a f
   const rainDay = hour(dayOf("rain"), 4), clear = at(2, 2, { time: hour(1, 4) });
   const rain = (o = {}) => at(2, 2, { time: rainDay, ...o });
   assert.equal(S.chance(clear, "fire", W), 0.8);
-  assert.ok(Math.abs(S.chance(rain(), "fire", W) - 0.6) < 1e-9, "wet wood");
+  assert.ok(Math.abs(S.chance(rain(), "fire", W) - S.FORTUNE * S.fortune(rain()) - 0.6) < 1e-9, "wet wood (less the luck of the day)");
   assert.ok(S.chance(rain({ shelters: ["2,2"] }), "fire", W) > S.chance(clear, "fire", W) - 1e-9, "cover keeps tinder dry");
   assert.ok(S.chance(withSkill(rain(), "firemaking", 4), "fire", W) > S.chance(rain(), "fire", W));
   // Night does not hurt tinder.
@@ -93,7 +95,7 @@ test("boar: a fighter fights, a nervous office worker runs, and odds follow skil
 // Rolls for a boar hunt: the hunt roll, whether the boar charges, the outcome roll.
 test("boar: a fight can be won (3 meat) or lost (hurt); training follows the choice", () => {
   const won = withSkill(onBoar({ spear: true }), "fighting", 4), a = S.doAct(won, boarWorld, "hunt", seq(0.99, 0.1, 0.0));
-  assert.equal(a.ok, true); assert.equal(a.enc, "fight"); assert.equal(won.inv.meat, 3); assert.equal(won.injury, 0);
+  assert.equal(a.ok, true); assert.equal(a.enc, "fight"); assert.equal(won.inv.meat, 4, "3 meat, one more for the spear and the boar's ground"); assert.equal(won.injury, 0);
   assert.ok(won.xp.fighting > Ch.xpFor(4), "fighting trained");
   const lost = withSkill(onBoar({ spear: true }), "fighting", 4), b = S.doAct(lost, boarWorld, "hunt", seq(0.99, 0.1, 0.99));
   assert.equal(b.ok, false); assert.equal(lost.inv.meat, 0); assert.equal(lost.injury, 1); assert.match(b.msg, /lose the fight/);
@@ -111,7 +113,7 @@ test("boar: fleeing works or fails, trains sneaking, and a boar may also just wa
   assert.equal(d.ok, false);
 });
 test("boar: a clean hunt still just brings it down for the meat", () => {
-  const s = onBoar(); const r = S.doAct(s, boarWorld, "hunt", ALWAYS);
+  const s = onBoar(); const r = S.doAct(s, boarWorld, "hunt", SOLID);
   assert.equal(r.ok, true); assert.equal(s.inv.meat, 2); assert.equal(r.enc, undefined);
 });
 
