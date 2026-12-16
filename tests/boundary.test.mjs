@@ -11,8 +11,8 @@ const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/
 
 // Browser-only names no engine file may use.
 const BROWSER = /\b(document|window|navigator|localStorage|sessionStorage|requestAnimationFrame|AudioContext|HTMLElement|getElementById|querySelector|innerHTML|addEventListener)\b|createElement|\.getContext\(/;
-const VIEW_GLOBALS = /\b(Icons|IsoView|Iso|Sfx|MapView|Playback|Feed)\./; // globals defined in view/
-const VIEW_FILES = /["'`]\.\.?\/(view\/)?(icons|iso|isoview|sfx|map|playback|feed)\.js["'`]/;
+const VIEW_GLOBALS = /\b(Icons|IsoView|Iso|Sfx|MapView|Playback|Feed|HudView|Panels|Dialogs)\./; // globals defined in view/
+const VIEW_FILES = /["'`](\.\.?\/view\/|\.\/(icons|iso|isoview|sfx|map|playback|feed|panels|dialogs)\.js["'`])/;
 
 test("engine code never touches the screen, sound or storage", () => {
   for (const f of files("engine/")) {

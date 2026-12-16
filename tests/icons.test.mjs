@@ -69,6 +69,6 @@ test("every weather has an icon, and the page has the overlay and styles for it"
     if (k !== "clear") assert.ok(css.includes("body.wx-" + k + " .wx"), k + ": overlay style");
   }
   assert.match(read("index.html"), /id="wx"[^>]*aria-hidden="true"/);
-  assert.match(read("game.js"), /classList\.toggle\("wx-" \+ \w+/);
+  assert.match(read("view/hud.js"), /classList\.toggle\("wx-" \+ \w+/);
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{body:not\(\.motion-on\) \.wx::before\{display:none\}\}/);
 });
