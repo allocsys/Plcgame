@@ -3,6 +3,7 @@
 import Items from "../items/items.js";
 import Mood from "../character/mood.js";
 import { temper } from "./needs.js";
+import { HANG_RANGE } from "./due-stores.js";
 
 // Buildings kept in use, once a command (survival.js keeps the flag), each a short walk away at most:
 // hungry with nothing ready to eat, he fetches stored food or harvests a ripe plot before looking

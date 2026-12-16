@@ -6,7 +6,8 @@ import { temper, waterCap, carriedWater } from "./needs.js";
 
 // A surplus of raw food near a rack. Three or more raw portions, a rack a short walk away and no pressing hunger: he hangs the lot
 // to dry before it turns, rather than carrying it until it rots. Once a command (survival.js keeps the flag).
-const HANG_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto", "fill", "drink", "boil", "cure", "salt"], HANG_AT = 3, HANG_RANGE = 6;
+export const HANG_RANGE = 6;
+const HANG_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto", "fill", "drink", "boil", "cure", "salt"], HANG_AT = 3;
 export function hangDue(s, act, goal, q) {
   if (!q.acts[act]?.labour || HANG_SKIP.includes(goal) || s.hunger < 40) return null;
   const raw = Object.keys(Items).filter(k => Items[k].eat?.cooksTo).reduce((n, k) => n + (s.inv[k] || 0), 0);
