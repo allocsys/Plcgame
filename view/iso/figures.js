@@ -80,7 +80,9 @@ export function poseOf(pose, t) {
   return { bob, lean, crouch, swing, handL, handR, tool, lying, sitting, kneel };
 }
 // Blend two poses so changing work flows instead of snapping (lying down switches halfway).
-export function drawPlayer(x, p, s, t, pose, from, blend = 1, worn = {}, days = 0, torch = false) {
+// tint (C5) overrides the shirt colour so each companion reads distinctly;
+// the hero passes none and keeps the outfit colour.
+export function drawPlayer(x, p, s, t, pose, from, blend = 1, worn = {}, days = 0, torch = false, tint = null) {
   const sin = Math.sin;
   let { bob, lean, crouch, swing, handL, handR, tool, lying, sitting, kneel } = poseOf(pose, t);
   if (from !== undefined && from !== pose && blend < 1) {
@@ -95,7 +97,7 @@ export function drawPlayer(x, p, s, t, pose, from, blend = 1, worn = {}, days = 
   if (lying) { // asleep on his side, breathing slowly, Zzz drifting up
     const br = sin(t * 1.5) * .5;
     poly(x, [pt(p, s, -8.6, .4), pt(p, s, 3.4, .4), pt(p, s, 3.4, -3.4 - br), pt(p, s, -8.6, -3.2 - br)], "#5a4a3a");
-    poly(x, [pt(p, s, 1.2, .2), pt(p, s, 6.4, .2), pt(p, s, 6.4, -4.4 - br), pt(p, s, 1.2, -4.2 - br)], "#d9573f");
+    poly(x, [pt(p, s, 1.2, .2), pt(p, s, 6.4, .2), pt(p, s, 6.4, -4.4 - br), pt(p, s, 1.2, -4.2 - br)], tint || "#d9573f");
     ell(x, p.x + 8.4 * s, p.y - (2.6 + br * .4) * s, 3.1 * s, 3 * s, "#f0cfa0");
     poly(x, [pt(p, s, 5.6, -4.4 - br), pt(p, s, 11, -4.4 - br), pt(p, s, 9.8, -6.6 - br), pt(p, s, 6.8, -6.6 - br)], "#4a3220");
     for (let n = 0; n < 3; n++) {
@@ -128,7 +130,7 @@ export function drawPlayer(x, p, s, t, pose, from, blend = 1, worn = {}, days = 
     pt(p, s, hand[0] + .75, hand[1]), pt(p, s, hand[0] - .75, hand[1])], "#f0cfa0");
   arm(-1, handL); arm(1, handR);
   const OUTFIT = { shirt: "#d9573f", suit: "#3c4450", scrubs: "#4a9a8a", jacket: "#7a5a34", oilskin: "#c9a83c", leafcloak: "#4a7a3c", hidecoat: "#8a6238" };
-  const shirt = OUTFIT[worn.body] || "#d9573f";
+  const shirt = tint || OUTFIT[worn.body] || "#d9573f";
   poly(x, [pt(p, s, -3.6, hipY + .8), pt(p, s, 3.6, hipY + .8), pt(p, s, lean + 2.9, shY), pt(p, s, lean - 2.9, shY)], shirt);
   poly(x, [pt(p, s, 0, hipY + .8), pt(p, s, 3.6, hipY + .8), pt(p, s, lean + 2.9, shY), pt(p, s, lean, shY)], shade(shirt, .86));
   poly(x, [pt(p, s, -3.6, hipY + .8), pt(p, s, 3.6, hipY + .8), pt(p, s, 3.5, hipY - .1), pt(p, s, -3.5, hipY - .1)], "#4a3826"); // belt
@@ -248,6 +250,22 @@ export function drawPlayer(x, p, s, t, pose, from, blend = 1, worn = {}, days = 
 // walk, sitting and wagging while you work, curled asleep when you sleep, standing wary while
 // wild. Same LOD rule as the animals — near the player he is full detail; a dog left staying far
 // away paints the plain silhouette. Deterministic in t like every other sprite.
+// A companion's name-initial tag (C5): a small pill over the head in their
+// colour, so who is who reads at phone zoom without a label wall.
+export function drawNameTag(x, p, s, initial, colour) {
+  const w = 9 * s, h = 8 * s, cx = p.x, cy = p.y - 19.5 * s;
+  x.save();
+  x.beginPath();
+  if (typeof x.roundRect === "function") x.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+  else x.rect(cx - w / 2, cy - h / 2, w, h);
+  x.fillStyle = colour || "#3f7fd9"; x.fill();
+  x.strokeStyle = "rgba(255,255,255,.65)"; x.lineWidth = Math.max(1, .8 * s); x.stroke();
+  x.fillStyle = "#fff"; x.font = "700 " + Math.max(7, 6.4 * s) + "px system-ui";
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(String(initial || "?").slice(0, 1).toUpperCase(), cx, cy + .4 * s);
+  x.restore();
+}
+
 export function drawDog(x, p, s, dog, t, far, pose) {
   const body = "#8a5a36", dark = "#6b4226", cream = "#e3c9a3";
   const hurt = (dog?.injury || 0) > 0, wag = dog?.state === "tamed" ? Math.sin(t * 8) * 1.6 : 0;
