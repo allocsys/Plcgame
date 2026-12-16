@@ -112,3 +112,10 @@ test("a player between tiles is drawn at the exact spot but ordered by the neare
   assert.notDeepEqual(a.log, b.log, "the sprite moved");
   for (const p of [{ x: NaN, y: 1 }, { x: 1, y: Infinity }, { x: -0.7, y: 1 }, { x: 2.6, y: 1 }]) assert.deepEqual(at(p).log, paint(rows).x.log);
 });
+
+test("remains of an earlier castaway are drawn as a cairn, and bad positions are ignored", () => {
+  const rows = ["GGG", "GGG", "GGG"], { x } = sceneFills(rows, { remains: [[1, 1]] });
+  assert.ok(x.fills.includes("#d9c9a3") && x.fills.includes("#8a8f93"));
+  assert.equal(sceneFills(rows, { remains: [[1, 1], [9, 9], [-1, 0]] }).x.fills.length, x.fills.length);
+  assert.ok(!sceneFills(rows, {}).x.fills.includes("#d9c9a3"));
+});

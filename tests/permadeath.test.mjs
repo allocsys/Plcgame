@@ -197,3 +197,9 @@ test("story memory: carry keeps the bible, drops the summary, caps the past; old
   assert.deepEqual(M.cleanMemory({ past: ["x".repeat(900), 4, ""] }).past, ["x".repeat(300)]);
   assert.equal(M.memoryText(M.emptyMem()), "");
 });
+
+test("the death text names permadeath only in that mode", () => {
+  assert.match(T.endText({ escaped: false, cause: "starved" }, "permadeath"), /gone for good/);
+  assert.doesNotMatch(T.endText({ escaped: false, cause: "starved" }, "normal"), /gone for good/);
+  assert.doesNotMatch(T.endText({ escaped: true }, "permadeath"), /gone for good/);
+});
