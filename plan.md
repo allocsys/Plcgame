@@ -2,6 +2,7 @@
 
 State at writing (2026-12-16): main at `df4ce6b` (#118), 389/389 tests pass. Todos #1-#3 are done; #4-#12 are below.
 Update (2026-12-16): Phase 1 (#4, #8) is implemented on `feat/spoilage-drying` off `cfa8185` (#119), 408/408 tests pass; #5-#7 and #9-#12 remain.
+Update (2026-12-16): rendering performance pass on `perf/static-layer` (below); phases 2-6 unchanged.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -80,6 +81,9 @@ All numbers are starting values, to be tuned by play.
 5. Sign-of-danger line the night before first contact.
 
 **Tests:** seeded simulations for risk bands: with fire about zero deaths, exposed sleeper at real but survivable risk.
+
+## Rendering performance — done (`perf/static-layer`)
+Ambient repaint used to repaint the whole island every frame (about 41,800 canvas ops, 7,278 fills, ~18ms a frame in headless Chrome at phone size; idle rAF about 28fps). Now the static picture is cached in offscreen layers, one per diagonal band (i+j) so occlusion stays exact, blitted cropped to the viewport with only dynamic bits repainted (sparkle, animals, player, flames, pennants, strips, cursor, ambient, night tint). Warm frame: about 1,180 ops, 253 fills, ~1ms; idle rAF about 54fps headless. Also: viewport culling, backing resolution capped at 2x (already was), no canvas backing-store reset per frame, no ambient double-draw during playback, adaptive ambient rate (60/30/20fps). Tree/grass sway is frozen into the layers at t=0 (under a world pixel); all other animation is unchanged. Layers rebuild on island/camp/view/scale change only. Perf guard tests in `tests/isoview.test.mjs`.
 
 ## Open questions
 - Should rotten food vanish (planned) or stay in the pack as risky food? Answered in Phase 1: it vanishes.

@@ -1,7 +1,20 @@
 // Isometric terrain painter: draws the island's tiles (codes G, F, S, R, W, M, H) onto a 2D canvas context, back to front.
-// Needs Iso (iso.js) for the projection. No DOM access, only the context it is given, so tests can pass a recording stub.
+// Needs Iso (iso.js) for the projection. No DOM access except making offscreen canvases for the static-layer cache
+// (feature-detected, and injectable via o.makeCanvas), so tests can pass a recording stub.
 // Loaded by index.html (global `IsoView`) and by the tests (CommonJS). Deterministic for a given time:
 // drawScene takes o.time in seconds (default 0) for sway, shimmer, flicker and ambient life; the same rows and time always paint the same picture.
+//
+// Performance: repainting every tile each ambient frame is tens of thousands of canvas ops, so drawScene can cache
+// the static picture (terrain, tile detail, shelters, racks, graves, fire bases) in offscreen layers, one per
+// diagonal band (i+j), and blit them back in painter order with only the dynamic bits repainted between bands:
+// water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life and the night tint.
+// Bands (not one flat layer) keep the occlusion exact: a tree in front of the player still covers him. Sway is the
+// one animation frozen into the static layers, at its t=0 pose (the same picture reduced motion shows); it leans
+// crowns and tufts by under a world pixel, while sparkle, fire, animals and ambient life keep moving.
+// Pass o.cache (a plain object kept between frames), o.viewport ({x, y, width, height} in world px, for culling)
+// and o.scale (device px per world px, so layers are rendered at backing resolution) to use it. Without a cache,
+// or where offscreen canvases are unavailable, everything paints directly exactly as before (culled to o.viewport
+// when given).
 (function () {
   "use strict";
   const Iso = typeof require == "function" && typeof module !== "undefined" && module.exports ? require("./iso.js") : globalThis.Iso;
@@ -96,8 +109,18 @@
     if (jt > .5) ell(x, cx - 2 * s, by - 1.8 * s, 2.6 * s, .9 * s, "rgba(90,140,80,.65)"); // moss
   }
 
+  // Moving sparkle on a water tile: the one tile detail repainted every frame in the cached path, so it lives apart.
+  function drawSparkle(x, v, rows, i, j, t) {
+    const p = Iso.toScreen(v, i + .5, j + .5), mx = p.x, my = p.y - up(rows, i, j), u = v.tw / Iso.TW;
+    for (let n = 0; n < 2; n++) {
+      const ph = (t * .35 + j2(i, j, n)) % 1, sx = mx + (j2(i, j, n + 2) - .5) * 18 * u + ph * 6 * u, sy = my + (j2(i, j, n + 6) - .5) * 7 * u;
+      ell(x, sx, sy, (2.6 - ph * 1.4) * u, .8 * u, "rgba(190,225,250," + (.5 * (1 - ph)).toFixed(3) + ")");
+    }
+  }
+
   // One tile: side faces (land only), then the top diamond, then its detail. t is seconds, for shimmer and sway.
-  function drawTile(x, v, rows, i, j, t) {
+  // mode "static" paints the cacheable picture (t=0, no sparkle: that is repainted per frame over the blit).
+  function drawTile(x, v, rows, i, j, t, mode) {
     const k = rows[j][i], look = LOOK[k] || UNKNOWN, v0 = Iso.toScreen(v, 0, 0);
     const d = Iso.diamond(i, j, v.tw, v.th).map(p => ({ x: p.x + v0.x, y: p.y + v0.y - look.up }));
     const jt = jitter(i, j), top = shade(look.top, .96 + jt * .09);
@@ -132,10 +155,7 @@
       const shore = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => rows[j + b] && rows[j + b][i + a] && rows[j + b][i + a] !== "W");
       if (!shore) poly(x, d, "rgba(8,34,72,.34)"); // deep water
       poly(x, [d[3], d[2], d[1], { x: mx, y: my }], "rgba(10,40,80,.16)");
-      for (let n = 0; n < 2; n++) {
-        const ph = (t * .35 + j2(i, j, n)) % 1, sx = mx + (j2(i, j, n + 2) - .5) * 18 * u + ph * 6 * u, sy = my + (j2(i, j, n + 6) - .5) * 7 * u;
-        ell(x, sx, sy, (2.6 - ph * 1.4) * u, .8 * u, "rgba(190,225,250," + (.5 * (1 - ph)).toFixed(3) + ")");
-      }
+      if (mode !== "static") drawSparkle(x, v, rows, i, j, t);
       const land = (a, b) => rows[b] && rows[b][a] && rows[b][a] !== "W";
       const foam = "rgba(235,248,255,.55)";
       if (land(i, j - 1)) line(x, d[3], d[0], foam, 1.6 * u);
@@ -189,9 +209,16 @@
 
   // Paint every tile of rows (array of equal-length strings), back to front, using the view v from Iso.view.
   // after(i, j), when given, runs right after each tile, so things standing on it are hidden by tiles drawn later (in front of it).
-  function drawTerrain(x, v, rows, after, t = 0) {
+  // vp, when given, culls tiles (and their after) that cannot reach the visible rect, tall trees and sprites included in the margin.
+  function drawTerrain(x, v, rows, after, t = 0, vp) {
     const h = rows.length, w = h ? rows[0].length : 0;
-    for (const [i, j] of Iso.order(w, h)) { drawTile(x, v, rows, i, j, t); if (after) after(i, j) }
+    for (const [i, j] of Iso.order(w, h)) {
+      if (vp) {
+        const cx = v.ox + (i - j) * v.tw / 2, cy = v.oy + (i + j + 1) * v.th / 2;
+        if (cx + v.tw < vp.x || cx - v.tw > vp.x + vp.width || cy + v.th * 1.5 < vp.y || cy - v.th * 2.5 > vp.y + vp.height) continue;
+      }
+      drawTile(x, v, rows, i, j, t); if (after) after(i, j)
+    }
   }
 
   // ---- Things standing on tiles: shelter, fire, player. p is the middle of the tile top, s scales with the tile size. ----
@@ -199,14 +226,18 @@
   function spot(v, rows, i, j) { const p = Iso.toScreen(v, i + .5, j + .5); return { x: p.x, y: p.y - up(rows, i, j) } }
   const pt = (p, s, dx, dy) => ({ x: p.x + dx * s, y: p.y + dy * s });
 
-  function drawTent(x, p, s, t) {
-    ell(x, p.x, p.y + 2 * s, 11 * s, 4 * s, "rgba(0,0,0,.3)");
-    poly(x, [pt(p, s, -10, 3), pt(p, s, 0, 3), pt(p, s, 0, -14)], "#cdb68a");
-    poly(x, [pt(p, s, 0, 3), pt(p, s, 10, 3), pt(p, s, 0, -14)], "#a68c62");
-    line(x, pt(p, s, -10, 3), pt(p, s, 0, -14), "rgba(90,70,40,.5)", .8 * s);
-    line(x, pt(p, s, -5, 3), pt(p, s, 0, -14), "rgba(90,70,40,.35)", .7 * s);
-    line(x, pt(p, s, 5, 3), pt(p, s, 0, -14), "rgba(90,70,40,.35)", .7 * s);
-    poly(x, [pt(p, s, -2.5, 3), pt(p, s, 2.5, 3), pt(p, s, 0, -5)], "#3a2e1e");
+  // part: "base" is the static tent, "pennant" the fluttering flag repainted per frame; no part paints both.
+  function drawTent(x, p, s, t, part) {
+    if (part !== "pennant") {
+      ell(x, p.x, p.y + 2 * s, 11 * s, 4 * s, "rgba(0,0,0,.3)");
+      poly(x, [pt(p, s, -10, 3), pt(p, s, 0, 3), pt(p, s, 0, -14)], "#cdb68a");
+      poly(x, [pt(p, s, 0, 3), pt(p, s, 10, 3), pt(p, s, 0, -14)], "#a68c62");
+      line(x, pt(p, s, -10, 3), pt(p, s, 0, -14), "rgba(90,70,40,.5)", .8 * s);
+      line(x, pt(p, s, -5, 3), pt(p, s, 0, -14), "rgba(90,70,40,.35)", .7 * s);
+      line(x, pt(p, s, 5, 3), pt(p, s, 0, -14), "rgba(90,70,40,.35)", .7 * s);
+      poly(x, [pt(p, s, -2.5, 3), pt(p, s, 2.5, 3), pt(p, s, 0, -5)], "#3a2e1e");
+    }
+    if (part === "base") return;
     // A little pennant that flutters, so camp reads as home from across the island.
     const fl = Math.sin(t * 5) * 1.2;
     line(x, pt(p, s, 0, -14), pt(p, s, 0, -19), "#6b4a2e", 1 * s);
@@ -223,21 +254,29 @@
     poly(x, [pt(p, s, -5, -8), pt(p, s, 5, -8), pt(p, s, 5, -10), pt(p, s, -5, -10)], "#d9c9a3");
   }
   // A drying rack: two posts and a crossbar, with strips hanging when food is on it (pale while drying, dark once ready).
-  function drawRack(x, p, s, t, drying) {
-    ell(x, p.x, p.y + 2 * s, 9 * s, 3 * s, "rgba(0,0,0,.3)");
-    for (const dx of [-7, 7]) poly(x, [pt(p, s, dx - .8, 2.6), pt(p, s, dx + .8, 2.6), pt(p, s, dx + .5, -11), pt(p, s, dx - .5, -11)], "#6b4a2e");
-    line(x, pt(p, s, -8.6, -10.4), pt(p, s, 8.6, -10.4), "#7d5836", 1.4 * s);
-    line(x, pt(p, s, -7, -4), pt(p, s, 7, -4), "rgba(107,74,46,.55)", .8 * s);
+  // part: "base" is the static frame, "strips" the swaying food repainted per frame; no part paints both.
+  function drawRack(x, p, s, t, drying, part) {
+    if (part !== "strips") {
+      ell(x, p.x, p.y + 2 * s, 9 * s, 3 * s, "rgba(0,0,0,.3)");
+      for (const dx of [-7, 7]) poly(x, [pt(p, s, dx - .8, 2.6), pt(p, s, dx + .8, 2.6), pt(p, s, dx + .5, -11), pt(p, s, dx - .5, -11)], "#6b4a2e");
+      line(x, pt(p, s, -8.6, -10.4), pt(p, s, 8.6, -10.4), "#7d5836", 1.4 * s);
+      line(x, pt(p, s, -7, -4), pt(p, s, 7, -4), "rgba(107,74,46,.55)", .8 * s);
+    }
+    if (part === "base") return;
     for (const d of drying || []) for (let n = 0; n < 3; n++) {
       const dx = -4.6 + n * 4.6, sway = Math.sin(t * 1.8 + dx) * .5;
       poly(x, [pt(p, s, dx - 1.3, -10.2), pt(p, s, dx + 1.3, -10.2), pt(p, s, dx + .9 + sway, -4.6), pt(p, s, dx - .9 + sway, -4.6)], d.ready ? "#8a5a34" : "#c98a6a");
     }
   }
-  function drawFire(x, p, s, t) {
-    ell(x, p.x, p.y + 2 * s, 8.5 * s, 3.2 * s, "rgba(0,0,0,.3)");
-    for (let n = 0; n < 5; n++) { const a = n / 5 * Math.PI * 2; ell(x, p.x + Math.cos(a) * 6.4 * s, p.y + 1.6 * s + Math.sin(a) * 2.2 * s, 1.7 * s, 1.2 * s, "#7d7f7a") }
-    poly(x, [pt(p, s, -6, 3.4), pt(p, s, -5, .4), pt(p, s, 6, 3.4), pt(p, s, 5, 6.2)], "#4a3220");
-    poly(x, [pt(p, s, -5.4, 5.6), pt(p, s, 5.4, .2), pt(p, s, 6.2, 2.4), pt(p, s, -4.6, 7.4)], "#5d4028");
+  // part: "base" is the static stones and logs, "flames" the fire itself repainted per frame; no part paints both.
+  function drawFire(x, p, s, t, part) {
+    if (part !== "flames") {
+      ell(x, p.x, p.y + 2 * s, 8.5 * s, 3.2 * s, "rgba(0,0,0,.3)");
+      for (let n = 0; n < 5; n++) { const a = n / 5 * Math.PI * 2; ell(x, p.x + Math.cos(a) * 6.4 * s, p.y + 1.6 * s + Math.sin(a) * 2.2 * s, 1.7 * s, 1.2 * s, "#7d7f7a") }
+      poly(x, [pt(p, s, -6, 3.4), pt(p, s, -5, .4), pt(p, s, 6, 3.4), pt(p, s, 5, 6.2)], "#4a3220");
+      poly(x, [pt(p, s, -5.4, 5.6), pt(p, s, 5.4, .2), pt(p, s, 6.2, 2.4), pt(p, s, -4.6, 7.4)], "#5d4028");
+    }
+    if (part === "base") return;
     // Layered flames that lean and breathe, embers rising, a thread of smoke.
     const fl = Math.sin(t * 9 + p.x) * .14 + Math.sin(t * 23 + p.y) * .07, h = 13 * (1 + fl);
     poly(x, [pt(p, s, -5, 1), pt(p, s, 5, 1), pt(p, s, fl * 9, -h)], "#e8742a");
@@ -436,27 +475,33 @@
     x.closePath(); x.strokeStyle = color; x.lineWidth = 2; x.stroke();
   }
   // Ambient life over the island: drifting cloud shadows by day, pollen motes, fireflies at night, the odd bird.
-  function ambient(x, v, t, dark) {
+  // vp, when given, culls whatever cannot reach the visible rect.
+  function ambient(x, v, t, dark, vp) {
     const W = v.width, H = v.height;
+    const vis = (cx, cy, r) => !vp || (cx + r >= vp.x && cx - r <= vp.x + vp.width && cy + r >= vp.y && cy - r <= vp.y + vp.height);
     if (dark < .7) for (let n = 0; n < 2; n++) {
       const cx = ((t * 6 + n * W * .55) % (W * 1.5)) - W * .25, cy = H * (.24 + n * .34);
-      ell(x, cx, cy, W * .17, H * .055, "rgba(20,40,30," + (.1 * (1 - dark)).toFixed(3) + ")");
-      ell(x, cx + W * .08, cy + H * .02, W * .12, H * .045, "rgba(20,40,30," + (.08 * (1 - dark)).toFixed(3) + ")");
+      if (vis(cx, cy, W * .17)) ell(x, cx, cy, W * .17, H * .055, "rgba(20,40,30," + (.1 * (1 - dark)).toFixed(3) + ")");
+      if (vis(cx + W * .08, cy + H * .02, W * .12)) ell(x, cx + W * .08, cy + H * .02, W * .12, H * .045, "rgba(20,40,30," + (.08 * (1 - dark)).toFixed(3) + ")");
     }
     for (let n = 0; n < 14; n++) {
       const px = (jitter(n, 3) * W + Math.sin(t * .5 + n * 2.1) * 14 + W) % W;
       const py = (jitter(n, 8) * H + Math.cos(t * .4 + n * 1.7) * 10 + H) % H;
+      if (!vis(px, py, 4)) continue;
       const tw = .5 + .5 * Math.sin(t * (dark > .5 ? 2.6 : 1.4) + n * 2.4);
       ell(x, px, py, dark > .5 ? 1.7 : 1.3, dark > .5 ? 1.7 : 1.3,
         dark > .5 ? "rgba(255,230,140," + (.75 * tw * dark).toFixed(3) + ")" : "rgba(255,250,215," + (.4 * tw * (1 - dark)).toFixed(3) + ")");
     }
     if (dark > .45) for (let n = 0; n < 26; n++) { // stars come out with the dark
+      const sx = jitter(n, 31) * W, sy = jitter(n, 37) * H * .8;
+      if (!vis(sx, sy, 4)) continue;
       const tw = .45 + .55 * Math.sin(t * (1 + jitter(n, 21)) + n * 2.7);
-      ell(x, jitter(n, 31) * W, jitter(n, 37) * H * .8, 1.15, 1.15, "rgba(235,242,255," + (.8 * tw * dark).toFixed(3) + ")");
+      ell(x, sx, sy, 1.15, 1.15, "rgba(235,242,255," + (.8 * tw * dark).toFixed(3) + ")");
     }
     if (dark < .5) for (let n = 0; n < 2; n++) { // butterflies wander the meadow
       const bx = (jitter(n, 41) * W + Math.sin(t * .33 + n * 2.4) * W * .16 + W) % W;
       const by = H * (.3 + n * .22) + Math.sin(t * 1.7 + n * 3) * 16;
+      if (!vis(bx, by, 10)) continue;
       const flap = Math.abs(Math.sin(t * 11 + n * 2)) * 3.4 + .8, col = n ? "#e8a7c9" : "#f2d06b";
       ell(x, bx - flap, by, 3.4, 2.3, col); ell(x, bx + flap, by, 3.4, 2.3, col);
       ell(x, bx, by, .9, 2.4, "#3a2e22");
@@ -464,30 +509,133 @@
     if (dark < .8) for (let n = 0; n < 7; n++) { // leaves drift down through the trees
       const ph = (t * .07 + jitter(n, 51)) % 1;
       const lx = (jitter(n, 53) * W + Math.sin(ph * 12 + n) * 18 + W) % W, ly = ph * H;
-      ell(x, lx, ly, 2.2, 1.3, "rgba(150,180,90," + (.55 * (1 - dark)).toFixed(3) + ")");
+      if (vis(lx, ly, 4)) ell(x, lx, ly, 2.2, 1.3, "rgba(150,180,90," + (.55 * (1 - dark)).toFixed(3) + ")");
     }
     if (dark < .6) { // a bird crosses now and then, wings beating
       const ph = (t % 26) / 26;
       if (ph < .32) {
         const bx = ph / .32 * (W + 60) - 30, by = H * .16 + Math.sin(ph * 40) * 6, flap = Math.sin(t * 10) * 4;
-        line(x, { x: bx - 7, y: by + flap }, { x: bx, y: by }, "rgba(30,40,36,.75)", 1.8);
-        line(x, { x: bx, y: by }, { x: bx + 7, y: by + flap }, "rgba(30,40,36,.75)", 1.8);
+        if (vis(bx, by, 12)) {
+          line(x, { x: bx - 7, y: by + flap }, { x: bx, y: by }, "rgba(30,40,36,.75)", 1.8);
+          line(x, { x: bx, y: by }, { x: bx + 7, y: by + flap }, "rgba(30,40,36,.75)", 1.8);
+        }
       }
     }
   }
 
+  // Offscreen canvases for the static layers, where the platform has them. Tests inject o.makeCanvas instead.
+  const defaultMake = typeof document !== "undefined" && document.createElement
+    ? (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c } : null;
+
+  // The cached frame: blit the static diagonal bands back to front, repainting only the dynamic bits of each band
+  // (sparkle, then animals, pennants, strips, flames, cursor and player in painter order) before the next band
+  // covers what stands behind it. Bands are rebuilt only when the key changes: rows, view, backing scale bucket,
+  // or where shelters, racks, remains and fire bases stand. Time, dark, animals and the player never rebuild.
+  function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
+    const w = rows[0].length, h = rows.length;
+    const places = (list, xy) => (list || []).map(xy).filter(Boolean).sort().join(";");
+    const pair = p => Array.isArray(p) && inside(p[0], p[1]) ? p[0] + "," + p[1] : null;
+    const sig = "t" + places(o.shelters, pair) + "|r" + places(o.racks, pair) + "|g" + places(o.remains, pair)
+      + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y : null);
+    // Render layers near backing resolution, bucketed so a gliding zoom does not rebuild them every frame.
+    const want = Number.isFinite(o.scale) && o.scale > 0 ? o.scale : 1;
+    const scale = Math.min(4, Math.max(.25, Math.pow(2, Math.round(Math.log2(want) * 8) / 8)));
+    const key = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height, scale, sig].join("|");
+    if (cache.key !== key || !cache.bands) {
+      const statics = new Map(), putS = (i, j, k) => { const at = i + "," + j; if (!statics.has(at)) statics.set(at, []); statics.get(at).push(k) };
+      (o.shelters || []).forEach(p => pair(p) && putS(p[0], p[1], "tent"));
+      (o.racks || []).forEach(p => pair(p) && putS(p[0], p[1], "rack"));
+      (o.remains || []).forEach(p => pair(p) && putS(p[0], p[1], "grave"));
+      (o.fires || []).forEach(f => f && inside(f.x, f.y) && putS(f.x, f.y, "fire"));
+      const bands = [];
+      for (let band = 0; band <= w + h - 2; band++) {
+        const i0 = Math.max(0, band - (h - 1)), i1 = Math.min(w - 1, band), cy = v.oy + (band + 1) * v.th / 2;
+        const x0 = Math.max(0, v.ox + (2 * i0 - band) * v.tw / 2 - v.tw / 2 - 3 * s), x1 = Math.min(v.width, v.ox + (2 * i1 - band) * v.tw / 2 + v.tw / 2 + 3 * s);
+        const y0 = Math.max(0, cy - 30 * s), y1 = Math.min(v.height, cy + 13 * s);
+        const canvas = make(Math.ceil((x1 - x0) * scale), Math.ceil((y1 - y0) * scale));
+        const bx = canvas && canvas.getContext && canvas.getContext("2d");
+        if (!bx || typeof bx.setTransform !== "function") throw new Error("no offscreen canvas");
+        bx.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
+        const water = [];
+        for (let i = i0; i <= i1; i++) {
+          const j = band - i;
+          drawTile(bx, v, rows, i, j, 0, "static");
+          if (rows[j][i] === "W") water.push([i, j]);
+          const ks = statics.get(i + "," + j); if (!ks) continue;
+          const p = spot(v, rows, i, j);
+          for (const k of ks) {
+            if (k == "tent") drawTent(bx, p, s, 0, "base"); else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
+            else if (k == "grave") drawGrave(bx, p, s); else drawFire(bx, p, s, 0, "base");
+          }
+        }
+        bands.push({ canvas, x0, y0, x1, y1, water });
+      }
+      cache.key = key; cache.bands = bands; cache.scale = scale;
+    }
+    // Dynamic items in painter order: band, then tile, then the order things were put on a tile (cursor first).
+    const items = [], add = (i, j, sub, draw) => { const p = spot(v, rows, i, j); items.push({ band: i + j, i, sub, cx: p.x, cy: p.y, draw: () => draw(p) }) };
+    (o.animals || []).forEach(a => { if (a && inside(a.x, a.y)) { const i = a.x, j = a.y, kind = a.kind; add(i, j, 0, p => { drawAnimal(x, p, s, kind, t); if ((kind == "deer" || kind == "boar") && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, kind, t) }) } });
+    (o.shelters || []).forEach(p => { if (pair(p)) { const i = p[0], j = p[1]; add(i, j, 1, q => drawTent(x, q, s, t, "pennant")) } });
+    (o.racks || []).forEach(p => { if (pair(p)) { const i = p[0], j = p[1]; add(i, j, 2, q => drawRack(x, q, s, t, (o.drying || []).filter(d => d.x === i && d.y === j), "strips")) } });
+    (o.fires || []).forEach(f => { if (f && inside(f.x, f.y)) add(f.x, f.y, 3, q => drawFire(x, q, s, t, "flames")) });
+    if (o.cursor && inside(o.cursor.i, o.cursor.j)) { const i = o.cursor.i, j = o.cursor.j; add(i, j, -1, () => ring(x, v, rows, i, j, "#ffffff", t)) }
+    const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
+    if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj))
+      add(pi, pj, 4, () => { ring(x, v, rows, pi, pj, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, pi, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0) });
+    items.sort((a, b) => a.band - b.band || a.i - b.i || a.sub - b.sub);
+    const view = vp || { x: 0, y: 0, width: v.width, height: v.height }, sc = cache.scale, margin = 46 * s + 6;
+    let next = 0;
+    cache.bands.forEach((band, bandIdx) => {
+      const dx = Math.max(band.x0, view.x), dy = Math.max(band.y0, view.y);
+      const dw = Math.min(band.x1, view.x + view.width) - dx, dh = Math.min(band.y1, view.y + view.height) - dy;
+      if (dw > 0 && dh > 0) x.drawImage(band.canvas, (dx - band.x0) * sc, (dy - band.y0) * sc, dw * sc, dh * sc, dx, dy, dw, dh);
+      for (const [i, j] of band.water) {
+        const cx = v.ox + (i - j) * v.tw / 2, cy = v.oy + (i + j + 1) * v.th / 2;
+        if (cx + 24 >= view.x && cx - 24 <= view.x + view.width && cy + 24 >= view.y && cy - 24 <= view.y + view.height) drawSparkle(x, v, rows, i, j, t);
+      }
+      while (next < items.length && items[next].band === bandIdx) {
+        const it = items[next++];
+        if (it.cx + margin >= view.x && it.cx - margin <= view.x + view.width && it.cy + margin >= view.y && it.cy - margin <= view.y + view.height) it.draw();
+      }
+    });
+  }
+
   // Terrain plus things. o = { player: {x, y} (may be fractional), shelters: [[i, j]], fires: [{x, y}],
   // dark: 0..1 (or night: bool), time: seconds, walking: bool, act: what he is doing (chop, fish, sleep, ...) }.
+  // Optional o.cache / o.viewport / o.scale / o.makeCanvas turn on the static-layer cache described at the top.
   // At night the picture is tinted blue (only where something was painted) and each fire gets a warm, flickering glow.
   function drawScene(x, v, rows, o = {}) {
-    const at = new Map(), put = (i, j, k) => { const key = i + "," + j; if (!at.has(key)) at.set(key, []); at.get(key).push(k) }, s = v.tw / Iso.TW;
+    if (!rows || !rows.length || !rows[0] || !rows[0].length) return;
+    const s = v.tw / Iso.TW, t = o.time || 0;
     const inside = (i, j) => Number.isInteger(i) && Number.isInteger(j) && j >= 0 && j < rows.length && i >= 0 && i < rows[0].length;
-    const t = o.time || 0;
-    (o.animals || []).forEach(a => inside(a.x, a.y) && put(a.x, a.y, a.kind));
+    const dark = o.dark ?? (o.night ? 1 : 0); // 0 full day .. 1 night, so dusk and dawn fade
+    const vp = o.viewport && [o.viewport.x, o.viewport.y, o.viewport.width, o.viewport.height].every(Number.isFinite) && o.viewport.width > 0 && o.viewport.height > 0 ? o.viewport : null;
+    const finish = () => {
+      if (o.time != null) ambient(x, v, t, dark, vp); // ambient life only when the caller is animating
+      if (dark > 0) {
+        x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40," + +(.38 * dark).toFixed(3) + ")";
+        if (vp) x.fillRect(vp.x - 2, vp.y - 2, vp.width + 4, vp.height + 4); else x.fillRect(0, 0, v.width, v.height);
+        x.restore();
+        for (const f of o.fires || []) if (f && inside(f.x, f.y)) {
+          const p = spot(v, rows, f.x, f.y);
+          if (vp && (p.x + 34 * s < vp.x || p.x - 34 * s > vp.x + vp.width || p.y + 34 * s < vp.y || p.y - 34 * s > vp.y + vp.height)) continue;
+          const flick = 1 + Math.sin(t * 8 + f.x * 3) * .09;
+          ell(x, p.x, p.y, 30 * s * flick, 15 * s * flick, "rgba(255,170,60," + +(.2 * dark).toFixed(3) + ")");
+          ell(x, p.x, p.y, 15 * s * flick, 7.5 * s * flick, "rgba(255,190,80," + +(.22 * dark).toFixed(3) + ")");
+        }
+      }
+    };
+    const cache = o.cache && typeof o.cache === "object" ? o.cache : null, make = o.makeCanvas || defaultMake;
+    if (cache && make && !cache.failed && typeof x.drawImage === "function") {
+      try { drawCached(x, v, rows, o, inside, s, t, vp, cache, make); finish(); return }
+      catch { cache.failed = true; cache.key = null; cache.bands = null } // no offscreen canvas here: paint directly, and do not retry every frame
+    }
+    const at = new Map(), put = (i, j, k) => { const key = i + "," + j; if (!at.has(key)) at.set(key, []); at.get(key).push(k) };
+    (o.animals || []).forEach(a => a && inside(a.x, a.y) && put(a.x, a.y, a.kind));
     (o.shelters || []).forEach(([i, j]) => inside(i, j) && put(i, j, "tent"));
     (o.racks || []).forEach(([i, j]) => inside(i, j) && put(i, j, "rack"));
     (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
-    (o.fires || []).forEach(f => inside(f.x, f.y) && put(f.x, f.y, "fire"));
+    (o.fires || []).forEach(f => f && inside(f.x, f.y) && put(f.x, f.y, "fire"));
     // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
     if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj)) put(pi, pj, "player");
@@ -499,19 +647,10 @@
         if (k == "tent") drawTent(x, p, s, t); else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
         else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
         else if (k != "player") { drawAnimal(x, p, s, k, t); if ((k == "deer" || k == "boar") && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, k, t) }
-        else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, j) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0) }
+        else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0) }
       }
-    }, t);
-    const dark = o.dark ?? (o.night ? 1 : 0); // 0 full day .. 1 night, so dusk and dawn fade
-    if (o.time != null) ambient(x, v, t, dark); // ambient life only when the caller is animating
-    if (dark > 0) {
-      x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40," + +(.38 * dark).toFixed(3) + ")"; x.fillRect(0, 0, v.width, v.height); x.restore();
-      for (const f of o.fires || []) if (inside(f.x, f.y)) {
-        const p = spot(v, rows, f.x, f.y), flick = 1 + Math.sin(t * 8 + f.x * 3) * .09;
-        ell(x, p.x, p.y, 30 * s * flick, 15 * s * flick, "rgba(255,170,60," + +(.2 * dark).toFixed(3) + ")");
-        ell(x, p.x, p.y, 15 * s * flick, 7.5 * s * flick, "rgba(255,190,80," + +(.22 * dark).toFixed(3) + ")");
-      }
-    }
+    }, t, vp);
+    finish();
   }
 
   const api = { LOOK, shade, drawTerrain, drawScene };
