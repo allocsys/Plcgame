@@ -7,6 +7,7 @@
   const Ch = node ? require("./character.js") : globalThis.Character;
   const Cond = node ? require("./conditions.js") : globalThis.Conditions;
   const Mood = node ? require("./mood.js") : globalThis.Mood;
+  const Dreams = node ? require("./dreams.js") : globalThis.Dreams;
   const Mem = node ? require("./memory.js") : globalThis.Memory;
   const Turn = node ? require("./turn.js") : globalThis.Turn;
 
@@ -21,6 +22,13 @@
     out.push(h("Sky"), p("It is " + Survival.seasonOf(g) + ", day " + Survival.seasonDay(Survival.dayNum(g.time)) + " of " + Survival.SEASON_LEN + ". Today: " + Survival.WEATHER[Survival.weatherOf(g)].name + ". " + Survival.forecast(g).text));
     const moodLine = "Mood: " + Mood.band(g).kind + " (" + Math.round(Mood.moodOf(g)) + "/100)" + (Mood.report(g).length ? ", " + Mood.report(g).map(r => r.label + " for " + r.left + " more ticks").join(", ") : "") + ".";
     out.push(h("Spirits"), p(moodLine));
+    if (Dreams.DREAMS[g.omens?.dreamKind]) out.push(p("Last dream (day " + g.omens.dreamDay + "): " + Dreams.DREAMS[g.omens.dreamKind].label + "."
+      + (Dreams.OMENS[g.omens.omenKind] ? " Last omen (day " + g.omens.omenDay + "): " + Dreams.OMENS[g.omens.omenKind].label + "." : "")));
+    else if (Dreams.OMENS[g.omens?.omenKind]) out.push(p("Last omen (day " + g.omens.omenDay + "): " + Dreams.OMENS[g.omens.omenKind].label + "."));
+    { const marked = Dreams.milestoneList(g), next = Dreams.nextMilestones(g);
+      out.push(h("Milestones"), ...(marked.length ? [ul(marked.map(m => "Day " + m.day + " — " + m.label))] : [p("None marked yet.")]),
+        ...(next.length ? [p("Still ahead: " + next.map(m => m.hint.charAt(0).toLowerCase() + m.hint.slice(1)).join("; ") + ".")] : [p("Every milestone marked. The island has no more firsts to give.")]));
+    }
     if (g.illness > 0) { const stage = Survival.illnessStage(g);
       out.push(h("Health"), p("You are " + stage.label + (g.sick?.cause && g.sick.cause !== "unknown" ? ", from " + g.sick.cause : "")
         + ". " + stage.why.replace(/^./, c => c.toUpperCase()) + ". Remedy: " + stage.hint + "."
@@ -80,7 +88,10 @@
       ...(S.mode === "permadeath" ? [p("Permadeath: one life. If he dies, he is gone for good.")] : []),
       ...(c.traits.length ? [h("Traits"), dl(c.traits.map(k => { const t = Ch.TRAITS[k]; return [t.name, "", [t.up, t.down].filter(Boolean).join("; ")] }))] : []),
       ...(S.legacy.length ? [h("Before you"), ...S.legacy.map(r => p((r.name || "A castaway") + ", " + Ch.BACKGROUNDS[r.bg].name.toLowerCase() + ", lasted " + days(r.days) + " and " + r.cause + "."))] : []),
-      ...(found.length ? [h("Remains found"), ...found.map(k => p(k.who + "'s camp at " + k.x + "," + k.y))] : [])];
+      ...(found.length ? [h("Remains found"), ...found.map(k => p(k.who + "'s camp at " + k.x + "," + k.y))] : []),
+      h("Milestones"),
+      ...(Dreams.milestoneList(g).length ? [dl(Dreams.milestoneList(g).map(m => [m.label, "day " + m.day]))] : [p("None marked yet.")]),
+      ...(Dreams.nextMilestones(g).length ? [p("Still ahead: " + Dreams.nextMilestones(g).map(m => m.hint.charAt(0).toLowerCase() + m.hint.slice(1)).join("; ") + ".")] : [])];
     const abilities = [h("Stats"), dl(Object.entries(Ch.STATS).map(([k, d]) => [d.name, c[k] + "/5", d.info])),
       h("Skills"), dl(Ch.SKILLS.map(k => [cap(k), skill(g, k)]))];
     const moodTarget = Mood.target(g, Survival.moodContext(g, S.world)), drivers = moodTarget.drivers;
