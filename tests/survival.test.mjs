@@ -608,3 +608,13 @@ test("a plan may name the food to eat; anything else is dropped", () => {
   S.runPlan(s, W, p, ALWAYS);
   assert.deepEqual([s.inv.berries, s.inv.cooked], [0, 0], "the named berries went first, then the best food");
 });
+
+test("runPlan stamps every event with the clock, trail position and vitals", () => {
+  const Sv = S, world = Sv.genWorld(7), g = Sv.newGame(world);
+  const r = Sv.runPlan(g, world, Sv.sanitizePlan({ steps: [{ act: "goto", to: "forest" }, { act: "chop" }, { act: "wait" }] }, world), () => 0.5);
+  assert.ok(r.events.length >= 2);
+  let t = 0, at = 0;
+  for (const ev of r.events) { assert.ok(ev.t >= t && ev.at >= at && ev.at < r.trail.length); t = ev.t; at = ev.at; assert.equal(typeof ev.v.hunger, "number"); }
+  assert.equal(r.events.at(-1).t, g.time);
+  assert.deepEqual(r.events.at(-1).v, Sv.vitals(g));
+});

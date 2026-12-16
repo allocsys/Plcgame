@@ -34,6 +34,8 @@ The island is drawn on a 2D canvas as an isometric view (`iso.js` for the math, 
 
 **Browser smoke test** (by hand, not in CI, nothing added to the repo's dependencies): in any scratch folder run `npm i playwright-core`, then from the repo `PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core/index.mjs node scripts/smoke.mjs`. It serves the repo, opens it in headless Chrome at phone size with no API key, plays a few turns, opens the menu, journal, craft panel, item menu and settings, checks that nothing overflows the screen and that the console stays clean. Set `CHROME` for another Chrome path and `SHOTS=/dir` to save screenshots.
 
+**Pacing:** plans play back over time (walking, work with a progress bubble, moving clock and needs). Tap the island or press Escape to skip; add `?fast` to the URL to turn playback off (the smoke test uses it).
+
 **Live-key check** (by hand, costs a few small calls): `ANTHROPIC_API_KEY=... OPENAI_API_KEY=... GEMINI_API_KEY=... node scripts/live.mjs` runs an opening and a command per provider. Then on the deployed site: add a key in Settings, check the opening story appears, type a free-form command and see the walk and results, reload and see the game is still there, and check the browser console for errors.
 
 ## Deploy

@@ -291,3 +291,23 @@ test("itemMenu: herbs need an injury or illness", () => {
   g.illness = 1;
   assert.equal(T.itemMenu("herbs", g, world).actions[0].why, "");
 });
+
+test("timeline: walk, work and say steps with clock and vitals", () => {
+  const v = n => ({ hp: 10, hunger: n, thirst: n, warmth: n, energy: n });
+  const trail = [[0, 0], [1, 0], [2, 0]];
+  const steps = T.timeline([
+    { act: "goto", ok: true, msg: "You arrive.", notes: [], t: 2, at: 2, v: v(90) },
+    { act: "chop", ok: true, msg: "You gather 2 wood.", notes: [], t: 5, at: 2, v: v(80) },
+    { act: "eat", ok: false, msg: "You have nothing to eat.", notes: [], t: 5, at: 2, v: v(80) }
+  ], trail, { t: 0, v: v(100) });
+  assert.deepEqual(steps.map(s => s.kind), ["walk", "say", "work", "say", "say"]);
+  assert.deepEqual(steps[0].trail, trail);
+  assert.deepEqual([steps[2].act, steps[2].t0, steps[2].t1, steps[2].v0.hunger, steps[2].v1.hunger], ["chop", 2, 5, 90, 80]);
+  assert.deepEqual(steps[4].lines, [["dice no", "You have nothing to eat."]]);
+});
+
+test("timeline: a long plan is squeezed under the time cap", () => {
+  const events = Array.from({ length: 6 }, (_, i) => ({ act: "sleep", ok: true, msg: "z", notes: [], t: (i + 1) * 8, at: 0 }));
+  const total = T.timeline(events, [[0, 0]], { t: 0, v: {} }).reduce((n, s) => n + (s.ms || 0), 0);
+  assert.ok(total > 0 && total <= T.PLAY_MAX_MS + 6);
+});

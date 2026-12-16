@@ -35,7 +35,7 @@ try {
   const logCount = () => page.locator("#log p").count();
   const settle = () => page.waitForFunction(() => !document.body.classList.contains("busy"), null, { timeout: 15000 });
 
-  await page.goto(url);
+  await page.goto(url + "?fast");
   await page.waitForSelector("#log p", { state: "attached" });
   ok((await page.locator("#log p").first().textContent()).length > 20, "opening text shows with no API key");
   const cv = await page.locator("#map").evaluate(c => ({ w: c.width, h: c.height, cw: c.clientWidth, ch: c.clientHeight }));
@@ -73,6 +73,7 @@ try {
   await page.touchscreen.tap(box.x + box.width * .5, box.y + box.height * .35);
   await settle();
   ok(await logCount() >= n3, "tapping the world does not break the game");
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close() }); // a tap on the player opens the craft panel
   await shot("3-after-tap");
 
   // Item menu: tapping a pack item opens a bubble and does nothing until an action is picked.
@@ -143,6 +144,20 @@ try {
     await b.click(); await settle();
   }
   ok(true, "played 12 suggested turns");
+
+  // Natural pacing (without ?fast): work plays with a progress bubble and a tap on the world skips it.
+  await page.goto(url);
+  await page.waitForSelector("#log p", { state: "attached" });
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); S = Turn.fresh(7); paint(); ui(); start(); document.querySelector("#toasts").replaceChildren() });
+  await page.evaluate(() => { run(Survival.sanitizePlan({ steps: [{ act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }] }, S.world), "wait") });
+  await page.locator("#work").waitFor({ state: "visible" });
+  ok(/Waiting/.test(await page.locator("#work").textContent()), "work shows a progress bubble");
+  await shot("7-working");
+  const t0 = Date.now(), mb = await page.locator("#map").boundingBox();
+  await page.touchscreen.tap(mb.x + mb.width * .15, mb.y + mb.height * .2);
+  await settle();
+  ok(Date.now() - t0 < 2500 && !(await page.locator("#work").isVisible()), "a tap skips the playback");
+  ok(await page.evaluate(() => S.log.filter(e => e[1] == "You wait.").length == 6 && [...document.querySelectorAll("#log p")].filter(p => p.textContent == "You wait.").length == 6), "every line is logged once after a skip");
   await shot("6-later");
 } catch (e) {
   problems.push("script error: " + e.message);
