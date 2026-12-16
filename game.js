@@ -62,7 +62,7 @@ const toEnd = () => { const s = $("#story"); s.scrollTop = s.scrollHeight };
 // A log line as a brief toast over the world (your own commands are skipped). The full history stays in the story and the journal.
 function toast(c, t) {
   if (c == "you") return;
-  const host = $("#toasts"), e = document.createElement("p"); e.className = "toast " + c; e.textContent = t; host.append(e);
+  const host = $("#toasts"), e = document.createElement("p"); e.className = "toast " + c; const body = document.createElement("span"); body.textContent = t; e.append(body); host.append(e); // the span is clamped, so padding never shows a cut-off line
   while (host.children.length > 3) host.firstChild.remove();
   setTimeout(() => e.remove(), Math.min(8000, 3200 + t.length * 25))
 }
