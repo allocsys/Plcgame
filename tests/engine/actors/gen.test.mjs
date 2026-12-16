@@ -55,6 +55,7 @@ test("gen: a newcomer joins on a yes, waits on a no, then moves on", () => {
   assert.equal(refused.outcome, "refuse");
   assert.equal(S.partySize(g), 1, "a refusal does not join");
   assert.ok(g.newcomer, "they wait a while after refusing");
+  g.time += 1; // a refused offer cannot be re-rolled in the same tick (#168)
   const joined = S.offerJoin(g, () => 0);
   assert.equal(joined.outcome, "accept");
   assert.equal(S.partySize(g), 2);
@@ -80,6 +81,7 @@ test("gen: wary newcomers refuse more; a death frees a slot for a recruit", () =
   S.rollArrival(g, "cave", () => 0, world);
   g.newcomer.char = { ...g.newcomer.char, traits: ["loyal"] };
   g.newcomer.rel = S.startRel(g.newcomer.char, g.char);
+  g.time += 1; // a refused offer cannot be re-rolled in the same tick (#168)
   const joined = S.offerJoin(g, () => 0);
   assert.equal(joined.outcome, "accept");
   assert.equal(g.actors.length, 4, "dead kept, recruit added");

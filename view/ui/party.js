@@ -69,8 +69,21 @@ let __api;
     const row = el("div", null, "row");
     if (view.joined) row.append(btn("Welcome aboard", "primary", close));
     else {
-      row.append(btn("Turn away", "", hooks.onRefuse), btn("Later", "", close),
-        btn(view.outcome ? "Offer again" : "Offer a place", "primary", hooks.onOffer));
+      const turn = btn("Turn away", "", hooks.onRefuse);
+      turn.disabled = !!view.off;
+      row.append(turn, btn("Later", "", close));
+      if (view.counter) { // their counter can be accepted as-is (#169)
+        const agree = btn("Agree: " + proposalLabel(view.counter), "primary", () => hooks.onAcceptCounter(view.counter));
+        agree.disabled = !!view.off;
+        row.append(agree);
+      } else {
+        const offer = btn(view.outcome ? "Offer again" : "Offer a place", "primary", hooks.onOffer);
+        // Just refused/countered this tick: re-asking cannot change the
+        // answer until time passes (#168); busy/over locks it too (#171).
+        offer.disabled = !!view.off || !!view.askWait;
+        if (view.askWait && !view.off) offer.title = "Give them a moment — ask again later";
+        row.append(offer);
+      }
     }
     kids.push(row);
     open(view.card.name + " is here", ...kids);
@@ -83,13 +96,14 @@ let __api;
   let stripKey = "";
   function strip(party, hooks) {
     const list = chips(party), box = $("#party");
-    const key = JSON.stringify(list);
+    const key = JSON.stringify(list) + (hooks.off ? "|off" : "");
     if (key === stripKey) return;
     stripKey = key;
     box.hidden = !list.length;
     box.replaceChildren(...list.map(c => {
       const b = btn(null, "pchip" + (c.newcomer || c.rescue || c.crisis ? " newcomer" : ""),
         () => c.crisis ? hooks.onCrisis() : c.rescue ? hooks.onRescue() : c.newcomer ? hooks.onNewcomer() : hooks.onActor(c.id));
+      b.disabled = !!hooks.off;
       b.setAttribute("aria-label", c.rescue ? c.name + ", " + c.taskText
         : c.newcomer ? "Meet " + c.name + ", waiting" : c.name + ", " + c.taskText + ", mood " + c.moodBand);
       const t = el("span", null, "pchip-t");
@@ -132,9 +146,11 @@ let __api;
       tabs.append(b);
     }
     const kids = [tabs];
-    if (party.newcomer) kids.push(iconBtn("person", party.newcomer.name + " is waiting — meet them", "pmeet", hooks.onNewcomer));
+    if (party.newcomer) { const meet = iconBtn("person", party.newcomer.name + " is waiting — meet them", "pmeet", hooks.onNewcomer);
+      meet.disabled = !!view.off; kids.push(meet); }
     const head = el("div", null, "pcard plain"); head.append(...card(view.card, colourFor(actor.id))); kids.push(head, needs(actor));
-    if (!actor.hero && actor.alive) kids.push(iconBtn("talk", "Talk to " + actor.name, "primary ptalk", () => hooks.onTalk(actor.id)));
+    if (!actor.hero && actor.alive) { const talk = iconBtn("talk", "Talk to " + actor.name, "primary ptalk", () => hooks.onTalk(actor.id));
+      talk.disabled = !!view.off; kids.push(talk); }
     if (!actor.hero) kids.push(dl(relationRows(actor)));
     else kids.push(el("p", "Mood: " + actor.moodBand + " (" + actor.mood + ").", "pnote"));
     kids.push(el("p", packLine(actor), "pnote"));
@@ -145,6 +161,7 @@ let __api;
       const seg = el("div", null, "pseg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Rationing policy");
       for (const r of RATIONS) {
         const b = btn(r.label, party.ration === r.key ? "on" : "", () => hooks.onRation(r.key));
+        b.disabled = !!view.off;
         b.setAttribute("aria-pressed", String(party.ration === r.key)); seg.append(b);
       }
       kids.push(seg);
@@ -161,20 +178,30 @@ let __api;
       ". Mood " + actor.moodBand + ", bond " + (actor.bondLabel || actor.bond) + ".", "pnote")];
     if (actor.reaction) kids.push(el("p", actor.reaction, "poutcome")); // L2: how they read their leader
     const grid = el("div", null, "pprops");
-    for (const p of PROPOSALS) grid.append(iconBtn(p.icon, p.label, "pprop", () => hooks.onProposal(p.proposal, p.label)));
+    for (const p of PROPOSALS) {
+      const b = iconBtn(p.icon, p.label, "pprop", () => hooks.onProposal(p.proposal, p.label));
+      b.disabled = !!view.off || !!actor.askWait; // #171 busy/over, #168 just answered
+      grid.append(b);
+    }
     kids.push(grid);
+    if (actor.askWait && !view.off)
+      kids.push(el("p", actor.name + " has just answered — give them a moment before asking again.", "pnote"));
     const form = el("form", null, "ptalk-form"), input = el("input");
     input.placeholder = "Or say it: “" + actor.name + ", guard the camp”";
     input.setAttribute("aria-label", "Say something to " + actor.name);
     input.autocomplete = "off"; input.enterKeyHint = "send";
-    form.append(input, btn("Say", "primary", null));
+    input.disabled = !!view.off || !!actor.askWait;
+    const say = btn("Say", "primary", null);
+    say.disabled = !!view.off || !!actor.askWait;
+    form.append(input, say);
     form.onsubmit = e => { e.preventDefault(); const v = input.value.trim(); if (v) { input.value = ""; hooks.onText(v) } };
     kids.push(form);
     if (view.outcome) kids.push(el("p", view.outcome, "poutcome"));
     if (view.counter) {
       const row = el("div", null, "row");
-      row.append(btn("No, leave it", "", () => hooks.onDeclineCounter()),
-        btn("Agree: " + proposalLabel(view.counter), "primary", () => hooks.onAcceptCounter(view.counter)));
+      const agree = btn("Agree: " + proposalLabel(view.counter), "primary", () => hooks.onAcceptCounter(view.counter));
+      agree.disabled = !!view.off; // accepting their counter is not a re-ask (#168)
+      row.append(btn("No, leave it", "", () => hooks.onDeclineCounter()), agree);
       kids.push(row);
     }
     kids.push(btn("Back to " + actor.name + "'s sheet", "pback", () => hooks.onBack(actor.id)));

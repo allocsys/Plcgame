@@ -14,7 +14,7 @@ import { weatherOf, weatherOfDay } from "../core/weather.js";
 import Sites from "../world/sites.js";
 import { PARTY_CAP, addActor, aliveActors, heroOf, makeActor } from "./actor.js";
 import { cleanRel, startRel } from "./bond.js";
-import { makeProposal, persuade } from "./talk.js";
+import { applyProposal, makeProposal, persuade } from "./talk.js";
 import { recordParty } from "./party-log.js";
 
 export const POOL_SIZE = 4, PICK_CAP = 2; // offer about 4, pick up to 2, party cap 3 (plan.md defaults)
@@ -140,6 +140,7 @@ export function cleanNewcomer(v, time, heroChar) {
   if (leavesAt <= time) return null;
   return { kind: v.kind, char, x: v.x, y: v.y,
     arrivedAt: isInt(v.arrivedAt) ? clamp(v.arrivedAt, 0, time) : time, leavesAt,
+    askWaitAt: isInt(v.askWaitAt) && v.askWaitAt >= 0 && v.askWaitAt <= time ? v.askWaitAt : null, // additive (#168)
     rel: cleanRel(v.rel, char, heroChar) };
 }
 
@@ -147,17 +148,26 @@ export function cleanNewcomer(v, time, heroChar) {
 // persuasion roll (wary/proud types may refuse). Accept: they join as a full
 // actor with their own needs and pack, if the living cap allows. Refuse or
 // counter: they stay waiting until leavesAt, then move on (tick clears it).
-export function offerJoin(s, rng) {
-  const n = s?.newcomer;
-  if (!n) return { outcome: "none", actor: null };
-  const hero = heroOf(s), def = ARRIVALS[n.kind];
+// The waiting newcomer as a would-be actor: arrival needs/pack, provisional
+// relation, and the same-tick ask guard carried across offers (#168).
+function newcomerActor(s) {
+  const n = s.newcomer, hero = heroOf(s), def = ARRIVALS[n.kind];
   const actor = makeActor(n.char, n.x, n.y);
   actor.rel = cleanRel(n.rel, n.char, hero.char);
   actor.hunger = def.hunger; actor.thirst = def.thirst; actor.energy = def.energy;
+  actor.askWaitAt = Number.isInteger(n.askWaitAt) ? n.askWaitAt : null;
   for (const [k, v] of Object.entries(def.inv)) if (k in actor.inv) actor.inv[k] = v;
+  return actor;
+}
+
+export function offerJoin(s, rng) {
+  const n = s?.newcomer;
+  if (!n) return { outcome: "none", actor: null };
+  const actor = newcomerActor(s);
   const answer = persuade(s, actor, makeProposal("join"), rng);
+  if (answer.outcome === "wait") return { ...answer, actor: null }; // asked already this tick (#168)
   if (answer.outcome !== "accept") {
-    n.rel = actor.rel;
+    n.rel = actor.rel; n.askWaitAt = actor.askWaitAt;
     recordParty(s, "refuse", null, n.char.name + " would not join the party yet.");
     return { ...answer, actor: null };
   }
@@ -166,6 +176,26 @@ export function offerJoin(s, rng) {
   s.newcomer = null;
   recordParty(s, "join", joined, joined.char.name + " joined the party.");
   return { ...answer, actor: joined };
+}
+
+// The hero accepts the newcomer's counter to a join offer (#169): they join
+// on their terms, no second roll — camp at the edge (guard stance) for a
+// join counter, or their need-first counter (rest/feed) as their first
+// order. The living cap still applies; at the cap they keep waiting.
+export function acceptJoinCounter(s, counter) {
+  const n = s?.newcomer;
+  if (!n) return { outcome: "none", actor: null };
+  const terms = counter && makeProposal(counter.kind, counter);
+  if (!terms) return { outcome: "none", actor: null };
+  const actor = newcomerActor(s);
+  const joined = addActor(s, actor);
+  if (!joined) return { outcome: "full", actor: null };
+  joined.askWaitAt = null;
+  if (terms.kind === "join") joined.stance = "guard"; // camp at the edge first
+  else applyProposal(joined, terms, s.time || 0);
+  s.newcomer = null;
+  recordParty(s, "join", joined, joined.char.name + " joined the party, on their terms.");
+  return { outcome: "accept", actor: joined, counter: terms };
 }
 
 // The hero turns them away (or ignores them past leavesAt, in tick): gone.

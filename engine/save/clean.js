@@ -144,6 +144,7 @@ function cleanActor(raw, world, time, id, heroChar) {
   out.deathCause = out.hp <= 0 && typeof s.deathCause === "string" ? s.deathCause.slice(0, 60) : null;
   out.fate = ["rescued", "deserted"].includes(s.fate) && out.hp > 0 ? s.fate : null; // additive (C6/L3): boarded or gone
   out.fateAt = out.fate && isInt(s.fateAt) ? clamp(s.fateAt, 0, time) : null;
+  out.askWaitAt = isInt(s.askWaitAt) && s.askWaitAt >= 0 && s.askWaitAt <= time ? s.askWaitAt : null; // additive (#168): old saves may be asked at once
   return out;
 }
 

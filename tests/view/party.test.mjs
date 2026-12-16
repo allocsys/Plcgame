@@ -126,3 +126,49 @@ test("raft departure and crisis model: capacity, supplies, choices, chip", async
   const chip = chips(party)[0];
   assert.ok(chip.crisis && /may desert · 40h/.test(chip.taskText), "crisis is a strip chip");
 });
+
+test("#172 cardFor reads nested sheet stats and flat char stats alike", async () => {
+  const { cardFor } = await import("../../app/party-data.js");
+  const sheet = { name: "Mara", age: 34, bg: "fisher", traits: [],
+    stats: { int: 5, intuition: 4, strength: 2, endurance: 4, dex: 3, will: 1 } };
+  assert.deepEqual(cardFor(sheet).stats.map(([, v]) => v), [5, 4, 2, 4, 3, 1],
+    "Hud sheet shape (stats nested) shows real stats, not all 3s");
+  const flat = { name: "Ivo", age: 41, bg: "fisher", traits: [],
+    int: 2, intuition: 3, strength: 4, endurance: 4, dex: 2, will: 3 };
+  assert.deepEqual(cardFor(flat).stats.map(([, v]) => v), [2, 3, 4, 4, 2, 3],
+    "raw char shape (stats flat) still works");
+  // The joined arrival card is the real companion, age/background/stats intact.
+  const S = Turn.fresh(7, { name: "Joe" });
+  S.g.newcomer = { kind: "wreck", char: { ...flat }, x: S.g.x, y: S.g.y, arrivedAt: 0, leavesAt: 48, rel: null };
+  const res = Sv.offerJoin(S.g, () => 0);
+  assert.equal(res.outcome, "accept");
+  const card = cardFor(res.actor.char);
+  assert.equal(card.age, 41); assert.equal(card.name, "Ivo");
+  assert.deepEqual(card.stats.map(([, v]) => v), [2, 3, 4, 4, 2, 3], "no fake age-30 all-3s card");
+});
+
+test("#186 rescued/deserted companions are not commandable companions", async () => {
+  const { companionsOf } = await import("../../app/party-data.js");
+  const S = Turn.fresh(7, { name: "Joe" }, { party: Sv.candidatePool(7).slice(0, 2) });
+  assert.equal(companionsOf(S.g).length, 2);
+  S.g.actors[1].fate = "rescued"; // sailed away, hp intact
+  assert.deepEqual(companionsOf(S.g).map(a => a.id), [S.g.actors[2].id],
+    "a rescued companion is no longer listed for orders");
+  S.g.actors[2].fate = "deserted";
+  assert.deepEqual(companionsOf(S.g), []);
+});
+
+test("#171 party controls are off while busy or game over; #168 wait wording", async () => {
+  const { controlsOff } = await import("../../view/ui/party-model.js");
+  assert.equal(controlsOff(false, false), false);
+  assert.equal(controlsOff(true, false), true, "busy (playback/AI wait) disables party buttons");
+  assert.equal(controlsOff(false, true), true, "game over disables party buttons");
+  assert.match(outcomeLine("Mara", { outcome: "wait" }), /moment|later/i,
+    "the same-tick wait reads plainly");
+  // Hud flags who was just refused, so the view can disable repeat asks.
+  const S = Turn.fresh(7, { name: "Joe" }, { party: Sv.candidatePool(7).slice(0, 1) });
+  Sv.persuade(S.g, S.g.actors[1], Sv.makeProposal("split"), () => 0.999);
+  assert.equal(Hud.party(S.g).actors[1].askWait, true, "refused this tick: askWait on the sheet data");
+  S.g.time += 1;
+  assert.equal(Hud.party(S.g).actors[1].askWait, false, "a tick later the ask is open again");
+});
