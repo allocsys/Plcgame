@@ -475,13 +475,13 @@ test("a state carries the world seed for its weather and cleanState never trusts
 });
 
 test("bad weather chills you on top of day or night, and a shelter keeps most of it out", () => {
-  const warmth = (kind, o = {}) => { const s = at(2, 2, { time: hour(dayOf(kind), 4), warmth: 80, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
+  const warmth = (kind, o = {}) => { const s = at(2, 2, { time: hour(dayOf(kind), 4), warmth: 80, worn: {}, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
   assert.equal(warmth("rain"), 80 + S.WARM.day + S.WEATHER.rain.chill);
   assert.equal(warmth("cold"), 80 + S.WARM.day + S.WEATHER.cold.chill);
   assert.equal(warmth("storm"), 80 + S.WARM.day + S.WEATHER.storm.chill);
   assert.ok(warmth("storm") < warmth("rain") && warmth("rain") < 81);
   // Night in a storm: much colder in the open, and a shelter keeps 40% of it.
-  const night = o => { const s = at(2, 2, { time: hour(dayOf("storm"), 18), warmth: 80, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
+  const night = o => { const s = at(2, 2, { time: hour(dayOf("storm"), 18), warmth: 80, worn: {}, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
   const open = night({}), cover = night({ shelters: ["2,2"] });
   assert.ok(Math.abs(open - (80 + S.WARM.night + S.WEATHER.storm.chill)) < 1e-9);
   assert.ok(Math.abs(cover - (80 + (S.WARM.night + S.WEATHER.storm.chill) * S.WARM.shelterKeeps)) < 1e-9);

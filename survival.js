@@ -222,15 +222,42 @@
     return null;
   }
 
+  // ---- Clothing, wetness and beds ----
+  // A garment fills one slot and has warm (the share of cold it keeps out) and rain (the share of rain it sheds). Heavy warm clothes
+  // make a hot, clear midday uncomfortable. Everyone starts in what their background wears; the rest is made from leaves and hides.
+  const GARMENTS = {
+    shirt: { name: "shirt", slot: "body", warm: 0.08, rain: 0.05 },
+    suit: { name: "office suit", slot: "body", warm: 0.12, rain: 0.05 },
+    scrubs: { name: "scrubs", slot: "body", warm: 0.06, rain: 0.02 },
+    jacket: { name: "jacket", slot: "body", warm: 0.25, rain: 0.4 },
+    oilskin: { name: "oilskin coat", slot: "body", warm: 0.18, rain: 0.7 },
+    leafcloak: { name: "leaf cloak", slot: "body", warm: 0.15, rain: 0.35, make: { leaves: 6 } },
+    hidecoat: { name: "hide coat", slot: "body", warm: 0.35, rain: 0.55, make: { hides: 3 } },
+    hidecap: { name: "hide cap", slot: "head", warm: 0.1, rain: 0.2, make: { hides: 1 } }
+  };
+  const SLOTS = ["body", "head"], MAX_WARM = 0.6, MAX_RAIN = 0.8, HEAVY = 0.3;
+  const BED = { leaves: 4 }, STIFF_TICKS = 12;
+  const WET = { rain: 8, storm: 14, dryFire: 12, dryCover: 5, dryClear: 5, dryDamp: 2, chill: 100, sick: 0.04 }; // wetness per tick; WET.chill = wetness per point of chill
+  const clothes = s => {
+    let warm = 0, rain = 0;
+    for (const slot of SLOTS) { const g = GARMENTS[s.worn?.[slot]]; if (g) { warm += g.warm; rain += g.rain; } }
+    return { warm: Math.min(MAX_WARM, warm), rain: Math.min(MAX_RAIN, rain) };
+  };
+  const wetLabel = w => w >= 60 ? "soaked" : w >= 25 ? "wet" : w >= 8 ? "damp" : "dry";
+  // Beds sit on a tile like shelters do.
+  const bedHere = s => (s.beds || []).includes(s.x + "," + s.y);
+
   // ---- State ----
   const FOOD = ["cooked", "berries", "fish", "meat"];
-  const emptyInv = () => ({ wood: 0, berries: 0, fish: 0, meat: 0, cooked: 0, herbs: 0 });
+  const emptyInv = () => ({ wood: 0, berries: 0, fish: 0, meat: 0, cooked: 0, herbs: 0, leaves: 0, hides: 0 });
+  const startWear = c => ({ body: Ch.BACKGROUNDS[c.bg]?.wear in GARMENTS ? Ch.BACKGROUNDS[c.bg].wear : "shirt", head: null });
   function newGame(world, char) {
     const [x, y] = world.start, c = Ch.clean(char), max = HP_MAX + Ch.mods(c).hp;
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), fresh: { fish: 0, meat: 0 }, spear: false, fires: [], shelters: [], signalDays: [],
+      inv: emptyInv(), fresh: { fish: 0, meat: 0 }, spear: false, fires: [], shelters: [], beds: [], signalDays: [],
+      wet: 0, worn: startWear(c), gear: [], stiff: 0,
       over: false, escaped: false, cause: null
     };
   }
@@ -253,6 +280,10 @@
     out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
     out.spear = s.spear === true;
+    out.beds = (Array.isArray(s.beds) ? s.beds : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
+    out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
+    out.gear = [...new Set(Array.isArray(s.gear) ? s.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
+    if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
     for (const k of RAW) out.fresh[k] = isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time; // old saves: the stock counts as fresh
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
     out.escaped = s.escaped === true;
@@ -313,6 +344,10 @@
     treat:   { ticks: 2, base: null, needs: "herbs and an injury or illness", info: "use a herb to treat" },
     spear:   { ticks: 2, base: null, needs: WOOD.spear + " wood", info: "carve a spear (better fishing and hunting)" },
     signal:  { ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue" },
+    bed:     { ticks: 4, base: null, needs: BED.leaves + " leaves, dry ground to build on", info: "make a bed of leaves on this tile (better rest on open ground, no stiffness)" },
+    make:    { ticks: 3, base: null, needs: "materials: " + Object.entries(GARMENTS).filter(([, g]) => g.make).map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ")).join("; "), info: "sew a garment from leaves or hides and put it on: {\"act\":\"make\",\"item\":\"hidecoat\"} (leafcloak, hidecoat, hidecap)" },
+    wear:    { ticks: 1, base: null, needs: "a garment you own", info: "put on a garment you carry: {\"act\":\"wear\",\"item\":\"jacket\"}" },
+    strip:   { ticks: 1, base: null, needs: "something worn", info: "take off a garment or a slot (body, head): {\"act\":\"strip\",\"item\":\"body\"}; clothes you take off stay in the pack" },
     wait:    { ticks: 1, base: null, needs: "nothing", info: "pass a tick" }
   };
   const ACT_NAMES = Object.keys(ACTS);
@@ -320,12 +355,13 @@
   const menuText = () => ACT_NAMES.map(a => a + " - " + ACTS[a].info + " [needs " + ACTS[a].needs + "]").join("\n");
 
   // Which skill each act draws on. Each level adds SKILL_STEP to the chance and takes SKILL_FAST off the time (never below half).
-  const ACT_SKILL = { forage: "foraging", fish: "fishing", hunt: "hunting", chop: "building", shelter: "building", fire: "firemaking", signal: "firemaking", spear: "crafting", cook: "cooking", boil: "cooking", treat: "medicine" };
+  const ACT_SKILL = { forage: "foraging", fish: "fishing", hunt: "hunting", chop: "building", shelter: "building", fire: "firemaking", signal: "firemaking", spear: "crafting", cook: "cooking", boil: "cooking", treat: "medicine", bed: "building", make: "crafting" };
   const SKILL_STEP = 0.04, SKILL_FAST = 0.05, WEAK_COST = 0.05;
   const skillOf = (s, act) => ACT_SKILL[act] ? Ch.levelOf(s.xp?.[ACT_SKILL[act]]) : 0;
   // Time an act takes for this character: skilled hands are quicker.
   const ticksFor = (s, act) => { const t = ACTS[act].ticks; return t < 2 ? t : Math.max(Math.ceil(t / 2), Math.round(t * (1 - SKILL_FAST * skillOf(s, act)))); };
   // Tired, hungry or thirsty (each below LOW) all make work harder.
+  const stiff = s => (s.stiff || 0) > s.time; // a night on the bare ground
   const weak = s => (s.energy < LOW) + (s.hunger < LOW) + (s.thirst < LOW);
   // Wood stays dry under cover or in dry weather; rain and storm soak it.
   const dry = s => sheltered(s) || !["rain", "storm"].includes(weatherOf(s));
@@ -339,7 +375,7 @@
     const code = tile(world, s.x, s.y);
     const bonus = (act === "forage" && code === "F" ? 0.15 : 0) + (act === "hunt" && gameAt(world, s.x, s.y) === "deer" ? 0.2 : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
     const spear = s.spear ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0;
-    const m = mods(s), hurt = 0.1 * s.injury + 0.1 * s.illness + WEAK_COST * weak(s);
+    const m = mods(s), hurt = 0.1 * s.injury + 0.1 * s.illness + WEAK_COST * weak(s) + (stiff(s) ? WEAK_COST : 0);
     let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt;
     if (act === "fire") p += (dry(s) ? 0 : -0.2) + (sheltered(s) ? 0.05 : 0);
     else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) : 0) - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
@@ -366,25 +402,34 @@
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
   }
 
+  // A clear midday sun on heavy clothes (or heavy clothes right beside a fire) with no shade: thirst and tiredness come faster.
+  const overheating = s => clothes(s).warm >= HEAVY && !sheltered(s) && ((weatherOf(s) === "clear" && !isNight(s.time) && (s.time % DAY_LEN) >= 4 && (s.time % DAY_LEN) < 12) || fireNear(s));
+  // How well a sleeper rests: shelters are floored with boughs, a bed makes the open ground tolerable, bare ground is the worst.
+  const restQuality = s => sheltered(s) ? 1 : bedHere(s) ? 0.75 : RATE.sleepRough;
   // ---- Time ----
   const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
   // Advance one tick. mode is "move", "work" or "sleep". Returns notes about what just happened (low needs, damage).
   function tick(s, mode, rng = Math.random) {
-    const notes = [], before = { hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy };
+    const notes = [], before = { hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy }, wasHot = overheating(s);
     s.time++;
     const w = wx(s);
     if (s.time % DAY_LEN === 0 && weatherOfDay(s.wseed, dayNum(s.time - 1)) !== weatherOf(s)) notes.push(w.start);
     // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
     if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= w.drain - 1;
     s.fires = (s.fires || []).filter(f => f.until > s.time);
-    const sleeping = mode === "sleep", cover = sheltered(s), warm = fireNear(s), sick = s.illness > 0 ? 1.25 : 1, m = mods(s);
+    const sleeping = mode === "sleep", cover = sheltered(s), warm = fireNear(s), sick = s.illness > 0 ? 1.25 : 1, m = mods(s), dress = clothes(s), hot = overheating(s);
     s.hunger -= RATE.hunger * m.hunger * (sleeping ? 0.5 : 1) * sick;
-    s.thirst -= RATE.thirst * m.thirst * (sleeping ? 0.5 : 1) * sick;
-    s.energy += sleeping ? (cover ? RATE.sleepEnergy : RATE.sleepRough * RATE.sleepEnergy) : -RATE.energy * m.tire * (mode === "move" ? 1.2 : 1);
+    s.thirst -= RATE.thirst * m.thirst * (sleeping ? 0.5 : 1) * sick * (hot ? 1.25 : 1);
+    s.energy += sleeping ? RATE.sleepEnergy * restQuality(s) : -RATE.energy * m.tire * (mode === "move" ? 1.2 : 1) * (hot ? 1.2 : 1);
     let cold = (isNight(s.time) ? WARM.night : WARM.day) + w.chill;
     if (cold < 0 && cover) cold *= WARM.shelterKeeps;
-    if (cold < 0) cold *= m.cold;
+    if (cold < 0) cold *= m.cold * (1 - dress.warm); // clothes keep part of the cold out
+    // Wet clothes pull heat away (a shelter keeps most of that off too); rain soaks you unless you are under cover or your clothes shed it, and fire, cover and clear air dry you.
+    cold -= s.wet / WET.chill * (cover ? 0.5 : 1);
     s.warmth += cold + (warm ? WARM.fire : 0);
+    if ((w.name === "rain" || w.name === "storm") && !cover) s.wet += WET[w.name] * (1 - dress.rain);
+    else s.wet -= warm ? WET.dryFire : cover ? WET.dryCover : w.name === "clear" ? WET.dryClear : WET.dryDamp;
+    s.wet = clamp(s.wet, 0, MAX_NEED);
     for (const k of ["hunger", "thirst", "warmth", "energy"]) s[k] = clamp(s[k], 0, MAX_NEED);
     // Damage from empty needs and from untreated injury or illness.
     let dmg = (s.thirst <= 0 ? DMG.thirst : 0) + (s.hunger <= 0 ? DMG.hunger : 0) + (s.warmth <= 0 ? DMG.cold : 0)
@@ -392,9 +437,12 @@
     if (dmg) { s.hp = Math.max(0, s.hp - dmg); }
     else if (s.hp < s.max && s.time % Math.round(REGEN_EVERY * m.heal) === 0 && s.injury === 0 && s.illness === 0 && s.hunger >= REGEN_AT && s.thirst >= REGEN_AT && s.warmth >= REGEN_AT) s.hp++;
     // Chills make you ill; rest in the warm and dry heals a mild illness or injury on its own.
-    if (s.warmth < LOW && rng() < 0.06) level2(s, "illness", 1);
+    if (s.warmth < LOW && rng() < 0.06 + (s.wet >= 50 ? WET.sick : 0)) level2(s, "illness", 1);
+    // The cold ground takes its toll on someone sleeping rough at night with no fire.
+    if (sleeping && !cover && !bedHere(s) && !warm && isNight(s.time) && rng() < 0.05) { level2(s, "illness", 1); notes.push("The cold ground chills you to the bone."); }
     if (s.illness === 1 && sleeping && cover && s.warmth >= 50 && rng() < 0.1) level2(s, "illness", -1);
     if (s.injury === 1 && s.energy >= 50 && s.hunger >= REGEN_AT && rng() < 0.04) level2(s, "injury", -1);
+    if (hot && !wasHot) notes.push("You are overheating in these heavy clothes.");
     for (const [k, label] of [["hunger", "You are starving."], ["thirst", "You are parched."], ["warmth", "You are freezing."], ["energy", "You can barely stay awake."]])
       if (before[k] >= LOW && s[k] < LOW) notes.push(label);
     if (s.hp <= 0) { s.over = true; s.cause = s.thirst <= 0 ? "died of thirst" : s.warmth <= 0 ? "froze to death" : s.hunger <= 0 ? "starved" : s.injury >= 2 ? "bled out" : "died of illness"; notes.push("You die: " + s.cause + "."); }
@@ -417,7 +465,7 @@
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
   const raw = s => s.inv.fish + s.inv.meat;
   // Which skills an act trains. A success teaches more than a failure; intelligence and traits set the speed.
-  const TRAINS = { fight: ["fighting"], flee: ["sneaking"], forage: ["foraging"], fish: ["fishing"], hunt: ["hunting", "sneaking"], chop: ["building"], shelter: ["building"], fire: ["firemaking"], signal: ["firemaking"], spear: ["crafting"], cook: ["cooking"], boil: ["cooking"], treat: ["medicine"] };
+  const TRAINS = { fight: ["fighting"], flee: ["sneaking"], forage: ["foraging"], fish: ["fishing"], hunt: ["hunting", "sneaking"], chop: ["building"], shelter: ["building"], fire: ["firemaking"], signal: ["firemaking"], spear: ["crafting"], cook: ["cooking"], boil: ["cooking"], treat: ["medicine"], bed: ["building"], make: ["crafting"] };
   const skill = (s, k) => Ch.levelOf(s.xp?.[k]);
   const knows = (s, topic) => Ch.knows(s.char, s.xp, s.lessons, topic);
   // A mistake teaches. Returns the note to show when it has just sunk in (null while still unsure or already known).
@@ -440,6 +488,13 @@
     if (s.time > t0 && !(s.over && !s.escaped)) { ev.gains = train(s, act, ev.ok); if (ev.enc) ev.gains.push(...train(s, ev.enc, ev.won)); }
     return ev;
   }
+  // Put a garment on: it leaves the pack, and whatever it replaces goes back into it.
+  function wearIt(s, name) {
+    const slot = GARMENTS[name].slot, old = s.worn?.[slot];
+    s.gear = (s.gear || []).filter(g => g !== name);
+    if (old) s.gear = [...new Set([...s.gear, old])].slice(-8);
+    s.worn = { ...s.worn, [slot]: name };
+  }
   // Do one non-walking act. Mutates state, rolls with rng. Returns { act, ok, msg, notes }.
   // opts.item names the food to eat (otherwise the best one in the pack).
   function perform(s, world, act, rng, opts) {
@@ -455,8 +510,9 @@
         const ok = roll(), notes = spend();
         if (!ok) return r(false, "You find nothing edible.", notes);
         const n = 1 + Math.floor(rng() * 3) + (skill(s, "foraging") >= 4 ? 1 : 0), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
-        inv.berries = Math.min(99, inv.berries + n); if (herb) inv.herbs = Math.min(99, inv.herbs + 1);
-        return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + ".", notes);
+        const leaves = code === "F" ? 2 : code === "M" ? 0 : 1; // no dice: foraging among trees turns up more leaves
+        inv.berries = Math.min(99, inv.berries + n); if (herb) inv.herbs = Math.min(99, inv.herbs + 1); inv.leaves = Math.min(99, inv.leaves + leaves);
+        return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + (leaves ? ", plus " + leaves + " leaves" : "") + ".", notes);
       }
       case "fish": {
         if (!water) return r(false, "There is no water next to you.");
@@ -468,13 +524,13 @@
         const prey = gameAt(world, s.x, s.y);
         if (!forest && !prey) return r(false, "There is nothing to hunt here.");
         const ok = roll(), notes = spend();
-        if (ok) { stock(s, "meat", prey ? 2 : 1); return r(true, "You bring down " + (prey ? "a " + prey : "small game") + ".", notes); }
+        if (ok) { stock(s, "meat", prey ? 2 : 1); if (prey) inv.hides = Math.min(99, inv.hides + 1); return r(true, "You bring down " + (prey ? "a " + prey + " and keep the hide" : "small game") + ".", notes); }
         if (prey === "boar") {
           if (rng() >= 0.6) return r(false, "The boar catches your scent and trots off.", notes);
           // It charges: fight if that is the better bet, otherwise run.
           const odds = boarOdds(s), enc = odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
           Object.assign(out, { enc, won });
-          if (won && enc === "fight") { stock(s, "meat", 3); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it."; return out; }
+          if (won && enc === "fight") { stock(s, "meat", 3); inv.hides = Math.min(99, inv.hides + 1); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide."; return out; }
           if (won) { out.msg = "The boar charges. You slip away through the trees."; return out; }
           if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
           out.msg = enc === "fight" ? "The boar charges. You lose the fight and are hurt." : "The boar charges. You cannot outrun it and are hurt.";
@@ -543,8 +599,48 @@
         return r(true, "You build a shelter.", notes);
       }
       case "sleep": {
-        const notes = advance(s, a.ticks, "sleep", rng);
-        return r(true, sheltered(s) ? "You sleep under your shelter." : "You sleep rough.", notes);
+        const bare = !sheltered(s) && !bedHere(s), notes = advance(s, a.ticks, "sleep", rng);
+        if (bare && !s.over) { s.stiff = s.time + STIFF_TICKS; notes.push("You wake stiff and sore from the bare ground."); }
+        return r(true, sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
+      }
+      case "bed": {
+        if (bedHere(s) || sheltered(s)) return r(false, sheltered(s) ? "Your shelter already has a floor of boughs." : "You already have a bed here.");
+        if (code === "R") return r(false, "The rocks are too hard to make a bed on.");
+        if (code === "M") return r(false, "The swamp is too wet for a bed.");
+        if (code === "W") return r(false, "You cannot make a bed on water.");
+        if (inv.leaves < BED.leaves) return r(false, "You need " + BED.leaves + " leaves.");
+        inv.leaves -= BED.leaves;
+        const notes = spend();
+        s.beds = [...(s.beds || []), here(s)].slice(-6);
+        return r(true, "You make a bed of leaves.", notes);
+      }
+      case "make": {
+        const g = GARMENTS[opts?.item];
+        if (!g || !g.make) return r(false, "You do not know what to make.");
+        if (Object.entries(g.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(" and ") + " for a " + g.name + ".");
+        if (s.worn?.[g.slot] === opts.item || (s.gear || []).includes(opts.item)) return r(false, "You already have a " + g.name + ".");
+        for (const [m, n] of Object.entries(g.make)) inv[m] -= n;
+        const notes = spend();
+        s.gear = [...(s.gear || []), opts.item];
+        const worse = GARMENTS[s.worn?.[g.slot]], put = !worse || g.warm + g.rain > worse.warm + worse.rain;
+        if (put) { wearIt(s, opts.item); return r(true, "You make a " + g.name + " and put it on.", notes); }
+        return r(true, "You make a " + g.name + " and keep it in your pack.", notes);
+      }
+      case "wear": {
+        const g = GARMENTS[opts?.item];
+        if (!g) return r(false, "You do not know what to wear.");
+        if (s.worn?.[g.slot] === opts.item) return r(false, "You are already wearing the " + g.name + ".");
+        if (!(s.gear || []).includes(opts.item)) return r(false, "You do not have a " + g.name + ".");
+        const notes = spend();
+        wearIt(s, opts.item);
+        return r(true, "You put on the " + g.name + ".", notes);
+      }
+      case "strip": {
+        const key = opts?.item, slot = SLOTS.includes(key) ? key : GARMENTS[key]?.slot || "body", name = s.worn?.[slot];
+        if (!name || (GARMENTS[key] && name !== key)) return r(false, "You are not wearing that.");
+        const notes = spend();
+        s.gear = [...new Set([...(s.gear || []), name])].slice(-8); s.worn = { ...s.worn, [slot]: null };
+        return r(true, "You take off the " + GARMENTS[name].name + ".", notes);
       }
       case "treat": {
         if (!inv.herbs) return r(false, "You have no herbs.");
@@ -599,6 +695,8 @@
         if (kind) steps.push({ act, to: kind }); else if (p) steps.push({ act, x: p[0], y: p[1] });
       }
       else if (act === "eat" && s && typeof s === "object" && FOOD.includes(s.item)) steps.push({ act, item: s.item });
+      else if (act === "make" || act === "wear") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; if (GARMENTS[item] && (act === "wear" || GARMENTS[item].make)) steps.push({ act, item }); }
+      else if (act === "strip") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(SLOTS.includes(item) || GARMENTS[item] ? { act, item } : { act }); }
       else if (act === "boil" || (act === "drink" && s && typeof s === "object" && s.boil === true)) steps.push({ act: "drink", boil: true }); // one meaning: boil, then drink
       else steps.push({ act });
       if (steps.length >= MAX_STEPS) break;
@@ -684,7 +782,7 @@
       case "sleep": {
         if (!knows(s, "bed")) return null;
         const code = tile(w, s.x, s.y);
-        if (!sheltered(s) && code !== "R" && code !== "M") return wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." } : null);
+        if (!sheltered(s) && code !== "R" && code !== "M") return wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." } : inv.leaves >= BED.leaves && !bedHere(s) ? { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." } : null);
         const cold = isNight(s.time) || weatherOf(s) !== "clear";
         return sheltered(s) && !fireNear(s) && cold && !stormy(s) && inv.wood >= WOOD.fire ? { act: "fire", why: "It is cold out, so you light a fire before sleeping." } : null;
       }
@@ -695,6 +793,13 @@
         if (nearKind(s, w, "fire")) return null;
         if (weatherOf(s) === "storm" && !sheltered(s)) return wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
         return wood(WOOD.fire, "a fire") || (inv.wood >= WOOD.fire ? { act: "fire", why: "You need a fire to cook on." } : null);
+      case "bed": return inv.leaves < BED.leaves && nearKind(s, w, "forage") ? { act: "forage", why: "You need " + BED.leaves + " leaves for a bed, so you gather some first." } : null;
+      case "make": {
+        const g = GARMENTS[step.item], lack = g?.make && Object.entries(g.make).find(([m, n]) => inv[m] < n);
+        if (!lack) return null;
+        if (lack[0] === "leaves") return nearKind(s, w, "forage") ? { act: "forage", why: "You need " + lack[1] + " leaves for a " + g.name + ", so you gather some first." } : null;
+        return nearKind(s, w, "game") ? { act: "hunt", why: "You need " + lack[1] + " hide" + (lack[1] > 1 ? "s" : "") + " for a " + g.name + ", so you go hunting." } : null;
+      }
       case "fire": return fireNear(s) ? null : wood(WOOD.fire, "a fire");
       case "shelter": return sheltered(s) ? null : wood(WOOD.shelter, "a shelter");
       case "spear": return s.spear ? null : wood(WOOD.spear, "a spear");
@@ -759,6 +864,7 @@
     return "DAY " + dayNum(s.time) + (isNight(s.time) ? " (night)" : " (day)") + ", weather: " + wx(s).name + ". POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
       + "HP " + s.hp + "/" + s.max + ". hunger " + needLabel(s.hunger) + ", thirst " + needLabel(s.thirst) + ", warmth " + needLabel(s.warmth) + ", energy " + needLabel(s.energy)
       + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". PACK: " + invText(s.inv) + ". "
+      + "Wearing: " + (SLOTS.map(k => GARMENTS[s.worn?.[k]]?.name).filter(Boolean).join(", ") || "nothing") + (s.gear?.length ? " (also carrying: " + s.gear.map(g => GARMENTS[g].name).join(", ") + ")" : "") + ", " + wetLabel(s.wet) + (stiff(s) ? ", stiff from the ground" : "") + (overheating(s) ? ", overheating" : "") + ". " + (bedHere(s) ? "A bed of leaves is here. " : "")
       + (gameAt(world, s.x, s.y) ? "There are " + gameAt(world, s.x, s.y) + " tracks here. " : "") + (shoalNear(world, s.x, s.y) ? "Fish shoal in the water here. " : "")
       + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
@@ -776,7 +882,7 @@
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
-    POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
+    GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
