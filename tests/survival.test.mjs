@@ -113,8 +113,8 @@ test("chance: base, terrain bonus, injury and unlit night penalties, always with
   assert.equal(S.chance(at(2, 2), "fish", W).toFixed(2), "0.50");
   assert.equal(S.chance(at(3, 1), "forage", W).toFixed(2), "0.75");
   assert.equal(S.chance(at(2, 2, { injury: 2 }), "fish", W).toFixed(2), "0.30");
-  assert.equal(S.chance(at(2, 2, { time: 20 }), "fish", W).toFixed(2), "0.30", "unlit night, and the sky already turning to rain");
-  assert.equal(S.chance(at(2, 2, { time: 20, fires: [{ x: 2, y: 2, until: 99 }] }), "fish", W).toFixed(2), "0.45", "a fire lifts the dark, not the turning weather");
+  assert.equal(S.chance(at(2, 2, { time: 20 }), "fish", W).toFixed(2), "0.37", "unlit night");
+  assert.equal(S.chance(at(2, 2, { time: 20, fires: [{ x: 2, y: 2, until: 99 }] }), "fish", W).toFixed(2), "0.52", "a fire lifts the dark");
   assert.equal(S.chance(at(2, 2, { injury: 3, illness: 3, time: 20 }), "hunt", W), 0.05);
   assert.equal(S.chance(at(2, 2), "chop", W), 0.9);
   assert.equal(S.chance(at(2, 2), "drink", W), 1);
@@ -481,8 +481,10 @@ test("weather is seeded per day: deterministic, day 1 clear, every kind occurs, 
     assert.equal(k, S.weatherOfDay(seed, d), "same seed and day, same weather");
     assert.ok(S.WEATHER[k], k); n[k]++; total++;
   }
-  for (const [k, share] of S.WEATHER_ODDS)
-    assert.ok(Math.abs(n[k] / total - share) < 0.035, k + " " + n[k] / total + " vs " + share);
+  for (const k of S.WEATHER_DAILY) { // days 2..201 span all four seasons; compare to their average
+    const share = Object.values(S.SEASONS).reduce((a, s) => a + s.odds.find(([x]) => x === k)[1], 0) / 4;
+    assert.ok(Math.abs(n[k] / total - share) < 0.05, k + " " + n[k] / total + " vs " + share);
+  }
   assert.notDeepEqual([2, 3, 4, 5, 6, 7, 8, 9].map(d => S.weatherOfDay(1, d)), [2, 3, 4, 5, 6, 7, 8, 9].map(d => S.weatherOfDay(2, d)));
 });
 
@@ -496,15 +498,16 @@ test("a state carries the world seed for its weather and cleanState never trusts
 
 test("bad weather chills you on top of day or night, and a shelter keeps most of it out", () => {
   const warmth = (kind, o = {}) => { const s = at(2, 2, { time: hour(dayOf(kind), 4), warmth: 80, worn: {}, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
-  assert.equal(warmth("rain"), 80 + S.WARM.day + S.WEATHER.rain.chill);
-  assert.equal(warmth("cold"), 80 + S.WARM.day + S.WEATHER.cold.chill);
-  assert.equal(warmth("storm"), 80 + S.WARM.day + S.WEATHER.storm.chill);
+  const temp = kind => S.SEASONS[S.seasonOfDay(dayOf(kind))].temp;
+  assert.equal(warmth("rain"), 80 + S.WARM.day + S.WEATHER.rain.chill + temp("rain"));
+  assert.equal(warmth("cold"), 80 + S.WARM.day + S.WEATHER.cold.chill + temp("cold"));
+  assert.equal(warmth("storm"), 80 + S.WARM.day + S.WEATHER.storm.chill + temp("storm"));
   assert.ok(warmth("storm") < warmth("rain") && warmth("rain") < 81);
   // Night in a storm: much colder in the open, and a shelter keeps 40% of it.
   const night = o => { const s = at(2, 2, { time: hour(dayOf("storm"), 17), warmth: 80, worn: {}, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
   const open = night({}), cover = night({ shelters: ["2,2"] });
-  assert.ok(Math.abs(open - (80 + S.WARM.night + S.WEATHER.storm.chill)) < 1e-9);
-  assert.ok(Math.abs(cover - (80 + (S.WARM.night + S.WEATHER.storm.chill) * S.WARM.shelterKeeps)) < 1e-9);
+  assert.ok(Math.abs(open - (80 + S.WARM.night + S.WEATHER.storm.chill + temp("storm"))) < 1e-9);
+  assert.ok(Math.abs(cover - (80 + (S.WARM.night + S.WEATHER.storm.chill + temp("storm")) * S.WARM.shelterKeeps)) < 1e-9);
   assert.ok(cover > open);
   // A fire still wins against the rain.
   const fire = night({ fires: [{ x: 2, y: 2, until: 999 }] });

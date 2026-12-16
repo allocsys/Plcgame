@@ -28,7 +28,7 @@ test("season is derived from the day count: 30-day seasons, spring first, year w
     assert.ok(Math.abs(odds.reduce((n, [, p]) => n + p, 0) - 1) < 1e-9, code + " odds sum to 1");
     assert.deepEqual(odds.map(([k]) => k), S.WEATHER_DAILY, code + " odds cover the daily kinds");
   }
-  assert.equal(S.WEATHER_ODDS, S.SEASONS.spring.odds, "spring is the old balanced table");
+  assert.equal(S.WEATHER_ODDS, S.SEASONS.spring.odds, "spring table is the default");
 });
 
 test("weather odds shift with the season, seeded", () => {
@@ -148,4 +148,13 @@ test("old saves: the season needs no stored field and cleanState derives it from
   assert.ok(!("season" in g), "nothing new is saved");
   const round = S.cleanState(JSON.parse(JSON.stringify(g)), world);
   assert.equal(S.seasonOf(round), "winter");
+});
+
+test("four proper seasons: temperature baselines order summer > spring > autumn > winter", () => {
+  const t = c => S.SEASONS[c].temp;
+  assert.ok(t("summer") > t("spring") && t("spring") > t("autumn") && t("autumn") > t("winter"));
+  const odds = (c, k) => S.SEASONS[c].odds.find(([x]) => x === k)[1];
+  assert.ok(odds("spring", "cold") < odds("autumn", "cold") && odds("autumn", "cold") < odds("winter", "cold"), "cold snaps belong to winter");
+  assert.ok(odds("summer", "heat") > odds("spring", "heat") && odds("winter", "heat") === 0);
+  assert.ok(odds("autumn", "rain") > odds("spring", "rain") && odds("autumn", "fog") > odds("summer", "fog"), "autumn is the wet one");
 });

@@ -33,6 +33,7 @@ test("rope: twisted from leaves by hand, and lashes a building in place of leave
 
 test("salt: seawater boiled in a pot over a shore fire; the planner walks, lights and boils when told to cure", () => {
   const s = man(); Object.assign(s.inv, { wood: 10, pot: 1, fish: 6 });
+  for (let d = 3; d < 90; d++) if (S.weatherOfDay(world.seed, d) === "clear" && S.weatherOfDay(world.seed, d + 1) === "clear") { s.time = (d - 1) * 24 + 3; break; }
   const r = plan(s, [{ act: "cure" }]);
   assert.deepEqual(acts(r).filter(x => ["fire", "salt", "cure"].includes(x)), ["fire", "salt", "cure"], acts(r).join());
   assert.equal(s.inv.salted, 6); assert.equal(s.inv.fish, 0); assert.equal(s.inv.salt, 0, "2 salt cured 6 portions");
