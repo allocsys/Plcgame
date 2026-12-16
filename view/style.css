@@ -40,7 +40,10 @@ header select{max-width:118px}
 
 /* ---- island view ---- */
 .view{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#1d3325,#08100b)}
-#map{position:absolute;inset:0;display:block;width:100%;height:100%;box-sizing:border-box;object-fit:contain;padding:104px 10px calc(var(--dock) + 8px)}
+#map{position:absolute;inset:0;display:block;width:100%;height:100%;box-sizing:border-box;object-fit:contain;padding:104px 10px calc(var(--dock) + 8px);touch-action:none;cursor:grab;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+/* shown only while the camera is manual: one tap glides back to following the castaway */
+.follow{position:absolute;z-index:6;right:12px;top:calc(env(safe-area-inset-top) + 148px);display:flex;align-items:center;gap:6px;min-height:40px;padding:7px 14px;border-radius:99px;background:var(--glass);backdrop-filter:blur(8px);border-color:#e8b04a66;color:var(--lamp);font:600 14px system-ui;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+.follow .ic{width:18px;height:18px}
 .shade{position:absolute;inset:auto 0 0 0;height:88px;background:linear-gradient(180deg,transparent,rgba(6,10,8,.82));pointer-events:none}
 .quest{
   position:absolute;left:12px;bottom:26px;z-index:5;max-width:56%;
@@ -200,6 +203,7 @@ small{color:var(--mute);line-height:1.55;display:block}
   .pad{bottom:30px;right:22px;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}
   .pad button{min-height:52px}
   .quest{bottom:34px;left:20px;font-size:15px}
+  .follow{top:140px;right:16px}
   #log{font-size:18.5px;padding:18px 26px 2px}
 }
 @media (prefers-reduced-motion:reduce){body:not(.motion-on) *,body:not(.motion-on) *::before,body:not(.motion-on) *::after{animation:none!important;transition:none!important}}

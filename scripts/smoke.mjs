@@ -77,6 +77,38 @@ try {
   await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close() }); // a tap on the player opens the craft panel
   await shot("3-after-tap");
 
+  // Zoom and pan: drag, wheel and pinch take the camera over without acting on a tile,
+  // the Follow button shows while manual, and a double-tap (or the button, or 0) returns to follow.
+  const nPan = await logCount();
+  const pointer = (type, id, x, y) => page.evaluate(([type, id, x, y]) => {
+    document.querySelector("#map").dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id == 1, button: 0, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+  }, [type, id, x, y]);
+  await pointer("pointerdown", 1, 195, 300);
+  for (const [x, y] of [[215, 315], [235, 330], [255, 345]]) await pointer("pointermove", 1, x, y);
+  await pointer("pointerup", 1, 255, 345);
+  ok(await page.locator("#follow").isVisible(), "dragging pans and shows the Follow button");
+  await page.evaluate(() => document.querySelector("#map").dispatchEvent(new WheelEvent("wheel", { deltaY: -600, clientX: 195, clientY: 300, bubbles: true, cancelable: true })));
+  await pointer("pointerdown", 1, 150, 300); await pointer("pointerdown", 2, 240, 300);
+  await pointer("pointermove", 1, 110, 300); await pointer("pointermove", 2, 280, 300);
+  await pointer("pointerup", 1, 110, 300); await pointer("pointerup", 2, 280, 300);
+  await page.waitForTimeout(500);
+  ok(await page.locator("#follow").isVisible() && await logCount() == nPan, "wheel and pinch zoom without walking or skipping");
+  await shot("3c-manual-zoom");
+  await page.touchscreen.tap(195, 300); await page.waitForTimeout(120); await page.touchscreen.tap(195, 300);
+  await page.waitForTimeout(600);
+  ok(!(await page.locator("#follow").isVisible()) && await logCount() == nPan, "double-tap returns to follow without acting");
+  await page.locator("#map").focus(); await page.keyboard.press("+");
+  ok(await page.locator("#follow").isVisible(), "+ zooms in from the keyboard");
+  await page.keyboard.press("0");
+  ok(!(await page.locator("#follow").isVisible()), "0 returns to follow");
+  await pointer("pointerdown", 1, 195, 300); await pointer("pointermove", 1, 245, 330); await pointer("pointerup", 1, 245, 330);
+  await page.touchscreen.tap(195, 300); await page.waitForTimeout(600); await settle();
+  ok(await page.locator("#follow").isVisible(), "a tap while manual still acts and stays manual");
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close() });
+  await page.locator("#follow").click();
+  ok(!(await page.locator("#follow").isVisible()), "the Follow button returns to follow");
+  await page.waitForTimeout(400); await settle();
+
   // Item menu: tapping a pack item opens a bubble and does nothing until an action is picked.
   await page.evaluate(() => { S.g.inv.berries = 2; S.g.hunger = 40; ui() });
   const slotBerries = page.locator("#inv button[aria-label^='Berries']"), bubble = page.locator("#itemmenu"), n4 = await logCount();

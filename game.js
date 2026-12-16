@@ -22,7 +22,7 @@ function swap(next, ask) {
   if (busy) return;
   const kept = S.name && S.name != next.name && stash();
   if (!kept && ask && !confirm("The current game is not saved and will be lost. Continue?")) return;
-  S = next; for (const d of document.querySelectorAll("dialog[open]")) d.close(); $("#toasts").replaceChildren(); paint(); ui(); start()
+  S = next; map.follow(); for (const d of document.querySelectorAll("dialog[open]")) d.close(); $("#toasts").replaceChildren(); paint(); ui(); start()
 }
 const note = t => { $("#gmsg").textContent = t };
 function drawGames() {
@@ -159,7 +159,11 @@ function showEnd() {
 }
 
 // ---- World: the map (view/map.js) and the playback of a plan (view/playback.js) ----
-const map = MapView.create($("#map"), $("#work"));
+const map = MapView.create($("#map"), $("#work"), {
+  onTap: e => mapTap(e), // a tap held back while the camera is manual (double-tap means follow again)
+  onManual: m => { $("#follow").hidden = !m }
+});
+$("#follow").onclick = () => map.follow();
 let cursor = null; // the tile picked with the arrow keys
 const drawMap = () => map.draw(S.world.rows, player.scene() || Hud.scene(S.g, S.world), cursor, Survival.animals(S.world));
 const player = Playback.create({
@@ -261,12 +265,17 @@ function tapPlan(steps, label) {
 function toggleSay() { const on = document.body.classList.toggle("say"); if (on) $("#in").focus(); dock() }
 $("#work").addEventListener("click", e => { e.stopPropagation(); player.nextStage() });
 $("#map").addEventListener("click", e => {
+  if (map.consumeClick()) return; // a pan, pinch or held-back tap already dealt with this click
+  mapTap(e);
+});
+// A tap on the world (a click while following, or the map's held-back tap while manual).
+function mapTap(e) {
   if (isOpen()) return setOpen(false); // a tap on the world first closes the story
   if (player.running()) return player.skip();
   if (busy || S.g.over) return;
   const t = map.tileAt(S.world.rows, e);
   if (t) actTile(t);
-});
+}
 // What tapping (or pressing Enter on) a tile does.
 function actTile(t) {
   if (busy || S.g.over) return;
@@ -274,12 +283,15 @@ function actTile(t) {
   if (!a) return;
   if (a.kind == "craft") openCraft(); else if (a.kind == "plan") tapPlan(a.steps, a.label); else local(a.cmd);
 }
-// Keyboard play: arrows move a cursor over the island, Enter or space acts on that tile, Escape puts it away.
+// Keyboard play: arrows move a cursor over the island (and bring the camera back to following it), Enter or space acts on that tile, Escape puts it away, + and - zoom, 0 follows again.
 const describe = t => Tiles.describe(S.g, S.world, t);
 $("#map").addEventListener("keydown", e => {
   const rows = S.world.rows, from = cursor || { i: S.g.x, j: S.g.y }, next = Iso.step(from, e.key, rows[0].length, rows.length);
-  if (next) { cursor = next; announce(describe(next)) }
+  if (next) { cursor = next; map.follow(); announce(describe(next)) } // arrows mean the cursor: the camera follows it again
   else if (e.key == "Escape" && cursor) cursor = null;
+  else if (e.key == "+" || e.key == "=") map.zoomStep(1);
+  else if (e.key == "-" || e.key == "_") map.zoomStep(-1);
+  else if (e.key == "0") map.follow();
   else if (e.key == "Enter" || e.key == " ") actTile(from);
   else return;
   e.preventDefault(); drawMap()
