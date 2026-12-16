@@ -1,4 +1,4 @@
-import Icons from "./icons.js";
+import Icons from "../icons.js";
 let __api;
 // Draws the HUD from plain data (engine/hud.js): meters, clock, sky and badges. Redraws only what changed.
 (function () {

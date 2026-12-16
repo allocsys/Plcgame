@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import Iso from "../view/iso.js";
+import Iso from "../view/iso/iso.js";
 
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, (m || "") + " " + a + " vs " + b);
 

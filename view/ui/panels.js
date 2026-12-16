@@ -1,4 +1,4 @@
-import Icons from "./icons.js";
+import Icons from "../icons.js";
 let __api;
 // The pack hotbar with its item menu, the craft panel and lists of text blocks. Plain data in, callbacks out.
 (function () {

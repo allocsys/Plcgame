@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import Iso from "../view/iso.js";
-import V from "../view/isoview.js";
+import Iso from "../view/iso/iso.js";
+import V from "../view/iso/isoview.js";
 import Survival from "../engine/survival.js";
 
 

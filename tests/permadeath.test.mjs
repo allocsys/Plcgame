@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import S from "../engine/survival.js";
-import T from "../engine/turn.js";
-import M from "../engine/memory.js";
+import T from "../engine/story/turn.js";
+import M from "../engine/story/memory.js";
 
 const SEED = 7, rng = () => 0.5;
 // A walkable tile that is `n` or more steps from the start (so a walk to it takes a while).

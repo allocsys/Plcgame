@@ -1,7 +1,7 @@
-import Sv from "./survival.js";
-import Ch from "./character.js";
+import Sv from "../survival.js";
+import Ch from "../character/character.js";
 import Mem from "./memory.js";
-import Steps from "./steps.js";
+import Steps from "../planning/steps.js";
 let __api;
 // Turn helpers for the survival game: everything game.js does that needs no DOM, so the tests can cover it.
 // Builds the prompt, turns the AI reply into a safe plan, turns engine events into log lines, validates saves.

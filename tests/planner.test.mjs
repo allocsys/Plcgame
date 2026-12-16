@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import Sv from "../engine/survival.js";
-import Pl from "../engine/planner.js";
-import Ch from "../engine/character.js";
+import Pl from "../engine/planning/planner.js";
+import Ch from "../engine/character/character.js";
 
 // Forest on the left, lake on the right, grass between.
 const world = { rows: Array(5).fill("FFGGGGGGGGSW"), start: [3, 2], seed: 1 };
@@ -51,9 +51,9 @@ test("every action in the registry can be run", () => {
 
 test("a new item is one entry: pack, typing, gathering and the menu pick it up", () => {
   const { execFileSync } = process.getBuiltinModule("node:child_process");
-  const code = `import Items from "./engine/items.js";
+  const code = `import Items from "./engine/items/items.js";
     Items.coconut = { name: "Coconut", icon: "berries", words: ["coconuts"], from: "forage", get: ["Gather coconuts", "look under palms"], eat: { gain: 15, order: 5 } };
-    const Sv = (await import("./engine/survival.js")).default, I = (await import("./engine/intent.js")).default, T = (await import("./engine/turn.js")).default;
+    const Sv = (await import("./engine/survival.js")).default, I = (await import("./engine/planning/intent.js")).default, T = (await import("./engine/story/turn.js")).default;
     const w = Sv.genWorld(1), g = Sv.newGame(w);
     g.inv.coconut = 2;
     console.log(JSON.stringify([Sv.FOOD.includes("coconut"), I.parse("gather 3 coconuts").steps[0].act, T.itemMenu("coconut", g, w).actions.map(a => a.label)]));`;

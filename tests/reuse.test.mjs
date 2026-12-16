@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import S from "../engine/survival.js";
-import I from "../engine/intent.js";
+import I from "../engine/planning/intent.js";
 
 // What you already own is used, not built again: a shelter, a bed or a fire within reach is walked back to.
 // Water on the left, open grass, a forest strip at the bottom. Start at 6,2.

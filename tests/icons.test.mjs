@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import Icons from "../view/icons.js";
 import Sv from "../engine/survival.js";
-import Items from "../engine/items.js";
+import Items from "../engine/items/items.js";
 
 const read = f => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 
@@ -34,7 +34,7 @@ test("markup is a line icon that takes its colour from the page", () => {
 });
 
 test("every icon name the UI uses exists", () => {
-  const html = read("index.html"), js = ["game.js", "engine/hud.js", "engine/craft.js"].map(read).join("\n"), used = new Set(["moon", "sun"]); // the clock icons are picked by hud.js
+  const html = read("index.html"), js = ["game.js", "engine/story/hud.js", "engine/items/craft.js"].map(read).join("\n"), used = new Set(["moon", "sun"]); // the clock icons are picked by hud.js
   for (const m of html.matchAll(/data-icon="([a-z]+)"/g)) used.add(m[1]);
   for (const m of js.matchAll(/Icons\.el\("([a-z]+)"/g)) used.add(m[1]);
   for (const it of Object.values(Items)) used.add(it.icon);
@@ -69,6 +69,6 @@ test("every weather has an icon, and the page has the overlay and styles for it"
     if (k !== "clear") assert.ok(css.includes("body.wx-" + k + " .wx"), k + ": overlay style");
   }
   assert.match(read("index.html"), /id="wx"[^>]*aria-hidden="true"/);
-  assert.match(read("view/hud.js"), /classList\.toggle\("wx-" \+ \w+/);
+  assert.match(read("view/ui/hud.js"), /classList\.toggle\("wx-" \+ \w+/);
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{body:not\(\.motion-on\) \.wx::before\{display:none\}\}/);
 });

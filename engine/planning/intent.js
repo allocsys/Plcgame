@@ -1,4 +1,4 @@
-import Sv from "./survival.js";
+import Sv from "../survival.js";
 let __api;
 // Local intent parser: plain commands ("fish", "chop wood then light a fire") become a plan without an AI call.
 // Strict on purpose: every part of the command must match in full. Anything else (questions, dialogue, names,

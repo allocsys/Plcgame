@@ -1,8 +1,8 @@
-import Survival from "./survival.js";
-import Ch from "./character.js";
-import Cond from "./conditions.js";
-import Mood from "./mood.js";
-import Dreams from "./dreams.js";
+import Survival from "../survival.js";
+import Ch from "../character/character.js";
+import Cond from "../character/conditions.js";
+import Mood from "../character/mood.js";
+import Dreams from "../character/dreams.js";
 import Mem from "./memory.js";
 import Turn from "./turn.js";
 let __api;

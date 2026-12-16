@@ -3,10 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import S from "../engine/survival.js";
-import D from "../engine/dreams.js";
-import Mood from "../engine/mood.js";
-import Journal from "../engine/journal.js";
-import Turn from "../engine/turn.js";
+import D from "../engine/character/dreams.js";
+import Mood from "../engine/character/mood.js";
+import Journal from "../engine/story/journal.js";
+import Turn from "../engine/story/turn.js";
 const world = S.genWorld(7);
 const man = (o = {}) => Object.assign(S.newGame(world), { time: 4, hunger: 90, thirst: 90, warmth: 90, energy: 90 }, o);
 const tileOf = code => { for (let y = 0; y < world.rows.length; y++) for (let x = 0; x < world.rows[0].length; x++) if (world.rows[y][x] === code) return [x, y]; };

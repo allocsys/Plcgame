@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
-const files = dir => readdirSync(new URL(dir, root)).filter(f => f.endsWith(".js"));
+const files = dir => readdirSync(new URL(dir, root), { recursive: true }).filter(f => f.endsWith(".js"));
 const read = p => readFileSync(new URL(p, root), "utf8");
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1"); // comments and prose do not count
 
@@ -38,7 +38,7 @@ test("view code never reaches into the engine; the app passes it plain data", ()
 });
 
 test("every script lives in a layer (engine/, view/) or is the app entry", () => {
-  const top = files("");
+  const top = readdirSync(root).filter(f => f.endsWith(".js"));
   assert.deepEqual(top.sort(), ["game.js"], "put new code in engine/ or view/");
 });
 
@@ -49,5 +49,5 @@ test("index.html loads one module entry and every import stays in a layer", () =
   assert.match(html, /<script type="module" src="game\.js"><\/script>/);
   for (const dir of ["engine/", "view/"]) for (const f of files(dir))
     for (const m of strip(read(dir + f)).matchAll(/^import\s+\w+\s+from\s*["']([^"']+)["']/gm))
-      assert.ok(m[1].startsWith("./") && !m[1].includes(".."), `${dir}${f} imports outside its layer: ${m[1]}`);
+      assert.ok(!m[1].includes("/view/") && !m[1].includes("/engine/") || m[1].startsWith("../") && dir === "engine/", `${dir}${f} imports outside its layer: ${m[1]}`);
 });

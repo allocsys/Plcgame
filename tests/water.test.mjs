@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import S from "../engine/survival.js";
-import T from "../engine/turn.js";
-import I from "../engine/intent.js";
-import Hud from "../engine/hud.js";
-import Craft from "../engine/craft.js";
-import Pl from "../engine/planner.js";
-import Ch from "../engine/character.js";
+import T from "../engine/story/turn.js";
+import I from "../engine/planning/intent.js";
+import Hud from "../engine/story/hud.js";
+import Craft from "../engine/items/craft.js";
+import Pl from "../engine/planning/planner.js";
+import Ch from "../engine/character/character.js";
 
 const world = S.genWorld(7), OK = () => 0.3, SICK = () => 0, NEVER = () => 0.999;
 const shore = (() => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.atKind({}, world, "water", x, y)) return [x, y]; })();

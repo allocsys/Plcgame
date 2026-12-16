@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import S from "../engine/survival.js";
-import Mood from "../engine/mood.js";
-import P from "../engine/planner.js";
-import Hud from "../engine/hud.js";
-import Journal from "../engine/journal.js";
-import Turn from "../engine/turn.js";
+import Mood from "../engine/character/mood.js";
+import P from "../engine/planning/planner.js";
+import Hud from "../engine/story/hud.js";
+import Journal from "../engine/story/journal.js";
+import Turn from "../engine/story/turn.js";
 import Icons from "../view/icons.js";
 const world = S.genWorld(7), OK = () => 0.3, SAFE = () => 0.99;
 const man = (o = {}) => Object.assign(S.newGame(world), { time: 4, hunger: 90, thirst: 90, warmth: 90, energy: 90 }, o);

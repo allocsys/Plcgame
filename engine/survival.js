@@ -1,11 +1,11 @@
-import Ch from "./character.js";
-import Act from "./actions.js";
-import Items from "./items.js";
-import Cd from "./conditions.js";
-import Mood from "./mood.js";
-import Dreams from "./dreams.js";
-import Pl from "./planner.js";
-import Sites from "./sites.js";
+import Ch from "./character/character.js";
+import Act from "./run/actions.js";
+import Items from "./items/items.js";
+import Cd from "./character/conditions.js";
+import Mood from "./character/mood.js";
+import Dreams from "./character/dreams.js";
+import Pl from "./planning/planner.js";
+import Sites from "./world/sites.js";
 let __api;
 // Survival engine: the code owns every number and every roll. The AI only plans.
 // One LLM call per player command returns a plan ({ route, steps }) built from ACTS; this module

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import S from "../engine/survival.js";
-import T from "../engine/turn.js";
-import Ch from "../engine/character.js";
+import T from "../engine/story/turn.js";
+import Ch from "../engine/character/character.js";
 
 const world = S.genWorld(7), OK = () => 0.3, NEVER = () => 0.999, SICK = () => 0;
 const man = (o = {}, char = {}) => Object.assign(S.newGame(world, { bg: "office", ...char }), o);

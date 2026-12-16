@@ -1,6 +1,6 @@
-import Items from "./items.js";
-import Mood from "./mood.js";
-import Ch from "./character.js";
+import Items from "../items/items.js";
+import Mood from "../character/mood.js";
+import Ch from "../character/character.js";
 let __api;
 // Planner: looks past the current step. Two data tables drive it, so a new item or need is one entry, not new control flow.
 //  MATERIALS (with each action's `bill`): what the rest of a plan will consume, gathered before setting out (not discovered at the far end).

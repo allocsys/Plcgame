@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import M from "../engine/memory.js";
+import M from "../engine/story/memory.js";
 
 
 test("memory: merge sets the bible once, upserts NPCs, dedups and caps", () => {

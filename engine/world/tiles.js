@@ -1,4 +1,4 @@
-import Survival from "./survival.js";
+import Survival from "../survival.js";
 let __api;
 // What a tap (or Enter) on a map tile means, and how a tile is read out, as plain data: no DOM, no run. The app runs the result.
 // action(g, world, {i, j}) -> null | { kind: "craft" } | { kind: "plan", steps, label } | { kind: "go", cmd }

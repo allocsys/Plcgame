@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import I from "../engine/intent.js";
+import I from "../engine/planning/intent.js";
 import Sv from "../engine/survival.js";
 
 const short = p => p && p.steps.map(s => s.to ? "goto:" + s.to : s.act).join(" ");
