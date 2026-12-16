@@ -9,6 +9,7 @@
   const Items = typeof module !== "undefined" && module.exports ? require("./items.js") : globalThis.Items;
   const Cd = typeof module !== "undefined" && module.exports ? require("./conditions.js") : globalThis.Conditions;
   const Mood = typeof module !== "undefined" && module.exports ? require("./mood.js") : globalThis.Mood;
+  const Dreams = typeof module !== "undefined" && module.exports ? require("./dreams.js") : globalThis.Dreams;
   const Pl = typeof module !== "undefined" && module.exports ? require("./planner.js") : globalThis.Planner;
   const Sites = typeof module !== "undefined" && module.exports ? require("./sites.js") : globalThis.Sites;
   const mods = s => Ch.mods(s.char);
@@ -123,7 +124,8 @@
   function forecast(s) {
     const day = dayNum(s.time), tomorrow = weatherOfDay(s.wseed, day + 1);
     const outdoors = ["survivalist", "hunter"].includes(s.char?.bg) ? 0.1 : 0;
-    const accuracy = clamp(0.45 + 0.09 * (((s.char?.intuition ?? 3)) - 1) + outdoors + ((s.lookouts || []).some(([x, y]) => x === s.x && y === s.y) ? 0.15 : 0), 0.45, 0.95); // a lookout platform reads the sky better
+    const skyEdge = isInt(s.omens?.skyUntil) && s.omens.skyUntil > s.time ? 0.1 : 0; // a sky omen (birds, a red sky) sharpens the reading for a day
+    const accuracy = clamp(0.45 + 0.09 * (((s.char?.intuition ?? 3)) - 1) + outdoors + skyEdge + ((s.lookouts || []).some(([x, y]) => x === s.x && y === s.y) ? 0.15 : 0), 0.45, 0.95); // a lookout platform reads the sky better
     const rng = seeded((isInt(s.wseed) ? s.wseed : 1) * 31337 + day * 99991 + 7);
     const code = rng() < accuracy ? tomorrow
       : WEATHER_DAILY[(WEATHER_DAILY.indexOf(tomorrow) + 1 + Math.floor(rng() * (WEATHER_DAILY.length - 1))) % WEATHER_DAILY.length];
@@ -602,7 +604,7 @@
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0, sick: Cd.emptySick(),
       inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], camps: [], used: {}, torchUntil: 0, raft: null, dog: emptyDog(world.seed),
-      debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null, wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
+      debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null, milestones: [], omens: Dreams.emptyOmens(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
   }
@@ -719,7 +721,7 @@
     if (world) for (const p of Sites.sites(world)) {
       if (seenSite(s, p.kind) || Math.abs(p.x - s.x) + Math.abs(p.y - s.y) > reach) continue;
       s.sites = { ...Sites.cleanSites(s.sites), [p.kind]: { ...siteState(s, p.kind), seen: true } };
-      events.push({ act: "find", ok: true, site: p.kind, msg: Sites.SITES[p.kind].found, notes: Mood.grant(s, "inspired"), gains: [] });
+      events.push({ act: "find", ok: true, site: p.kind, msg: Sites.SITES[p.kind].found, notes: [...Mood.grant(s, "inspired"), ...milestoneNotes(s, ["site"])], gains: [] });
     }
     for (const c of s.camps || []) {
       if (c.found || Math.abs(c.x - s.x) + Math.abs(c.y - s.y) > reach) continue;
@@ -878,6 +880,12 @@
     out.predators = cleanPredators(s.predators, out.time); // a save from before predators has seen no sign of them
     out.dog = cleanDog(s.dog, world, out.time, out.wseed); // additive: a save from before the dog has a wild one still to come
     out.mood = Mood.cleanMood(s.mood); out.effects = Mood.cleanEffects(s.effects, out.time); out.meals = Mood.cleanMeals(s.meals, out.time, FOOD); out.lastRest = Number.isFinite(s.lastRest) ? clamp(s.lastRest, 0, HUT_REST) : null; // additive: an old save starts steady, no effects, no meals remembered
+    out.omens = Dreams.cleanOmens(s.omens, out.time, dayNum(out.time)); // additive: an old save has dreamed nothing recorded and seen no omen
+    out.milestones = Dreams.cleanMilestones(s.milestones, dayNum(out.time));
+    if (!Array.isArray(s.milestones)) { // a save from before milestones: mark what the standing state proves, silently (no mood, no log), thresholds at their own day
+      const day = dayNum(out.time);
+      Dreams.checkMilestones(out, { ...milestoneFacts(out, world), winter: day >= 91 }, day, { day7: 7, day30: 30, day100: 100, winter: 91 }); // past day 91 he has seen a winter, whatever season the save sits in
+    }
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
     out.camps = cleanCamps(s.camps, world);
     out.used = cleanUsed(s.used, out.time);
@@ -1366,6 +1374,92 @@
     raft: s.raft ? 1 : Math.min(1, (s.inv?.raftpart || 0) / RAFT_PARTS),
     dog: dogTamed(s) && (dogOf(s).following || dogDist(s) <= 1), dogName: dogOf(s).name,
     restQ: Number.isFinite(s.lastRest) ? s.lastRest : undefined, grit: mods(s).grit });
+  // ---- Dreams, omens, milestones (brainstorm 4; tables and selection in dreams.js) ----
+  // The standing facts a milestone can be read off, for the clock thresholds and the silent
+  // old-save backfill in cleanState. Day thresholds read off the clock; winter is the first
+  // winter season (from day 91, then every 120).
+  function milestoneFacts(s, world) {
+    const day = dayNum(s.time);
+    return {
+      fire: (s.fires || []).some(f => f.until > s.time) || (s.signalDays || []).length > 0,
+      shelter: (s.shelters || []).length > 0,
+      hut: (s.huts || []).length > 0,
+      dog: dogTamed(s),
+      site: Sites.KINDS.some(k => seenSite(s, k)),
+      signal: (s.signalDays || []).length > 0,
+      raftpart: (s.inv?.raftpart || 0) > 0 || !!s.raft,
+      raft: !!s.raft,
+      day7: day >= 7, day30: day >= 30, day100: day >= 100,
+      winter: seasonOf(s) === "winter"
+    };
+  }
+  const bumpMood = (s, n) => { if (n) s.mood = clamp(Mood.moodOf(s) + n, 0, 100); };
+  // Mark the named milestones (the transitions the caller just saw: an act finished, a place
+  // found, a day threshold crossed in tick) and apply their morale: a bounded mood lift and an
+  // effect through Mood.grant (opposites and the cap still apply). Returns log notes. Standing
+  // facts alone never award: an inherited hut or a camp found standing is not his first, and an
+  // old save's proven firsts are backfilled silently in cleanState. Never for the dead or the
+  // rescued: the tale is over, and a threshold crossed dying is not a morale event.
+  function milestoneNotes(s, kinds) {
+    if (s.over || s.hp <= 0) return [];
+    const notes = [];
+    for (const kind of kinds) {
+      const r = Dreams.award(s, kind, dayNum(s.time));
+      if (!r) continue;
+      bumpMood(s, r.mood);
+      notes.push(r.line, ...(r.effect ? Mood.grant(s, r.effect, r.effectDur) : []));
+    }
+    return notes;
+  }
+  // The clock thresholds tick watches: a week, a month, a hundred days, the first winter day.
+  const thresholdKinds = s => { const f = milestoneFacts(s); return ["day7", "day30", "day100", "winter"].filter(k => f[k]); };
+  // The dream on waking from a sleep, once a day: seeded from the world and the wake day, so
+  // the same night always dreams the same and no turn dice are spent. State bends the weights
+  // (dreams.js); a prophetic dream hints at the true tomorrow with intuition-bound reliability.
+  function dreamNotes(s, world) {
+    const day = dayNum(s.time), om = s.omens = Dreams.omensOf(s, day);
+    if (s.over || s.hp <= 0 || om.dreamDay === day) return [];
+    const dog = dogOf(s), recent = Dreams.milestoneList(s).some(m => ["site", "signal"].includes(m.kind) && day - m.day <= 2)
+      || (s.signalDays || []).some(d => day - d <= 1);
+    const rng = seeded((isInt(s.wseed) ? s.wseed : 1) * 6151 + day * 31337 + 11);
+    const dream = Dreams.pickDream({ mood: Mood.moodOf(s), hunger: s.hunger, thirst: s.thirst, illness: s.illness, injury: s.injury,
+      dog: dog.state, dogName: dog.name, season: seasonOf(s), homesick: Mood.has(s, "homesick"), lonely: Mood.has(s, "lonely"),
+      recentDiscovery: recent, signals: (s.signalDays || []).length, predatorKnown: predatorsKnown(s), intuition: s.char?.intuition }, rng);
+    om.dreamDay = day; om.dreamKind = dream.kind;
+    let line = dream.line;
+    if (dream.kind === "omen") {
+      const tomorrow = weatherOfDay(s.wseed, day + 1);
+      line = Dreams.prophecy({ intuition: s.char?.intuition, weatherCode: tomorrow, weatherName: WEATHER[tomorrow].name,
+        foul: ["rain", "storm", "thunder", "cold", "fog", "heat"].includes(tomorrow),
+        shipIn: shipDay(s.wseed, day + 1) ? 1 : shipDay(s.wseed, day + 2) ? 2 : null,
+        predator: day >= PREDATORS.fromDay - 1 && predatorRisk({ ...s, fires: [], torchUntil: 0 }, world) > 0,
+        weatherNames: WEATHER_DAILY.map(k => WEATHER[k].name) }, rng).text;
+    }
+    bumpMood(s, dream.mood);
+    if (dream.clear) s.effects = (s.effects || []).filter(e => e.kind !== dream.clear);
+    return [line, ...(dream.effect ? Mood.grant(s, dream.effect, dream.effectDur || undefined) : [])].filter(Boolean);
+  }
+  // A rare omen while awake, seeded from the world and the tick (no turn dice spent), at most
+  // one in three days and none on day 1. Strange tracks feed the one predator-sign state: they
+  // warn a day early like the lookout's, and that night nothing closes in (predatorTick).
+  const OMEN_P = 0.008, OMEN_GAP = 3;
+  function omenNotes(s, mode, world) {
+    const day = dayNum(s.time), om = s.omens = Dreams.omensOf(s, day);
+    if (mode === "sleep" || s.over || s.hp <= 0 || day < 2 || day - om.omenDay < OMEN_GAP) return [];
+    if (seeded((isInt(s.wseed) ? s.wseed : 1) * 97 + s.time * 131 + 17)() >= OMEN_P) return [];
+    const code = world ? tile(world, s.x, s.y) : null, tomorrow = weatherOfDay(s.wseed, day + 1);
+    const omen = Dreams.pickOmen({ hour: s.time % DAY_LEN, weather: weatherOf(s), code,
+      nearWater: code === "S" || (world ? nearTile(world, s.x, s.y, "W") : false),
+      signKnown: predatorsKnown(s), shipSoon: shipToday(s) || shipDay(s.wseed, day + 1),
+      tomorrowFoul: ["rain", "storm", "thunder", "cold", "fog", "heat"].includes(tomorrow) },
+      seeded((isInt(s.wseed) ? s.wseed : 1) * 271 + s.time * 17 + 3));
+    if (!omen) return [];
+    om.omenDay = day; om.omenKind = omen.kind;
+    if (omen.sky) om.skyUntil = s.time + DAY_LEN;
+    if (omen.sign && !predatorsKnown(s)) s.predators = { ...emptyPredators(), ...s.predators, sign: day };
+    bumpMood(s, omen.mood);
+    return [omen.line, ...(omen.effect ? Mood.grant(s, omen.effect, omen.effectDur || undefined) : [])];
+  }
   // ---- Time ----
   const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
   // Advance one tick. mode is "move", "work" or "sleep". Returns notes about what just happened (low needs, damage).
@@ -1519,6 +1613,8 @@
       if (s.injury > hurt0) notes.push(...Mood.grant(s, "sore"));
       if (sleeping && !cover && isNight(s.time) && ["storm", "thunder"].includes(weatherOf(s))) notes.push(...Mood.grant(s, "homesick"), ...Mood.grant(s, "chilled"));
       notes.push(...Mood.age(s, moodContext(s, world)));
+      notes.push(...omenNotes(s, mode, world)); // a rare sign while awake (dreams.js), seeded, days apart
+      notes.push(...milestoneNotes(s, thresholdKinds(s))); // day thresholds and the first winter day land here, mid-plan if need be
     }
     for (const [k, label] of [["hunger", "You are starving."], ["thirst", "You are parched."], ["warmth", "You are freezing."], ["energy", "You can barely stay awake."]])
       if (before[k] >= LOW && s[k] < LOW) notes.push(label);
@@ -1586,7 +1682,8 @@
     return notes;
   }
   function doAct(s, world, act, rng = Math.random, opts = {}) {
-    const t0 = s.time, hurt0 = s.injury, ev = perform(s, world, act, rng, opts);
+    const t0 = s.time, hurt0 = s.injury, was = { dog: dogTamed(s), raft: !!s.raft, site: Sites.KINDS.some(k => seenSite(s, k)) };
+    const ev = perform(s, world, act, rng, opts);
     const risk = WORKY.includes(act) && s.time > t0 && !s.over ? Cd.effects(s).accident : 0;
     if (risk && rng() < risk - mods(s).sense && s.injury < MAX_LEVEL) { s.injury++; ev.notes.push("Your hands are clumsy with tiredness and you hurt yourself."); }
     // What the act leaves him feeling (mood.js): a good sleep under cover rests him, bare ground leaves
@@ -1598,7 +1695,17 @@
       if (fireNear(s)) ev.notes.push(...Mood.grant(s, "warmed"));
     }
     if (ev.ok && act === "wait" && fireNear(s)) ev.notes.push(...Mood.grant(s, "warmed")); // resting by the fire
+    if (ev.ok && act === "sleep") ev.notes.push(...dreamNotes(s, world)); // one dream a day, on waking; a nightmare can cancel the rested feeling
     if (s.injury > hurt0 && !ev.notes.some(n => /sore/.test(n))) ev.notes.push(...Mood.grant(s, "sore"));
+    // Firsts land as the act finishes: a fire or signal lit (seen by a ship or not), a shelter
+    // or hut raised, a raft part made, the raft assembled (not mended), the dog won over.
+    // Tick already marked the day thresholds; a place found marked itself in discover().
+    if (ev.ok) ev.notes.push(...milestoneNotes(s, [
+      ...(act === "fire" ? ["fire"] : []), ...(act === "shelter" ? ["shelter"] : []), ...(act === "hut" ? ["hut"] : []),
+      ...(act === "signal" ? ["signal"] : []), ...(act === "make" && opts.item === "raftpart" ? ["raftpart"] : []),
+      ...(act === "raft" && !was.raft && s.raft ? ["raft"] : []), ...(!was.dog && dogTamed(s) ? ["dog"] : []),
+      ...(!was.site && Sites.KINDS.some(k => seenSite(s, k)) ? ["site"] : []) // spotted from a lookout (climb); walking finds mark themselves in discover()
+    ]));
     if (s.time > t0 && !(s.over && !s.escaped)) { ev.gains = train(s, act, ev.ok); if (ev.enc) ev.gains.push(...train(s, ev.enc, ev.won)); }
     return ev;
   }
@@ -2010,6 +2117,9 @@
       + (s.raft ? "Your raft waits at " + s.raft.x + "," + s.raft.y + " (hull " + s.raft.hull + "/100; launch to sail, odds about " + Math.round(raftOdds(s) * 100) + "% in this weather with what you carry). " : (s.inv.raftpart || 0) ? "Raft parts in the pack: " + s.inv.raftpart + "/" + RAFT_PARTS + " (raft assembles them on the shore). " : "")
       + (dogPresent(s) || ["gone", "dead"].includes(dogOf(s).state) && dogOf(s).seen ? "Dog: " + dogLabel(s) + (dogOf(s).state === "wild" ? " at the edge of camp (feed the dog to win him over)" : dogOf(s).state === "taming" ? " (feed the dog to win him over)" : dogOf(s).state === "tamed" ? " (feed the dog, call the dog, tell the dog to stay)" : "") + ". " : "")
       + (dogWith(s) && weatherOf(s) !== "fog" ? (() => { const near = [...new Set(animals(world).filter(a => Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2 && ANIMALS[a.kind].hunt != null).map(a => ANIMALS[a.kind].sign))]; return near.length ? dogOf(s).name + " scents " + near.join(", ") + " nearby. " : ""; })() : "")
+      + (Dreams.milestoneList(s).length ? "Milestones marked: " + Dreams.milestoneList(s).map(m => m.label.toLowerCase() + " (day " + m.day + ")").join(", ") + ". " : "")
+      + (Dreams.DREAMS[s.omens?.dreamKind] && dayNum(s.time) - s.omens.dreamDay <= 1 ? "Last night: " + Dreams.DREAMS[s.omens.dreamKind].label + ". " : "")
+      + (Dreams.OMENS[s.omens?.omenKind] && dayNum(s.time) - s.omens.omenDay <= 1 ? "Recent omen: " + Dreams.OMENS[s.omens.omenKind].label + ". " : "")
       + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
@@ -2029,7 +2139,7 @@
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, ANIMALS, animalAt, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,
     TORCH_TICKS, torchLit, RAFT_PARTS, raftHere, raftOdds, raftLostOdds, raftSupplies, BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
-    RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, DOG, DOG_FOOD, emptyDog, cleanDog, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+    RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, MILESTONES: Dreams.MILESTONES, milestoneList: Dreams.milestoneList, nextMilestones: Dreams.nextMilestones, hasMilestone: Dreams.hasMilestone, DREAMS: Dreams.DREAMS, OMENS: Dreams.OMENS, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, DOG, DOG_FOOD, emptyDog, cleanDog, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Survival = api;
