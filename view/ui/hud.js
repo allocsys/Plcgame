@@ -1,4 +1,5 @@
 import Icons from "../icons.js";
+import Orbit from "./orbit.js";
 let __api;
 // Draws the HUD from plain data (engine/hud.js): meters, clock, sky and badges. Redraws only what changed.
 (function () {
@@ -18,13 +19,17 @@ let __api;
     if (key == shownMeters) return;
     shownMeters = key;
     $("#meters").replaceChildren(...list.map(meter));
+    Orbit.meters(list);
   }
   function clock(c) {
     const key = JSON.stringify(c);
     if (key == shownClock) return;
     shownClock = key;
     const e = $("#clock");
-    e.replaceChildren(Icons.el(c.icon), " " + c.text); e.classList.toggle("night", c.night);
+    e.replaceChildren(Icons.el(c.icon), " " + c.text);
+    // The sun (or moon) on the header arc: 6:00 to 18:00 and back, left to right.
+    const h = Number(/(\d\d):00/.exec(c.text)?.[1] ?? 12), f = ((h + (c.night ? 6 : 18)) % 24) % 12 / 12;
+    document.body.style.setProperty("--sun", f.toFixed(2)); document.body.style.setProperty("--sunh", Math.sin(f * Math.PI).toFixed(2)); e.classList.toggle("night", c.night);
     document.body.classList.toggle("night", c.night);
   }
   // How dark it is (a CSS variable, so it fades) and the weather overlay and badge. codes: every weather there is.
