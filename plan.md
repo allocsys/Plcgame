@@ -19,7 +19,7 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 - A companion is a full actor: same stats, traits, background, skills, needs, health, pack, gear and position as the hero. The player does not create companions; they are generated (see Recruitment).
 - Shared: world, camp fire and shelter, structures, tile stocks (depletion), traps, ship day and rescue. Personal: needs, pack, gear, injuries, mood. Both draw on the shared stocks, so balance is retuned after the split.
 - Death: the companion can die and stays dead; the hero's death ends the game. Either actor can build and light the signal. (Default, confirm by play.)
-- Story and memory: one LLM call per normal turn narrates both actors. The engine decides actions, outcomes and relation changes; the AI only words them.
+- Story and memory: one LLM call per normal turn narrates the whole party. The engine decides actions, outcomes and relation changes; the AI only words them.
 
 ### Recruitment (generated companions)
 - `engine/gen.js` generates a character from the world seed or `rng`, using the same stat budget, trait list and background rules as the hero. Engine only, no LLM for stats or traits; the AI may only word the introduction.
