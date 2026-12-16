@@ -3,6 +3,7 @@
 State at writing (2026-12-16): main at `df4ce6b` (#118), 389/389 tests pass. Todos #1-#3 are done; #4-#12 are below.
 Update (2026-12-16): Phase 1 (#4, #8) is implemented on `feat/spoilage-drying` off `cfa8185` (#119), 408/408 tests pass; #5-#7 and #9-#12 remain.
 Update (2026-12-16): rendering performance pass on `perf/static-layer` (below); phases 2-6 unchanged.
+Update (2026-12-16): Phase 2 (#6, #7) is implemented on `feat/carried-water` off `d0ad43d` (#121), 421/421 tests pass; #5 and #9-#12 remain.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -17,7 +18,7 @@ All numbers are starting values, to be tuned by play.
 | Phase | Todos | Why here |
 |---|---|---|
 | 1 | #4 spoilage, #8 drying and smoking | Done. Fixes a real bug; food batches are used later by traps |
-| 2 | #6 carried water, #7 containers | Independent; frees camps from the shore |
+| 2 | #6 carried water, #7 containers | Done. Frees camps from the shore |
 | 3 | #5 gear wear, #10 stone tools and line | Tool model is needed by traps and predators |
 | 4 | #9 traps and nets | Needs batches and durability |
 | 5 | #11 exploration sites | Can give loot from all of the above |
@@ -38,8 +39,8 @@ All numbers are starting values, to be tuned by play.
 
 **Tests:** fresh plus old stock keeps separate ages; eat takes oldest; rot times; rain pauses drying; smoking; old save migrates.
 
-## Phase 2: water (#6, #7)
-1. Items `flask` (coconut or bamboo: found by foraging in forest, then `make`), holding 2 drinks; `pot` (later: 3 stones from phase 3) holding 4 and able to boil.
+## Phase 2: water (#6, #7) — done
+1. Items `flask` (coconut or bamboo: found by foraging in forest, then `make`), holding 2 drinks; `pot` (later: 3 stones from phase 3) holding 4 and able to boil. As built: bamboo is its own item, foraged in the forest until a flask is made (1 bamboo, 1 leaves); the pot is clay dug and lined with what is at hand (3 wood, 2 leaves) until phase 3 stones replace the recipe. One flask and one pot can be made; loot may add more. Rain caught in a container counts clean; `boil` converts all carried dirty water and drinks one, or stores it when he is not thirsty.
 2. State `water: { clean: n, dirty: n, risk }`, capacity from containers owned. `risk` is the worst pollution collected.
 3. Actions: `fill` (shore, swamp, rain), `boil` extended to boil carried water at any fire (needs pot or bamboo flask). `drink` uses carried clean water, then a source, then carried dirty water.
 4. Planner: thirst `supply` is `ready` with water carried; fill before trips longer than 8 steps; refill in passing.
