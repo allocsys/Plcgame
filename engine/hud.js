@@ -25,7 +25,10 @@
   function badges(g, world) {
     const b = (icon, text, cls) => cls ? { icon, text, cls } : { icon, text };
     const w = g.water || { clean: 0, dirty: 0 };
-    return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
+    // Dusk warning: predators likely tonight and no fire that will last it (a fire about to die warns too).
+    const shortFire = (g.fires || []).some(f => f.until > g.time && Math.abs(f.x - g.x) + Math.abs(f.y - g.y) <= 1 && f.until - g.time <= 8);
+    const hunted = world && g.time % Survival.DAY_LEN >= 12 && Survival.predatorRisk(shortFire ? { ...g, fires: [] } : g, world) >= 0.01;
+    return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(hunted ? [b("moon", "predators tonight", "bad")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
       ...Object.keys(Survival.TOOLS).filter(k => Survival.hasTool(g, k)).map(k => b(Survival.TOOLS[k].icon, Survival.TOOLS[k].name + " " + Survival.toolUses(g, k), Survival.toolNearly(g, k) ? "bad" : undefined)),
       ...(Survival.waterCap(g) ? [b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined)] : []),
       ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
@@ -54,17 +57,19 @@
   const pack = g => Object.entries(Survival.ITEMS).map(([key, it]) => ({ key, icon: it.icon, name: it.name, n: g.inv[key], warn: Survival.goingOff(g, key) }));
   // The world as the map draws it: the player, shelters, found camps and places, burning fires and
   // how dark it is. A site is only drawn once found, so the map never gives one away.
-  const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), worn: g.worn || {}, days: Math.floor(g.time / 24) });
+  const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), worn: g.worn || {}, days: Math.floor(g.time / 24),
+    predator: g.predators?.last != null && Survival.isNight(g.time) && Survival.dayNum(g.predators.last) === Survival.dayNum(g.time) }); // its eyes linger the night it closed in
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
   function after(sc, step) {
-    if (step.kind === "walk") { const [x, y] = step.trail.at(-1); return { ...sc, player: { x, y } } }
-    if (step.ok && (step.act === "fire" || step.act === "signal")) return { ...sc, fires: [...sc.fires, { ...sc.player }] };
-    if (step.ok && step.act === "shelter") return { ...sc, shelters: [...sc.shelters, [sc.player.x, sc.player.y]] };
-    if (step.ok && step.act === "rack") return { ...sc, racks: [...(sc.racks || []), [sc.player.x, sc.player.y]] };
-    if (step.ok && step.act === "dry") return { ...sc, drying: [...(sc.drying || []), { x: sc.player.x, y: sc.player.y, ready: false }] };
-    if (step.ok && step.act === "set") return { ...sc, traps: [...(sc.traps || []), { x: sc.player.x, y: sc.player.y, kind: step.item || "snare" }] };
-    if (step.ok && step.act === "collect") return { ...sc, drying: (sc.drying || []).filter(d => !(d.x === sc.player.x && d.y === sc.player.y && d.ready)) };
-    return sc;
+    const out = step.kind === "walk" ? { ...sc, player: { x: step.trail.at(-1)[0], y: step.trail.at(-1)[1] } }
+      : step.ok && (step.act === "fire" || step.act === "signal") ? { ...sc, fires: [...sc.fires, { ...sc.player }] }
+      : step.ok && step.act === "shelter" ? { ...sc, shelters: [...sc.shelters, [sc.player.x, sc.player.y]] }
+      : step.ok && step.act === "rack" ? { ...sc, racks: [...(sc.racks || []), [sc.player.x, sc.player.y]] }
+      : step.ok && step.act === "dry" ? { ...sc, drying: [...(sc.drying || []), { x: sc.player.x, y: sc.player.y, ready: false }] }
+      : step.ok && step.act === "set" ? { ...sc, traps: [...(sc.traps || []), { x: sc.player.x, y: sc.player.y, kind: step.item || "snare" }] }
+      : step.ok && step.act === "collect" ? { ...sc, drying: (sc.drying || []).filter(d => !(d.x === sc.player.x && d.y === sc.player.y && d.ready)) }
+      : sc;
+    return step.predator === undefined ? out : { ...out, predator: !!step.predator }; // eyes for the step it closed in, gone after
   }
   // What changed since snap ({ inv, hp }), as up to five popups: [text, bad, icon].
   function changes(g, snap) {

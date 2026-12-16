@@ -571,6 +571,13 @@
     }
   }
 
+  // A night predator that closed in: two eyes in the dark beside the player, blinking slowly. Drawn after the night
+  // tint (in finish) so they glow through it; dynamic only, never in the static layers.
+  function drawEyes(x, p, s, t, dark) {
+    const blink = .55 + .45 * Math.sin(t * 1.7), a = (.85 * dark * Math.max(.25, blink)).toFixed(3);
+    for (const dx of [-1.7, 1.7]) ell(x, p.x + dx * s, p.y, 1.15 * s, 1.5 * s, "rgba(255,214,90," + a + ")");
+  }
+
   // Offscreen canvases for the static layers, where the platform has them. Tests inject o.makeCanvas instead.
   const defaultMake = typeof document !== "undefined" && document.createElement
     ? (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c } : null;
@@ -676,6 +683,11 @@
           const flick = 1 + Math.sin(t * 8 + f.x * 3) * .09;
           ell(x, p.x, p.y, 30 * s * flick, 15 * s * flick, "rgba(255,170,60," + +(.2 * dark).toFixed(3) + ")");
           ell(x, p.x, p.y, 15 * s * flick, 7.5 * s * flick, "rgba(255,190,80," + +(.22 * dark).toFixed(3) + ")");
+        }
+        const pl = o.player;
+        if (o.predator && pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(Math.round(pl.x), Math.round(pl.y))) {
+          const q = Iso.toScreen(v, pl.x + .5, pl.y + .5), p = { x: q.x - 15 * s, y: q.y - up(rows, Math.round(pl.x), Math.round(pl.y)) - 7 * s };
+          if (!vp || (p.x + 8 * s >= vp.x && p.x - 8 * s <= vp.x + vp.width && p.y + 8 * s >= vp.y && p.y - 8 * s <= vp.y + vp.height)) drawEyes(x, p, s, t, dark);
         }
       }
     };
