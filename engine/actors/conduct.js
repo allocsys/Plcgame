@@ -42,7 +42,10 @@ export const cleanConduct = v => {
     pendingFrom: RATIONS.includes(o.pendingFrom) ? o.pendingFrom : null,
     // Last in-game day a fair-policy bonus was judged (#176 reopened):
     // toggling + one meal each time cannot farm it more than once a day.
-    policyDay: Number.isInteger(o.policyDay) && o.policyDay >= 0 ? o.policyDay : -1 };
+    policyDay: Number.isInteger(o.policyDay) && o.policyDay >= 0 ? o.policyDay : -1,
+    // heroFirst has cost conduct and not yet been made up for: only then is
+    // switching away from it reform. Absent unless true.
+    ...(o.owed === true ? { owed: true } : {}) };
 };
 export const cleanRation = v => RATIONS.includes(v) ? v : "equal";
 export function ensureConduct(s) {
@@ -261,10 +264,11 @@ export function applyRation(s, total, needKind = "hunger", rng, opts = {}) {
     // switching away from heroFirst, and at most once per in-game day, so
     // alternating need/equal with a meal a day farms nothing (#176, #194).
     const today = dayNum(s.time);
-    if (pending === "heroFirst" || (pendingFrom === "heroFirst" && conduct.policyDay !== today)) {
-      if (pending !== "heroFirst") conduct.policyDay = today;
-      recordConduct(s, pending === "heroFirst" ? "rationHeroFirst" : pending === "need" ? "rationNeed" : "rationEqual",
+    if (pending === "heroFirst" || (pendingFrom === "heroFirst" && conduct.owed && conduct.policyDay !== today)) {
+      if (pending !== "heroFirst") { conduct.policyDay = today; delete conduct.owed; }
+      const res = recordConduct(s, pending === "heroFirst" ? "rationHeroFirst" : pending === "need" ? "rationNeed" : "rationEqual",
         { heroNeed, compNeed: Math.min(...companions.map(needOf)) });
+      if (pending === "heroFirst" && res.delta < 0) conduct.owed = true;
     }
   }
   // opts.ateFirst: the hero ate before the shares went out, which is
@@ -273,8 +277,10 @@ export function applyRation(s, total, needKind = "hunger", rng, opts = {}) {
     ? companions.filter(c => needOf(c) < 40 && (shareOf(c) < (shares[0]?.share || 0) || opts.ateFirst))
     : [];
   const unjustified = shorted.filter(c => !justified("feedSelfFirst", { heroNeed, compNeed: needOf(c) }));
-  if (unjustified.length)
-    recordConduct(s, "feedSelfFirst", { targets: unjustified, heroNeed, compNeed: Math.min(...unjustified.map(needOf)) });
+  if (unjustified.length) {
+    const res = recordConduct(s, "feedSelfFirst", { targets: unjustified, heroNeed, compNeed: Math.min(...unjustified.map(needOf)) });
+    if (res.delta < 0) conduct.owed = true;
+  }
   const ignored = [];
   for (const c of companions) {
     if (!unjustified.includes(c) && shareOf(c) > 0) applyRelEvent(c, "sharedMeal", 0.5);
