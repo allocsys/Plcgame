@@ -67,6 +67,17 @@ try {
       await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); document.body.classList.remove("orbit-open") });
     }
     ok(!opened, "tapping around the castaway never opens Make and use (" + opened + " of 9 taps did)"); }
+  // Make and use: a Make tap opens the sheet with ready entries first, category chips and a working search.
+  await page.locator("#hero").click(); await page.locator("#acts [data-key=make]").click();
+  ok(await page.locator("#craft[open]").count() == 1, "Make opens the Make and use sheet");
+  ok(await page.locator("#rcats button").count() == 5, "five category chips");
+  ok(await page.locator("#recipes .rcp:not(.lock) .go").count() > 0, "ready entries have a Do button");
+  await shot("make-sheet-all");
+  const nAll = await page.locator("#recipes .rcp").count();
+  await page.locator("#rq").fill("campfire");
+  ok(await page.locator("#recipes .rcp").count() < nAll && await page.locator("#recipes .rcp strong", { hasText: "Campfire" }).count() == 1, "search narrows the list");
+  await shot("make-sheet");
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close() });
   await page.locator("#packbtn").click();
   // The page must fit the phone: nothing may widen it, and every hotbar slot must be on screen.
   const fit = await page.evaluate(() => ({ vw: innerWidth, sw: document.documentElement.scrollWidth, last: Math.round([...document.querySelectorAll("#inv button")].at(-1).getBoundingClientRect().right) }));

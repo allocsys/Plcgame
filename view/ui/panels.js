@@ -91,15 +91,52 @@ let __api;
   });
   addEventListener("resize", () => closeMenu(false));
 
-  // options: [{ icon, name, cost, enabled, ... }]
+  // options: [{ icon, name, cost, enabled, cat, chips, missing }]. Ready entries come first with a Do button; the rest wait
+  // in a folded "Not yet" group that says what is missing. A search box and category chips narrow both.
+  const CATS = ["Build", "Food and water", "Make", "Camp care"];
   function craft(options, onPick) {
-    $("#recipes").replaceChildren(...options.map(r => {
-      const e = make("button", null, "rcp"), i = make("b"), t = make("span", r.name), c = make("small", r.cost);
-      e.type = "button"; e.disabled = !r.enabled; i.append(Icons.el(r.icon)); c.style.display = "block"; t.append(c); e.append(i, t);
-      e.onclick = () => { $("#craft").close(); onPick(r) };
-      return e
-    }));
-    $("#craft").showModal()
+    const st = { cat: "All", q: "", open: null, notYet: false };
+    const row = (r, i) => {
+      const id = "rcp" + i, open = st.open == id, item = make("div", null, "rcp" + (r.enabled ? "" : " lock") + (open ? " open" : ""));
+      const top = make("button", null, "top"), ic = make("b"), t = make("span", null, "t"), chips = make("span", null, "costs");
+      top.type = "button"; top.setAttribute("aria-expanded", String(open)); top.setAttribute("aria-controls", id);
+      ic.append(Icons.el(r.icon));
+      chips.append(...r.chips.map(c => make("em", c)));
+      t.append(make("strong", r.name), r.enabled ? chips : make("small", r.missing, "why"));
+      top.append(ic, t, Object.assign(Icons.el("chev"), {}));
+      top.onclick = () => { st.open = open ? null : id; draw() };
+      item.append(top);
+      if (r.enabled) { const go = make("button", "Do", "go"); go.type = "button"; go.setAttribute("aria-label", "Do: " + r.name); go.onclick = () => { $("#craft").close(); onPick(r) }; item.append(go) }
+      const more = make("div", r.cost, "more"); more.id = id; more.hidden = !open; item.append(more);
+      return item;
+    };
+    function draw() {
+      const words = st.q.toLowerCase().split(/\s+/).filter(Boolean);
+      const fit = options.map((r, i) => [r, i]).filter(([r]) => (st.cat == "All" || r.cat == st.cat) && words.every(w => (r.name + " " + r.cat + " " + r.cost).toLowerCase().includes(w)));
+      const ready = fit.filter(([r]) => r.enabled), not = fit.filter(([r]) => !r.enabled);
+      $("#craftn").textContent = options.filter(r => r.enabled).length + " ready now";
+      $("#rcats").replaceChildren(...["All", ...CATS].map(c => {
+        const b = make("button", c + " ", "rchip"), n = make("b", String(options.filter(r => r.enabled && (c == "All" || r.cat == c)).length));
+        b.type = "button"; b.append(n); b.setAttribute("aria-pressed", String(st.cat == c));
+        b.onclick = () => { st.cat = c; draw() };
+        return b;
+      }));
+      const kids = [];
+      if (ready.length) kids.push(make("h3", "Ready now"), ...ready.map(([r, i]) => row(r, i)));
+      else if (!(not.length && words.length)) kids.push(make("p", not.length ? "Nothing here is ready yet. Open Not yet to see what is missing." : "Nothing matches. Try a shorter word.", "rnone"));
+      if (not.length) {
+        const d = make("details", null, "notyet"), sum = make("summary", "Not yet ");
+        sum.append(make("span", not.length + " more, tap to see what is missing"));
+        d.open = st.notYet || !!words.length; d.addEventListener("toggle", () => { st.notYet = d.open });
+        d.append(sum, ...not.map(([r, i]) => row(r, i)));
+        kids.push(d);
+      }
+      const box = $("#recipes"), keep = box.scrollTop;
+      box.replaceChildren(...kids); box.scrollTop = keep;
+    }
+    $("#rq").value = ""; $("#rq").oninput = e => { st.q = e.target.value.trim(); draw() };
+    draw();
+    $("#craft").showModal();
   }
   $("#cx").onclick = () => $("#craft").close();
   $("#craft").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });

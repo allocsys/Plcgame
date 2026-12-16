@@ -128,3 +128,14 @@ test("pack groups into food, water, materials and gear", () => {
   assert.equal(new Set(all).size, all.length, "every item in exactly one category");
   assert.equal(all.length, Object.keys(Sv.ITEMS).length, "no item lost");
 });
+
+test("craft entries carry a category, cost chips and what a locked one is missing", () => {
+  const [g] = fresh();
+  const none = Craft.options({ ...g, inv: { ...g.inv, wood: 1 } }), by = (o, n) => o.find(x => x.name == n);
+  const camp = by(none, "Campfire");
+  assert.equal(camp.cat, "Build"); assert.deepEqual(camp.chips, [Sv.WOOD.fire + " wood"]);
+  assert.equal(camp.missing, "Needs " + (Sv.WOOD.fire - 1) + " more wood");
+  assert.equal(by(Craft.options({ ...g, inv: { ...g.inv, wood: 20 } }), "Campfire").missing, "");
+  assert.ok(none.every(o => ["Build", "Food and water", "Make", "Camp care"].includes(o.cat) && o.chips.length && (o.enabled ? o.missing == "" : o.missing)));
+  assert.equal(by(none, "Cook").cat, "Food and water"); assert.equal(by(none, "Gather stones").cat, "Camp care");
+});

@@ -48,6 +48,22 @@ let __api;
     { act: "launch", icon: "boat", name: "Launch the raft", cost: "sail for rescue; odds ride on weather, hull, load and supplies aboard, and the sea can take you", ok: g => !!g.raft }
   ];
 
+  // Where an entry sits in the sheet: Build, Food and water, Make or Camp care (the default).
+  const BUILD = new Set(["fire", "shelter", "signal", "bed", "rack", "hearth", "expand", "insulate", "raft", "enlarge", "launch", ...Object.keys(Survival.BUILDINGS)]);
+  const FOOD = new Set(["cook", "dry", "collect", "cure", "salt", "fill", "stash", "retrieve", "plant", "harvest"]);
+  const MAKE = new Set(["make", "repair", "wear", "strip", "spear", "light"]);
+  function category(act) {
+    const k = typeof act == "string" ? act : act.act;
+    return BUILD.has(k) ? "Build" : FOOD.has(k) || (k == "drink" && act.boil) ? "Food and water" : MAKE.has(k) ? "Make" : "Camp care";
+  }
+  // The first clause of a cost line ("2 wood, 1 salt"; "raw food, at a fire") as short chips for the row; the rest stays in the detail text.
+  const chips = cost => String(cost).split(/;| — /)[0].split(/, | and /).map(c => c.trim()).filter(Boolean).slice(0, 4);
+  // What a locked entry is short of, when its cost names amounts of things you carry ("2 wood" with 1 in the pack).
+  function missing(g, cost) {
+    const short = [...String(cost).split(/;| — /)[0].matchAll(/(\d+) ([a-z]+)/g)].filter(([, n, m]) => m in g.inv && g.inv[m] < +n).map(([, n, m]) => "Needs " + (+n - g.inv[m]) + " more " + m);
+    return short[0] || "Not possible here right now";
+  }
+
   function options(g) {
     // Clothes you carry can be put on and worn ones taken off, so these entries depend on the pack.
     const G = Survival.GARMENTS, dress = [...(g.gear || []).map(k => ({ act: { act: "wear", item: k }, icon: "shirt", name: "Wear " + G[k].name, cost: "in your pack", ok: () => true })),
@@ -81,7 +97,10 @@ let __api;
         { act: { act: "call" }, icon: "dog", name: "Call " + d.name, cost: d.following ? "already at your heels" : "he comes and follows", ok: () => !d.following || Survival.dogDist(g) > 1 },
         { act: { act: "stay" }, icon: "dog", name: "Tell " + d.name + " to stay", cost: "he waits here until called", ok: () => d.following && Survival.dogDist(g) <= 1 }] : []),
       ...(d.injury > 0 ? [{ act: { act: "treat", item: "dog" }, icon: "bandage", name: "Treat " + d.name, cost: "1 herbs or medicine", ok: () => g.inv.herbs > 0 || g.inv.medicine > 0 }] : [])];
-    return [...RECIPES, ...dog, ...goods, ...garments, ...tools, ...mendClothes, ...dress].map(r => ({ act: r.act, icon: r.icon, name: r.name, cost: r.cost, enabled: !!r.ok(g) }));
+    return [...RECIPES, ...dog, ...goods, ...garments, ...tools, ...mendClothes, ...dress].map(r => {
+      const enabled = !!r.ok(g);
+      return { act: r.act, icon: r.icon, name: r.name, cost: r.cost, enabled, cat: category(r.act), chips: chips(r.cost), missing: enabled ? "" : missing(g, r.cost) };
+    });
   }
 
   const api = { options };
