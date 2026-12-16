@@ -2,7 +2,7 @@
 // Purely visual: the plan has already run. Everything it knows comes in through the hooks.
 (function () {
   "use strict";
-  // hooks: { instant(), stageAt(stages, p), ease(p), light(t), frame(scene, t, values), bubble(step, p, pos),
+  // hooks: { instant(), stageAt(stages, p), ease(p), light(t), after(scene, step), frame(scene, t, values), bubble(step, p, pos),
   //          say(lines, quick), recap(lines), done() }
   function create(hooks) {
     let anim = null; // while the walk plays: the scene as it was before the plan, with the player between tiles
@@ -10,7 +10,7 @@
 
     async function play(steps, before) {
       let quick = hooks.instant(), end = null;
-      const sc = { ...before, fires: [...before.fires], shelters: [...before.shelters] };
+      let sc = { ...before };
       skip = () => { quick = true; end && end() };
       document.body.classList.add("playing");
       const run = step => new Promise(done => {
@@ -35,9 +35,7 @@
         for (const step of steps) {
           if (step.kind == "say") { hooks.say(step.lines, quick); continue }
           await run(step);
-          if (step.kind == "walk") { const [x, y] = step.trail.at(-1); sc.player = { x, y } }
-          else if (step.ok && (step.act == "fire" || step.act == "signal")) sc.fires.push({ ...sc.player });
-          else if (step.ok && step.act == "shelter") sc.shelters.push([sc.player.x, sc.player.y]);
+          sc = hooks.after(sc, step); // what the finished step changed in the world
         }
         // Skipped or instant: still give the last word.
         if (quick) hooks.recap(steps.filter(s => s.kind == "say").flatMap(s => s.lines).slice(-3));

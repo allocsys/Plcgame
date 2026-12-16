@@ -164,7 +164,7 @@ let cursor = null; // the tile picked with the arrow keys
 const drawMap = () => map.draw(S.world.rows, player.scene() || Hud.scene(S.g), cursor, Survival.animals(S.world));
 const player = Playback.create({
   instant: () => Turn.instantPlayback({ fast: /[?&]fast\b/.test(location.search), frames: typeof requestAnimationFrame == "function", hidden: document.hidden }),
-  stageAt: Turn.stageAt, ease: Turn.ease, light: Survival.daylight,
+  stageAt: Turn.stageAt, ease: Turn.ease, light: Survival.daylight, after: Hud.after,
   frame: (scene, ft, t, v) => { drawMap(); paintSky(ft); paintClock(t); paintMeters(v) },
   bubble: (step, p, pos) => map.bubble(S.world.rows, step, p, pos, Turn.stageAt),
   say: (lines, quick) => lines.forEach(([c, t]) => quick ? $("#log").append(mk([c, t])) : show(c, t)),
