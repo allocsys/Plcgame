@@ -190,3 +190,37 @@ test("old saves have seen no sign, junk is cleaned, and a new castaway starts un
   const prev = man({ time: hour(9, 4), predators: { sign: 3, met: true, last: hour(8, 20) } });
   assert.deepEqual(S.legacyGame(world, {}, prev, 30, []).predators, S.emptyPredators(), "the next castaway has seen no sign");
 });
+
+test("party predators (C6): company deters, one encounter a tick, sign is shared, fire/shelter per actor", () => {
+  const partyAt = (n, o = {}) => {
+    const g = S.newGame(world, { bg: "office" },
+      [{ name: "Mara" }, { name: "Ivo" }].slice(0, n - 1));
+    Object.assign(g, { time: hour(5, 15), predators: { sign: 3, met: true, last: null } });
+    for (const a of g.actors) Object.assign(a, { x: fx, y: fy, hunger: 100, thirst: 100, warmth: 100, energy: 100 });
+    return Object.assign(g, o);
+  };
+  const lone = S.predatorRisk(partyAt(1), world);
+  const duoRisk = S.predatorRisk(partyAt(2), world);
+  const trioRisk = S.predatorRisk(partyAt(3), world);
+  assert.ok(Math.abs(duoRisk - lone / Math.SQRT2) < 1e-9, "two together: risk / sqrt(2)");
+  assert.ok(Math.abs(trioRisk - lone / Math.sqrt(3)) < 1e-9, "three together: risk / sqrt(3)");
+  const anyEncounter = p => 1 - (1 - p) ** 3;
+  assert.ok(anyEncounter(trioRisk) < lone * 2, "party encounter chance is not 3x lone");
+  // Split up: a companion alone in the forest keeps the full lone risk,
+  // while the hero by a fire is safe — protection is per actor/position.
+  const split = partyAt(2, { fires: [{ x: fx, y: fy, until: hour(5, 15) + 10 }] });
+  split.actors[1].x = fx + 5;
+  assert.equal(S.predatorRisk(split, world), 0, "hero by the fire: safe");
+  assert.ok(S.predatorRisk(S.actorView(split, 1), world) > 0, "companion away from it: at risk");
+  // One hunter: even with every roll succeeding, one encounter a tick.
+  const g = partyAt(3);
+  const notes = S.tick(g, "work", () => 0, world);
+  assert.equal(notes.filter(n => /Eyes shine|slip away|drive the predator|catches you|fight the predator/.test(n)).length, 1,
+    notes.join(" | "));
+  // Shared sign: whoever is out first warns the whole party, once.
+  const fresh = partyAt(3, { predators: S.emptyPredators(), time: hour(3, 15) });
+  const signNotes = S.tick(fresh, "work", () => 0, world);
+  assert.equal(signNotes.filter(n => /tracks circling/.test(n)).length, 1, "sign shown once, to the party");
+  assert.equal(fresh.predators.sign, 3);
+  assert.ok(S.predatorsKnown(S.actorView(fresh, 2)), "a companion shares the sign knowledge");
+});

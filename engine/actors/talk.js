@@ -8,6 +8,8 @@
 import { clamp, seeded } from "../core/util.js";
 import { applyRelEvent, charisma, ensureRel, hasTrait, leading, relOf } from "./bond.js";
 import { campDuplicate, campQuality } from "../planning/camp-sense.js";
+import { recordParty } from "./party-log.js";
+import { reactionLine } from "./react.js";
 
 export const PROPOSAL_KINDS = ["go", "do", "split", "rest", "stance", "share", "join"];
 export const STANCES = ["follow", "work", "guard"];
@@ -130,7 +132,13 @@ export function persuade(s, companion, proposal, rng) {
   if (outcome === "refuse") applyRelEvent(companion, "refusal");
   else if (outcome === "counter") applyRelEvent(companion, "refusal", 0.5);
   else applyProposal(companion, proposal, s?.time || 0);
-  return { outcome, pull, resistance, fit, pAccept, roll, counter, reasons };
+  // A party member's refusal is remembered (C6); a newcomer's join refusal
+  // is recorded by offerJoin, so it is not doubled here. The reaction line
+  // (L2) is what they say about how they are led, templated by the engine.
+  if (outcome === "refuse" && proposal.kind !== "join" && s?.actors?.includes(companion))
+    recordParty(s, "refuse", companion, (companion.char?.name || "A companion") + " refused an order.");
+  return { outcome, pull, resistance, fit, pAccept, roll, counter, reasons,
+    reaction: s ? reactionLine(s, companion) : "" };
 }
 
 // An accepted proposal lands on the companion (C4): stance changes apply at

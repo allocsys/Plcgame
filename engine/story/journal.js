@@ -5,6 +5,8 @@ import Mood from "../character/mood.js";
 import Dreams from "../character/dreams.js";
 import Mem from "./memory.js";
 import Turn from "./turn.js";
+import { partyLogLines } from "../actors/party-log.js";
+import { conductLine } from "../actors/react.js";
 let __api;
 // The journal and the character sheet as plain blocks: no DOM. A block is { tag, text, cls? } or { tag: "ul", items }.
 // journal(S) -> the goal and the story memory. sheet(S) -> who the castaway is, what he wears, how he is and what he knows.
@@ -19,6 +21,21 @@ let __api;
     const m = Mem.cleanMemory(S.mem), g = S.g;
     const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days when a ship is passing, in dry weather (" + g.signalDays.length + " seen so far) — the safe road; a signal mirror (a shell polished at a workbench) flashed from high ground in clear daylight counts the same when a ship sees it, at its own odds. " + Survival.shipHint(g).text + " Or build a raft (parts at a workbench, assembled on the shore) and launch: quicker, but the sea decides, and foul weather can lose you.")];
     if (g.over) out.push(p(Turn.endText(g), g.escaped ? "qdone" : "qfail"));
+    if (g.rescue && !g.over) out.push(p("A rescue boat waits at the signal point (" + g.rescue.x + "," + g.rescue.y
+      + ") with room for " + g.rescue.room + ", for about " + Math.max(0, g.rescue.until - g.time)
+      + " more hours. Gather everyone there and choose who boards — or wave it off and signal again.", "qdone"));
+    // The party (C6/L2): who is here, how they are led, and the turning
+    // points the engine recorded. Absent for a lone hero.
+    if (Array.isArray(g.actors) && g.actors.length > 1) {
+      out.push(h("The party"), ul(g.actors.map((a, i) => (a.char?.name || "A companion")
+        + (i === 0 ? " (you)" : "") + " — " + (a.hp <= 0 ? (a.deathCause || "dead")
+          : a.fate === "rescued" ? "rescued, gone from the island"
+          : "hp " + a.hp + "/" + a.max + ", mood " + Mood.band(a).kind
+            + (i ? ", bond " + Survival.bondLabel(a) : "")))));
+      out.push(p(conductLine(g) + " Rations: " + (g.ration || "equal") + "."));
+      const log = partyLogLines(g, 8);
+      if (log.length) out.push(h("Party turning points"), ul(log));
+    }
     out.push(h("Sky"), p("It is " + Survival.seasonOf(g) + ", day " + Survival.seasonDay(Survival.dayNum(g.time)) + " of " + Survival.SEASON_LEN + ". Today: " + Survival.WEATHER[Survival.weatherOf(g)].name + ". " + Survival.forecast(g).text));
     const moodLine = "Mood: " + Mood.band(g).kind + " (" + Math.round(Mood.moodOf(g)) + "/100)" + (Mood.report(g).length ? ", " + Mood.report(g).map(r => r.label + " for " + r.left + " more ticks").join(", ") : "") + ".";
     out.push(h("Spirits"), p(moodLine));

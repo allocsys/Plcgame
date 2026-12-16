@@ -159,3 +159,17 @@ test("conduct: hero eating beside a hungry companion under hero-first is judged"
   assert.ok(h.actors[1].rel.grievance <= hg, "no grievance added (a shared meal may amend)");
   assert.equal(h.conduct.score, hs, "no conduct cost");
 });
+
+test("L2 reactions: grievance speaks by trait, trust praises, quiet when content-neutral; seeded", () => {
+  const g = party({}, [{ name: "Fair", traits: ["fairMinded"] }, { name: "Loyal", traits: ["loyal"] }]);
+  assert.equal(S.reactionLine(g, g.actors[1]), "", "nothing pressing, nothing said");
+  g.actors[1].rel.grievance = 40;
+  const line = S.reactionLine(g, g.actors[1]);
+  assert.match(line, /^Fair: "/);
+  assert.equal(line, S.reactionLine(g, g.actors[1]), "same moment, same line (seeded, no rng drawn)");
+  g.actors[2].rel.bond = 85;
+  assert.match(S.reactionLine(g, g.actors[2]), /^Loyal: "/, "devoted trust speaks too");
+  assert.match(S.conductLine(g), /They read you as/);
+  const res = S.persuade(g, g.actors[1], S.makeProposal("stance", { stance: "work" }), () => 0.999);
+  assert.ok("reaction" in res, "dialogue result carries the reaction");
+});

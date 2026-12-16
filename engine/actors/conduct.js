@@ -10,6 +10,7 @@
 import { clamp } from "../core/util.js";
 import { aliveActors, heroOf, isAlive } from "./actor.js";
 import { applyRelEvent, charisma, ensureRel, hasTrait, relOf } from "./bond.js";
+import { recordParty } from "./party-log.js";
 
 export const CONDUCT_START = 50;
 export const RATIONS = ["equal", "need", "heroFirst"];
@@ -86,13 +87,14 @@ export function recordConduct(s, kind, ctx = {}) {
   if (!s || !def) return { delta: 0, justified: false, grievance: [] };
   const conduct = ensureConduct(s);
   if (def.d < 0 && justified(kind, ctx)) return { delta: 0, justified: true, grievance: [] };
+  const labelBefore = conductLabel(s);
   const delta = clamp(def.d, -12, 6);
   conduct.score = clamp(conduct.score + delta, 0, 100);
   if (delta < 0) { // good words hide some of it, for a while
     const maskShare = clamp((charisma(heroOf(s)?.char) - 3) * 0.3, 0, 0.6);
     conduct.masked = clamp(conduct.masked - delta * maskShare, 0, 40);
   } else conduct.masked = clamp(conduct.masked - delta * 0.5, 0, 40); // honest dealing burns the mask off
-  const targets = ctx.companion ? [ctx.companion] : aliveActors(s).slice(1);
+  const targets = ctx.targets ? ctx.targets : ctx.companion ? [ctx.companion] : aliveActors(s).slice(1);
   const grievance = [];
   for (const c of targets) {
     if (!isAlive(c) || c === heroOf(s)) continue;
@@ -105,6 +107,14 @@ export function recordConduct(s, kind, ctx = {}) {
   if (kind === "promiseKept") for (const c of targets) if (isAlive(c)) applyRelEvent(c, "promiseKept", 0.5);
   if (kind === "promiseBroken") for (const c of targets) if (isAlive(c)) applyRelEvent(c, "brokenPromise", 0.5);
   if (kind === "leftBehind") for (const c of targets) if (isAlive(c)) applyRelEvent(c, "leftBehind", 0.5);
+  // Turning points are party memory (L2): the read crossing a band, and the
+  // big single acts, are journalled; routine drift is not.
+  const labelAfter = conductLabel(s);
+  if (labelAfter !== labelBefore)
+    recordParty(s, "conduct", null, "The party now reads the hero as " + labelAfter + ".");
+  else if (["promiseBroken", "leftBehind", "rescueCompanion"].includes(kind))
+    recordParty(s, "conduct", null, { promiseBroken: "A promise to the party was broken.",
+      leftBehind: "Someone was left behind.", rescueCompanion: "The hero put the party first." }[kind]);
   return { delta, justified: false, grievance };
 }
 
@@ -129,6 +139,7 @@ export function exposureCheck(s, rng) {
   const drop = Math.round(conduct.masked);
   conduct.masked = 0; conduct.exposures++;
   for (const c of aliveActors(s).slice(1)) applyRelEvent(c, "exposure", drop / 8);
+  recordParty(s, "conduct", null, "Fine words stopped covering selfish shares; trust dropped.");
   return { exposed: true, drop, p };
 }
 

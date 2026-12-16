@@ -15,7 +15,8 @@ import { toolWork } from "../items/tools.js";
 import { carried, waterAt } from "../items/water.js";
 import Pl from "../planning/planner.js";
 import { campDuplicate, isBuildAct, learnCamp, noteSiting, placementWalk } from "../planning/camp-sense.js";
-import { heroOf } from "../actors/actor.js";
+import { recordParty } from "../actors/party-log.js";
+import { actorName, heroOf } from "../actors/actor.js";
 import "./party.js"; // registers the companion runner with tick (C4)
 import { ACTS } from "./acts.js";
 import { approach } from "./approach.js";
@@ -75,7 +76,7 @@ export function runPlan(s, world, plan, rng = Math.random) {
       if (dup) {
         say(true, dup.why);
         const lesson = learnCamp(hero, "duplicate");
-        if (lesson) say(true, lesson);
+        if (lesson) { say(true, lesson); recordParty(s, "lesson", hero, actorName(hero) + " learned: " + lesson); }
         if (!walkTo(s, world, dup.x, dup.y, ctx, events, rng, "You arrive at the camp " + (st.act === "fire" ? "fire." : st.act + "."))) { stopped = s.over ? "over" : "walk"; return; }
         if (dup.act !== "goto") achieve({ act: dup.act, campChecked: true }, false);
         return;
@@ -126,7 +127,8 @@ export function runPlan(s, world, plan, rng = Math.random) {
       if (s.predators?.last !== seen0) ev.predator = true; // the painter shows its eyes for this step
       ctx.budget -= s.time - tm0;
       events.push(ev);
-      if (ev.ok && isBuildAct(cur.act)) { const lesson = noteSiting(s, heroOf(s), cur.act); if (lesson) say(true, lesson); }
+      if (ev.ok && isBuildAct(cur.act)) { const lesson = noteSiting(s, heroOf(s), cur.act);
+        if (lesson) { say(true, lesson); recordParty(s, "lesson", heroOf(s), actorName(heroOf(s)) + " learned: " + lesson); } }
       if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
       if (!pre) {
         if (!want || s.inv[want.item] >= goal || ++repeats >= MAX_REPEAT) break;

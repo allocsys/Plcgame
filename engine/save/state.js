@@ -11,6 +11,7 @@ import { startRel } from "../actors/bond.js";
 import { cleanConduct } from "../actors/conduct.js";
 import { emptyDog } from "../actors/dog.js";
 import { emptyPredators } from "../actors/predators.js";
+import { recordParty } from "../actors/party-log.js";
 import { isInt } from "../core/util.js";
 import Sites from "../world/sites.js";
 
@@ -19,11 +20,16 @@ export function newGame(world, char, party = []) {
   const chars = [char, ...(Array.isArray(party) ? party : [])].slice(0, PARTY_CAP);
   const actors = chars.map((c, i) => makeActor(c, x, y, i));
   for (const a of actors.slice(1)) a.rel = startRel(a.char, actors[0].char);
-  return attachHero({
+  const state = attachHero({
     v: 1, time: 0, wseed: isInt(world.seed) ? world.seed : 1,
     actors,
-    conduct: cleanConduct(null), ration: "equal", newcomer: null,
+    conduct: cleanConduct(null), ration: "equal", newcomer: null, partyLog: [], rescue: null, ending: null,
     fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], mirrorDay: 0, legacyGift: null, camps: [], used: {}, raft: null, dog: emptyDog(world.seed),
     milestones: [], over: false, escaped: false, cause: null
   });
+  // Starting companions are the party's first memory (C6); a lone hero's log
+  // stays empty, so lone prompt/journal are unchanged.
+  for (const a of actors.slice(1))
+    recordParty(state, "join", a, a.char.name + " washed ashore with " + (actors[0].char.name || "the hero") + ".");
+  return state;
 }

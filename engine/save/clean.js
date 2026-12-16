@@ -8,6 +8,8 @@ import { cleanConduct, cleanRation } from "../actors/conduct.js";
 import { cleanNewcomer } from "../actors/gen.js";
 import { cleanDog } from "../actors/dog.js";
 import { cleanPredators } from "../actors/predators.js";
+import { cleanPartyLog } from "../actors/party-log.js";
+import { cleanEnding, cleanRescue } from "../actors/rescue.js";
 import Ch from "../character/character.js";
 import Cd from "../character/conditions.js";
 import Dreams from "../character/dreams.js";
@@ -138,6 +140,7 @@ function cleanActor(raw, world, time, id, heroChar) {
   out.campSense = cleanCampSense(s.campSense); // additive (M7): no lessons learned yet
   out.task = cleanTask(s.task, time); out.order = cleanOrder(s.order, time); // additive (C4): idle, no orders
   out.deathCause = out.hp <= 0 && typeof s.deathCause === "string" ? s.deathCause.slice(0, 60) : null;
+  out.fate = s.fate === "rescued" && out.hp > 0 ? "rescued" : null; // additive (C6): boarded and gone
   return out;
 }
 
@@ -158,6 +161,9 @@ export function cleanState(v, world) {
   if (new Set(out.actors.map(a => a.id)).size !== out.actors.length) out.actors.forEach((a, i) => a.id = i);
   out.conduct = cleanConduct(s.conduct); out.ration = cleanRation(s.ration); // additive: an old save starts fair, sharing equally
   out.newcomer = cleanNewcomer(s.newcomer, out.time, out.actors[0]?.char); // additive: nobody waiting in an old save
+  out.partyLog = cleanPartyLog(s.partyLog, out.time); // additive (C6): an old save remembers nothing yet
+  out.rescue = cleanRescue(s.rescue, out.time); // additive (C6): no boat waiting in an old save
+  out.ending = cleanEnding(s.ending);
   out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => f.signal === true ? { x: f.x, y: f.y, until: f.until, signal: true } : { x: f.x, y: f.y, until: f.until }).slice(-6); // signal is additive: an old save's fires load as campfires
   out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
   out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
@@ -187,9 +193,10 @@ export function cleanState(v, world) {
   out.camps = cleanCamps(s.camps, world);
   out.used = cleanUsed(s.used, out.time);
   out.escaped = s.escaped === true;
-  const anyAlive = out.actors.some(a => a.hp > 0);
+  const anyAlive = out.actors.some(a => a.hp > 0 && a.fate !== "rescued");
   out.over = s.over === true || !anyAlive || out.escaped;
+  if (out.over) out.rescue = null;
   if (!out.over) promoteNext(out); // a hero saved dead beside a living companion hands over control
-  out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : !anyAlive ? "died" : null;
+  out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : !anyAlive && !out.escaped ? "died" : null;
   return out;
 }

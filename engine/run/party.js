@@ -9,6 +9,7 @@
 // through tick, and tick must not import doAct back (import cycle).
 import { actorName, actorView, aliveActors, heroOf, isAlive } from "../actors/actor.js";
 import { applyRelEvent } from "../actors/bond.js";
+import { recordParty } from "../actors/party-log.js";
 import Items from "../items/items.js";
 import { waterCap } from "../items/water.js";
 import { campDuplicate, isBuildAct, learnCamp, noteSiting, noteTrek } from "../planning/camp-sense.js";
@@ -87,7 +88,7 @@ function finish(s, actor, world, rng, notes, ok, msg) {
   if (t?.act !== "wait") notes.push(actorName(actor) + ": " + msg);
   if (t?.ordered) applyRelEvent(actor, ok ? "planWorked" : "planFailed", 0.7);
   const trek = t?.trek >= 10 ? noteTrek(actor, t.trek) : null;
-  if (trek) notes.push(actorName(actor) + ": " + trek);
+  if (trek) { notes.push(actorName(actor) + ": " + trek); recordParty(s, "lesson", actor, actorName(actor) + " learned: " + trek); }
   actor.task = null;
 }
 
@@ -114,6 +115,7 @@ function complete(s, actor, world, rng, notes) {
   // Camp sense at completion too: the hero may have built it meanwhile.
   if (isBuildAct(t.act) && campDuplicate(s, actor, t.act)) {
     const lesson = learnCamp(actor, "duplicate");
+    if (lesson) recordParty(s, "lesson", actor, actorName(actor) + " learned: " + lesson);
     return finish(s, actor, world, rng, notes, true,
       "stands down — the camp already has one. " + (lesson || ""));
   }
@@ -122,7 +124,7 @@ function complete(s, actor, world, rng, notes) {
   for (const n of ev.notes || []) notes.push(name + ": " + n);
   if (ev.ok && isBuildAct(t.act)) {
     const lesson = noteSiting(s, actor, t.act);
-    if (lesson) notes.push(name + ": " + lesson);
+    if (lesson) { notes.push(name + ": " + lesson); recordParty(s, "lesson", actor, name + " learned: " + lesson); }
   }
   if (actor.injury > hurt0 && (t.ordered || actor.stance === "follow"))
     applyRelEvent(actor, "injuryCaused", 0.5); // hurt doing what the hero asked / following them

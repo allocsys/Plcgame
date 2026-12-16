@@ -6,7 +6,13 @@ import { userMessage } from "./prompt.js";
 // ---- Narration policy: the AI is called only when it adds story ----
 // Which story markers a state starts with: the terrain already seen and the last day whose nightfall was told.
 export const startMarks = (g, world) => ({ seen: [Sv.tile(world, g.x, g.y)], nightDay: Sv.isNight(g.time) ? Sv.dayNum(g.time) : 0 });
-// Key moments since `before` (a copy of { injury, illness }): returns { list, seen, nightDay }.
+// Party facts for key moments (C6): who leads, who lives, who has boarded.
+// A lone hero's snapshot adds nothing, so their moments are unchanged.
+export const partySnapshot = g => ({ heroId: g.actors?.[0]?.id ?? null,
+  party: (g.actors || []).map(a => ({ id: a.id, name: a.char?.name || "A companion",
+    hp: a.hp, injury: a.injury, fate: a.fate || null })),
+  rescue: !!g.rescue });
+// Key moments since `before` (a copy of { injury, illness, ...partySnapshot }): returns { list, seen, nightDay }.
 export function moments(before, g, world, trail, marks) {
   const list = [], seen = [...marks.seen];
   let nightDay = marks.nightDay;
@@ -19,6 +25,20 @@ export function moments(before, g, world, trail, marks) {
   if (before.dog && before.dog !== "tamed" && g.dog?.state === "tamed") list.push("the dog is tamed at last");
   if (before.dog && before.dog !== "dead" && g.dog?.state === "dead") list.push("the dog dies");
   if (g.illness > before.illness) list.push("falling ill");
+  if (Array.isArray(before.party)) {
+    const now = partySnapshot(g);
+    for (const was of before.party) {
+      const is = now.party.find(a => a.id === was.id);
+      if (!is) continue;
+      if (was.hp > 0 && is.hp <= 0) list.push(was.name + " dies");
+      else if (was.fate !== "rescued" && is.fate === "rescued") list.push(was.name + " is taken off the island");
+      else if (is.injury > was.injury && was.id !== before.heroId) list.push(was.name + " is hurt");
+    }
+    for (const is of now.party) if (!before.party.some(a => a.id === is.id)) list.push(is.name + " joins the party");
+    if (before.heroId != null && now.heroId !== before.heroId && !g.over)
+      list.push((now.party.find(a => a.id === now.heroId)?.name || "A companion") + " takes over");
+    if (!before.rescue && now.rescue) list.push("the rescue boat waits, with limited room");
+  }
   if (g.over) list.push(g.escaped ? "rescue at last" : "death");
   return { list, seen, nightDay };
 }
@@ -31,6 +51,8 @@ export function thinkingLine(ctx, g, world) {
   if (kind === "open") return "Coming to on the shore";
   if (kind === "plan") return "Thinking it through";
   const first = list.find(m => m.startsWith("first time on "));
+  if (list.some(m => m.endsWith(" dies"))) return "The island falls quiet";
+  if (list.some(m => m.endsWith(" takes over"))) return "Carrying on, together";
   if (list.includes("death")) return "The island falls quiet";
   if (list.includes("rescue at last")) return "A sound carries over the water";
   if (list.includes("a new injury")) return "Checking the wound";

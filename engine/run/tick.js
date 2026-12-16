@@ -1,6 +1,9 @@
 // Time: advancing one tick (needs, weather, fire, wetness, illness, predators,
 // the dog, milestones and omens) and advancing several, collapse included.
-import { actorName, actorView, actorsOf, aliveActors, heroOf, isAlive, promoteNext } from "../actors/actor.js";
+import { actorName, actorView, actorsOf, aliveActors, heroOf, isAlive } from "../actors/actor.js";
+import { handleDeath } from "../actors/death.js";
+import { recordParty } from "../actors/party-log.js";
+import { expireRescue } from "../actors/rescue.js";
 import { applyRelEvent, ensureRel } from "../actors/bond.js";
 import { decayGrievance, exposureCheck } from "../actors/conduct.js";
 import { rollArrival } from "../actors/gen.js";
@@ -78,8 +81,11 @@ export function tick(s, mode, rng = Math.random, world) {
   }
   if (s.newcomer && s.time >= s.newcomer.leavesAt) {
     notes.push((s.newcomer.char?.name || "The newcomer") + " gives up waiting and moves on.");
+    recordParty(s, "refuse", null, (s.newcomer.char?.name || "The newcomer") + " gave up waiting and moved on.");
     s.newcomer = null;
   }
+  const boatGone = expireRescue(s); // C6: the rescue window is real time
+  if (boatGone) notes.push(boatGone);
   return notes;
 }
 
@@ -238,15 +244,11 @@ function tickOne(s, mode, rng, world, personalOnly, actor) {
   for (const [k, label] of [["hunger", "You are starving."], ["thirst", "You are parched."], ["warmth", "You are freezing."], ["energy", "You can barely stay awake."]])
     if (before[k] >= LOW && s[k] < LOW) notes.push(label);
   for (const k of ["hunger", "thirst"]) if (before[k] >= LOW / 2 && s[k] < LOW / 2) { const l = learn(s, k); if (l) notes.push(l); }
-  if (s.hp <= 0) {
+  if (s.hp <= 0 && actor) {
+    // Death and takeover in one place (C6): grave, grief, conduct blame,
+    // promotion, game over only when nobody is left.
     const cause = s.thirst <= 0 ? "died of thirst" : s.warmth <= 0 ? "froze to death" : s.hunger <= 0 ? "starved" : s.injury >= 2 ? "bled out" : "died of illness";
-    if (actor && actor !== s) actor.deathCause = cause; // root cause stays the game-over cause
-    if (personalOnly) { // a companion dies and stays dead; the game goes on while anyone lives
-      notes.push("dies: " + cause + ".");
-      if (!actorsOf(s).some(isAlive)) { s.over = true; s.cause = cause; }
-    } else if (promoteNext(s)) { // hero dead, companion alive: control passes to them (plan.md Death)
-      notes.push("You die: " + cause + ".", actorName(heroOf(s)) + " carries on in your place.");
-    } else { s.over = true; s.cause = cause; notes.push("You die: " + cause + "."); }
+    notes.push(...handleDeath(s, actor, cause));
   }
   return notes;
 }
