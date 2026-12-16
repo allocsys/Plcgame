@@ -21,6 +21,10 @@
     out.push(h("Sky"), p("It is " + Survival.seasonOf(g) + ", day " + Survival.seasonDay(Survival.dayNum(g.time)) + " of " + Survival.SEASON_LEN + ". Today: " + Survival.WEATHER[Survival.weatherOf(g)].name + ". " + Survival.forecast(g).text));
     const moodLine = "Mood: " + Mood.band(g).kind + " (" + Math.round(Mood.moodOf(g)) + "/100)" + (Mood.report(g).length ? ", " + Mood.report(g).map(r => r.label + " for " + r.left + " more ticks").join(", ") : "") + ".";
     out.push(h("Spirits"), p(moodLine));
+    if (g.illness > 0) { const stage = Survival.illnessStage(g);
+      out.push(h("Health"), p("You are " + stage.label + (g.sick?.cause && g.sick.cause !== "unknown" ? ", from " + g.sick.cause : "")
+        + ". " + stage.why.replace(/^./, c => c.toUpperCase()) + ". Remedy: " + stage.hint + "."
+        + (g.sick?.careUntil > g.time ? " Remedy care is on you for " + (g.sick.careUntil - g.time) + " more ticks; rest does more good." : ""))); }
     const buildings = [
       ...(g.huts || []).map(p => "hut at " + p + " (warm, safe, the best rest with a bed)"),
       ...(g.stores || []).map(t => "storage pit at " + t.x + "," + t.y + " holding " + Survival.storedCount(t) + "/" + Survival.STORE_CAP + " portions (ages at half rate)"),
@@ -80,7 +84,9 @@
     const abilities = [h("Stats"), dl(Object.entries(Ch.STATS).map(([k, d]) => [d.name, c[k] + "/5", d.info])),
       h("Skills"), dl(Ch.SKILLS.map(k => [cap(k), skill(g, k)]))];
     const moodTarget = Mood.target(g, Survival.moodContext(g, S.world)), drivers = moodTarget.drivers;
-    const condition = [h("Condition"), dl(Cond.report(g).map(r => [cap(r.key), r.now ? r.now : "fine", (r.now ? r.nowWhy + ". " : "") + "Debt " + r.debt + "/100" + (r.long ? ", " + r.long + " (" + r.longWhy + ")" : "")])),
+    const condition = [h("Condition"), dl([...(g.illness > 0 ? [["Illness", cap(Survival.illnessLabel(g)),
+        Survival.illnessStage(g).why + ". Remedy: " + Survival.illnessStage(g).hint + (g.sick?.cause && g.sick.cause !== "unknown" ? " (from " + g.sick.cause + ")" : "")]] : []),
+      ...Cond.report(g).map(r => [cap(r.key), r.now ? r.now : "fine", (r.now ? r.nowWhy + ". " : "") + "Debt " + r.debt + "/100" + (r.long ? ", " + r.long + " (" + r.longWhy + ")" : "")])]),
       h("Mood"), p(cap(Mood.band(g).kind) + " (" + Math.round(Mood.moodOf(g)) + "/100), heading for " + Math.round(moodTarget.target) + "."),
       ...(drivers.length ? [dl(drivers.slice(0, 6).map(d => [cap(d.label), (d.delta > 0 ? "+" : "") + d.delta]))] : []),
       ...(Mood.report(g).length ? [h("Effects"), dl(Mood.report(g).map(r => [cap(r.label), r.left + " ticks left", r.why]))] : [p("No effects on him just now.")]),

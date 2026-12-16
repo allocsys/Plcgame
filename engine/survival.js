@@ -558,6 +558,33 @@
   // keeping the older time, so a new catch never inherits an old stock's age and an old one is never freshened by topping up).
   // inv[k] stays the total; stock() and unstock() below keep the two in step.
   const PERISH = Object.keys(Items).filter(k => Items[k].life);
+  // Combined-ingredient recipes (brainstorm 3), cooked by the `cook` act with the recipe named
+  // ({"act":"cook","item":"stew"}); plain cook still cooks all raw food. One entry per meal item in
+  // items.js (gain, life, thirst/warmth/care/wellFed live there): needs are pack ingredients, spent
+  // oldest-batch-first; alt is a choice of ingredient sets (the one he can most nearly make is used);
+  // water is drinks of water (carried dirty counts: it boils in the pot; else a source underfoot);
+  // vessel needs a pot or bamboo flask to boil in (a clay pot is the proper tool: soup and tea will
+  // not brew in a shell, and dirty water is made safe by the cooking). Trail mix needs no fire.
+  const RECIPES = {
+    stew: { name: "stew", needs: { meat: 1, berries: 1 }, fire: true, info: "1 meat and 1 berries at a fire; +62 hunger and a long well-fed feeling" },
+    soup: { name: "soup", alt: [{ fish: 1, herbs: 1 }, { crab: 1, herbs: 1 }], water: 1, fire: true, vessel: true, info: "1 fish or crab, 1 herbs and water, boiled in a pot or flask at a fire; +52 hunger, +20 thirst, and kind to the ill" },
+    jam: { name: "berry jam", needs: { berries: 2, salt: 1 }, fire: true, info: "2 berries and 1 salt at a fire; keeps about fifteen days" },
+    trailmix: { name: "trail mix", needs: { dried: 1, berries: 1 }, fire: false, info: "1 dried food and 1 berries mixed in the pack, no fire; +46 hunger, keeps about ten days" },
+    tea: { name: "herb tea", needs: { herbs: 1 }, water: 1, fire: true, vessel: true, info: "1 herbs and water, boiled in a pot or flask at a fire; +30 thirst and a remedy for illness" }
+  };
+  // The ingredient set a recipe would use from this pack: for alt recipes, a set he can make, else
+  // the one he is closest to (most ingredients in hand, first wins ties).
+  function recipeNeeds(s, k) {
+    const d = RECIPES[k]; if (!d) return null;
+    if (d.needs) return d.needs;
+    const score = set => Object.entries(set).reduce((n, [m, c]) => n + Math.min(s.inv?.[m] || 0, c), 0);
+    return [...d.alt].sort((a, b) => score(b) - score(a))[0];
+  }
+  // What a recipe still lacks from the pack alone (water and fire are the act's own checks):
+  // [{ item, n }] missing, empty when the ingredients are all in hand.
+  const recipeMissing = (s, k) => Object.entries(recipeNeeds(s, k) || {})
+    .filter(([m, c]) => (s.inv?.[m] || 0) < c).map(([item, c]) => ({ item, n: c - (s.inv?.[item] || 0) }));
+  const canRecipe = (s, k) => !!RECIPES[k] && !recipeMissing(s, k).length;
   const MAX_BATCHES = 4, MAX_RACKS = 3, DRY_TICKS = 24, SMOKE_TICKS = 8;
   const emptyBatches = () => Object.fromEntries(PERISH.map(k => [k, []]));
   const startWear = c => ({ body: Ch.BACKGROUNDS[c.bg]?.wear in GARMENTS ? Ch.BACKGROUNDS[c.bg].wear : "shirt", head: null });
@@ -573,7 +600,7 @@
     const [x, y] = world.start, c = Ch.clean(char), max = HP_MAX + Ch.mods(c).hp, worn = startWear(c);
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
-      hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
+      hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0, sick: Cd.emptySick(),
       inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], camps: [], used: {}, torchUntil: 0, raft: null, dog: emptyDog(world.seed),
       debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null, wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
@@ -735,6 +762,15 @@
     return f;
   }
   const level = n => clamp(isInt(n) ? n : 0, 0, MAX_LEVEL);
+  // Fall (or sink) ill from a named cause: the one door illness comes through, so the record in
+  // s.sick (since, cause, care, last change) is always kept. Returns true when the level rose.
+  function sicken(s, cause) {
+    const cur = Cd.cleanSick(s.sick, s.time, s.illness);
+    if (s.illness >= MAX_LEVEL) { s.sick = cur; return false; }
+    s.illness = level(s.illness + 1);
+    s.sick = { ...cur, since: cur.since ?? s.time, cause: Cd.CAUSES.includes(cause) ? cause : "unknown", changed: s.time };
+    return true;
+  }
   const num = (n, d) => Number.isFinite(n) ? clamp(Math.round(n), 0, MAX_NEED) : d;
   // Batches from a save, reconciled with inv (the total): counts are kept oldest first and trimmed or topped up (fresh) to match it.
   // A pre-batches save has only fresh[k] (when the raw stock began): that plus inv[k] becomes one batch; no stamp at all counts as fresh.
@@ -813,7 +849,7 @@
     out.time = isInt(s.time) && s.time >= 0 ? s.time : 0;
     out.hp = isInt(s.hp) ? clamp(s.hp, 0, out.max) : out.max;
     for (const k of ["hunger", "thirst", "warmth", "energy"]) out[k] = num(s[k], out[k]);
-    out.injury = level(s.injury); out.illness = level(s.illness);
+    out.injury = level(s.injury); out.illness = level(s.illness); out.sick = Cd.cleanSick(s.sick, out.time, out.illness); // additive: an old save's illness starts its clock now, cause unknown
     for (const k of Object.keys(out.inv)) out.inv[k] = isInt(s.inv?.[k]) ? clamp(s.inv[k], 0, 99) : 0;
     out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => ({ x: f.x, y: f.y, until: f.until })).slice(-6);
     out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
@@ -986,7 +1022,7 @@
     if (dayNum(s.time) <= 1) return 0;
     return seeded((isInt(s.wseed) ? s.wseed : 1) * 6007 + dayNum(s.time) * 7919 + 17)() * 2 - 1;
   }
-  const strain = s => (0.1 * s.injury + 0.1 * s.illness + Cd.effects(s).penalty + (stiff(s) ? WEAK_COST : 0) + (s.warmth < LOW ? WEAK_COST : 0)) * mods(s).grit;
+  const strain = s => (0.1 * s.injury + Cd.effects(s).penalty + (stiff(s) ? WEAK_COST : 0) + (s.warmth < LOW ? WEAK_COST : 0)) * mods(s).grit; // illness bends odds/pace through its stage penalty (conditions.js), once
   const gloom = s => fireNear(s) || torchLit(s) ? 0 : 1 - daylight(s.time); // working in the dark without a fire
   const WORKY = Object.keys(ACTS).filter(k => ACTS[k].worky);
   // How long an act drags on: 1 is the usual pace. Strain, dark and bad weather slow it; good hands speed it.
@@ -1098,7 +1134,7 @@
     if (rng() >= p) return;
     s.predators.met = true; s.predators.last = s.time;
     const mauled = line => { if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt); notes.push(line); };
-    if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + mods(s).sense + Mood.modifiers(s).wake + (dogWith(s) ? DOG.wake : 0), 0.35, 0.9)) { // rested and hopeful wake easier; feverish sleeps through it; the dog barks you awake
+    if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + mods(s).sense + Mood.modifiers(s).wake + Cd.effects(s).wake + (dogWith(s) ? DOG.wake : 0), 0.35, 0.9)) { // rested and hopeful wake easier; feverish sleeps through it; the dog barks you awake
       mauled("Something lunges out of the dark and mauls you before you can wake. You drive it off, hurt.");
       notes.push(...dogHurt(s, rng, 0.5, "throwing himself at the predator"));
       return;
@@ -1169,10 +1205,10 @@
       : d.state === "wild" ? "a wild dog" : d.name + " (" + d.state + ", trust " + Math.round(d.trust) + ", " + (d.hunger < 20 ? "hungry" : d.hunger < 45 ? "peckish" : "fed") + (d.injury ? ", hurt" : "") + (d.state === "tamed" ? d.following ? ", following" : ", staying" : "") + ")"; };
   // What a portion does for the dog: belly and trust. Scraps first (raw meat and fish are his
   // favourites and the castaway's least safe food), berries last and least convincing.
-  const DOG_FOOD = { meat: { gain: 55, trust: 34 }, fish: { gain: 45, trust: 28 }, crab: { gain: 35, trust: 24 }, eggs: { gain: 35, trust: 22 }, cooked: { gain: 55, trust: 32 }, dried: { gain: 50, trust: 28 }, salted: { gain: 50, trust: 28 }, berries: { gain: 20, trust: 14 } };
+  const DOG_FOOD = { meat: { gain: 55, trust: 34 }, fish: { gain: 45, trust: 28 }, crab: { gain: 35, trust: 24 }, eggs: { gain: 35, trust: 22 }, cooked: { gain: 55, trust: 32 }, stew: { gain: 60, trust: 34 }, soup: { gain: 45, trust: 26 }, trailmix: { gain: 50, trust: 28 }, dried: { gain: 50, trust: 28 }, salted: { gain: 50, trust: 28 }, jam: { gain: 25, trust: 16 }, berries: { gain: 20, trust: 14 } };
   const DOG_PREF = Object.keys(DOG_FOOD);
   const dogFood = (s, want) => DOG_FOOD[want] && s.inv?.[want] > 0 ? want : DOG_PREF.find(k => s.inv?.[k] > 0) || null;
-  const foodName = k => k === "cooked" ? "cooked food" : k === "dried" ? "dried food" : k === "salted" ? "salted food" : k;
+  const foodName = k => Items[k]?.name ? Items[k].name.toLowerCase() : k;
   // Feed one portion (already chosen and in the pack). Mutates state; returns the log line.
   function feedDog(s, item) {
     const d = s.dog = dogOf(s), f = DOG_FOOD[item], day = dayNum(s.time);
@@ -1313,7 +1349,7 @@
     if (act === "raft" && s.raft) return raftHere(s) ? null : "raft"; // mending (or refusing) happens at the raft, not any shore
     if (act === "feed" || act === "stay" || (act === "treat" && step?.item === "dog"))
       return dogPresent(s) && dogDist(s) > 1 ? "dog" : null; // walk to the dog first; an unseen or gone dog is refused in place
-    if (act === "cook" && raw(s) > 0) kind = "fire";
+    if (act === "cook" && (RECIPES[step?.item] ? RECIPES[step.item].fire : raw(s) > 0)) kind = "fire";
     if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time)) && !raining(s)) kind = "rocks";
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
   }
@@ -1415,10 +1451,10 @@
         return true;
       });
     }
-    const sleeping = mode === "sleep", ill = Cd.effects(s), had = Cd.labels(s), cover = sheltered(s, world), warm = fireNear(s), sick = s.illness > 0 ? 1.25 : 1, m = mods(s), dress = clothes(s), hot = overheating(s, world), fx = Mood.modifiers(s), hurt0 = s.injury;
+    const sleeping = mode === "sleep", ill = Cd.effects(s), had = Cd.labels(s), cover = sheltered(s, world), warm = fireNear(s), sick = ill.drain, m = mods(s), dress = clothes(s), hot = overheating(s, world), fx = Mood.modifiers(s), hurt0 = s.injury; // sick: the illness stage drain (conditions.js)
     s.hunger -= RATE.hunger * m.hunger * (sleeping ? 0.5 : fx.drain) * sick; // mood and effects bend the drain while awake, bounded in mood.js
     s.thirst -= RATE.thirst * m.thirst * (sleeping ? 0.5 : fx.drain) * sick * (hot ? 1.25 : 1) * (cover ? 1 + (w.thirst - 1) / 2 : w.thirst);
-    s.energy += sleeping ? RATE.sleepEnergy * restQuality(s, world) * fx.rest * (cover ? 1 : w.rest) : -RATE.energy * m.tire * ill.tire * fx.drain * (mode === "move" ? 1.2 : 1) * (hot ? 1.2 : 1);
+    s.energy += sleeping ? RATE.sleepEnergy * restQuality(s, world) * fx.rest * ill.rest * (cover ? 1 : w.rest) : -RATE.energy * m.tire * ill.tire * fx.drain * (mode === "move" ? 1.2 : 1) * (hot ? 1.2 : 1);
     let cold = WARM.night + (WARM.day - WARM.night) * daylight(s.time) + w.chill;
     if (cold < 0 && cover) cold *= hutHere(s) ? WARM.shelterKeeps / 2 : WARM.shelterKeeps; // hut walls keep twice the cold out
     if (cold < 0) cold *= m.cold * ill.cold * (1 - dress.warm); // clothes keep part of the cold out
@@ -1438,11 +1474,36 @@
     Cd.age(s, sleeping, m);
     s.hp = Math.min(s.hp, s.max - Cd.effects(s).maxHp);
     for (const label of Cd.labels(s)) if (!had.includes(label)) notes.push("You are " + label + ".");
-    // Chills make you ill; rest in the warm and dry heals a mild illness or injury on its own.
-    if (s.warmth < LOW && rng() < 0.06 + (s.wet >= 50 ? WET.sick : 0)) level2(s, "illness", 1);
-    // The cold ground takes its toll on someone sleeping rough at night with no fire.
-    if (sleeping && !cover && !bedHere(s) && !warm && isNight(s.time) && rng() < 0.05) { level2(s, "illness", 1); notes.push("The cold ground chills you to the bone."); }
-    if (s.illness === 1 && sleeping && cover && s.warmth >= 50 && rng() < 0.1) level2(s, "illness", -1);
+    // Chills make you ill; the cold ground takes its toll on someone sleeping rough at night with no fire.
+    if (s.warmth < LOW && rng() < 0.06 + (s.wet >= 50 ? WET.sick : 0)) sicken(s, "exposure");
+    if (sleeping && !cover && !bedHere(s) && !warm && isNight(s.time) && rng() < 0.05) { sicken(s, "exposure"); notes.push("The cold ground chills you to the bone."); }
+    // The illness itself, stage by stage (conditions.js ILLNESS): it sinks when he is cold, wet,
+    // hungry, thirsty or working through it, and lifts with rest under cover (a hut best), warmth,
+    // food and drink in him, and remedy care (tea, broth, herbs, medicine: s.sick.careUntil).
+    // A stage holds at least a few ticks before it can sink further, so one bad hour never cascades.
+    if (s.illness > 0 && s.hp > 0) {
+      s.sick = Cd.cleanSick(s.sick, s.time, s.illness);
+      const stage = Cd.illnessStage(s), care = s.sick.careUntil > s.time;
+      if (!sleeping && stage.vomit && s.time - s.sick.lastVomit >= 6 && rng() < stage.vomit) {
+        s.sick.lastVomit = s.time; s.thirst = clamp(s.thirst - 8, 0, MAX_NEED); s.hunger = clamp(s.hunger - 5, 0, MAX_NEED); s.energy = clamp(s.energy - 3, 0, MAX_NEED);
+        notes.push("You are sick where you stand, and feel wrung out.");
+      }
+      const hardship = (s.warmth < 35 ? 1 : 0) + (s.wet >= 60 ? 1 : 0) + (s.hunger < LOW ? 1 : 0) + (s.thirst < LOW ? 1 : 0) + (!sleeping && mode === "work" && s.illness >= 2 ? 1 : 0);
+      const resting = sleeping ? (hutHere(s) ? 2 : cover ? 1.6 : bedHere(s) || warm ? 1.1 : 0.4) : warm || cover ? 0.35 : 0.15;
+      const fed = s.hunger >= 40 && s.thirst >= 40 && s.warmth >= 40 ? 1.3 : s.hunger < LOW || s.thirst < LOW ? 0.5 : 1;
+      // Recovery is rest's work: sleeping, or awake only under remedy care by cover or fire.
+      const recover = s.time > s.sick.changed ? [0, 0.09, 0.045, 0.018][s.illness] * resting * fed * (care ? 2.2 : 1) * (sleeping || care && (cover || warm) ? 1 : 0) : 0; // a stage just gained holds the tick
+      const sink = s.illness < MAX_LEVEL && s.time - s.sick.changed >= 6 && hardship > 0 && !care
+        ? 0.008 * hardship * (sleeping && cover ? 0.3 : 1) : 0;
+      if (rng() < recover) {
+        s.illness--; s.sick.changed = s.time;
+        if (!s.illness) { s.sick = Cd.emptySick(); notes.push("The illness lifts. You feel yourself again."); }
+        else notes.push("The illness eases: you are only " + Cd.illnessLabel(s) + " now.");
+      } else if (rng() < sink) {
+        sicken(s, s.sick.cause);
+        notes.push("The illness deepens: you are " + Cd.illnessLabel(s) + " now. " + Cd.illnessStage(s).hint.replace(/^./, c => c.toUpperCase()) + ".");
+      }
+    }
     if (s.injury === 1 && s.energy >= 50 && s.hunger >= REGEN_AT && rng() < 0.04) level2(s, "injury", -1);
     predatorTick(s, mode, rng, world, notes); // after the tick's own damage: a wound from tonight bleeds from the next tick
     dogTick(s, mode, rng, world, notes); // the dog arrives, hungers, heals, leaves, or trots after you
@@ -1493,7 +1554,7 @@
   }
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k), moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS, DOG, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, foodName, walkable });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k, Items[k]?.eat?.wellFed), RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, cleanSick: Cd.cleanSick, emptySick: Cd.emptySick, moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS, DOG, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, foodName, walkable });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -1601,6 +1662,7 @@
         if (kind) steps.push({ act, to: kind }); else if (p) steps.push({ act, x: p[0], y: p[1] });
       }
       else if (act === "eat" && s && typeof s === "object" && FOOD.includes(s.item)) steps.push({ act, item: s.item });
+      else if (act === "cook" && s && typeof s === "object" && RECIPES[String(s.item || "").toLowerCase()]) steps.push({ act, item: String(s.item).toLowerCase() });
       else if (act === "feed") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(FOOD.includes(item) ? { act, item } : { act }); }
       else if (act === "treat" && s && typeof s === "object" && String(s.item || "").toLowerCase() === "dog") steps.push({ act, item: "dog" });
       else if (act === "make" || act === "wear") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; if ((GARMENTS[item] && (act === "wear" || GARMENTS[item].make)) || (act === "make" && (Items[item]?.make || TOOLS[item]))) steps.push({ act, item }); }
@@ -1802,6 +1864,9 @@
       const heal = Pl.healthDue(s, act, goal, q);
       if (heal && !stopped && !s.over) tendWound(heal);
       if (stopped || s.over) return false;
+      // A recipe from a surplus when spirits or hunger call for it, or broth/tea for the ill. Once a command.
+      const recipe = !ctx.recipe && !stopped && !s.over && Pl.recipeDue(s, act, goal, q);
+      if (recipe) { ctx.recipe = true; say(true, recipe.say); for (const step of recipe.steps) { if (stopped || s.over || ctx.budget < ACTS[step.act].ticks) break; achieve(step, false); } }
       const cool = Pl.coolDue(s, act, goal, q);
       if (cool && !stopped && !s.over && ctx.budget >= ACTS[cool.steps[0].act].ticks) { say(true, cool.say); achieve(cool.steps[0], false); }
       if (!ctx.fed && !stopped && !s.over && Pl.fireDue(s, act, goal, q)) {
@@ -1918,7 +1983,7 @@
     const code = tile(world, s.x, s.y), around = neighbours(world, s.x, s.y).map(([x, y]) => TERRAIN[tile(world, x, y)].name);
     return "DAY " + dayNum(s.time) + " (" + seasonOf(s) + ", day " + seasonDay(dayNum(s.time)) + " of " + SEASON_LEN + (isNight(s.time) ? ", night" : ", day") + "), weather: " + wx(s).name + ". Sky signs: " + forecast(s).text + " POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
       + "HP " + s.hp + "/" + s.max + ". hunger " + needLabel(s.hunger) + ", thirst " + needLabel(s.thirst) + ", warmth " + needLabel(s.warmth) + ", energy " + needLabel(s.energy)
-      + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". Mood " + Mood.band(s).kind + " (" + Math.round(Mood.moodOf(s)) + ")"
+      + ". injury " + levelLabel(s.injury) + ", illness " + (Cd.illnessLabel(s) ? Cd.illnessLabel(s) + " (" + levelLabel(s.illness) + (s.sick?.cause && s.sick.cause !== "unknown" ? ", from " + s.sick.cause : "") + "; " + Cd.illnessStage(s).hint + ")" : "none") + ". Mood " + Mood.band(s).kind + " (" + Math.round(Mood.moodOf(s)) + ")"
       + (Mood.report(s).length ? ", effects: " + Mood.report(s).map(r => r.label + " (" + r.left + " ticks left)").join(", ") : "") + ". PACK: " + invText(s.inv) + ". "
       + "Wearing: " + (SLOTS.map(k => GARMENTS[s.worn?.[k]] ? GARMENTS[s.worn[k]].name + (wearFactor(s, s.worn[k]) < 1 ? " (worn thin)" : "") : null).filter(Boolean).join(", ") || "nothing") + (s.gear?.length ? " (also carrying: " + s.gear.map(g => GARMENTS[g].name).join(", ") + ")" : "") + ", " + wetLabel(s.wet) + (Cd.labels(s).length ? ", " + Cd.labels(s).join(", ") : "") + (stiff(s) ? ", stiff from the ground" : "") + (overheating(s) ? ", overheating" : "") + ". "
       + (Object.keys(TOOLS).some(k => toolKnown(s, k)) ? "Tools: " + Object.keys(TOOLS).filter(k => toolKnown(s, k)).map(k => TOOLS[k].name + (toolUses(s, k) === 0 ? " (broken)" : " (" + toolUses(s, k) + " uses left)")).join(", ") + ". " : "")
@@ -1964,7 +2029,7 @@
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, ANIMALS, animalAt, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,
     TORCH_TICKS, torchLit, RAFT_PARTS, raftHere, raftOdds, raftLostOdds, raftSupplies, BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
-    DOG, DOG_FOOD, emptyDog, cleanDog, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+    RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, DOG, DOG_FOOD, emptyDog, cleanDog, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Survival = api;

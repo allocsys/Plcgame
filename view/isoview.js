@@ -482,8 +482,10 @@
         crouch = bend * 2.6; lean = bend * 2.4; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8, -4.4 + bend * 3]; break }
       case "dig": { const k = cyc(1.1), push = k < .5 ? k * 2 : 2 - k * 2;
         crouch = 1.6 + push; lean = 1.2 + push * 1.6; handL = [1.2 + push * 2.4, -7.4 + push * 3.4]; handR = [3.6 + push * 2.4, -5.8 + push * 3.4]; tool = "shovel"; break }
-      case "fire": case "stoke": case "cook": case "boil": crouch = 3; lean = 1.6;
+      case "fire": case "stoke": case "boil": crouch = 3; lean = 1.6;
         handL = [2.6 + sin(t * 7) * 1.1, -3.6]; handR = [4.4 - sin(t * 7) * 1.1, -3.2]; tool = "sparks"; break;
+      case "cook": crouch = 3; lean = 1.8; // crouched over the pot, stirring in a slow circle
+        handL = [2.2, -3.4]; handR = [4.6 + sin(t * 3.2) * 1.3, -3.8 + Math.cos(t * 3.2) * .7]; tool = "pot"; break;
       case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "lookout": case "garden": case "bench": case "climb": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
         crouch = 1.2; lean = .8 + hit; handL = [-3.8, -5.4]; handR = [4.2, -9.4 + hit * 4.6]; tool = pose == "make" || pose == "repair" ? "needle" : "hammer"; break }
       case "eat": case "drink": { const lift = (sin(t * 2.6) + 1) / 2;
@@ -589,6 +591,14 @@
       for (let n = 0; n < 3; n++) {
         const ph = cyc(1.6, n / 3);
         ell(x, p.x + (4.6 + sin(ph * 7 + n) * 1.6) * s, p.y + (-2.6 - ph * 4.6) * s, .65 * s, .65 * s, "rgba(255,190,90," + (.9 * (1 - ph)).toFixed(3) + ")");
+      }
+    } else if (tool == "pot") { // the cooking pot before him, steam curling up as he stirs
+      poly(x, [pt(p, s, 1.6, -1.2), pt(p, s, 7.4, -1.2), pt(p, s, 6.6, 1.2), pt(p, s, 2.4, 1.2)], "#4a4a52");
+      ell(x, p.x + 4.5 * s, p.y - 1.2 * s, 2.9 * s, .9 * s, "#7a5a34");
+      line(x, pt(p, s, hx, hy), pt(p, s, 4.5, -1.6), "#6b4a2e", 1.1 * s);
+      for (let n = 0; n < 3; n++) {
+        const ph = cyc(.5, n / 3);
+        ell(x, p.x + (3.6 + n * .9 + sin(ph * 7 + n) * .8) * s, p.y + (-2.6 - ph * 5.5) * s, (.7 + ph * 1.1) * s, (.55 + ph * .8) * s, "rgba(225,232,235," + (.5 * (1 - ph)).toFixed(3) + ")");
       }
     } else if (tool == "food") ell(x, p.x + hx * s, p.y + hy * s, 1.7 * s, 1.3 * s, "#c98a4a");
     else if (tool == "cup") poly(x, [pt(p, s, hx - 1.3, hy - 1.4), pt(p, s, hx + 1.3, hy - 1.4), pt(p, s, hx + .9, hy + 1), pt(p, s, hx - .9, hy + 1)], "#7a9ab0");

@@ -24,7 +24,7 @@
   const boar = "(?: the| a| that)? (?:wild )?(?:boar|pig)";
   // First match wins. Each pattern must cover the whole clause. Hinglish phrases sit next to their English ones.
   const ACTS = [
-    ...["meat", "fish", "crab", "eggs", "berries", "cooked", "dried", "salted"].map(f =>
+    ...["meat", "fish", "crab", "eggs", "berries", "cooked", "dried", "salted", "stew", "soup", "jam", "trailmix"].map(f =>
       ["feed", `(?:feed|give)${some} (?:dog|puppy) ${f}|give${some} ${f} to${some} (?:dog|puppy)`, { item: f }]),
     ["feed", `(?:feed|give${some} (?:food|scraps?|something) to)${some} (?:dog|puppy)|feed${some} dog`],
     ["call", `(?:call|whistle for|summon)${some} (?:dog|puppy)|(?:dog|puppy) follow me|follow me|come here(?: dog| puppy)?`],
@@ -71,7 +71,11 @@
     ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water|pani (?:ubalo|ubaalo)`, { boil: true }],
     ["fill", `(?:fill|refill)${some}(?: (?:bamboo )?(?:flask|pot|bottle|container|water))?(?: with water)?|fill up(?: with water)?|collect${some} water|pani bharo`],
     ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river|spring)| from${some} (?:flask|pot))?|(?:pani|paani) (?:piyo|pee ?lo)`],
+    ["cook", `(?:cook|make|brew|prepare)${some} (?:herb )?tea`, { item: "tea" }],
+    ["cook", `(?:cook|make|prepare)${some} (?:stew|soup|broth|berry jam|jam|trail mix)`, null], // item filled below by name
     ["cook", `(?:cook|roast|grill|fry)(?:${some} (?:food|fish|meat|crab|eggs))?|khana (?:pakao|banao)`],
+    ["eat", `eat${some} (stew|soup|broth|berry jam|jam|trail mix|herb tea|tea)`, null],
+    ["eat", `(?:drink|sip)${some} (?:herb )?tea`, { item: "tea" }],
     ["eat", `eat(?:${some} (?:food|something|fish|meat|crab|eggs|egg|berries|dried(?: food)?|salted(?: food)?))?|have (?:a meal|something to eat)|(?:grab|have|get) a bite|khana khao|khao`],
     ["chop", `(?:go )?(?:chop|(?:chop|cut|gather|collect|get|find|pick up|fetch)(?: down)?${some} (?:wood|firewood|trees?|sticks|logs))|(?:lakdi|lakri) (?:kato|lao|ikattha karo|ikatha karo)`],
     ["search", `(?:search|loot|look through|explore|check)${some} (?:wreck|shipwreck|boat)`, { item: "wreck" }],
@@ -113,7 +117,12 @@
       return enough(base.act, m[3] ? ITEM[m[3]] : Sv.YIELDS[base.act]?.[0], num(m[2]), true);
     }
     const hit = ACTS.find(([, re]) => re.test(c));
-    if (hit) return { act: hit[0], ...hit[2] };
+    if (hit) {
+      if (hit[2]) return { act: hit[0], ...hit[2] };
+      const meal = { stew: "stew", soup: "soup", broth: "soup", "berry jam": "jam", jam: "jam", "trail mix": "trailmix", "herb tea": "tea", tea: "tea" };
+      const name = Object.keys(meal).sort((a, b) => b.length - a.length).find(k => c.endsWith(k));
+      return name ? { act: hit[0], item: meal[name] } : { act: hit[0] };
+    }
     if ((m = c.match(GOTO))) return { act: "goto", to: PLACES[m[1]] };
     if ((m = c.match(GOTO_HI))) return { act: "goto", to: PLACES[m[1] || m[2]] };
     if ((m = c.match(MAKE_BOX))) return { act: "make", item: BOX_ITEM[m[1].split(" ").at(-1)] };
@@ -229,6 +238,8 @@
     if ((g.gardens || []).some(t => t.planted != null && g.time >= t.done)) add("harvest the garden");
     if (g.hunger < 50 && Sv.storedFood(g) > 0 && !food) add("retrieve food from the pit");
     if (Sv.FOOD.reduce((n, k) => n + g.inv[k], 0) >= 6 && (g.stores || []).length) add("stash food in the pit");
+    if (g.illness > 0 && g.inv.herbs > 0 && (g.inv.pot || g.inv.flask) && (fire || canFire)) add("brew herb tea");
+    else if (g.inv.meat > 0 && g.inv.berries > 0 && fire && g.hunger < 65) add("cook stew");
     if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood");
     if (Sv.raw(g) >= 3 && g.inv.salt >= Math.ceil(Sv.raw(g) / 3)) add("salt the food");
     else if (Sv.raw(g) >= 3 && Sv.findNear(world, g, "rack", 6)) add("hang the food to dry");

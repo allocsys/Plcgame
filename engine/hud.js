@@ -63,7 +63,7 @@
     const raft = g.raft ? b("raft", "raft " + g.raft.hull + "/100", g.raft.hull < 40 ? "bad" : undefined) : null;
     const water = Survival.waterCap(g) ? b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined) : null;
     const danger = [...(hunted ? [b("moon", "predators tonight", "bad")] : []),
-      ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
+      ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + (Survival.illnessLabel(g) || LEVELS[g.illness]), "bad")] : []),
       ...Conditions.labels(g).map(l => b("sick", l, "bad")),
       ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []),
       ...(raft?.cls ? [raft] : []), ...(gear?.cls ? [gear] : []), ...(water?.cls ? [water] : [])];

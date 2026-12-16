@@ -346,7 +346,42 @@
     return null;
   }
 
-  const api = { dogDue, seasonDue, buildingDue, comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // A combined-ingredient recipe, once a command (survival.js keeps the flag), in two cases only,
+  // so it can never eat the day or the last of the food: (1) he is ill and broth or herb tea can be
+  // made from what is in the pack (remedy care; tea first when he is not hungry, soup when he is),
+  // and no care is already on him; (2) spirits are low or hunger is coming on, the pack holds a
+  // surplus (four or more portions, so the recipe never takes his last meal), a recipe's ingredients
+  // are in hand, and a fire burns or wood for one is carried (trail mix needs neither). The meal is
+  // cooked and eaten before hard work; pressing needs still interrupt everything else as usual.
+  const RECIPE_SKIP = ["cook", "eat", "treat", "sleep", "goto", "drink", "boil", "fill", "wait", "raft", "launch"];
+  // Ingredient sets mirrored from survival.js RECIPES (the planner cannot require survival.js: it requires the planner).
+  const RECIPE_NEEDS = { stew: [{ meat: 1, berries: 1 }], soup: [{ fish: 1, herbs: 1 }, { crab: 1, herbs: 1 }],
+    trailmix: [{ dried: 1, berries: 1 }], tea: [{ herbs: 1 }] };
+  const recipeInHand = (s, k) => RECIPE_NEEDS[k].some(set => Object.entries(set).every(([m, n]) => (s.inv[m] || 0) >= n));
+  function recipeDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || RECIPE_SKIP.includes(goal)) return null;
+    const fireReady = q.fireNear?.(s) || s.inv.wood >= q.WOOD.fire;
+    const vessel = (s.inv.pot || 0) + (s.inv.flask || 0) > 0;
+    const water = (s.water?.clean || 0) + (s.water?.dirty || 0) > 0 || q.atWater?.(s);
+    if (s.illness > 0 && !(s.sick?.careUntil > s.time) && fireReady && vessel && water) {
+      const remedy = s.hunger < 70 && recipeInHand(s, "soup") ? "soup" : recipeInHand(s, "tea") ? "tea" : recipeInHand(s, "soup") ? "soup" : null;
+      if (remedy) return { say: temper(s) + "I'm ill, so I make " + (remedy === "tea" ? "herb tea" : "broth") + " first; it will do me good.",
+        steps: [{ act: "cook", item: remedy }, { act: "eat", item: remedy }] };
+    }
+    if (Mood.has(s, "wellFed") || s.hunger >= 80) return null;
+    if (!(Mood.moodOf(s) < 40 || s.hunger < 55)) return null;
+    const portions = Object.keys(Items).filter(k => Items[k].eat).reduce((n, k) => n + (s.inv[k] || 0), 0);
+    if (portions < 4) return null; // a surplus only: never his last meal, never the dog's share either
+    const meal = fireReady && recipeInHand(s, "stew") ? "stew"
+      : fireReady && vessel && water && recipeInHand(s, "soup") ? "soup"
+      : recipeInHand(s, "trailmix") ? "trailmix" : null;
+    if (!meal) return null;
+    return { say: temper(s) + (Mood.moodOf(s) < 40 ? "My spirits are low and I have food to spare, so I cook a proper meal first."
+      : "I'm getting hungry and I have food to spare, so I cook a proper meal first."),
+      steps: [{ act: "cook", item: meal }, { act: "eat", item: meal }] };
+  }
+
+  const api = { recipeDue, dogDue, seasonDue, buildingDue, comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();
