@@ -37,3 +37,37 @@ sources.forEach(([name, code, isModule], i) => {
 });
 
 console.log(`OK: ${sources.length} script(s) parsed`);
+
+// Import-cycle check (plan.md R0.5): scan require() and import specifiers in every source file
+// and fail on a cycle. Relative specifiers only; bare specifiers are not part of the game graph.
+import { readdirSync, existsSync } from "node:fs";
+import { dirname, resolve, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+const rootDir = fileURLToPath(root);
+const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+  e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".js") ? [join(dir, e.name)] : []);
+const files = ["engine", "view", "app"].filter(d => existsSync(join(rootDir, d))).flatMap(d => walk(join(rootDir, d)))
+  .concat(existsSync(join(rootDir, "game.js")) ? [join(rootDir, "game.js")] : []);
+const graph = new Map(files.map(f => [f, []]));
+for (const f of files) {
+  const code = readFileSync(f, "utf8");
+  const specs = [...code.matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g), ...code.matchAll(/\b(?:import|export)\s[^"']*?from\s*["']([^"']+)["']/g),
+    ...code.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g), ...code.matchAll(/^\s*import\s*["']([^"']+)["']/gm)].map(m => m[1]);
+  for (const s of specs) {
+    if (!s.startsWith(".")) continue;
+    const target = resolve(dirname(f), s);
+    if (existsSync(target)) graph.get(f).push(target);
+    else fail(`Unresolved import "${s}" in ${relative(rootDir, f)}`);
+  }
+}
+const state = new Map(), stack = [];
+const visit = f => {
+  state.set(f, 1); stack.push(f);
+  for (const t of graph.get(f) || []) {
+    if (state.get(t) === 1) fail("Import cycle: " + [...stack.slice(stack.indexOf(t)), t].map(x => relative(rootDir, x)).join(" -> "));
+    if (!state.has(t)) visit(t);
+  }
+  stack.pop(); state.set(f, 2);
+};
+for (const f of files) if (!state.has(f)) visit(f);
+console.log(`OK: no import cycles across ${files.length} source file(s)`);
