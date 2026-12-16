@@ -108,28 +108,18 @@ async function local(cmd, label) {
   const plan = Turn.localPlan(cmd, S.world);
   if (plan) return run(plan, label || (typeof cmd == "string" ? cmd : cmd.to ? "go to " + cmd.to : "go to " + cmd.x + "," + cmd.y));
 }
-const storyMode = () => ["off", "key", "always"].includes(cfg.story) ? cfg.story : "key";
-// Mark what has been seen and return the key moments of this turn.
-function mark(before, res) {
-  const m = Turn.moments(before, S.g, S.world, res.trail, S), found = Turn.finds(res.events);
-  S.seen = m.seen; S.nightDay = m.nightDay;
-  if (found.length) { m.list.push("finding the remains of an earlier castaway"); Memory.mergeMemory(S.mem, { facts: Turn.campFacts(found) }) }
-  return m.list;
-}
-// Flavour after a local action: an AI call only for key moments (or always), a template line otherwise.
+const storyMode = () => Story.mode(cfg.story);
+// Flavour after a local action: an AI call only when Story says so, a template line otherwise.
 async function story(list, res) {
-  const sumReq = S.h.length >= 20;
-  if (ready() && storyMode() != "off" && (list.length || sumReq || storyMode() == "always")) {
+  const sumReq = Story.summaryDue(S);
+  if (Story.wantsCall(S, { ready: ready(), story: cfg.story, list })) {
     thinking = Turn.thinkingLine({ kind: "story", list }, S.g, S.world);
     ui();
     try {
       const user = Turn.storyMessage(S.g, S.world, list, sumReq);
       const a = Turn.readReply(await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]), S.world);
       add("n", a.plan.narration);
-      Memory.mergeMemory(S.mem, { ...a.update, summary: sumReq ? a.update.summary : "" });
-      S.h.push({ role: "user", content: user.replace("\n[SUMMARIZE]", "") }, { role: "assistant", content: a.plan.narration });
-      if (sumReq && a.update.summary) S.h = S.h.slice(-8);
-      S.choices = a.choices;
+      Story.remember(S, user, a, sumReq);
       return;
     } catch (e) { add("err", "The story could not be fetched: " + e.message) }
   }
@@ -140,10 +130,8 @@ async function run(plan, label) {
   try {
     const before = { injury: S.g.injury, illness: S.g.illness };
     const res = await play(plan);
-    S.h.push(...Turn.localHistory(label, res.events, S.g, S.world));
-    if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
-    S.choices = []; // the AI's story choices are stale once you have acted
-    await story(mark(before, res), res);
+    Story.noteLocal(S, label, res.events);
+    await story(Story.mark(S, before, res), res);
     if (S.g.over) S.choices = [];
     if (S.g.over) finish();
   } catch (e) { add("err", "Error: " + e.message) }
@@ -158,18 +146,15 @@ async function send(t, shown) {
   if (!ready()) return openCfg();
   thinking = Turn.thinkingLine({ kind: t === OPEN ? "open" : "plan" }, S.g, S.world);
   closeItemMenu(false); busy = true; ui(); add("you", "> " + (shown || t));
-  const sumReq = S.h.length >= 20, user = Turn.userMessage(S.g, S.world, t, sumReq);
+  const sumReq = Story.summaryDue(S), user = Turn.userMessage(S.g, S.world, t, sumReq);
   try {
     const raw = await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]);
     const a = Turn.readReply(raw, S.world);
     add("n", a.plan.narration);
     const before = { injury: S.g.injury, illness: S.g.illness };
     const res = await play(a.plan);
-    mark(before, res); // this turn already had its AI call
-    Memory.mergeMemory(S.mem, { ...a.update, summary: sumReq ? a.update.summary : "" });
-    S.h.push({ role: "user", content: user.replace("\n[SUMMARIZE]", "") }, { role: "assistant", content: a.plan.narration + Turn.outcome(res.events, S.g, S.world) });
-    if (sumReq && a.update.summary) S.h = S.h.slice(-8); else if (S.h.length > Turn.MAX_HIST) S.h = S.h.slice(-40);
-    S.choices = S.g.over ? [] : a.choices;
+    Story.mark(S, before, res); // this turn already had its AI call
+    Story.remember(S, user, a, sumReq, a.plan.narration + Turn.outcome(res.events, S.g, S.world));
     if (S.g.over) finish();
   } catch (e) {
     S.choices = S.choices.length ? S.choices : [shown || t];
