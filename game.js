@@ -485,20 +485,12 @@ $("#map").addEventListener("click", e => {
 // What tapping (or pressing Enter on) a tile does.
 function actTile(t) {
   if (busy || S.g.over) return;
-  if (t.i == S.g.x && t.j == S.g.y) return openCraft(); // tap yourself: make and use
-  const code = Survival.tile(S.world, t.i, t.j), go = (x, y) => ({ act: "goto", x, y });
-  if (code == "W") { // tap water: walk to the nearest shore tile beside it and drink
-    const d = ([a, b]) => Math.abs(a - S.g.x) + Math.abs(b - S.g.y), shore = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [t.i + a, t.j + b]).filter(([a, b]) => Survival.walkable(S.world, a, b)).sort((p, q) => d(p) - d(q))[0];
-    if (shore) tapPlan([go(shore[0], shore[1]), { act: "drink" }], "drink");
-  } else if (!Survival.walkable(S.world, t.i, t.j)) return;
-  else if (code == "F") tapPlan([go(t.i, t.j), { act: "chop" }], "chop wood"); // tap a tree: walk there and chop
-  else local(go(t.i, t.j));
+  const a = Tiles.action(S.g, S.world, t);
+  if (!a) return;
+  if (a.kind == "craft") openCraft(); else if (a.kind == "plan") tapPlan(a.steps, a.label); else local(a.cmd);
 }
 // Keyboard play: arrows move a cursor over the island, Enter or space acts on that tile, Escape puts it away.
-function describe({ i, j }) {
-  const here = i == S.g.x && j == S.g.y, a = Survival.animals(S.world).find(a => a.x == i && a.y == j);
-  return Survival.TERRAIN[Survival.tile(S.world, i, j)].name + (a ? ", " + a.kind : "") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j
-}
+const describe = t => Tiles.describe(S.g, S.world, t);
 $("#map").addEventListener("keydown", e => {
   const rows = S.world.rows, from = cursor || { i: S.g.x, j: S.g.y }, next = Iso.step(from, e.key, rows[0].length, rows.length);
   if (next) { cursor = next; announce(describe(next)) }
