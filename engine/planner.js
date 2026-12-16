@@ -178,24 +178,31 @@
   // with that risk at 1% a tick or more he lights a fire before carrying on with hard work, gathering the wood first.
   // Urgent goals go first, a storm in the open makes it futile, and sleep has its own prep for this. Once a command
   // (survival.js keeps the flag), so a fire that will not catch is not retried all evening.
-  const PRED_SKIP = ["fire", "stoke", "sleep", "shelter", "bed", "eat", "cook", "drink", "boil", "fill", "treat", "wait", "goto"];
+  const PRED_SKIP = ["fire", "stoke", "sleep", "shelter", "bed", "eat", "cook", "drink", "boil", "fill", "treat", "wait", "goto", "light", "raft", "launch"];
   function predatorDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || PRED_SKIP.includes(goal)) return null;
     if (!q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return null; // only as dusk draws in, or after dark
     if ((q.predatorRisk?.(s) ?? 0) < 0.01) return null; // a fire already, the first two days, or sheltered open ground
     if (["storm", "thunder"].includes(q.weather(s)) && !q.sheltered(s)) return null; // no fire lights in a storm in the open
-    if (s.inv.wood < q.WOOD.fire && !q.hasNear(s, "forest")) return null;
     const known = s.predators?.sign > 0 || s.predators?.met === true;
+    if (s.inv.wood < q.WOOD.fire && !q.hasNear(s, "forest")) {
+      // No wood for a campfire: a torch in the pack is a small fire in the hand (a quarter of the risk).
+      return s.inv.torch > 0 && !(s.torchUntil > s.time)
+        ? { say: temper(s) + "Something hunts after dark and I have no wood for a fire, so I light a torch.", steps: [{ act: "light" }] } : null;
+    }
     return { say: temper(s) + (known ? "Something hunts after dark, so I light a fire before night." : "Night is coming, so I light a fire before it is dark."), steps: [{ act: "fire" }] };
   }
 
   // A surplus of raw food near a rack. Three or more raw portions, a rack a short walk away and no pressing hunger: he hangs the lot
   // to dry before it turns, rather than carrying it until it rots. Once a command (survival.js keeps the flag).
-  const HANG_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto", "fill", "drink", "boil"], HANG_AT = 3, HANG_RANGE = 6;
+  const HANG_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto", "fill", "drink", "boil", "cure", "salt"], HANG_AT = 3, HANG_RANGE = 6;
   function hangDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || HANG_SKIP.includes(goal) || s.hunger < 40) return null;
     const raw = Object.keys(Items).filter(k => Items[k].eat?.cooksTo).reduce((n, k) => n + (s.inv[k] || 0), 0);
-    if (raw < HANG_AT || !q.within(s, "rack", HANG_RANGE)) return null;
+    if (raw < HANG_AT) return null;
+    // Salt in hand cures the surplus where he stands, and salted keeps far longer than dried: that comes first.
+    if (s.inv.salt >= Math.ceil(raw / 3)) return { say: temper(s) + "I have more raw food than I need and salt to cure it, so I salt it before it turns.", steps: [{ act: "cure" }] };
+    if (!q.within(s, "rack", HANG_RANGE)) return null;
     return { say: temper(s) + "I have more raw food than I need, so I hang it on the rack to dry.", steps: [{ act: "dry" }] };
   }
 
@@ -260,7 +267,7 @@
   // a fire already burning, else a fire lit for the purpose when the wood is in hand. Pressing needs,
   // urgent goals and a mood already comforted all skip it; the signal fire is left to the player (10 wood
   // is too dear to spend unasked).
-  const COMFORT_SKIP = ["eat", "cook", "fire", "stoke", "wait", "sleep", "signal", "treat", "drink", "boil", "fill", "goto", "shelter", "bed"];
+  const COMFORT_SKIP = ["eat", "cook", "fire", "stoke", "wait", "sleep", "signal", "treat", "drink", "boil", "fill", "goto", "shelter", "bed", "raft", "launch"];
   function comfortDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || COMFORT_SKIP.includes(goal) || Mood.moodOf(s) >= 40) return null;
     if (["hunger", "thirst", "warmth", "energy"].some(k => s[k] < 35)) return null; // a pressing need comes first
@@ -281,7 +288,7 @@
   // hungry with nothing ready to eat, he fetches stored food or harvests a ripe plot before looking
   // elsewhere; with a surplus in the pack and a pit near, he stashes it to age slowly; an empty plot
   // and berries to spare, he plants. Building one unasked is never done: that is ordered.
-  const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill"];
+  const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill", "raft", "launch", "light", "salt", "cure"];
   const BUILD_RANGE = 6;
   function buildingDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || BUILD_SKIP.includes(goal)) return null;

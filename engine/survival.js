@@ -295,10 +295,10 @@
     trap: "You go to check your trap.", snare: "You look for a good place for a snare.", fishtrap: "You look for a good place for a fish trap.",
     wreck: "You make your way to the wreck.", cave: "You make your way to the cave.", spring: "You make your way to the spring.", site: "You make your way there.",
     hut: "You return to your hut.", storage: "You go to the storage pit.", firepit: "You go to the stone firepit.", lookout: "You go to the lookout platform.", garden: "You go to the garden plot.", bench: "You go to your workbench.", clay: "You look for clay to dig.",
-    upgradable: "You return to your shelter.", storageroom: "You go to the storage pit.", storagefull: "You go to the storage pit.", gardenempty: "You go to the garden plot.", gardenripe: "You go to the garden plot."
+    upgradable: "You return to your shelter.", storageroom: "You go to the storage pit.", storagefull: "You go to the storage pit.", gardenempty: "You go to the garden plot.", gardenripe: "You go to the garden plot.", shore: "You make your way to the shore.", raft: "You go to your raft."
   };
-  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains", "rack", "trap", "wreck", "cave", "spring", "hut", "storage", "firepit", "lookout", "garden", "bench"]; // what a plan may ask for (forage, game, the trap spots and any site are internal)
-  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills", "drying rack": "rack", traps: "trap", snare: "trap", fishtrap: "trap", "fish trap": "trap", shipwreck: "wreck", boat: "wreck", cavern: "cave", "storage pit": "storage", chest: "storage", storehouse: "storage", pit: "storage", "fire pit": "firepit", hearth: "firepit", platform: "lookout", tower: "lookout", plot: "garden", "garden plot": "garden", workbench: "bench", "work bench": "bench" };
+  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains", "rack", "trap", "wreck", "cave", "spring", "hut", "storage", "firepit", "lookout", "garden", "bench", "raft"]; // what a plan may ask for (forage, game, the trap spots and any site are internal)
+  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills", "drying rack": "rack", traps: "trap", snare: "trap", fishtrap: "trap", "fish trap": "trap", shipwreck: "wreck", boat: "wreck", cavern: "cave", "storage pit": "storage", chest: "storage", storehouse: "storage", pit: "storage", "fire pit": "firepit", hearth: "firepit", platform: "lookout", tower: "lookout", plot: "garden", "garden plot": "garden", workbench: "bench", "work bench": "bench", "my raft": "raft" };
   const kindOf = v => { const k = String(v || "").trim().toLowerCase(); return KINDS.includes(k) ? k : KIND_ALIAS[k] || null; };
   // Sites (sites.js) are placed by the seed; the state only remembers seen and looted. A site he has
   // not found yet is not a place he can be sent to, so the kinds below ask for seen first: nobody
@@ -337,6 +337,8 @@
       case "lookout": return (s.lookouts || []).some(([a, b]) => a === x && b === y);
       case "garden": return (s.gardens || []).some(t => t.x === x && t.y === y);
       case "bench": return (s.benches || []).some(([a, b]) => a === x && b === y);
+      case "shore": return c === "S" && nearTile(w, x, y, "W"); // sand beside the water: seawater to boil, a raft to launch
+      case "raft": return !!s.raft && s.raft.x === x && s.raft.y === y;
       case "clay": return (c === "M" || (c === "S" && nearTile(w, x, y, "W"))) && !spent(s, "dig", x, y); // clay in the swamp mud and the wet shore sand
       case "upgradable": return (s.shelters || []).includes(x + "," + y) && !(s.huts || []).includes(x + "," + y);
       case "storageroom": { const t = (s.stores || []).find(t => t.x === x && t.y === y); return !!t && storedCount(t) < STORE_CAP; }
@@ -474,13 +476,14 @@
     garden: { name: "garden plot", icon: "garden", make: { wood: 3, leaves: 3 }, max: 3, ground: ["G", "F", "H"], info: "plant 2 berries, harvest 5 after about three days; rain hurries growth, cold and storm slow it" },
     bench: { name: "workbench", icon: "bench", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "advanced tools and arrows are made and mended standing at it" }
   };
-  // Worked materials pay a building's shares: planks stand in for wood, clay bricks for stones, spent first.
-  const buildHave = (inv, m) => (inv[m] || 0) + (m === "wood" ? inv.planks || 0 : m === "stones" ? inv.bricks || 0 : 0);
+  // Worked materials pay a building's shares: planks stand in for wood, clay bricks for stones, rope lashes
+  // where leaves would bind, each spent first.
+  const buildHave = (inv, m) => (inv[m] || 0) + (m === "wood" ? inv.planks || 0 : m === "stones" ? inv.bricks || 0 : m === "leaves" ? inv.rope || 0 : 0);
   const canPayBuild = (inv, recipe) => Object.entries(recipe).every(([m, n]) => buildHave(inv, m) >= n);
   function payBuild(inv, recipe) {
     for (const [m, n] of Object.entries(recipe)) {
       let left = n;
-      if (m === "wood" || m === "stones") { const sub = m === "wood" ? "planks" : "bricks", take = Math.min(left, inv[sub] || 0); inv[sub] -= take; left -= take; }
+      if (m === "wood" || m === "stones" || m === "leaves") { const sub = m === "wood" ? "planks" : m === "stones" ? "bricks" : "rope", take = Math.min(left, inv[sub] || 0); inv[sub] -= take; left -= take; }
       inv[m] -= left;
     }
   }
@@ -497,6 +500,25 @@
   const gardenRipe = (s, t) => !!t && t.planted != null && s.time >= t.done;
   const benchAt = (s, x, y) => (s.benches || []).some(([a, b]) => a === x && b === y);
   const benchHere = s => benchAt(s, s.x, s.y);
+  // A lit torch is carried fire: s.torchUntil is when it burns out (0 = none lit). It lights the dark like a
+  // small fire and keeps predators at a quarter of their risk, but rain and sleep put it out (tick()).
+  const TORCH_TICKS = 10;
+  const torchLit = s => isInt(s.torchUntil) && s.torchUntil > s.time;
+  // The raft (expansion H): three bench-made parts assembled on the shore, hull 0..100. Launching is the
+  // alternate ending: the odds ride on the sea (weather) and the supplies aboard, a sound hull helps, and
+  // failure is usually a washing-back; only foul weather makes being lost at sea likely. Signal fires stay
+  // the safe road: slower, dearer in wood, but nobody drowns lighting one.
+  const RAFT_PARTS = 3, RAFT_SEA = { calm: 0.5, clear: 0.45, overcast: 0.4, heat: 0.4, cold: 0.35, fog: 0.3, drizzle: 0.3, rain: 0.18, storm: 0.05, thunder: 0.05 };
+  const RAFT_LOST = { storm: 0.35, thunder: 0.35, rain: 0.2, drizzle: 0.12, fog: 0.12 };
+  const raftHere = s => !!s.raft && s.raft.x === s.x && s.raft.y === s.y;
+  // Food and clean water he would take aboard, capped: each portion or drink steadies the odds a little.
+  const raftSupplies = s => Math.min(4, FOOD.filter(k => !Items[k].eat.cooksTo).reduce((n, k) => n + (s.inv?.[k] || 0), 0)) + Math.min(4, carried(s).clean);
+  function raftOdds(s) {
+    if (!s.raft) return 0;
+    const sea = RAFT_SEA[weatherOf(s)] ?? 0.4;
+    return clamp((sea + 0.03 * raftSupplies(s)) * (0.5 + 0.5 * clamp(s.raft.hull, 0, 100) / 100), 0.02, 0.85);
+  }
+  const raftLostOdds = s => clamp((RAFT_LOST[weatherOf(s)] ?? 0.08) - 0.01 * raftSupplies(s), 0.02, 0.5);
 
   // ---- State ----
   // Everything about items comes from items.js.
@@ -523,7 +545,7 @@
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], camps: [], used: {},
+      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], camps: [], used: {}, torchUntil: 0, raft: null,
       debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null, wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
@@ -599,6 +621,8 @@
     g.firepits = (prev.firepits || []).slice(-BUILDINGS.firepit.max);
     g.lookouts = (prev.lookouts || []).filter(() => rng() < keep).slice(-BUILDINGS.lookout.max);
     g.benches = (prev.benches || []).filter(() => rng() < keep).slice(-BUILDINGS.bench.max); // a workbench weathers like a lookout
+    // A raft left on the shore weathers over the gap: sound lashings slacken, a battered hull gives up.
+    g.raft = prev.raft && prev.raft.hull - Math.floor(days / 2) > 0 ? { x: prev.raft.x, y: prev.raft.y, hull: prev.raft.hull - Math.floor(days / 2) } : null;
     g.stores = [];
     for (const t of prev.stores || []) {
       if (!(rng() < keep)) { camp.spoiled = Math.min(999, camp.spoiled + storedCount(t)); continue; }
@@ -772,6 +796,9 @@
     out.lookouts = cleanPairs(s.lookouts, world, BUILDINGS.lookout.max, BUILDINGS.lookout.ground);
     out.gardens = cleanGardens(s.gardens, world, out.time);
     out.benches = cleanPairs(s.benches, world, BUILDINGS.bench.max, BUILDINGS.bench.ground); // a save from before workbenches has none
+    out.torchUntil = isInt(s.torchUntil) && s.torchUntil > out.time ? Math.min(s.torchUntil, out.time + TORCH_TICKS) : 0; // a save from before torches has none lit
+    out.raft = s.raft && inside(world, s.raft.x, s.raft.y) && walkable(world, s.raft.x, s.raft.y) && isInt(s.raft.hull) && s.raft.hull > 0
+      ? { x: s.raft.x, y: s.raft.y, hull: clamp(s.raft.hull, 1, 100) } : null; // additive: an old save has no raft
     out.racks = cleanRacks(s.racks, world);
     out.drying = cleanDrying(s.drying, out.racks, out.time);
     out.traps = cleanTraps(s.traps, world, out.time);
@@ -923,7 +950,7 @@
     return seeded((isInt(s.wseed) ? s.wseed : 1) * 6007 + dayNum(s.time) * 7919 + 17)() * 2 - 1;
   }
   const strain = s => (0.1 * s.injury + 0.1 * s.illness + Cd.effects(s).penalty + (stiff(s) ? WEAK_COST : 0) + (s.warmth < LOW ? WEAK_COST : 0)) * mods(s).grit;
-  const gloom = s => fireNear(s) ? 0 : 1 - daylight(s.time); // working in the dark without a fire
+  const gloom = s => fireNear(s) || torchLit(s) ? 0 : 1 - daylight(s.time); // working in the dark without a fire
   const WORKY = Object.keys(ACTS).filter(k => ACTS[k].worky);
   // How long an act drags on: 1 is the usual pace. Strain, dark and bad weather slow it; good hands speed it.
   function pace(s, act, world) {
@@ -971,8 +998,8 @@
       + (act === "hunt" && hasTool(s, "bow") && s.inv?.arrows > 0 ? 0.15 : 0) + (act === "dig" && !hasTool(s, "shovel") ? -0.2 : 0);
     const m = mods(s), hurt = strain(s);
     let p = a.base + bonus + tool + m.work + SKILL_STEP * skillOf(s, act) - hurt + Mood.modifiers(s).odds + FORTUNE * fortune(s) + (["forage", "fish", "hunt"].includes(act) ? m.sense : 0) - 0.3 * thinned(s, act);
-    if (act === "fire") p += (dry(s, world) || firepitAt(s, s.x, s.y) ? (sheltered(s, world) ? 0 : wx(s).fire) : -0.2) + (sheltered(s, world) ? 0.05 : 0) + (firepitAt(s, s.x, s.y) ? 0.1 : 0); // a stone pit shelters the tinder
-    else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) + (opts?.sneak ? SNEAK_SHOT : 0) : 0) - (fireNear(s) ? 0 : 0.15 * (1 - daylight(s.time))) - (sheltered(s, world) ? 0 : wx(s).work + (["forage", "hunt", "fish"].includes(act) ? wx(s).sight : 0)) + (lookoutHere(s) && ["forage", "hunt", "fish"].includes(act) ? 0.05 : 0); // sight jobs from the platform
+    if (act === "fire" || act === "light") p += (dry(s, world) || firepitAt(s, s.x, s.y) ? (sheltered(s, world) ? 0 : wx(s).fire) : -0.2) + (sheltered(s, world) ? 0.05 : 0) + (act === "fire" && firepitAt(s, s.x, s.y) ? 0.1 : 0); // a stone pit shelters the tinder; a torch head catches the same spark
+    else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) + (opts?.sneak ? SNEAK_SHOT : 0) : 0) - (fireNear(s) || torchLit(s) ? 0 : 0.15 * (1 - daylight(s.time))) - (sheltered(s, world) ? 0 : wx(s).work + (["forage", "hunt", "fish"].includes(act) ? wx(s).sight : 0)) + (lookoutHere(s) && ["forage", "hunt", "fish"].includes(act) ? 0.05 : 0); // sight jobs from the platform
     return clamp(p, 0.05, 0.95);
   }
 
@@ -1001,6 +1028,7 @@
     const code = world ? tile(world, s.x, s.y) : null;
     let p = code === "F" || code === "M" ? PREDATORS.rough : PREDATORS.calm;
     if (hutHere(s)) p *= PREDATORS.shelter / 2.5; else if (sheltered(s, world)) p *= PREDATORS.shelter; // a hut's walls keep it further out than a lean-to
+    if (torchLit(s)) p *= PREDATORS.shelter; // a carried flame is a small fire: it keeps them off, but not wholly
     if (lookoutHere(s)) p *= 0.5; // seen coming from the platform
     if (RAW.some(k => s.inv?.[k] > 0)) p *= PREDATORS.raw; // the smell of raw food carries
     return p * wx(s).pred; // fog hides it, a storm keeps it denned up
@@ -1077,6 +1105,7 @@
     if (act === "retrieve") return atKind(s, world, "storagefull", s.x, s.y) ? null : findNear(world, s, "storagefull") ? "storagefull" : "storage";
     if (act === "plant") return atKind(s, world, "gardenempty", s.x, s.y) ? null : findNear(world, s, "gardenempty") ? "gardenempty" : "garden";
     if (act === "harvest") return atKind(s, world, "gardenripe", s.x, s.y) ? null : findNear(world, s, "gardenripe") ? "gardenripe" : "garden";
+    if (act === "raft" && s.raft) return raftHere(s) ? null : "raft"; // mending (or refusing) happens at the raft, not any shore
     if (act === "cook" && raw(s) > 0) kind = "fire";
     if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time)) && !raining(s)) kind = "rocks";
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
@@ -1091,6 +1120,7 @@
   // progress, how the last sleep went, and willpower (grit damps the bad drivers).
   const moodContext = (s, world) => ({ weather: weatherOf(s), sheltered: sheltered(s, world), hut: hutHere(s), bed: bedHere(s), fire: fireNear(s),
     discoveries: Sites.KINDS.filter(k => seenSite(s, k)).length + foundCamps(s).length, signals: (s.signalDays || []).length,
+    raft: s.raft ? 1 : Math.min(1, (s.inv?.raftpart || 0) / RAFT_PARTS),
     restQ: Number.isFinite(s.lastRest) ? s.lastRest : undefined, grit: mods(s).grit });
   // ---- Time ----
   const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
@@ -1106,6 +1136,12 @@
     // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
     if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= firepitAt(s, f.x, f.y) ? Math.floor((w.drain - 1) / 2) : w.drain - 1; // stone walls blunt the wind
     s.fires = (s.fires || []).filter(f => f.until > s.time);
+    // A carried torch burns down, and rain, storm or sleep put it out (a shelter keeps the rain off it).
+    if (s.torchUntil > 0) {
+      if (mode === "sleep") { s.torchUntil = 0; notes.push("Your torch goes out as you settle to sleep."); }
+      else if (["rain", "storm", "thunder"].includes(weatherOf(s)) && !sheltered(s, world)) { s.torchUntil = 0; notes.push("The rain kills your torch."); }
+      else if (s.torchUntil <= s.time) { s.torchUntil = 0; notes.push("Your torch burns out."); }
+    }
     if (mode !== "sleep" && stokeFire(s, true)) notes.push("The fire is burning low, so you add a log.");
     // Worn clothes wear out: a tick of wear awake, more at work and out in rain or a storm. At a quarter left they keep only
     // half the cold and rain out (clothes()), but they never fall apart to nothing; repair brings them back.
@@ -1179,7 +1215,7 @@
     if (cold < 0) cold *= m.cold * ill.cold * (1 - dress.warm); // clothes keep part of the cold out
     // Wet clothes pull heat away (a shelter keeps most of that off too); rain soaks you unless you are under cover or your clothes shed it, and fire, cover and clear air dry you.
     cold -= s.wet / WET.chill * (hutHere(s) ? 0.25 : cover ? 0.5 : 1);
-    s.warmth += cold + (warm ? WARM.fire : 0);
+    s.warmth += cold + (warm ? WARM.fire : torchLit(s) ? 1 : 0); // a torch is a little warmth in the hand
     if (w.wet && !cover) s.wet += w.wet * (1 - dress.rain);
     else s.wet -= warm ? WET.dryFire : cover ? WET.dryCover : WET.dryClear * w.dry;
     s.wet = clamp(s.wet, 0, MAX_NEED);
@@ -1247,7 +1283,7 @@
   }
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k), moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k), moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -1501,8 +1537,17 @@
       const want = st.want, goal = want ? (want.total ? want.n : s.inv[want.item] + want.n) : 0;
       if (want && s.inv[want.item] >= goal) { say(true, "You already have " + s.inv[want.item] + " " + want.item + "."); return; }
       for (; !stopped && !s.over; prep++) {
-        const tries = prep, pre = tries < MAX_PREP && s.time - t0 < PREP_TICKS ? prerequisite(s, world, st, tries) : null;
-        const cur = pre ? { act: pre.act, ...(pre.want ? { want: pre.want } : {}), ...(pre.item ? { item: pre.item } : {}) } : st; // a prep step keeps its want, so approach() walks to the right animal
+        const tries = prep;
+        let pre = tries < MAX_PREP && s.time - t0 < PREP_TICKS ? prerequisite(s, world, st, tries) : null;
+        let cur = pre ? { act: pre.act, ...(pre.want ? { want: pre.want } : {}), ...(pre.item ? { item: pre.item } : {}) } : st; // a prep step keeps its want, so approach() walks to the right animal
+        // A prep step may need prep of its own (cure -> boil salt -> light a fire; raft -> make parts -> twist rope):
+        // ask again for the step in hand, a few deep, so chains of making resolve instead of failing in place.
+        for (let depth = 0; pre && cur.act !== "goto" && depth < 3; depth++) {
+          const deeper = prerequisite(s, world, cur, tries);
+          if (!deeper) break;
+          pre = deeper;
+          cur = { act: pre.act, ...(pre.want ? { want: pre.want } : {}), ...(pre.item ? { item: pre.item } : {}) };
+        }
         if (needs && pre?.act !== "goto") { const tm = s.time; if (!tend(cur.act, st.act)) break; if (s.time > tm) t0 += s.time - tm; }
         if (pre && pre.why !== said) { said = pre.why; say(true, pre.why); }
         // The next thing to do is to walk to something you already have (your shelter, a burning fire): go, then look again.
@@ -1676,6 +1721,8 @@
       + ((s.gardens || []).length ? "Garden plots: " + s.gardens.map(t => t.x + "," + t.y + (t.planted == null ? " (empty, plant berries)" : gardenRipe(s, t) ? " (ripe, harvest)" : " (growing)")).join("; ") + ". " : "")
       + ((s.benches || []).length ? "Workbenches at " + s.benches.map(([x, y]) => x + "," + y).join("; ") + (benchHere(s) ? " (you stand at one: advanced tools and arrows can be made and mended)" : " (goto bench; advanced tools and arrows are made there)") + ". " : "")
       + (lookoutHere(s) && weatherOf(s) !== "fog" ? (() => { const near = [...new Set(animals(world).filter(a => Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2).map(a => ANIMALS[a.kind].sign))]; return near.length ? "From the lookout: " + near.join(", ") + " nearby. " : ""; })() : "")
+      + (torchLit(s) ? "A lit torch burns in your hand (" + (s.torchUntil - s.time) + " ticks left). " : "")
+      + (s.raft ? "Your raft waits at " + s.raft.x + "," + s.raft.y + " (hull " + s.raft.hull + "/100; launch to sail, odds about " + Math.round(raftOdds(s) * 100) + "% in this weather with what you carry). " : (s.inv.raftpart || 0) ? "Raft parts in the pack: " + s.inv.raftpart + "/" + RAFT_PARTS + " (raft assembles them on the shore). " : "")
       + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
@@ -1694,7 +1741,7 @@
     SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, ANIMALS, animalAt, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,
-    BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
+    TORCH_TICKS, torchLit, RAFT_PARTS, raftHere, raftOdds, raftLostOdds, raftSupplies, BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
     vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

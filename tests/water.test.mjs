@@ -128,7 +128,7 @@ test("saves: batches are kept, bad ones fixed, an old fresh stamp becomes one ba
   assert.deepEqual(o.batches.fish, [[2, 12]], "fresh stamp plus stock is one batch"); assert.deepEqual(o.batches.meat, [[1, 60]]);
   const older = JSON.parse(JSON.stringify(old)); delete older.fresh;
   assert.deepEqual(S.cleanState(older, world).batches.fish, [[2, 60]], "no stamp at all counts as fresh");
-  assert.deepEqual(S.newGame(world).batches, { berries: [], fish: [], meat: [], crab: [], eggs: [], cooked: [], dried: [] });
+  assert.deepEqual(S.newGame(world).batches, { berries: [], fish: [], meat: [], crab: [], eggs: [], cooked: [], dried: [], salted: [] });
   assert.deepEqual(S.newGame(world).racks, []); assert.deepEqual(S.newGame(world).drying, []);
 });
 

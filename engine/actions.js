@@ -21,8 +21,10 @@
       if (m === "stones") return nearKind(s, w, "stones") ? { act: "gather", why: need + "gather stones first." } : null;
       if (m === "hides") return nearKind(s, w, "game") ? { act: "hunt", why: need + "go hunting." } : null;
       if (m === "clay") return nearKind(s, w, "clay") ? { act: "dig", want: { item: "clay", n, total: true }, why: need + "dig clay first." } : null;
-      if (m === "planks") return nearKind(s, w, "forest") ? { act: "chop", want: { item: "planks", n, total: true }, why: need + "saw planks first." } : null;
-      if (m === "arrows" || m === "medicine" || m === "bricks") return { act: "make", item: m, why: need + "make some first." };
+      if (m === "planks") return !E.hasTool(s, "saw") ? { act: "make", item: "saw", why: need + "make a saw first, so chopping saws planks." }
+        : nearKind(s, w, "forest") ? { act: "chop", want: { item: "planks", n, total: true }, why: need + "saw planks first." } : null;
+      if (m === "arrows" || m === "medicine" || m === "bricks" || m === "rope" || m === "torch" || m === "raftpart") return { act: "make", item: m, why: need + "make some first." };
+      if (m === "salt") return { act: "salt", why: need + "boil seawater for salt first." };
       if (m === "feathers") return nearKind(s, w, "nest") ? { act: "forage", want: { item: "feathers", n }, why: need + "look for feathers where birds nest." } : nearKind(s, w, "game") ? { act: "hunt", why: need + "hunt a bird." } : null;
       if (m === "bamboo") {
         if (tile(w, s.x, s.y) === "F") return { act: "forage", why: need + "forage in the forest first." };
@@ -366,7 +368,7 @@
           const { EAT, FOOD, LOW, MAX_LEVEL, MAX_NEED, RAW, bestFood, foodRisk, knows, learn, moodAte, recalls, spoiled, unstock } = E;
           const want = FOOD.includes(opts?.item) ? opts.item : null, f = want || bestFood(s);
           if (!f) return r(false, "You have nothing to eat.");
-          if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f === "dried" ? "dried food" : f) + ".");
+          if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f === "dried" ? "dried food" : f === "salted" ? "salted food" : f) + ".");
           if (s.hunger >= MAX_NEED - 5) return r(false, "You are not hungry.");
           const risk = foodRisk(s, f), old = spoiled(s, f), notes = spend(), gain = EAT[f].gain;
           // He would normally cook it first: starvation or a foggy head is why he does not.
@@ -379,7 +381,7 @@
           notes.push(...moodAte(s, f)); // the meal is remembered: variety well-feds him, raw monotony makes him homesick (mood.js)
           const sick = rng() < risk && s.illness < MAX_LEVEL;
           if (sick) { s.illness++; const l = learn(s, "cook"); if (l) notes.push(l); }
-          return r(true, "You eat " + (f === "cooked" ? (old ? "old " : "") + "cooked food" : f === "dried" ? "dried food" : f === "berries" ? "berries" : (old ? "old raw " : "raw ") + f) + " (+" + gain + " hunger)." + (sick ? (old ? " It had turned and makes you ill." : " The raw food makes you ill.") : ""), notes);
+          return r(true, "You eat " + (f === "cooked" ? (old ? "old " : "") + "cooked food" : f === "dried" ? "dried food" : f === "salted" ? "salted food" : f === "berries" ? "berries" : (old ? "old raw " : "raw ") + f) + " (+" + gain + " hunger)." + (sick ? (old ? " It had turned and makes you ill." : " The raw food makes you ill.") : ""), notes);
         }
       },
       cook: {
@@ -479,7 +481,7 @@
           const fireStep = predatorOnly => {
             const cold = isNight(s.time) || weatherOf(s) !== "clear";
             // Hunted only if the sleep reaches the night, and as if the fire were out: it may not last the sleep.
-            const hunted = predatorRisk({ ...s, fires: [] }, w) >= 0.01 && Array.from({ length: ACTS.sleep.ticks }, (_, i) => isNight(s.time + i + 1)).some(Boolean);
+            const hunted = predatorRisk({ ...s, fires: [], torchUntil: 0 }, w) >= 0.01 && Array.from({ length: ACTS.sleep.ticks }, (_, i) => isNight(s.time + i + 1)).some(Boolean);
             if ((hunted || cold && !predatorOnly) && inv.wood >= WOOD.stoke && (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1 && f.until - s.time <= ACTS.sleep.ticks))
               return { act: "stoke", why: "The fire will not last the night, so you feed it before sleeping." };
             if (!fireNear(s) && !stormy(s, w) && inv.wood >= WOOD.fire && (hunted || !predatorOnly && sheltered(s, w) && cold))
@@ -795,8 +797,8 @@
             if (spent(s, "gather", s.x, s.y)) return r(false, "The loose stones in the cave are picked clean for now.");
             const notes = spend(), n = 2 + Math.floor(rng() * 2);
             inv.stones = Math.min(99, inv.stones + n); take(s, "gather");
-            // In the dark he feels his way and can fall; a fire beside him makes it safe.
-            return r(true, "You search the cave and gather " + n + " loose stones from the floor." + hurt(fireNear(s) ? 0 : SITES.cave.hurt, "In the dark you slip on the wet rock and hurt yourself. A fire would have shown the way."), notes);
+            // In the dark he feels his way and can fall; a fire beside him, or a lit torch in hand, makes it safe.
+            return r(true, "You search the cave and gather " + n + " loose stones from the floor." + hurt(fireNear(s) || E.torchLit(s) ? 0 : SITES.cave.hurt, "In the dark you slip on the wet rock and hurt yourself. A fire or a torch would have shown the way."), notes);
           }
           if (state.looted) return r(false, "The wreck is picked clean. Nothing is left but ribs and weed.");
           s.sites[kind] = { seen: true, looted: true };
@@ -814,7 +816,7 @@
       },
       make: {
         ticks: 3, base: null, needs: "materials: " + [...Object.entries(GARMENTS).filter(([, g]) => g.make), ...Object.entries(Items).filter(([, it]) => it.make), ...Object.entries(TOOLS)].map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ") + (g.bench ? " (at a workbench)" : "") + (g.mortar ? " (needs a mortar)" : "")).join("; "),
-        info: "sew a garment (leafcloak, feathercloak, hidecoat, hidecap; a sewing kit halves the cost) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), worked goods (arrows at a workbench, medicine ground in a mortar, clay bricks), or make a tool (axe, knife and line by hand anywhere; hammer, saw, shovel, fishing rod, bow and mortar are bench work and need a workbench to stand at; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
+        info: "sew a garment (leafcloak, feathercloak, hidecoat, hidecap; a sewing kit halves the cost) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), worked goods (arrows and raft parts at a workbench, medicine ground in a mortar, clay bricks, rope twisted from leaves, a torch), or make a tool (axe, knife and line by hand anywhere; hammer, saw, shovel, fishing rod, bow and mortar are bench work and need a workbench to stand at; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
         skill: "crafting",
         trains: ["crafting"],
         worky: true, labour: true,
@@ -1082,6 +1084,138 @@
           plot.planted = null; plot.done = null;
           E.stock(s, "berries", E.GARDEN_YIELD);
           return r(true, "You harvest " + E.GARDEN_YIELD + " portions of berries from the garden plot.", notes);
+        }
+      },
+      salt: {
+        ticks: 3, base: null, needs: "the shore, a clay pot and a fire", info: "boil seawater in a clay pot over a fire at the shore: 2 salt, which cures raw food so it keeps for weeks",
+        skill: "cooking", trains: ["cooking"], worky: true, labour: true, at: "shore",
+        bill: (s, st, away, q) => !away && q.fireNear(s) ? {} : { wood: WOOD.fire },
+        prep(c, E) {
+          const { s, w, inv, wood } = c;
+          if (!inv.pot) return gatherFor(c, E, Items.pot.make, "a clay pot") || { act: "make", item: "pot", why: "You need a clay pot to boil seawater in, so you make one first." };
+          if (!E.atKind(s, w, "shore", s.x, s.y)) { // go to the shore as a prep step, so prep is asked again there and the fire is lit beside the water
+            const shore = E.findWhere(w, s, (x, y) => E.atKind(s, w, "shore", x, y));
+            return shore ? { act: "goto", x: shore[0], y: shore[1], why: "Salt comes from seawater, so you go to the shore first.", arrive: "You arrive at the shore." } : null;
+          }
+          if (E.fireNear(s)) return null;
+          if (E.stormy(s, w)) return null; // the act itself refuses in place
+          return wood(WOOD.fire, "a fire to boil seawater") || (inv.wood >= WOOD.fire ? { act: "fire", why: "You need a fire to boil the seawater, so you light one." } : null);
+        },
+        run(c, E) {
+          const { s, world, r, inv, spend } = c;
+          if (!E.atKind(s, world, "shore", s.x, s.y)) return r(false, "Salt comes from seawater: go to the sand at the water's edge.");
+          if (!inv.pot) return r(false, "You need a clay pot to boil seawater in.");
+          if (!E.fireNear(s)) return r(false, "You need a fire next to you to boil the seawater down.");
+          const notes = spend();
+          E.stock(s, "salt", 2);
+          return r(true, "You boil seawater in the pot until only salt is left: 2 salt.", notes);
+        }
+      },
+      cure: {
+        ticks: 2, base: null, needs: "salt and raw food (1 salt cures 3 portions)", info: "salt all your raw food: salted food keeps about twenty days, far longer than dried, and needs no rack or fire",
+        skill: "cooking", trains: ["cooking"], worky: true,
+        bill: s => ({ salt: Math.max(1, Math.ceil(Object.keys(Items).filter(k => Items[k].eat?.cooksTo).reduce((n, k) => n + (s.inv?.[k] || 0), 0) / 3)) }),
+        prep(c, E) {
+          const { inv, food } = c;
+          if (!E.raw(c.s)) return food(true);
+          const need = Math.ceil(E.raw(c.s) / 3);
+          return inv.salt < need ? { act: "salt", why: "You need salt to cure the food, so you boil seawater first." } : null;
+        },
+        run(c, E) {
+          const { s, r, inv, spend } = c;
+          if (!E.raw(s)) return r(false, "You have nothing raw to salt.");
+          const need = Math.ceil(E.raw(s) / 3);
+          if (inv.salt < need) return r(false, "You need " + need + " salt to cure this much food (1 salt cures 3 portions).");
+          inv.salt -= need;
+          const notes = spend();
+          let n = 0;
+          for (const k of E.RAW) n += E.unstock(s, k, inv[k]);
+          if (!n) return r(false, "The raw food has rotted before you could salt it.", notes);
+          E.stock(s, "salted", n);
+          return r(true, "You rub salt into " + n + " portion" + (n > 1 ? "s" : "") + " of raw food. Salted, it will keep for weeks.", notes);
+        }
+      },
+      light: {
+        ticks: 1, base: 0.8, needs: "a torch in the pack", info: "light a torch and carry the flame: it lights the dark, keeps night predators mostly off and makes the cave safe, for about 10 ticks; rain and sleep put it out",
+        skill: "firemaking", trains: ["firemaking"], worky: true, labour: true,
+        bill: () => ({ torch: 1 }),
+        prep(c, E) {
+          const { inv } = c;
+          return inv.torch < 1 ? gatherFor(c, E, Items.torch.make, "a torch") || { act: "make", item: "torch", why: "You need a torch to light, so you make one first." } : null;
+        },
+        run(c, E) {
+          const { s, world, r, inv, roll, spend, fate } = c;
+          if (E.torchLit(s)) return r(false, "Your torch is already burning.");
+          if (inv.torch < 1) return r(false, "You have no torch to light. Make one from wood and leaves.");
+          if (E.stormy(s, world)) return r(false, "The storm snuffs out any flame you could raise. Build a shelter first.");
+          inv.torch--;
+          const ok = roll(), notes = spend();
+          if (!ok) return r(false, "The torch head will not catch. It is wasted." + fate(false), notes);
+          s.torchUntil = s.time + E.TORCH_TICKS;
+          return r(true, "You light the torch and hold it high. The dark steps back." + fate(true), notes);
+        }
+      },
+      raft: {
+        ticks: 8, base: null, needs: "3 raft parts on the shore (or 1 part and 1 rope at a damaged raft to mend it)", info: "assemble a raft on the shore from 3 raft parts made at a workbench, then launch to sail for rescue; at a damaged raft, mend it with 1 part and 1 rope",
+        skill: "building", trains: ["building"], worky: true, labour: true, at: "shore",
+        bill: s => s.raft ? { raftpart: 1, rope: 1 } : { raftpart: 3 },
+        prep(c, E) {
+          const { s } = c;
+          if (s.raft && s.raft.hull >= 100) return null; // refused in place, or walked to by approach
+          return gatherFor(c, E, s.raft ? { raftpart: 1, rope: 1 } : { raftpart: E.RAFT_PARTS }, s.raft ? "mending the raft" : "a raft");
+        },
+        run(c, E) {
+          const { s, world, r, inv, spend } = c;
+          if (s.raft) {
+            if (!E.raftHere(s)) return r(false, "Your raft waits at " + s.raft.x + "," + s.raft.y + ". Go to it to mend or launch it.");
+            if (s.raft.hull >= 100) return r(false, "The raft is sound. Launch it when the sea and your supplies are right.");
+            if (inv.raftpart < 1 || inv.rope < 1) return r(false, "Mending the raft takes 1 raft part and 1 rope.");
+            inv.raftpart--; inv.rope--;
+            const notes = spend();
+            s.raft.hull = 100;
+            notes.push(...E.moodGrant(s, "hopeful"));
+            return r(true, "You lash fresh timbers into the raft. She is sound again.", notes);
+          }
+          if (!E.atKind(s, world, "shore", s.x, s.y)) return r(false, "A raft is assembled on the sand at the water's edge.");
+          if (inv.raftpart < E.RAFT_PARTS) return r(false, "You need " + E.RAFT_PARTS + " raft parts (made at a workbench from planks, rope and wood).");
+          inv.raftpart -= E.RAFT_PARTS;
+          const notes = spend(), note = E.useTool(s, "hammer"); if (note) notes.push(note);
+          s.raft = { x: s.x, y: s.y, hull: 100 };
+          notes.push(...E.moodGrant(s, "hopeful")); // a way off the island, built by his own hands
+          return r(true, "You lash the parts into a raft on the shore. She could carry you off this island: stock food and clean water, pick a calm day, and launch.", notes);
+        }
+      },
+      launch: {
+        ticks: 6, base: null, needs: "a raft here", info: "launch the raft and sail for rescue: the odds ride on the weather, the hull and the food and clean water aboard; failure usually washes you back hurt, and foul weather can lose you at sea. Never done unasked",
+        skill: "building", trains: ["building"], worky: true, labour: true, at: "raft",
+        bill: () => ({}),
+        run(c, E) {
+          const { s, rng, r, inv, spend } = c;
+          if (!s.raft) return r(false, "You have no raft. Assemble one on the shore from raft parts.");
+          if (!E.raftHere(s)) return r(false, "Your raft waits at " + s.raft.x + "," + s.raft.y + ".");
+          const odds = E.raftOdds(s), lost = E.raftLostOdds(s), sea = E.weatherOf(s);
+          // Supplies go aboard and are spent win or lose: ready food first, then the clean water.
+          let foodLeft = 4;
+          for (const k of E.FOOD.filter(k => !E.Items[k].eat.cooksTo)) { const take = Math.min(foodLeft, inv[k]); if (take) { E.unstock(s, k, take); foodLeft -= take; } }
+          const w = E.carried(s); E.setWater(s, Math.max(0, w.clean - 4), w.dirty, w.risk);
+          const roll = rng(), fateRoll = roll < odds ? null : rng();
+          const notes = spend();
+          if (roll < odds) {
+            s.escaped = s.over = true; s.cause = "rescued by raft";
+            return r(true, "You push the raft out through the surf and sail. Days later, a ship's lookout spots your sail. You are rescued!", notes);
+          }
+          if (fateRoll < lost) {
+            s.hp = 0; s.over = true; s.cause = "lost at sea";
+            return r(false, "The sea takes the raft apart far from shore. You are lost at sea.", notes);
+          }
+          s.raft.hull -= 35;
+          s.wet = 100; s.warmth = Math.max(0, s.warmth - 20); s.hunger = Math.max(0, s.hunger - 15); s.thirst = Math.max(0, s.thirst - 15);
+          if (s.injury < E.MAX_LEVEL) s.injury++;
+          if (s.raft.hull <= 0) {
+            s.raft = null; E.stock(s, "planks", 2);
+            return r(false, "The " + sea + " sea throws you back on the shore, hurt and soaked, and the raft breaks up. You salvage 2 planks from the wreckage.", notes);
+          }
+          return r(false, "The " + sea + " sea throws you back on the shore, hurt and soaked, and the raft is battered (hull " + s.raft.hull + "/100). Mend it, stock up, and pick a calmer day.", notes);
         }
       },
       wait: {

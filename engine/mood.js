@@ -39,7 +39,7 @@
     inspired: { label: "inspired", icon: "spark", good: true, dur: 48, opposite: "homesick", mood: 6, fx: { odds: 0.03, pace: 0.96, xp: 1.15 },
       why: "a discovery or a lesson mastered: better odds, quicker work, learns much faster", gain: "The find leaves you inspired.", end: "The inspiration fades." },
     hopeful: { label: "hopeful", icon: "signal", good: true, dur: 72, opposite: "lonely", mood: 6, fx: { odds: 0.02, pace: 0.97, drain: 0.95, rest: 1.05, wake: 0.05 },
-      why: "a signal seen: better odds, slower drain, better rest, wakes easier", gain: "Hope of rescue steadies you.", end: "The hope from the signal fades." },
+      why: "a signal seen or a raft built: better odds, slower drain, better rest, wakes easier", gain: "Hope of rescue steadies you.", end: "The hope of rescue fades." },
     warmed: { label: "warmed", icon: "flame", good: true, dur: 12, opposite: "chilled", mood: 2, fx: { odds: 0.01, pace: 0.98, rest: 1.05, wake: 0.02 },
       why: "time by the fire: a little quicker, better rest", gain: "The fire warms you through.", end: "The warmth from the fire fades." },
     homesick: { label: "homesick", icon: "home", good: false, dur: 48, opposite: "inspired", mood: -6, fx: { odds: -0.02, pace: 1.05, rest: 0.9, xp: 0.9 },
@@ -122,6 +122,7 @@
     if (s.illness) add("illness", -7 * s.illness);
     if (ctx.discoveries) add("places found", Math.min(9, 3 * ctx.discoveries));
     if (ctx.signals) add("signals seen (" + ctx.signals + ")", Math.min(12, 6 * ctx.signals));
+    if (ctx.raft) add(ctx.raft >= 1 ? "a raft ready on the shore" : "a raft taking shape", Math.round(8 * Math.min(1, ctx.raft)));
     const day = Math.floor((s.time || 0) / 24) + 1, alone = Math.min(12, Math.max(0, day - 2) * 1.5);
     if (alone) add("days alone", has(s, "hopeful") || has(s, "inspired") ? -alone / 2 : -alone);
     if (Number.isFinite(ctx.restQ)) add(ctx.restQ >= 1 ? "a good last rest" : ctx.restQ >= 0.75 ? "a fair last rest" : "a rough last rest", ctx.restQ >= 1 ? 6 : ctx.restQ >= 0.75 ? 2 : -6);
