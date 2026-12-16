@@ -7,13 +7,24 @@ import { DAY_LEN, NIGHT_FROM, SEASONS, SEASON_LEN, SEASON_ORDER, YEAR_LEN, dayNu
 import { COLLAPSE_TICKS, DMG, HP_MAX, LOW, MAX_LEVEL, MAX_NEED, RATE, REGEN_AT, REGEN_EVERY, WARM } from "./core/needs.js";
 import { clamp, isInt, listOf, seeded } from "./core/util.js";
 import { TURN, WEATHER, WEATHER_DAILY, WEATHER_ODDS, forecast, raining, turnNote, weatherAt, weatherOf, weatherOfDay, windfall, wx } from "./core/weather.js";
+import { BUILDINGS, FIRE_LEVELS, GARDEN_YIELD, GROW_TICKS, OVERRIPE, PLANT_BERRIES, STORE_CAP, STORE_RATE, benchAt, benchHere, buildHave, canPayBuild, fireLevelAt, firepitAt, gardenAt, gardenRipe, gardenYield, hutHere, lookoutAt, lookoutHere, payBuild, storeAt, storedCount, storedFood } from "./items/buildings.js";
+import { BED, GARMENTS, HEAVY, HUT_REST, SLOTS, STIFF_TICKS, WET, bedHere, cleanWear, clothes, overheating, restQuality, stiff, wearFactor, wearIt, wetLabel } from "./items/clothing.js";
+import { DRINK, FIRE_LOW, FIRE_TICKS, FIRE_TICKS_PIT, SIGNAL_TICKS, STOKE_TICKS, TORCH_TICKS, WOOD, torchLit } from "./items/fire.js";
+import { DRY_TICKS, EAT, FOOD, MAX_BATCHES, MAX_RACKS, PERISH, RAW, RAW_RISK, RECIPES, SMOKE_TICKS, bestFood, canRecipe, emptyBatches, emptyInv, foodName, raw, recipeMissing, recipeNeeds } from "./items/food.js";
 import Items from "./items/items.js";
+import { RAFT_PARTS, raftHere, raftLostOdds, raftOdds, raftSupplies } from "./items/raft.js";
+import { foodRisk, goingOff, rackAt, smoking, spoiled, stock, stockAge, unstock } from "./items/spoilage.js";
+import { BUILD_ACTS, TOOLS, TOOL_FOR, cleanTools, emptyTools, garmentMake, hasTool, repairCost, toolKnown, toolNearly, toolUses, toolWork, useTool } from "./items/tools.js";
+import { MAX_TRAPS, TRAPS, TRAP_CAP, trapAt, trapOutcome } from "./items/traps.js";
+import { POLLUTION, SPOIL_AFTER, SPOIL_RISK, canBoil, carried, cleanWater, setWater, sickRisk, waterAt, waterCap, waterCarried, waterRisk } from "./items/water.js";
 import Pl from "./planning/planner.js";
 import Act from "./run/actions.js";
 import { ANIMALS, animalAt, animals, gameAt, shoalNear } from "./world/animals.js";
+import { caveHere, fireNear, here, sheltered, stokeFire } from "./world/camp.js";
 import { SPENT_MSG, STOCKS, cleanUsed, spent, take, thinned, usedAt } from "./world/depletion.js";
 import { DIRS, MAX_PATH, TERRAIN, cleanWorld, findPath, genWorld, inside, nearTile, neighbours, size, tile, walkable } from "./world/gen.js";
 import { KINDS, KIND_TEXT, atSite, kindOf, seenSite, siteState } from "./world/kinds.js";
+import { ESCAPE_SIGNALS, SAIL_NOTE, mirrorOdds, mirrorSky, nextShipIn, shipDay, shipHint, shipToday } from "./world/ship.js";
 import Sites from "./world/sites.js";
 let __api;
 // Survival engine: the code owns every number and every roll. The AI only plans.
@@ -93,198 +104,6 @@ let __api;
   const HOME_RANGE = 12;
   const homeShelter = (s, w, ok) => findWhere(w, s, (x, y) => atKind(s, w, "hut", x, y) && (!ok || ok(x, y)), HOME_RANGE) || findWhere(w, s, (x, y) => atKind(s, w, "shelter", x, y) && (!ok || ok(x, y)), HOME_RANGE); // a hut is home first
   const homeBed = (s, w) => findNear(w, s, "bed", HOME_RANGE);
-
-  // ---- Clothing, wetness and beds ----
-  // A garment fills one slot and has warm (the share of cold it keeps out) and rain (the share of rain it sheds). Heavy warm clothes
-  // make a hot, clear midday uncomfortable. Everyone starts in what their background wears; the rest is made from leaves and hides.
-  // life is wear in ticks (s.wear[k] counts down while worn, faster at work and in foul weather): at a quarter left or less it keeps
-  // only half the cold and rain out, and it never falls apart to nothing, so he is never left naked mid-storm. Repair restores it.
-  const GARMENTS = {
-    shirt: { name: "shirt", slot: "body", warm: 0.08, rain: 0.05, life: 480 },
-    suit: { name: "office suit", slot: "body", warm: 0.12, rain: 0.05, life: 480 },
-    scrubs: { name: "scrubs", slot: "body", warm: 0.06, rain: 0.02, life: 384 },
-    jacket: { name: "jacket", slot: "body", warm: 0.25, rain: 0.4, life: 960 },
-    oilskin: { name: "oilskin coat", slot: "body", warm: 0.18, rain: 0.7, life: 960 },
-    leafcloak: { name: "leaf cloak", slot: "body", warm: 0.15, rain: 0.35, life: 336, make: { leaves: 6 } },
-    feathercloak: { name: "feather cloak", slot: "body", warm: 0.22, rain: 0.45, life: 720, make: { feathers: 6, leaves: 2 } },
-    hidecoat: { name: "hide coat", slot: "body", warm: 0.35, rain: 0.55, life: 960, make: { hides: 3 } },
-    hidecap: { name: "hide cap", slot: "head", warm: 0.1, rain: 0.2, life: 720, make: { hides: 1 } }
-  };
-  const SLOTS = ["body", "head"], MAX_WARM = 0.6, MAX_RAIN = 0.8, HEAVY = 0.3;
-  const BED = { leaves: 4 }, STIFF_TICKS = 12, SNUG = 1.15, HUT_REST = 1.3; // SNUG: a bed inside a shelter; a bed in a hut (HUT_REST) is the best rest there is
-  const WET = { dryFire: 12, dryCover: 5, dryClear: 5, dryDamp: 2, chill: 100, sick: 0.04 }; // wetness per tick; WET.chill = wetness per point of chill
-  // How much of its protection a garment still gives: full until a quarter of its wear is left, then half (never none).
-  // No wear recorded (a state built by hand, an old save before cleanState fills it) counts as unworn.
-  const wearFactor = (s, k) => GARMENTS[k] && isInt(s.wear?.[k]) && s.wear[k] <= GARMENTS[k].life / 4 ? 0.5 : 1;
-  const clothes = s => {
-    let warm = 0, rain = 0;
-    for (const slot of SLOTS) { const k = s.worn?.[slot], g = GARMENTS[k]; if (g) { const f = wearFactor(s, k); warm += g.warm * f; rain += g.rain * f; } }
-    return { warm: Math.min(MAX_WARM, warm), rain: Math.min(MAX_RAIN, rain) };
-  };
-  // ---- Tools ----
-  // s.tools[k] is uses left: null = never had one, 0 = broken (he knows the tool, so the planner remakes it), above 0 = in hand.
-  // A use is one attempt at the job the tool helps with, win or lose, so the bonus is there for the last use and gone after it.
-  // repair costs about half the recipe and restores full uses, but only before it breaks; a broken tool is made again.
-  // bench: making (and mending) it needs a workbench to stand at (expansion F). The four old tools and the
-  // sewing kit are hand work anywhere, so the early game is unchanged; the advanced tools are bench work.
-  const TOOLS = {
-    spear: { name: "spear", icon: "spear", uses: 20, make: { wood: 1 }, repair: { leaves: 1 }, info: "better fishing and hunting, and a boar fight" }, // mended with a leaf binding, cheaper than a new shaft
-    axe: { name: "stone axe", icon: "axe", uses: 30, make: { stones: 2, wood: 1 }, repair: { stones: 1 }, info: "chop brings in one more wood" },
-    knife: { name: "stone knife", icon: "knife", uses: 40, make: { stones: 2 }, repair: { stones: 1 }, info: "a kill gives one more meat, and a deer or boar one more hide" },
-    line: { name: "fishing line", icon: "line", uses: 15, make: { leaves: 4, wood: 1 }, repair: { leaves: 2 }, info: "fishing is 15% likelier to catch" },
-    hammer: { name: "hammer", icon: "hammer", uses: 30, make: { wood: 2, stones: 1 }, repair: { wood: 1 }, bench: true, info: "building work goes two ticks faster" },
-    saw: { name: "saw", icon: "saw", uses: 25, make: { wood: 1, stones: 2 }, repair: { stones: 1 }, bench: true, info: "chop also saws 2 planks and one more wood" },
-    shovel: { name: "shovel", icon: "shovel", uses: 30, make: { wood: 2, stones: 1 }, repair: { wood: 1 }, bench: true, info: "dig clay twice as fast and twice as much; a storage pit or garden is dug two ticks faster" },
-    rod: { name: "fishing rod", icon: "rod", uses: 20, make: { wood: 2, leaves: 2 }, repair: { leaves: 1 }, bench: true, info: "fishing is 25% likelier to catch, better than a line" },
-    bow: { name: "bow", icon: "bow", uses: 25, make: { wood: 2, leaves: 2 }, repair: { leaves: 1 }, bench: true, info: "hunt from a distance with arrows: likelier, and nothing charges or bites" },
-    needle: { name: "sewing kit", icon: "needle", uses: 25, make: { feathers: 1, leaves: 2 }, repair: { leaves: 1 }, info: "garments cost half to sew and half to mend" },
-    mortar: { name: "mortar", icon: "mortar", uses: 20, make: { stones: 2, wood: 1 }, repair: { stones: 1 }, bench: true, info: "grind 2 herbs into medicine that treats injury and illness together" }
-  };
-  const emptyTools = () => Object.fromEntries(Object.keys(TOOLS).map(k => [k, null]));
-  const BUILD_ACTS = ["shelter", "rack", "hut", "storage", "firepit", "lookout", "garden", "bench"]; // the jobs a hammer speeds (and wears on)
-  const TOOL_FOR = { fish: ["spear", "line", "rod"], hunt: ["spear", "knife", "bow"], chop: ["axe", "saw"], dig: ["shovel"],
-    ...Object.fromEntries(BUILD_ACTS.map(a => [a, a === "storage" || a === "garden" ? ["hammer", "shovel"] : ["hammer"]])) }; // the jobs each tool is used (and worn) on
-  const toolUses = (s, k) => isInt(s.tools?.[k]) ? clamp(s.tools[k], 0, TOOLS[k].uses) : k === "spear" && s.spear === true ? TOOLS.spear.uses : null;
-  const hasTool = (s, k) => toolUses(s, k) > 0;
-  const toolKnown = (s, k) => toolUses(s, k) !== null;
-  const toolNearly = (s, k) => { const u = toolUses(s, k); return u > 0 && u <= Math.ceil(TOOLS[k].uses / 4); };
-  // Spend one use. Returns a note when it breaks or crosses into nearly worn out, else null.
-  function useTool(s, k) {
-    if (!hasTool(s, k)) return null;
-    s.tools = { ...emptyTools(), ...s.tools, [k]: toolUses(s, k) - 1 };
-    delete s.spear;
-    const left = s.tools[k];
-    return left === 0 ? "Your " + TOOLS[k].name + " breaks." : left === Math.ceil(TOOLS[k].uses / 4) ? "Your " + TOOLS[k].name + " is nearly worn out." : null;
-  }
-  // What mending a tool or garment costs, or null when there is nothing to mend. Garments: half the sewing, or leaves to patch
-  // clothes he did not make. A broken tool (0 uses) cannot be mended; it is made again at full recipe cost.
-  // What sewing a garment costs this castaway: a sewing kit in hand halves every material (never below one).
-  const garmentMake = (s, k) => { const g = GARMENTS[k]; if (!g?.make) return null;
-    return hasTool(s, "needle") ? Object.fromEntries(Object.entries(g.make).map(([m, n]) => [m, Math.max(1, Math.ceil(n / 2))])) : { ...g.make }; };
-  function repairCost(s, item) {
-    if (TOOLS[item]) { const u = toolUses(s, item); return u > 0 && u < TOOLS[item].uses ? TOOLS[item].repair : null; }
-    const g = GARMENTS[item];
-    if (!g || !(s.worn?.[g.slot] === item || (s.gear || []).includes(item)) || !isInt(s.wear?.[item]) || s.wear[item] >= g.life) return null;
-    const cost = g.make ? Object.fromEntries(Object.entries(g.make).map(([m, n]) => [m, Math.ceil(n / 2)])) : { leaves: 2 };
-    return hasTool(s, "needle") ? Object.fromEntries(Object.entries(cost).map(([m, n]) => [m, Math.max(1, Math.ceil(n / 2))])) : cost; // the kit halves mending too
-  }
-  // The tool work a job needs first: [{ tool, step }] for a known tool that is broken (remake) or nearly worn out (repair).
-  // A tool he has never had is not made unasked here; the spear has its own learning rule (wantsSpear).
-  const toolWork = (s, act) => (TOOL_FOR[act] || []).filter(k =>
-    !(act === "fish" && k === "line" && toolKnown(s, "rod")) && // a rod replaces the line, broken or not
-    !(act === "hunt" && k === "spear" && hasTool(s, "bow") && s.inv?.arrows > 0)).flatMap(k => // bow shots do not wear the spear
-    toolUses(s, k) === 0 ? [{ tool: k, name: TOOLS[k].name, step: k === "spear" ? { act: "spear" } : { act: "make", item: k }, cost: TOOLS[k].make }]
-      : toolNearly(s, k) ? [{ tool: k, name: TOOLS[k].name, step: { act: "repair", item: k }, cost: TOOLS[k].repair }] : []);
-  const wetLabel = w => w >= 60 ? "soaked" : w >= 25 ? "wet" : w >= 8 ? "damp" : "dry";
-  // Beds sit on a tile like shelters do.
-  const bedHere = s => (s.beds || []).includes(s.x + "," + s.y);
-
-  // ---- Buildings (expansion E) ----
-  // One table drives recipes, caps, ground and craft text. A hut is an upgraded shelter (its tile stays in
-  // shelters, and also in huts); the rest stand on a tile like a rack. Saved additively (huts, stores,
-  // firepits, lookouts, gardens), so an old save simply has none. All numbers are starting values.
-  const BUILDINGS = {
-    hut: { name: "hut", icon: "home", make: { wood: 6, leaves: 4, hides: 1 }, max: 6, ground: null, info: "upgrade a shelter: warmer, better rest, predators and weather kept further out" },
-    storage: { name: "storage pit", icon: "chest", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "store up to 12 portions of food; it ages at half rate in the pit" },
-    firepit: { name: "stone firepit", icon: "firepit", make: { stones: 4 }, max: 3, ground: ["G", "F", "S", "H"], info: "fires lit in it burn half again as long, shrug off wind and rain, light in a storm; upgrade it to a clay hearth, then a stone fireplace" },
-    lookout: { name: "lookout platform", icon: "lookout", make: { wood: 8, leaves: 2 }, max: 2, ground: ["G", "F", "S", "H", "R"], info: "from it places are spotted further off, the forecast is surer and predators are seen sooner" },
-    garden: { name: "garden plot", icon: "garden", make: { wood: 3, leaves: 3 }, max: 3, ground: ["G", "F", "H"], info: "plant 2 berries, harvest about 5 after about three days; rain and summer hurry growth, cold, storm and winter slow it" },
-    bench: { name: "workbench", icon: "bench", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "advanced tools and arrows are made and mended standing at it" }
-  };
-  // Fireplace levels: 0 a bare campfire, 1 the stone firepit, 2 a clay hearth, 3 a stone fireplace
-  // with a chimney. Each level burns longer on the same wood, shrugs off more of the weather's
-  // fire-drain (wind and rain), and a stoked log lasts longer. make = the upgrade cost from the
-  // level below. A firepit entry is [x, y] at level 1, [x, y, level] above it (old saves read as 1).
-  const FIRE_LEVELS = [
-    { name: "campfire", ticks: 20, drainShare: 1, stoke: 10 },
-    { name: "stone firepit", ticks: 30, drainShare: 0.5, stoke: 12 },
-    { name: "clay hearth", ticks: 45, drainShare: 0.25, stoke: 15, make: { clay: 4, bricks: 2 } },
-    { name: "stone fireplace", ticks: 65, drainShare: 0, stoke: 20, make: { bricks: 4, stones: 4, planks: 2 } }
-  ];
-  const fireLevelAt = (s, x, y) => { const p = (s.firepits || []).find(([a, b]) => a === x && b === y); return p ? clamp(isInt(p[2]) ? p[2] : 1, 1, 3) : 0; };
-  // Worked materials pay a building's shares: planks stand in for wood, clay bricks for stones, rope lashes
-  // where leaves would bind, each spent first.
-  const buildHave = (inv, m) => (inv[m] || 0) + (m === "wood" ? inv.planks || 0 : m === "stones" ? inv.bricks || 0 : m === "leaves" ? inv.rope || 0 : 0);
-  const canPayBuild = (inv, recipe) => Object.entries(recipe).every(([m, n]) => buildHave(inv, m) >= n);
-  function payBuild(inv, recipe) {
-    for (const [m, n] of Object.entries(recipe)) {
-      let left = n;
-      if (m === "wood" || m === "stones" || m === "leaves") { const sub = m === "wood" ? "planks" : m === "stones" ? "bricks" : "rope", take = Math.min(left, inv[sub] || 0); inv[sub] -= take; left -= take; }
-      inv[m] -= left;
-    }
-  }
-  const STORE_CAP = 12, STORE_RATE = 0.5; // portions a pit holds; stored food ages at this share of the pack rate
-  const GROW_TICKS = 72, GARDEN_YIELD = 5, PLANT_BERRIES = 2, OVERRIPE = 96; // plant to ripe, berries back, ticks ripe before the crop rots
-  const hutHere = s => (s.huts || []).includes(s.x + "," + s.y);
-  const storeAt = (s, x, y) => (s.stores || []).find(t => t.x === x && t.y === y) || null;
-  const firepitAt = (s, x, y) => (s.firepits || []).some(([a, b]) => a === x && b === y);
-  const lookoutAt = (s, x, y) => (s.lookouts || []).some(([a, b]) => a === x && b === y);
-  const lookoutHere = s => lookoutAt(s, s.x, s.y);
-  const gardenAt = (s, x, y) => (s.gardens || []).find(t => t.x === x && t.y === y) || null;
-  const storedCount = t => Object.values(t?.food || {}).reduce((n, list) => n + list.reduce((m, b) => m + b[0], 0), 0);
-  const storedFood = s => (s.stores || []).reduce((n, t) => n + storedCount(t), 0);
-  const gardenRipe = (s, t) => !!t && t.planted != null && s.time >= t.done;
-  const gardenYield = s => Math.max(1, Math.round(GARDEN_YIELD * SEASONS[seasonOf(s)].yield)); // a summer crop gives more, a winter one less
-  const benchAt = (s, x, y) => (s.benches || []).some(([a, b]) => a === x && b === y);
-  const benchHere = s => benchAt(s, s.x, s.y);
-  // A lit torch is carried fire: s.torchUntil is when it burns out (0 = none lit). It lights the dark like a
-  // small fire and keeps predators at a quarter of their risk, but rain and sleep put it out (tick()).
-  const TORCH_TICKS = 10;
-  const torchLit = s => isInt(s.torchUntil) && s.torchUntil > s.time;
-  // The raft (expansion H): three bench-made parts assembled on the shore, hull 0..100. Launching is the
-  // alternate ending: the odds ride on the sea (weather) and the supplies aboard, a sound hull helps, and
-  // failure is usually a washing-back; only foul weather makes being lost at sea likely. Signal fires stay
-  // the safe road: slower, dearer in wood, but nobody drowns lighting one.
-  const RAFT_PARTS = 3, RAFT_SEA = { calm: 0.5, clear: 0.45, overcast: 0.4, heat: 0.4, cold: 0.35, fog: 0.3, drizzle: 0.3, rain: 0.18, storm: 0.05, thunder: 0.05 };
-  const RAFT_LOST = { storm: 0.35, thunder: 0.35, rain: 0.2, drizzle: 0.12, fog: 0.12 };
-  const raftHere = s => !!s.raft && s.raft.x === s.x && s.raft.y === s.y;
-  // Food and clean water he would take aboard, capped: each portion or drink steadies the odds a little.
-  const raftSupplies = s => Math.min(4, FOOD.filter(k => !Items[k].eat.cooksTo).reduce((n, k) => n + (s.inv?.[k] || 0), 0)) + Math.min(4, carried(s).clean);
-  function raftOdds(s) {
-    if (!s.raft) return 0;
-    const sea = RAFT_SEA[weatherOf(s)] ?? 0.4;
-    return clamp((sea + 0.03 * raftSupplies(s)) * (0.5 + 0.5 * clamp(s.raft.hull, 0, 100) / 100), 0.02, 0.85);
-  }
-  const raftLostOdds = s => clamp((RAFT_LOST[weatherOf(s)] ?? 0.08) - 0.01 * raftSupplies(s), 0.02, 0.5);
-
-  // ---- State ----
-  // Everything about items comes from items.js.
-  const FOOD = Object.keys(Items).filter(k => Items[k].eat).sort((a, b) => Items[a].eat.order - Items[b].eat.order);
-  const emptyInv = () => Object.fromEntries(Object.keys(Items).map(k => [k, 0]));
-  const RAW = Object.keys(Items).filter(k => Items[k].eat?.cooksTo);
-  // Food that rots is kept in batches: batches[k] = [[count, time stocked], ...] oldest first, at most MAX_BATCHES (the two oldest merge,
-  // keeping the older time, so a new catch never inherits an old stock's age and an old one is never freshened by topping up).
-  // inv[k] stays the total; stock() and unstock() below keep the two in step.
-  const PERISH = Object.keys(Items).filter(k => Items[k].life);
-  // Combined-ingredient recipes (brainstorm 3), cooked by the `cook` act with the recipe named
-  // ({"act":"cook","item":"stew"}); plain cook still cooks all raw food. One entry per meal item in
-  // items.js (gain, life, thirst/warmth/care/wellFed live there): needs are pack ingredients, spent
-  // oldest-batch-first; alt is a choice of ingredient sets (the one he can most nearly make is used);
-  // water is drinks of water (carried dirty counts: it boils in the pot; else a source underfoot);
-  // vessel needs a pot or bamboo flask to boil in (a clay pot is the proper tool: soup and tea will
-  // not brew in a shell, and dirty water is made safe by the cooking). Trail mix needs no fire.
-  const RECIPES = {
-    stew: { name: "stew", needs: { meat: 1, berries: 1 }, fire: true, info: "1 meat and 1 berries at a fire; +62 hunger and a long well-fed feeling" },
-    soup: { name: "soup", alt: [{ fish: 1, herbs: 1 }, { crab: 1, herbs: 1 }], water: 1, fire: true, vessel: true, info: "1 fish or crab, 1 herbs and water, boiled in a pot or flask at a fire; +52 hunger, +20 thirst, and kind to the ill" },
-    jam: { name: "berry jam", needs: { berries: 2, salt: 1 }, fire: true, info: "2 berries and 1 salt at a fire; keeps about fifteen days" },
-    trailmix: { name: "trail mix", needs: { dried: 1, berries: 1 }, fire: false, info: "1 dried food and 1 berries mixed in the pack, no fire; +46 hunger, keeps about ten days" },
-    tea: { name: "herb tea", needs: { herbs: 1 }, water: 1, fire: true, vessel: true, info: "1 herbs and water, boiled in a pot or flask at a fire; +30 thirst and a remedy for illness" }
-  };
-  // The ingredient set a recipe would use from this pack: for alt recipes, a set he can make, else
-  // the one he is closest to (most ingredients in hand, first wins ties).
-  function recipeNeeds(s, k) {
-    const d = RECIPES[k]; if (!d) return null;
-    if (d.needs) return d.needs;
-    const score = set => Object.entries(set).reduce((n, [m, c]) => n + Math.min(s.inv?.[m] || 0, c), 0);
-    return [...d.alt].sort((a, b) => score(b) - score(a))[0];
-  }
-  // What a recipe still lacks from the pack alone (water and fire are the act's own checks):
-  // [{ item, n }] missing, empty when the ingredients are all in hand.
-  const recipeMissing = (s, k) => Object.entries(recipeNeeds(s, k) || {})
-    .filter(([m, c]) => (s.inv?.[m] || 0) < c).map(([item, c]) => ({ item, n: c - (s.inv?.[item] || 0) }));
-  const canRecipe = (s, k) => !!RECIPES[k] && !recipeMissing(s, k).length;
-  const MAX_BATCHES = 4, MAX_RACKS = 3, DRY_TICKS = 24, SMOKE_TICKS = 8;
-  const emptyBatches = () => Object.fromEntries(PERISH.map(k => [k, []]));
   const startWear = c => ({ body: Ch.BACKGROUNDS[c.bg]?.wear in GARMENTS ? Ch.BACKGROUNDS[c.bg].wear : "shirt", head: null });
   // Night predators (below, by boarOdds): sign is the day the warning tracks were found (0 = not yet), met whether one has
   // closed in, last the tick of the latest encounter (the painter's eyes). A save from before predators has seen no sign.
@@ -304,13 +123,6 @@ let __api;
       over: false, escaped: false, cause: null
     };
   }
-  // Tools from a save or a camp's loot: uses left per tool, validated. A pre-tools save (or loot) has spear: true, which
-  // becomes a spear at full uses; anything else unreadable is a tool never had.
-  const cleanTools = v => Object.fromEntries(Object.keys(TOOLS).map(k =>
-    [k, isInt(v?.tools?.[k]) ? clamp(v.tools[k], 0, TOOLS[k].uses) : k === "spear" && v?.spear === true ? TOOLS.spear.uses : null]));
-  // Garment wear from a save or loot, for the garments actually owned: clamped to the garment's life, full when unrecorded.
-  const cleanWear = (v, owned) => Object.fromEntries(owned.filter(k => GARMENTS[k]).map(k =>
-    [k, isInt(v?.[k]) ? clamp(v[k], 0, GARMENTS[k].life) : GARMENTS[k].life]));
   // ---- Remains of earlier castaways (permadeath with legacy) ----
   // When a permadeath castaway dies, a later one can wash up on the same island days to months afterwards. The dead one's camp is still out
   // there: fires are long dead, beds have rotted, shelters have mostly come down (each leaves a little wood), food has spoiled, but hides,
@@ -469,25 +281,6 @@ let __api;
       events.push({ act: "find", ok: true, msg: (got.length ? "You take " + listOf(got) + " from what is left." : "Nothing useful is left.") + (lost ? " The food has long since rotted." : ""), notes: [], gains: [] });
     }
   }
-
-  const here = s => s.x + "," + s.y;
-  const fireNear = s => (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1);
-  // Cover: a shelter he built, or the cave, which shelters whoever stands in it. The cave is placed
-  // by the seed, so knowing he is in it takes the world; callers without one only see built shelters.
-  const caveHere = (s, world) => !!world && atSite(world, "cave", s.x, s.y);
-  const sheltered = (s, world) => (s.shelters || []).includes(here(s)) || caveHere(s, world);
-  // Put one wood on the burning fire next to you that has the least left. Returns that fire, or null (no fire, no wood, or it burns well enough).
-  // low = only a fire with FIRE_LOW ticks or fewer left (the automatic top-up); without it any fire with fewer than FIRE_TICKS - 5 left takes wood.
-  function stokeFire(s, low) {
-    if ((s.inv?.wood || 0) < WOOD.stoke) return null;
-    const capOf = f => FIRE_LEVELS[fireLevelAt(s, f.x, f.y)].ticks;
-    const burning = (s.fires || []).filter(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1 && f.until - s.time < (low ? FIRE_LOW + 1 : capOf(f) - 5)); // not worth a log when it would mostly spill over the cap
-    const f = burning.sort((a, b) => a.until - b.until)[0];
-    if (!f) return null;
-    s.inv.wood -= WOOD.stoke;
-    f.until = s.time + Math.min(capOf(f), f.until - s.time + FIRE_LEVELS[fireLevelAt(s, f.x, f.y)].stoke);
-    return f;
-  }
   const num = (n, d) => Number.isFinite(n) ? clamp(Math.round(n), 0, MAX_NEED) : d;
   // Batches from a save, reconciled with inv (the total): counts are kept oldest first and trimmed or topped up (fresh) to match it.
   // A pre-batches save has only fresh[k] (when the raw stock began): that plus inv[k] becomes one batch; no stamp at all counts as fresh.
@@ -612,144 +405,6 @@ let __api;
     out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : out.hp <= 0 ? "died" : null;
     return out;
   }
-
-  // ---- Actions the AI may pick from ----
-  // `ticks` is the time the step costs, `base` its base chance (null = always works). The engine checks the requirement first.
-  const ESCAPE_SIGNALS = 3; // signal fires lit on three different days bring a rescue (the optional ending)
-  const WOOD = { fire: 2, shelter: 4, signal: 10, spear: 1, stoke: 1, rack: 4 };
-  // Ships pass about one day in three (from the world seed, never on days 1-2). A signal only counts on such a day, and only in dry weather.
-  const SHIP_ODDS = 0.35, SAIL_NOTE = "A sail shows far out on the horizon.";
-  const shipDay = (seed, day) => day > 2 && seeded((isInt(seed) ? seed : 1) * 3571 + day * 92821 + 5)() < SHIP_ODDS;
-  const shipToday = s => shipDay(s.wseed, dayNum(s.time));
-  // The passing-ship schedule, legible: the true next ship day is seeded (shipDay), and the castaway's
-  // reading of it is only as good as his intuition (a lookout platform sharpens it to exact). The
-  // estimate is rolled once from the seed and the day, so it holds still all day, like the forecast.
-  const nextShipIn = (seed, day, within = 21) => { for (let d = 0; d <= within; d++) if (shipDay(seed, day + d)) return d; return null; };
-  function shipHint(s) {
-    const day = dayNum(s.time), truth = nextShipIn(s.wseed, day);
-    if (truth === 0) return { today: true, inDays: 0, sure: true, text: "A sail is in sight today: a ship is passing." };
-    const sharp = (s.char?.intuition ?? 3) >= 5 || lookoutHere(s), spread = sharp ? 0 : (s.char?.intuition ?? 3) >= 3 ? 1 : 2;
-    const err = spread ? Math.floor(seeded((isInt(s.wseed) ? s.wseed : 1) * 7919 + day * 104729 + 3)() * (2 * spread + 1)) - spread : 0;
-    const inDays = truth == null ? null : Math.max(1, truth + err);
-    return { today: false, inDays, sure: sharp, truth,
-      text: inDays == null ? "No sail is expected for a good while."
-        : "A ship is expected in ~" + inDays + " day" + (inDays > 1 ? "s" : "") + (sharp ? " (read from the horizon signs)." : ", give or take " + spread + ".") };
-  }
-  // The signal mirror: sun flashed at a passing ship from high ground. Clear daytime only, one
-  // attempt a day, and a seen flash counts like a seen signal fire (the same signalDays). The odds
-  // are its own: weather first, a lookout and a craftsman's polish help; bounded well under certain.
-  const MIRROR_SKY = { heat: 0.6, clear: 0.55, calm: 0.5 };
-  const mirrorSky = s => Object.hasOwn(MIRROR_SKY, weatherOf(s)) && !isNight(s.time);
-  const mirrorOdds = s => mirrorSky(s)
-    ? clamp(MIRROR_SKY[weatherOf(s)] + (lookoutHere(s) ? 0.15 : 0) + 0.02 * Ch.levelOf(s.xp?.crafting), 0.1, 0.85) : 0;
-  const FIRE_TICKS = 20, FIRE_TICKS_PIT = 30, SIGNAL_TICKS = 30, DRINK = 60; // a fire in a stone pit holds half again as much
-  // Stoking: one wood on a fire adds STOKE_TICKS of burning (a fire never holds more than FIRE_TICKS). A fire next to you with FIRE_LOW ticks or
-  // fewer left is stoked by the engine on its own when you carry wood and are awake, with no command and no AI call.
-  const STOKE_TICKS = 10, FIRE_LOW = 6;
-  // What one portion of each food gives, and the chance that eating it raw makes you ill.
-  const RAW_RISK = 0.4;
-  const EAT = Object.fromEntries(FOOD.map(k => [k, { gain: Items[k].eat.gain, risk: Items[k].eat.cooksTo ? Items[k].eat.risk ?? RAW_RISK : 0 }]));
-  // ---- Water and food safety ----
-  // Every water source has a pollution level: the chance that a drink from it makes you ill before traits and health. Rainwater is cleanest, lake
-  // water is so-so and standing swamp water is bad. Boiling (a fire next to you) makes any of it safe. Raw food carries RAW_RISK (crab a little more, eggs less: items.js `eat.risk`),
-  // plus SPOIL_RISK once the oldest portion passes its risky age (items.js `life`); cooked food turns risky the same way, later.
-  // Cooking skill makes a cleaner job of raw food.
-  const POLLUTION = { spring: 0, rain: 0.08, lake: 0.25, swamp: 0.55 };
-  const WATER_NAME = { spring: "spring water", rain: "rainwater", lake: "lake water", swamp: "swamp water" };
-  const SPOIL_RISK = 0.25, SPOIL_AFTER = DAY_LEN, MAX_SICK = 0.9;
-  // The water you could drink at tile (x, y): rain (anywhere, cleanest), the lake when water is next to the tile, or swamp water on a swamp tile.
-  // { kind, name, pollution } or null.
-  function waterAt(s, world, x, y) {
-    const mk = kind => ({ kind, name: WATER_NAME[kind], pollution: POLLUTION[kind] });
-    if (!walkable(world, x, y)) return null;
-    if (atSite(world, "spring", x, y)) return mk("spring"); // clean and unlimited, rain or shine
-    if (raining(s)) return mk("rain");
-    if (nearTile(world, x, y, "W")) return mk("lake");
-    return tile(world, x, y) === "M" ? mk("swamp") : null;
-  }
-  // Chance that something with this base risk makes the character ill: his stomach (iron gut, weak stomach) and being run down both count.
-  const sickRisk = (s, base) => clamp(base * mods(s).sick * Cd.effects(s).sick * (s.hp < s.max * 0.5 ? 1.25 : 1), 0, MAX_SICK);
-  const waterRisk = (s, src, boiled) => boiled || !src ? 0 : sickRisk(s, src.pollution);
-  // Carried water: s.water = { clean, dirty, risk } drinks. Rain caught in a container counts clean; lake and swamp water is dirty until
-  // boiled, and `risk` is the worst pollution in the dirty share (topping up with cleaner water never dilutes it). Capacity is whatever
-  // the containers in the pack hold (items.js `holds`); one flask and one pot can be made, loot may add more.
-  const waterCap = s => Object.entries(Items).reduce((n, [k, it]) => n + (it.holds ? (s.inv?.[k] || 0) * it.holds : 0), 0);
-  const canBoil = s => Object.entries(Items).some(([k, it]) => it.boils && s.inv?.[k] > 0);
-  const carried = s => ({ clean: isInt(s.water?.clean) && s.water.clean > 0 ? s.water.clean : 0, dirty: isInt(s.water?.dirty) && s.water.dirty > 0 ? s.water.dirty : 0, risk: Number.isFinite(s.water?.risk) ? clamp(s.water.risk, 0, MAX_SICK) : 0 });
-  const waterCarried = s => { const w = carried(s); return w.clean + w.dirty; };
-  function setWater(s, clean, dirty, risk) { s.water = { clean, dirty, risk: dirty > 0 ? clamp(risk || 0, 0, MAX_SICK) : 0 }; return s.water; }
-  // Carried water from a save, reconciled with the containers owned: over capacity, the dirty share goes first; dirty water with no
-  // recorded risk counts as lake water. A save from before containers has no water at all and starts empty.
-  function cleanWater(v, cap) {
-    let clean = isInt(v?.clean) ? clamp(v.clean, 0, cap) : 0, dirty = isInt(v?.dirty) ? clamp(v.dirty, 0, cap) : 0;
-    if (clean + dirty > cap) { dirty = Math.max(0, cap - clean); clean = Math.min(clean, cap); }
-    const risk = dirty > 0 ? (Number.isFinite(v?.risk) && v.risk > 0 ? clamp(v.risk, 0, MAX_SICK) : POLLUTION.lake) : 0;
-    return { clean, dirty, risk };
-  }
-  // Age of the oldest portion carried (0 when there is none, or none batched), and whether it has turned risky.
-  const stockAge = (s, k) => { const b = s.batches?.[k]?.[0]; return b ? Math.max(0, s.time - b[1]) : 0; };
-  const spoiled = (s, k) => Items[k]?.life?.risky != null && stockAge(s, k) >= Items[k].life.risky / wx(s).spoil; // heat turns food sooner, a cold snap keeps it
-  // The pack warns when the oldest portion is risky, or within half a day of rotting away.
-  const goingOff = (s, k) => !!Items[k]?.life && s.inv[k] > 0 && (spoiled(s, k) || stockAge(s, k) >= Items[k].life.gone / wx(s).spoil - DAY_LEN / 2);
-  const foodRisk = (s, k) => {
-    const base = (RAW.includes(k) ? Items[k].eat.risk ?? RAW_RISK : 0) + (spoiled(s, k) ? SPOIL_RISK : 0);
-    return base ? sickRisk(s, base * Math.max(0.4, 1 - 0.06 * Ch.levelOf(s.xp?.cooking))) : 0;
-  };
-  // Add portions to the pack, stamped as their own batch (perishables only; the rest is just a count). Portions past the 99 cap are lost.
-  // `at` is when the food was got, when that is not now: a trap's catch is stamped when it was caught, so it ages in the trap, not from the check.
-  function stock(s, k, n, at = s.time) {
-    const add = Math.max(0, Math.min(n, 99 - s.inv[k]));
-    s.inv[k] += add;
-    if (!add || !PERISH.includes(k)) return;
-    if (!s.batches) s.batches = emptyBatches();
-    const list = s.batches[k] = (s.batches[k] || []).map(b => [...b]), same = list.find(b => b[1] === at);
-    if (same) same[0] += add; else { list.push([add, at]); list.sort((a, b) => a[1] - b[1]); } // oldest first, even when the catch is older than the pack
-    while (list.length > MAX_BATCHES) { list[0][0] += list[1][0]; list.splice(1, 1); }
-  }
-  // Take portions out, oldest first. Returns how many were taken (fewer only when the pack holds fewer).
-  function unstock(s, k, n) {
-    const take = Math.max(0, Math.min(n, s.inv[k]));
-    s.inv[k] -= take;
-    let left = take;
-    const list = s.batches?.[k] ? s.batches[k] = s.batches[k].map(b => [...b]) : null;
-    while (left > 0 && list?.length) { const got = Math.min(list[0][0], left); list[0][0] -= got; left -= got; if (!list[0][0]) list.shift(); }
-    return take;
-  }
-  const rackAt = (s, x, y) => (s.racks || []).some(([a, b]) => a === x && b === y);
-  // A burning fire beside a rack smokes what hangs on it, rain or not.
-  const smoking = s => (s.racks || []).some(([x, y]) => (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1));
-  // ---- Traps ----
-  // A trap is set on a tile and left: s.traps = [{ x, y, kind, set, checked, uses }], at most MAX_TRAPS, one to a tile. `set` is when it was
-  // last set (checking resets it), `checked` when it was last checked, `uses` how many more checks it will stand, like a tool's uses: the
-  // last check still counts, then it breaks. A catch is rolled on check from the world seed, the tile and the set time alone, so the same
-  // trap checked at the same moment always gives the same result and no roll is drawn from the turn's rng. Each of the first TRAP_CAP ticks
-  // after setting has its own small chance (`rate`, lifted by cover, tracks or a shoal, thinned as the tile is hunted or fished out), so the
-  // chance grows with time left and stops growing after a day. A catch left in the trap is robbed: likelier the longer past a day it sits,
-  // certain after three. A catch (or a robbed one) takes a unit from the tile's stock, like a hunt or a catch by hand.
-  const TRAPS = {
-    snare: { name: "snare", icon: "snare", make: { wood: 2, leaves: 2 }, uses: 6, rate: 0.03, food: "meat", stock: "hunt", info: "set in forest or grass; catches meat while you are away" },
-    fishtrap: { name: "fish trap", icon: "fishtrap", make: { wood: 3, leaves: 3 }, uses: 6, rate: 0.035, food: "fish", stock: "fish", info: "set beside water; catches fish while you are away" }
-  };
-  const MAX_TRAPS = 4, TRAP_CAP = 24, ROBBED_FROM = 24, ROBBED_BY = 72;
-  const trapAt = (s, x, y) => (s.traps || []).find(t => t.x === x && t.y === y) || null;
-  // What a trap holds at time `at`: { kind: "caught", catchAt } | { kind: "robbed", catchAt } | { kind: "empty" }, with the elapsed ticks.
-  // The catch is what lives on the tile: a snare on a bird's nest takes meat and feathers, a fish trap among the crabs takes a crab
-  // (out of the forage stock, as gathering them by hand does); anything else is the trap's usual food.
-  function trapOutcome(s, world, trap, at = s.time) {
-    const d = TRAPS[trap.kind], elapsed = Math.max(0, at - trap.set), prey = animalAt(world, trap.x, trap.y);
-    const food = trap.kind === "fishtrap" && prey === "crab" ? "crab" : d.food, stock = food === "crab" ? "forage" : d.stock;
-    const extra = trap.kind === "snare" && prey === "bird" ? { feathers: ANIMALS.bird.feathers } : null;
-    const place = trap.kind === "snare" ? (tile(world, trap.x, trap.y) === "F" ? 1.25 : 1) * (gameAt(world, trap.x, trap.y) ? 1.4 : 1)
-      : shoalNear(world, trap.x, trap.y) || prey === "crab" ? 1.4 : 1;
-    const p = d.rate * place * (1 - 0.6 * thinned(s, stock, trap.x, trap.y));
-    const base = ((isInt(s.wseed) ? s.wseed : 1) * 1000003 ^ trap.x * 73856093 ^ trap.y * 19349663 ^ trap.set * 83492791 ^ (trap.kind === "snare" ? 97 : 193)) >>> 0;
-    let catchAt = null;
-    for (let i = 1; i <= Math.min(elapsed, TRAP_CAP); i++) if (seeded((base + i * 40503) >>> 0)() < p) { catchAt = trap.set + i; break; }
-    if (catchAt === null) return { kind: "empty", elapsed, food, stock, prey };
-    const age = at - catchAt;
-    if (age > ROBBED_FROM && seeded((base ^ 0x9e3779b9) >>> 0)() < Math.min(1, (age - ROBBED_FROM) / (ROBBED_BY - ROBBED_FROM))) return { kind: "robbed", catchAt, elapsed, food, stock, prey };
-    return { kind: "caught", catchAt, elapsed, food, stock, prey, extra };
-  }
   // The registry of actions lives in actions.js.
   const ACTS = Act.create({ WOOD, BED, GARMENTS, TOOLS, TRAPS, BUILDINGS, repairCost, FIRE_TICKS, FIRE_TICKS_PIT, KINDS, Items });
   const ACT_NAMES = Object.keys(ACTS);
@@ -797,8 +452,6 @@ let __api;
     if (act === "dig" && !hasTool(s, "shovel")) n += 2;
     return n;
   };
-  // Tired, hungry or thirsty (each below LOW) all make work harder.
-  const stiff = s => (s.stiff || 0) > s.time; // a night on the bare ground
   // Wood stays dry under cover or in dry weather; rain and storm soak it.
   const dry = (s, world) => sheltered(s, world) || !["rain", "storm", "thunder"].includes(weatherOf(s));
 
@@ -953,7 +606,6 @@ let __api;
   const DOG_FOOD = { meat: { gain: 55, trust: 34 }, fish: { gain: 45, trust: 28 }, crab: { gain: 35, trust: 24 }, eggs: { gain: 35, trust: 22 }, cooked: { gain: 55, trust: 32 }, stew: { gain: 60, trust: 34 }, soup: { gain: 45, trust: 26 }, trailmix: { gain: 50, trust: 28 }, dried: { gain: 50, trust: 28 }, salted: { gain: 50, trust: 28 }, jam: { gain: 25, trust: 16 }, berries: { gain: 20, trust: 14 } };
   const DOG_PREF = Object.keys(DOG_FOOD);
   const dogFood = (s, want) => DOG_FOOD[want] && s.inv?.[want] > 0 ? want : DOG_PREF.find(k => s.inv?.[k] > 0) || null;
-  const foodName = k => Items[k]?.name ? Items[k].name.toLowerCase() : k;
   // Feed one portion (already chosen and in the pack). Mutates state; returns the log line.
   function feedDog(s, item) {
     const d = s.dog = dogOf(s), f = DOG_FOOD[item], day = dayNum(s.time);
@@ -1101,12 +753,6 @@ let __api;
     if (act === "respects") return atKind(s, world, "remains", s.x, s.y) ? null : foundCamps(s).some(c => c.respectsDay !== dayNum(s.time)) ? "remains" : null;
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
   }
-
-  // A clear midday sun on heavy clothes (or heavy clothes right beside a fire) with no shade: thirst and tiredness come faster.
-  const overheating = (s, world) => !sheltered(s, world) && ((weatherOf(s) === "heat" && !isNight(s.time) && (s.time % DAY_LEN) >= 2 && (s.time % DAY_LEN) < SEASONS[seasonOf(s)].nightFrom && clothes(s).warm >= 0.15)
-    || (clothes(s).warm >= HEAVY && ((["clear", "calm"].includes(weatherOf(s)) && !isNight(s.time) && (s.time % DAY_LEN) >= 4 && (s.time % DAY_LEN) < 12) || fireNear(s))));
-  // How well a sleeper rests: shelters are floored with boughs, a bed makes the open ground tolerable, bare ground is the worst.
-  const restQuality = (s, world) => hutHere(s) ? (bedHere(s) ? HUT_REST : SNUG) : sheltered(s, world) ? (bedHere(s) ? SNUG : 1) : bedHere(s) ? 0.75 : RATE.sleepRough; // the cave rests like a shelter; a hut alone rests like a bed under a roof
   // What mood.js needs to know about the world, in one place: weather, cover, discoveries, signal
   // progress, how the last sleep went, and willpower (grit damps the bad drivers).
   const moodContext = (s, world) => ({ weather: weatherOf(s), sheltered: sheltered(s, world), hut: hutHere(s), bed: bedHere(s), fire: fireNear(s),
@@ -1391,10 +1037,6 @@ let __api;
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
   const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, shipHint, mirrorOdds, mirrorSky, foundCamps, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k, Items[k]?.eat?.wellFed), RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, cleanSick: Cd.cleanSick, emptySick: Cd.emptySick, moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, FIRE_LEVELS, fireLevelAt, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, FIRE_LEVELS, fireLevelAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS, DOG, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, foodName, walkable });
-
-  // ---- Executing one act ----
-  const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
-  const raw = s => RAW.reduce((n, k) => n + s.inv[k], 0);
   // Which skills an act trains. A success teaches more than a failure; intelligence and traits set the speed.
   // Acts train what their entry says; a boar fight or escape trains too.
   const TRAINS = { fight: ["fighting"], flee: ["sneaking"], ...Object.fromEntries(Object.entries(ACTS).filter(([, a]) => a.trains).map(([k, a]) => [k, a.trains])) };
@@ -1448,14 +1090,6 @@ let __api;
     ]));
     if (s.time > t0 && !(s.over && !s.escaped)) { ev.gains = train(s, act, ev.ok); if (ev.enc) ev.gains.push(...train(s, ev.enc, ev.won)); }
     return ev;
-  }
-  // Put a garment on: it leaves the pack, and whatever it replaces goes back into it.
-  function wearIt(s, name) {
-    const slot = GARMENTS[name].slot, old = s.worn?.[slot];
-    s.gear = (s.gear || []).filter(g => g !== name);
-    if (old) s.gear = [...new Set([...s.gear, old])].slice(-8);
-    s.worn = { ...s.worn, [slot]: name };
-    if (!isInt(s.wear?.[name])) s.wear = { ...s.wear, [name]: GARMENTS[name].life };
   }
   // Do one non-walking act. Mutates state, rolls with rng. Returns { act, ok, msg, notes }.
   // opts.item names the food to eat (otherwise the best one in the pack).
