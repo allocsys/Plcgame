@@ -16,7 +16,7 @@ import { FIRE_LOW } from "../items/fire.js";
 import { tile, walkable } from "../world/gen.js";
 
 export const CAMP_RANGE = 8; // a structure this close (Manhattan) is "the camp's"
-export const FIRE_RANGE = 6; // a burning fire this close is the camp fire, not a reason for another
+export const FIRE_RANGE = CAMP_RANGE; // a burning fire this close is the camp fire, not a reason for another
 export const BUILD_ACTS_CAMP = ["fire", "shelter", "bed", "rack", "storage", "firepit", "hearth", "hut", "expand", "insulate", "bench", "garden", "lookout"];
 const dist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
 const pair = p => Array.isArray(p) ? p : String(p).split(",").map(Number);
