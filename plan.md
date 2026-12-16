@@ -73,12 +73,24 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 - M4 skills grow by use and hidden traits: skills rise with repeated use and cap by stats; some traits are hidden at generation and revealed by events or time, which makes recruits risky. Stored per actor, old saves default to none revealed.
 - M5 rationing policy: the hero sets how food and water are shared (equal, by need, hero first) and it feeds relation and mood; companions may object or ignore it by bond.
 - M6 discovery: recipes found by experimenting (combining items, trying plants) instead of all known at start; fog of war on the map revealed by walking and by exploration sites.
-- Order: balance scaling in C2, M1 with C3, M2 after C6, then M3, M5, M4, M6 by playtest need. New saved fields follow the save rules above.
+- Order: balance scaling in C2, M1 with C3 and L1, M5 with L1, M2 after C6, L3 after C6, then M3, M4, M6 by playtest need. New saved fields follow the save rules above.
+
+### Leadership conduct (selfish vs selfless hero)
+Leadership has a cost and a payoff. Selfish play pays early and erodes the party; selfless play costs early and compounds into teamwork. Feeds M1 (morale), M5 (rationing) and the persuasion model.
+- Party conduct score: one saved value, moves slowly, driven by what the hero does, not what is said. Inputs: rationing choices, who takes risky jobs, who rests, who is healed or fed first, promises kept or broken, leaving people behind, sharing finds and loot.
+- Lagging effects: selfish choices give the hero an immediate edge (food, rest, safety) while mood and bond drift down over days. Selfless choices cost the hero early, then raise mood, cut refusals, speed teamwork and give loyalty in a crisis (storm, night predators, raft departure).
+- Per-companion grievance: a small saved value per companion, raised by actions that hurt that companion, decayed by amends. Each companion judges by its own traits: fair-minded hates favoritism, pragmatic forgives selfishness that works, proud resents orders, loyal forgives longer.
+- Necessity is not selfishness: the engine checks why a choice was made. Eating first because only the hero can fish, signal or fight, or because the hero is the sickest, is justified and costs nothing or little. Tests cover justified versus unjustified versions of the same action.
+- Charisma can mask conduct for a while: good words hide selfish actions until a logic check or an event exposes them, then bond drops sharply. Uses the charisma stat as a delay, never a permanent cover.
+- Visible feedback: companions react in dialogue, the HUD shows mood and a simple conduct read (not a raw number), the journal records turning points.
+- Consequences at the extremes: very low conduct leads to desertion, theft of supplies or mutiny (a companion takes over as leader or leaves); very high conduct means the party backs the hero in crises and accepts risky orders.
+- New saved fields (conduct, grievance) default in `newGame`, validated in `cleanState`, covered by an old-save test; all rolls seeded, no LLM calls.
+- Chunks: L1 conduct and grievance engine (`engine/conduct.js`) with tests, lands with M1 and M5; L2 dialogue reactions, HUD read and journal hooks; L3 extreme outcomes (desertion, theft, mutiny) after C6.
 
 ### Checks for every chunk
 - Tests added, `tests/boundary.test.mjs` and `tests/coverage.test.mjs` pass, README and checkpoint updated, `scripts/smoke.mjs` for UI chunks.
 - No new LLM calls; all chance rolls are seeded.
 
 ## Open
-- Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk) are untuned.
+- Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned.
 - Playtest and tune: all numbers are starting values.
