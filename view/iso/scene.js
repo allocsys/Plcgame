@@ -13,7 +13,7 @@ import { drawTerrain, drawTile } from "./terrain.js";
 import { drawSparkle, reflectionSource, drawReflection, drawRipples, figureWater, drawFigureReflection } from "./water.js";
 import { drawTent, drawGrave, drawGlint, drawRack, drawTrap, drawHut, drawStore, drawFirepit, drawLookout, drawGarden, drawBench, drawRaft, drawSite, drawFire } from "./objects.js";
 import { printGroups, drawPrintGroup } from "./footprints.js";
-import { drawPlayer, drawDog, dogPose, drawNameTag } from "./figures.js";
+import { drawPlayer, drawDog, dogPose, drawNameTag, drawTaskLabel } from "./figures.js";
 import { colourFor, initialOf } from "../ui/party-model.js";
 import { drawAnimal, drawYoung, animalFar } from "./animals.js";
 import { ring, ambient, drawEyes } from "./overlays.js";
@@ -44,6 +44,7 @@ function drawActorFigure(x, v, rows, o, s, t, a, dx, colour) {
   ring(x, v, rows, i, j, colour, t);
   drawPlayer(x, p, s, t, a.act || (a.stance === "guard" ? "wait" : null), undefined, 1, a.worn || {}, o.days || 0, false, colour);
   drawNameTag(x, p, s, initialOf(a.name), colour);
+  if (a.label) drawTaskLabel(x, p, s, a.label);
   // Circular progress around the name tag: they are doing something, and
   // this is how far through it they are. Track + companion-colour arc from
   // the top, clockwise. Idle/waiting companions (progress null) get none.

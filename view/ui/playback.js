@@ -17,7 +17,7 @@ let __api;
       while (i + 1 < moves.length && moves[i + 1][0] <= t) i++;
       const a = moves[i], b = moves[i + 1], k = b && b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0;
       const next = new Map(((b || a)[1] || []).map(([id, x, y]) => [id, [x, y]]));
-      return new Map((a[1] || []).map(([id, x, y]) => { const [nx, ny] = next.get(id) || [x, y]; return [id, { x: x + (nx - x) * k, y: y + (ny - y) * k }]; }));
+      return new Map((a[1] || []).map(([id, x, y, act = null, label = null, progress = null]) => { const [nx, ny] = next.get(id) || [x, y]; return [id, { x: x + (nx - x) * k, y: y + (ny - y) * k, act, label, progress }]; }));
     }
 
     async function play(steps, before, moves) {

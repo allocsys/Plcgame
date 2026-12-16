@@ -1,5 +1,6 @@
 // Time: advancing one tick (needs, weather, fire, wetness, illness, predators,
 // the dog, milestones and omens) and advancing several, collapse included.
+import { ACT_LABEL, taskProgress } from "../planning/party.js";
 import { actorName, actorView, actorsOf, aliveActors, companionNote, heroOf, isAlive } from "../actors/actor.js";
 import { handleDeath } from "../actors/death.js";
 import { recordParty } from "../actors/party-log.js";
@@ -44,7 +45,9 @@ export const registerCompanionRunner = runner => { companionRunner = runner; };
 // so nothing is recorded or saved). Entry: [time, [[id, x, y], ...]].
 let traceSink = null;
 export const setTraceSink = sink => { traceSink = sink; };
-export const companionSpots = s => actorsOf(s).slice(1).filter(isAlive).map(a => [a.id, a.x, a.y]);
+// [id, x, y, act, label, progress]: the last three let playback show what each one is doing at that tick.
+export const companionSpots = s => actorsOf(s).slice(1).filter(isAlive).map(a => [a.id, a.x, a.y,
+  a.task?.act || null, a.task ? ACT_LABEL[a.task.act] || a.task.act : null, taskProgress(a, s.time)]);
 
 // Advance one tick. mode is the hero's "move", "work" or "sleep". Returns
 // notes about what just happened (low needs, damage, companion reports).

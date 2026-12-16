@@ -266,6 +266,17 @@ export function drawNameTag(x, p, s, initial, colour) {
   x.restore();
 }
 
+// What a companion is doing, in small text under their feet (shown while a plan plays back).
+export function drawTaskLabel(x, p, s, text) {
+  x.save();
+  x.font = "600 " + Math.max(9, 5.2 * s) + "px system-ui";
+  x.textAlign = "center"; x.textBaseline = "top";
+  x.lineWidth = Math.max(2, 1.6 * s); x.strokeStyle = "rgba(10,18,12,.8)"; x.lineJoin = "round";
+  x.strokeText(text, p.x, p.y + 4 * s);
+  x.fillStyle = "#fff"; x.fillText(text, p.x, p.y + 4 * s);
+  x.restore();
+}
+
 export function drawDog(x, p, s, dog, t, far, pose) {
   const body = "#8a5a36", dark = "#6b4226", cream = "#e3c9a3";
   const hurt = (dog?.injury || 0) > 0, wag = dog?.state === "tamed" ? Math.sin(t * 8) * 1.6 : 0;
