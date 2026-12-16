@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url), Hud = require("../engine/hud.js"), Craft = require("../engine/craft.js"), Sv = require("../engine/survival.js");
+import Hud from "../engine/hud.js";
+import Craft from "../engine/craft.js";
+import Sv from "../engine/survival.js";
+import Turn from "../engine/turn.js";
 const fresh = () => { const w = Sv.genWorld(1); return [Sv.newGame(w), w] };
 
 test("meters: health then the four needs, with a low flag", () => {
@@ -97,7 +99,7 @@ test("craft options: costs come from the rules and enabled follows the pack", ()
 });
 
 test("the map scene and the gain popups are plain data", () => {
-  const g = require("../engine/turn.js").fresh(7).g;
+  const g = Turn.fresh(7).g;
   assert.deepEqual(Hud.scene(g).player, { x: g.x, y: g.y });
   const snap = { inv: { ...g.inv }, hp: g.hp }, item = Object.keys(g.inv)[0];
   g.inv[item] += 2; g.hp -= 3;

@@ -1,3 +1,5 @@
+import Icons from "./icons.js";
+let __api;
 // Draws the HUD from plain data (engine/hud.js): meters, clock, sky and badges. Redraws only what changed.
 (function () {
   "use strict";
@@ -36,5 +38,6 @@
   }
   // Replaces every badge, the sky's too: paint the sky again afterwards.
   function badges(list) { shownSky = ""; $("#badges").replaceChildren(...list.map(badge)) }
-  globalThis.HudView = { meters, clock, sky, badges };
+  __api = { meters, clock, sky, badges };
 })();
+export default __api;

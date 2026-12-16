@@ -1,3 +1,6 @@
+import Iso from "./iso.js";
+import IsoView from "./isoview.js";
+let __api;
 // The world view: an isometric canvas with a camera that follows the player, the progress bubble over him,
 // and the mapping of taps back to tiles. Draws plain data the app passes in.
 // The camera can be taken over by hand: drag to pan, pinch or wheel to zoom (the math is in iso.js).
@@ -263,5 +266,6 @@
       state: () => ({ manual: !!manual, zoom: cam ? cam.zoom : null, tx: cam ? cam.tx : null, ty: cam ? cam.ty : null, followZoom: geom ? geom.follow : null })
     };
   }
-  globalThis.MapView = { create };
+  __api = { create };
 })();
+export default __api;

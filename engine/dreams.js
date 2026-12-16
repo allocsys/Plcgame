@@ -1,3 +1,4 @@
+let __api;
 // Dreams, omens and morale milestones (brainstorm 4). Pure data and selection, beside mood.js:
 // survival.js feeds in the facts only it knows (the true tomorrow, ship days, predator sign, what
 // stands in camp) as a plain context, and applies the mood/effect results through mood.js. Every
@@ -243,6 +244,6 @@
 
   const api = { MILESTONES, MILESTONE_ORDER, hasMilestone, milestoneList, nextMilestones, award, checkMilestones, cleanMilestones,
     DREAMS, dreamWeights, pickDream, prophecy, prophecyAccuracy, OMENS, omenKinds, pickOmen, emptyOmens, cleanOmens, omensOf };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Dreams = api;
+  __api = api;
 })();
+export default __api;

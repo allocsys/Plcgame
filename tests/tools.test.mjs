@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), T = require("../engine/turn.js"),
-  I = require("../engine/intent.js"), Craft = require("../engine/craft.js"), Hud = require("../engine/hud.js");
+import S from "../engine/survival.js";
+import T from "../engine/turn.js";
+import I from "../engine/intent.js";
+import Craft from "../engine/craft.js";
+import Hud from "../engine/hud.js";
 const world = S.genWorld(7), OK = () => 0.3;
 const man = (o = {}) => Object.assign(S.newGame(world, { bg: "office" }), { hunger: 90, thirst: 90, warmth: 90, energy: 90, time: 3 }, o);
 const tileOf = code => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === code) return [x, y]; };

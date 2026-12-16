@@ -1,5 +1,5 @@
-// Syntax-checks every script index.html uses (inline or local <script src>), classic or module,
-// and verifies that referenced local scripts and stylesheets exist. Fails CI on any problem.
+// Syntax-checks every script index.html uses, following the import graph from the module
+// entry, and verifies that referenced local scripts and stylesheets exist. Fails CI on any problem.
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -14,10 +14,23 @@ const readLocal = (p, what) => {
   catch { fail(`Missing ${what} referenced by index.html: ${p}`); }
 };
 
-const sources = []; // [name, code, isModule]
+const sources = [], seen = new Set(); // [name, code, isModule]
+const addSource = (name, isModule) => {
+  if (seen.has(name)) return; seen.add(name);
+  const code = readLocal(name, "script");
+  sources.push([name, code, isModule]);
+  if (isModule) for (const m of code.matchAll(/\b(?:import|export)\s[^"']*?from\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']/gm)) {
+    const spec = m[1] || m[2];
+    if (spec.startsWith(".")) {
+      const parts = (name.includes("/") ? name.slice(0, name.lastIndexOf("/")) + "/" + spec : spec).split("/"), out = [];
+      for (const p of parts) { if (p === "..") out.pop(); else if (p !== ".") out.push(p); }
+      addSource(out.join("/"), true);
+    }
+  }
+};
 for (const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)) {
   const attrs = m[1], src = attrs.match(/\bsrc="([^"]+)"/)?.[1], isModule = /\btype="module"/.test(attrs);
-  if (src) { if (!/^https?:/.test(src)) sources.push([src, readLocal(src, "script"), isModule]); }
+  if (src) { if (!/^https?:/.test(src)) addSource(src, isModule); }
   else sources.push([`index.html#inline${sources.length + 1}`, m[2], isModule]);
 }
 for (const m of html.matchAll(/<link[^>]*\bhref="([^"]+\.css)"/gi)) {

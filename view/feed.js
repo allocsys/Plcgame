@@ -1,3 +1,5 @@
+import Icons from "./icons.js";
+let __api;
 // What the game says on screen: story lines, brief toasts over the world, screen reader announcements,
 // and the floating popups for what was gained or lost.
 (function () {
@@ -27,5 +29,6 @@
       setTimeout(() => e.remove(), 2400 + n * 200)
     })
   }
-  globalThis.Feed = { toEnd, line, toast, announce, pops };
+  __api = { toEnd, line, toast, announce, pops };
 })();
+export default __api;

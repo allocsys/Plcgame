@@ -1,3 +1,4 @@
+let __api;
 // Mood, buffs and debuffs. This sits beside conditions.js, not on top of it: conditions are what going
 // without does to the body (stages and debt), mood is how the castaway is bearing up, and effects are the
 // named, timed states events leave him in. survival.js feeds in the facts only it knows (weather, cover,
@@ -179,6 +180,6 @@
   const labels = s => report(s).map(r => r.label);
 
   const api = { START, DRIFT, MAX_ACTIVE, MEAL_MEMORY, BOUNDS, BANDS, EFFECTS, moodOf, band, active, has, avoids, modifiers, grant, expire, meals, variety, ate, target, age, cleanMood, cleanEffects, cleanMeals, report, labels };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Mood = api;
+  __api = api;
 })();
+export default __api;

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import S from "../engine/survival.js";
+import P from "../engine/planner.js";
 
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), P = require("../engine/planner.js");
 const s = { inv: { wood: 0, leaves: 0, hides: 0 } };
 const q = fit => ({ fit: () => fit, travels: () => true, hasNear: () => true, acts: S.ACTS });
 const todo = [{ act: "make", item: "hidecoat" }];

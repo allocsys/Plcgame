@@ -1,10 +1,8 @@
 // Story policy: when the AI is called, what a turn marks, and how history and memory are kept.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const Story = require("../engine/story.js");
-const Turn = require("../engine/turn.js");
+import Story from "../engine/story.js";
+import Turn from "../engine/turn.js";
 
 const reply = (summary = "") => ({ plan: { narration: "Waves." }, update: { facts: ["a flare"], summary }, choices: ["fish"] });
 const msgs = n => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "m" + i }));

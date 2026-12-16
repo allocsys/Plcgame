@@ -1,3 +1,7 @@
+import Items from "./items.js";
+import Mood from "./mood.js";
+import Ch from "./character.js";
+let __api;
 // Planner: looks past the current step. Two data tables drive it, so a new item or need is one entry, not new control flow.
 //  MATERIALS (with each action's `bill`): what the rest of a plan will consume, gathered before setting out (not discovered at the far end).
 //  NEEDS: what interrupts work (hunger, thirst, cold, exhaustion) and the step that deals with it.
@@ -5,8 +9,6 @@
 (function () {
   "use strict";
   // Items gathered ahead (items.js `ahead`): the act that yields each and the kind of place it needs.
-  const Items = typeof module !== "undefined" && module.exports ? require("./items.js") : globalThis.Items;
-  const Mood = typeof module !== "undefined" && module.exports ? require("./mood.js") : globalThis.Mood;
   const MATERIALS = Object.fromEntries(Object.entries(Items).filter(([, it]) => it.ahead).map(([k, it]) => [k, { act: it.from, kind: it.ahead, risky: it.risky }]));
   // Materials to collect before carrying out `todo`: [{ item, total, redundant: [steps the trip makes unnecessary] }].
   // Only worth doing ahead when the step that needs it is reached after travelling, or several steps draw on it.
@@ -33,7 +35,6 @@
   }
   // How hard is it to deal with a need right now? "ready" (in the pack or right here), "raw" (needs cooking), "find" (has to be looked for
   // or walked to) or "hard" (looked for at night, or with night coming, in cold or in a storm). The harder, the sooner he acts (`below`).
-  const Ch = typeof module !== "undefined" && module.exports ? require("./character.js") : globalThis.Character;
   // Who he is moves those levels (points of the need; more = acts sooner). Temperament and background set the tone, a clever mind sees
   // night coming further off, days survived and lessons learned the hard way make him careful, and skill lets him cut it finer.
   const BACKGROUND_CAUTION = { survivalist: 5, office: -5 };
@@ -382,6 +383,6 @@
   }
 
   const api = { recipeDue, dogDue, seasonDue, buildingDue, comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Planner = api;
+  __api = api;
 })();
+export default __api;

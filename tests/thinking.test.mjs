@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url), Sv = require("../engine/survival.js"), Turn = require("../engine/turn.js");
+import Sv from "../engine/survival.js";
+import Turn from "../engine/turn.js";
 const world = Sv.genWorld(7), game = o => Object.assign(Sv.newGame(world), o);
 const line = (ctx, o) => Turn.thinkingLine(ctx, game(o), world);
 

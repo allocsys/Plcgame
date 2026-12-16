@@ -1,15 +1,15 @@
+import Survival from "./survival.js";
+import Ch from "./character.js";
+import Cond from "./conditions.js";
+import Mood from "./mood.js";
+import Dreams from "./dreams.js";
+import Mem from "./memory.js";
+import Turn from "./turn.js";
+let __api;
 // The journal and the character sheet as plain blocks: no DOM. A block is { tag, text, cls? } or { tag: "ul", items }.
 // journal(S) -> the goal and the story memory. sheet(S) -> who the castaway is, what he wears, how he is and what he knows.
 (function () {
   "use strict";
-  const node = typeof module !== "undefined" && module.exports;
-  const Survival = node ? require("./survival.js") : globalThis.Survival;
-  const Ch = node ? require("./character.js") : globalThis.Character;
-  const Cond = node ? require("./conditions.js") : globalThis.Conditions;
-  const Mood = node ? require("./mood.js") : globalThis.Mood;
-  const Dreams = node ? require("./dreams.js") : globalThis.Dreams;
-  const Mem = node ? require("./memory.js") : globalThis.Memory;
-  const Turn = node ? require("./turn.js") : globalThis.Turn;
 
   const h = text => ({ tag: "h3", text }), p = (text, cls) => cls ? { tag: "p", text, cls } : { tag: "p", text }, ul = items => ({ tag: "ul", items });
   const cap = s => s.replace(/^./, c => c.toUpperCase());
@@ -119,5 +119,6 @@
   }
 
   const api = { journal, sheet };
-  if (node) module.exports = api; else globalThis.Journal = api;
+  __api = api;
 })();
+export default __api;

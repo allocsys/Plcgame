@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import S from "../engine/survival.js";
+import I from "../engine/intent.js";
+import Craft from "../engine/craft.js";
+import Tiles from "../engine/tiles.js";
+import Journal from "../engine/journal.js";
+import Hud from "../engine/hud.js";
+import Turn from "../engine/turn.js";
+import Iso from "../view/iso.js";
+import V from "../view/isoview.js";
+import Icons from "../view/icons.js";
 
-const require = createRequire(import.meta.url);
-const S = require("../engine/survival.js"), I = require("../engine/intent.js"), Craft = require("../engine/craft.js"),
-  Tiles = require("../engine/tiles.js"), Journal = require("../engine/journal.js"), Hud = require("../engine/hud.js"),
-  Turn = require("../engine/turn.js"), Iso = require("../view/iso.js"), V = require("../view/isoview.js"), Icons = require("../view/icons.js");
 
 const world = S.genWorld(7), OK = () => 0.3;
 const tilesOf = c => { const out = []; for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === c) out.push([x, y]); return out };

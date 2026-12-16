@@ -1,3 +1,5 @@
+import Iso from "./iso.js";
+let __api;
 // Plays a timeline back: walks along the trail, work with a progress bubble, the clock and needs moving, lines as they happen.
 // Purely visual: the plan has already run. Everything it knows comes in through the hooks.
 (function () {
@@ -53,5 +55,6 @@
       skip: () => { if (skip) skip() }, nextStage: () => { if (nextStage) nextStage() }
     };
   }
-  globalThis.Playback = { create };
+  __api = { create };
 })();
+export default __api;

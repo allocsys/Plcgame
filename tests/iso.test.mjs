@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import Iso from "../view/iso.js";
 
-const Iso = createRequire(import.meta.url)("../view/iso.js");
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, (m || "") + " " + a + " vs " + b);
 
 test("project puts the origin at 0,0 and steps i down-right, j down-left", () => {

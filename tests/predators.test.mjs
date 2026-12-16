@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import S from "../engine/survival.js";
+import P from "../engine/planner.js";
+import T from "../engine/turn.js";
+import Hud from "../engine/hud.js";
+import Ch from "../engine/character.js";
+import V from "../view/isoview.js";
+import Iso from "../view/iso.js";
 
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), P = require("../engine/planner.js");
-const T = require("../engine/turn.js"), Hud = require("../engine/hud.js"), Ch = require("../engine/character.js");
-const V = require("../view/isoview.js"), Iso = require("../view/iso.js");
 const world = S.genWorld(7);
 const hour = (day, h) => (day - 1) * S.DAY_LEN + h;
 const tileOf = code => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === code) return [x, y]; };

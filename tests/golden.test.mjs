@@ -4,12 +4,12 @@
 // behavior change: GOLDEN_UPDATE=1 node --test tests/golden.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import Sv from "../engine/survival.js";
+import Turn from "../engine/turn.js";
+import Ch from "../engine/character.js";
 
-const require = createRequire(import.meta.url);
-const Sv = require("../engine/survival.js"), Turn = require("../engine/turn.js"), Ch = require("../engine/character.js");
 
 // Deterministic rng (mulberry32): no Date, no Math.random anywhere in a scenario.
 const rng = seed => () => {

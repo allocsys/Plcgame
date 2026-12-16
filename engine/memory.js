@@ -1,3 +1,4 @@
+let __api;
 // Story memory: scenario bible, NPCs, facts and a rolling summary. The AI proposes, the code merges with caps.
 // Loaded by index.html (global `Memory`), by turn.js and by the tests (CommonJS). No DOM, no network.
 (function () {
@@ -41,6 +42,6 @@
 
 
   const api = { MAX_NPC, MAX_FACT, MAX_PAST, emptyMem, cleanMemory, mergeMemory, memoryText, carry };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Memory = api;
+  __api = api;
 })();
+export default __api;

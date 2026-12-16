@@ -1,10 +1,10 @@
+import Survival from "./survival.js";
+let __api;
 // What a tap (or Enter) on a map tile means, and how a tile is read out, as plain data: no DOM, no run. The app runs the result.
 // action(g, world, {i, j}) -> null | { kind: "craft" } | { kind: "plan", steps, label } | { kind: "go", cmd }
 // describe(g, world, {i, j}) -> the line read to screen readers when the keyboard cursor lands on a tile.
 (function () {
   "use strict";
-  const node = typeof module !== "undefined" && module.exports;
-  const Survival = node ? require("./survival.js") : globalThis.Survival;
 
   function action(g, world, t) {
     if (t.i == g.x && t.j == g.y) return { kind: "craft" }; // tap yourself: make and use
@@ -79,5 +79,6 @@
   }
 
   const api = { action, describe };
-  if (node) module.exports = api; else globalThis.Tiles = api;
+  __api = api;
 })();
+export default __api;

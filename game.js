@@ -1,3 +1,22 @@
+import Router from "./engine/router.js";
+import Sfx from "./view/sfx.js";
+import Icons from "./view/icons.js";
+import Character from "./engine/character.js";
+import Survival from "./engine/survival.js";
+import Iso from "./view/iso.js";
+import Turn from "./engine/turn.js";
+import Journal from "./engine/journal.js";
+import Story from "./engine/story.js";
+import Intent from "./engine/intent.js";
+import Hud from "./engine/hud.js";
+import Craft from "./engine/craft.js";
+import Tiles from "./engine/tiles.js";
+import MapView from "./view/map.js";
+import Playback from "./view/playback.js";
+import Feed from "./view/feed.js";
+import HudView from "./view/hud.js";
+import Panels from "./view/panels.js";
+import Dialogs from "./view/dialogs.js";
 // Survival game UI. The player types intent; one AI call returns a plan; the engine (survival.js) validates and runs it.
 // Storage can be blocked, full or hold corrupt data: fall back to memory / defaults instead of crashing at load.
 const mem = new Map(), MEM = new Proxy({ getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }, { get: (t, k) => k in t ? t[k] : mem.get(k), set: (t, k, v) => (mem.set(k, String(v)), true) });
@@ -302,7 +321,8 @@ addEventListener("keydown", e => { if (e.key == "Escape" && !document.querySelec
 addEventListener("keydown", e => { if (e.key == "Escape" && isOpen() && !document.querySelector("dialog[open]")) { setOpen(false); $("#grab").focus() } });
 // Panels opened from the menu hand focus back to the menu button.
 for (const id of ["#qlog", "#dlg", "#games"]) $(id).addEventListener("close", () => setTimeout(() => { if (document.activeElement == document.body) $("#menu").focus() }));
-globalThis.PlcGame = { local, send };
+// Debug/smoke handle: the module scope is closed, so the smoke script reaches the game through here.
+globalThis.PlcGame = { local, send, ui, paint, start, run, Turn, Survival, get state() { return S }, set state(v) { S = v } };
 
 $("#cfg").onclick = openCfg;
 $("#x").onclick = () => $("#dlg").close();

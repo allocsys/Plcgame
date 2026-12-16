@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import T from "../engine/turn.js";
+import Sv from "../engine/survival.js";
+import Mem from "../engine/memory.js";
 
-const require = createRequire(import.meta.url);
-const T = require("../engine/turn.js"), Sv = require("../engine/survival.js"), Mem = require("../engine/memory.js");
 
 test("system prompt: carries the action menu, the map and the memory", () => {
   const { world, mem } = T.fresh(3);

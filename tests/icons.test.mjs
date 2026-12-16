@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import Icons from "../view/icons.js";
+import Sv from "../engine/survival.js";
+import Items from "../engine/items.js";
 
-const require = createRequire(import.meta.url);
-const Icons = require("../view/icons.js");
 const read = f => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 
 test("every icon has well-formed path data that starts inside the 24x24 box", () => {
@@ -37,7 +37,7 @@ test("every icon name the UI uses exists", () => {
   const html = read("index.html"), js = ["game.js", "engine/hud.js", "engine/craft.js"].map(read).join("\n"), used = new Set(["moon", "sun"]); // the clock icons are picked by hud.js
   for (const m of html.matchAll(/data-icon="([a-z]+)"/g)) used.add(m[1]);
   for (const m of js.matchAll(/Icons\.el\("([a-z]+)"/g)) used.add(m[1]);
-  for (const it of Object.values(createRequire(import.meta.url)("../engine/items.js"))) used.add(it.icon);
+  for (const it of Object.values(Items)) used.add(it.icon);
   for (const t of js.matchAll(/const (?:NEEDS|ITEMS) = (\[[\s\S]*?\]\]);/g)) for (const m of t[1].matchAll(/\["[a-z]+", "([a-z]+)", "[^"]+"\]/g)) used.add(m[1]);
   for (const m of js.matchAll(/icon: "([a-z]+)"/g)) used.add(m[1]); // recipes
   for (const m of js.matchAll(/\b(?:meter|slot|badge|b)\("([a-z]+)"/g)) used.add(m[1]);
@@ -56,13 +56,13 @@ test("no emoji or pictograph is left in the UI source", () => {
   }
 });
 
-test("index.html loads view/icons.js before game.js", () => {
-  const html = read("index.html");
-  assert.ok(html.indexOf('src="view/icons.js"') > 0 && html.indexOf('src="view/icons.js"') < html.indexOf('src="game.js"'));
+test("index.html loads the game as one module and game.js imports view/icons.js", () => {
+  assert.ok(read("index.html").includes('<script type="module" src="game.js"></script>'));
+  assert.ok(read("game.js").includes('from "./view/icons.js"'));
 });
 
 test("every weather has an icon, and the page has the overlay and styles for it", () => {
-  const Sv = require("../engine/survival.js"), css = read("view/style.css");
+  const css = read("view/style.css");
   for (const [k, w] of Object.entries(Sv.WEATHER)) {
     assert.ok(Icons.has(w.icon), k + ": icon " + w.icon);
     assert.ok(Icons.markup(w.icon).includes("<path"), k);

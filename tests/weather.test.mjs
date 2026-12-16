@@ -2,10 +2,12 @@
 // all derived from the seed (nothing saved), with a sky-reading forecast the planner acts on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const S = require("../engine/survival.js"), Pl = require("../engine/planner.js"), Hud = require("../engine/hud.js"),
-  Journal = require("../engine/journal.js"), V = require("../view/isoview.js"), Iso = require("../view/iso.js");
+import S from "../engine/survival.js";
+import Pl from "../engine/planner.js";
+import Hud from "../engine/hud.js";
+import Journal from "../engine/journal.js";
+import V from "../view/isoview.js";
+import Iso from "../view/iso.js";
 
 const world = S.genWorld(7);
 const tileOf = code => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === code) return [x, y]; };

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url), St = require("../engine/steps.js"), Turn = require("../engine/turn.js"), Sv = require("../engine/survival.js");
+import St from "../engine/steps.js";
+import Turn from "../engine/turn.js";
+import Sv from "../engine/survival.js";
 
 const ok = (st) => st.every((s, i) => s.b > s.a && (i == 0 ? s.a === 0 : Math.abs(s.a - st[i - 1].b) < 1e-9)) && st.at(-1).b === 1;
 
