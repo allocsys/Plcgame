@@ -13,6 +13,9 @@
 // Regenerated again for Companion C6/L2: additive saved fields only (partyLog, rescue, ending, actor fate)
 // — verified by stripping those four keys before hashing, which reproduces the previous hashes exactly, so
 // lone-hero values, logs and prompt are unchanged.
+// Regenerated again for Companion M2/L3: additive saved fields only (crisis, actor fateAt, raft size)
+// — verified by stripping those keys before hashing, which reproduces the previous hashes exactly, so
+// lone-hero values and logs are unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
