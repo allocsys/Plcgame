@@ -259,7 +259,7 @@
         bill: (s, st, away, q) => !away || !q.knows(s, "bed") ? {} : q.hasNear(s, "forest") ? { wood: WOOD.shelter } : q.hasNear(s, "forage") ? { leaves: BED.leaves } : {},
         prep(c, E) {
           const { s, w, inv, wood } = c;
-          const { ACTS, BED, WOOD, bedHere, builder, fireNear, homeGo, isNight, recalls, sheltered, stormy, tile, weatherOf } = E;
+          const { ACTS, BED, WOOD, bedHere, builder, fireNear, homeGo, isNight, nearKind, recalls, sheltered, stormy, tile, weatherOf } = E;
           // Anyone sleeps in the shelter (or on the bed) he already has when it is close, instead of lying down rough or building a second one.
           const home = homeGo(s, w, "You have a shelter close by, so you go back to it to sleep.", "You have a bed close by, so you go back to it to sleep.");
           if (home) return home;
@@ -271,6 +271,7 @@
             if (roof) return roof;
             if (inv.wood >= WOOD.shelter) return { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." };
             if (inv.leaves >= BED.leaves) return { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." };
+            if (nearKind(s, w, "forage")) return { act: "forage", why: "There is no wood about, so you gather leaves for a bed." };
           } else if (rough && sheltered(s) && !bedHere(s) && builder(s)) {
             if (inv.leaves >= BED.leaves) return { act: "bed", why: "You lay a bed of leaves in the shelter before lying down." };
           }

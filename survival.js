@@ -799,7 +799,7 @@
       hasNear: (s, kind) => !!findNear(world, s, kind),
       travels: (s, act) => !!approach(s, world, act),
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
-      isNight, weather: weatherOf, WOOD, LOW, BED, GARMENTS, HEAVY, overheating, knows, bedHere, builder, dayNum,
+      isNight, weather: weatherOf, FIRE_LOW, WOOD, LOW, BED, GARMENTS, HEAVY, overheating, knows, bedHere, builder, dayNum,
       home: s => !!homeShelter(s, world),
       fit: s => !s.injury && !s.illness && s.energy >= 35 && !Cd.shuns(s, "hunt"),
       wantsSpear
@@ -862,6 +862,12 @@
       if (stopped || s.over) return false;
       const cool = Pl.coolDue(s, act, goal, q);
       if (cool && !stopped && !s.over && ctx.budget >= ACTS[cool.steps[0].act].ticks) { say(true, cool.say); achieve(cool.steps[0], false); }
+      if (!ctx.fed && !stopped && !s.over && Pl.fireDue(s, act, goal, q)) {
+        ctx.fed = true; say(true, "Your fire will be dying down, so you go back to feed it.");
+        const wood = s.inv.wood;
+        if (!goKind(s, world, "fire", ctx, events, rng, true)) stopped = s.over ? "over" : "walk";
+        else if (s.inv.wood === wood && stokeFire(s, false)) say(true, "You feed the fire.");
+      }
       const dry = !ctx.dried && Pl.dryDue(s, act, goal, q);
       if (dry && !stopped && !s.over) dryOff(dry);
       for (const { need, below, giveUp, say: line } of Pl.pressing(s, act, goal, q)) {
