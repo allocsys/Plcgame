@@ -797,7 +797,7 @@
       hasNear: (s, kind) => !!findNear(world, s, kind),
       travels: (s, act) => !!approach(s, world, act),
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
-      isNight, weather: weatherOf, WOOD, LOW, BED, GARMENTS, knows, bedHere, builder, dayNum,
+      isNight, weather: weatherOf, WOOD, LOW, BED, GARMENTS, HEAVY, overheating, knows, bedHere, builder, dayNum,
       home: s => !!homeShelter(s, world)
     };
     const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
@@ -853,6 +853,10 @@
         say(true, dress.say);
         for (const step of dress.steps) { if (stopped || s.over) break; achieve(step, false); }
       }
+      const cool = Pl.coolDue(s, act, goal, q);
+      if (cool && !stopped && !s.over && ctx.budget >= ACTS[cool.steps[0].act].ticks) { say(true, cool.say); achieve(cool.steps[0], false); }
+      const dry = !ctx.dried && Pl.dryDue(s, act, goal, q);
+      if (dry && !stopped && !s.over) dryOff(dry);
       for (const { need, below, giveUp, say: line } of Pl.pressing(s, act, goal, q)) {
         if (stopped || s.over) continue;
         const fits = !need.takes || ctx.budget >= ACTS[need.takes].ticks; // no time left to deal with it: only the fail check below applies
@@ -867,6 +871,15 @@
         if (need.fail && s[need.key] < giveUp && !stopped && !s.over) { say(false, need.fail); stopped = "needs"; }
       }
       return !stopped && !s.over;
+    }
+    // Get under cover or beside a fire and wait there until the worst of the wet is gone. Once a command.
+    function dryOff(dry) {
+      ctx.dried = true; say(true, dry.say);
+      const home = dry.home && homeGo(s, world, "");
+      if (home && !walkTo(s, world, home.x, home.y, ctx, events, rng, "You arrive at your shelter.")) { stopped = s.over ? "over" : "walk"; return; }
+      for (const step of dry.steps) { if (stopped || s.over || ctx.budget < ACTS[step.act].ticks) return; achieve(step, false); }
+      const drying = () => sheltered(s) || (fireNear(s) && !wx(s).wet);
+      for (let i = 0; i < 6 && !stopped && !s.over && ctx.budget > 0 && s.wet >= Pl.DRY && drying(); i++) achieve({ act: "wait" }, false);
     }
     // Gather what the rest of the plan will use up before walking off to use it. skip = steps that trip made unnecessary.
     const skip = new Set();
