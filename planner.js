@@ -157,7 +157,17 @@
     return { say: tries ? temper(s) + "My " + what + " needs seeing to, so I look for herbs." : null, tries, fail: severe ? "My " + what + " is too bad to keep this up. I need herbs and rest." : null };
   }
 
-  const api = { healthDue, DRY, coolDue, dryDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // A fire left behind on a long job. A burning fire a short walk away that is running low is fed before hard work, when it will be wanted
+  // (cold, or night on the way) and he carries wood. Once a command. True or false.
+  const FEED_RANGE = 6;
+  function fireDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || !q.acts[act].at || URGENT.includes(goal) || DRESS_SKIP.includes(goal) || s.inv.wood < q.WOOD.stoke) return false;
+    if (s.warmth >= 60 && !["cold", "storm"].includes(q.weather(s)) && !q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return false;
+    const gap = f => Math.abs(f.x - s.x) + Math.abs(f.y - s.y), live = (s.fires || []).filter(f => f.until > s.time);
+    return !live.some(f => gap(f) <= 1) && live.some(f => gap(f) <= FEED_RANGE && f.until - s.time <= q.FIRE_LOW + gap(f));
+  }
+
+  const api = { fireDue, healthDue, DRY, coolDue, dryDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();
