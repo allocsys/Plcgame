@@ -113,3 +113,16 @@ test("a finished step moves the player or adds what was built, without changing 
   assert.equal(Hud.after(sc, { kind: "work", act: "fire", ok: false }), sc);
   assert.deepEqual(sc, { player: { x: 1, y: 2 }, fires: [], shelters: [] });
 });
+
+test("pack groups into food, water, materials and gear", () => {
+  const [base] = fresh(), g = { ...base, inv: { ...base.inv, fish: 2, wood: 3, flask: 1, torch: 1 } };
+  const pack = Hud.pack(g);
+  assert.deepEqual(pack.map(c => c.cat), ["food", "water", "materials", "gear"]);
+  assert.equal(pack[0].n >= 2, true); assert.ok(pack[0].items.some(i => i.key === "fish"));
+  assert.ok(pack[1].items.some(i => i.key === "flask"));
+  assert.ok(pack[2].items.some(i => i.key === "wood"));
+  assert.ok(pack[3].items.some(i => i.key === "torch"));
+  const all = pack.flatMap(c => c.items.map(i => i.key));
+  assert.equal(new Set(all).size, all.length, "every item in exactly one category");
+  assert.equal(all.length, Object.keys(Sv.ITEMS).length, "no item lost");
+});

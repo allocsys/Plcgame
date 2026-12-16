@@ -23,15 +23,28 @@
     if (n) e.append(make("i", n));
     return e
   }
-  // items: [{ key, icon, name, n, warn? }]. One slot each (empty ones too: their menu offers
-  // gathering), in a sideways-scrolling strip, then the craft slot and the say slot, which the
-  // stylesheet sticks to the right edge so they are never buried at the end of the scroll. The
-  // spacer lets the last item scroll clear of those two stuck slots.
-  function hotbar(items, { off, onItem, onCraft, onSay }) {
+  // groups: [{ cat, icon, name, n, warn?, items: [{ key, icon, name, n, warn? }] }]. Four category
+  // slots (food, water, materials, gear); tapping one unfolds its items inline in the strip,
+  // tapping again folds it. Craft and say stick to the right edge, never buried in the scroll.
+  let openCat = null, lastHotbar = null;
+  function hotbar(groups, opts) {
+    lastHotbar = [groups, opts];
+    const { off, onItem, onCraft, onSay } = opts;
     const say = slot("chat", "Say something", null, off, onSay); say.classList.add("say");
-    const craft = slot("tools", "Make and use", null, off, onCraft); craft.classList.add("craft");
-    $("#inv").replaceChildren(...items.map(it => slot(it.icon, it.name, it.n, off, e => menuSlot == e.currentTarget ? closeMenu(true) : onItem(e.currentTarget, it.key), true, it.warn)),
-      make("span", null, "hotbar-gap"), craft, say);
+    const craft = slot("hammer", "Make and use", null, off, onCraft); craft.classList.add("craft");
+    const kids = [];
+    for (const g of groups) {
+      const open = openCat === g.cat;
+      const e = slot(g.icon, g.name, g.n, off, () => { openCat = open ? null : g.cat; closeMenu(false); hotbar(...lastHotbar) }, true, g.warn);
+      e.classList.add("cat"); if (open) e.classList.add("open");
+      e.setAttribute("aria-expanded", String(open));
+      kids.push(e);
+      if (open) kids.push(...g.items.map(it => {
+        const s = slot(it.icon, it.name, it.n, off, ev => menuSlot == ev.currentTarget ? closeMenu(true) : onItem(ev.currentTarget, it.key), true, it.warn);
+        s.classList.add("sub"); return s;
+      }));
+    }
+    $("#inv").replaceChildren(...kids, make("span", null, "hotbar-gap"), craft, say);
   }
 
   // Item menu: a bubble above the tapped slot with what you can do, instead of acting at once.

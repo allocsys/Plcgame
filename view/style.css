@@ -421,3 +421,8 @@ body{--ambient:1}
 #chfoot[hidden]{display:none}
 #chpts{margin:0;flex:1;font-weight:600}
 #chpts.over{color:var(--c-hp)}
+
+/* hotbar categories: four group slots, items unfold inline */
+.slot.cat{border-color:#e8b04a55}
+.slot.cat.open{border-color:var(--lamp);background:linear-gradient(180deg,#3a2f1a,var(--panel))}
+.slot.sub{transform:scale(.92);opacity:.96}

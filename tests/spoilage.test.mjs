@@ -197,8 +197,8 @@ test("plain commands and suggestions cover racks and drying", () => {
 
 test("pack warning, scene, craft entries, item menu and tile taps know about racks", () => {
   const g = man({ time: 30 }); S.stock(g, "fish", 1); g.batches.fish = [[1, 0]];
-  assert.equal(Hud.pack(g).find(p => p.key === "fish").warn, true, "day-old raw fish warns");
-  assert.equal(Hud.pack(man()).find(p => p.key === "fish").warn, false);
+  assert.equal(Hud.pack(g).flatMap(c => c.items).find(p => p.key === "fish").warn, true, "day-old raw fish warns");
+  assert.equal(Hud.pack(man()).flatMap(c => c.items).find(p => p.key === "fish").warn, false);
   const sc = Hud.scene(man({ racks: [grass], drying: [{ x: grass[0], y: grass[1], kind: "fish", n: 1, done: 0 }] }));
   assert.deepEqual(sc.racks, [grass]); assert.deepEqual(sc.drying, [{ x: grass[0], y: grass[1], ready: true }]);
   assert.deepEqual(Hud.after({ player: { x: 1, y: 2 }, fires: [], shelters: [] }, { kind: "work", act: "rack", ok: true }).racks, [[1, 2]]);
