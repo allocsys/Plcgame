@@ -1,0 +1,85 @@
+// Deprivation. One entry per thing he can go without; every effect is data.
+//  Short term: stages by how low the need is right now; gone once he eats, drinks or sleeps.
+//  Long term: a debt (0..100) that builds while he keeps going without, and pays off slowly; it has its own stages.
+// Effects: penalty (worse odds, slower, smaller hauls), haul, tire / cold / sick / heal / learn (multipliers), maxHp (health lost),
+// accident (chance of getting hurt at work), fog (clouded judgement). To add a condition, add an entry.
+(function () {
+  "use strict";
+  const CONDITIONS = {
+    sleep: {
+      need: "energy", rate: "tire", gain: { under35: 0.5, under20: 1.5 }, rest: { sleeping: 3, ok: 0.1 },
+      now: [
+        { under: 35, label: "tired", penalty: 0.01 },
+        { under: 20, label: "exhausted", penalty: 0.05, accident: 0.04, fog: 1 },
+        { under: 8, label: "dead on your feet", penalty: 0.1, accident: 0.1, fog: 2 }
+      ],
+      long: [
+        { from: 30, label: "short of sleep", learn: 0.8, sick: 1.2, heal: 1.25, fog: 1 },
+        { from: 65, label: "badly sleep-deprived", penalty: 0.05, learn: 0.5, sick: 1.5, heal: 2, fog: 2 }
+      ]
+    },
+    food: {
+      need: "hunger", rate: "hunger", gain: { under35: 0.5, under20: 1.5 }, rest: { ok: 0.5 },
+      now: [
+        { under: 35, label: "hungry", haul: -0.05 },
+        { under: 20, label: "starving", penalty: 0.05, haul: -0.15, tire: 1.15, cold: 1.15 },
+        { under: 8, label: "weak with hunger", penalty: 0.1, haul: -0.25, tire: 1.3, cold: 1.3, fog: 1 }
+      ],
+      long: [
+        { from: 30, label: "underfed", maxHp: 2, haul: -0.05, cold: 1.1 },
+        { from: 65, label: "malnourished", penalty: 0.05, maxHp: 5, haul: -0.15, cold: 1.25 }
+      ]
+    },
+    water: {
+      need: "thirst", rate: "thirst", gain: { under35: 0.7, under20: 2 }, rest: { ok: 0.7 },
+      now: [
+        { under: 35, label: "thirsty", penalty: 0.01 },
+        { under: 20, label: "parched", penalty: 0.05, tire: 1.2, fog: 1 },
+        { under: 8, label: "badly dehydrated", penalty: 0.1, tire: 1.4, fog: 2 }
+      ],
+      long: [
+        { from: 30, label: "dried out", tire: 1.1, sick: 1.2 },
+        { from: 65, label: "chronically dehydrated", penalty: 0.05, tire: 1.25, sick: 1.5 }
+      ]
+    }
+  };
+  const MAX_DEBT = 100, OK_AT = 60, FOGGY = 2;
+  const ADD = ["penalty", "haul", "maxHp", "accident", "fog"], MUL = ["tire", "cold", "sick", "heal", "learn"];
+  const nowStage = (c, s) => [...c.now].reverse().find(x => s[c.need] < x.under) || null;
+  const longStage = (c, s, key) => [...c.long].reverse().find(x => (s.debt?.[key] || 0) >= x.from) || null;
+  // Every stage that applies to him now.
+  const active = s => Object.entries(CONDITIONS).flatMap(([k, c]) => [nowStage(c, s), longStage(c, s, k)].filter(Boolean));
+  function effects(s) {
+    const out = Object.fromEntries([...ADD.map(k => [k, 0]), ...MUL.map(k => [k, 1])]);
+    for (const x of active(s)) { for (const k of ADD) out[k] += x[k] || 0; for (const k of MUL) out[k] *= x[k] || 1; }
+    return out;
+  }
+  const labels = s => active(s).map(x => x.label);
+  // A clever mind and a seasoned one hold their judgement a little longer.
+  const foggy = s => effects(s).fog - ((s.char?.int ?? 3) >= 4 ? 1 : 0) - (s.time >= 24 * 8 ? 1 : 0) >= FOGGY;
+  const emptyDebt = () => Object.fromEntries(Object.keys(CONDITIONS).map(k => [k, 0]));
+  const cleanDebt = v => Object.fromEntries(Object.keys(CONDITIONS).map(k => [k, Number.isFinite(v?.[k]) ? Math.max(0, Math.min(MAX_DEBT, v[k])) : 0]));
+  // One tick of going without, or of recovering. `rates` are the character's own multipliers (a big appetite runs up food debt faster).
+  function age(s, sleeping, rates) {
+    s.debt = s.debt || emptyDebt();
+    for (const [k, c] of Object.entries(CONDITIONS)) {
+      const level = s[c.need];
+      let d = level < 20 ? c.gain.under20 * (rates?.[c.rate] || 1) : level < 35 ? c.gain.under35 * (rates?.[c.rate] || 1) : level >= OK_AT ? -c.rest.ok : 0;
+      if (sleeping && c.rest.sleeping) d = -c.rest.sleeping;
+      s.debt[k] = Math.max(0, Math.min(MAX_DEBT, s.debt[k] + d));
+    }
+  }
+
+  // What each effect means in words, so a stage never feels random.
+  const WORDS = { penalty: "worse odds and slower work", haul: "smaller hauls", maxHp: "lower top health", accident: "more accidents", fog: "clouded judgement", tire: "tires faster", cold: "feels the cold", sick: "more likely to fall ill", heal: "heals slower", learn: "learns slower" };
+  const why = x => x ? Object.keys(WORDS).filter(k => x[k]).map(k => WORDS[k]).join(", ") : "";
+  // One row per need for the character sheet: the stage now, the long-term stage, the debt and what each does.
+  const report = s => Object.entries(CONDITIONS).map(([key, c]) => {
+    const now = nowStage(c, s), long = longStage(c, s, key);
+    return { key, now: now?.label || null, nowWhy: why(now), long: long?.label || null, longWhy: why(long), debt: Math.round(s.debt?.[key] || 0) };
+  });
+
+  const api = { CONDITIONS, effects, labels, foggy, emptyDebt, cleanDebt, age, report };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else globalThis.Conditions = api;
+})();
