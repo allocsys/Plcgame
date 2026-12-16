@@ -5,7 +5,7 @@
 // drawScene takes o.time in seconds (default 0) for sway, shimmer, flicker and ambient life; the same rows and time always paint the same picture.
 //
 // Performance: repainting every tile each ambient frame is tens of thousands of canvas ops, so drawScene can cache
-// the static picture (terrain, tile detail, shelters, racks, graves, fire bases) in offscreen layers, one per
+// the static picture (terrain, tile detail, shelters, racks, traps, graves, fire bases) in offscreen layers, one per
 // diagonal band (i+j), and blit them back in painter order with only the dynamic bits repainted between bands:
 // water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life and the night tint.
 // Bands (not one flat layer) keep the occlusion exact: a tree in front of the player still covers him. Sway is the
@@ -268,6 +268,23 @@
       poly(x, [pt(p, s, dx - 1.3, -10.2), pt(p, s, dx + 1.3, -10.2), pt(p, s, dx + .9 + sway, -4.6), pt(p, s, dx - .9 + sway, -4.6)], d.ready ? "#8a5a34" : "#c98a6a");
     }
   }
+  // A set trap, small and still, so it is painted into the static layers like a rack frame: a snare is a cord loop under a bent
+  // stick, a fish trap a woven basket cone at the water's edge.
+  function drawTrap(x, p, s, kind) {
+    ell(x, p.x, p.y + 2 * s, 8 * s, 2.6 * s, "rgba(0,0,0,.3)");
+    if (kind === "fishtrap") {
+      poly(x, [pt(p, s, -7, 2.6), pt(p, s, 7, 2.6), pt(p, s, 4.6, -6), pt(p, s, -4.6, -6)], "#a9825a");
+      for (const dx of [-4, -1.4, 1.4, 4]) line(x, pt(p, s, dx, -6), pt(p, s, dx * 1.5, 2.6), "rgba(90,64,36,.65)", .8 * s);
+      line(x, pt(p, s, -5.8, -2), pt(p, s, 5.8, -2), "rgba(90,64,36,.55)", .8 * s);
+      ell(x, p.x, p.y - 6 * s, 4.6 * s, 1.6 * s, "#5d4028");
+    } else {
+      ell(x, p.x, p.y + 1.6 * s, 6.4 * s, 2.4 * s, "rgba(217,201,163,.9)");
+      ell(x, p.x, p.y + 1.6 * s, 4.4 * s, 1.5 * s, "rgba(0,0,0,.18)");
+      line(x, pt(p, s, 6, 2.4), pt(p, s, 8.6, -9), "#6b4a2e", 1.2 * s);
+      line(x, pt(p, s, 8.6, -9), pt(p, s, 1, -1), "rgba(217,201,163,.95)", .8 * s);
+      poly(x, [pt(p, s, -2, .6), pt(p, s, 1.6, .6), pt(p, s, -.2, -2.6)], "#7d9b4a");
+    }
+  }
   // part: "base" is the static stones and logs, "flames" the fire itself repainted per frame; no part paints both.
   function drawFire(x, p, s, t, part) {
     if (part !== "flames") {
@@ -304,11 +321,11 @@
       case "fish": crouch = .8; lean = .8; handL = [3.4, -6.4 + sin(t * 1.8) * .5]; handR = [5, -5.6 + sin(t * 1.8) * .5]; tool = "rod"; break;
       case "hunt": { const k = cyc(.7), th = k < .6 ? 0 : sin((k - .6) / .4 * P); // crouch, then thrust
         crouch = 2.4; lean = 1.4 + th * 2; handL = [2 + th * 3.4, -6.8]; handR = [4.6 + th * 3.4, -6]; tool = "spear"; break }
-      case "forage": case "bed": case "dry": case "collect": case "fill": case "gather": { const bend = (sin(t * 2.2) + 1) / 2;
+      case "forage": case "bed": case "dry": case "collect": case "check": case "fill": case "gather": { const bend = (sin(t * 2.2) + 1) / 2;
         crouch = bend * 2.6; lean = bend * 2.4; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8, -4.4 + bend * 3]; break }
       case "fire": case "stoke": case "cook": case "boil": crouch = 3; lean = 1.6;
         handL = [2.6 + sin(t * 7) * 1.1, -3.6]; handR = [4.4 - sin(t * 7) * 1.1, -3.2]; tool = "sparks"; break;
-      case "shelter": case "make": case "spear": case "rack": case "repair": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
+      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
         crouch = 1.2; lean = .8 + hit; handL = [-3.8, -5.4]; handR = [4.2, -9.4 + hit * 4.6]; tool = pose == "make" || pose == "repair" ? "needle" : "hammer"; break }
       case "eat": case "drink": { const lift = (sin(t * 2.6) + 1) / 2;
         handL = [-4.7, -4.9]; handR = [4.7 - lift * 3.4, -4.9 - lift * 6.4]; tool = pose == "eat" ? "food" : "cup"; break }
@@ -530,12 +547,13 @@
   // The cached frame: blit the static diagonal bands back to front, repainting only the dynamic bits of each band
   // (sparkle, then animals, pennants, strips, flames, cursor and player in painter order) before the next band
   // covers what stands behind it. Bands are rebuilt only when the key changes: rows, view, backing scale bucket,
-  // or where shelters, racks, remains and fire bases stand. Time, dark, animals and the player never rebuild.
+  // or where shelters, racks, traps, remains and fire bases stand. Time, dark, animals and the player never rebuild.
   function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
     const w = rows[0].length, h = rows.length;
     const places = (list, xy) => (list || []).map(xy).filter(Boolean).sort().join(";");
     const pair = p => Array.isArray(p) && inside(p[0], p[1]) ? p[0] + "," + p[1] : null;
     const sig = "t" + places(o.shelters, pair) + "|r" + places(o.racks, pair) + "|g" + places(o.remains, pair)
+      + "|x" + places(o.traps, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.kind === "fishtrap" ? "fishtrap" : "snare") : null)
       + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y : null);
     // Render layers near backing resolution, bucketed so a gliding zoom does not rebuild them every frame.
     const want = Number.isFinite(o.scale) && o.scale > 0 ? o.scale : 1;
@@ -545,6 +563,7 @@
       const statics = new Map(), putS = (i, j, k) => { const at = i + "," + j; if (!statics.has(at)) statics.set(at, []); statics.get(at).push(k) };
       (o.shelters || []).forEach(p => pair(p) && putS(p[0], p[1], "tent"));
       (o.racks || []).forEach(p => pair(p) && putS(p[0], p[1], "rack"));
+      (o.traps || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
       (o.remains || []).forEach(p => pair(p) && putS(p[0], p[1], "grave"));
       (o.fires || []).forEach(f => f && inside(f.x, f.y) && putS(f.x, f.y, "fire"));
       const bands = [];
@@ -565,6 +584,7 @@
           const p = spot(v, rows, i, j);
           for (const k of ks) {
             if (k == "tent") drawTent(bx, p, s, 0, "base"); else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
+            else if (k == "snare" || k == "fishtrap") drawTrap(bx, p, s, k);
             else if (k == "grave") drawGrave(bx, p, s); else drawFire(bx, p, s, 0, "base");
           }
         }
@@ -634,6 +654,7 @@
     (o.animals || []).forEach(a => a && inside(a.x, a.y) && put(a.x, a.y, a.kind));
     (o.shelters || []).forEach(([i, j]) => inside(i, j) && put(i, j, "tent"));
     (o.racks || []).forEach(([i, j]) => inside(i, j) && put(i, j, "rack"));
+    (o.traps || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
     (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
     (o.fires || []).forEach(f => f && inside(f.x, f.y) && put(f.x, f.y, "fire"));
     // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
@@ -646,6 +667,7 @@
       for (const k of ks) {
         if (k == "tent") drawTent(x, p, s, t); else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
         else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
+        else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);
         else if (k != "player") { drawAnimal(x, p, s, k, t); if ((k == "deer" || k == "boar") && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, k, t) }
         else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0) }
       }

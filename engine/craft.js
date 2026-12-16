@@ -13,6 +13,8 @@
     { act: "rack", icon: "rack", name: "Drying rack", cost: WD.rack + " wood, built on this tile", ok: g => g.inv.wood >= WD.rack && !Survival.rackAt(g, g.x, g.y) && (g.racks || []).length < Survival.MAX_RACKS },
     { act: "dry", icon: "dried", name: "Hang food to dry", cost: "raw fish or meat, at a rack", ok: g => Survival.raw(g) > 0 && (g.racks || []).length > 0 },
     { act: "collect", icon: "dried", name: "Collect dried food", cost: "when the rack is ready", ok: g => (g.drying || []).some(d => g.time >= d.done) },
+    ...Object.entries(Survival.TRAPS).map(([k, d]) => ({ act: { act: "set", item: k }, icon: d.icon, name: "Set a " + d.name, cost: Object.entries(d.make).map(([m, n]) => n + " " + m).join(", ") + "; " + d.info + " (" + d.uses + " checks)", ok: g => canPay(g, d.make) && (g.traps || []).length < Survival.MAX_TRAPS && !Survival.trapAt(g, g.x, g.y) })),
+    { act: "check", icon: "snare", name: "Check traps", cost: "take any catch and reset it", ok: g => (g.traps || []).length > 0 },
     { act: "fill", icon: "drop", name: "Fill containers", cost: "at the shore, in a swamp, or in rain", ok: g => Survival.waterCap(g) > Survival.waterCarried(g) },
     { act: { act: "drink", boil: true }, icon: "flask", name: "Boil carried water", cost: "dirty water you carry, at a fire", ok: g => (g.water?.dirty || 0) > 0 },
     ...Object.entries(Survival.ITEMS).filter(([, it]) => it.make).map(([k, it]) => ({ act: { act: "make", item: k }, icon: it.icon, name: "Make a " + it.name.toLowerCase(), cost: Object.entries(it.make).map(([m, n]) => n + " " + m).join(", ") + "; holds " + it.holds + " drinks", ok: g => !g.inv[k] && Object.entries(it.make).every(([m, n]) => g.inv[m] >= n) })),

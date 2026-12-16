@@ -14,6 +14,7 @@
       return shore ? { kind: "plan", steps: [go(shore[0], shore[1]), { act: "drink" }], label: "drink" } : null;
     }
     if (!Survival.walkable(world, t.i, t.j)) return null;
+    if (Survival.trapAt(g, t.i, t.j)) return { kind: "plan", steps: [go(t.i, t.j), { act: "check" }], label: "check the trap" }; // tap a trap: walk there and check it
     if (Survival.rackAt(g, t.i, t.j)) { // tap a rack: collect what has dried, else hang the raw food you carry
       if ((g.drying || []).some(d => d.x == t.i && d.y == t.j && g.time >= d.done)) return { kind: "plan", steps: [go(t.i, t.j), { act: "collect" }], label: "collect dried food" };
       if (Survival.raw(g) > 0) return { kind: "plan", steps: [go(t.i, t.j), { act: "dry" }], label: "hang food to dry" };
@@ -25,8 +26,8 @@
   const SPENT = { forage: "picked clean", chop: "no wood left", fish: "fished out", hunt: "no game", gather: "no loose stones" };
   function describe(g, world, { i, j }) {
     const here = i == g.x && j == g.y, a = Survival.animals(world).find(a => a.x == i && a.y == j);
-    const rack = Survival.rackAt(g, i, j) ? ", drying rack" + ((g.drying || []).some(d => d.x == i && d.y == j && g.time >= d.done) ? " with dried food ready" : (g.drying || []).some(d => d.x == i && d.y == j) ? " with food drying" : "") : "";
-    return Survival.TERRAIN[Survival.tile(world, i, j)].name + (a ? ", " + a.kind : "") + rack + ["forage", "chop", "fish", "hunt", "gather"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
+    const trap = Survival.trapAt(g, i, j), rack = Survival.rackAt(g, i, j) ? ", drying rack" + ((g.drying || []).some(d => d.x == i && d.y == j && g.time >= d.done) ? " with dried food ready" : (g.drying || []).some(d => d.x == i && d.y == j) ? " with food drying" : "") : "";
+    return Survival.TERRAIN[Survival.tile(world, i, j)].name + (a ? ", " + a.kind : "") + (trap ? ", " + Survival.TRAPS[trap.kind].name + " set" : "") + rack + ["forage", "chop", "fish", "hunt", "gather"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
   }
 
   const api = { action, describe };

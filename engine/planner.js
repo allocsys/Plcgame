@@ -211,7 +211,18 @@
     return { say: temper(s) + "Before that, I " + names.join(" and ") + ".", steps: work.map(w => w.step) };
   }
 
-  const api = { fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // A trap left set while he goes hungry. A trap a short walk away (TRAP_RANGE) that has sat long enough to be worth checking
+  // (TRAP_DUE ticks; the catch chance stops growing at a day) is checked before food is looked for some other way, when he is
+  // hungry and has nothing ready to eat. Once a command (survival.js keeps the flag).
+  const TRAP_SKIP = ["check", "set", "eat", "cook", "sleep", "goto", "drink", "boil", "fill"], TRAP_RANGE = 6, TRAP_DUE = 12, TRAP_HUNGRY = 50;
+  function trapDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || TRAP_SKIP.includes(goal) || s.hunger >= TRAP_HUNGRY) return null;
+    if (Object.keys(Items).some(k => Items[k].eat && !Items[k].eat.cooksTo && s.inv[k] > 0)) return null; // ready food in the pack comes first
+    if (q.dueTrapWithin ? !q.dueTrapWithin(s, TRAP_RANGE, TRAP_DUE) : !(s.traps || []).some(t => s.time - t.set >= TRAP_DUE) || !q.within(s, "trap", TRAP_RANGE)) return null;
+    return { say: temper(s) + "I'm hungry, and a trap has been set a while, so I check it first.", steps: [{ act: "check" }] };
+  }
+
+  const api = { trapDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

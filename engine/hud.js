@@ -31,6 +31,7 @@
       ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
       ...Survival.SLOTS.filter(k => g.worn[k]).map(k => b("shirt", Survival.GARMENTS[g.worn[k]].name)),
       ...Conditions.labels(g).map(l => b("sick", l, "bad")), ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
+      ...((g.traps || []).length ? [b("snare", g.traps.length + (g.traps.length > 1 ? " traps set" : " trap set"))] : []),
       ...(Survival.shipToday(g) ? [b("signal", "sail in sight")] : []),
       ...(g.signalDays.length ? [b("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : [])];
   }
@@ -52,7 +53,7 @@
   // The pack as the hotbar draws it: one slot per item, warn when the oldest portion is going off.
   const pack = g => Object.entries(Survival.ITEMS).map(([key, it]) => ({ key, icon: it.icon, name: it.name, n: g.inv[key], warn: Survival.goingOff(g, key) }));
   // The world as the map draws it: the player, shelters, found camps, burning fires and how dark it is.
-  const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), worn: g.worn || {}, days: Math.floor(g.time / 24) });
+  const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), worn: g.worn || {}, days: Math.floor(g.time / 24) });
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
   function after(sc, step) {
     if (step.kind === "walk") { const [x, y] = step.trail.at(-1); return { ...sc, player: { x, y } } }
@@ -60,6 +61,7 @@
     if (step.ok && step.act === "shelter") return { ...sc, shelters: [...sc.shelters, [sc.player.x, sc.player.y]] };
     if (step.ok && step.act === "rack") return { ...sc, racks: [...(sc.racks || []), [sc.player.x, sc.player.y]] };
     if (step.ok && step.act === "dry") return { ...sc, drying: [...(sc.drying || []), { x: sc.player.x, y: sc.player.y, ready: false }] };
+    if (step.ok && step.act === "set") return { ...sc, traps: [...(sc.traps || []), { x: sc.player.x, y: sc.player.y, kind: step.item || "snare" }] };
     if (step.ok && step.act === "collect") return { ...sc, drying: (sc.drying || []).filter(d => !(d.x === sc.player.x && d.y === sc.player.y && d.ready)) };
     return sc;
   }

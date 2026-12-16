@@ -8,7 +8,7 @@
 
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
-    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack",
+    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap",
     // Hinglish and a few more names
     jungle: "forest", van: "forest", pani: "water", paani: "water", nadi: "water", jheel: "water", talab: "water", samundar: "water", kinara: "water", kinaare: "water",
     pahad: "hills", pahadi: "hills", ret: "sand", chattan: "rocks", chattaan: "rocks", daldal: "swamp", ghas: "grass", aag: "fire", ghar: "shelter"
@@ -27,6 +27,10 @@
     ["gather", `(?:gather|collect|pick up|find|get|look for)${some} (?:stones|stone|rocks)|gather stones`],
     ["rack", `(?:build|make|put up|set up)${some}(?: drying)? rack|drying rack`],
     ["collect", `(?:collect|take|gather|get)${some} dried(?: food| fish| meat)?|(?:collect|take)${some}(?: food)? (?:from|off)${some} rack`],
+    ["set", `(?:set|make|build|lay|put up)${some} snare|snare`, { item: "snare" }],
+    ["set", `(?:set|make|build|lay|put up)${some}(?: fish ?trap| fishtrap| net)|fish ?trap`, { item: "fishtrap" }],
+    ["set", `(?:set|lay)${some} trap`],
+    ["check", `(?:check|inspect|look at)${some}(?: traps?|snare|fish ?trap)`],
     ["dry", `(?:dry|smoke|hang)${some} (?:fish|meat|food)(?: up| on${some} rack| to dry)?|hang${some} (?:fish|meat|food) up to dry`],
     ["bed", `(?:make|build|lay(?: out| down)?|prepare)${some}(?: leaf)? bed(?: of leaves)?|bistar (?:banao|lagao)`],
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
@@ -184,6 +188,7 @@
     if (foul && !canShelter && !home && !Sv.sheltered(g)) add("chop wood");
     // Useful next steps.
     if ((g.drying || []).some(d => g.time >= d.done)) add("collect the dried food");
+    if ((g.traps || []).some(t => g.time - t.set >= 12)) add("check the traps");
     if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood");
     if (Sv.raw(g) >= 3 && Sv.findNear(world, g, "rack", 6)) add("hang the food to dry");
     if (g.water?.dirty > 0 && fire) add("boil water");

@@ -9,7 +9,7 @@
 // c is the situation, E the engine (survival.js). To add an action, add an entry; survival.js needs no change.
 (function () {
   "use strict";
-  function create({ WOOD, BED, GARMENTS, TOOLS, repairCost, FIRE_TICKS, KINDS, Items }) {
+  function create({ WOOD, BED, GARMENTS, TOOLS, TRAPS, repairCost, FIRE_TICKS, KINDS, Items }) {
     // The next step to gather what a recipe lacks, or null when it is all in the pack (or nowhere to get it).
     // `what` names the thing being made or mended, for the line the player reads.
     const gatherFor = (c, E, recipe, what) => {
@@ -571,6 +571,75 @@
           let n = 0;
           for (const d of ready) { stock(s, "dried", d.n); n += d.n; }
           return r(true, "You collect " + n + " portion" + (n > 1 ? "s" : "") + " of dried food.", notes);
+        }
+      },
+      set: {
+        ticks: 3, base: null, needs: "materials and a place: snare = 2 wood, 2 leaves in forest or grass; fishtrap = 3 wood, 3 leaves beside water (at most 4 traps, one to a tile)",
+        info: "set a trap that catches food while you are away, checked later with check: {\"act\":\"set\",\"item\":\"snare\"} or {\"act\":\"set\",\"item\":\"fishtrap\"}; unnamed, whichever this place suits. The longer it sits (up to a day) the likelier a catch; left too long, the catch is robbed. A trap stands 6 checks, then breaks",
+        skill: "crafting",
+        trains: ["crafting", "hunting"],
+        worky: true, labour: true,
+        bill: (s, st) => TRAPS[st.item]?.make || { wood: 3, leaves: 3 }, // unnamed: gather for the dearer one
+        prep(c, E) {
+          const { s, w, step } = c;
+          const { MAX_TRAPS, TRAPS, atKind } = E;
+          if ((s.traps || []).length >= MAX_TRAPS) return null; // the act itself says why not, in place
+          // Unnamed, gather for whichever trap this tile suits (a snare, if he will walk to one).
+          const kind = TRAPS[step.item] ? step.item : atKind(s, w, "fishtrap", s.x, s.y) && !atKind(s, w, "snare", s.x, s.y) ? "fishtrap" : "snare";
+          return gatherFor(c, E, TRAPS[kind].make, "a " + TRAPS[kind].name);
+        },
+        run(c, E) {
+          const { s, opts, r, code, water, inv, spend } = c;
+          const { MAX_TRAPS, TRAPS, spent, trapAt } = E;
+          const kind = TRAPS[opts?.item] ? opts.item : water && code !== "F" && code !== "G" ? "fishtrap" : "snare", d = TRAPS[kind];
+          if ((s.traps || []).length >= MAX_TRAPS) return r(false, "You cannot keep up more than " + MAX_TRAPS + " traps.");
+          if (trapAt(s, s.x, s.y)) return r(false, "You already have a trap here.");
+          if (kind === "snare" && code !== "F" && code !== "G") return r(false, "A snare needs forest or grass.");
+          if (kind === "fishtrap" && !water) return r(false, "A fish trap needs water next to it.");
+          if (spent(s, d.stock, s.x, s.y)) return r(false, kind === "snare" ? "The game has moved off from here; a snare would catch nothing." : "This stretch is fished out; a fish trap would catch nothing.");
+          if (Object.entries(d.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(d.make) + " for a " + d.name + ".");
+          for (const [m, n] of Object.entries(d.make)) inv[m] -= n;
+          const notes = spend();
+          s.traps = [...(s.traps || []), { x: s.x, y: s.y, kind, set: s.time, checked: s.time, uses: d.uses }];
+          const out = r(true, "You set a " + d.name + ". Check it in a few hours; a day is best, longer risks the catch being robbed.", notes);
+          out.item = kind; // playback draws the right trap
+          return out;
+        }
+      },
+      check: {
+        ticks: 2, base: null, needs: "a trap you have set", info: "check the nearest trap (or the one here): take any catch and reset it; a catch left too long may have been robbed, and a trap breaks after 6 checks",
+        skill: "hunting",
+        trains: ["hunting"],
+        worky: true,
+        at: "trap",
+        prep(c, E) {
+          const { s } = c;
+          // The trap that has sat longest is the one worth the walk, as with dried food ready on a rack.
+          const due = [...(s.traps || [])].sort((a, b) => a.set - b.set)[0], here = E.trapAt(s, s.x, s.y);
+          if (here && s.time - here.set >= 12) return null; // a due trap underfoot is checked, not an older one across the island
+          return due && !(due.x === s.x && due.y === s.y) && s.time - due.set >= 12 ? { act: "goto", x: due.x, y: due.y, why: "Your " + E.TRAPS[due.kind].name + " has been set a while, so you go to check it." } : null;
+        },
+        run(c, E) {
+          const { s, world, r, spend } = c;
+          const { TRAPS, stock, take, trapAt, trapOutcome } = E, trap = trapAt(s, s.x, s.y);
+          if (!trap) return r(false, "There is no trap here.");
+          const d = TRAPS[trap.kind], at = s.time;
+          if (at - trap.set < 2) return r(false, "You only just set the " + d.name + ". Give it a few hours.");
+          const out = trapOutcome(s, world, trap, at), notes = spend();
+          trap.checked = at; trap.uses--;
+          let ok = false, msg;
+          if (out.kind === "caught") {
+            take(s, d.stock, trap.x, trap.y); // the catch comes out of the tile, like a hunt or a catch by hand
+            stock(s, d.food, 1, out.catchAt); // stamped when it was caught, so it has aged in the trap
+            ok = true;
+            msg = "Your " + d.name + " has caught " + (d.food === "fish" ? "a fish" : "small game") + "." + (at - out.catchAt >= 24 ? " It has been there a while and smells it." : "");
+          } else if (out.kind === "robbed") {
+            take(s, d.stock, trap.x, trap.y);
+            msg = "Something got to your " + d.name + " first: " + (d.food === "fish" ? "scales and a torn net" : "fur, blood and a sprung loop") + ", and the catch is gone.";
+          } else msg = "Your " + d.name + " is empty.";
+          if (trap.uses <= 0) { s.traps = s.traps.filter(t => t !== trap); notes.push("The " + d.name + " breaks apart as you handle it."); }
+          else { trap.set = s.time; msg += " You reset it."; }
+          return r(ok, msg, notes);
         }
       },
       make: {
