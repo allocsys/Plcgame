@@ -16,7 +16,7 @@
     fish: { name: "Fish", icon: "fish", words: ["fish"], from: "fish", get: ["Catch fish", "walks to the nearest water"], eat: { gain: 30, order: 3, cooksTo: "cooked" } },
     meat: { name: "Meat", icon: "meat", words: ["meat"], from: "hunt", get: ["Hunt for meat", "walks to the nearest forest or animal"], eat: { gain: 35, order: 4, cooksTo: "cooked" } },
     cooked: { name: "Cooked food", icon: "pot", words: [], eat: { gain: 40, order: 1 } },
-    herbs: { name: "Herbs", icon: "herb", words: ["herbs", "herb"], from: "forage", get: ["Gather herbs", "forage, most herbs are in swamps"] },
+    herbs: { name: "Herbs", icon: "herb", words: ["herbs", "herb"], from: "forage", get: ["Gather herbs", "forage, most herbs are in swamps"], ahead: "forage" },
     leaves: { name: "Leaves", icon: "leaf", words: ["leaves"], from: "forage", get: ["Gather leaves", "forage, most leaves are under trees"], ahead: "forage" },
     hides: { name: "Hides", icon: "hide", words: ["hides", "hide"], from: "hunt", get: ["Hunt for hides", "deer and boar give a hide"], ahead: "game", risky: true, ages: "keep" }
   };

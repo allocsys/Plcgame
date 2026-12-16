@@ -297,7 +297,7 @@
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
       inv: emptyInv(), fresh: emptyFresh(0), spear: false, fires: [], shelters: [], beds: [], signalDays: [], camps: [],
-      debt: Cd.emptyDebt(), wet: 0, worn: startWear(c), gear: [], stiff: 0, campTry: 0, dressTry: 0,
+      debt: Cd.emptyDebt(), wet: 0, worn: startWear(c), gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
   }
@@ -404,7 +404,7 @@
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
     out.spear = s.spear === true;
     out.beds = (Array.isArray(s.beds) ? s.beds : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
-    out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.dressTry = isInt(s.dressTry) && s.dressTry > 0 ? s.dressTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
+    out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.dressTry = isInt(s.dressTry) && s.dressTry > 0 ? s.dressTry : 0; out.healTry = isInt(s.healTry) && s.healTry > 0 ? s.healTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
     out.gear = [...new Set(Array.isArray(s.gear) ? s.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
     if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
     for (const k of RAW) out.fresh[k] = isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time; // old saves: the stock counts as fresh
@@ -857,6 +857,9 @@
         say(true, dress.say);
         for (const step of dress.steps) { if (stopped || s.over) break; achieve(step, false); }
       }
+      const heal = Pl.healthDue(s, act, goal, q);
+      if (heal && !stopped && !s.over) tendWound(heal);
+      if (stopped || s.over) return false;
       const cool = Pl.coolDue(s, act, goal, q);
       if (cool && !stopped && !s.over && ctx.budget >= ACTS[cool.steps[0].act].ticks) { say(true, cool.say); achieve(cool.steps[0], false); }
       const dry = !ctx.dried && Pl.dryDue(s, act, goal, q);
@@ -875,6 +878,13 @@
         if (need.fail && s[need.key] < giveUp && !stopped && !s.over) { say(false, need.fail); stopped = "needs"; }
       }
       return !stopped && !s.over;
+    }
+    function tendWound(heal) {
+      if (heal.say) say(true, heal.say);
+      if (!s.inv.herbs) s.healTry = dayNum(s.time);
+      for (let i = 0; i < heal.tries && !s.inv.herbs && !stopped && !s.over && ctx.budget >= ACTS.forage.ticks; i++) achieve({ act: "forage" }, false);
+      if (s.inv.herbs && !stopped && !s.over && ctx.budget >= ACTS.treat.ticks) achieve({ act: "treat" }, false);
+      else if (heal.fail && !stopped && !s.over) { say(false, heal.fail); stopped = "needs"; }
     }
     // Get under cover or beside a fire and wait there until the worst of the wet is gone. Once a command.
     function dryOff(dry) {
