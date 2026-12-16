@@ -5,6 +5,7 @@
 (function () {
   "use strict";
   const Ch = typeof module !== "undefined" && module.exports ? require("./character.js") : globalThis.Character;
+  const Pl = typeof module !== "undefined" && module.exports ? require("./planner.js") : globalThis.Planner;
   const mods = s => Ch.mods(s.char);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const isInt = Number.isInteger;
@@ -1014,27 +1015,29 @@
     Object.defineProperty(events, "push", { value: ev => Array.prototype.push.call(events, Object.assign(ev, { t: s.time, at: ctx.trail.length - 1, v: vitals(s) })) });
     const todo = [...plan.route.map(([x, y]) => ({ act: "goto", x, y })), ...plan.steps];
     discover(s, events); // a camp right beside you from the start
-    for (const st of todo) {
-      if (s.over) break;
-      if (st.act === "goto") {
-        const ok = st.to ? goKind(s, world, st.to, ctx, events, rng) : walkTo(s, world, st.x, st.y, ctx, events, rng);
-        if (!ok) { stopped = s.over ? null : "walk"; break; }
-        continue;
-      }
+    const q = {
+      WOOD, BED, GARMENTS, fireNear, sheltered,
+      hasNear: (s, kind) => !!findNear(world, s, kind),
+      travels: (s, act) => !!approach(s, world, act)
+    };
+    const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
+    // Carry out one step, doing whatever it needs first. needs = interrupt the work for hunger, thirst, cold or exhaustion.
+    function achieve(st, needs) {
       // An explicit order to boil water is never swapped for a plain drink: if no fire can be made, the step is skipped instead.
       if (st.act === "drink" && st.boil && !fireNear(s) && s.inv.wood < WOOD.fire && !nearKind(s, world, "forest")) {
-        events.push({ act: "plan", ok: false, msg: "You have no wood and no way to make a fire, so you cannot boil water.", notes: [] });
-        continue;
+        say(false, "You have no wood and no way to make a fire, so you cannot boil water.");
+        return;
       }
       // Do whatever the act needs first (find food, gather wood, light a fire), one engine-chosen step at a time.
       let said = null;
       let t0 = s.time, prep = 0, repeats = 0;
       const want = st.want, goal = want ? (want.total ? want.n : s.inv[want.item] + want.n) : 0;
-      if (want && s.inv[want.item] >= goal) { events.push({ act: "plan", ok: true, msg: "You already have " + s.inv[want.item] + " " + want.item + ".", notes: [] }); continue; }
+      if (want && s.inv[want.item] >= goal) { say(true, "You already have " + s.inv[want.item] + " " + want.item + "."); return; }
       for (; !stopped && !s.over; prep++) {
         const tries = prep, pre = tries < MAX_PREP && s.time - t0 < PREP_TICKS ? prerequisite(s, world, st, tries) : null;
         const cur = pre ? { act: pre.act } : st;
-        if (pre && pre.why !== said) { said = pre.why; events.push({ act: "plan", ok: true, msg: pre.why, notes: [] }); }
+        if (needs && pre?.act !== "goto") { const tm = s.time; if (!tend(cur.act, st.act)) break; if (s.time > tm) t0 += s.time - tm; }
+        if (pre && pre.why !== said) { said = pre.why; say(true, pre.why); }
         // The next thing to do is to walk to something you already have (your shelter, a burning fire): go, then look again.
         if (pre && pre.act === "goto") {
           if (!walkTo(s, world, pre.x, pre.y, ctx, events, rng, "You arrive at " + (atKind(s, world, "shelter", pre.x, pre.y) ? "your shelter." : atKind(s, world, "bed", pre.x, pre.y) ? "your bed." : "the fire."))) stopped = s.over ? "over" : "walk";
@@ -1055,7 +1058,45 @@
           prep = -1; t0 = s.time; // another go, with a fresh allowance for getting ready
         }
       }
-      if (want && !s.over && s.inv[want.item] < goal) events.push({ act: "plan", ok: false, msg: "You stop with " + s.inv[want.item] + " of " + goal + " " + want.item + ".", notes: [] });
+      if (want && !s.over && s.inv[want.item] < goal) say(false, "You stop with " + s.inv[want.item] + " of " + goal + " " + want.item + ".");
+    }
+    // Deal with anything pressing before working on. false = the work has to be dropped.
+    function tend(act, goal) {
+      for (const need of Pl.pressing(s, act, goal, q)) {
+        if (stopped || s.over || (need.key === "energy" && ctx.budget < ACTS.sleep.ticks)) continue;
+        say(true, need.say);
+        for (let i = 0; i < 3 && s[need.key] < need.enough && !stopped && !s.over; i++) {
+          const before = s[need.key];
+          achieve(need.step, false);
+          if (s[need.key] <= before) break;
+        }
+        if (need.fail && s[need.key] < LOW && !stopped && !s.over) { say(false, need.fail); stopped = "needs"; }
+      }
+      return !stopped && !s.over;
+    }
+    // Gather what the rest of the plan will use up before walking off to use it. skip = steps that trip made unnecessary.
+    const skip = new Set();
+    function provision(from) {
+      for (const { item, total, redundant } of Pl.shortfalls(s, todo.slice(from), q)) {
+        if (stopped || s.over) return;
+        say(true, "You need " + total + " " + item + " for what you have in mind, so you gather it before setting out.");
+        achieve({ act: Pl.MATERIALS[item].act, want: { item, n: total, total: true } }, true);
+        if (s.inv[item] >= total) redundant.forEach(st => skip.add(st));
+      }
+    }
+    for (let i = 0; i < todo.length; i++) {
+      const st = todo[i];
+      if (s.over) break;
+      if (i === 0 || st.act === "goto") provision(i);
+      if (stopped === "over") stopped = null;
+      if (stopped || s.over) break;
+      if (skip.has(st)) continue;
+      if (st.act === "goto") {
+        const ok = st.to ? goKind(s, world, st.to, ctx, events, rng) : walkTo(s, world, st.x, st.y, ctx, events, rng);
+        if (!ok) { stopped = s.over ? null : "walk"; break; }
+        continue;
+      }
+      achieve(st, true);
       if (stopped === "over") stopped = null;
       if (stopped) break;
     }
