@@ -1,6 +1,6 @@
 # Plan
 
-State (2026-12-16): restructure R0-R6 complete; engine/index.js facade, domain folders, app/ entry, tests mirror source. Companion C1+C2 done (folded, branch `feat/companion-actors`): actor model, shared/personal split, balance scaling, SAVE_V 8. Next: C3 relation/persuasion + C3b generation/recruitment.
+State (2026-12-16): restructure R0-R6 complete; engine/index.js facade, domain folders, app/ entry, tests mirror source. Companion C1+C2 done (folded, #163): actor model, shared/personal split, balance scaling, SAVE_V 8. C3+C3b+M1+L1+M5 done (folded, branch `feat/companion-relation`): relation/persuasion, generation/recruitment, morale party drivers, conduct/grievance, rationing — engine only, no UI. Next: C4 planner per actor and coordination (with M7).
 
 ## Rules
 - One branch and PR per chunk; merge when CI is green.
@@ -151,8 +151,8 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 ### PR chunks (one branch and PR each; C1 first)
 - [x] C1 actor model: `actors[]`, per-actor functions, old-save migration, tests. Engine only. Handles N actors from the start. (Folded with C2 on `feat/companion-actors`, 2026-12-16: personal fields live on the actor, hero mirrored on the root by accessors, `actorView` proxy for companions, SAVE_V 8 with a MIGRATIONS step; golden hashes regenerated for the shape change only, lone-hero values/logs identical.)
 - [x] C2 shared/personal split: move fields, shared stocks, balance tests. (Folded with C1: stock cap x party size, regrowth x1/x1.75/x2.5 for 1/2/3 actors, haul per actor; balance tests in `tests/engine/actors/actor.test.mjs`.)
-- C3 relation and persuasion: `engine/bond.js`, `engine/talk.js`, intent hooks, seeded tests.
-- C3b generation and recruitment: `engine/gen.js`, starting candidate pool, arrival events with chance and cap, join/refuse rolls, seeded tests (same seed gives same pool and same character).
+- [x] C3 relation and persuasion: `engine/actors/bond.js`, `engine/actors/talk.js`, intent hooks (`intent-talk.js`), seeded tests. (Folded with C3b+M1+L1+M5 on `feat/companion-relation`, 2026-12-16: bond/respect/grievance on the actor, social traits added to character.js, leading/charisma derived from will/intuition since there is no such stat, golden hashes regenerated for additive saved fields only — stripping them reproduces the old hashes.)
+- [x] C3b generation and recruitment: `engine/actors/gen.js`, starting candidate pool, arrival events with chance and cap, join/refuse rolls, seeded tests (same seed gives same pool and same character). (Folded as above. Decision: the party cap is a living cap — a death frees a slot, the dead stay in `actors[]`.)
 - C4 planner per actor and coordination: stances, task claims, roles, tests.
 - C5 UI: candidate picker at game start (sheets, select a few), arrival prompt (accept or refuse), actor switcher on the sheet, HUD for the whole party, dialogue panel, icons, smoke script.
 - C6 story, memory and rules: whole party in the turn call, predators, death, rescue, tuning notes.
@@ -167,11 +167,11 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 - Prompt cost: the single turn call gets a capped summary per actor (needs, task, mood, bond, one memory line); older party memory is trimmed by the existing story/journal rules.
 
 ### Core mechanic upgrades (each its own branch and PR; engine only first, UI after)
-- M1 morale/mood (do first, pairs with C3): per-actor mood 0-100 from needs, weather, rest, shared meals, injuries, losses, bond and traits. Effects: work speed, refusal chance, willingness to follow, fights at the low end, small bonus at the high end. Shown in HUD. Tests for drivers and effects.
+- [x] M1 morale/mood (do first, pairs with C3; folded into `feat/companion-relation`): per-actor mood 0-100 from needs, weather, rest, shared meals, injuries, losses, bond and traits. Effects: work speed, refusal chance, willingness to follow, fights at the low end, small bonus at the high end. Shown in HUD. Tests for drivers and effects.
 - M2 raft/boat ending: an active escape besides waiting for the ship. Built in stages (`steps.js`) from wood, rope/vines and tools; capacity depends on size and sets who can leave; weather and sea risk on departure; second ending with its own text hooks. New action in `actions.js`, `WORK` label, `intent.js`, craft entry.
 - M3 injury and illness: infection, fever, broken limb, poisoning from bad food or water, with herbs and nursing (a companion can tend a patient, skill and bond matter). Seeded rolls; heals over days; ties to spoilage and water.
 - M4 skills grow by use and hidden traits: skills rise with repeated use and cap by stats; some traits are hidden at generation and revealed by events or time, which makes recruits risky. Stored per actor, old saves default to none revealed.
-- M5 rationing policy: the hero sets how food and water are shared (equal, by need, hero first) and it feeds relation and mood; companions may object or ignore it by bond.
+- [x] M5 rationing policy (folded into `feat/companion-relation`): the hero sets how food and water are shared (equal, by need, hero first) and it feeds relation and mood; companions may object or ignore it by bond.
 - M6 discovery: recipes found by experimenting (combining items, trying plants) instead of all known at start; fog of war on the map revealed by walking and by exploration sites.
 - M7 camp sense (intelligence, organization, learning from mistakes; hero and companions alike): the planner knows what the camp already has and where it is. A second fire is not lit when a fire already burns near camp — walk to it or stoke it instead (observed bug 2026-12-16: hero lit a second fire with one already burning near camp). Same for duplicates generally: no second shelter, rack, bench, storage or firepit within camp range unless the first is gone, full or too far to serve the need; prefer upgrading (firepit to hearth to fireplace, shelter to hut) over building anew nearby.
   - Placement: new buildings and stored tools are sited as a camp, not scattered — near the existing fire/shelter cluster, on fitting ground, with working room (bench near fire and storage, rack near fire, garden in the open, lookout high). How well this is done scales with intelligence and experience: a sharp, seasoned actor lays out a tight camp from the start; a dull or green one builds where it stands.
@@ -189,7 +189,7 @@ Leadership has a cost and a payoff. Selfish play pays early and erodes the party
 - Visible feedback: companions react in dialogue, the HUD shows mood and a simple conduct read (not a raw number), the journal records turning points.
 - Consequences at the extremes: very low conduct leads to desertion, theft of supplies or mutiny (a companion takes over as leader or leaves); very high conduct means the party backs the hero in crises and accepts risky orders.
 - New saved fields (conduct, grievance) default in `newGame`, validated in `cleanState`, covered by an old-save test; all rolls seeded, no LLM calls.
-- Chunks: L1 conduct and grievance engine (`engine/conduct.js`) with tests, lands with M1 and M5; L2 dialogue reactions, HUD read and journal hooks; L3 extreme outcomes (desertion, theft, mutiny) after C6.
+- Chunks: [x] L1 conduct and grievance engine (`engine/actors/conduct.js`) with tests, landed with M1 and M5 (folded, `feat/companion-relation`); L2 dialogue reactions, HUD read and journal hooks; L3 extreme outcomes (desertion, theft, mutiny) after C6.
 
 ### Checks for every chunk
 - Tests added, `tests/boundary.test.mjs` and `tests/coverage.test.mjs` pass, README and checkpoint updated, `scripts/smoke.mjs` for UI chunks.
@@ -197,6 +197,6 @@ Leadership has a cost and a payoff. Selfish play pays early and erodes the party
 
 ## Open
 - Restructure: R0-R6 done 2026-12-16 (#151 golden+ESM, #152 folders+survival split, #153 big-file split+app, R6 tests/docs). Golden hashes never changed; 603 tests throughout.
-- Companion: C1+C2 done; C3 next. Numbers (pool size, pick limit, party cap 3, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned starting values; stock scaling is cap x N, regrowth x1/x1.75/x2.5.
+- Companion: C1+C2 done (#163); C3+C3b+M1+L1+M5 done (folded, `feat/companion-relation`, engine only — recruitment/persuasion not yet reachable in play, that is C4 planner + C5 UI). C4 next. Numbers (pool size, pick limit, party cap 3, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned starting values; stock scaling is cap x N, regrowth x1/x1.75/x2.5.
 - Playtest and tune: all numbers are starting values.
 - Camp sense (M7): duplicate-fire bug noted 2026-12-16; intelligence/experience-scaled camp organization and learning from mistakes planned, not built.
