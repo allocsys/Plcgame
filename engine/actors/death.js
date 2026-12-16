@@ -17,7 +17,7 @@ import { dayNum } from "../core/clock.js";
 import { GARMENTS, cleanWear } from "../items/clothing.js";
 import { cleanTools } from "../items/tools.js";
 import { clamp, isInt } from "../core/util.js";
-import { actorName, actorView, aliveActors, heroOf, promoteNext } from "./actor.js";
+import { actorName, actorView, aliveActors, companionNote, heroOf, promoteNext } from "./actor.js";
 import { recordConduct } from "./conduct.js";
 import { dogOf, dogPresent } from "./dog.js";
 import { partyLogLines, recordParty } from "./party-log.js";
@@ -73,7 +73,7 @@ export function handleDeath(s, actor, cause, opts = {}) {
   }
   const survivors = aliveActors(s);
   for (const a of survivors) notes.push(...Mood.grant(actorView(s, a), "homesick")
-    .map(n => party && a !== heroBefore ? actorName(a) + ": " + n : n));
+    .map(n => party && a !== heroBefore ? companionNote(a, n) : n));
   if (party && heroCausedDeath(s, { ...actor, task: ordered ? { ordered: true } : null }, cause, heroBefore)) {
     const targets = survivors.filter(a => a !== heroBefore);
     recordConduct(s, ordered ? "riskyJobCompanion" : "feedSelfFirst", { targets });

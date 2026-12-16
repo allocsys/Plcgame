@@ -7,7 +7,7 @@
 // in the mode the task implies: sleep tasks sleep, travel moves, work works).
 // Registered with tick.js rather than imported by it: doAct advances time
 // through tick, and tick must not import doAct back (import cycle).
-import { actorName, actorView, aliveActors, heroOf, isAlive } from "../actors/actor.js";
+import { actorName, actorView, aliveActors, companionNote, heroOf, isAlive } from "../actors/actor.js";
 import { applyRelEvent } from "../actors/bond.js";
 import { recordParty } from "../actors/party-log.js";
 import Items from "../items/items.js";
@@ -49,7 +49,7 @@ function beforeTick(s, world, rng, notes) {
     if (!a.order || a.task) continue;
     const stale = s.time - (a.order.at ?? s.time) > 48;
     if (!stale && orderFeasible(s, a, world)) continue;
-    notes.push(actorName(a) + ": " + (stale ? "drops the old order — too much time has passed."
+    notes.push(companionNote(a, stale ? "drops the old order — too much time has passed."
       : "can't " + (a.order.kind === "go" ? "get to the " + a.order.to : "do that here") + " — dropping that order."));
     applyRelEvent(a, "planFailed", 0.7);
     a.order = null;
@@ -67,7 +67,7 @@ function beforeTick(s, world, rng, notes) {
       at: s.time, until: s.time + Math.min(24, (travel ? Math.abs(job.x - a.x) + Math.abs(job.y - a.y) : 0) + 12),
       ordered: !!job.ordered, helpId: job.helpId ?? null, receive: !!job.receive };
     if (job.ordered) a.order = null; // taken up; outcome lands on completion
-    if (job.act !== "wait") notes.push(actorName(a) + ": " + taskLabel(a.task) + "."); // waiting is HUD-visible, not log spam
+    if (job.act !== "wait") notes.push(companionNote(a, taskLabel(a.task) + ".")); // waiting is HUD-visible, not log spam
   }
 }
 
@@ -94,16 +94,16 @@ function stepToward(s, actor, world, tx, ty, notes) {
   actor.x = nx; actor.y = ny;
   const events = [];
   discover(actorView(s, actor), events, world);
-  for (const e of events) if (e.msg) notes.push(actorName(actor) + ": " + e.msg);
+  for (const e of events) if (e.msg) notes.push(companionNote(actor, e.msg));
   return actor.x === tx && actor.y === ty;
 }
 
 function finish(s, actor, world, rng, notes, ok, msg) {
   const t = actor.task;
-  if (t?.act !== "wait") notes.push(actorName(actor) + ": " + msg);
+  if (t?.act !== "wait") notes.push(companionNote(actor, msg));
   if (t?.ordered) applyRelEvent(actor, ok ? "planWorked" : "planFailed", 0.7);
   const trek = t?.trek >= 10 ? noteTrek(actor, t.trek) : null;
-  if (trek) { notes.push(actorName(actor) + ": " + trek); recordParty(s, "lesson", actor, actorName(actor) + " learned: " + trek); }
+  if (trek) { notes.push(companionNote(actor, trek)); recordParty(s, "lesson", actor, actorName(actor) + " learned: " + trek); }
   actor.task = null;
 }
 
@@ -145,10 +145,10 @@ function complete(s, actor, world, rng, notes) {
   }
   const hurt0 = actor.injury;
   const ev = doAct(view, world, t.act, rng, { item: t.item || undefined, noAdvance: true });
-  for (const n of ev.notes || []) notes.push(name + ": " + n);
+  for (const n of ev.notes || []) notes.push(companionNote(actor, n));
   if (ev.ok && isBuildAct(t.act)) {
     const lesson = noteSiting(s, actor, t.act);
-    if (lesson) { notes.push(name + ": " + lesson); recordParty(s, "lesson", actor, name + " learned: " + lesson); }
+    if (lesson) { notes.push(companionNote(actor, lesson)); recordParty(s, "lesson", actor, name + " learned: " + lesson); }
   }
   if (actor.injury > hurt0 && (t.ordered || actor.stance === "follow"))
     applyRelEvent(actor, "injuryCaused", 0.5); // hurt doing what the hero asked / following them

@@ -81,6 +81,29 @@ export function attachHero(s) {
 
 export const actorName = a => a?.char?.name || "Your companion";
 
+// Companion notes (#179): per-actor logic writes second person ("You are
+// starving.", "Your torch goes out…") because it was written for the hero.
+// Prefixed with a companion's name that reads as the companion addressing
+// the player, so reword to third person: subject you -> they (before a
+// verb, or after a conjunction), object you -> them, your/yours/yourself
+// -> their/theirs/themselves. Fragments already in third person
+// ("drops the old order") pass through untouched.
+const OBJECT_AFTER = "before|after|and|but|or|so|to|for|with|in|on|at|by|from|into|through|over|under|again|now|then|there|here|back|out|off|up|down|away|home|first|too|as|like|than|when|while|if|until|because";
+export function thirdPerson(text) {
+  const cap = (m, word) => /^[A-Z]/.test(m) ? word[0].toUpperCase() + word.slice(1) : word;
+  return String(text)
+    .replace(/\byou're\b/gi, m => cap(m, "they're"))
+    .replace(/\byou've\b/gi, m => cap(m, "they've"))
+    .replace(/\byou'll\b/gi, m => cap(m, "they'll"))
+    .replace(/\byou'd\b/gi, m => cap(m, "they'd"))
+    .replace(/\byourself\b/gi, m => cap(m, "themselves"))
+    .replace(/\byours\b/gi, m => cap(m, "theirs"))
+    .replace(/\byour\b/gi, m => cap(m, "their"))
+    .replace(new RegExp("\\byou\\b(?=\\s+(?!" + OBJECT_AFTER + "\\b)[a-z])", "gi"), m => cap(m, "they"))
+    .replace(/\byou\b/gi, m => cap(m, "them"));
+}
+export const companionNote = (actor, text) => actorName(actor) + ": " + thirdPerson(text);
+
 // The party, tolerating a state with no actors[] (a hand-built fake in a unit
 // test, or a spread snapshot): then the state itself is the one actor.
 export const actorsOf = s => Array.isArray(s?.actors) && s.actors.length ? s.actors : [s];
