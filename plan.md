@@ -16,10 +16,18 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 ### Decisions
 - Control: the player controls only the hero. The companion is never steered directly; it runs on the same planner as the hero.
 - The hero talks and plans with the companion. Whether the companion goes along is decided by the engine from leading, logic, charisma and their relation (below). No LLM call decides it.
-- The companion is a full actor: same stats, traits, background, skills, needs, health, pack, gear and position as the hero. Same creator (tabs, points), with a random option.
+- A companion is a full actor: same stats, traits, background, skills, needs, health, pack, gear and position as the hero. The player does not create companions; they are generated (see Recruitment).
 - Shared: world, camp fire and shelter, structures, tile stocks (depletion), traps, ship day and rescue. Personal: needs, pack, gear, injuries, mood. Both draw on the shared stocks, so balance is retuned after the split.
 - Death: the companion can die and stays dead; the hero's death ends the game. Either actor can build and light the signal. (Default, confirm by play.)
 - Story and memory: one LLM call per normal turn narrates both actors. The engine decides actions, outcomes and relation changes; the AI only words them.
+
+### Recruitment (generated companions)
+- `engine/gen.js` generates a character from the world seed or `rng`, using the same stat budget, trait list and background rules as the hero. Engine only, no LLM for stats or traits; the AI may only word the introduction.
+- Start: the game offers a small pool of generated candidates (about 4, tune). The player views each sheet and selects a few to start with (default pick up to 2, party cap 3, tune). Candidates are derived from the seed, so reloads show the same pool.
+- In game: some events have a chance of a new character arriving (survivor from the wreck, hermit in the cave, castaway washed ashore; tie to exploration sites and storms). Chance is engine-rolled and seeded, rarer when the party is at the cap.
+- A newcomer joins only if both sides agree: the hero offers, and the newcomer answers with the persuasion roll below (starting bond from traits; wary or proud types may refuse or leave later). A refused or ignored newcomer may move on.
+- New actors start with their own needs, pack and gear, and add to shared stock draw, so arrivals are a risk as well as help.
+- Party size is `actors.length - 1` companions; coordination, UI and story must handle 1 to cap, not only one.
 
 ### Persuasion (hero proposes, companion answers)
 - Hero proposals: go to X, do Y, split up, rest, change stance, share food. Intent parsing stays in `intent.js`.
@@ -41,17 +49,18 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 - Playback shows both actors; interrupts and needs reactions work per actor.
 
 ### PR chunks (one branch and PR each; C1 first)
-- C1 actor model: `actors[]`, per-actor functions, old-save migration, tests. Engine only.
+- C1 actor model: `actors[]`, per-actor functions, old-save migration, tests. Engine only. Handles N actors from the start.
 - C2 shared/personal split: move fields, shared stocks, balance tests.
 - C3 relation and persuasion: `engine/bond.js`, `engine/talk.js`, intent hooks, seeded tests.
+- C3b generation and recruitment: `engine/gen.js`, starting candidate pool, arrival events with chance and cap, join/refuse rolls, seeded tests (same seed gives same pool and same character).
 - C4 planner per actor and coordination: stances, task claims, roles, tests.
-- C5 creation and UI: companion in the creator, sheet switcher, HUD for both, dialogue panel, icons, smoke script.
-- C6 story, memory and rules: both actors in the turn call, predators, death, rescue, tuning notes.
+- C5 UI: candidate picker at game start (sheets, select a few), arrival prompt (accept or refuse), actor switcher on the sheet, HUD for the whole party, dialogue panel, icons, smoke script.
+- C6 story, memory and rules: whole party in the turn call, predators, death, rescue, tuning notes.
 
 ### Checks for every chunk
 - Tests added, `tests/boundary.test.mjs` and `tests/coverage.test.mjs` pass, README and checkpoint updated, `scripts/smoke.mjs` for UI chunks.
 - No new LLM calls; all chance rolls are seeded.
 
 ## Open
-- Companion: see above. Numbers (persuasion weights, relation deltas, shared stock draw) are untuned.
+- Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw) are untuned.
 - Playtest and tune: all numbers are starting values.
