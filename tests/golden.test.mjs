@@ -6,9 +6,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import Sv from "../engine/survival.js";
-import Turn from "../engine/turn.js";
-import Ch from "../engine/character.js";
+import Sv from "../engine/index.js";
+import Turn from "../engine/story/turn.js";
+import Ch from "../engine/character/character.js";
 
 
 // Deterministic rng (mulberry32): no Date, no Math.random anywhere in a scenario.

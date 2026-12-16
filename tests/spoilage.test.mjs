@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
-import T from "../engine/turn.js";
-import I from "../engine/intent.js";
-import Hud from "../engine/hud.js";
-import Craft from "../engine/craft.js";
-import Tiles from "../engine/tiles.js";
-import V from "../view/isoview.js";
-import Iso from "../view/iso.js";
+import S from "../engine/index.js";
+import T from "../engine/story/turn.js";
+import I from "../engine/planning/intent.js";
+import Hud from "../engine/story/hud.js";
+import Craft from "../engine/items/craft.js";
+import Tiles from "../engine/world/tiles.js";
+import V from "../view/iso/isoview.js";
+import Iso from "../view/iso/iso.js";
 
 const world = S.genWorld(7), OK = () => 0.3, NEVER = () => 0.999;
 const tileOf = code => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === code) return [x, y]; };

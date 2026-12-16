@@ -3,8 +3,8 @@
 //   ANTHROPIC_API_KEY=... OPENAI_API_KEY=... GEMINI_API_KEY=... node scripts/live.mjs
 // Optional: LOCAL_URL=http://localhost:11434/v1 to check a local server. Providers without a key are skipped.
 import { pathToFileURL } from "node:url";
-import Router from "../engine/router.js";
-import Turn from "../engine/turn.js";
+import Router from "../engine/planning/router.js";
+import Turn from "../engine/story/turn.js";
 
 const PROVIDERS = [["anthropic", "ANTHROPIC_API_KEY"], ["openai", "OPENAI_API_KEY"], ["gemini", "GEMINI_API_KEY"], ["local", "LOCAL_URL"]];
 

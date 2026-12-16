@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
-import Ch from "../engine/character.js";
+import S from "../engine/index.js";
+import Ch from "../engine/character/character.js";
 
 // Time, chance and yield all move with place, character and luck (the conditions model in survival.js).
 const SOLID = () => 0.2; // succeeds, no stroke of luck

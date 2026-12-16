@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
-import Cd from "../engine/conditions.js";
-import Mood from "../engine/mood.js";
-import P from "../engine/planner.js";
-import Intent from "../engine/intent.js";
-import Hud from "../engine/hud.js";
-import Journal from "../engine/journal.js";
-import Craft from "../engine/craft.js";
-import Turn from "../engine/turn.js";
+import S from "../engine/index.js";
+import Cd from "../engine/character/conditions.js";
+import Mood from "../engine/character/mood.js";
+import P from "../engine/planning/planner.js";
+import Intent from "../engine/planning/intent.js";
+import Hud from "../engine/story/hud.js";
+import Journal from "../engine/story/journal.js";
+import Craft from "../engine/items/craft.js";
+import Turn from "../engine/story/turn.js";
 import Icons from "../view/icons.js";
 
 const world = S.genWorld(7), SAFE = () => 0.99;

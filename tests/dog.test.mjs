@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
-import Mood from "../engine/mood.js";
-import Pl from "../engine/planner.js";
-import Intent from "../engine/intent.js";
-import Hud from "../engine/hud.js";
-import Journal from "../engine/journal.js";
-import Tiles from "../engine/tiles.js";
-import Craft from "../engine/craft.js";
-import Iso from "../view/iso.js";
-import V from "../view/isoview.js";
+import S from "../engine/index.js";
+import Mood from "../engine/character/mood.js";
+import Pl from "../engine/planning/planner.js";
+import Intent from "../engine/planning/intent.js";
+import Hud from "../engine/story/hud.js";
+import Journal from "../engine/story/journal.js";
+import Tiles from "../engine/world/tiles.js";
+import Craft from "../engine/items/craft.js";
+import Iso from "../view/iso/iso.js";
+import V from "../view/iso/isoview.js";
 
 const world = S.genWorld(7);
 const run = (g, steps, rng = () => 0.5) => S.runPlan(g, world, S.sanitizePlan({ steps }, world), rng);

@@ -1,7 +1,7 @@
 // Gradual world: light, temperature and weather change over hours, not in one step.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
+import S from "../engine/index.js";
 
 // The first day of a seed whose weather is `a` and whose next day is `b`.
 const turning = (a, b, seed = 1) => { for (let d = 1; d < 3000; d++) if (S.weatherOfDay(seed, d) === a && S.weatherOfDay(seed, d + 1) === b) return d; assert.fail(a + " -> " + b); };

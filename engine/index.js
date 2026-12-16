@@ -1,0 +1,57 @@
+// Engine facade: the old Survival API, unchanged, assembled from the domain
+// modules (plan.md R3). Callers and tests import this; the rules live in
+// core/, world/, character/, items/, actors/, planning/, run/, story/ and save/.
+import { DOG, DOG_FOOD, cleanDog, dogDist, dogFood, dogHurt, dogLabel, dogNear, dogOf, dogPos, dogPresent, dogTamed, dogWith, emptyDog, feedDog } from "./actors/dog.js";
+import { PREDATORS, boarOdds, emptyPredators, predatorRisk, predatorsKnown } from "./actors/predators.js";
+import Cd from "./character/conditions.js";
+import Dreams from "./character/dreams.js";
+import { sicken, vitals, weak } from "./character/health.js";
+import Mood from "./character/mood.js";
+import { moodContext } from "./character/omens.js";
+import { knows, learn, skill, train } from "./character/skills.js";
+import { DAY_LEN, NIGHT_FROM, SEASONS, SEASON_LEN, SEASON_ORDER, YEAR_LEN, dayNum, daylight, isNight, seasonAt, seasonDay, seasonOf, seasonOfDay } from "./core/clock.js";
+import { COLLAPSE_TICKS, DMG, HP_MAX, LOW, MAX_LEVEL, MAX_NEED, RATE, WARM } from "./core/needs.js";
+import { seeded } from "./core/util.js";
+import { TURN, WEATHER, WEATHER_DAILY, WEATHER_ODDS, forecast, raining, turnNote, weatherAt, weatherOf, weatherOfDay, windfall, wx } from "./core/weather.js";
+import { BUILDINGS, FIRE_LEVELS, GARDEN_YIELD, GROW_TICKS, OVERRIPE, PLANT_BERRIES, STORE_CAP, STORE_RATE, benchAt, benchHere, buildHave, canPayBuild, fireLevelAt, firepitAt, gardenAt, gardenRipe, gardenYield, hutHere, lookoutAt, lookoutHere, payBuild, storeAt, storedCount, storedFood } from "./items/buildings.js";
+import { BED, GARMENTS, HUT_REST, SLOTS, STIFF_TICKS, WET, bedHere, clothes, overheating, restQuality, stiff, wearFactor, wearIt, wetLabel } from "./items/clothing.js";
+import { FIRE_LOW, FIRE_TICKS, FIRE_TICKS_PIT, SIGNAL_TICKS, STOKE_TICKS, TORCH_TICKS, WOOD, torchLit } from "./items/fire.js";
+import { DRY_TICKS, EAT, FOOD, MAX_BATCHES, MAX_RACKS, PERISH, RAW_RISK, RECIPES, SMOKE_TICKS, canRecipe, raw, recipeMissing, recipeNeeds } from "./items/food.js";
+import Items from "./items/items.js";
+import { RAFT_PARTS, raftHere, raftLostOdds, raftOdds, raftSupplies } from "./items/raft.js";
+import { foodRisk, goingOff, rackAt, smoking, spoiled, stock, stockAge, unstock } from "./items/spoilage.js";
+import { BUILD_ACTS, TOOLS, TOOL_FOR, emptyTools, garmentMake, hasTool, repairCost, toolKnown, toolNearly, toolUses, toolWork, useTool } from "./items/tools.js";
+import { MAX_TRAPS, TRAPS, TRAP_CAP, trapAt, trapOutcome } from "./items/traps.js";
+import { POLLUTION, SPOIL_AFTER, SPOIL_RISK, canBoil, carried, sickRisk, waterAt, waterCap, waterCarried, waterRisk } from "./items/water.js";
+import { ACTS, ACT_NAMES, menuText, skillOf } from "./run/acts.js";
+import { approach } from "./run/approach.js";
+import { FORTUNE, chance, dry, fortune, pace, plenty, strain, ticksFor } from "./run/conditions.js";
+import { doAct } from "./run/doact.js";
+import { MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_WANT, YIELDS, sanitizePlan } from "./run/plans.js";
+import { prerequisite } from "./run/prereq.js";
+import { runPlan } from "./run/runplan.js";
+import { advance, tick } from "./run/tick.js";
+import { cleanState } from "./save/clean.js";
+import { INHERIT_CAP, INHERIT_SHARE, MAX_CAMPS, MAX_GAP, MIN_GAP, ageCamp, campOf, foundCamps, inheritedSkills, legacyGame } from "./save/legacy.js";
+import { newGame } from "./save/state.js";
+import { mapText, needLabel, statusText } from "./story/status.js";
+import { ANIMALS, animalAt, animals, gameAt, shoalNear } from "./world/animals.js";
+import { caveHere, fireNear, sheltered, stokeFire } from "./world/camp.js";
+import { STOCKS, spent, take, usedAt } from "./world/depletion.js";
+import { discover } from "./world/discovery.js";
+import { MAX_PATH, TERRAIN, cleanWorld, findPath, genWorld, inside, nearTile, tile, walkable } from "./world/gen.js";
+import { KINDS, seenSite, siteState } from "./world/kinds.js";
+import { ESCAPE_SIGNALS, mirrorOdds, mirrorSky, nextShipIn, shipDay, shipHint, shipToday } from "./world/ship.js";
+import Sites from "./world/sites.js";
+import { HOME_RANGE, atKind, findNear, findWhere, homeBed, homeShelter, scanLookout } from "./world/targets.js";
+
+const api = {
+  DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
+  ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, nextShipIn, shipHint, mirrorOdds, mirrorSky, inheritedSkills, INHERIT_SHARE, INHERIT_CAP, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
+  SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,
+  STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, ANIMALS, animalAt, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
+  GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,
+  TORCH_TICKS, torchLit, RAFT_PARTS, raftHere, raftOdds, raftLostOdds, raftSupplies, BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, FIRE_LEVELS, fireLevelAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
+  RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, MILESTONES: Dreams.MILESTONES, milestoneList: Dreams.milestoneList, nextMilestones: Dreams.nextMilestones, hasMilestone: Dreams.hasMilestone, DREAMS: Dreams.DREAMS, OMENS: Dreams.OMENS, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, DOG, DOG_FOOD, emptyDog, cleanDog, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+};
+export default api;

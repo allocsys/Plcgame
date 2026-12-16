@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
-import I from "../engine/intent.js";
-import T from "../engine/turn.js";
+import S from "../engine/index.js";
+import I from "../engine/planning/intent.js";
+import T from "../engine/story/turn.js";
 
 // Stoking: wood on a fire next to you, by order or by the engine itself when the fire runs low (no AI call either way).
 const world = S.genWorld(3), OK = () => 0.3;

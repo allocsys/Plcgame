@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import Iso from "../view/iso.js";
-import V from "../view/isoview.js";
-import Survival from "../engine/survival.js";
-import Hud from "../engine/hud.js";
+import Iso from "../view/iso/iso.js";
+import V from "../view/iso/isoview.js";
+import Survival from "../engine/index.js";
+import Hud from "../engine/story/hud.js";
 
 
 // A recording stand-in for a canvas 2D context: ops, fills, strokes and ellipses (with the fill that painted them).

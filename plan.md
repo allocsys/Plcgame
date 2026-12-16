@@ -1,6 +1,6 @@
 # Plan
 
-State (2026-12-16): main at `022f7bf` (#150) plus restructure R0+R1 on `refactor/golden-esm`. All planned work (phases 1-6, expansion A-H, brainstorm 1-6, HUD density) is done. Details are in the README and git history.
+State (2026-12-16): main at `0698020` (#151, restructure R0+R1 merged) plus R2+R3 on `refactor/folders-survival` (folders, then `survival.js` split behind the `engine/index.js` facade). All planned work (phases 1-6, expansion A-H, brainstorm 1-6, HUD density) is done. Details are in the README and git history.
 
 ## Rules
 - One branch and PR per chunk; merge when CI is green.
@@ -40,7 +40,7 @@ Why: the code is flat and monolithic. `engine/survival.js` is 2,216 lines (196 K
 Each chunk: branch `refactor/<name>`, one PR, CI green, merge, then tick it here and update the checkpoint. A step is ticked only after its work is pushed. If a step turns out wrong or too big, stop and change this plan first; do not improvise.
 
 Gate: Companion C1 may start once R3 is merged; R4 to R6 can run alongside only on files C1 does not touch. Until then no companion code.
-Status: [x] R0  [x] R1  [ ] R2  [ ] R3  [ ] R4  [ ] R5  [ ] R6   (next: R2)
+Status: [x] R0  [x] R1  [x] R2  [x] R3  [ ] R4  [ ] R5  [ ] R6   (next: R4)
 Folding (Joe, 2026-12-16): related chunks share a branch — R0+R1 `refactor/golden-esm`, R2+R3 `refactor/folders-survival`, R4+R5 `refactor/split-big-app`, R6 `refactor/tests-docs`. Order and merge gates unchanged.
 
 #### R0 safety net (branch `refactor/golden`)
@@ -64,23 +64,23 @@ Done when: the game boots from one module script, all tests pass unchanged in me
 
 #### R2 move into folders (branch `refactor/folders`)
 Done when: every file is in its target folder, no file content changed except import paths.
-- [ ] R2.1 Write the move table (old path, new path) into the PR description.
-- [ ] R2.2 `git mv` only, one commit; no edits.
-- [ ] R2.3 Fix import paths in a second commit; no other edits.
-- [ ] R2.4 Update `index.html`, `scripts/*`, README file references.
-- [ ] R2.5 check, tests, golden, smoke; PR, merge, tick.
+- [x] R2.1 Write the move table (old path, new path) into the PR description.
+- [x] R2.2 `git mv` only, one commit; no edits.
+- [x] R2.3 Fix import paths in a second commit; no other edits.
+- [x] R2.4 Update `index.html`, `scripts/*`, README file references.
+- [x] R2.5 check, tests, golden, smoke; PR, merge, tick.
 
 #### R3 split `survival.js` (branch `refactor/split-survival`; several PRs allowed, one per group)
 Done when: `survival.js` is gone, `engine/index.js` re-exports the same API, nothing over about 400 lines, golden identical.
-- [ ] R3.0 Create `engine/index.js` facade that re-exports the current `Survival` API unchanged (callers do not change).
-- [ ] R3.1 Extract clock and seasons, weather, needs into `engine/core/`. One section at a time: copy out, import back, tests green, commit.
-- [ ] R3.2 Extract world, animals, depletion, targets into `engine/world/`.
-- [ ] R3.3 Extract clothing, tools, buildings, water and food safety, spoilage, traps into `engine/items/`.
-- [ ] R3.4 Extract conditions and the character-driven parts into `engine/character/`.
-- [ ] R3.5 Extract predators and the dog into `engine/actors/`.
-- [ ] R3.6 Extract state, legacy and prerequisites into `engine/save/` and `engine/run/`.
-- [ ] R3.7 Extract executing an act, plans, time and text into `engine/run/` and `engine/story/`.
-- [ ] R3.8 Delete the empty `survival.js` shell; the facade is the only entry; README names updated.
+- [x] R3.0 Create `engine/index.js` facade that re-exports the current `Survival` API unchanged (callers do not change).
+- [x] R3.1 Extract clock and seasons, weather, needs into `engine/core/`. One section at a time: copy out, import back, tests green, commit.
+- [x] R3.2 Extract world, animals, depletion, targets into `engine/world/`.
+- [x] R3.3 Extract clothing, tools, buildings, water and food safety, spoilage, traps into `engine/items/`.
+- [x] R3.4 Extract conditions and the character-driven parts into `engine/character/`.
+- [x] R3.5 Extract predators and the dog into `engine/actors/`.
+- [x] R3.6 Extract state, legacy and prerequisites into `engine/save/` and `engine/run/`.
+- [x] R3.7 Extract executing an act, plans, time and text into `engine/run/` and `engine/story/`.
+- [x] R3.8 Delete the empty `survival.js` shell; the facade is the only entry; README names updated.
 - Each substep is its own commit; after each: check, tests, golden. No renames of exported functions.
 
 #### R4 split the other big files (branch `refactor/split-big`; one PR per file)
@@ -192,6 +192,6 @@ Leadership has a cost and a payoff. Selfish play pays early and erodes the party
 - No new LLM calls; all chance rolls are seeded.
 
 ## Open
-- Restructure: R0+R1 done (golden net, ES modules). Next is R2+R3.
+- Restructure: R0-R3 done (golden net, ES modules, folders, `survival.js` split behind `engine/index.js`). Next is R4.
 - Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned.
 - Playtest and tune: all numbers are starting values.

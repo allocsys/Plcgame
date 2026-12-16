@@ -1,4 +1,4 @@
-import Survival from "./survival.js";
+import Survival from "../index.js";
 let __api;
 // What the craft panel offers right now, as plain data: no DOM, icons are only names. The view draws one button per entry.
 // options(g) -> [{ act, icon, name, cost, enabled }]; `act` is an act name or an act object ready for the engine to run.

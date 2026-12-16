@@ -1,5 +1,5 @@
-import Iso from "./iso.js";
-import IsoView from "./isoview.js";
+import Iso from "../iso/iso.js";
+import IsoView from "../iso/isoview.js";
 let __api;
 // The world view: an isometric canvas with a camera that follows the player, the progress bubble over him,
 // and the mapping of taps back to tiles. Draws plain data the app passes in.

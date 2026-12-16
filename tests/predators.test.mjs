@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
-import P from "../engine/planner.js";
-import T from "../engine/turn.js";
-import Hud from "../engine/hud.js";
-import Ch from "../engine/character.js";
-import V from "../view/isoview.js";
-import Iso from "../view/iso.js";
+import S from "../engine/index.js";
+import P from "../engine/planning/planner.js";
+import T from "../engine/story/turn.js";
+import Hud from "../engine/story/hud.js";
+import Ch from "../engine/character/character.js";
+import V from "../view/iso/isoview.js";
+import Iso from "../view/iso/iso.js";
 
 const world = S.genWorld(7);
 const hour = (day, h) => (day - 1) * S.DAY_LEN + h;

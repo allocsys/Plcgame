@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
-import Ch from "../engine/character.js";
+import S from "../engine/index.js";
+import Ch from "../engine/character/character.js";
 
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 const ALWAYS = () => 0, NEVER = () => 0.999;

@@ -1,6 +1,6 @@
-import Survival from "./survival.js";
-import Conditions from "./conditions.js";
-import Mood from "./mood.js";
+import Survival from "../index.js";
+import Conditions from "../character/conditions.js";
+import Mood from "../character/mood.js";
 let __api;
 // What the HUD shows, as plain data: no DOM, icons are only names. The view (view/hud.js) draws it and decides when a redraw is needed.
 // meters(g), clock(t), sky(g, t), badges(g), location(g, w), peek(log, busy, thinking), status(s) -> plain objects and strings.
