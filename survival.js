@@ -260,6 +260,8 @@
   const ESCAPE_SIGNALS = 3; // signal fires lit on three different days bring a rescue (the optional ending)
   const WOOD = { fire: 2, shelter: 4, signal: 6 };
   const FIRE_TICKS = 20, SIGNAL_TICKS = 30, DRINK = 60;
+  // What one portion of each food gives, and the chance that eating it raw makes you ill.
+  const EAT = { cooked: { gain: 40, risk: 0 }, berries: { gain: 10, risk: 0 }, fish: { gain: 30, risk: 0.4 }, meat: { gain: 35, risk: 0.4 } };
   const ACTS = {
     goto:    { ticks: 0, base: null, needs: "\"to\": " + KINDS.join("|") + " (nearest one, no coordinates needed), or x and y of a land tile", info: "walk to the nearest place of a kind, or to a tile" },
     forage:  { ticks: 2, base: 0.6,  needs: "grass, forest, swamp or hills", info: "gather berries, sometimes herbs (most in swamps)" },
@@ -349,7 +351,8 @@
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
   const raw = s => s.inv.fish + s.inv.meat;
   // Do one non-walking act. Mutates state, rolls with rng. Returns { act, ok, msg, notes }.
-  function doAct(s, world, act, rng = Math.random) {
+  // opts.item names the food to eat (otherwise the best one in the pack).
+  function doAct(s, world, act, rng = Math.random, opts = {}) {
     const a = ACTS[act], code = tile(world, s.x, s.y), r = (ok, msg, notes = []) => ({ act, ok, msg, notes });
     if (!a || act === "goto") return r(false, "Unknown action.");
     if (s.over) return r(false, "");
@@ -394,12 +397,13 @@
         return r(true, "You drink" + (boiled ? " boiled water." : ".") + (sick ? " It makes you ill." : ""), notes);
       }
       case "eat": {
-        const f = bestFood(s);
+        const want = FOOD.includes(opts?.item) ? opts.item : null, f = want || bestFood(s);
         if (!f) return r(false, "You have nothing to eat.");
+        if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f) + ".");
         if (s.hunger >= MAX_NEED - 5) return r(false, "You are not hungry.");
-        const notes = spend(), gain = { cooked: 40, berries: 10, fish: 30, meat: 35 }[f];
+        const notes = spend(), gain = EAT[f].gain;
         inv[f]--; s.hunger = Math.min(MAX_NEED, s.hunger + gain);
-        const sick = (f === "fish" || f === "meat") && rng() < 0.4 && s.illness < MAX_LEVEL;
+        const sick = EAT[f].risk > 0 && rng() < EAT[f].risk && s.illness < MAX_LEVEL;
         if (sick) s.illness++;
         return r(true, "You eat " + (f === "cooked" ? "cooked food" : f === "berries" ? "berries" : "raw " + f) + " (+" + gain + " hunger)." + (sick ? " The raw food makes you ill." : ""), notes);
       }
@@ -478,6 +482,7 @@
         const kind = s && typeof s === "object" ? kindOf(s.to) : null, p = kind ? null : pt(world, s);
         if (kind) steps.push({ act, to: kind }); else if (p) steps.push({ act, x: p[0], y: p[1] });
       }
+      else if (act === "eat" && s && typeof s === "object" && FOOD.includes(s.item)) steps.push({ act, item: s.item });
       else steps.push({ act });
       if (steps.length >= MAX_STEPS) break;
     }
@@ -527,7 +532,7 @@
       const kind = approach(s, world, st.act);
       if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? null : "walk"; break; }
       if (ctx.budget < ACTS[st.act].ticks) { stopped = "time"; break; }
-      const hp0 = s.hp, ev = doAct(s, world, st.act, rng);
+      const hp0 = s.hp, ev = doAct(s, world, st.act, rng, st);
       ctx.budget -= ACTS[st.act].ticks;
       events.push(ev);
       if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
@@ -559,7 +564,7 @@
 
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
-    ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
+    ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
     menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };

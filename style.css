@@ -331,3 +331,16 @@ body.wx-storm .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infini
 /* screen readers only; keyboard focus on the map */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #map:focus-visible{outline-offset:-4px}
+
+/* item menu: a bubble above the tapped hotbar slot with what you can do with the item, and a Check text */
+.itemmenu{position:fixed;z-index:40;width:min(264px,calc(100vw - 16px));padding:10px 10px 8px;border-radius:18px;background:linear-gradient(180deg,#1d3225,#111d16);border:1px solid #e8b04a66;box-shadow:0 12px 36px rgba(0,0,0,.65);transform-origin:var(--ax,50%) 100%;animation:bubble .16s ease-out both}
+.itemmenu::after{content:"";position:absolute;bottom:-7px;left:var(--ax,50%);width:12px;height:12px;margin-left:-6px;transform:rotate(45deg);background:#111d16;border:1px solid #e8b04a66;border-top:0;border-left:0}
+@keyframes bubble{from{opacity:0;transform:scale(.88) translateY(6px)}}
+.itemmenu h4{display:flex;align-items:center;gap:8px;margin:2px 4px 6px;font:600 16px var(--serif)}
+.itemmenu h4 .ic{width:22px;height:22px}
+.itemmenu h4 span{margin-left:auto;color:var(--lamp);font:700 13px system-ui}
+.itemmenu button{display:block;width:100%;min-height:46px;margin-top:6px;padding:6px 12px;border-radius:12px;text-align:left;font-size:15px;background:linear-gradient(180deg,var(--raise),var(--panel))}
+.itemmenu button small{font-size:12px}
+.itemmenu button small.why{color:var(--bad)}
+.itemmenu button.chk{min-height:40px;background:none;border-style:dashed;color:var(--mute)}
+.itemmenu p{margin:4px 4px 2px;font:14px/1.45 var(--serif);color:var(--ink)}

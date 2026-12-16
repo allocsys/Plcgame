@@ -75,6 +75,24 @@ try {
   ok(await logCount() >= n3, "tapping the world does not break the game");
   await shot("3-after-tap");
 
+  // Item menu: tapping a pack item opens a bubble and does nothing until an action is picked.
+  await page.evaluate(() => { S.g.inv.berries = 2; S.g.hunger = 40; ui() });
+  const slotBerries = page.locator("#inv button[aria-label^='Berries']"), bubble = page.locator("#itemmenu"), n4 = await logCount();
+  await slotBerries.click();
+  ok(await bubble.isVisible() && await bubble.locator("button[role=menuitem]").count() >= 2, "tapping an item opens its menu");
+  ok(await logCount() == n4 && await page.evaluate(() => S.g.inv.berries) == 2, "opening the menu uses nothing");
+  const bx = await bubble.boundingBox();
+  ok(bx.x >= 0 && bx.x + bx.width <= 390 && bx.y >= 0, "the menu stays on screen");
+  await bubble.locator(".chk").click();
+  ok(await bubble.locator("p").isVisible(), "Check shows details");
+  await shot("3b-item-menu");
+  await page.keyboard.press("Escape");
+  ok(!(await bubble.isVisible()), "Escape puts the menu away");
+  await slotBerries.click(); await page.touchscreen.tap(200, 300);
+  ok(!(await bubble.isVisible()), "tapping outside puts the menu away");
+  await slotBerries.click(); await bubble.locator("button", { hasText: "Eat" }).first().click(); await settle();
+  ok(await page.evaluate(() => S.g.inv.berries) == 1, "choosing Eat eats that item");
+
   // Panels.
   await page.locator("#menu").click();
   ok(await page.locator("#menu-dlg").evaluate(d => d.open), "menu opens");

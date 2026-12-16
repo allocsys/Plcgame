@@ -568,3 +568,43 @@ test("swamp and hills appear, and a deer spot can be hunted outside the forest",
   assert.ok(S.doAct(g, w, "hunt", () => 0).ok);
   assert.equal(g.inv.meat, 2);
 });
+
+test("eat can name the food: that item is eaten, not the best one", () => {
+  const s = at(2, 2, { hunger: 40 });
+  s.inv.cooked = 2; s.inv.berries = 2;
+  const r = S.doAct(s, W, "eat", ALWAYS, { item: "berries" });
+  assert.equal(r.ok, true);
+  assert.deepEqual([s.inv.berries, s.inv.cooked], [1, 2]);
+  assert.ok(Math.abs(s.hunger - (40 - S.RATE.hunger + S.EAT.berries.gain)) < 1e-9, "the meal gives its gain, minus the hour it took");
+  S.doAct(s, W, "eat", ALWAYS);
+  assert.equal(s.inv.cooked, 1, "no item named: the best food goes first");
+});
+
+test("eating a food that is not in the pack fails without spending time", () => {
+  const s = at(2, 2, { hunger: 40 });
+  s.inv.cooked = 1;
+  const r = S.doAct(s, W, "eat", ALWAYS, { item: "fish" });
+  assert.equal(r.ok, false);
+  assert.match(r.msg, /no fish/);
+  assert.equal(s.time, 0);
+  assert.equal(s.inv.cooked, 1);
+  assert.equal(S.doAct(s, W, "eat", ALWAYS, { item: "wood" }).ok, true, "an unknown item name is ignored: the best food is eaten");
+});
+
+test("raw food named on purpose still rolls its illness chance", () => {
+  const s = at(2, 2, { hunger: 40 });
+  s.inv.fish = 2;
+  assert.match(S.doAct(s, W, "eat", NEVER, { item: "fish" }).msg, /raw fish/);
+  assert.equal(s.illness, 0);
+  assert.match(S.doAct(s, W, "eat", ALWAYS, { item: "fish" }).msg, /makes you ill/);
+  assert.equal(s.illness, 1);
+});
+
+test("a plan may name the food to eat; anything else is dropped", () => {
+  const p = S.sanitizePlan({ steps: [{ act: "eat", item: "berries" }, { act: "eat", item: "gold" }, { act: "eat", item: 5 }, { act: "fish", item: "berries" }] }, W);
+  assert.deepEqual(p.steps, [{ act: "eat", item: "berries" }, { act: "eat" }, { act: "eat" }, { act: "fish" }]);
+  const s = at(2, 2, { hunger: 40 });
+  s.inv.cooked = 1; s.inv.berries = 1;
+  S.runPlan(s, W, p, ALWAYS);
+  assert.deepEqual([s.inv.berries, s.inv.cooked], [0, 0], "the named berries went first, then the best food");
+});

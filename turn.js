@@ -89,6 +89,42 @@ ${m || "(no memory yet)"}`;
   ];
   const endText = g => g.escaped ? "A ship answers your signal fires. You are rescued!" : "You did not survive: you " + (g.cause || "died") + ".";
 
+  // ---- Item menu ----
+  // Tapping a pack item opens a small menu instead of acting at once: what you can do with it right now (and why not, when you cannot) and a
+  // "Check" text about it. Each action's cmd goes straight to localPlan, so the menu can never offer something the engine would refuse to parse.
+  const ITEM_NAMES = { wood: "Wood", berries: "Berries", fish: "Fish", meat: "Meat", cooked: "Cooked food", herbs: "Herbs" };
+  const burning = g => (g.fires || []).some(f => f.until > g.time);
+  function itemMenu(item, g, world) {
+    if (!Object.hasOwn(ITEM_NAMES, item) || !g || !world) return null;
+    const n = g.inv[item] || 0, W = Sv.WOOD, E = Sv.EAT, code = Sv.tile(world, g.x, g.y), acts = [], hungry = Sv.MAX_NEED - 5;
+    const add = (label, cmd, hint, why, log) => acts.push({ label, cmd, hint, why: why || "", log: log || label.toLowerCase() });
+    const lack = need => g.inv.wood < need ? "Needs " + need + " wood (you have " + g.inv.wood + ")" : "";
+    const notHungry = g.hunger >= hungry ? "You are not hungry" : "";
+    const hungerNow = " Right now your hunger is " + Sv.needLabel(Math.round(g.hunger)) + ".";
+    const odds = r => Math.round(r * 10) + " in 10";
+    let info = "";
+    if (item === "wood") {
+      add("Light a campfire", "fire", W.fire + " wood, burns " + Sv.FIRE_TICKS + " hours",
+        lack(W.fire) || (code === "W" ? "You cannot light a fire on water" : Sv.fireNear(g) ? "A fire is already burning here" : Sv.weatherOf(g) === "storm" && !Sv.sheltered(g) ? "The storm snuffs out an open fire: shelter first" : ""));
+      add("Build a shelter", "shelter", W.shelter + " wood, on this tile",
+        lack(W.shelter) || (Sv.sheltered(g) ? "You already have a shelter here" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
+      add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
+        lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ""));
+      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + " and a signal fire " + W.signal + ".";
+    } else if (item === "berries" || item === "cooked") {
+      add("Eat", { act: "eat", item }, "+" + E[item].gain + " hunger", notHungry, "eat " + ITEM_NAMES[item].toLowerCase());
+      info = "You carry " + n + (item === "berries" ? " berries. " : " cooked portions. ") + "Each one restores " + E[item].gain + " hunger and is safe to eat." + hungerNow;
+    } else if (item === "fish" || item === "meat") {
+      add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + odds(E[item].risk) + " chance of illness", notHungry, "eat raw " + item);
+      add("Cook all raw food", "cook", "at a fire, then +" + E.cooked.gain + " hunger each and safe", burning(g) ? "" : "No fire is burning");
+      info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger but it makes you ill about " + odds(E[item].risk) + " times. Cooked at a fire it is safe and restores " + E.cooked.gain + "." + hungerNow;
+    } else {
+      add("Treat wounds", "treat", "uses 1 herb", g.injury || g.illness ? "" : "You are not hurt or ill");
+      info = "You carry " + n + " herbs. One treats an injury or an illness. Foraging finds them, most often in swamps.";
+    }
+    return { item, title: ITEM_NAMES[item], count: n, info, actions: acts };
+  }
+
   // ---- Narration policy: the AI is called only when it adds story ----
   // Which story markers a state starts with: the terrain already seen and the last day whose nightfall was told.
   const startMarks = (g, world) => ({ seen: [Sv.tile(world, g.x, g.y)], nightDay: Sv.isNight(g.time) ? Sv.dayNum(g.time) : 0 });
@@ -171,6 +207,6 @@ ${m || "(no memory yet)"}`;
     return save;
   }
 
-  const api = { MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave };
+  const api = { ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();
