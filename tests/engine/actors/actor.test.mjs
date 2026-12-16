@@ -140,6 +140,7 @@ test("balance: stock capacity and regrowth scale with the living party", () => {
 
 test("balance: haul is per actor, so total haul scales with who works", () => {
   const g = party(3);
+  for (const a of g.actors.slice(1)) a.stance = "follow"; // the mirroring below is follow behaviour
   let total = 0;
   for (let i = 0; i < 3; i++) {
     const v = S.actorView(g, i), ev = S.doAct(v, world, "chop", () => 0.5);

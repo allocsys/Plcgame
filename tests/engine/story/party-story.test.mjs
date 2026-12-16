@@ -20,7 +20,7 @@ test("party prompt: whole party in one call, capped per actor and in total at pa
   for (const line of block.replace(/^PARTY: /, "").split(" | "))
     assert.ok(line.length <= T.PARTY_PROMPT.perActor, line.length + ": " + line);
   assert.match(block, /Hero \(hero, you plan for them/);
-  assert.match(block, /Mara \(companion, follow, hp \d+\/\d+, hunger critical/);
+  assert.match(block, /Mara \(companion, work, hp \d+\/\d+, hunger critical/);
   assert.match(block, /fishing/);
   assert.match(block, /mood \w+/);
   assert.match(block, /Ivo .*bond devoted/);

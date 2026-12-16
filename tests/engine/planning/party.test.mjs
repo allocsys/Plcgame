@@ -30,12 +30,14 @@ test("stances: dialogue proposals set stance and orders on accept", () => {
 
 test("follow: stays near the hero and mirrors the hero's plan on another tile", () => {
   const g = party();
+  g.actors[1].stance = "follow";
   g.actors[1].x = 8; g.actors[1].y = 2; // left behind: she walks back
   const r = run(g, [{ act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }]);
   assert.ok(Math.abs(g.actors[1].x - g.x) + Math.abs(g.actors[1].y - g.y) <= 3,
     "follow closes the gap: " + g.actors[1].x + "," + g.actors[1].y);
   assert.match(msgs(r), /Mara: walking — following Hero/);
   const h = party();
+  h.actors[1].stance = "follow";
   run(h, [{ act: "chop" }]);
   assert.ok(h.actors[1].inv.wood > 0 || h.actors[1].task?.act === "chop",
     "mirroring: Mara chops too, claimed on her own tile");
@@ -213,6 +215,14 @@ test("relation hooks: ordered plan worked/failed, help, rationed shared meal", (
   assert.ok(ev.notes.some(n => /takes their share/.test(n)), ev.notes.join(" | "));
 });
 
+test("companions start in work stance; a saved stance is kept", () => {
+  const g = party();
+  assert.equal(g.actors[1].stance, "work");
+  g.actors[1].stance = "guard";
+  const back = S.cleanState(JSON.parse(JSON.stringify(g)), world);
+  assert.equal(back.actors[1].stance, "guard");
+});
+
 test("old saves default stance, campSense, task and order; junk is cleaned", () => {
   const g = party();
   const raw = JSON.parse(JSON.stringify(g));
@@ -260,6 +270,7 @@ test("relation hooks: failed plan, rescue, share and go orders; caution acts soo
   run(m, [{ act: "wait" }, { act: "wait" }], S.seeded(3));
   assert.equal(m.inv.cooked, 1); assert.equal(m.actors[1].inv.cooked, 1);
   const v = party();
+  v.actors[1].stance = "follow";
   S.persuade(v, v.actors[1], S.makeProposal("go", { to: "forest" }), () => 0);
   run(v, Array.from({ length: 4 }, () => ({ act: "wait" })), S.seeded(3));
   assert.ok(v.actors[1].y <= 1, "she walked to the forest: " + v.actors[1].x + "," + v.actors[1].y);
