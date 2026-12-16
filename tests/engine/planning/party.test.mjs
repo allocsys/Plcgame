@@ -213,6 +213,14 @@ test("relation hooks: ordered plan worked/failed, help, rationed shared meal", (
   assert.ok(ev.notes.some(n => /takes their share/.test(n)), ev.notes.join(" | "));
 });
 
+test("companions start in work stance; a saved stance is kept", () => {
+  const g = party();
+  assert.equal(g.actors[1].stance, "work");
+  g.actors[1].stance = "guard";
+  const back = S.cleanState(JSON.parse(JSON.stringify(g)), world);
+  assert.equal(back.actors[1].stance, "guard");
+});
+
 test("old saves default stance, campSense, task and order; junk is cleaned", () => {
   const g = party();
   const raw = JSON.parse(JSON.stringify(g));
