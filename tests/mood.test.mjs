@@ -169,7 +169,7 @@ test("saves: mood, effects and meals round-trip; an old save starts steady; corr
   assert.equal(back.mood, 72); assert.deepEqual(back.effects, s.effects); assert.deepEqual(back.meals, s.meals); assert.equal(back.lastRest, 1.15);
   const corrupt = S.cleanState({ time: 100, mood: 999, lastRest: 9, effects: [{ kind: "nope", until: 199 }, { kind: "rested", until: 90 }, { kind: "rested", until: 110 }, { kind: "sore", until: 120 }, { kind: "inspired", until: 9999 }],
     meals: [{ kind: "wood", at: 99 }, { kind: "berries", at: 1 }, { kind: "dried", at: 99 }] }, world);
-  assert.equal(corrupt.mood, 100); assert.equal(corrupt.lastRest, 1.15);
+  assert.equal(corrupt.mood, 100); assert.equal(corrupt.lastRest, S.HUT_REST); // capped at a bed in a hut, the best rest
   assert.deepEqual(corrupt.effects.map(e => e.kind), ["sore", "inspired"], "unknown, expired and opposite-cancelled effects drop");
   assert.ok(corrupt.effects.find(e => e.kind === "inspired").until <= 100 + Mood.EFFECTS.inspired.dur, "durations are capped");
   assert.deepEqual(corrupt.meals, [{ kind: "dried", at: 99 }], "only remembered food, only recent");

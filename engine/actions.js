@@ -9,7 +9,7 @@
 // c is the situation, E the engine (survival.js). To add an action, add an entry; survival.js needs no change.
 (function () {
   "use strict";
-  function create({ WOOD, BED, GARMENTS, TOOLS, TRAPS, repairCost, FIRE_TICKS, KINDS, Items }) {
+  function create({ WOOD, BED, GARMENTS, TOOLS, TRAPS, BUILDINGS, repairCost, FIRE_TICKS, FIRE_TICKS_PIT, KINDS, Items }) {
     // The next step to gather what a recipe lacks, or null when it is all in the pack (or nowhere to get it).
     // `what` names the thing being made or mended, for the line the player reads.
     const gatherFor = (c, E, recipe, what) => {
@@ -37,6 +37,36 @@
         ...[...new Set([...Object.values(s.worn || {}), ...(s.gear || [])])].filter(k => GARMENTS[k]).map(k => [k, Number.isInteger(s.wear?.[k]) ? s.wear[k] / GARMENTS[k].life : 1])]
         .filter(([k]) => repairCost(s, k)).sort((a, b) => a[1] - b[1]);
       return worn[0]?.[0] || null;
+    };
+    // A building (expansion E): one entry per kind, driven by BUILDINGS in survival.js. prep gathers the
+    // recipe first (wood, leaves, stones, hides, each gathered where it grows); run checks the tile, the
+    // cap and the pack, pays, spends the ticks and puts the building on this tile. The hut is the odd one:
+    // it upgrades a shelter, so its prep and checks are its own (opts).
+    const building = (kind, ticks, opts = {}) => {
+      const d = BUILDINGS[kind];
+      return {
+        ticks, base: null, needs: costText(d.make) + (kind === "hut" ? ", on a shelter" : ", built on this tile") + " (at most " + d.max + ")",
+        info: (kind === "hut" ? "upgrade your shelter to a hut" : "build a " + d.name) + ": " + d.info,
+        skill: "building", trains: ["building"], worky: true, labour: true,
+        bill: () => ({ ...d.make }),
+        prep(c, E) {
+          if (opts.prep) return opts.prep(c, E);
+          if (opts.here(E, c.s) || opts.count(c.s) >= d.max) return null; // refused in place, not after gathering
+          return gatherFor(c, E, d.make, "a " + d.name);
+        },
+        run(c, E) {
+          const { s, code, r, inv, spend } = c;
+          const bad = opts.check ? opts.check(c, E) : opts.here(E, s) ? "You already have a " + d.name + " here."
+            : opts.count(s) >= d.max ? "You cannot keep up more than " + d.max + " " + d.name + "s."
+            : d.ground && !d.ground.includes(code) ? (code === "M" ? "The swamp is too wet to build on." : code === "W" ? "You cannot build on water." : "The ground here will not take a " + d.name + ".") : null;
+          if (bad) return r(false, bad);
+          if (Object.entries(d.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(d.make) + " for a " + d.name + ".");
+          for (const [m, n] of Object.entries(d.make)) inv[m] -= n;
+          const notes = spend();
+          opts.put(s, E);
+          return r(true, opts.done, notes);
+        }
+      };
     };
     return {
       goto: {
@@ -277,6 +307,7 @@
           const { LOW, MAX_NEED, RAW, WOOD, bestFood, recalls, nearKind, stormy } = E;
           const f = bestFood(s);
           if (step.item || s.hunger >= MAX_NEED - 5) return null;
+          if (!f && E.storedFood(s) > 0) return { act: "retrieve", why: "You have food in the storage pit, so you fetch it first." };
           if (!f) return food(false);
           // A cook by habit: raw food gets cooked first when the character knows better, unless he is starving.
           if (RAW.includes(f) && s.hunger >= LOW - 5 && recalls(s, "cook")) {
@@ -317,6 +348,7 @@
         prep(c, E) {
           const { s, w, inv, wood, food } = c;
           const { WOOD, homeGo, nearKind, raw, sheltered, stormy } = E;
+          if (!raw(s) && (s.stores || []).some(t => Object.keys(t.food || {}).some(k => E.Items[k]?.eat?.cooksTo))) return { act: "retrieve", why: "Your raw food is in the storage pit, so you fetch it first." };
           if (!raw(s)) return inv.cooked ? null : food(true);
           if (nearKind(s, w, "fire")) return null;
           if (stormy(s, w)) return homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
@@ -346,16 +378,17 @@
         },
         run(c, E) {
           const { s, world, code, r, inv, roll, spend, fate } = c;
-          const { FIRE_TICKS, WOOD, dry, fireNear, learn, sheltered, stormy, weatherOf } = E;
+          const { FIRE_TICKS, FIRE_TICKS_PIT, WOOD, dry, fireNear, firepitAt, learn, sheltered, stormy, weatherOf } = E;
+          const pit = firepitAt(s, s.x, s.y);
           if (code === "W") return r(false, "You cannot light a fire on water.");
           if (fireNear(s)) return r(false, "A fire is already burning here.");
-          if (stormy(s, world)) return r(false, weatherOf(s) === "thunder" ? "The thunderstorm snuffs out your tinder. Build a shelter first." : "The storm snuffs out your tinder. Build a shelter first.", [learn(s, "storm")].filter(Boolean));
+          if (stormy(s, world) && !pit) return r(false, weatherOf(s) === "thunder" ? "The thunderstorm snuffs out your tinder. Build a shelter first." : "The storm snuffs out your tinder. Build a shelter first.", [learn(s, "storm")].filter(Boolean));
           if (inv.wood < WOOD.fire) return r(false, "You need " + WOOD.fire + " wood.");
           inv.wood -= WOOD.fire;
           const ok = roll(), notes = spend();
-          if (!ok) { inv.wood += 1; return r(false, (dry(s, world) ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.") + fate(false), notes); }
-          s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + FIRE_TICKS }].slice(-6);
-          return r(true, "You light a campfire." + fate(true), notes);
+          if (!ok) { inv.wood += 1; return r(false, (dry(s, world) || pit ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.") + fate(false), notes); }
+          s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + (pit ? FIRE_TICKS_PIT : FIRE_TICKS) }].slice(-6);
+          return r(true, pit ? "You light a fire in the stone firepit." + fate(true) : "You light a campfire." + fate(true), notes);
         }
       },
       shelter: {
@@ -373,6 +406,7 @@
           const { s, world, code, r, inv, spend } = c;
           const { WOOD, caveHere, here, sheltered } = E;
           if (caveHere(s, world)) return r(false, "The cave already shelters you here.");
+          if (E.hutHere(s)) return r(false, "You already have a hut here.");
           if (sheltered(s)) return r(false, "You already have a shelter here.");
           if (code === "R") return r(false, "The rocks are too hard to build on.");
           if (code === "M") return r(false, "The swamp is too wet to build on.");
@@ -428,7 +462,7 @@
           const { STIFF_TICKS, advance, bedHere, caveHere, sheltered } = E;
           const bare = !sheltered(s, world) && !bedHere(s), notes = advance(s, a.ticks, "sleep", rng, world);
           if (bare && !s.over) { s.stiff = s.time + STIFF_TICKS; notes.push("You wake stiff and sore from the bare ground."); }
-          return r(true, caveHere(s, world) ? (bedHere(s) ? "You sleep on a bed of leaves in the cave." : "You sleep in the cave, out of the weather.") : sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
+          return r(true, caveHere(s, world) ? (bedHere(s) ? "You sleep on a bed of leaves in the cave." : "You sleep in the cave, out of the weather.") : E.hutHere(s) && bedHere(s) ? "You sleep on a bed of leaves in your hut." : E.hutHere(s) ? "You sleep in your hut, warm and dry." : sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
         }
       },
       treat: {
@@ -827,6 +861,157 @@
           const notes = spend();
           s.gear = [...new Set([...(s.gear || []), name])].slice(-8); s.worn = { ...s.worn, [slot]: null };
           return r(true, "You take off the " + GARMENTS[name].name + ".", notes);
+        }
+      },
+      hut: building("hut", 8, {
+        here: (E, s) => E.hutHere(s), count: s => (s.huts || []).length,
+        done: "You upgrade your shelter to a hut: solid walls, a hide door and a proper roof.",
+        prep(c, E) {
+          const { s, inv, wood } = c, d = BUILDINGS.hut;
+          if (E.hutHere(s) || (s.huts || []).length >= d.max) return null;
+          const upgradable = (s.shelters || []).some(p => !(s.huts || []).includes(p));
+          if (!upgradable) { // no shelter to upgrade: gather for both, put the shelter up, then upgrade it
+            const total = E.WOOD.shelter + d.make.wood;
+            return wood(total, "a shelter and a hut") || (inv.wood >= total ? { act: "shelter", why: "A hut starts as a shelter, so you build one first." } : null);
+          }
+          return gatherFor(c, E, d.make, "a hut");
+        },
+        check(c, E) {
+          const { s } = c;
+          if (E.hutHere(s)) return "You already have a hut here.";
+          if (!(s.shelters || []).includes(E.here(s))) return "A hut upgrades a shelter: build a shelter here first.";
+          if ((s.huts || []).length >= BUILDINGS.hut.max) return "You cannot keep up more than " + BUILDINGS.hut.max + " huts.";
+          return null;
+        },
+        put(s, E) { s.huts = [...(s.huts || []), E.here(s)].slice(-BUILDINGS.hut.max); }
+      }),
+      storage: building("storage", 6, {
+        here: (E, s) => !!E.storeAt(s, s.x, s.y), count: s => (s.stores || []).length,
+        done: "You dig a storage pit and line it with wood and stones.",
+        put(s) { s.stores = [...(s.stores || []), { x: s.x, y: s.y, food: {} }]; }
+      }),
+      stash: {
+        ticks: 1, base: null, needs: "a storage pit and food in the pack", info: "put the food you carry into the storage pit (up to 12 portions; it ages at half rate there, batches and their ages kept)",
+        worky: true, at: "storage",
+        prep(c, E) {
+          const { s, inv } = c;
+          if ((s.stores || []).length || !E.FOOD.some(k => inv[k] > 0)) return null;
+          return gatherFor(c, E, BUILDINGS.storage.make, "a storage pit") || { act: "storage", why: "You need a storage pit first, so you dig one." };
+        },
+        run(c, E) {
+          const { s, r, inv, spend } = c, { FOOD, STORE_CAP, storeAt } = E, pit = storeAt(s, s.x, s.y);
+          if (!pit) return r(false, "There is no storage pit here.");
+          const notes = spend();
+          let room = STORE_CAP - E.storedCount(pit);
+          if (room <= 0) return r(false, "The storage pit is full.", notes);
+          // Oldest batches first, across kinds, so what would turn soonest is what gets the pit's slow ageing.
+          const batches = FOOD.flatMap(k => {
+            const list = (s.batches?.[k] || []).map(b => ({ k, b })), batched = list.reduce((n, e) => n + e.b[0], 0);
+            if (inv[k] > batched) list.push({ k, b: [inv[k] - batched, s.time], loose: true }); // unbached food counts as fresh
+            return list;
+          }).sort((a, b) => a.b[1] - b.b[1]);
+          const moved = [];
+          for (const { k, b } of batches) {
+            if (room <= 0) break;
+            const n = Math.min(room, b[0], inv[k]);
+            if (n <= 0) continue;
+            b[0] -= n; inv[k] -= n; room -= n;
+            const list = pit.food[k] = pit.food[k] || [], same = list.find(x => x[1] === b[1] && x[2] === s.time);
+            if (same) same[0] += n; else list.push([n, b[1], s.time]);
+            list.sort((a, b2) => a[1] - b2[1]);
+            moved.push(n + " " + k);
+          }
+          for (const k of FOOD) if (s.batches?.[k]) s.batches[k] = s.batches[k].filter(b => b[0] > 0);
+          if (!moved.length) return r(false, "You have no food to store.", notes);
+          return r(true, "You stash " + moved.join(" and ") + " in the storage pit (" + E.storedCount(pit) + "/" + STORE_CAP + ").", notes);
+        }
+      },
+      retrieve: {
+        ticks: 1, base: null, needs: "food in a storage pit", info: "take the food out of the storage pit, oldest first; the time it spent ageing slowly there is credited back to its age",
+        worky: true, at: "storage",
+        run(c, E) {
+          const { s, r, inv, spend } = c, { STORE_RATE, stock, storeAt } = E, pit = storeAt(s, s.x, s.y);
+          if (!pit) return r(false, "There is no storage pit here.");
+          if (!E.storedCount(pit)) return r(false, "The storage pit is empty.");
+          const notes = spend(), got = [];
+          for (const k of Object.keys(pit.food)) {
+            const list = pit.food[k].sort((a, b) => a[1] - b[1]);
+            while (list.length && inv[k] < 99) {
+              const [n, stamp, at] = list[0], take = Math.min(n, 99 - inv[k]);
+              // Half the pit time never counted against the food: credit it to the batch's stamp.
+              stock(s, k, take, Math.min(s.time, stamp + Math.floor((s.time - at) * (1 - STORE_RATE))));
+              list[0][0] -= take; if (!list[0][0]) list.shift();
+              got.push(take + " " + k);
+            }
+            if (!list.length) delete pit.food[k];
+          }
+          if (!got.length) return r(false, "Your pack is full.", notes);
+          return r(true, "You take " + got.join(" and ") + " from the storage pit.", notes);
+        }
+      },
+      firepit: building("firepit", 4, {
+        here: (E, s) => E.firepitAt(s, s.x, s.y), count: s => (s.firepits || []).length,
+        done: "You ring a stone firepit, deep and sheltered from the wind.",
+        put(s) { s.firepits = [...(s.firepits || []), [s.x, s.y]]; }
+      }),
+      lookout: building("lookout", 8, {
+        here: (E, s) => E.lookoutAt(s, s.x, s.y), count: s => (s.lookouts || []).length,
+        done: "You raise a lookout platform on lashed poles.",
+        put(s) { s.lookouts = [...(s.lookouts || []), [s.x, s.y]]; }
+      }),
+      climb: {
+        ticks: 2, base: null, needs: "a lookout platform", info: "climb the lookout and look around: places within three tiles are spotted, animal sign nearby is read, and tomorrow's sky is judged from up high",
+        skill: "foraging", trains: ["foraging"], worky: true, at: "lookout",
+        run(c, E) {
+          const { s, world, r, spend } = c;
+          if (!E.lookoutAt(s, s.x, s.y)) return r(false, "There is no lookout platform here.");
+          const notes = spend(), scan = E.scanLookout(s, world);
+          if (scan.found.length) notes.push(...E.moodGrant(s, "inspired"));
+          const bits = [];
+          if (scan.found.length) bits.push("you spot " + scan.found.map(k => E.SITES[k].title).join(" and "));
+          if (scan.sign.length) bits.push("sign nearby: " + scan.sign.join(", "));
+          return r(true, "You climb the lookout and look around" + (bits.length ? ": " + bits.join("; ") + "." : ".") + " " + E.forecast(s).text, notes);
+        }
+      },
+      garden: building("garden", 5, {
+        here: (E, s) => !!E.gardenAt(s, s.x, s.y), count: s => (s.gardens || []).length,
+        done: "You clear a garden plot and fence it with sticks and leaves.",
+        put(s) { s.gardens = [...(s.gardens || []), { x: s.x, y: s.y, planted: null, done: null }]; }
+      }),
+      plant: {
+        ticks: 2, base: null, needs: "an empty garden plot and " + "2 berries", info: "plant berries in the garden plot; ripe in about three days (rain hurries growth, cold and storm slow it), then harvest",
+        skill: "foraging", trains: ["foraging"], worky: true, at: "garden",
+        prep(c, E) {
+          const { s, inv } = c;
+          if (!(s.gardens || []).some(t => t.planted == null)) {
+            if ((s.gardens || []).length >= BUILDINGS.garden.max) return null; // refused in place
+            return gatherFor(c, E, BUILDINGS.garden.make, "a garden plot") || { act: "garden", why: "You need a garden plot first, so you clear one." };
+          }
+          return inv.berries < E.PLANT_BERRIES && E.nearKind(s, c.w, "forage") ? { act: "forage", why: "You need berries to plant, so you gather some first." } : null;
+        },
+        run(c, E) {
+          const { s, r, inv, spend } = c, plot = E.gardenAt(s, s.x, s.y);
+          if (!plot) return r(false, "There is no garden plot here.");
+          if (plot.planted != null) return r(false, E.gardenRipe(s, plot) ? "The berries are ripe: harvest them first." : "Something is already growing here.");
+          if (inv.berries < E.PLANT_BERRIES) return r(false, "You need " + E.PLANT_BERRIES + " berries to plant.");
+          E.unstock(s, "berries", E.PLANT_BERRIES);
+          const notes = spend();
+          plot.planted = s.time; plot.done = s.time + E.GROW_TICKS;
+          return r(true, "You plant berries in the garden plot. They should ripen in about three days; rain will hurry them.", notes);
+        }
+      },
+      harvest: {
+        ticks: 2, base: null, needs: "a ripe garden plot", info: "harvest the ripe berries from the garden plot (5 portions; left too long past ripe, the crop rots)",
+        skill: "foraging", trains: ["foraging"], worky: true, at: "garden",
+        run(c, E) {
+          const { s, r, spend } = c, plot = E.gardenAt(s, s.x, s.y);
+          if (!plot) return r(false, "There is no garden plot here.");
+          if (plot.planted == null) return r(false, "Nothing is planted here.");
+          if (!E.gardenRipe(s, plot)) return r(false, "The berries are not ripe yet (about " + Math.max(1, Math.ceil((plot.done - s.time) / 24)) + " day" + (plot.done - s.time > 24 ? "s" : "") + " to go).");
+          const notes = spend();
+          plot.planted = null; plot.done = null;
+          E.stock(s, "berries", E.GARDEN_YIELD);
+          return r(true, "You harvest " + E.GARDEN_YIELD + " portions of berries from the garden plot.", notes);
         }
       },
       wait: {

@@ -8,7 +8,7 @@
 
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
-    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap",
+    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap", hut: "hut", "storage pit": "storage", chest: "storage", storehouse: "storage", "fire pit": "firepit", firepit: "firepit", hearth: "firepit", lookout: "lookout", platform: "lookout", garden: "garden", plot: "garden", "garden plot": "garden",
     wreck: "wreck", shipwreck: "wreck", boat: "wreck", cave: "cave", cavern: "cave", spring: "spring",
     // Hinglish and a few more names
     jungle: "forest", van: "forest", pani: "water", paani: "water", nadi: "water", jheel: "water", talab: "water", samundar: "water", kinara: "water", kinaare: "water",
@@ -37,7 +37,17 @@
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
     ["stoke", `(?:stoke|feed|tend|refuel|restoke|top up)${some} (?:camp ?)?fire|(?:add|put)${some} (?:wood|logs?|firewood) (?:on|onto|to|in)${some} (?:camp ?)?fire|keep the fire (?:going|burning|alive)|aag (?:mein|me) lakdi (?:dalo|daalo)`],
     ["fire", `(?:light|make|build|start|kindle)${some} (?:camp ?)?fire|(?:camp ?)?fire|aag (?:jalao|lagao)`],
-    ["shelter", `(?:build|make|put up|set up)${some} (?:shelter|hut|lean-to)|build|shelter|(?:ghar|jhopdi) banao`],
+    ["hut", `(?:upgrade|rebuild|turn)${some} (?:shelter|lean-to)(?: into| to)?${some} hut|(?:build|make|put up)${some} hut|hut`],
+    ["storage", `(?:build|make|dig|put up)${some} (?:storage pit|storage|storehouse|chest|pit)|storage pit`],
+    ["stash", `(?:stash|store|put)${some} (?:food|berries|fish|meat|crab|eggs)(?: in| into)?${some} (?:storage pit|pit|chest|storehouse)|stash${some} food`],
+    ["retrieve", `(?:retrieve|fetch|get|take)${some} (?:stored food|food)(?: from| out of)?${some} (?:storage pit|pit|chest|storehouse)|retrieve${some} food`],
+    ["firepit", `(?:build|make|ring|put up)${some} (?:stone )?(?:fire ?pit|hearth)|fire ?pit`],
+    ["lookout", `(?:build|make|put up|raise)${some} (?:lookout(?: platform)?|platform|watchtower|tower)|lookout platform`],
+    ["climb", `(?:climb|go up)${some} (?:lookout|platform|tower)|climb up and look(?: around)?|look around from${some} (?:lookout|platform)`],
+    ["garden", `(?:build|make|clear|dig|put up)${some} (?:garden(?: plot)?|plot)|garden plot`],
+    ["plant", `plant${some} (?:berries|seeds|crop)(?: in${some} (?:garden|plot))?|plant berries`],
+    ["harvest", `harvest${some} (?:berries|garden|plot|crop)|pick${some} (?:ripe )?berries from${some} (?:garden|plot)`],
+    ["shelter", `(?:build|make|put up|set up)${some} (?:shelter|lean-to)|build|shelter|(?:ghar|jhopdi) banao`],
     ["sleep", `(?:go to )?(?:sleep|rest|bed)(?: (?:a while|a bit|for the night))?|take a (?:nap|rest)|lie down|nap|get some (?:sleep|rest)|turn in|so ?jao|aaram karo`],
     ["wait", `wait(?: a (?:while|bit|moment))?|stay put|hang around|hold on|ruko`],
     ["hunt", `(?:fight|attack|kill|spear)${boar}`, { fight: true }],
@@ -196,6 +206,9 @@
     if ((g.drying || []).some(d => g.time >= d.done)) add("collect the dried food");
     if (Sv.seenSite(g, "wreck") && !Sv.siteState(g, "wreck").looted) add("search the wreck");
     if ((g.traps || []).some(t => g.time - t.set >= 12)) add("check the traps");
+    if ((g.gardens || []).some(t => t.planted != null && g.time >= t.done)) add("harvest the garden");
+    if (g.hunger < 50 && Sv.storedFood(g) > 0 && !food) add("retrieve food from the pit");
+    if (Sv.FOOD.reduce((n, k) => n + g.inv[k], 0) >= 6 && (g.stores || []).length) add("stash food in the pit");
     if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood");
     if (Sv.raw(g) >= 3 && Sv.findNear(world, g, "rack", 6)) add("hang the food to dry");
     if (g.water?.dirty > 0 && fire) add("boil water");

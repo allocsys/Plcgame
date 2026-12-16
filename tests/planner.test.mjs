@@ -56,7 +56,7 @@ test("a new item is one entry: pack, typing, gathering and the menu pick it up",
     g.inv.coconut = 2;
     console.log(JSON.stringify([Sv.FOOD.includes("coconut"), I.parse("gather 3 coconuts").steps[0].act, T.itemMenu("coconut", g, w).actions.map(a => a.label)]));`;
   const out = JSON.parse(execFileSync(process.execPath, ["-e", code], { cwd: new URL("..", import.meta.url) }));
-  assert.deepEqual(out, [true, "forage", ["Eat", "Gather coconuts"]]);
+  assert.deepEqual(out, [true, "forage", ["Eat", "Stash food in the pit", "Gather coconuts"]]);
 });
 
 test("tiredness: rest before work starts to suffer, or stop when there is no time to sleep", () => {

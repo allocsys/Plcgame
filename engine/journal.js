@@ -21,6 +21,14 @@
     out.push(h("Sky"), p("Today: " + Survival.WEATHER[Survival.weatherOf(g)].name + ". " + Survival.forecast(g).text));
     const moodLine = "Mood: " + Mood.band(g).kind + " (" + Math.round(Mood.moodOf(g)) + "/100)" + (Mood.report(g).length ? ", " + Mood.report(g).map(r => r.label + " for " + r.left + " more ticks").join(", ") : "") + ".";
     out.push(h("Spirits"), p(moodLine));
+    const buildings = [
+      ...(g.huts || []).map(p => "hut at " + p + " (warm, safe, the best rest with a bed)"),
+      ...(g.stores || []).map(t => "storage pit at " + t.x + "," + t.y + " holding " + Survival.storedCount(t) + "/" + Survival.STORE_CAP + " portions (ages at half rate)"),
+      ...(g.firepits || []).map(([x, y]) => "stone firepit at " + x + "," + y + " (longer, storm-proof fires)"),
+      ...(g.lookouts || []).map(([x, y]) => "lookout platform at " + x + "," + y + " (climb to spot places and read the sky)"),
+      ...(g.gardens || []).map(t => "garden plot at " + t.x + "," + t.y + (t.planted == null ? " (empty)" : Survival.gardenRipe(g, t) ? " (ripe: harvest)" : " (growing)"))
+    ];
+    if (buildings.length) out.push(h("Buildings"), ul(buildings));
     if ((g.traps || []).length) out.push(h("Traps"), ul(g.traps.map(t => Survival.TRAPS[t.kind].name + " at " + t.x + "," + t.y + ", set " + (g.time - t.set) + " ticks ago, " + t.uses + " checks left")));
     if (S.world) { // the island's wildlife, as drawn on the map: kinds and how to use them, no coordinates to beeline to
       const counts = {};
