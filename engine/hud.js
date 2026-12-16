@@ -23,7 +23,12 @@
     const code = Survival.weatherAt(g.wseed, Math.floor(t)).code, w = Survival.WEATHER[code];
     return { dark: (1 - Survival.daylight(t)).toFixed(2), code, icon: code != "clear" ? w.icon : null, name: code != "clear" ? w.name : null, forecast: Survival.forecast(g) };
   }
-  // The status badges in the order they show: [{ icon, text, cls? }].
+  // The status badges in the order they show: [{ icon, text, cls? }]. Late game used to wall the
+  // top of the phone with a badge per tool, garment and structure, so related state is grouped
+  // (one gear badge, camp badges, one "here" badge; the character sheet lists the detail) and the
+  // list is capped, danger first, then weather, mood and effects. The sky badge the view prepends
+  // (view/hud.js) is the current weather, ahead of all of these.
+  const MAX_BADGES = 10;
   function badges(g, world) {
     const b = (icon, text, cls) => cls ? { icon, text, cls } : { icon, text };
     const w = g.water || { clean: 0, dirty: 0 };
@@ -31,24 +36,47 @@
     const shortFire = (g.fires || []).some(f => f.until > g.time && Math.abs(f.x - g.x) + Math.abs(f.y - g.y) <= 1 && f.until - g.time <= 8);
     const hunted = world && g.time % Survival.DAY_LEN >= 12 && Survival.predatorRisk(shortFire ? { ...g, fires: [] } : g, world) >= 0.01;
     const fc = Survival.forecast(g), notable = ["fog", "heat", "cold", "rain", "storm", "thunder"].includes(fc.code) && g.time % Survival.DAY_LEN >= 8;
-    const mood = Mood.band(g);
-    return [b(mood.icon, "mood: " + mood.kind, mood.kind === "low" || mood.kind === "despairing" ? "bad" : undefined),
-      ...Mood.report(g).map(r => b(r.icon, r.label + " " + r.left, r.good ? undefined : "bad")),
+    const mood = Mood.band(g), effects = Mood.report(g);
+    // Gear: every tool and worn garment in one badge. It only turns bad for a broken tool or the
+    // one nearest breaking, and names that tool; a healthy kit is just a count (plus what he wears).
+    const owned = Object.keys(Survival.TOOLS).filter(k => Survival.hasTool(g, k));
+    const broken = Object.keys(Survival.TOOLS).filter(k => Survival.toolUses(g, k) === 0);
+    const nearly = owned.filter(k => Survival.toolNearly(g, k)).sort((a, c) => Survival.toolUses(g, a) - Survival.toolUses(g, c));
+    const worn = Survival.SLOTS.filter(k => g.worn[k]).map(k => Survival.GARMENTS[g.worn[k]].name);
+    const wornText = worn.length > 1 ? worn.length + " worn" : worn[0];
+    const toolsText = owned.length + (owned.length == 1 ? " tool" : " tools");
+    const gear = broken.length ? b("tools", Survival.TOOLS[broken[0]].name + " broken" + (owned.length ? " \u00B7 " + toolsText : "") + (broken.length > 1 ? " \u00B7 +" + (broken.length - 1) + " broken" : ""), "bad")
+      : nearly.length ? b("tools", toolsText + " \u00B7 " + Survival.TOOLS[nearly[0]].name + " " + Survival.toolUses(g, nearly[0]), "bad")
+      : owned.length ? b("tools", toolsText + (wornText ? " \u00B7 " + wornText : ""))
+      : wornText ? b("shirt", wornText) : null;
+    // Camp state in two badges (what is happening, what is put by) and the structures he stands at in one.
+    const join = parts => parts.length ? b(parts[0][0], parts.map(p => p[1]).join(" \u00B7 ")) : null;
+    const camp = join([...(Survival.fireNear(g) ? [["flame", "fire"]] : []),
+      ...((g.gardens || []).some(t => Survival.gardenRipe(g, t)) ? [["garden", "garden ripe"]] : [])]);
+    const stores = join([...(Survival.storedFood(g) ? [["chest", Survival.storedFood(g) + " stored"]] : []),
+      ...((g.traps || []).length ? [["snare", g.traps.length + (g.traps.length > 1 ? " traps set" : " trap set")]] : [])]);
+    const here = join([...(Survival.caveHere(g, world) ? [["tent", "cave"]] : Survival.hutHere(g) ? [["home", "hut"]] : Survival.sheltered(g) ? [["tent", "shelter"]] : []),
+      ...(Survival.lookoutHere(g) ? [["lookout", "lookout"]] : []),
+      ...(Survival.benchHere(g) ? [["bench", "workbench"]] : []),
+      ...(Survival.bedHere(g) ? [["bed", "bed"]] : [])]);
+    // A raft is only alarming when the hull is actually going: under 40, not merely scratched.
+    const raft = g.raft ? b("raft", "raft " + g.raft.hull + "/100", g.raft.hull < 40 ? "bad" : undefined) : null;
+    const water = Survival.waterCap(g) ? b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined) : null;
+    const danger = [...(hunted ? [b("moon", "predators tonight", "bad")] : []),
+      ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
+      ...Conditions.labels(g).map(l => b("sick", l, "bad")),
+      ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []),
+      ...(raft?.cls ? [raft] : []), ...(gear?.cls ? [gear] : []), ...(water?.cls ? [water] : [])];
+    const all = [...danger,
       ...(notable ? [b(fc.icon, "tomorrow: " + fc.name + (fc.sure ? "" : "?"), ["heat", "cold", "storm", "thunder"].includes(fc.code) ? "bad" : undefined)] : []),
-      ...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(Survival.torchLit(g) ? [b("torch", "torch " + (g.torchUntil - g.time))] : []),
-      ...(g.raft ? [b("raft", "raft " + g.raft.hull + "/100", g.raft.hull < 100 ? "bad" : undefined)] : []), ...(hunted ? [b("moon", "predators tonight", "bad")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.hutHere(g) ? [b("home", "hut")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
-      ...(Survival.lookoutHere(g) ? [b("lookout", "lookout")] : []),
-      ...(Survival.benchHere(g) ? [b("bench", "workbench")] : []),
-      ...((g.gardens || []).some(t => Survival.gardenRipe(g, t)) ? [b("garden", "garden ripe")] : []),
-      ...(Survival.storedFood(g) ? [b("chest", Survival.storedFood(g) + " stored")] : []),
-      ...Object.keys(Survival.TOOLS).filter(k => Survival.hasTool(g, k)).map(k => b(Survival.TOOLS[k].icon, Survival.TOOLS[k].name + " " + Survival.toolUses(g, k), Survival.toolNearly(g, k) ? "bad" : undefined)),
-      ...(Survival.waterCap(g) ? [b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined)] : []),
-      ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
-      ...Survival.SLOTS.filter(k => g.worn[k]).map(k => b("shirt", Survival.GARMENTS[g.worn[k]].name)),
-      ...Conditions.labels(g).map(l => b("sick", l, "bad")), ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
-      ...((g.traps || []).length ? [b("snare", g.traps.length + (g.traps.length > 1 ? " traps set" : " trap set"))] : []),
+      // The mood band is dropped when an effect of the same name already says it, with ticks left.
+      ...(effects.some(r => r.label == mood.kind) ? [] : [b(mood.icon, "mood: " + mood.kind, mood.kind === "low" || mood.kind === "despairing" ? "bad" : undefined)]),
+      ...[...effects].sort((a, c) => a.good - c.good).map(r => b(r.icon, r.label + " " + r.left, r.good ? undefined : "bad")),
       ...(Survival.shipToday(g) ? [b("signal", "sail in sight")] : []),
-      ...(g.signalDays.length ? [b("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : [])];
+      ...(g.signalDays.length ? [b("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []),
+      ...(Survival.torchLit(g) ? [b("torch", "torch " + (g.torchUntil - g.time))] : []),
+      camp, stores, ...(water && !water.cls ? [water] : []), ...(raft && !raft.cls ? [raft] : []), ...(gear && !gear.cls ? [gear] : []), here].filter(Boolean);
+    return all.length > MAX_BADGES ? [...all.slice(0, MAX_BADGES - 1), b("menu", "+" + (all.length - MAX_BADGES + 1) + " more")] : all;
   }
   const location = (g, w) => { const site = w && Survival.siteAt(w, g.x, g.y); return cap(site && Survival.seenSite(g, site.kind) ? Survival.SITES[site.kind].name : Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name) + " (" + g.x + "," + g.y + ")"; };
   // The line in the slim bar: while the game thinks, what it is doing; otherwise the last line of the story (your own commands and dice lines are skipped).
@@ -101,6 +129,6 @@
     return out.slice(0, 5);
   }
 
-  const api = { pack, scene, after, changes, NEEDS, LEVELS, meters, clock, sky, badges, location, peek, status };
+  const api = { pack, scene, after, changes, NEEDS, LEVELS, MAX_BADGES, meters, clock, sky, badges, location, peek, status };
   if (node) module.exports = api; else globalThis.Hud = api;
 })();

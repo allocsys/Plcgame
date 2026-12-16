@@ -184,7 +184,7 @@ test("plain commands, craft panel, HUD and menus cover tools and stones", () => 
   assert.ok(opts.some(o => o.name === "Gather stones"));
   for (const o of opts) assert.ok(T.localPlan(o.act, world), o.name + " runs through localPlan");
   const badge = Hud.badges(g).find(b => /fishing line/.test(b.text));
-  assert.equal(badge.text, "fishing line 4"); assert.equal(badge.cls, "bad", "nearly worn out shows bad");
+  assert.equal(badge.text, "1 tool \u00B7 fishing line 4"); assert.equal(badge.cls, "bad", "nearly worn out shows bad on the gear badge");
   const menu = T.itemMenu("stones", g, world);
   assert.ok(menu.actions.some(a => a.label === "Make a stone axe") && menu.actions.some(a => a.label === "Gather stones"));
   for (const a of menu.actions) assert.ok(T.localPlan(a.cmd, world), a.label);

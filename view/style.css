@@ -41,8 +41,9 @@ header select{max-width:118px}
 /* ---- island view ---- */
 .view{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#1d3325,#08100b)}
 #map{position:absolute;inset:0;display:block;width:100%;height:100%;box-sizing:border-box;object-fit:contain;padding:104px 10px calc(var(--dock) + 8px);touch-action:none;cursor:grab;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-/* shown only while the camera is manual: one tap glides back to following the castaway */
-.follow{position:absolute;z-index:6;right:12px;top:calc(env(safe-area-inset-top) + 148px);display:flex;align-items:center;gap:6px;min-height:40px;padding:7px 14px;border-radius:99px;background:var(--glass);backdrop-filter:blur(8px);border-color:#e8b04a66;color:var(--lamp);font:600 14px system-ui;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+/* shown only while the camera is manual: one tap glides back to following the castaway.
+   Below the capped badge rows and above them (z 25 over the vitals' 20), so badges never bury it. */
+.follow{position:absolute;z-index:25;right:12px;top:calc(env(safe-area-inset-top) + 220px);display:flex;align-items:center;gap:6px;min-height:40px;padding:7px 14px;border-radius:99px;background:var(--glass);backdrop-filter:blur(8px);border-color:#e8b04a66;color:var(--lamp);font:600 14px system-ui;box-shadow:0 3px 12px rgba(0,0,0,.35)}
 .follow .ic{width:18px;height:18px}
 .shade{position:absolute;inset:auto 0 0 0;height:88px;background:linear-gradient(180deg,transparent,rgba(6,10,8,.82));pointer-events:none}
 .quest{
@@ -83,9 +84,9 @@ header select{max-width:118px}
   body:not(.open) #story{display:none}
   body:not(.say) #f{display:none}
   body:not(.say) #sheet{padding-bottom:env(safe-area-inset-bottom)}
-  body:not(.open) #choices{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:8px;padding:2px 14px 8px}
+  body:not(.open) #choices{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:8px;padding:2px 14px 8px;scroll-snap-type:x proximity;scroll-padding-left:14px;mask-image:linear-gradient(90deg,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent)}
   body:not(.open) #choices::-webkit-scrollbar{display:none}
-  body:not(.open) #choices button{flex:none;min-height:40px;padding:6px 14px;border-radius:99px;font-size:14px;white-space:nowrap}
+  body:not(.open) #choices button{flex:none;min-height:40px;max-width:min(86vw,340px);overflow:hidden;text-overflow:ellipsis;padding:6px 14px;border-radius:99px;font-size:14px;white-space:nowrap;scroll-snap-align:start}
   body:not(.open) #choices button::before,body:not(.open) #choices button::after{display:none}
 }
 .hud{flex:none;display:flex;align-items:flex-end;gap:10px;padding:6px 16px 0}
@@ -203,7 +204,8 @@ small{color:var(--mute);line-height:1.55;display:block}
   .pad{bottom:30px;right:22px;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}
   .pad button{min-height:52px}
   .quest{bottom:34px;left:20px;font-size:15px}
-  .follow{top:140px;right:16px}
+  .follow{top:196px;right:16px}
+  .slot.craft{right:0}
   #log{font-size:18.5px;padding:18px 26px 2px}
 }
 @media (prefers-reduced-motion:reduce){body:not(.motion-on) *,body:not(.motion-on) *::before,body:not(.motion-on) *::after{animation:none!important;transition:none!important}}
@@ -246,11 +248,17 @@ button.chip.item:disabled{opacity:.5;cursor:default}
 @keyframes toast{from{opacity:0;transform:translateY(10px)}}
 body.open #toasts{display:none}
 
-/* hotbar: pack items as slots with counts; the last slot opens the craft panel */
-.hotbar{flex:none;display:flex;gap:6px;padding:6px 12px 4px}
-.slot{position:relative;flex:1;min-width:0;max-width:58px;height:46px;min-height:46px;padding:0;border-radius:12px;background:linear-gradient(180deg,var(--raise),var(--panel));border-color:#ffffff22}
+/* hotbar: pack items as slots with counts in a sideways strip (a late-game pack squeezed into
+   one row left 7px pills). Slots stay a readable 48px and snap; the craft and say slots stick
+   to the right edge over the scrolling items, and the gap lets the last item scroll clear. */
+.hotbar{flex:none;display:flex;gap:6px;padding:6px 12px 4px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-left:12px;overscroll-behavior-x:contain}
+.hotbar::-webkit-scrollbar{display:none}
+.slot{position:relative;flex:0 0 48px;width:48px;height:48px;min-height:48px;padding:0;border-radius:12px;background:linear-gradient(180deg,var(--raise),var(--panel));border-color:#ffffff22;scroll-snap-align:start}
+.slot.craft,.slot.say{position:sticky;z-index:2;box-shadow:-8px 0 12px rgba(0,0,0,.45)}
+.slot.craft{right:54px}.slot.say{right:0;box-shadow:14px 0 0 #0f1b14,-8px 0 12px rgba(0,0,0,.45)}
+.hotbar-gap{flex:0 0 102px}
 .slot b{display:block;font-size:22px;line-height:1}
-.slot i{position:absolute;right:4px;bottom:1px;font:700 11.5px system-ui;color:var(--lamp);text-shadow:0 1px 3px #000}
+.slot i{position:absolute;right:3px;bottom:2px;padding:0 4px;border-radius:99px;background:rgba(6,10,8,.72);font:700 12px/1.35 system-ui;font-style:normal;color:var(--lamp)}
 .slot.warn{border-color:var(--bad)}
 .slot.warn::after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 1px 3px #000}
 #recipes{display:flex;flex-direction:column;gap:8px;margin-top:10px}
@@ -265,8 +273,10 @@ body.open #toasts{display:none}
 body.fire .view::before{background:radial-gradient(circle at 50% 45%,rgba(255,150,50,.25),transparent 58%),rgba(18,32,92,calc(var(--dark,0)*.2))}
 .view::after{background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.5))}
 body.hurt .view::after{animation:hurt .7s ease-out}
-/* weather over the world: a tint per kind, falling streaks for rain and storm, lightning in a storm, frost at the edges in a cold snap */
-.wx{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden;opacity:0;transition:opacity 1.2s,background-color 1.2s}
+/* weather over the world but under the HUD (header z 30, vitals z 20, follow z 25): a tint per
+   kind, falling streaks for rain and storm, lightning in a storm, frost at the edges in a cold
+   snap. The top fade keeps streaks and fog banks from seaming across the meters and badges. */
+.wx{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden;opacity:0;transition:opacity 1.2s,background-color 1.2s;mask-image:linear-gradient(180deg,transparent,#000 148px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 148px)}
 .wx::before,.wx::after{content:"";position:absolute;inset:0}
 body.wx-overcast .wx,body.wx-drizzle .wx,body.wx-rain .wx,body.wx-storm .wx,body.wx-cold .wx,body.wx-fog .wx,body.wx-heat .wx,body.wx-calm .wx,body.wx-thunder .wx{opacity:1}
 body.wx-overcast .wx{background:rgba(90,100,112,.14)}
@@ -278,8 +288,8 @@ body.wx-fog .wx{background:linear-gradient(180deg,rgba(210,220,228,.34),rgba(190
 body.wx-heat .wx{background:radial-gradient(ellipse at 50% 30%,rgba(255,190,90,.22),transparent 60%),rgba(255,150,60,.1)}
 body.wx-calm .wx{background:radial-gradient(ellipse at 50% 35%,rgba(255,220,140,.16),transparent 65%)}
 body.wx-thunder .wx{background:rgba(16,22,44,.4)}
-body.wx-fog .wx::before{background:repeating-linear-gradient(178deg,transparent 0 46px,rgba(235,242,248,.28) 46px 62px,transparent 62px 110px);background-size:100% 110px;animation:fogdrift 9s linear infinite}
-@keyframes fogdrift{to{background-position:0 110px}}
+body.wx-fog .wx::before{background:repeating-linear-gradient(178deg,transparent 0,rgba(235,242,248,.16) 70px,transparent 150px);background-size:100% 150px;animation:fogdrift 14s linear infinite}
+@keyframes fogdrift{to{background-position:0 150px}}
 body.wx-heat .wx::before{background:repeating-linear-gradient(88deg,transparent 0 34px,rgba(255,225,170,.13) 34px 36px);background-size:120px 120px;animation:shimmer 2.6s linear infinite}
 @keyframes shimmer{to{background-position:36px 0}}
 body.wx-rain .wx::before,body.wx-storm .wx::before,body.wx-thunder .wx::before{background:repeating-linear-gradient(100deg,transparent 0 11px,rgba(200,220,255,.3) 11px 12px);background-size:120px 120px;animation:rain .6s linear infinite}
@@ -310,8 +320,10 @@ body{--ambient:1}
 .vm.low{border-color:var(--bad);animation:lowpulse 1.1s ease-in-out infinite}
 .vm.low u{background:#e0705fb0}
 @keyframes lowpulse{50%{box-shadow:0 0 0 3px #e0705f55,0 0 14px #e0705faa}}
-.badges{display:flex;gap:6px;flex-wrap:wrap}
-.badge{padding:3px 9px;font-size:12.5px;border:1px solid #ffffff2e;border-radius:99px;background:var(--glass);backdrop-filter:blur(6px);white-space:nowrap}
+/* at most four rows of badges (the engine caps and prioritises the list; this is the backstop
+   for very long badge text on a narrow phone), so the camp and castaway stay in view */
+.badges{display:flex;gap:6px;flex-wrap:wrap;align-content:flex-start;max-height:119px;overflow:hidden}
+.badge{padding:3px 9px;font-size:12.5px;line-height:1.35;border:1px solid #ffffff2e;border-radius:99px;background:var(--glass);backdrop-filter:blur(6px);white-space:nowrap}
 .badge.bad{color:var(--bad);border-color:#e0705f88}
 .chip.bad{color:var(--bad);border-color:#e0705f66}
 

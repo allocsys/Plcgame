@@ -47,6 +47,21 @@ try {
   const fit = await page.evaluate(() => ({ vw: innerWidth, sw: document.documentElement.scrollWidth, last: Math.round([...document.querySelectorAll("#inv button")].at(-1).getBoundingClientRect().right) }));
   ok(fit.vw == 390 && fit.sw <= 390, "no horizontal overflow (viewport " + fit.vw + ", page " + fit.sw + ")");
   ok(fit.last <= 390, "the last hotbar slot is on screen (right edge " + fit.last + ")");
+  // Late-game density: readable slots in a scrolling strip, craft/say stuck to the right edge,
+  // and a capped badge list that cannot wall off the island.
+  const strip = await page.evaluate(() => {
+    const inv = document.querySelector("#inv"), slots = [...inv.querySelectorAll("button")];
+    const box = e => e.getBoundingClientRect();
+    return { w: Math.round(box(slots[0]).width), first: Math.round(box(slots[0]).left),
+      scrolls: inv.scrollWidth > inv.clientWidth,
+      craft: Math.round(box(inv.querySelector("button[aria-label='Make and use']")).right),
+      badges: document.querySelectorAll("#badges .badge").length,
+      badgeH: Math.round(box(document.querySelector("#badges")).height) };
+  });
+  ok(strip.w >= 44 && strip.first >= 0, "hotbar slots are readable and unclipped (" + strip.w + "px, first at " + strip.first + ")");
+  ok(strip.scrolls, "the hotbar scrolls sideways instead of squeezing");
+  ok(strip.craft <= 390 && strip.craft > 200, "the craft slot sticks on screen (right edge " + strip.craft + ")");
+  ok(strip.badges <= 11 && strip.badgeH <= 122, "badges are capped (" + strip.badges + " badges, " + strip.badgeH + "px)");
   const text = await page.evaluate(() => document.body.innerText);
   ok(!/\p{Extended_Pictographic}/u.test(text.replace(/✦/g, "")), "no emoji in the visible text");
   await shot("1-start");
