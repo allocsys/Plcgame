@@ -17,9 +17,10 @@
   }
   const clock = t => ({ night: Survival.isNight(t), icon: Survival.isNight(t) ? "moon" : "sun", text: "Day " + Survival.dayNum(t) + " \u00B7 " + String((t || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00" });
   // How dark it is (0..1 as a string, for a CSS variable) and the weather at time t; icon and name are null when the sky is clear.
+  // forecast is the castaway's guess at tomorrow (Survival.forecast), for the badge and the journal.
   function sky(g, t) {
     const code = Survival.weatherAt(g.wseed, Math.floor(t)).code, w = Survival.WEATHER[code];
-    return { dark: (1 - Survival.daylight(t)).toFixed(2), code, icon: code != "clear" ? w.icon : null, name: code != "clear" ? w.name : null };
+    return { dark: (1 - Survival.daylight(t)).toFixed(2), code, icon: code != "clear" ? w.icon : null, name: code != "clear" ? w.name : null, forecast: Survival.forecast(g) };
   }
   // The status badges in the order they show: [{ icon, text, cls? }].
   function badges(g, world) {
@@ -28,7 +29,9 @@
     // Dusk warning: predators likely tonight and no fire that will last it (a fire about to die warns too).
     const shortFire = (g.fires || []).some(f => f.until > g.time && Math.abs(f.x - g.x) + Math.abs(f.y - g.y) <= 1 && f.until - g.time <= 8);
     const hunted = world && g.time % Survival.DAY_LEN >= 12 && Survival.predatorRisk(shortFire ? { ...g, fires: [] } : g, world) >= 0.01;
-    return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(hunted ? [b("moon", "predators tonight", "bad")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
+    const fc = Survival.forecast(g), notable = ["fog", "heat", "cold", "rain", "storm", "thunder"].includes(fc.code) && g.time % Survival.DAY_LEN >= 8;
+    return [...(notable ? [b(fc.icon, "tomorrow: " + fc.name + (fc.sure ? "" : "?"), ["heat", "cold", "storm", "thunder"].includes(fc.code) ? "bad" : undefined)] : []),
+      ...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(hunted ? [b("moon", "predators tonight", "bad")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
       ...Object.keys(Survival.TOOLS).filter(k => Survival.hasTool(g, k)).map(k => b(Survival.TOOLS[k].icon, Survival.TOOLS[k].name + " " + Survival.toolUses(g, k), Survival.toolNearly(g, k) ? "bad" : undefined)),
       ...(Survival.waterCap(g) ? [b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined)] : []),
       ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
@@ -57,7 +60,7 @@
   const pack = g => Object.entries(Survival.ITEMS).map(([key, it]) => ({ key, icon: it.icon, name: it.name, n: g.inv[key], warn: Survival.goingOff(g, key) }));
   // The world as the map draws it: the player, shelters, found camps and places, burning fires and
   // how dark it is. A site is only drawn once found, so the map never gives one away.
-  const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), worn: g.worn || {}, days: Math.floor(g.time / 24),
+  const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), weather: Survival.weatherOf(g), worn: g.worn || {}, days: Math.floor(g.time / 24),
     predator: g.predators?.last != null && Survival.isNight(g.time) && Survival.dayNum(g.predators.last) === Survival.dayNum(g.time) }); // its eyes linger the night it closed in
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
   function after(sc, step) {

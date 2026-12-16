@@ -49,7 +49,7 @@
   }
   const limit = (s, need, level) => Math.max(FLOOR, Math.min(CEILING, need.below[level] + caution(s, need.key, level)));
   const temper = s => s.char?.traits?.includes("cautious") ? "Better safe than sorry. " : s.char?.traits?.includes("reckless") ? "I've pushed this as far as I dare. " : "";
-  const harsh = (s, q) => q.isNight(s.time) || q.isNight(s.time + foresight(s)) || ["cold", "storm"].includes(q.weather(s));
+  const harsh = (s, q) => q.isNight(s.time) || q.isNight(s.time + foresight(s)) || ["cold", "storm", "thunder", "heat"].includes(q.weather(s));
   const DUSK_AHEAD = 4; // hours: food is sorted out before dark, not after
   const away = (s, q) => harsh(s, q) ? "hard" : "find";
   const stocked = s => Object.keys(Items).some(k => Items[k].eat && s.inv[k] > 0);
@@ -111,7 +111,7 @@
 
   // Dressing for cold and wet. What he owns goes on when it beats what he wears; in foul weather or once chilled he also makes a garment,
   // once a day, if the materials are in the pack or (leaves) near. Returns { say, steps, made } or null.
-  const FOUL = ["drizzle", "rain", "storm", "cold"], CHILLED = 40, DRESS_SKIP = ["make", "wear", "strip", "sleep"];
+  const FOUL = ["drizzle", "rain", "storm", "thunder", "cold", "fog"], CHILLED = 40, DRESS_SKIP = ["make", "wear", "strip", "sleep"];
   const DRESS_ACTS = ["wear", "make", "strip"], URGENT = ["drink", "boil", "fill", "eat", "cook", "fire", "shelter"];
   function dressDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal)) return null;
@@ -130,7 +130,7 @@
 
   // Too hot in heavy clothes at a clear midday: take off the cap if that is enough, else change into something light or take the coat off.
   function coolDue(s, act, goal, q) {
-    if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal) || q.isNight(s.time) || q.weather(s) !== "clear" || s.warmth < 60 || !q.overheating(s)) return null;
+    if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal) || q.isNight(s.time) || !["clear", "calm", "heat"].includes(q.weather(s)) || s.warmth < 60 || !q.overheating(s)) return null;
     const G = q.GARMENTS, { body, head } = s.worn || {}, say = temper(s) + "It is too hot for this, so I dress lighter.";
     if (head && (G[body]?.warm || 0) < q.HEAVY) return { say, steps: [{ act: "strip", item: "head" }] };
     const light = (s.gear || []).filter(k => G[k].slot === "body" && G[k].warm + (G[head]?.warm || 0) < q.HEAVY).sort((a, b) => G[b].rain - G[a].rain)[0];
@@ -142,7 +142,7 @@
   const SOAKED = 60, DRY = 25;
   function dryDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || URGENT.includes(goal) || DRESS_SKIP.includes(goal) || s.wet < SOAKED) return null;
-    const rain = ["drizzle", "rain", "storm"].includes(q.weather(s)), covered = q.sheltered(s), say = temper(s) + "I'm soaked, so I dry off before going on.";
+    const rain = ["drizzle", "rain", "storm", "thunder"].includes(q.weather(s)), covered = q.sheltered(s), say = temper(s) + "I'm soaked, so I dry off before going on.";
     const fire = !q.fireNear(s) && (s.inv.wood >= q.WOOD.fire || (!rain && q.hasNear(s, "forest"))) ? [{ act: "fire" }] : [];
     if (covered || q.home(s)) return { say, home: !covered, steps: s.inv.wood >= q.WOOD.fire ? fire : [] }; // he does not leave cover to fetch wood
     if (rain) return s.inv.wood >= q.WOOD.shelter ? { say, steps: [{ act: "shelter" }] } : null;
@@ -167,7 +167,7 @@
   const FEED_RANGE = 6;
   function fireDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || !q.acts[act].at || URGENT.includes(goal) || DRESS_SKIP.includes(goal) || s.inv.wood < q.WOOD.stoke) return false;
-    if (s.warmth >= 60 && !["cold", "storm"].includes(q.weather(s)) && !q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return false;
+    if (s.warmth >= 60 && !["cold", "storm", "thunder"].includes(q.weather(s)) && !q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return false;
     const gap = f => Math.abs(f.x - s.x) + Math.abs(f.y - s.y), live = (s.fires || []).filter(f => f.until > s.time);
     return !live.some(f => gap(f) <= 1) && live.some(f => gap(f) <= FEED_RANGE && f.until - s.time <= q.FIRE_LOW + gap(f));
   }
@@ -182,7 +182,7 @@
     if (!q.acts[act]?.labour || PRED_SKIP.includes(goal)) return null;
     if (!q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return null; // only as dusk draws in, or after dark
     if ((q.predatorRisk?.(s) ?? 0) < 0.01) return null; // a fire already, the first two days, or sheltered open ground
-    if (q.weather(s) === "storm" && !q.sheltered(s)) return null; // no fire lights in a storm in the open
+    if (["storm", "thunder"].includes(q.weather(s)) && !q.sheltered(s)) return null; // no fire lights in a storm in the open
     if (s.inv.wood < q.WOOD.fire && !q.hasNear(s, "forest")) return null;
     const known = s.predators?.sign > 0 || s.predators?.met === true;
     return { say: temper(s) + (known ? "Something hunts after dark, so I light a fire before night." : "Night is coming, so I light a fire before it is dark."), steps: [{ act: "fire" }] };
@@ -227,6 +227,22 @@
     return { say: temper(s) + "Before that, I " + names.join(" and ") + ".", steps: work.map(w => w.step) };
   }
 
+  // Tomorrow's sky, as he reads it (q.forecast is his guess, right only as often as his intuition allows). Before hard work, from
+  // mid-morning on: fill containers before a heatwave, gather wood before a cold snap or a storm, and get a roof up before a
+  // thunderstorm if he has none near. Once a command (survival.js keeps the flag); each prep stops once it is done, so no loop.
+  const SKY_SKIP = ["fill", "drink", "boil", "chop", "shelter", "sleep", "eat", "cook", "treat", "wait", "goto", "fire"];
+  function weatherDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || SKY_SKIP.includes(goal) || s.time % 24 < 8 || !q.forecast) return null;
+    const tomorrow = q.forecast(s);
+    if (tomorrow === "heat" && room(s) && (q.atWater?.(s) || q.within(s, "drink", FILL_RANGE)))
+      return { say: temper(s) + "The sky says heat tomorrow, so I fill my containers first.", steps: [{ act: "fill" }] };
+    if (tomorrow === "thunder" && !q.sheltered(s) && !q.home?.(s) && (s.inv.wood >= q.WOOD.shelter || q.hasNear(s, "forest")))
+      return { say: temper(s) + "Thunder is coming tomorrow, so I get a roof up first.", steps: [{ act: "shelter" }] };
+    if (["cold", "storm", "thunder"].includes(tomorrow) && s.inv.wood < q.WOOD.shelter + q.WOOD.fire && q.hasNear(s, "forest"))
+      return { say: temper(s) + "Bad weather tomorrow, so I gather wood while I can.", steps: [{ act: "chop", want: { item: "wood", n: q.WOOD.shelter + q.WOOD.fire, total: true } }] };
+    return null;
+  }
+
   // A trap left set while he goes hungry. A trap a short walk away (TRAP_RANGE) that has sat long enough to be worth checking
   // (TRAP_DUE ticks; the catch chance stops growing at a day) is checked before food is looked for some other way, when he is
   // hungry and has nothing ready to eat. Once a command (survival.js keeps the flag).
@@ -238,7 +254,7 @@
     return { say: temper(s) + "I'm hungry, and a trap has been set a while, so I check it first.", steps: [{ act: "check" }] };
   }
 
-  const api = { trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  const api = { weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

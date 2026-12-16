@@ -7,7 +7,7 @@
   const WD = Survival.WOOD, RECIPES = [
     { act: "fire", icon: "flame", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
     { act: "shelter", icon: "tent", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
-    { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !["rain", "storm"].includes(Survival.weatherOf(g)) && !g.signalDays.includes(Survival.dayNum(g.time)) },
+    { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !["rain", "storm", "thunder"].includes(Survival.weatherOf(g)) && !g.signalDays.includes(Survival.dayNum(g.time)) },
     { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => Survival.raw(g) > 0 },
     { act: "bed", icon: "bed", name: "Bed of leaves", cost: Survival.BED.leaves + " leaves, better rest on open ground", ok: g => g.inv.leaves >= Survival.BED.leaves && !Survival.sheltered(g) && !Survival.bedHere(g) },
     { act: "rack", icon: "rack", name: "Drying rack", cost: WD.rack + " wood, built on this tile", ok: g => g.inv.wood >= WD.rack && !Survival.rackAt(g, g.x, g.y) && (g.racks || []).length < Survival.MAX_RACKS },

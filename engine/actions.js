@@ -285,10 +285,10 @@
         bill: (s, st, away, q) => !away && q.hasNear(s, "fire") ? {} : { wood: WOOD.fire },
         prep(c, E) {
           const { s, w, inv, wood, food } = c;
-          const { WOOD, homeGo, nearKind, raw, sheltered, weatherOf } = E;
+          const { WOOD, homeGo, nearKind, raw, sheltered, stormy } = E;
           if (!raw(s)) return inv.cooked ? null : food(true);
           if (nearKind(s, w, "fire")) return null;
-          if (weatherOf(s) === "storm" && !sheltered(s, w)) return homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
+          if (stormy(s, w)) return homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
           return wood(WOOD.fire, "a fire") || (inv.wood >= WOOD.fire ? { act: "fire", why: "You need a fire to cook on." } : null);
         },
         run(c, E) {
@@ -315,10 +315,10 @@
         },
         run(c, E) {
           const { s, world, code, r, inv, roll, spend, fate } = c;
-          const { FIRE_TICKS, WOOD, dry, fireNear, learn, sheltered, weatherOf } = E;
+          const { FIRE_TICKS, WOOD, dry, fireNear, learn, sheltered, stormy, weatherOf } = E;
           if (code === "W") return r(false, "You cannot light a fire on water.");
           if (fireNear(s)) return r(false, "A fire is already burning here.");
-          if (weatherOf(s) === "storm" && !sheltered(s, world)) return r(false, "The storm snuffs out your tinder. Build a shelter first.", [learn(s, "storm")].filter(Boolean));
+          if (stormy(s, world)) return r(false, weatherOf(s) === "thunder" ? "The thunderstorm snuffs out your tinder. Build a shelter first." : "The storm snuffs out your tinder. Build a shelter first.", [learn(s, "storm")].filter(Boolean));
           if (inv.wood < WOOD.fire) return r(false, "You need " + WOOD.fire + " wood.");
           inv.wood -= WOOD.fire;
           const ok = roll(), notes = spend();
@@ -362,6 +362,9 @@
           // Anyone sleeps in the shelter (or on the bed) he already has when it is close, instead of lying down rough or building a second one.
           const home = homeGo(s, w, "You have a shelter close by, so you go back to it to sleep.", "You have a bed close by, so you go back to it to sleep.");
           if (home) return home;
+          // Nobody sleeps in the open under lightning: cover first, whoever he is.
+          if (weatherOf(s) === "thunder" && !sheltered(s, w))
+            return wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "Lightning is cracking overhead, so you build a shelter before sleeping." } : null);
           // A fire before sleeping: against the cold under cover, or against night predators wherever he lies (a sleeper
           // cannot stoke, so a fire that will not last the sleep is fed first). predatorOnly is for someone who has seen
           // the sign but knows nothing of beds: the lesson he has learned still gets him a fire.
@@ -459,7 +462,7 @@
         }
       },
       signal: {
-        ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue: only counts on a day a ship passes, and cannot be lit in rain or storm",
+        ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue: only counts on a day a ship passes, and cannot be lit in rain, storm or thunderstorm",
         skill: "firemaking",
         trains: ["firemaking"],
         worky: true, labour: true,
@@ -537,7 +540,7 @@
         }
       },
       dry: {
-        ticks: 2, base: null, needs: "a drying rack and raw fish or meat", info: "hang all your raw fish and meat on the nearest rack to dry (about a day of dry weather; rain pauses it, sun on sand is faster, a fire beside the rack smokes it in about 8 ticks)",
+        ticks: 2, base: null, needs: "a drying rack and raw fish or meat", info: "hang all your raw fish and meat on the nearest rack to dry (about a day of dry weather; rain pauses it, heat, a calm spell and sun on sand are faster, fog and cold slow it, a fire beside the rack smokes it in about 8 ticks)",
         skill: "cooking",
         trains: ["cooking"],
         worky: true,
@@ -688,7 +691,7 @@
           }
           const list = got.length < 2 ? got.join("") : got.slice(0, -1).join(", ") + " and " + got[got.length - 1];
           // Broken timbers and shifting wreckage: a storm makes the whole hulk move.
-          return r(true, "You search the wreck and haul out " + list + "." + hurt(weatherOf(s) === "storm" ? SITES.wreck.hurtStorm : SITES.wreck.hurt, "A broken timber shifts and cuts you as you climb out."), notes);
+          return r(true, "You search the wreck and haul out " + list + "." + hurt(["storm", "thunder"].includes(weatherOf(s)) ? SITES.wreck.hurtStorm : SITES.wreck.hurt, "A broken timber shifts and cuts you as you climb out."), notes);
         }
       },
       make: {
