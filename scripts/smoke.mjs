@@ -53,6 +53,13 @@ try {
   ok(await page.locator("#meters .vm").count() == 5, "five HUD meters");
   ok(await page.locator("#inv button").count() >= 6, "hotbar slots: " + await page.locator("#inv button").count());
   ok(await page.locator("#meters svg, #inv svg, #clock svg").count() >= 10, "icons are SVG");
+  // Phone HUD: the ring sits on the castaway, his actions fan out on tap, the pack stays folded until asked.
+  ok(await page.locator("#ring .rv").count() == 5, "five needs in the ring");
+  ok(!(await page.locator("#inv").isVisible()), "the pack starts folded");
+  await page.locator("#hero").click();
+  ok(await page.locator("#acts button:visible").count() == 5, "tapping the castaway shows five actions");
+  await page.locator("#hero").click();
+  await page.locator("#packbtn").click();
   // The page must fit the phone: nothing may widen it, and every hotbar slot must be on screen.
   const fit = await page.evaluate(() => ({ vw: innerWidth, sw: document.documentElement.scrollWidth, last: Math.round([...document.querySelectorAll("#inv button")].at(-1).getBoundingClientRect().right) }));
   ok(fit.vw == 390 && fit.sw <= 390, "no horizontal overflow (viewport " + fit.vw + ", page " + fit.sw + ")");
@@ -63,13 +70,11 @@ try {
     const inv = document.querySelector("#inv"), slots = [...inv.querySelectorAll("button")];
     const box = e => e.getBoundingClientRect();
     return { w: Math.round(box(slots[0]).width), first: Math.round(box(slots[0]).left),
-      scrolls: inv.scrollWidth > inv.clientWidth,
       craft: Math.round(box(inv.querySelector("button[aria-label='Make and use']")).right),
       badges: document.querySelectorAll("#badges .badge").length,
       badgeH: Math.round(box(document.querySelector("#badges")).height) };
   });
   ok(strip.w >= 44 && strip.first >= 0, "hotbar slots are readable and unclipped (" + strip.w + "px, first at " + strip.first + ")");
-  ok(strip.scrolls, "the hotbar scrolls sideways instead of squeezing");
   ok(strip.craft <= 390 && strip.craft > 200, "the craft slot sticks on screen (right edge " + strip.craft + ")");
   ok(strip.badges <= 11 && strip.badgeH <= 122, "badges are capped (" + strip.badges + " badges, " + strip.badgeH + "px)");
   const text = await page.evaluate(() => document.body.innerText);
@@ -84,9 +89,8 @@ try {
   ok(await page.locator("#toasts .toast").count() >= 1, "a toast appears over the world");
   await shot("2-after-suggestion");
 
-  // Free text through the say button: a plain command needs no AI.
-  await page.locator("#inv .say").click();
-  ok(await page.evaluate(() => document.body.classList.contains("say")), "say opens the text box");
+  // Free text in the command bar: a plain command needs no AI.
+  ok(await page.locator("#in").isVisible(), "the command bar is always there");
   const n2 = await logCount();
   await page.fill("#in", "go to water");
   await page.keyboard.press("Enter");
@@ -148,7 +152,7 @@ try {
   await shot("3b-item-menu");
   await page.keyboard.press("Escape");
   ok(!(await bubble.isVisible()), "Escape puts the menu away");
-  await slotBerries.click(); await page.touchscreen.tap(200, 300);
+  await slotBerries.click(); await page.touchscreen.tap(200, 100);
   ok(!(await bubble.isVisible()), "tapping outside puts the menu away");
   await page.waitForTimeout(400); await settle(); // that tap also lands on the island, and may walk or open the craft panel
   await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(PlcGame.state.g, { over: false, cause: null, hp: PlcGame.state.g.max, thirst: 90, energy: 90, hunger: 40 }); PlcGame.state.g.inv.berries = 2; PlcGame.ui() });

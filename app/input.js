@@ -5,6 +5,8 @@ import Survival from "../engine/index.js";
 import Tiles from "../engine/world/tiles.js";
 import Iso from "../view/iso/iso.js";
 import Feed from "../view/ui/feed.js";
+import Intent from "../engine/planning/intent.js";
+import Orbit from "../view/ui/orbit.js";
 
 export function wireInput(A) {
   const $ = A.$;
@@ -38,6 +40,7 @@ export function wireInput(A) {
   // A tap on the world (a click while following, or the map's held-back tap while manual).
   function mapTap(e) {
     if (A.isOpen()) return A.setOpen(false); // a tap on the world first closes the story
+    Orbit.open(false);
     if (A.player.running()) return A.player.skip();
     if (A.busy || A.S.g.over) return;
     const t = A.map.tileAt(A.S.world.rows, e);
@@ -75,6 +78,12 @@ export function wireInput(A) {
   $("#again").onclick = () => A.newGame();
   $("#next").onclick = () => { $("#end").close(); A.openChar(true, true) };
   $("#endx").onclick = () => $("#end").close();
-  $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; document.body.classList.remove("say"); A.send(v) } };
+  $("#packbtn").onclick = () => { const on = document.body.classList.toggle("pack"); $("#packbtn").setAttribute("aria-expanded", String(on)); A.dock() };
+  // The picker addresses a plain command to a companion or the whole crew; text that already names someone is left alone.
+  const addressed = v => {
+    const to = $("#to").value, names = [...$("#to").options].slice(2).map(o => o.value);
+    return !to || Intent.parseProposal(v, names) ? v : (to == "*" ? "everyone " : to + ", ") + v;
+  };
+  $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; document.body.classList.remove("say"); A.send(addressed(v)) } };
   A.mapTap = mapTap;
 }

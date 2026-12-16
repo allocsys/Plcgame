@@ -8,6 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8b04a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v13M12 4c4 2 6 6 7 11h-7M12 7c-3 2-5 5-6 8h6M3 17h18l-2.5 4h-13z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="view/style.css">
 <link rel="stylesheet" href="view/party.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="view/hud.css">
 </head>
 <body>
 <header>
@@ -21,6 +23,7 @@
 <div class="shade" aria-hidden="true"></div>
 <div id="wx" class="wx" aria-hidden="true"></div>
 <div id="fx" aria-hidden="true"></div>
+<div id="orbit"><div id="ring"></div><button id="hero" type="button" aria-label="Actions" aria-expanded="false" aria-controls="acts"></button><div id="acts"></div><div id="callout" hidden></div></div>
 <button id="follow" class="follow" type="button" aria-label="Return to following the castaway" hidden><span data-icon="locate" aria-hidden="true"></span>Follow</button>
 <button id="work" class="work" type="button" aria-label="Skip to the next step" hidden><span></span><u></u></button>
 </section>
@@ -38,7 +41,7 @@
 </div>
 <div id="choices" aria-label="Suggested actions"></div>
 </main>
-<form id="f"><input id="in" aria-label="What do you do?" placeholder="What do you do?" autocomplete="off" enterkeyhint="send"><button aria-label="Act">Act</button></form>
+<form id="f"><button id="packbtn" type="button" aria-label="Pack" aria-expanded="false" aria-controls="inv"><span data-icon="tools" aria-hidden="true"></span></button><select id="to" aria-label="Who to tell" hidden></select><input id="in" aria-label="What do you do?" placeholder="What do you do?" autocomplete="off" enterkeyhint="send"><button id="act" aria-label="Act">Act</button></form>
 <div id="toasts" aria-hidden="true"></div>
 <div id="itemmenu" class="itemmenu" role="menu" hidden></div>
 <div id="sr" class="sr" role="status" aria-live="polite"></div>

@@ -130,6 +130,10 @@ let __api;
       if (layerScale === null || (!gesturing && cam === target && (target.zoom / layerScale > 1.3 || target.zoom / layerScale < .77))) layerScale = target.zoom;
       const viewport = { x: -cam.tx / cam.zoom, y: -cam.ty / cam.zoom, width: bw / cam.zoom, height: bh / cam.zoom };
       // zoom is CSS px per world px (cam.zoom is backing px): the painter uses it for animal level of detail.
+      if (hooks.onHero && live && !cursor) { // where the castaway is on screen, for the HUD ring
+        const h = Iso.toScreen(v, scene.player.x + .5, scene.player.y + .5), k = cw / bw;
+        hooks.onHero(padL + (h.x * cam.zoom + cam.tx) * k, padT + ((h.y - 12) * cam.zoom + cam.ty) * k);
+      }
       IsoView.drawScene(x, v, rows, { ...scene, prints: noteTrail(scene), cursor, animals, cache, viewport, scale: layerScale, zoom: cam.zoom / dpr, ...(ambientOn() ? { time: now, actFrom, actBlend: ease } : {}) });
     }
     const redraw = snap => { if (!last) return; snapNext = !!snap; draw(...last) };
