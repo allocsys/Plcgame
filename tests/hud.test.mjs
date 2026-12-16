@@ -28,7 +28,7 @@ test("badges list what is true of the castaway, danger first", () => {
   assert.deepEqual(Hud.badges({ ...g, tools: { spear: null }, wet: 0, injury: 0, illness: 0, signalDays: [], worn: {} }).filter(b => b.icon == "bandage" || b.icon == "tools"), []);
   const b = Hud.badges({ ...g, tools: { spear: 20 }, injury: 2, illness: 1, wet: 80, signalDays: [1], worn: {} });
   const texts = b.map(x => x.text);
-  assert.ok(texts.includes("1 tool") && texts.includes("injury: bad") && texts.includes("ill: mild"));
+  assert.ok(texts.includes("1 tool") && texts.includes("injury: bad") && texts.includes("ill: queasy"));
   assert.ok(b.find(x => x.text == "injury: bad").cls == "bad" && !("cls" in b.find(x => x.text == "1 tool")));
   assert.ok(texts.indexOf("injury: bad") < texts.indexOf("1 tool"), "danger ahead of gear");
   assert.ok(texts.some(t => t.startsWith("1/")), "escape signals show as n/total");

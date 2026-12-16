@@ -25,6 +25,11 @@
         : nearKind(s, w, "forest") ? { act: "chop", want: { item: "planks", n, total: true }, why: need + "saw planks first." } : null;
       if (m === "arrows" || m === "medicine" || m === "bricks" || m === "rope" || m === "torch" || m === "raftpart") return { act: "make", item: m, why: need + "make some first." };
       if (m === "salt") return { act: "salt", why: need + "boil seawater for salt first." };
+      if (m === "meat") return nearKind(s, w, "game") ? { act: "hunt", why: need + "go hunting first." } : null;
+      if (m === "fish") return nearKind(s, w, "fishing") ? { act: "fish", why: need + "catch a fish first." } : null;
+      if (m === "crab") return nearKind(s, w, "crabs") ? { act: "forage", want: { item: "crab", n }, why: need + "gather crabs on the shore first." } : null;
+      if (m === "dried") return (s.drying || []).some(d => s.time >= d.done) ? { act: "collect", why: need + "collect what has dried first." }
+        : E.raw(s) > 0 && (s.racks || []).length ? { act: "dry", why: need + "hang raw food to dry first." } : null;
       if (m === "feathers") return nearKind(s, w, "nest") ? { act: "forage", want: { item: "feathers", n }, why: need + "look for feathers where birds nest." } : nearKind(s, w, "game") ? { act: "hunt", why: need + "hunt a bird." } : null;
       if (m === "bamboo") {
         if (tile(w, s.x, s.y) === "F") return { act: "forage", why: need + "forage in the forest first." };
@@ -185,7 +190,7 @@
             if (bowShot || !d?.bite || rng() >= Math.max(0.02, p * (opts?.sneak ? 0.5 : 1) - mods(s).sense)) return ""; // shot from a distance, it never gets its teeth in
             if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
             const venom = rng() < 0.5 && s.illness < MAX_LEVEL;
-            if (venom) s.illness = level(s.illness + 1);
+            if (venom) E.sicken(s, "venom");
             return " It bites you" + (venom ? ", and the venom makes you ill" : "") + ".";
           };
           if (ok) {
@@ -304,7 +309,7 @@
             const notes = spend();
             s.thirst = Math.min(MAX_NEED, s.thirst + DRINK);
             const sick = risk > 0 && rng() < risk && s.illness < MAX_LEVEL;
-            if (sick) { s.illness++; const l = learn(s, "boil"); if (l) notes.push(l); }
+            if (sick) { E.sicken(s, "dirty water"); const l = learn(s, "boil"); if (l) notes.push(l); }
             return r(true, what + (sick ? " It makes you ill." : ""), notes);
           };
           const boilCarried = () => {
@@ -372,8 +377,9 @@
           const { EAT, FOOD, LOW, MAX_LEVEL, MAX_NEED, RAW, bestFood, foodRisk, knows, learn, moodAte, recalls, spoiled, unstock } = E;
           const want = FOOD.includes(opts?.item) ? opts.item : null, f = want || bestFood(s);
           if (!f) return r(false, "You have nothing to eat.");
-          if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f === "dried" ? "dried food" : f === "salted" ? "salted food" : f) + ".");
-          if (s.hunger >= MAX_NEED - 5) return r(false, "You are not hungry.");
+          if (inv[f] < 1) return r(false, "You have no " + E.foodName(f) + ".");
+          // Herb tea is drunk for thirst and remedy, not hunger, so a full belly does not refuse it.
+          if (s.hunger >= MAX_NEED - 5 && f !== "tea") return r(false, "You are not hungry.");
           const risk = foodRisk(s, f), old = spoiled(s, f), notes = spend(), gain = EAT[f].gain;
           // He would normally cook it first: starvation or a foggy head is why he does not.
           if (RAW.includes(f) && !opts?.item && knows(s, "cook")) {
@@ -382,30 +388,76 @@
           }
           if (!unstock(s, f, 1)) return r(false, "It has rotted before you could eat it.", notes); // the oldest portion went while you sat down
           s.hunger = Math.min(MAX_NEED, s.hunger + gain);
-          notes.push(...moodAte(s, f)); // the meal is remembered: variety well-feds him, raw monotony makes him homesick (mood.js)
+          const meal = E.Items[f].eat; // a proper meal also drinks, warms, and (soup, tea) cares for the ill
+          if (meal.thirst) s.thirst = Math.min(MAX_NEED, s.thirst + meal.thirst);
+          if (meal.warmth) s.warmth = Math.min(MAX_NEED, s.warmth + meal.warmth);
+          if (meal.care && s.illness > 0) {
+            s.sick = { ...E.cleanSick(s.sick, s.time, s.illness), careUntil: Math.max(s.sick?.careUntil || 0, s.time + meal.care) };
+            notes.push("The " + E.foodName(f) + " settles you: remedy care while it lasts, and rest will do more good.");
+          }
+          notes.push(...moodAte(s, f)); // the meal is remembered: variety (or a recipe) well-feds him, raw monotony makes him homesick (mood.js)
           const sick = rng() < risk && s.illness < MAX_LEVEL;
-          if (sick) { s.illness++; const l = learn(s, "cook"); if (l) notes.push(l); }
-          return r(true, "You eat " + (f === "cooked" ? (old ? "old " : "") + "cooked food" : f === "dried" ? "dried food" : f === "salted" ? "salted food" : f === "berries" ? "berries" : (old ? "old raw " : "raw ") + f) + " (+" + gain + " hunger)." + (sick ? (old ? " It had turned and makes you ill." : " The raw food makes you ill.") : ""), notes);
+          if (sick) { E.sicken(s, old ? "spoiled food" : "raw food"); const l = learn(s, "cook"); if (l) notes.push(l); }
+          const extra = (meal.thirst ? ", +" + meal.thirst + " thirst" : "") + (meal.warmth ? ", +" + meal.warmth + " warmth" : "");
+          return r(true, "You " + (f === "tea" ? "drink" : "eat") + " " + (RAW.includes(f) ? (old ? "old raw " : "raw ") + f : (old ? "old " : "") + E.foodName(f)) + " (+" + gain + " hunger" + extra + ")." + (sick ? (old ? " It had turned and makes you ill." : " The raw food makes you ill.") : ""), notes);
         }
       },
       cook: {
-        ticks: 2, base: null, needs: "a fire next to you and raw food", info: "cook all raw food",
+        ticks: 2, base: null, needs: "a fire next to you and raw food, or a named recipe (stew, soup, jam, trailmix, tea) and its ingredients", info: "cook all raw food; {\"act\":\"cook\",\"item\":\"stew\"} cooks a combined-ingredient recipe instead (stew: meat+berries; soup: fish or crab+herbs+water in a pot or flask; jam: 2 berries+salt; trailmix: dried+berries, no fire; tea: herbs+water in a pot or flask, a remedy)",
         skill: "cooking",
         trains: ["cooking"],
         worky: true,
-        bill: (s, st, away, q) => !away && q.hasNear(s, "fire") ? {} : { wood: WOOD.fire },
+        bill: (s, st, away, q) => st?.item === "trailmix" || !away && q.hasNear(s, "fire") ? {} : { wood: WOOD.fire },
         prep(c, E) {
-          const { s, w, inv, wood, food } = c;
+          const { s, w, step, inv, wood, food } = c;
           const { WOOD, homeGo, nearKind, raw, sheltered, stormy } = E;
-          if (!raw(s) && (s.stores || []).some(t => Object.keys(t.food || {}).some(k => E.Items[k]?.eat?.cooksTo))) return { act: "retrieve", why: "Your raw food is in the storage pit, so you fetch it first." };
-          if (!raw(s)) return inv.cooked ? null : food(true);
-          if (nearKind(s, w, "fire")) return null;
+          const recipe = E.RECIPES[step?.item] ? step.item : null;
+          if (recipe) {
+            const d = E.RECIPES[recipe], missing = E.recipeMissing(s, recipe);
+            if (missing.length) {
+              if ((s.stores || []).some(t => missing.some(m => Object.keys(t.food || {}).includes(m.item))))
+                return { act: "retrieve", why: "Some of what the " + d.name + " needs is in the storage pit, so you fetch it first." };
+              const gather = gatherFor(c, E, Object.fromEntries(missing.map(m => [m.item, (inv[m.item] || 0) + m.n])), "the " + d.name);
+              if (gather) return gather;
+              return null; // nowhere to get it: the act itself refuses, naming what is missing
+            }
+            if (d.vessel && !E.canBoil(s)) return { act: "make", item: "pot", why: "The " + d.name + " needs a pot or bamboo flask to boil in, so you make a pot first." };
+            if (d.water && !E.carried(s).clean && !E.carried(s).dirty && !E.waterAt(s, w, s.x, s.y)) {
+              const at = E.findWhere(w, s, (x, y) => E.atKind(s, w, "drink", x, y));
+              if (at) return { act: "goto", x: at[0], y: at[1], why: "The " + d.name + " needs water, so you go to the water first.", arrive: "You arrive at the water." };
+            }
+            if (!d.fire || nearKind(s, w, "fire")) return null;
+          } else {
+            if (!raw(s) && (s.stores || []).some(t => Object.keys(t.food || {}).some(k => E.Items[k]?.eat?.cooksTo))) return { act: "retrieve", why: "Your raw food is in the storage pit, so you fetch it first." };
+            if (!raw(s)) return inv.cooked ? null : food(true);
+            if (nearKind(s, w, "fire")) return null;
+          }
           if (stormy(s, w)) return homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
           return wood(WOOD.fire, "a fire") || (inv.wood >= WOOD.fire ? { act: "fire", why: "You need a fire to cook on." } : null);
         },
         run(c, E) {
-          const { s, r, inv, spend } = c;
+          const { s, world, opts, r, inv, spend } = c;
           const { Items, RAW, fireNear, raw, stock, unstock } = E;
+          const recipe = E.RECIPES[opts?.item] ? opts.item : null;
+          if (recipe) {
+            const d = E.RECIPES[recipe], needs = E.recipeNeeds(s, recipe), missing = E.recipeMissing(s, recipe);
+            if (d.fire && !fireNear(s)) return r(false, "You need a fire next to you to cook " + d.name + ".");
+            if (missing.length) return r(false, "You need " + missing.map(m => m.n + " more " + m.item).join(" and ") + " for " + d.name + ".");
+            if (d.vessel && !E.canBoil(s)) return r(false, "You need a pot or a bamboo flask to boil " + d.name + " in.");
+            const wtr = E.carried(s), src = E.waterAt(s, world, s.x, s.y);
+            if (d.water && !wtr.clean && !wtr.dirty && !src) return r(false, "You need water for " + d.name + ": carry some, or cook beside a source.");
+            const notes = spend();
+            if (E.recipeMissing(s, recipe).length) return r(false, "Some of it has rotted before it could cook.", notes); // the oldest went over the fire
+            // Ingredients oldest-batch-first (unstock), so a recipe uses up what would turn first.
+            for (const [m, n] of Object.entries(needs)) { if (Items[m].life) unstock(s, m, n); else inv[m] -= n; }
+            if (d.water) { // carried dirty water boils safe in the recipe, so it is spent before clean
+              const w2 = E.carried(s);
+              if (w2.dirty) E.setWater(s, w2.clean, w2.dirty - 1, w2.dirty > 1 ? w2.risk : 0);
+              else if (w2.clean) E.setWater(s, w2.clean - 1, 0, 0);
+            }
+            stock(s, recipe, 1);
+            return r(true, "You cook " + d.name + " (" + Object.entries(needs).map(([m, n]) => n + " " + m).join(" and ") + (d.water ? " and water" : "") + "). It is in your pack.", notes);
+          }
           if (!fireNear(s)) return r(false, "You need a fire next to you.");
           if (!raw(s)) return r(false, "You have nothing raw to cook.");
           const notes = spend(), n = raw(s); // counted after the ticks: some may have rotted over the fire
@@ -539,19 +591,25 @@
             return r(true, "You clean and bind " + dog.name + "'s wound. He licks your hand and settles.", notes);
           }
           if (!s.injury && !s.illness) return r(false, "You need no treatment.");
+          const care = ticks => { // remedy care: rest does more good while it lasts (tick, survival.js)
+            if (s.illness > 0) s.sick = { ...E.cleanSick(s.sick, s.time, s.illness), careUntil: Math.max(s.sick?.careUntil || 0, s.time + ticks), changed: s.time };
+            else s.sick = E.emptySick();
+          };
           if (inv.medicine > 0) { // ground medicine does both jobs at once, and a little good besides
             inv.medicine--;
             const notes = spend(), both = s.injury > 0 && s.illness > 0;
             if (s.injury > 0) s.injury--;
             if (s.illness > 0) s.illness--;
             if (s.hp < s.max) s.hp++;
+            care(36);
             return r(true, both ? "You take your medicine. It eases your injury and your illness together." : "You take your medicine and feel it work.", notes);
           }
           if (!inv.herbs) return r(false, "You have no herbs or medicine.");
           inv.herbs--;
           const notes = spend(), what = s.injury >= s.illness ? "injury" : "illness";
           s[what]--;
-          return r(true, "You treat your " + what + ".", notes);
+          care(24);
+          return r(true, "You treat your " + what + (what === "illness" && s.illness > 0 ? "; you are " + E.illnessLabel(s) + " now, and rest will do more good" : "") + ".", notes);
         }
       },
       stoke: {

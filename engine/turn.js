@@ -131,7 +131,7 @@ ${m || "(no memory yet)"}`;
   // "Check" text about it. Each action's cmd goes straight to localPlan, so the menu can never offer something the engine would refuse to parse.
   const ITEM_NAMES = Object.fromEntries(Object.entries(Sv.ITEMS).map(([k, it]) => [k, it.name]));
   // How to get more of an item: [label, act, hint]. Always offered; the engine walks to the right place. Cooked food comes from cooking.
-  const GATHER = Object.fromEntries(Object.entries(Sv.ITEMS).filter(([, it]) => it.from).map(([k, it]) => [k, [it.get[0], it.from === "make" ? { act: "make", item: k } : it.from, it.get[1]]]));
+  const GATHER = Object.fromEntries(Object.entries(Sv.ITEMS).filter(([, it]) => it.from).map(([k, it]) => [k, [it.get[0], it.from === "make" || Sv.RECIPES[k] ? { act: it.from, item: k } : it.from, it.get[1]]]));
   const burning = g => (g.fires || []).some(f => f.until > g.time);
   function itemMenu(item, g, world) {
     if (!Object.hasOwn(ITEM_NAMES, item) || !g || !world) return null;
@@ -160,6 +160,20 @@ ${m || "(no memory yet)"}`;
         : (Sv.gardenAt(g, g.x, g.y) ? "You already have a garden plot here" : (g.gardens || []).length >= d.max ? "You cannot keep up more than " + d.max + " garden plots" : "");
       add(kind === "hut" ? "Upgrade shelter to a hut" : "Build a " + d.name, kind,
         Object.entries(d.make).map(([m, c]) => c + " " + m).join(", ") + "; " + d.info, buildWhy(kind, hereBad), kind === "hut" ? "upgrade my shelter to a hut" : "build a " + d.name); };
+    // A recipe this item goes into: offered on each ingredient's menu, refused with the reason.
+    const recipeAdd = () => {
+      for (const [k, d] of Object.entries(Sv.RECIPES)) {
+        const sets = d.alt || [d.needs];
+        if (!sets.some(set => item in set)) continue;
+        const missing = Sv.recipeMissing(g, k);
+        add((k === "tea" ? "Brew " : k === "trailmix" ? "Mix " : "Cook ") + d.name, { act: "cook", item: k }, d.info,
+          missing.length ? "Needs " + missing.map(m => m.n + " more " + m.item).join(" and ")
+            : d.vessel && !Sv.canBoil(g) ? "Needs a pot or bamboo flask to boil in"
+            : d.water && !Sv.waterCarried(g) && !Sv.waterAt(g, world, g.x, g.y) ? "Needs water: carry some or stand by a source"
+            : d.fire && !Sv.fireNear(g) ? "Needs a fire next to you" : "",
+          (k === "tea" ? "brew " : "cook ") + d.name);
+      }
+    };
     let info = "";
     if (item === "wood") {
       add("Light a campfire", "fire", W.fire + " wood, burns " + Sv.FIRE_TICKS + " hours",
@@ -191,7 +205,11 @@ ${m || "(no memory yet)"}`;
         add("Plant berries", "plant", Sv.PLANT_BERRIES + " berries; ripe in about three days, harvest " + Sv.GARDEN_YIELD, (g.gardens || []).some(t => t.planted == null) ? (n < Sv.PLANT_BERRIES ? "Needs " + Sv.PLANT_BERRIES + " berries (you have " + n + ")" : "") : "You need an empty garden plot first", "plant berries");
         if ((g.gardens || []).some(t => Sv.gardenRipe(g, t))) add("Harvest the garden", "harvest", Sv.GARDEN_YIELD + " portions of berries", "", "harvest the garden");
       }
+      recipeAdd();
       info = "You carry " + n + (item === "cooked" ? " cooked portions. " : " " + ITEM_NAMES[item].toLowerCase() + ". ") + "Each one restores " + E[item].gain + " hunger"
+        + (Sv.ITEMS[item].eat.thirst ? " and " + Sv.ITEMS[item].eat.thirst + " thirst" : "") + (Sv.ITEMS[item].eat.warmth ? " and warms you" : "")
+        + (Sv.ITEMS[item].eat.care ? ". It is a remedy: eaten while ill, rest does more good for a while" : "")
+        + (Sv.ITEMS[item].eat.wellFed ? ". A proper meal: it leaves you well-fed" : "") + ""
         + (Sv.spoiled(g, item) ? ", but the oldest has sat too long and smells off." : " and is safe to eat.")
         + (item === "dried" ? " It keeps for about ten days." : item === "salted" ? " Salted, it keeps about twenty days: the longest store there is, and good raft provisions." : item === "cooked" ? " Cooked food turns after a couple of days; dried food keeps far longer." : item === "berries" ? " Berries keep about three days." : "")
         + hungerNow;
@@ -205,6 +223,7 @@ ${m || "(no memory yet)"}`;
       add("Hang to dry", "dry", "on a rack, about a day of dry weather; keeps about ten days dried", Sv.raw(g) < 1 ? "You have nothing raw to dry" : (g.racks || []).length ? "" : "You need a drying rack first");
       add("Salt it", "cure", "1 salt cures 3 portions; salted food keeps about twenty days", Sv.raw(g) < 1 ? "You have nothing raw to salt" : g.inv.salt >= Math.ceil(Sv.raw(g) / 3) ? "" : "Needs " + Math.ceil(Sv.raw(g) / 3) + " salt (you have " + g.inv.salt + "; boil seawater at the shore)", "salt the food");
       add("Stash food in the pit", "stash", "ages at half rate in a storage pit", (g.stores || []).length ? none : "You need a storage pit first", "stash food in the pit");
+      recipeAdd();
       info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger, but " + (know ? "you know it can make you ill, about " + odds(risk) + " times." : "you cannot say whether it is safe.") + turned
         + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + ". Raw " + item + " rots after about " + Math.round(Sv.ITEMS[item].life.gone / 24) + " days; dried on a rack it keeps about ten, salted about twenty." + hungerNow;
     } else if (item === "leaves" || item === "hides" || item === "feathers") {
@@ -256,7 +275,8 @@ ${m || "(no memory yet)"}`;
       add("Treat wounds", "treat", "uses 1 medicine first, else 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
       if (Sv.dogPresent(g) && Sv.dogOf(g).injury > 0) add("Treat the dog", { act: "treat", item: "dog" }, "binds his wound", none, "treat the dog");
       add("Make medicine", { act: "make", item: "medicine" }, "grind 2 herbs in a mortar; treats injury and illness together", n < 2 ? "Needs 2 herbs (you have " + n + ")" : Sv.hasTool(g, "mortar") ? "" : "Needs a mortar (made at a workbench)", "make medicine");
-      info = "You carry " + n + " herbs. One treats an injury or an illness; two ground in a mortar make medicine that treats both together. Foraging finds them, most often in swamps.";
+      recipeAdd();
+      info = "You carry " + n + " herbs. Brewed with water in a pot or flask they make herb tea, a remedy for illness. One treats an injury or an illness; two ground in a mortar make medicine that treats both together. Foraging finds them, most often in swamps.";
     } else if (item === "planks") {
       buildAdd("hut"); buildAdd("storage"); buildAdd("lookout"); buildAdd("garden"); buildAdd("bench");
       add("Make raft parts", { act: "make", item: "raftpart" }, "2 planks, 1 rope and 2 wood at a workbench; 3 parts assemble a raft", n < 2 || g.inv.rope < 1 || g.inv.wood < 2 ? "Needs 2 planks, 1 rope and 2 wood" : Sv.benchHere(g) ? "" : "Needs a workbench: stand at one", "make raft parts");
@@ -281,6 +301,7 @@ ${m || "(no memory yet)"}`;
       info = "You carry " + n + " rope, twisted from leaves. Rope lashes a building where leaves would bind (it pays the leaf share, spent first), and with planks and wood at a workbench it becomes raft parts.";
     } else if (item === "salt") {
       add("Salt raw food", "cure", "1 salt cures 3 portions; salted food keeps about twenty days", Sv.raw(g) < 1 ? "You have nothing raw to salt" : n >= Math.ceil(Sv.raw(g) / 3) ? "" : "Needs " + Math.ceil(Sv.raw(g) / 3) + " salt (you have " + n + ")", "salt the food");
+      recipeAdd();
       info = "You carry " + n + " salt, boiled down from seawater in a clay pot at the shore. Rubbed into raw food it keeps it about twenty days, far longer than drying, with no rack or fire needed.";
     } else if (item === "torch") {
       add("Light a torch", "light", "carried flame for about 10 ticks: lights the dark, keeps predators mostly off, makes the cave safe", none || (Sv.torchLit(g) ? "A torch is already burning" : ""), "light a torch");

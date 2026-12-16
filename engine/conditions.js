@@ -43,6 +43,35 @@
       ]
     }
   };
+  // Illness symptom stages, by severity level (s.illness 0..3, the saved field as it always was).
+  // This is the one place illness bends the body: penalty (odds and, through strain, pace), drain
+  // (hunger/thirst while awake), rest (sleep energy), wake (predator waking), fog, vomit (chance a
+  // tick awake, survival.js) and shuns. The mood side (mood.js feverish) only pulls mood and avoids
+  // hunts; it carries no second copy of these numbers. hint is the remedy wording HUD/journal show.
+  const ILLNESS = [null,
+    { label: "queasy", penalty: 0.03, drain: 1.1, rest: 0.95, wake: -0.03, fog: 0, vomit: 0, shuns: [],
+      why: "slightly worse odds, needs drain faster, poor rest", hint: "rest warm and dry; herb tea or broth helps" },
+    { label: "feverish", penalty: 0.07, drain: 1.25, rest: 0.85, wake: -0.1, fog: 1, vomit: 0.03, shuns: ["hunt"],
+      why: "worse odds and slower work, needs drain much faster, poor rest, sleeps through danger, may vomit, will not choose a hunt",
+      hint: "medicine or herbs, herb tea or broth, and rest under cover" },
+    { label: "delirious", penalty: 0.12, drain: 1.4, rest: 0.7, wake: -0.18, fog: 2, vomit: 0.06, shuns: ["hunt"],
+      why: "much worse odds and slow work, needs drain fast, wretched rest, clouded judgement, may vomit, will not choose a hunt",
+      hint: "medicine and rest in a hut or shelter; do not work through it" }];
+  const illnessStage = s => ILLNESS[Math.max(0, Math.min(3, Number.isInteger(s?.illness) ? s.illness : 0))] || null;
+  const illnessLabel = s => illnessStage(s)?.label || null;
+  // How he fell ill and what care he is under, saved additively as s.sick. An old save (or a hand-built
+  // state) with an illness but no record starts its clock now, cause unknown, no care.
+  const CAUSES = ["raw food", "spoiled food", "dirty water", "venom", "exposure", "unknown"];
+  const emptySick = () => ({ since: null, cause: null, careUntil: 0, changed: 0, lastVomit: -99 });
+  function cleanSick(v, time, illness) {
+    const t = Number.isInteger(time) && time > 0 ? time : 0, ill = Number.isInteger(illness) ? illness : 0;
+    if (!ill) return emptySick();
+    return { since: Number.isInteger(v?.since) ? Math.max(0, Math.min(v.since, t)) : t,
+      cause: CAUSES.includes(v?.cause) ? v.cause : "unknown",
+      careUntil: Number.isInteger(v?.careUntil) ? Math.max(0, Math.min(v.careUntil, t + 72)) : 0,
+      changed: Number.isInteger(v?.changed) ? Math.max(0, Math.min(v.changed, t)) : t,
+      lastVomit: Number.isInteger(v?.lastVomit) ? Math.min(v.lastVomit, t) : -99 };
+  }
   const MAX_DEBT = 100, OK_AT = 60, FOGGY = 2;
   const ADD = ["penalty", "haul", "maxHp", "accident", "fog"], MUL = ["tire", "cold", "sick", "heal", "learn"];
   const nowStage = (c, s) => [...c.now].reverse().find(x => s[c.need] < x.under) || null;
@@ -50,8 +79,10 @@
   // Every stage that applies to him now.
   const active = s => Object.entries(CONDITIONS).flatMap(([k, c]) => [nowStage(c, s), longStage(c, s, k)].filter(Boolean));
   function effects(s) {
-    const out = Object.fromEntries([...ADD.map(k => [k, 0]), ...MUL.map(k => [k, 1])]);
+    const out = { ...Object.fromEntries([...ADD.map(k => [k, 0]), ...MUL.map(k => [k, 1])]), drain: 1, rest: 1, wake: 0 };
     for (const x of active(s)) { for (const k of ADD) out[k] += x[k] || 0; for (const k of MUL) out[k] *= x[k] || 1; }
+    const ill = illnessStage(s); // the symptom stage bends the same totals, once
+    if (ill) { out.penalty += ill.penalty; out.fog += ill.fog; out.drain *= ill.drain; out.rest *= ill.rest; out.wake += ill.wake; }
     return out;
   }
   const labels = s => active(s).map(x => x.label);
@@ -74,14 +105,14 @@
   const WORDS = { penalty: "worse odds and slower work", haul: "smaller hauls", maxHp: "lower top health", accident: "more accidents", fog: "clouded judgement", tire: "tires faster", cold: "feels the cold", sick: "more likely to fall ill", heal: "heals slower", learn: "learns slower", shuns: "will not choose a risky hunt himself" };
   const why = x => x ? Object.keys(WORDS).filter(k => x[k]).map(k => WORDS[k]).join(", ") : "";
   // Does a stage he is in make him avoid choosing this act on his own?
-  const shuns = (s, act) => active(s).some(x => x.shuns?.includes(act));
+  const shuns = (s, act) => active(s).some(x => x.shuns?.includes(act)) || !!illnessStage(s)?.shuns.includes(act);
   // One row per need for the character sheet: the stage now, the long-term stage, the debt and what each does.
   const report = s => Object.entries(CONDITIONS).map(([key, c]) => {
     const now = nowStage(c, s), long = longStage(c, s, key);
     return { key, now: now?.label || null, nowWhy: why(now), long: long?.label || null, longWhy: why(long), debt: Math.round(s.debt?.[key] || 0) };
   });
 
-  const api = { CONDITIONS, effects, labels, foggy, emptyDebt, cleanDebt, age, report, shuns };
+  const api = { CONDITIONS, ILLNESS, CAUSES, illnessStage, illnessLabel, emptySick, cleanSick, effects, labels, foggy, emptyDebt, cleanDebt, age, report, shuns };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Conditions = api;
 })();

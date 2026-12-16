@@ -132,7 +132,9 @@ test("modifiers reach odds, pace, drain, rest and xp; the total is bounded", () 
   const dull = man({});
   S.train(keen, "fish", true); S.train(dull, "fish", true);
   assert.ok(keen.xp.fishing > dull.xp.fishing, "inspired learns faster");
-  assert.ok(Mood.modifiers(rested).wake > 0 && Mood.modifiers(at({ illness: 2, effects: [{ kind: "feverish", until: 99 }] })).wake < 0, "wake chance bends");
+  assert.ok(Mood.modifiers(rested).wake > 0, "wake chance bends");
+  // The fever's body numbers live once in conditions.js: the mood effect alone bends no wake chance.
+  assert.equal(Mood.modifiers(at({ effects: [{ kind: "feverish", until: 99 }] })).wake, 0);
   for (const mood of [0, 100]) {
     const pile = man({ mood, effects: Object.keys(Mood.EFFECTS).map(kind => ({ kind, until: 999 })) });
     const m = Mood.modifiers(pile);

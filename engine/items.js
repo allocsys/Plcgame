@@ -4,7 +4,9 @@
 //  words          what a player may type for it ("gather 6 logs")
 //  from           the action that gathers it (none = made some other way)
 //  get            [menu label, hint] for gathering more
-//  eat            { gain, order, cooksTo? } food: hunger restored, and which is eaten first (lowest). cooksTo = raw: spoils, can make you ill
+//  eat            { gain, order, cooksTo?, thirst?, warmth?, care?, wellFed? } food: hunger restored, and which is eaten first (lowest).
+//                 cooksTo = raw: spoils, can make you ill. thirst/warmth ride along; care is ticks of remedy
+//                 care an ill castaway gets from eating it; wellFed is how long a proper meal well-feds him (mood.js)
 //  life           { risky?, gone } ticks a portion keeps: past risky it can make you ill, past gone it rots away (batches in survival.js)
 //  ahead          the kind of place where it is gathered, for items the planner collects before setting out
 //  risky          gathering it can hurt, so it is only gathered ahead by someone fit
@@ -23,6 +25,8 @@
     crab: { name: "Crab", icon: "crab", words: ["crabs", "crab"], from: "forage", get: ["Gather crabs", "forage the shore where crabs scuttle"], eat: { gain: 18, order: 4, cooksTo: "cooked", risk: 0.45 }, life: { risky: 18, gone: 48 } },
     eggs: { name: "Eggs", icon: "egg", words: ["eggs", "egg"], from: "forage", get: ["Gather eggs", "forage where birds nest"], eat: { gain: 14, order: 4, cooksTo: "cooked", risk: 0.2 }, life: { risky: 48, gone: 96 } },
     cooked: { name: "Cooked food", icon: "pot", words: [], eat: { gain: 40, order: 1 }, life: { risky: 48, gone: 96 } },
+    stew: { name: "Stew", icon: "stew", words: ["stew"], from: "cook", get: ["Cook a stew", "1 meat and 1 berries at a fire; a proper meal"], eat: { gain: 62, order: 0, warmth: 5, wellFed: 48 }, life: { risky: 48, gone: 96 } },
+    soup: { name: "Soup", icon: "soup", words: ["soup", "broth"], from: "cook", get: ["Cook soup", "1 fish or crab, 1 herbs and water, in a pot or flask at a fire; kind to the ill"], eat: { gain: 52, order: 0, thirst: 20, warmth: 8, care: 24, wellFed: 36 }, life: { risky: 24, gone: 72 } },
     dried: { name: "Dried food", icon: "dried", words: ["dried food", "dried"], eat: { gain: 30, order: 3 }, life: { gone: 240 } },
     herbs: { name: "Herbs", icon: "herb", words: ["herbs", "herb"], from: "forage", get: ["Gather herbs", "forage, most herbs are in swamps"], ahead: "forage" },
     leaves: { name: "Leaves", icon: "leaf", words: ["leaves"], from: "forage", get: ["Gather leaves", "forage, most leaves are under trees"], ahead: "forage" },
@@ -40,6 +44,9 @@
     rope: { name: "Rope", icon: "rope", words: ["rope", "ropes"], from: "make", get: ["Make rope", "twist 4 leaves into rope; lashes buildings and a raft together"], ahead: "forage", make: { leaves: 4 }, ages: "keep" },
     salt: { name: "Salt", icon: "salt", words: ["salt"], from: "salt", get: ["Make salt", "boil seawater in a pot over a fire at the shore"], ahead: "water", ages: "keep" },
     salted: { name: "Salted food", icon: "salted", words: ["salted food", "salted"], eat: { gain: 32, order: 3 }, life: { gone: 480 } },
+    jam: { name: "Berry jam", icon: "jam", words: ["berry jam", "jam"], from: "cook", get: ["Make berry jam", "2 berries and 1 salt at a fire; keeps about fifteen days"], eat: { gain: 26, order: 3, wellFed: 12 }, life: { gone: 360 } },
+    trailmix: { name: "Trail mix", icon: "trailmix", words: ["trail mix"], from: "cook", get: ["Mix trail mix", "1 dried food and 1 berries, no fire needed; keeps about ten days"], eat: { gain: 46, order: 1, wellFed: 24 }, life: { gone: 240 } },
+    tea: { name: "Herb tea", icon: "tea", words: ["herb tea", "tea"], from: "cook", get: ["Brew herb tea", "1 herbs and water, in a pot or flask at a fire; a remedy for illness"], eat: { gain: 4, order: 8, thirst: 30, warmth: 10, care: 24 }, life: { risky: 12, gone: 36 } },
     torch: { name: "Torch", icon: "torch", words: ["torch", "torches"], from: "make", get: ["Make a torch", "1 wood and 2 leaves; light it to carry fire through the dark"], ahead: "forest", make: { wood: 1, leaves: 2 }, ages: "decay" },
     raftpart: { name: "Raft parts", icon: "raftpart", words: ["raft parts", "raft part"], from: "make", get: ["Make raft parts", "2 planks, 1 rope and 2 wood at a workbench; three parts assemble a raft"], ahead: "bench", make: { planks: 2, rope: 1, wood: 2 }, bench: true, ages: "decay" }
   };

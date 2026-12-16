@@ -46,8 +46,10 @@
       why: "raw monotony or a storm night in the open: worse odds, slower work, poor rest", gain: "Homesickness settles over you.", end: "The homesickness lifts." },
     chilled: { label: "chilled", icon: "snow", good: false, dur: 12, opposite: "warmed", mood: -4, fx: { odds: -0.02, pace: 1.06, drain: 1.05, rest: 0.9 },
       why: "cold and wet through: worse odds, slower work, tires faster", gain: "The cold gets into your bones: you are chilled.", end: "You shake off the chill." },
-    feverish: { label: "feverish", icon: "heat", good: false, dur: 24, mood: -5, avoid: ["hunt"], fx: { odds: -0.03, pace: 1.08, drain: 1.1, rest: 0.85, wake: -0.1, xp: 0.85 },
-      why: "illness burning: worse odds, slower work, poor rest, sleeps through danger, will not choose a hunt", gain: "You feel feverish.", end: "The fever breaks." },
+    // The body's fever numbers live once, in conditions.js ILLNESS; this effect is only how it
+    // weighs on him (mood pull, and he will not choose a hunt while it burns).
+    feverish: { label: "feverish", icon: "heat", good: false, dur: 24, mood: -5, avoid: ["hunt"], fx: {},
+      why: "illness burning: it weighs on his spirits and he will not choose a hunt (the body's toll is in the illness stage)", gain: "You feel feverish.", end: "The fever breaks." },
     sore: { label: "sore", icon: "bandage", good: false, dur: 24, opposite: "rested", mood: -3, avoid: ["hunt"], fx: { odds: -0.02, pace: 1.07, drain: 1.03, rest: 0.95, wake: -0.03 },
       why: "hurt or a night on bare ground: worse odds, slower work, will not choose a hunt", gain: "You are sore all over.", end: "The soreness eases." },
     lonely: { label: "lonely", icon: "person", good: false, dur: 24, opposite: "hopeful", mood: -5, fx: { odds: -0.01, pace: 1.04, rest: 0.9, xp: 0.9 },
@@ -88,11 +90,14 @@
   // Recent meals: [{ kind, at }], oldest first, remembered MEAL_MEMORY ticks. Variety is distinct kinds.
   const meals = s => (Array.isArray(s?.meals) ? s.meals : []).filter(m => m && typeof m.kind === "string" && (s.time || 0) - m.at <= MEAL_MEMORY);
   const variety = s => new Set(meals(s).map(m => m.kind)).size;
-  function ate(s, kind) {
+  function ate(s, kind, wellFed) {
     s.meals = [...meals(s), { kind, at: s.time || 0 }].slice(-MAX_MEALS);
     const recent = meals(s), kinds = new Set(recent.map(m => m.kind)), notes = [];
-    // A varied table, or cooked/dried food after something else, is a proper meal.
-    if (kinds.size >= 3 || (["cooked", "dried"].includes(kind) && kinds.size >= 2)) notes.push(...grant(s, "wellFed"));
+    // A combined-ingredient meal well-feds him on its own, for as long as its recipe says
+    // (items.js eat.wellFed, handed in as `wellFed`); otherwise a varied table, or cooked/dried
+    // food after something else, is a proper meal.
+    if (wellFed) notes.push(...grant(s, "wellFed", wellFed));
+    else if (kinds.size >= 3 || (["cooked", "dried", "stew", "soup", "trailmix", "jam"].includes(kind) && kinds.size >= 2)) notes.push(...grant(s, "wellFed"));
     // A long stretch of nothing but raw food (or one food) is monotony enough to make him homesick.
     const rawOnly = recent.length >= 4 && recent.every(m => ["fish", "meat", "crab", "eggs"].includes(m.kind));
     const sameOnly = recent.length >= 5 && kinds.size === 1;
@@ -110,7 +115,7 @@
     if (recent.length) {
       add(kinds.size >= 4 ? "varied food" : kinds.size === 3 ? "some variety in food" : kinds.size === 2 ? "a little variety in food" : "the same food over and over",
         kinds.size >= 4 ? 9 : kinds.size === 3 ? 6 : kinds.size === 2 ? 2 : -6);
-      if (recent.some(m => ["cooked", "dried"].includes(m.kind))) add("cooked or dried food", 3);
+      if (recent.some(m => ["cooked", "dried", "stew", "soup", "trailmix", "jam"].includes(m.kind))) add("cooked or dried food", 3);
       else if (recent.every(m => ["fish", "meat", "crab", "eggs"].includes(m.kind))) add("nothing but raw food", -4);
     }
     add(ctx.hut ? "a proper hut" : ctx.sheltered ? "a roof over his head" : ctx.bed ? "a bed of leaves" : "no cover", ctx.hut ? 10 : ctx.sheltered ? 6 : ctx.bed ? 4 : -3);
