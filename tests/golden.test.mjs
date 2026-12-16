@@ -2,6 +2,8 @@
 // public API with a seeded rng, hashing the final state and event log. A hash change means
 // behavior changed — fix the code, never the expected values. Regenerate only for an intended
 // behavior change: GOLDEN_UPDATE=1 node --test tests/golden.test.mjs
+// Hashes regenerated once for Companion C1 (SAVE_V 8): the state shape changed (personal fields moved into
+// actors[0], mirrored on the root), so the hashed JSON differs while lone-hero values and logs are identical.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";

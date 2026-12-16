@@ -180,12 +180,12 @@ test("the planner never launches unasked, and a raft being built lifts his spiri
 
 test("old saves: no rope, salt, torch or raft; corrupt fields cleaned; a legacy raft weathers", () => {
   const old = JSON.parse(JSON.stringify(man({ time: 60 })));
-  for (const k of ["rope", "salt", "salted", "torch", "raftpart"]) delete old.inv[k];
-  delete old.torchUntil; delete old.raft; delete old.batches.salted;
+  for (const k of ["rope", "salt", "salted", "torch", "raftpart"]) delete old.actors[0].inv[k];
+  delete old.actors[0].torchUntil; delete old.raft; delete old.actors[0].batches.salted;
   const c = S.cleanState(old, world);
   for (const k of ["rope", "salt", "salted", "torch", "raftpart"]) assert.equal(c.inv[k], 0, k);
   assert.equal(c.torchUntil, 0); assert.equal(c.raft, null); assert.deepEqual(c.batches.salted, []);
-  const bad = S.cleanState({ ...old, torchUntil: 99999, raft: { x: -1, y: 0, hull: 50 } }, world);
+  const bad = S.cleanState({ ...old, actors: [{ ...old.actors[0], torchUntil: 99999 }], raft: { x: -1, y: 0, hull: 50 } }, world);
   assert.equal(bad.torchUntil, 70, "clamped to one torch's burn"); assert.equal(bad.raft, null);
   const badHull = S.cleanState({ ...old, raft: { x: shore[0], y: shore[1], hull: 0 } }, world);
   assert.equal(badHull.raft, null, "a hull of nothing is no raft");

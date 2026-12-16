@@ -248,8 +248,8 @@ test("painter: every new animal draws deterministically and animates", () => {
 
 test("old save: no new saved fields, new items default empty, animals appear anyway", () => {
   const old = JSON.parse(JSON.stringify(man({ time: 50 })));
-  for (const k of ["crab", "eggs", "feathers", "shell"]) delete old.inv[k];
-  delete old.batches.crab; delete old.batches.eggs;
+  for (const k of ["crab", "eggs", "feathers", "shell"]) delete old.actors[0].inv[k];
+  delete old.actors[0].batches.crab; delete old.actors[0].batches.eggs;
   const clean = S.cleanState(old, world);
   assert.deepEqual(Object.keys(clean).sort(), Object.keys(S.newGame(world)).sort(), "no new top-level fields");
   assert.deepEqual([clean.inv.crab, clean.inv.eggs, clean.inv.feathers, clean.inv.shell], [0, 0, 0, 0]);

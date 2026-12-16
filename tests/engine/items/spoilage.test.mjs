@@ -156,13 +156,14 @@ test("planner: a surplus of raw food near a rack is hung; two portions are not a
 test("old save migrates: fresh stamp plus stock becomes one batch, racks and drying default", () => {
   const save = T.fresh(3);
   save.v = 5; save.g.time = 30; save.g.inv.fish = 2; save.g.inv.meat = 1;
+  save.g = { ...JSON.parse(JSON.stringify(save.g)), ...JSON.parse(JSON.stringify(save.g)).actors[0] }; delete save.g.actors; // a real v5 save is flat: no actors[]
   save.g.fresh = { fish: 6, meat: 30 }; delete save.g.batches; delete save.g.racks; delete save.g.drying;
   const c = T.cleanSave(JSON.parse(JSON.stringify(save)));
-  assert.equal(c.v, T.SAVE_V); assert.equal(T.SAVE_V, 7);
+  assert.equal(c.v, T.SAVE_V); assert.equal(T.SAVE_V, 8);
   assert.deepEqual(c.g.batches.fish, [[2, 6]]); assert.deepEqual(c.g.batches.meat, [[1, 30]]);
   assert.deepEqual(c.g.racks, []); assert.deepEqual(c.g.drying, []);
   assert.equal(c.g.fresh, undefined, "the old field is gone");
-  const bad = T.cleanSave({ ...JSON.parse(JSON.stringify(T.fresh(3))), g: { ...T.fresh(3).g, racks: [[999, 0], grass, grass], drying: [{ x: grass[0] + 1, y: grass[1], kind: "fish", n: 1, done: 9 }, { x: grass[0], y: grass[1], kind: "wood", n: 1, done: 9 }] } });
+  const bad = T.cleanSave({ ...JSON.parse(JSON.stringify(T.fresh(3))), g: { ...JSON.parse(JSON.stringify(T.fresh(3).g)), racks: [[999, 0], grass, grass], drying: [{ x: grass[0] + 1, y: grass[1], kind: "fish", n: 1, done: 9 }, { x: grass[0], y: grass[1], kind: "wood", n: 1, done: 9 }] } });
   assert.deepEqual(bad.g.racks, [grass], "off-map and duplicate racks are dropped");
   assert.deepEqual(bad.g.drying, [], "drying needs a rack under it and a raw kind");
 });

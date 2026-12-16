@@ -1,5 +1,8 @@
 // Validating a saved state (cleanState): every field checked or defaulted, so an
 // old or damaged save loads as a safe state. Additive fields need no migration.
+// A pre-Companion save has the hero's personal fields flat on the state and no
+// actors[]; it loads as a one-actor party, identical play (SAVE_V 8).
+import { PARTY_CAP, makeActor, promoteNext } from "../actors/actor.js";
 import { cleanDog } from "../actors/dog.js";
 import { cleanPredators } from "../actors/predators.js";
 import Ch from "../character/character.js";
@@ -29,17 +32,17 @@ const num = (n, d) => Number.isFinite(n) ? clamp(Math.round(n), 0, MAX_NEED) : d
 
 // Batches from a save, reconciled with inv (the total): counts are kept oldest first and trimmed or topped up (fresh) to match it.
 // A pre-batches save has only fresh[k] (when the raw stock began): that plus inv[k] becomes one batch; no stamp at all counts as fresh.
-function cleanBatches(s, out) {
+function cleanBatches(s, out, time) {
   const batches = emptyBatches();
   for (const k of PERISH) {
     let list = (Array.isArray(s.batches?.[k]) ? s.batches[k] : [])
       .filter(b => Array.isArray(b) && isInt(b[0]) && b[0] > 0 && isInt(b[1]))
-      .map(b => [Math.min(b[0], 99), clamp(b[1], 0, out.time)]).sort((a, b) => a[1] - b[1]);
-    if (!list.length && out.inv[k] > 0) list = [[out.inv[k], isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time]];
+      .map(b => [Math.min(b[0], 99), clamp(b[1], 0, time)]).sort((a, b) => a[1] - b[1]);
+    if (!list.length && out.inv[k] > 0) list = [[out.inv[k], isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, time) : time]];
     while (list.length > MAX_BATCHES) { list[0][0] += list[1][0]; list.splice(1, 1); } // merge the oldest, keeping its time, as stock() does
     let total = list.reduce((n, b) => n + b[0], 0);
     while (total > out.inv[k] && list.length) { const take = Math.min(list[0][0], total - out.inv[k]); list[0][0] -= take; total -= take; if (!list[0][0]) list.shift(); }
-    if (total < out.inv[k]) list.push([out.inv[k] - total, out.time]);
+    if (total < out.inv[k]) list.push([out.inv[k] - total, time]);
     while (list.length > MAX_BATCHES) { list[0][0] += list[1][0]; list.splice(1, 1); }
     batches[k] = list;
   }
@@ -103,29 +106,48 @@ const cleanGardens = (v, world, time) => [...new Map((Array.isArray(v) ? v : [])
     return [t.x + "," + t.y, { x: t.x, y: t.y, planted, done }];
   })).values()].slice(-BUILDINGS.garden.max);
 
+// One actor from a save: every personal field checked or defaulted, exactly as
+// the flat hero was before actors[]. raw is the saved actor, or the whole old
+// flat state for a pre-Companion save.
+function cleanActor(raw, world, time, id) {
+  const s = raw && typeof raw === "object" ? raw : {};
+  const out = makeActor(s.char, world.start[0], world.start[1], id);
+  if (inside(world, s.x, s.y) && walkable(world, s.x, s.y)) { out.x = s.x; out.y = s.y; }
+  out.hp = isInt(s.hp) ? clamp(s.hp, 0, out.max) : out.max;
+  for (const k of ["hunger", "thirst", "warmth", "energy"]) out[k] = num(s[k], out[k]);
+  out.injury = level(s.injury); out.illness = level(s.illness); out.sick = Cd.cleanSick(s.sick, time, out.illness); // additive: an old save's illness starts its clock now, cause unknown
+  for (const k of Object.keys(out.inv)) out.inv[k] = isInt(s.inv?.[k]) ? clamp(s.inv[k], 0, 99) : 0;
+  out.tools = cleanTools(s); // a pre-tools save's spear: true becomes full uses; no tools at all is none had
+  out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.dressTry = isInt(s.dressTry) && s.dressTry > 0 ? s.dressTry : 0; out.healTry = isInt(s.healTry) && s.healTry > 0 ? s.healTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
+  out.gear = [...new Set(Array.isArray(s.gear) ? s.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
+  if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
+  out.wear = cleanWear(s.wear, [...new Set([...SLOTS.map(k => out.worn[k]).filter(Boolean), ...out.gear])]); // old saves: clothes unworn
+  out.batches = cleanBatches(s, out, time);
+  out.water = cleanWater(s.water, waterCap(out));
+  out.torchUntil = isInt(s.torchUntil) && s.torchUntil > time ? Math.min(s.torchUntil, time + TORCH_TICKS) : 0; // a save from before torches has none lit
+  out.mood = Mood.cleanMood(s.mood); out.effects = Mood.cleanEffects(s.effects, time); out.meals = Mood.cleanMeals(s.meals, time, FOOD); out.lastRest = Number.isFinite(s.lastRest) ? clamp(s.lastRest, 0, HUT_REST) : null; // additive: an old save starts steady, no effects, no meals remembered
+  out.omens = Dreams.cleanOmens(s.omens, time, dayNum(time)); // additive: an old save has dreamed nothing recorded and seen no omen
+  out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
+  out.deathCause = out.hp <= 0 && typeof s.deathCause === "string" ? s.deathCause.slice(0, 60) : null;
+  return out;
+}
+
 // Validate stored state against the world (also used when loading a save).
 export function cleanState(v, world) {
   const s = v && typeof v === "object" ? v : {};
-  const out = newGame(world, s.char);
-  if (inside(world, s.x, s.y) && walkable(world, s.x, s.y)) { out.x = s.x; out.y = s.y; }
+  const rawActors = (Array.isArray(s.actors) ? s.actors.filter(a => a && typeof a === "object") : []).slice(0, PARTY_CAP);
+  const out = newGame(world, rawActors[0]?.char ?? s.char);
   out.time = isInt(s.time) && s.time >= 0 ? s.time : 0;
-  out.hp = isInt(s.hp) ? clamp(s.hp, 0, out.max) : out.max;
-  for (const k of ["hunger", "thirst", "warmth", "energy"]) out[k] = num(s[k], out[k]);
-  out.injury = level(s.injury); out.illness = level(s.illness); out.sick = Cd.cleanSick(s.sick, out.time, out.illness); // additive: an old save's illness starts its clock now, cause unknown
-  for (const k of Object.keys(out.inv)) out.inv[k] = isInt(s.inv?.[k]) ? clamp(s.inv[k], 0, 99) : 0;
+  // No actors[]: an old flat save, whose root is the hero. Ids are kept when
+  // they are unique integers, else renumbered in party order.
+  out.actors = (rawActors.length ? rawActors : [s]).map((raw, i) => cleanActor(raw, world, out.time, isInt(raw.id) && raw.id >= 0 ? raw.id : i));
+  if (new Set(out.actors.map(a => a.id)).size !== out.actors.length) out.actors.forEach((a, i) => a.id = i);
   out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => f.signal === true ? { x: f.x, y: f.y, until: f.until, signal: true } : { x: f.x, y: f.y, until: f.until }).slice(-6); // signal is additive: an old save's fires load as campfires
   out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
   out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
   out.mirrorDay = isInt(s.mirrorDay) && s.mirrorDay > 0 ? s.mirrorDay : 0; // additive: an old save has flashed no mirror
   out.legacyGift = cleanLegacyGift(s.legacyGift); // additive: an old save inherited nothing recorded
-  out.tools = cleanTools(s); // a pre-tools save's spear: true becomes full uses; no tools at all is none had
   out.beds = (Array.isArray(s.beds) ? s.beds : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
-  out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.dressTry = isInt(s.dressTry) && s.dressTry > 0 ? s.dressTry : 0; out.healTry = isInt(s.healTry) && s.healTry > 0 ? s.healTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
-  out.gear = [...new Set(Array.isArray(s.gear) ? s.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
-  if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
-  out.wear = cleanWear(s.wear, [...new Set([...SLOTS.map(k => out.worn[k]).filter(Boolean), ...out.gear])]); // old saves: clothes unworn
-  out.batches = cleanBatches(s, out);
-  out.water = cleanWater(s.water, waterCap(out));
   out.huts = [...new Set((Array.isArray(s.huts) ? s.huts : []).filter(p => out.shelters.includes(p)))].slice(-BUILDINGS.hut.max);
   out.stores = cleanStores(s.stores, world, out.time);
   out.firepits = cleanPairs(s.firepits, world, BUILDINGS.firepit.max, BUILDINGS.firepit.ground)
@@ -133,7 +155,6 @@ export function cleanState(v, world) {
   out.lookouts = cleanPairs(s.lookouts, world, BUILDINGS.lookout.max, BUILDINGS.lookout.ground);
   out.gardens = cleanGardens(s.gardens, world, out.time);
   out.benches = cleanPairs(s.benches, world, BUILDINGS.bench.max, BUILDINGS.bench.ground); // a save from before workbenches has none
-  out.torchUntil = isInt(s.torchUntil) && s.torchUntil > out.time ? Math.min(s.torchUntil, out.time + TORCH_TICKS) : 0; // a save from before torches has none lit
   out.raft = s.raft && inside(world, s.raft.x, s.raft.y) && walkable(world, s.raft.x, s.raft.y) && isInt(s.raft.hull) && s.raft.hull > 0
     ? { x: s.raft.x, y: s.raft.y, hull: clamp(s.raft.hull, 1, 100) } : null; // additive: an old save has no raft
   out.racks = cleanRacks(s.racks, world);
@@ -142,18 +163,17 @@ export function cleanState(v, world) {
   out.sites = Sites.cleanSites(s.sites); // a save from before sites has found none of them
   out.predators = cleanPredators(s.predators, out.time); // a save from before predators has seen no sign of them
   out.dog = cleanDog(s.dog, world, out.time, out.wseed); // additive: a save from before the dog has a wild one still to come
-  out.mood = Mood.cleanMood(s.mood); out.effects = Mood.cleanEffects(s.effects, out.time); out.meals = Mood.cleanMeals(s.meals, out.time, FOOD); out.lastRest = Number.isFinite(s.lastRest) ? clamp(s.lastRest, 0, HUT_REST) : null; // additive: an old save starts steady, no effects, no meals remembered
-  out.omens = Dreams.cleanOmens(s.omens, out.time, dayNum(out.time)); // additive: an old save has dreamed nothing recorded and seen no omen
   out.milestones = Dreams.cleanMilestones(s.milestones, dayNum(out.time));
   if (!Array.isArray(s.milestones)) { // a save from before milestones: mark what the standing state proves, silently (no mood, no log), thresholds at their own day
     const day = dayNum(out.time);
     Dreams.checkMilestones(out, { ...milestoneFacts(out, world), winter: day >= 91 }, day, { day7: 7, day30: 30, day100: 100, winter: 91 }); // past day 91 he has seen a winter, whatever season the save sits in
   }
-  out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
   out.camps = cleanCamps(s.camps, world);
   out.used = cleanUsed(s.used, out.time);
   out.escaped = s.escaped === true;
-  out.over = s.over === true || out.hp <= 0 || out.escaped;
-  out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : out.hp <= 0 ? "died" : null;
+  const anyAlive = out.actors.some(a => a.hp > 0);
+  out.over = s.over === true || !anyAlive || out.escaped;
+  if (!out.over) promoteNext(out); // a hero saved dead beside a living companion hands over control
+  out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : !anyAlive ? "died" : null;
   return out;
 }

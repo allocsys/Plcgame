@@ -1,0 +1,129 @@
+// The actor model (plan.md Companion C1/C2): a party is state.actors[], each a
+// full individual; actors[0] is the hero the player controls. Shared fields
+// (world clock, fires, shelters and other structures, tile stocks in s.used,
+// traps, sites, predators, the dog, signal/rescue, milestones, over/escaped)
+// stay on the state itself. Personal fields (below) live only on the actor.
+//
+// Existing engine code reads and writes personal fields on the state (s.inv,
+// s.hunger, s.x ...). To keep that working unchanged, attachHero() defines
+// enumerable accessors on the state delegating each personal field to
+// actors[0], so s.inv IS the hero's pack and Object.assign/spread snapshots
+// still see the hero's values. The accessors follow actors[0] dynamically:
+// promoting a companion to the front hands control to them. toJSON drops the
+// duplicated root personal fields, so a saved state is shared fields plus
+// actors[] and nothing twice.
+//
+// A companion runs the same per-actor logic through actorView(): a proxy whose
+// personal fields resolve to that actor and everything else to the shared
+// state, so doAct/tick/planner code written for one castaway works per actor.
+import Ch from "../character/character.js";
+import Cd from "../character/conditions.js";
+import Dreams from "../character/dreams.js";
+import Mood from "../character/mood.js";
+import { HP_MAX } from "../core/needs.js";
+import { GARMENTS } from "../items/clothing.js";
+import { emptyBatches, emptyInv } from "../items/food.js";
+import { emptyTools } from "../items/tools.js";
+
+export const PARTY_CAP = 3; // hero plus up to two companions (plan.md default, tune by play)
+
+// Fields that belong to one actor, never to the party. Everything else on the
+// state is shared. id/deathCause are actor-only: on a view they resolve to the
+// actor, but they are not mirrored on the root (root cause is the game-over
+// cause, shared).
+export const PERSONAL = ["x", "y", "hp", "max", "char", "xp", "lessons", "hunger", "thirst", "warmth", "energy",
+  "injury", "illness", "sick", "inv", "batches", "water", "tools", "torchUntil", "debt", "mood", "effects",
+  "meals", "lastRest", "omens", "wet", "worn", "wear", "gear", "stiff", "campTry", "dressTry", "healTry"];
+const ACTOR_ONLY = ["id", "deathCause"];
+const OWN = new Set([...PERSONAL, ...ACTOR_ONLY]);
+
+const startWear = c => ({ body: Ch.BACKGROUNDS[c.bg]?.wear in GARMENTS ? Ch.BACKGROUNDS[c.bg].wear : "shirt", head: null });
+
+// A fresh actor at (x, y) with the same starting needs, pack and gear a hero
+// starts with. char is a character spec (or null for the default castaway).
+export function makeActor(char, x, y, id = 0) {
+  const c = Ch.clean(char), max = HP_MAX + Ch.mods(c).hp, worn = startWear(c);
+  return {
+    id, x, y, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(),
+    hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0, sick: Cd.emptySick(),
+    inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(),
+    torchUntil: 0, debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null,
+    omens: Dreams.emptyOmens(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [],
+    stiff: 0, campTry: 0, dressTry: 0, healTry: 0, deathCause: null
+  };
+}
+
+// Mirror the hero's personal fields on the state root (see header). Idempotent.
+export function attachHero(s) {
+  for (const k of PERSONAL) {
+    const d = Object.getOwnPropertyDescriptor(s, k);
+    if (d && !d.writable && (d.get || d.set)) continue; // already an accessor
+    Object.defineProperty(s, k, {
+      enumerable: true, configurable: true,
+      get() { return s.actors?.[0]?.[k]; },
+      set(v) { if (s.actors?.[0]) s.actors[0][k] = v; }
+    });
+  }
+  if (!Object.getOwnPropertyDescriptor(s, "toJSON"))
+    Object.defineProperty(s, "toJSON", {
+      enumerable: false, configurable: true, writable: true,
+      value() {
+        const out = {};
+        for (const k of Object.keys(s)) if (!PERSONAL.includes(k)) out[k] = s[k];
+        return out;
+      }
+    });
+  return s;
+}
+
+export const actorName = a => a?.char?.name || "Your companion";
+
+// The party, tolerating a state with no actors[] (a hand-built fake in a unit
+// test, or a spread snapshot): then the state itself is the one actor.
+export const actorsOf = s => Array.isArray(s?.actors) && s.actors.length ? s.actors : [s];
+export const heroOf = s => actorsOf(s)[0];
+export const isAlive = a => !!a && a.hp > 0;
+export const aliveActors = s => actorsOf(s).filter(isAlive);
+// Living party size, the number balance scaling keys off. At least 1, so a
+// dead or actor-less state scales like a lone hero instead of dividing by 0.
+export const partySize = s => Math.max(1, aliveActors(s).length);
+
+// A state-like view of one actor over the shared state: personal fields read
+// and write the actor, shared fields read and write the state. Accepts an
+// actor object or an index into s.actors. The hero's view is the state itself.
+export function actorView(s, who) {
+  const actor = typeof who === "number" ? actorsOf(s)[who] : who;
+  if (!actor || actor === heroOf(s)) return s;
+  return new Proxy({}, {
+    get: (_, k) => OWN.has(k) ? actor[k] : s[k],
+    set: (_, k, v) => { if (OWN.has(k)) actor[k] = v; else s[k] = v; return true; },
+    has: (_, k) => OWN.has(k) ? k in actor : k in s,
+    ownKeys: () => [...new Set([...Object.keys(s), ...PERSONAL])],
+    getOwnPropertyDescriptor: (_, k) => OWN.has(k) || k in s
+      ? { enumerable: true, configurable: true, writable: true, value: OWN.has(k) ? actor[k] : s[k] }
+      : undefined
+  });
+}
+
+// Add an actor to the party (recruitment, C3b, builds on this). Returns the
+// actor, or null when the party is already at the cap. Ids are never reused
+// within a game, so later tie-breaks by id stay stable when someone dies.
+export function addActor(s, actor) {
+  if (!Array.isArray(s.actors)) s.actors = [heroOf(s)];
+  if (s.actors.length >= PARTY_CAP) return null;
+  actor.id = Math.max(-1, ...s.actors.map(a => Number.isInteger(a.id) ? a.id : -1)) + 1;
+  s.actors.push(actor);
+  return actor;
+}
+
+// The hero is dead but a companion lives: the first living companion (fixed
+// actor order) takes over as the controlled hero. Returns them, or null when
+// nobody is left. The dead stay in actors[]; they stay dead.
+export function promoteNext(s) {
+  if (!Array.isArray(s.actors) || isAlive(s.actors[0])) return null;
+  const i = s.actors.findIndex(isAlive);
+  if (i < 0) return null;
+  const [next] = s.actors.splice(i, 1);
+  s.actors.unshift(next);
+  return next;
+}

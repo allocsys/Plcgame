@@ -128,10 +128,10 @@ test("saves: batches are kept, bad ones fixed, an old fresh stamp becomes one ba
   const g = man({ time: 60 }); g.inv.fish = 2; g.inv.meat = 1; g.batches = { fish: [[2, 12]], meat: [[1, 99999]] };
   const c = S.cleanState(JSON.parse(JSON.stringify(g)), world);
   assert.deepEqual(c.batches.fish, [[2, 12]]); assert.deepEqual(c.batches.meat, [[1, 60]], "cannot be from the future");
-  const old = JSON.parse(JSON.stringify(g)); delete old.batches; old.fresh = { fish: 12, meat: 99999 };
+  const old = JSON.parse(JSON.stringify(g)); delete old.actors[0].batches; old.actors[0].fresh = { fish: 12, meat: 99999 };
   const o = S.cleanState(old, world);
   assert.deepEqual(o.batches.fish, [[2, 12]], "fresh stamp plus stock is one batch"); assert.deepEqual(o.batches.meat, [[1, 60]]);
-  const older = JSON.parse(JSON.stringify(old)); delete older.fresh;
+  const older = JSON.parse(JSON.stringify(old)); delete older.actors[0].fresh;
   assert.deepEqual(S.cleanState(older, world).batches.fish, [[2, 60]], "no stamp at all counts as fresh");
   assert.deepEqual(S.newGame(world).batches, { berries: [], fish: [], meat: [], crab: [], eggs: [], cooked: [], stew: [], soup: [], dried: [], salted: [], jam: [], trailmix: [], tea: [] });
   assert.deepEqual(S.newGame(world).racks, []); assert.deepEqual(S.newGame(world).drying, []);
@@ -308,10 +308,10 @@ test("a camp far from water survives longer with carried water, in a seeded run"
 
 test("saves: an old save has no water and no containers; corrupt water is reconciled with capacity", () => {
   const old = JSON.parse(JSON.stringify(man({ time: 60 })));
-  delete old.water; delete old.inv.flask; delete old.inv.pot; delete old.inv.bamboo;
+  delete old.actors[0].water; delete old.actors[0].inv.flask; delete old.actors[0].inv.pot; delete old.actors[0].inv.bamboo;
   const c = S.cleanState(old, world);
   assert.deepEqual(c.water, { clean: 0, dirty: 0, risk: 0 }); assert.equal(c.inv.flask, 0); assert.equal(S.waterCap(c), 0);
-  const save = T.fresh(7); delete save.g.water; delete save.g.inv.flask; delete save.g.inv.pot;
+  const save = JSON.parse(JSON.stringify(T.fresh(7))); delete save.g.actors[0].water; delete save.g.actors[0].inv.flask; delete save.g.actors[0].inv.pot;
   assert.deepEqual(T.cleanSave(save).g.water, { clean: 0, dirty: 0, risk: 0 }, "no save-version bump for an additive field");
   const both = man(); both.inv.flask = 1; both.inv.pot = 1; both.water = { clean: 99, dirty: 99, risk: 9 };
   assert.deepEqual(S.cleanState(JSON.parse(JSON.stringify(both)), world).water, { clean: 6, dirty: 0, risk: 0 }, "over capacity, the dirty share goes first");

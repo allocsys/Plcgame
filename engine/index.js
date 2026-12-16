@@ -1,6 +1,7 @@
 // Engine facade: the old Survival API, unchanged, assembled from the domain
 // modules (plan.md R3). Callers and tests import this; the rules live in
 // core/, world/, character/, items/, actors/, planning/, run/, story/ and save/.
+import { PARTY_CAP, PERSONAL as PERSONAL_FIELDS, actorName, actorView, actorsOf, addActor, aliveActors, heroOf, isAlive as actorAlive, makeActor, partySize, promoteNext } from "./actors/actor.js";
 import { DOG, DOG_FOOD, cleanDog, dogDist, dogFood, dogHurt, dogLabel, dogNear, dogOf, dogPos, dogPresent, dogTamed, dogWith, emptyDog, feedDog } from "./actors/dog.js";
 import { PREDATORS, boarOdds, emptyPredators, predatorRisk, predatorsKnown } from "./actors/predators.js";
 import Cd from "./character/conditions.js";
@@ -37,7 +38,7 @@ import { newGame } from "./save/state.js";
 import { mapText, needLabel, statusText } from "./story/status.js";
 import { ANIMALS, animalAt, animals, gameAt, shoalNear } from "./world/animals.js";
 import { caveHere, fireNear, sheltered, stokeFire } from "./world/camp.js";
-import { STOCKS, spent, take, usedAt } from "./world/depletion.js";
+import { REGROWTH_PER_EXTRA, STOCKS, spent, stockBack, stockCap, take, usedAt } from "./world/depletion.js";
 import { discover } from "./world/discovery.js";
 import { MAX_PATH, TERRAIN, cleanWorld, findPath, genWorld, inside, nearTile, tile, walkable } from "./world/gen.js";
 import { KINDS, seenSite, siteState } from "./world/kinds.js";
@@ -46,6 +47,7 @@ import Sites from "./world/sites.js";
 import { HOME_RANGE, atKind, findNear, findWhere, homeBed, homeShelter, scanLookout } from "./world/targets.js";
 
 const api = {
+  PARTY_CAP, PERSONAL_FIELDS, makeActor, actorView, actorsOf, heroOf, aliveActors, actorAlive, actorName, partySize, addActor, promoteNext, stockCap, stockBack, REGROWTH_PER_EXTRA,
   DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
   ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, nextShipIn, shipHint, mirrorOdds, mirrorSky, inheritedSkills, INHERIT_SHARE, INHERIT_CAP, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
   SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,

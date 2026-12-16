@@ -1,6 +1,6 @@
 # Plan
 
-State (2026-12-16): restructure R0-R6 complete; engine/index.js facade, domain folders, app/ entry, tests mirror source. Companion not started.
+State (2026-12-16): restructure R0-R6 complete; engine/index.js facade, domain folders, app/ entry, tests mirror source. Companion C1+C2 done (folded, branch `feat/companion-actors`): actor model, shared/personal split, balance scaling, SAVE_V 8. Next: C3 relation/persuasion + C3b generation/recruitment.
 
 ## Rules
 - One branch and PR per chunk; merge when CI is green.
@@ -149,8 +149,8 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 - Playback shows both actors; interrupts and needs reactions work per actor.
 
 ### PR chunks (one branch and PR each; C1 first)
-- C1 actor model: `actors[]`, per-actor functions, old-save migration, tests. Engine only. Handles N actors from the start.
-- C2 shared/personal split: move fields, shared stocks, balance tests.
+- [x] C1 actor model: `actors[]`, per-actor functions, old-save migration, tests. Engine only. Handles N actors from the start. (Folded with C2 on `feat/companion-actors`, 2026-12-16: personal fields live on the actor, hero mirrored on the root by accessors, `actorView` proxy for companions, SAVE_V 8 with a MIGRATIONS step; golden hashes regenerated for the shape change only, lone-hero values/logs identical.)
+- [x] C2 shared/personal split: move fields, shared stocks, balance tests. (Folded with C1: stock cap x party size, regrowth x1/x1.75/x2.5 for 1/2/3 actors, haul per actor; balance tests in `tests/engine/actors/actor.test.mjs`.)
 - C3 relation and persuasion: `engine/bond.js`, `engine/talk.js`, intent hooks, seeded tests.
 - C3b generation and recruitment: `engine/gen.js`, starting candidate pool, arrival events with chance and cap, join/refuse rolls, seeded tests (same seed gives same pool and same character).
 - C4 planner per actor and coordination: stances, task claims, roles, tests.
@@ -197,6 +197,6 @@ Leadership has a cost and a payoff. Selfish play pays early and erodes the party
 
 ## Open
 - Restructure: R0-R6 done 2026-12-16 (#151 golden+ESM, #152 folders+survival split, #153 big-file split+app, R6 tests/docs). Golden hashes never changed; 603 tests throughout.
-- Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned.
+- Companion: C1+C2 done; C3 next. Numbers (pool size, pick limit, party cap 3, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned starting values; stock scaling is cap x N, regrowth x1/x1.75/x2.5.
 - Playtest and tune: all numbers are starting values.
 - Camp sense (M7): duplicate-fire bug noted 2026-12-16; intelligence/experience-scaled camp organization and learning from mistakes planned, not built.
