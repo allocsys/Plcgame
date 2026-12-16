@@ -10,5 +10,87 @@ State (2026-12-16): main at `8f657ab` (#147). All planned work (phases 1-6, expa
 - Keep `tests/coverage.test.mjs` passing with empty `GAPS`.
 - Update README, run `scripts/check.mjs`, the tests and, for UI changes, `scripts/smoke.mjs`.
 
+## Companion (decided 2026-12-16)
+Why: a lone hero cannot survive. Add a companion who is a full individual, and make the decision engine work for several actors.
+
+### Decisions
+- Control: the player controls only the hero. The companion is never steered directly; it runs on the same planner as the hero.
+- The hero talks and plans with the companion. Whether the companion goes along is decided by the engine from leading, logic, charisma and their relation (below). No LLM call decides it.
+- A companion is a full actor: same stats, traits, background, skills, needs, health, pack, gear and position as the hero. The player does not create companions; they are generated (see Recruitment).
+- Shared: world, camp fire and shelter, structures, tile stocks (depletion), traps, ship day and rescue. Personal: needs, pack, gear, injuries, mood. Both draw on the shared stocks, so balance is retuned after the split.
+- Death: companions can die and stay dead. If the hero dies while a companion lives, the player takes over that companion as the new hero (their sheet, needs and bond with the rest); game over only when no actor is left. Any actor can build and light the signal. (Default, confirm by play.)
+- Story and memory: one LLM call per normal turn narrates the whole party. The engine decides actions, outcomes and relation changes; the AI only words them.
+
+### Recruitment (generated companions)
+- `engine/gen.js` generates a character from the world seed or `rng`, using the same stat budget, trait list and background rules as the hero. Engine only, no LLM for stats or traits; the AI may only word the introduction.
+- Start: the game offers a small pool of generated candidates (about 4, tune). The player views each sheet and selects a few to start with (default pick up to 2, party cap 3, tune). Candidates are derived from the seed, so reloads show the same pool.
+- In game: some events have a chance of a new character arriving (survivor from the wreck, hermit in the cave, castaway washed ashore; tie to exploration sites and storms). Chance is engine-rolled and seeded, rarer when the party is at the cap.
+- A newcomer joins only if both sides agree: the hero offers, and the newcomer answers with the persuasion roll below (starting bond from traits; wary or proud types may refuse or leave later). A refused or ignored newcomer may move on.
+- New actors start with their own needs, pack and gear, and add to shared stock draw, so arrivals are a risk as well as help.
+- Party size is `actors.length - 1` companions; coordination, UI and story must handle 1 to cap, not only one.
+
+### Persuasion (hero proposes, companion answers)
+- Hero proposals: go to X, do Y, split up, rest, change stance, share food. Intent parsing stays in `intent.js`.
+- Pull of the hero = leading (lead trait/skill, background) + logic (int, when the plan fits the companion's visible needs) + charisma (cha, tone) + relation (bond).
+- Resistance of the companion = its own caution, stubborn or proud traits, and urgency of its own needs (hungry or hurt companions refuse risk).
+- Seeded roll (passed `rng` or world seed) gives accept, counter-offer or refuse. A refusal costs relation; a good plan that works adds to it.
+- Relation: two values, bond (trust, likes) and respect (hero's lead is credible). Both start from traits and background. Changes: shared meals, rescues, injuries caused, broken promises, fights, time together.
+- Effects of relation: willingness to take orders, sharing last food, helping when the hero is worst off, refusing to leave, and fights that end teamwork when it is very low.
+
+### Stances (set by dialogue)
+- Follow: stays near the hero and mirrors the hero's plan.
+- Work: takes tasks on its own from the planner (water, fire, food, gear) and reports back.
+- Guard/rest: keeps camp, tends the fire, heals.
+
+### Decision engine
+- `state.actors[]`, each with its own character and needs. Old saves migrate to one actor (save version bump with a `MIGRATIONS` step in `turn.js`).
+- Planner runs per actor from that actor's needs, traits (caution, skills) and stance.
+- Coordination layer: task claims (no duplicated work), roles by skill, help for whoever is worst off, shared stock checks so two actors do not strip one spot.
+- Playback shows both actors; interrupts and needs reactions work per actor.
+
+### PR chunks (one branch and PR each; C1 first)
+- C1 actor model: `actors[]`, per-actor functions, old-save migration, tests. Engine only. Handles N actors from the start.
+- C2 shared/personal split: move fields, shared stocks, balance tests.
+- C3 relation and persuasion: `engine/bond.js`, `engine/talk.js`, intent hooks, seeded tests.
+- C3b generation and recruitment: `engine/gen.js`, starting candidate pool, arrival events with chance and cap, join/refuse rolls, seeded tests (same seed gives same pool and same character).
+- C4 planner per actor and coordination: stances, task claims, roles, tests.
+- C5 UI: candidate picker at game start (sheets, select a few), arrival prompt (accept or refuse), actor switcher on the sheet, HUD for the whole party, dialogue panel, icons, smoke script.
+- C6 story, memory and rules: whole party in the turn call, predators, death, rescue, tuning notes.
+
+### Risks to handle (found in review)
+- Balance scaling (in C2): depletion, regrowth, food and water needs are tuned for one person. Scale stock draw, regrowth and haul by party size, and add balance tests for 1, 2 and 3 actors so the game is neither impossible nor trivial.
+- Visible AI: each actor shows its current task and reason (for example "fishing, hungry") in the HUD and log, so failures look explainable, not random.
+- Task deadlocks: claims expire, ties break by skill then need then id, an actor never waits on a claim older than a turn; tests cover two actors wanting one job and each waiting on the other.
+- Turn order: fixed actor order per tick, interrupts handled per actor, all rolls from the seeded rng in that order, so tests stay deterministic when actors are in different places.
+- Hero dies, companion lives: control moves to a living companion (see Death above) instead of an instant game over.
+- Leaving someone behind: rescue has limited room or time (ship window, raft capacity); the hero may leave someone, which costs relation with the rest and shapes the ending.
+- Prompt cost: the single turn call gets a capped summary per actor (needs, task, mood, bond, one memory line); older party memory is trimmed by the existing story/journal rules.
+
+### Core mechanic upgrades (each its own branch and PR; engine only first, UI after)
+- M1 morale/mood (do first, pairs with C3): per-actor mood 0-100 from needs, weather, rest, shared meals, injuries, losses, bond and traits. Effects: work speed, refusal chance, willingness to follow, fights at the low end, small bonus at the high end. Shown in HUD. Tests for drivers and effects.
+- M2 raft/boat ending: an active escape besides waiting for the ship. Built in stages (`steps.js`) from wood, rope/vines and tools; capacity depends on size and sets who can leave; weather and sea risk on departure; second ending with its own text hooks. New action in `actions.js`, `WORK` label, `intent.js`, craft entry.
+- M3 injury and illness: infection, fever, broken limb, poisoning from bad food or water, with herbs and nursing (a companion can tend a patient, skill and bond matter). Seeded rolls; heals over days; ties to spoilage and water.
+- M4 skills grow by use and hidden traits: skills rise with repeated use and cap by stats; some traits are hidden at generation and revealed by events or time, which makes recruits risky. Stored per actor, old saves default to none revealed.
+- M5 rationing policy: the hero sets how food and water are shared (equal, by need, hero first) and it feeds relation and mood; companions may object or ignore it by bond.
+- M6 discovery: recipes found by experimenting (combining items, trying plants) instead of all known at start; fog of war on the map revealed by walking and by exploration sites.
+- Order: balance scaling in C2, M1 with C3 and L1, M5 with L1, M2 after C6, L3 after C6, then M3, M4, M6 by playtest need. New saved fields follow the save rules above.
+
+### Leadership conduct (selfish vs selfless hero)
+Leadership has a cost and a payoff. Selfish play pays early and erodes the party; selfless play costs early and compounds into teamwork. Feeds M1 (morale), M5 (rationing) and the persuasion model.
+- Party conduct score: one saved value, moves slowly, driven by what the hero does, not what is said. Inputs: rationing choices, who takes risky jobs, who rests, who is healed or fed first, promises kept or broken, leaving people behind, sharing finds and loot.
+- Lagging effects: selfish choices give the hero an immediate edge (food, rest, safety) while mood and bond drift down over days. Selfless choices cost the hero early, then raise mood, cut refusals, speed teamwork and give loyalty in a crisis (storm, night predators, raft departure).
+- Per-companion grievance: a small saved value per companion, raised by actions that hurt that companion, decayed by amends. Each companion judges by its own traits: fair-minded hates favoritism, pragmatic forgives selfishness that works, proud resents orders, loyal forgives longer.
+- Necessity is not selfishness: the engine checks why a choice was made. Eating first because only the hero can fish, signal or fight, or because the hero is the sickest, is justified and costs nothing or little. Tests cover justified versus unjustified versions of the same action.
+- Charisma can mask conduct for a while: good words hide selfish actions until a logic check or an event exposes them, then bond drops sharply. Uses the charisma stat as a delay, never a permanent cover.
+- Visible feedback: companions react in dialogue, the HUD shows mood and a simple conduct read (not a raw number), the journal records turning points.
+- Consequences at the extremes: very low conduct leads to desertion, theft of supplies or mutiny (a companion takes over as leader or leaves); very high conduct means the party backs the hero in crises and accepts risky orders.
+- New saved fields (conduct, grievance) default in `newGame`, validated in `cleanState`, covered by an old-save test; all rolls seeded, no LLM calls.
+- Chunks: L1 conduct and grievance engine (`engine/conduct.js`) with tests, lands with M1 and M5; L2 dialogue reactions, HUD read and journal hooks; L3 extreme outcomes (desertion, theft, mutiny) after C6.
+
+### Checks for every chunk
+- Tests added, `tests/boundary.test.mjs` and `tests/coverage.test.mjs` pass, README and checkpoint updated, `scripts/smoke.mjs` for UI chunks.
+- No new LLM calls; all chance rolls are seeded.
+
 ## Open
+- Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned.
 - Playtest and tune: all numbers are starting values.
