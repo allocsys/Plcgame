@@ -100,7 +100,8 @@
       // blitting a slightly soft layer for the length of a pinch costs nothing.
       if (layerScale === null || (!gesturing && cam === target && (target.zoom / layerScale > 1.3 || target.zoom / layerScale < .77))) layerScale = target.zoom;
       const viewport = { x: -cam.tx / cam.zoom, y: -cam.ty / cam.zoom, width: bw / cam.zoom, height: bh / cam.zoom };
-      IsoView.drawScene(x, v, rows, { ...scene, cursor, animals, cache, viewport, scale: layerScale, ...(ambientOn() ? { time: now, actFrom, actBlend: ease } : {}) });
+      // zoom is CSS px per world px (cam.zoom is backing px): the painter uses it for animal level of detail.
+      IsoView.drawScene(x, v, rows, { ...scene, cursor, animals, cache, viewport, scale: layerScale, zoom: cam.zoom / dpr, ...(ambientOn() ? { time: now, actFrom, actBlend: ease } : {}) });
     }
     const redraw = snap => { if (!last) return; snapNext = !!snap; draw(...last) };
 
