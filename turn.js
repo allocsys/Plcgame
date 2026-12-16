@@ -73,7 +73,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", make: "Sewing", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", make: "Sewing", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 380, WALK_MAX_MS = 9000, WORK_BASE_MS = 1000, WORK_TICK_MS = 800, WORK_MAX_MS = 7000, PLAY_MAX_MS = 30000;
@@ -141,6 +141,8 @@ ${m || "(no memory yet)"}`;
     if (item === "wood") {
       add("Light a campfire", "fire", W.fire + " wood, burns " + Sv.FIRE_TICKS + " hours",
         lack(W.fire) || (code === "W" ? "You cannot light a fire on water" : Sv.fireNear(g) ? "A fire is already burning here" : Sv.weatherOf(g) === "storm" && !Sv.sheltered(g) ? "The storm snuffs out an open fire: shelter first" : ""));
+      add("Stoke the fire", "stoke", W.stoke + " wood, " + Sv.STOKE_TICKS + " hours more (done by itself when a fire next to you runs low)",
+        lack(W.stoke) || (burning(g) ? "" : "No fire is burning"));
       add("Build a shelter", "shelter", W.shelter + " wood, on this tile",
         lack(W.shelter) || (Sv.sheltered(g) ? "You already have a shelter here" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
@@ -211,6 +213,7 @@ ${m || "(no memory yet)"}`;
     eat: ["You make the moment last.", "You sit and take stock."],
     cook: ["Smoke curls into the air.", "The smell of cooking drifts off."],
     fire: ["Dry twigs, patient hands.", "You shield the tinder from the wind."],
+    stoke: ["Sparks climb as the new log catches.", "You nudge the embers back to life."],
     shelter: ["Branch by branch, a roof takes shape.", "You lash and lean and test."],
     sleep: ["The surf follows you into your dreams.", "You close your eyes to the sound of insects."],
     treat: ["You tend to yourself with care."],

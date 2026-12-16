@@ -369,6 +369,17 @@
   const here = s => s.x + "," + s.y;
   const fireNear = s => (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1);
   const sheltered = s => (s.shelters || []).includes(here(s));
+  // Put one wood on the burning fire next to you that has the least left. Returns that fire, or null (no fire, no wood, or it burns well enough).
+  // low = only a fire with FIRE_LOW ticks or fewer left (the automatic top-up); without it any fire with fewer than FIRE_TICKS - 5 left takes wood.
+  function stokeFire(s, low) {
+    if ((s.inv?.wood || 0) < WOOD.stoke) return null;
+    const burning = (s.fires || []).filter(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1 && f.until - s.time < (low ? FIRE_LOW + 1 : FIRE_TICKS - 5)); // not worth a log when it would mostly spill over the cap
+    const f = burning.sort((a, b) => a.until - b.until)[0];
+    if (!f) return null;
+    s.inv.wood -= WOOD.stoke;
+    f.until = s.time + Math.min(FIRE_TICKS, f.until - s.time + STOKE_TICKS);
+    return f;
+  }
   const level = n => clamp(isInt(n) ? n : 0, 0, MAX_LEVEL);
   const num = (n, d) => Number.isFinite(n) ? clamp(Math.round(n), 0, MAX_NEED) : d;
   // Validate stored state against the world (also used when loading a save).
@@ -401,8 +412,11 @@
   // ---- Actions the AI may pick from ----
   // `ticks` is the time the step costs, `base` its base chance (null = always works). The engine checks the requirement first.
   const ESCAPE_SIGNALS = 3; // signal fires lit on three different days bring a rescue (the optional ending)
-  const WOOD = { fire: 2, shelter: 4, signal: 6, spear: 1 };
+  const WOOD = { fire: 2, shelter: 4, signal: 6, spear: 1, stoke: 1 };
   const FIRE_TICKS = 20, SIGNAL_TICKS = 30, DRINK = 60;
+  // Stoking: one wood on a fire adds STOKE_TICKS of burning (a fire never holds more than FIRE_TICKS). A fire next to you with FIRE_LOW ticks or
+  // fewer left is stoked by the engine on its own when you carry wood and are awake, with no command and no AI call.
+  const STOKE_TICKS = 10, FIRE_LOW = 6;
   // What one portion of each food gives, and the chance that eating it raw makes you ill.
   const EAT = { cooked: { gain: 40, risk: 0 }, berries: { gain: 10, risk: 0 }, fish: { gain: 30, risk: 0.4 }, meat: { gain: 35, risk: 0.4 } };
   // ---- Water and food safety ----
@@ -448,6 +462,7 @@
     shelter: { ticks: 6, base: null, needs: WOOD.shelter + " wood", info: "build a shelter on this tile" },
     sleep:   { ticks: 8, base: null, needs: "nothing (a shelter and fire make it safe)", info: "sleep 8 ticks" },
     treat:   { ticks: 2, base: null, needs: "herbs and an injury or illness", info: "use a herb to treat" },
+    stoke:   { ticks: 1, base: null, needs: "a fire next to you and " + WOOD.stoke + " wood", info: "add wood to a burning fire so it lasts longer (the engine already does this by itself when a fire next to you runs low)" },
     spear:   { ticks: 2, base: null, needs: WOOD.spear + " wood", info: "carve a spear (better fishing and hunting)" },
     signal:  { ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue" },
     bed:     { ticks: 4, base: null, needs: BED.leaves + " leaves, dry ground to build on", info: "make a bed of leaves on this tile (better rest on open ground, no stiffness)" },
@@ -530,7 +545,7 @@
   }
 
   // The kind of place an act needs you to stand at, when you are not there yet and the act could otherwise work. null = nothing to do.
-  const NEEDS_AT = { fish: "water", drink: "drink", boil: "drink", chop: "forest", hunt: "game", forage: "forage" };
+  const NEEDS_AT = { stoke: "fire", fish: "water", drink: "drink", boil: "drink", chop: "forest", hunt: "game", forage: "forage" };
   function approach(s, world, act) {
     let kind = NEEDS_AT[act];
     if (kind === "drink" && waterAt(s, world, s.x, s.y)) return null; // already at a source (a swamp underfoot counts)
@@ -555,6 +570,7 @@
     // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
     if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= w.drain - 1;
     s.fires = (s.fires || []).filter(f => f.until > s.time);
+    if (mode !== "sleep" && stokeFire(s, true)) notes.push("The fire is burning low, so you add a log.");
     const sleeping = mode === "sleep", cover = sheltered(s), warm = fireNear(s), sick = s.illness > 0 ? 1.25 : 1, m = mods(s), dress = clothes(s), hot = overheating(s);
     s.hunger -= RATE.hunger * m.hunger * (sleeping ? 0.5 : 1) * sick;
     s.thirst -= RATE.thirst * m.thirst * (sleeping ? 0.5 : 1) * sick * (hot ? 1.25 : 1);
@@ -735,6 +751,12 @@
         if (!ok) { inv.wood += 1; return r(false, (dry(s) ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.") + fate(false), notes); }
         s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + FIRE_TICKS }].slice(-6);
         return r(true, "You light a campfire." + fate(true), notes);
+      }
+      case "stoke": {
+        if (!fireNear(s)) return r(false, "There is no fire next to you.");
+        if (inv.wood < WOOD.stoke) return r(false, "You need " + WOOD.stoke + " wood.");
+        if (!stokeFire(s)) return r(false, "The fire is already burning well.");
+        return r(true, "You feed the fire.", spend());
       }
       case "shelter": {
         if (sheltered(s)) return r(false, "You already have a shelter here.");
@@ -953,6 +975,8 @@
         const code = tile(w, s.x, s.y);
         if (!sheltered(s) && !bedHere(s) && code !== "R" && code !== "M") return wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." } : inv.leaves >= BED.leaves && !bedHere(s) ? { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." } : null);
         const cold = isNight(s.time) || weatherOf(s) !== "clear";
+        // A fire that will not last the sleep is fed first (a sleeper cannot stoke it).
+        if (cold && inv.wood >= WOOD.stoke && (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1 && f.until - s.time <= ACTS.sleep.ticks)) return { act: "stoke", why: "The fire will not last the night, so you feed it before sleeping." };
         return sheltered(s) && !fireNear(s) && cold && !stormy(s) && inv.wood >= WOOD.fire ? { act: "fire", why: "It is cold out, so you light a fire before sleeping." } : null;
       }
       case "wait": return stormy(s) && homeGo(s, w, "A storm is raging, so you go back to your shelter to wait it out.") || (stormy(s) && knows(s, "storm") ? wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know better than to wait out a storm in the open, so you build a shelter." } : null) : null);
@@ -969,6 +993,7 @@
         if (lack[0] === "leaves") return nearKind(s, w, "forage") ? { act: "forage", why: "You need " + lack[1] + " leaves for a " + g.name + ", so you gather some first." } : null;
         return nearKind(s, w, "game") ? { act: "hunt", why: "You need " + lack[1] + " hide" + (lack[1] > 1 ? "s" : "") + " for a " + g.name + ", so you go hunting." } : null;
       }
+      case "stoke": return wood(WOOD.stoke, "the fire");
       case "fire": return fireNear(s) ? null : wood(WOOD.fire, "a fire");
       case "shelter": return sheltered(s) ? null : wood(WOOD.shelter, "a shelter");
       case "spear": return s.spear ? null : wood(WOOD.spear, "a spear");
@@ -1062,7 +1087,7 @@
 
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
-    YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
+    YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
