@@ -142,6 +142,11 @@ async function run(plan, label) {
   busy = false; thinking = ""; ui()
 }
 
+// An AI plan never chooses who is left behind (M2): its launch step loses any
+// `boarded`, so the engine takes everyone if that is unambiguous and otherwise
+// refuses. Only the departure dialog (run) sends an explicit choice.
+const noBoarding = plan => ({ ...plan, steps: (plan?.steps || []).map(s => { if (s.act !== "launch") return s; const { boarded, ...rest } = s; return rest }) });
+
 // One player command: build the prompt, get the plan, let the engine run it, show what happened.
 async function send(t, shown) {
   if (busy || S.g.over) return;
@@ -157,7 +162,7 @@ async function send(t, shown) {
     const a = Turn.readReply(raw, S.world);
     add("n", a.plan.narration);
     const before = { injury: S.g.injury, illness: S.g.illness, dog: S.g.dog?.state, ...Turn.partySnapshot(S.g) };
-    const res = await play(a.plan);
+    const res = await play(noBoarding(a.plan));
     Story.mark(S, before, res); // this turn already had its AI call
     Story.remember(S, user, a, sumReq, a.plan.narration + Turn.outcome(res.events, S.g, S.world));
     if (S.g.over) finish();
