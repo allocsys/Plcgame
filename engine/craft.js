@@ -7,7 +7,7 @@
   const WD = Survival.WOOD, RECIPES = [
     { act: "fire", icon: "flame", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
     { act: "shelter", icon: "tent", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
-    { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !g.signalDays.includes(Survival.dayNum(g.time)) },
+    { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !["rain", "storm"].includes(Survival.weatherOf(g)) && !g.signalDays.includes(Survival.dayNum(g.time)) },
     { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => Survival.raw(g) > 0 },
     { act: "bed", icon: "bed", name: "Bed of leaves", cost: Survival.BED.leaves + " leaves, better rest on open ground", ok: g => g.inv.leaves >= Survival.BED.leaves && !Survival.sheltered(g) && !Survival.bedHere(g) },
     ...Object.entries(Survival.GARMENTS).filter(([, d]) => d.make).map(([k, d]) => ({ act: { act: "make", item: k }, icon: "shirt", name: d.name.replace(/^./, c => c.toUpperCase()), cost: Object.entries(d.make).map(([m, n]) => n + " " + m).join(", "), ok: g => Object.entries(d.make).every(([m, n]) => g.inv[m] >= n) && g.worn[d.slot] != k && !(g.gear || []).includes(k) })),

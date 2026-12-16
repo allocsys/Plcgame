@@ -349,7 +349,7 @@
         }
       },
       signal: {
-        ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue",
+        ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue: only counts on a day a ship passes, and cannot be lit in rain or storm",
         skill: "firemaking",
         trains: ["firemaking"],
         worky: true, labour: true,
@@ -357,20 +357,22 @@
         prep(c, E) {
           const { s, wood } = c;
           const { WOOD, dayNum } = E;
-          return s.signalDays.includes(dayNum(s.time)) ? null : wood(WOOD.signal, "a signal fire");
+          return s.signalDays.includes(dayNum(s.time)) || E.raining(s) ? null : wood(WOOD.signal, "a signal fire");
         },
         run(c, E) {
           const { s, code, r, inv, spend } = c;
           const { ESCAPE_SIGNALS, SIGNAL_TICKS, WOOD, dayNum } = E;
           if (code !== "R") return r(false, "A signal fire needs high ground: go to the rocks.");
           if (s.signalDays.includes(dayNum(s.time))) return r(false, "You already lit a signal today.");
+          if (E.raining(s)) return r(false, "The rain drowns the signal before it can smoke.");
           if (inv.wood < WOOD.signal) return r(false, "You need " + WOOD.signal + " wood.");
           inv.wood -= WOOD.signal;
-          const notes = spend();
+          const seen = E.shipToday(s), day = dayNum(s.time), notes = spend();
           s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + SIGNAL_TICKS }].slice(-6);
-          s.signalDays = [...s.signalDays, dayNum(s.time)].slice(-ESCAPE_SIGNALS);
-          if (s.signalDays.length >= ESCAPE_SIGNALS) { s.escaped = s.over = true; s.cause = "rescued"; return r(true, "A ship answers your third signal. You are rescued!", notes); }
-          return r(true, "Your signal fire burns bright (" + s.signalDays.length + "/" + ESCAPE_SIGNALS + ").", notes);
+          if (!seen) return r(true, "Your signal fire burns, but no ship passes to see it.", notes);
+          s.signalDays = [...s.signalDays, day].slice(-ESCAPE_SIGNALS);
+          if (s.signalDays.length >= ESCAPE_SIGNALS) { s.escaped = s.over = true; s.cause = "rescued"; return r(true, "The third ship to see your smoke turns for shore. You are rescued!", notes); }
+          return r(true, "A ship dips its flag at your smoke (" + s.signalDays.length + "/" + ESCAPE_SIGNALS + ").", notes);
         }
       },
       bed: {

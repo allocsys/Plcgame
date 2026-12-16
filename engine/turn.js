@@ -35,7 +35,7 @@ Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":
 - Only if the player's message starts with [OPENING]: route [] and steps [], narrate the arrival on the shore, and add "bible" (2 sentences: who the castaway is, how they were wrecked, the tone). Do not invent places that are not on the MAP.
 - If the player's message starts with [STORY]: nothing to plan (route [] steps []). The engine has already shown what happened; write 1-2 sentences of mood for the listed moment, without stating outcomes or numbers.\n- Optional memory fields to keep the tale consistent: "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new story facts, max 3; nothing about the map), and if the user message contains [SUMMARIZE] also "summary": at most 110 words that replace EARLIER EVENTS.
 - STATE names the weather now (clear, overcast, drizzle, rain, cold snap or storm; it changes over a few hours). Let it colour the narration and, when it is bad, favour a shelter and a fire. The engine decides what it does: rain and storms burn open fires down faster, cold chills you, and a storm stops you lighting a fire in the open until you have a shelter. Never change the weather.
-- Escape is optional: a signal fire on the rocks, on 3 different days, brings a rescue ship. Never mention it unless the player asks about rescue.
+- Escape is optional: a signal fire on the rocks, seen by passing ships on 3 different days, brings rescue. Never mention it unless the player asks about rescue.
 ACTIONS:
 ${Sv.menuText()}
 MAP (x across, y down; G grass, F forest, S sand, R rocks, M swamp, H hills, W water; water cannot be walked on):
@@ -148,7 +148,7 @@ ${m || "(no memory yet)"}`;
       add("Build a shelter", "shelter", W.shelter + " wood, on this tile",
         lack(W.shelter) || (Sv.sheltered(g) ? "You already have a shelter here" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
-        lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ""));
+        lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ["rain", "storm"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : ""));
       info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + " and a signal fire " + W.signal + ".";
     } else if (Sv.ITEMS[item].eat && !Sv.ITEMS[item].eat.cooksTo) {
       if (!Sv.ITEMS[item].from) add("Cook all raw food", "cook", "turns raw fish and meat into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");

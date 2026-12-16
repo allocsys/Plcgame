@@ -228,14 +228,22 @@ test("treat uses a herb on the worse problem", () => {
 
 test("signal fires: rocks, wood, once a day; three days bring rescue", () => {
   const s = at(5, 3);
-  s.inv.wood = 20;
+  s.inv.wood = 50;
+  // days with a ship and dry skies, and one dry day without a ship
+  const dry = d => !["rain", "storm"].includes(S.weatherAt(s.wseed, (d - 1) * 24).code);
+  const days = [...Array(200).keys()].map(i => i + 1).filter(dry), ships = days.filter(d => S.shipDay(s.wseed, d)), none = days.find(d => !S.shipDay(s.wseed, d));
+  const on = d => { s.time = (d - 1) * 24; s.hunger = s.thirst = s.warmth = s.energy = 100; s.hp = s.max; };
   assert.equal(S.doAct(at(2, 2, { inv: { ...s.inv } }), W, "signal", ALWAYS).ok, false, "not on rocks");
+  on(none);
+  assert.match(S.doAct(s, W, "signal", NEVER).msg, /no ship/);
+  assert.equal(s.signalDays.length, 0, "unseen");
+  on(ships[0]);
   assert.equal(S.doAct(s, W, "signal", NEVER).ok, true);
   assert.equal(S.doAct(s, W, "signal", NEVER).ok, false, "same day");
-  s.time = 24; s.hunger = s.thirst = s.warmth = s.energy = 100;
+  on(ships[1]);
   S.doAct(s, W, "signal", NEVER);
   assert.equal(s.over, false);
-  s.time = 48; s.hunger = s.thirst = s.warmth = s.energy = 100;
+  on(ships[2]);
   const r = S.doAct(s, W, "signal", NEVER);
   assert.equal(s.escaped, true); assert.equal(s.over, true);
   assert.match(r.msg, /rescued/);
@@ -422,10 +430,10 @@ test("cook goes to a fire only if there is raw food, signal goes to the rocks on
   assert.ok(S.fireNear(raw)); assert.equal(raw.inv.cooked, 1); assert.equal(a.events[a.events.length - 1].act, "cook");
   const none = at(2, 2, { fires: fire }), b = S.runPlan(none, W, S.sanitizePlan({ steps: ["cook"] }, W), ALWAYS);
   assert.ok(b.events.length, "nothing raw: the planner either gets some or says why it cannot");
-  const wood = at(2, 2, { inv: { ...S.newGame(W).inv, wood: 6 } }), c = S.runPlan(wood, W, S.sanitizePlan({ steps: ["signal"] }, W), ALWAYS);
-  assert.equal(W.rows[wood.y][wood.x], "R"); assert.equal(wood.signalDays.length, 1); assert.equal(c.events[c.events.length - 1].ok, true);
+  const wood = at(2, 2, { inv: { ...S.newGame(W).inv, wood: 10 } }), c = S.runPlan(wood, W, S.sanitizePlan({ steps: ["signal"] }, W), ALWAYS);
+  assert.equal(W.rows[wood.y][wood.x], "R"); assert.equal(wood.signalDays.length, 0, "day 1: no ship yet"); assert.equal(c.events[c.events.length - 1].ok, true);
   const poor = at(2, 2), d = S.runPlan(poor, W, S.sanitizePlan({ steps: ["signal"] }, W), ALWAYS);
-  assert.equal(d.events[0].act, "plan", "no wood: the planner gathers it first"); assert.equal(poor.signalDays.length, 1);
+  assert.equal(d.events[0].act, "plan", "no wood: the planner gathers it first"); assert.ok(d.events.some(e => e.act === "signal" && e.ok), "lit");
 });
 
 test("goto by kind walks to the nearest place, says so, and is quiet-free when already there", () => {
@@ -533,7 +541,7 @@ test("a change of weather is announced once as it turns, and the status line tel
   while (s.time < hour(d + 1, 4)) notes.push(...S.tick(s, "work", NEVER));
   for (const k of ["overcast", "drizzle", "rain"]) assert.equal(notes.filter(n => n === S.WEATHER[k].start).length, 1, k + ": " + notes.join("|"));
   let same = 3; while (S.weatherOfDay(W.seed, same) !== S.weatherOfDay(W.seed, same - 1)) same++;
-  assert.equal(S.tick(at(2, 2, { time: hour(same, 0) - 1 }), "work", NEVER).length, 0, "no note when the weather stays");
+  assert.equal(S.tick(at(2, 2, { time: hour(same, 0) - 1 }), "work", NEVER).filter(n => !n.startsWith("A sail")).length, 0, "no note when the weather stays");
   assert.match(S.statusText(at(1, 1, { time: hour(dayOf("storm"), 3) }), W), /weather: storm/);
   assert.match(S.statusText(at(1, 1, { time: 3 }), W), /weather: clear/);
 });

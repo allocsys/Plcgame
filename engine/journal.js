@@ -15,7 +15,7 @@
 
   function journal(S) {
     const m = Mem.cleanMemory(S.mem), g = S.g;
-    const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days (" + g.signalDays.length + " so far).")];
+    const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days when a ship is passing, in dry weather (" + g.signalDays.length + " seen so far).")];
     if (g.over) out.push(p(Turn.endText(g), g.escaped ? "qdone" : "qfail"));
     if (m.bible) out.push(h("The tale"), p(m.bible));
     if (m.npcs.length) out.push(h("People"), ul(m.npcs.map(n => n.name + (n.note ? ": " + n.note : ""))));

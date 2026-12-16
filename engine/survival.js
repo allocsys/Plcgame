@@ -445,7 +445,11 @@
   // ---- Actions the AI may pick from ----
   // `ticks` is the time the step costs, `base` its base chance (null = always works). The engine checks the requirement first.
   const ESCAPE_SIGNALS = 3; // signal fires lit on three different days bring a rescue (the optional ending)
-  const WOOD = { fire: 2, shelter: 4, signal: 6, spear: 1, stoke: 1 };
+  const WOOD = { fire: 2, shelter: 4, signal: 10, spear: 1, stoke: 1 };
+  // Ships pass about one day in three (from the world seed, never on days 1-2). A signal only counts on such a day, and only in dry weather.
+  const SHIP_ODDS = 0.35, SAIL_NOTE = "A sail shows far out on the horizon.";
+  const shipDay = (seed, day) => day > 2 && seeded((isInt(seed) ? seed : 1) * 3571 + day * 92821 + 5)() < SHIP_ODDS;
+  const shipToday = s => shipDay(s.wseed, dayNum(s.time));
   const FIRE_TICKS = 20, SIGNAL_TICKS = 30, DRINK = 60;
   // Stoking: one wood on a fire adds STOKE_TICKS of burning (a fire never holds more than FIRE_TICKS). A fire next to you with FIRE_LOW ticks or
   // fewer left is stoked by the engine on its own when you carry wood and are awake, with no command and no AI call.
@@ -563,7 +567,7 @@
     let kind = NEEDS_AT[act];
     if (kind === "drink" && waterAt(s, world, s.x, s.y)) return null; // already at a source (a swamp underfoot counts)
     if (act === "cook" && raw(s) > 0) kind = "fire";
-    if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time))) kind = "rocks";
+    if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time)) && !raining(s)) kind = "rocks";
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
   }
 
@@ -580,6 +584,7 @@
     s.time++;
     const w = wx(s), turn = turnNote(sky, weatherOf(s));
     if (turn) notes.push(turn);
+    if (s.time % DAY_LEN === 0 && shipToday(s)) notes.push(SAIL_NOTE);
     // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
     if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= w.drain - 1;
     s.fires = (s.fires || []).filter(f => f.until > s.time);
@@ -636,7 +641,7 @@
 
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, EAT, ESCAPE_SIGNALS, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, raining, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, waterAt, waterRisk, wearIt, weatherOf });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, EAT, ESCAPE_SIGNALS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, raining, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, waterAt, waterRisk, wearIt, weatherOf });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -972,7 +977,7 @@
       + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". PACK: " + invText(s.inv) + ". "
       + "Wearing: " + (SLOTS.map(k => GARMENTS[s.worn?.[k]]?.name).filter(Boolean).join(", ") || "nothing") + (s.gear?.length ? " (also carrying: " + s.gear.map(g => GARMENTS[g].name).join(", ") + ")" : "") + ", " + wetLabel(s.wet) + (Cd.labels(s).length ? ", " + Cd.labels(s).join(", ") : "") + (stiff(s) ? ", stiff from the ground" : "") + (overheating(s) ? ", overheating" : "") + ". " + (bedHere(s) ? (sheltered(s) ? "A bed of leaves is laid in your shelter here. " : "A bed of leaves is here. ") : "")
       + (gameAt(world, s.x, s.y) ? "There are " + gameAt(world, s.x, s.y) + " tracks here. " : "") + (shoalNear(world, s.x, s.y) ? "Fish shoal in the water here. " : "")
-      + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
+      + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (shipToday(s) ? "A ship is passing today. " : "") + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
   function mapText(world) {
@@ -986,7 +991,7 @@
 
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
-    ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
+    ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
