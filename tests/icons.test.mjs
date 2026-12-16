@@ -34,7 +34,7 @@ test("markup is a line icon that takes its colour from the page", () => {
 });
 
 test("every icon name the UI uses exists", () => {
-  const html = read("index.html"), js = ["game.js", "engine/story/hud.js", "engine/items/craft.js"].map(read).join("\n"), used = new Set(["moon", "sun"]); // the clock icons are picked by hud.js
+  const html = read("index.html"), js = ["app/bootstrap.js", "engine/story/hud.js", "engine/items/craft.js"].map(read).join("\n"), used = new Set(["moon", "sun"]); // the clock icons are picked by hud.js
   for (const m of html.matchAll(/data-icon="([a-z]+)"/g)) used.add(m[1]);
   for (const m of js.matchAll(/Icons\.el\("([a-z]+)"/g)) used.add(m[1]);
   for (const it of Object.values(Items)) used.add(it.icon);
@@ -48,7 +48,7 @@ test("every icon name the UI uses exists", () => {
 
 test("no emoji or pictograph is left in the UI source", () => {
   const bad = code => code >= 0xD800 && code <= 0xDFFF || code >= 0x1F000 || code >= 0x2600 && code <= 0x27BF && code != 0x2726;
-  for (const f of ["index.html", "game.js"]) {
+  for (const f of ["index.html", "game.js", "app/bootstrap.js", "app/input.js", "app/render.js", "app/settings.js", "app/storage.js"]) {
     const src = read(f);
     for (const m of src.matchAll(/\\u([0-9a-fA-F]{4})/g)) assert.ok(!bad(parseInt(m[1], 16)), f + ": \\u" + m[1]);
     for (const m of src.matchAll(/&#(\d+);/g)) assert.ok(!bad(+m[1]), f + ": &#" + m[1]);
@@ -56,9 +56,9 @@ test("no emoji or pictograph is left in the UI source", () => {
   }
 });
 
-test("index.html loads the game as one module and game.js imports view/icons.js", () => {
+test("index.html loads the game as one module and the app imports view/icons.js", () => {
   assert.ok(read("index.html").includes('<script type="module" src="game.js"></script>'));
-  assert.ok(read("game.js").includes('from "./view/icons.js"'));
+  assert.ok(read("app/bootstrap.js").includes('from "../view/icons.js"'));
 });
 
 test("every weather has an icon, and the page has the overlay and styles for it", () => {
