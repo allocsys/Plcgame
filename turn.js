@@ -73,7 +73,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", wait: "Waiting" };
   const STEP_MS = 140, WALK_MAX_MS = 3600, PLAY_MAX_MS = 9000;
   function timeline(events, trail, start) {
     const out = [];
@@ -142,9 +142,13 @@ ${m || "(no memory yet)"}`;
       add("Eat", { act: "eat", item }, "+" + E[item].gain + " hunger", none || notHungry, "eat " + ITEM_NAMES[item].toLowerCase());
       info = "You carry " + n + (item === "berries" ? " berries. " : " cooked portions. ") + "Each one restores " + E[item].gain + " hunger and is safe to eat." + hungerNow;
     } else if (item === "fish" || item === "meat") {
-      add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + odds(E[item].risk) + " chance of illness", none || notHungry, "eat raw " + item);
+      // What the character knows about the risk: someone who knows raw food is dangerous gets the odds (and a warning about old stock);
+      // anyone else can only judge by looks and smell.
+      const know = Sv.knows(g, "cook"), risk = Sv.foodRisk(g, item), old = Sv.spoiled(g, item), turned = old ? " It has been in your pack for over a day and smells off." : "";
+      add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + (know ? odds(risk) + " chance of illness" : "you are not sure it is safe"), none || notHungry, "eat raw " + item);
       add("Cook all raw food", "cook", "at a fire, then +" + E.cooked.gain + " hunger each and safe", g.inv.fish + g.inv.meat < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
-      info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger but it makes you ill about " + odds(E[item].risk) + " times. Cooked at a fire it is safe and restores " + E.cooked.gain + "." + hungerNow;
+      info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger, but " + (know ? "you know it can make you ill, about " + odds(risk) + " times." : "you cannot say whether it is safe.") + turned
+        + " Cooked at a fire it is safe and restores " + E.cooked.gain + "." + hungerNow;
     } else {
       add("Treat wounds", "treat", "uses 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
       info = "You carry " + n + " herbs. One treats an injury or an illness. Foraging finds them, most often in swamps.";
@@ -181,6 +185,7 @@ ${m || "(no memory yet)"}`;
     hunt: ["You move as softly as you can.", "A twig snaps somewhere ahead.", "You hold your breath and listen."],
     chop: ["The sound of work carries through the trees.", "Sap and salt hang in the air.", "Birds scatter at the noise."],
     drink: ["The water is cool on your lips.", "You kneel at the edge."],
+    boil: ["Bubbles break the surface of the water.", "You wait for the water to roll."],
     eat: ["You make the moment last.", "You sit and take stock."],
     cook: ["Smoke curls into the air.", "The smell of cooking drifts off."],
     fire: ["Dry twigs, patient hands.", "You shield the tinder from the wind."],

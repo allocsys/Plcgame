@@ -259,6 +259,8 @@ test("itemMenu: food eats that very item, and says why it cannot when you are fu
 test("itemMenu: raw food warns about illness; cooking needs a burning fire", () => {
   const { world, g } = T.fresh(3);
   g.inv.fish = 2;
+  assert.doesNotMatch(T.itemMenu("fish", g, world).actions[0].hint, /in 10/, "a castaway who does not know cannot quote odds");
+  g.lessons.cook = 1; // learned the hard way
   const [raw, cook] = T.itemMenu("fish", g, world).actions;
   assert.match(raw.hint, /4 in 10/);
   assert.equal(cook.why, "No fire is burning");
