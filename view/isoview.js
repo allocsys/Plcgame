@@ -7,7 +7,11 @@
 // Performance: repainting every tile each ambient frame is tens of thousands of canvas ops, so drawScene can cache
 // the static picture (terrain, tile detail, shelters, buildings, racks, traps, graves, found places, fire bases) in offscreen layers, one per
 // diagonal band (i+j), and blit them back in painter order with only the dynamic bits repainted between bands:
-// water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life, the season tint, the weather and the night tint.
+// water sparkle, reflection ripples, footprints, animals, the player and dog (and their reflections), flames and
+// smoke, pennants, drying strips, the cursor, ambient life, the season tint, the weather and the night tint.
+// Reflections of still things (shore trees, palms, huts, lookouts, the raft, a wreck) are baked into the water
+// tile's static band like the tile itself — the cache key already covers rows and where structures stand, so they
+// can never go stale — and only a capped set of ripple streaks near the player/view centre repaints per frame.
 // Bands (not one flat layer) keep the occlusion exact: a tree in front of the player still covers him. Sway is the
 // one animation frozen into the static layers, at its t=0 pose (the same picture reduced motion shows); it leans
 // crowns and tufts by under a world pixel, while sparkle, fire, animals and ambient life keep moving.
@@ -451,76 +455,240 @@
       line(x, pt(p, s, 0, -2.2), pt(p, s, .8, -5.4), "rgba(190,225,250,.8)", .9 * s); // where it bubbles up
     }
   }
+  // ---- Water reflections (brainstorm 6). A still thing on the shore reflects in the water tile in front of it
+  // (screen-down neighbours), as a flipped, tapering silhouette smudge with streaks under it. Still reflections
+  // bake into the water tile's static band (zero warm-frame ops; rows and structure positions are already in the
+  // cache key, so a new hut or a moved raft rebuilds them). Only ripple streaks over the nearest few, and the
+  // player/dog reflections, repaint per frame. kindsAt(i, j) lists the still things on a tile (cache statics or
+  // the direct path's tile map); the strongest source wins so a shore reads as one reflected treeline, not muddle.
+  const REFLECT = { // colour (alpha appended), length and half-width in sprite units
+    tree: ["rgba(22,64,38,", 14, 7], palm: ["rgba(28,88,52,", 13, 5.5], hut: ["rgba(146,110,66,", 12, 8],
+    tent: ["rgba(160,128,80,", 10, 7], lookout: ["rgba(108,78,48,", 16, 5], raft: ["rgba(170,140,92,", 11, 8],
+    wreck: ["rgba(104,78,50,", 10, 8], grave: ["rgba(150,140,118,", 8, 4.5], rock: ["rgba(118,124,120,", 9, 7],
+    hill: ["rgba(88,104,58,", 10, 8]
+  };
+  function reflectionSource(rows, kindsAt, i, j) {
+    let best = null;
+    for (const [si, sj] of [[i, j - 1], [i - 1, j], [i - 1, j - 1]]) { // the land behind the water, screen-up
+      if (sj < 0 || si < 0 || sj >= rows.length || si >= rows[0].length) continue;
+      const k = rows[sj][si]; if (k === "W") continue;
+      const kinds = kindsAt ? kindsAt(si, sj) || [] : [];
+      let kind = null, score = 0;
+      for (const c of kinds) {
+        const name = c.startsWith("site:wreck") ? "wreck" : c.startsWith("raft") ? "raft" : c;
+        if (["hut", "tent", "lookout", "raft", "wreck", "grave"].includes(name) && score < 5) { kind = name; score = 5 }
+      }
+      if (!kind && k === "F") { kind = "tree"; score = 4 }
+      else if (!kind && k === "S" && jitter(si, sj) > .62) { kind = "palm"; score = 3 } // the same palm drawTile plants
+      else if (!kind && (k === "R" || k === "H")) { kind = k === "R" ? "rock" : "hill"; score = 2 }
+      if (kind && (!best || score > best.score)) best = { kind, si, sj, score };
+    }
+    return best;
+  }
+  function drawReflection(x, v, rows, i, j, src, s) {
+    const [col, len, hw] = REFLECT[src.kind], p = spot(v, rows, i, j), q = spot(v, rows, src.si, src.sj);
+    const bx = (p.x + q.x) / 2 + (jitter(i * 3, j * 7) - .5) * 2 * s, by = (p.y + q.y) / 2 + 1.6 * s;
+    poly(x, [{ x: bx - hw * s, y: by }, { x: bx + hw * s, y: by }, { x: bx + hw * .34 * s, y: by + len * s }, { x: bx - hw * .34 * s, y: by + len * s }], col + ".24)");
+    ell(x, bx + (jitter(i, j * 3) - .5) * 3 * s, by + len * .45 * s, hw * .82 * s, 1.5 * s, col + ".14)");
+    ell(x, bx + (jitter(i * 5, j) - .5) * 4 * s, by + len * .82 * s, hw * .55 * s, 1.2 * s, col + ".08)");
+  }
+  // Ripple streaks over a reflected tile, wobbling with t (frozen at t=0 under reduced motion, like sparkle).
+  // The caller caps how many tiles ripple and how near they must be; one batched stroke for the whole set.
+  function drawRipples(x, v, rows, tiles, s, t) {
+    const segs = [];
+    for (const [i, j] of tiles) {
+      const p = spot(v, rows, i, j), wob = Math.sin(t * 2.1 + i * 1.7 + j * 2.3) * 1.6 * s;
+      segs.push([{ x: p.x - 6 * s + wob, y: p.y - 1 * s }, { x: p.x + 2 * s + wob, y: p.y - 1 * s }]);
+      segs.push([{ x: p.x - 2 * s - wob, y: p.y + 3.4 * s }, { x: p.x + 6 * s - wob, y: p.y + 3.4 * s }]);
+    }
+    if (segs.length) lines(x, segs, "rgba(220,242,255,.34)", 1.1 * s);
+  }
+  // The player or dog reflected in the water in front of them: a flipped smudge that wobbles with t.
+  // Returns the water tile used, or null when no water is in front (behind-water never reflects).
+  function figureWater(rows, i, j) {
+    for (const [wi, wj] of [[i + 1, j + 1], [i + 1, j], [i, j + 1]])
+      if (wj >= 0 && wi >= 0 && wj < rows.length && wi < rows[0].length && rows[wj][wi] === "W") return [wi, wj];
+    return null;
+  }
+  function drawFigureReflection(x, v, rows, fig, water, s, t, dog) {
+    const p = Iso.toScreen(v, fig.x + .5, fig.y + .5), q = spot(v, rows, water[0], water[1]);
+    const bx = (p.x + q.x) / 2 + Math.sin(t * 2.3 + fig.x) * 1.1 * s, by = (p.y + q.y) / 2 + 2.4 * s;
+    const len = (dog ? 7 : 11) * s, hw = (dog ? 5.5 : 3.6) * s;
+    poly(x, [{ x: bx - hw, y: by }, { x: bx + hw, y: by }, { x: bx + hw * .4, y: by + len }, { x: bx - hw * .4, y: by + len }],
+      dog ? "rgba(122,82,46,.22)" : "rgba(188,78,58,.22)");
+    if (!dog) ell(x, bx, by + len + 1.2 * s, 2.4 * s, 1.7 * s, "rgba(240,207,160,.18)"); // his head, furthest down
+  }
+
+  // ---- Footprints (brainstorm 6): the recent trail, scene-only (the view remembers where he walked; nothing is
+  // saved). o.prints is oldest-first [{ x, y, age (seconds), dog }], capped here at the last 18 however many are
+  // passed. Prints hold in sand and mud, faint on grass and forest, none on rock or water; winter snow holds
+  // them stronger, rain washes them out. Grouped by diagonal band so front tiles occlude them exactly, and
+  // batched by alpha bucket within a band, so a full trail costs a few dozen ops at most.
+  const PRINT_ALPHA = [.14, .24, .36, .52];
+  function printGroups(v, rows, o, s, vp) {
+    const list = (Array.isArray(o.prints) ? o.prints : []).filter(q => q && Number.isInteger(q.x) && Number.isInteger(q.y)
+      && q.y >= 0 && q.y < rows.length && q.x >= 0 && q.x < rows[0].length).slice(-18);
+    const groups = new Map(), ground = { S: 1, M: 1, G: .55, F: .5, H: .45 };
+    const sky = { drizzle: .65, rain: .4, storm: .25, thunder: .25, fog: .85 }[o.weather] ?? 1;
+    const season = o.season === "winter" ? 1.35 : o.season === "autumn" ? .9 : 1;
+    list.forEach((q, idx) => {
+      const g = ground[rows[q.y][q.x]]; if (!g) return;
+      const age = Number.isFinite(q.age) && q.age > 0 ? q.age : 0;
+      const a = .58 * g * season * sky * Math.max(0, 1 - age / 90) * (.35 + .65 * (idx + 1) / list.length);
+      if (a < .04) return;
+      const p = spot(v, rows, q.x, q.y);
+      if (vp && (p.x + 8 < vp.x || p.x - 8 > vp.x + vp.width || p.y + 8 < vp.y || p.y - 8 > vp.y + vp.height)) return;
+      const prev = list[idx - 1], next = list[idx + 1]; // step sideways off the line of travel, alternating feet
+      let dx = (next ? next.x : q.x) - (prev ? prev.x : q.x), dy = (next ? next.y : q.y) - (prev ? prev.y : q.y);
+      const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m;
+      const side = (idx % 2 ? 1 : -1) * (q.dog ? 1.4 : 2.3) * s;
+      const cx = p.x + (dx - dy) * side * .7, cy = p.y + (dx + dy) * side * .35 + 1.2 * s;
+      const bucket = a < .19 ? 0 : a < .30 ? 1 : a < .44 ? 2 : 3, band = q.x + q.y;
+      if (!groups.has(band)) groups.set(band, [[], [], [], []]);
+      groups.get(band)[bucket].push([cx, cy, (q.dog ? 1.5 : 2.4) * s, (q.dog ? .8 : 1.2) * s]);
+    });
+    return groups;
+  }
+  function drawPrintGroup(x, group) {
+    if (!group) return;
+    group.forEach((list, b) => { if (list.length) ells(x, list, "rgba(58,42,26," + PRINT_ALPHA[b] + ")") });
+  }
+
+  // Wind by weather code, for smoke drift (and how hard flames lean): calm air lets a column rise straight,
+  // storm air tears it sideways. Pure in the code, so the picture stays deterministic in t.
+  const WIND = { calm: 0, clear: .18, fog: .1, heat: .15, overcast: .25, cold: .3, drizzle: .35, rain: .55, storm: 1, thunder: 1 };
   // part: "base" is the static stones and logs, "flames" the fire itself repainted per frame; no part paints both.
-  function drawFire(x, p, s, t, part) {
+  // opts: { signal } a signal fire (bigger pile, taller flames, a tall smoke column a ship could see, painted in
+  // full however far away it is — that is its job), { wind } 0..1 drift, { far } level of detail for a campfire
+  // well away from the player and screen centre (fewer puffs and embers, same silhouette).
+  function drawFire(x, p, s, t, part, opts = {}) {
+    const signal = !!opts.signal, wind = Number.isFinite(opts.wind) ? opts.wind : .18;
     if (part !== "flames") {
-      ell(x, p.x, p.y + 2 * s, 8.5 * s, 3.2 * s, "rgba(0,0,0,.3)");
-      for (let n = 0; n < 5; n++) { const a = n / 5 * Math.PI * 2; ell(x, p.x + Math.cos(a) * 6.4 * s, p.y + 1.6 * s + Math.sin(a) * 2.2 * s, 1.7 * s, 1.2 * s, "#7d7f7a") }
+      ell(x, p.x, p.y + 2 * s, (signal ? 11 : 8.5) * s, (signal ? 4 : 3.2) * s, "rgba(0,0,0,.3)");
+      const stones = signal ? 7 : 5;
+      for (let n = 0; n < stones; n++) { const a = n / stones * Math.PI * 2, r = signal ? 8.4 : 6.4; ell(x, p.x + Math.cos(a) * r * s, p.y + 1.6 * s + Math.sin(a) * 2.2 * s, 1.7 * s, 1.2 * s, "#7d7f7a") }
       poly(x, [pt(p, s, -6, 3.4), pt(p, s, -5, .4), pt(p, s, 6, 3.4), pt(p, s, 5, 6.2)], "#4a3220");
       poly(x, [pt(p, s, -5.4, 5.6), pt(p, s, 5.4, .2), pt(p, s, 6.2, 2.4), pt(p, s, -4.6, 7.4)], "#5d4028");
+      if (signal) { // a proper pyre: crossed logs stacked high, green boughs on top for smoke
+        poly(x, [pt(p, s, -6.4, .6), pt(p, s, 6.4, .6), pt(p, s, 3.4, -6.4), pt(p, s, -3.4, -6.4)], "#5d4028");
+        poly(x, [pt(p, s, -4.6, -3.4), pt(p, s, 4.6, -3.4), pt(p, s, 2, -9), pt(p, s, -2, -9)], "#4a3220");
+        ell(x, p.x, p.y - 8.6 * s, 4.6 * s, 2 * s, "#3d6b3a");
+      }
     }
     if (part === "base") return;
-    // Layered flames that lean and breathe, embers rising, a thread of smoke.
-    const fl = Math.sin(t * 9 + p.x) * .14 + Math.sin(t * 23 + p.y) * .07, h = 13 * (1 + fl);
-    poly(x, [pt(p, s, -5, 1), pt(p, s, 5, 1), pt(p, s, fl * 9, -h)], "#e8742a");
-    poly(x, [pt(p, s, -3.4, 1), pt(p, s, 3.4, 1), pt(p, s, fl * 7, -h * .72)], "#f59a3c");
-    poly(x, [pt(p, s, -1.8, 1), pt(p, s, 1.8, 1), pt(p, s, fl * 5, -h * .46)], "#ffd25a");
-    for (let n = 0; n < 4; n++) {
-      const ph = (t * .55 + n * .27 + (p.x % 7) * .13) % 1;
-      ell(x, p.x + Math.sin(ph * 9 + n * 2) * 2.4 * s, p.y - (6 + ph * 15) * s, (1 - ph * .6) * s, (1 - ph * .6) * s, "rgba(255,180,80," + (.85 * (1 - ph)).toFixed(3) + ")");
-      const sp = (t * .16 + n * .31) % 1;
-      ell(x, p.x + (2 + sp * 7) * s, p.y - (14 + sp * 17) * s, (2 + sp * 3.4) * s, (1.6 + sp * 2.4) * s, "rgba(200,205,200," + (.16 * (1 - sp)).toFixed(3) + ")");
+    // Layered flames that lean and breathe (downwind), embers rising, and a smoke column: puffs born at the
+    // flames, swelling and fading as they climb, drifting further the higher (and windier) they get. Embers and
+    // puffs batch by alpha bucket, so the whole column costs a handful of fills however tall it is.
+    const fl = Math.sin(t * 9 + p.x) * .14 + Math.sin(t * 23 + p.y) * .07, h = (signal ? 19 : 13) * (1 + fl), w = signal ? 6.8 : 5;
+    const lean = wind * 5;
+    poly(x, [pt(p, s, -w, 1), pt(p, s, w, 1), pt(p, s, fl * 9 + lean, -h)], "#e8742a");
+    poly(x, [pt(p, s, -w * .68, 1), pt(p, s, w * .68, 1), pt(p, s, fl * 7 + lean * .8, -h * .72)], "#f59a3c");
+    poly(x, [pt(p, s, -w * .36, 1), pt(p, s, w * .36, 1), pt(p, s, fl * 5 + lean * .6, -h * .46)], "#ffd25a");
+    const seed = (p.x % 7) * .13 + (p.y % 5) * .07;
+    const embers = [[], []], nE = opts.far && !signal ? 2 : 4;
+    for (let n = 0; n < nE; n++) {
+      const ph = (t * .55 + n / nE + seed) % 1, r = Math.max(.3, (1 - ph * .6)) * s;
+      embers[ph < .5 ? 0 : 1].push([p.x + (Math.sin(ph * 9 + n * 2) * 2.4 + wind * ph * 9) * s, p.y - (6 + ph * (signal ? 24 : 15)) * s, r, r]);
     }
+    if (embers[0].length) ells(x, embers[0], "rgba(255,180,80,.72)");
+    if (embers[1].length) ells(x, embers[1], "rgba(255,180,80,.30)");
+    const puffs = [[], [], []], nP = signal ? 9 : opts.far ? 4 : 6, rise = signal ? 62 : 32;
+    for (let n = 0; n < nP; n++) {
+      const ph = (t * (signal ? .11 : .15) + n / nP + seed) % 1;
+      const px = p.x + (Math.sin(ph * 5 + n * 1.7) * 2 + wind * ph * ph * (signal ? 34 : 24)) * s;
+      const py = p.y - (h * .8 + ph * rise) * s, r = ((signal ? 2.6 : 2) + ph * (signal ? 8.5 : 5.5)) * s;
+      puffs[ph < .34 ? 0 : ph < .67 ? 1 : 2].push([px, py, r, r * .78]);
+    }
+    const smokeA = signal ? [.38, .27, .16] : [.30, .21, .12];
+    puffs.forEach((list, b) => { if (list.length) ells(x, list, "rgba(216,222,218," + smokeA[b] + ")") });
   }
   // The castaway, animated by what he is doing. pose is an act name (chop, fish, sleep, ...), "walk", or null for idle.
   // Every pose is a few numbers over time: a crouch, a lean, where each hand is, and an optional tool or effect.
   function poseOf(pose, t) {
     const P = Math.PI, sin = Math.sin;
     let bob = sin(t * 2) * .45, lean = 0, crouch = 0, swing = 0;
-    let handL = [-4.7, -4.9], handR = [4.7, -4.9], tool = null, lying = false, sitting = false;
+    let handL = [-4.7, -4.9], handR = [4.7, -4.9], tool = null, lying = false, sitting = false, kneel = false;
     const cyc = (speed, ph = 0) => (t * speed + ph) % 1; // 0..1 loop
+    // Sibling acts that share a family (bending to work, hammering) still differ: a per-act phase, pace and
+    // depth from the act name, so no two acts paint the same picture. Deterministic, like everything here.
+    const hash = typeof pose === "string" ? [...pose].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) : 0;
+    const ph = (hash % 7) / 7;
     switch (pose) {
       case "walk": bob = Math.abs(sin(t * 9)) * 1.5; swing = sin(t * 9) * 2.6;
         handL = [-4.7, -4.9 - swing * .55]; handR = [4.7, -4.9 + swing * .55]; break;
       case "chop": { const k = cyc(.9), up = k < .55 ? k / .55 : 1 - (k - .55) / .45; // raise slow, strike fast
         lean = up * 2.2; crouch = up * 1.2; handL = [1.5 + up * 2, -11 + up * 4.5]; handR = [3 + up * 2, -9.6 + up * 4.5]; tool = "axe"; break }
-      case "fish": crouch = .8; lean = .8; handL = [3.4, -6.4 + sin(t * 1.8) * .5]; handR = [5, -5.6 + sin(t * 1.8) * .5]; tool = "rod"; break;
+      case "fish": { const cast = Math.max(0, sin(t * .85)) ** 6; // mostly still, now and then a cast flicks the rod
+        crouch = .8; lean = .8 + cast * 1.6; handL = [3.4, -6.4 + sin(t * 1.8) * .5 - cast * 3]; handR = [5, -5.6 + sin(t * 1.8) * .5 - cast * 4.4]; tool = "rod"; break }
       case "hunt": { const k = cyc(.7), th = k < .6 ? 0 : sin((k - .6) / .4 * P); // crouch, then thrust
         crouch = 2.4; lean = 1.4 + th * 2; handL = [2 + th * 3.4, -6.8]; handR = [4.6 + th * 3.4, -6]; tool = "spear"; break }
-      case "forage": case "bed": case "dry": case "collect": case "check": case "fill": case "gather": case "search": case "stash": case "retrieve": case "plant": case "harvest": { const bend = (sin(t * 2.2) + 1) / 2;
-        crouch = bend * 2.6; lean = bend * 2.4; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8, -4.4 + bend * 3]; break }
+      case "bow": { const draw = (sin(t * .9) + 1) / 2; // bow arm out, string hand drawn to the cheek, aim swaying
+        crouch = .7; lean = .6 + sin(t * 1.3) * .35; handL = [7.6, -9.6 + sin(t * 1.3) * .5]; handR = [2.6 - draw * 1.6, -10.8 + sin(t * 1.3) * .5]; tool = "bow"; break }
+      case "forage": case "bed": case "dry": case "collect": case "check": case "fill": case "gather": case "search": case "stash": case "retrieve": { const bend = (sin(t * (2 + (hash % 3) * .35) + ph * 6.3) + 1) / 2, deep = .82 + (hash % 4) * .14;
+        crouch = bend * 2.6 * deep; lean = bend * 2.4 * deep; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8 + (hash % 3) * .5, -4.4 + bend * 3];
+        tool = pose == "fill" ? "cup" : pose == "dry" || pose == "collect" ? "strip" : pose == "check" || pose == "search" ? "snare"
+          : pose == "stash" || pose == "retrieve" ? "bundle" : pose == "bed" ? "leaves" : pose == "forage" ? "berries" : null; break }
+      case "plant": kneel = true; lean = 1.5; { const pat = (sin(t * 2.6) + 1) / 2; // kneeling, pressing seed into the soil
+        handL = [2.2, -2.6 + pat * 1.1]; handR = [4.4, -2.6 + (1 - pat) * 1.1]; tool = "seed"; break }
+      case "harvest": { const k = cyc(.8), reach = k < .5 ? sin(k * P) : sin((k - .5) * P); // pluck, then drop it in the pile
+        crouch = 1 + reach; lean = 1 + reach * 1.4; handL = [-3.2, -4.2]; handR = [3 + reach * 4.4, -6.4 + reach * 2.6]; tool = "berries"; break }
       case "dig": { const k = cyc(1.1), push = k < .5 ? k * 2 : 2 - k * 2;
         crouch = 1.6 + push; lean = 1.2 + push * 1.6; handL = [1.2 + push * 2.4, -7.4 + push * 3.4]; handR = [3.6 + push * 2.4, -5.8 + push * 3.4]; tool = "shovel"; break }
-      case "fire": case "stoke": case "boil": crouch = 3; lean = 1.6;
-        handL = [2.6 + sin(t * 7) * 1.1, -3.6]; handR = [4.4 - sin(t * 7) * 1.1, -3.2]; tool = "sparks"; break;
+      case "fire": case "stoke": case "boil": crouch = 2.7 + (hash % 3) * .35; lean = 1.35 + (hash % 4) * .22;
+        handL = [2.6 + sin(t * 7 + ph * 9) * 1.1, -3.6]; handR = [4.4 - sin(t * 7 + ph * 9) * 1.1, -3.2]; tool = pose == "boil" ? "pot" : "sparks"; break;
+      case "light": crouch = 2.6; lean = 1.9; // striking a light for the torch, held low between his knees
+        handL = [2.4 + sin(t * 9) * .8, -3.2]; handR = [4.8 - sin(t * 9) * .8, -4.6]; tool = "torchlight"; break;
       case "cook": crouch = 3; lean = 1.8; // crouched over the pot, stirring in a slow circle
         handL = [2.2, -3.4]; handR = [4.6 + sin(t * 3.2) * 1.3, -3.8 + Math.cos(t * 3.2) * .7]; tool = "pot"; break;
-      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "lookout": case "garden": case "bench": case "climb": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
-        crouch = 1.2; lean = .8 + hit; handL = [-3.8, -5.4]; handR = [4.2, -9.4 + hit * 4.6]; tool = pose == "make" || pose == "repair" ? "needle" : "hammer"; break }
-      case "eat": case "drink": { const lift = (sin(t * 2.6) + 1) / 2;
+      case "salt": crouch = 2.7; lean = 2; // scraping salt from the boiling pot's rim
+        handL = [2.4, -3.2]; handR = [4.8 + sin(t * 4.4) * 1.5, -2.9 + Math.cos(t * 4.4) * .45]; tool = "saltpot"; break;
+      case "cure": { const rub = sin(t * 5.2); // rubbing salt into a strip, both hands working
+        crouch = 1.1; lean = 1.3; handL = [2.6 + rub * 1.2, -5.6]; handR = [5.2 - rub * 1.2, -5.2]; tool = "cure"; break }
+      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "lookout": case "garden": case "bench": { const k = cyc(1.25 + (hash % 5) * .09, ph), hit = k < .5 ? k * 2 : 2 - k * 2;
+        crouch = .95 + (hash % 4) * .22; lean = .65 + (hash % 3) * .18 + hit; handL = [-3.8 + (hash % 3) * .4, -5.4]; handR = [4.2, -9.4 + hit * 4.6];
+        tool = pose == "make" || pose == "repair" ? "needle" : pose == "spear" ? "carve" : pose == "set" ? "snare" : "hammer"; break }
+      case "raft": { const pull = (sin(t * 1.7) + 1) / 2; // hauling a lashing tight, hand over hand
+        crouch = 1.8 + pull * .8; lean = 1.6 + pull * 1.2; handL = [3.4 + pull * 2.6, -5.4 + pull * 1.6]; handR = [5.8 - pull * 1.4, -4.6 + pull * 1.2]; tool = "rope"; break }
+      case "launch": { const shove = (sin(t * 1.5) + 1) / 2; // shoulder to the raft, legs braced, heaving her off the sand
+        crouch = 1.4; lean = 3 + shove * 1.3; swing = 2.4; bob = shove * .5;
+        handL = [6.4, -8.6 + shove * .8]; handR = [7.4, -7.4 + shove * .8]; tool = "push"; break }
+      case "climb": { const step = sin(t * 3.4); // up the ladder, hands and feet alternating
+        bob = Math.abs(sin(t * 3.4)) * 1.1; swing = step * 1.8; lean = .7;
+        handL = [-2.6, -13.6 + step * 2.2]; handR = [2.6, -13.6 - step * 2.2]; break }
+      case "eat": case "drink": { const lift = (sin(t * (2.6 + ph)) + 1) / 2;
         handL = [-4.7, -4.9]; handR = [4.7 - lift * 3.4, -4.9 - lift * 6.4]; tool = pose == "eat" ? "food" : "cup"; break }
       case "sleep": lying = true; break;
       case "treat": sitting = true; handL = [-2.4, -3.4 + sin(t * 3) * .8]; handR = [1.8, -3.8 - sin(t * 3) * .8]; break;
       case "signal": handL = [-4.4, -15.4 + sin(t * 6) * 1.8]; handR = [4.4, -15.4 - sin(t * 6) * 1.8]; bob = Math.abs(sin(t * 6)) * 1.1; break;
-      case "wear": case "strip": { const tug = (sin(t * 3.4) + 1) / 2;
+      case "flash": lean = sin(t * 1.1) * .4; bob = sin(t * 1.6) * .3; // mirror high, shading his eyes, tilting for the glint
+        handL = [-2.2, -12.6]; handR = [5.6 + sin(t * 2.2) * 1.1, -14.6 + Math.cos(t * 2.2) * .8]; tool = "mirror"; break;
+      case "respects": kneel = true; lean = 1.1 + sin(t * .8) * .18; // kneeling at the grave, head bowed, hands clasped
+        handL = [1.6, -4.4 + sin(t * .8) * .3]; handR = [3.2, -4.4 + sin(t * .8) * .3]; break;
+      case "feed": crouch = 2.9; lean = 1.7; // down at the dog's level, offering a portion from an open hand
+        handL = [-3.6, -3.6]; handR = [6.2 + sin(t * 1.9) * .6, -3.4 + Math.cos(t * 1.9) * .4]; tool = "food"; break;
+      case "call": bob = Math.abs(sin(t * 3.2)) * .7; lean = sin(t * 3.2) * .5; // cupping a hand to his mouth, beckoning
+        handL = [-1.8, -12.2]; handR = [5.4, -11.6 + sin(t * 6.4) * 1.7]; break;
+      case "stay": lean = sin(t * 1.4) * .45; // palm out to the dog: stay. Head shaking slowly
+        handL = [-4.7, -4.9]; handR = [6.6, -10.4 + sin(t * 1.4) * .5]; break;
+      case "wear": case "strip": { const tug = (sin(t * (3.4 + ph)) + 1) / 2;
         handL = [-3.6, -13.4 + tug * 5]; handR = [3.6, -13.4 + tug * 5]; crouch = tug * .8; break }
       case "wait": sitting = true; lean = sin(t * 1.1) * .7; handL = [-3.6, -3.2]; handR = [3.6, -3.2]; break;
       default: { // idle: breath, the odd glance about, a blink
         const glance = sin(t * .45) > .86 ? 1 : sin(t * .45) < -.86 ? -1 : 0;
         lean = glance * .55; break }
     }
-    return { bob, lean, crouch, swing, handL, handR, tool, lying, sitting };
+    return { bob, lean, crouch, swing, handL, handR, tool, lying, sitting, kneel };
   }
   // Blend two poses so changing work flows instead of snapping (lying down switches halfway).
   function drawPlayer(x, p, s, t, pose, from, blend = 1, worn = {}, days = 0, torch = false) {
     const sin = Math.sin;
-    let { bob, lean, crouch, swing, handL, handR, tool, lying, sitting } = poseOf(pose, t);
+    let { bob, lean, crouch, swing, handL, handR, tool, lying, sitting, kneel } = poseOf(pose, t);
     if (from !== undefined && from !== pose && blend < 1) {
       const a = poseOf(from, t), k = blend, lerp = (u, v) => u + (v - u) * k;
       bob = lerp(a.bob, bob); lean = lerp(a.lean, lean); crouch = lerp(a.crouch, crouch); swing = lerp(a.swing, swing);
       handL = [lerp(a.handL[0], handL[0]), lerp(a.handL[1], handL[1])];
       handR = [lerp(a.handR[0], handR[0]), lerp(a.handR[1], handR[1])];
-      if (k < .5) { tool = a.tool; lying = a.lying; sitting = a.sitting }
+      if (k < .5) { tool = a.tool; lying = a.lying; sitting = a.sitting; kneel = a.kneel }
     }
     const cyc = (speed, ph = 0) => (t * speed + ph) % 1;
     ell(x, p.x, p.y + 1.4 * s, lying ? 10 * s : 6 * s, 2.6 * s, "rgba(0,0,0,.35)");
@@ -540,9 +708,13 @@
       return;
     }
     if (torch && !tool) handR = [5.6, -9.2 + sin(t * 2.2) * .4]; // a lit torch is held high, clear of the work
-    const hipY = sitting ? -2.2 : -4.6 - bob + crouch;
-    for (const side of [-1, 1]) { // legs and feet (crossed when sitting)
-      if (sitting) {
+    const hipY = sitting ? -2.2 : kneel ? -3.1 - bob * .4 : -4.6 - bob + crouch;
+    for (const side of [-1, 1]) { // legs and feet (crossed when sitting, one knee down when kneeling)
+      if (kneel) {
+        if (side < 0) poly(x, [pt(p, s, -1.8, hipY), pt(p, s, .4, hipY), pt(p, s, -1.2, 1.1), pt(p, s, -4.6, 1.1)], "#5a4a3a"); // shin flat on the ground
+        else { poly(x, [pt(p, s, .6, hipY), pt(p, s, 2.8, hipY), pt(p, s, 4.4, -1.6), pt(p, s, 2.6, -1.2)], "#5a4a3a"); // thigh up
+          poly(x, [pt(p, s, 2.6, -1.8), pt(p, s, 4.4, -1.6), pt(p, s, 4.8, .9), pt(p, s, 3.2, .9)], "#4c3e30"); ell(x, p.x + 5.4 * s, p.y + 1.1 * s, 1.5 * s, .8 * s, "#3a2e22") }
+      } else if (sitting) {
         poly(x, [pt(p, s, side * 1.4, hipY), pt(p, s, side * 4.6, -.4), pt(p, s, side * 3.2, .8), pt(p, s, side * .6, -1.2)], "#5a4a3a");
       } else {
         const lx = side * 1.7 + (side < 0 ? swing : -swing);
@@ -611,6 +783,56 @@
       }
     } else if (tool == "food") ell(x, p.x + hx * s, p.y + hy * s, 1.7 * s, 1.3 * s, "#c98a4a");
     else if (tool == "cup") poly(x, [pt(p, s, hx - 1.3, hy - 1.4), pt(p, s, hx + 1.3, hy - 1.4), pt(p, s, hx + .9, hy + 1), pt(p, s, hx - .9, hy + 1)], "#7a9ab0");
+    else if (tool == "bow") { // the bow bent at full draw, arrow nocked toward the right
+      const top = [handL[0] + 1.6, handL[1] - 7.6], bot = [handL[0] + 1.6, handL[1] + 7.6];
+      line(x, pt(p, s, top[0], top[1]), pt(p, s, handL[0] + 3.4, handL[1]), "#6b4a2e", 1.3 * s);
+      line(x, pt(p, s, handL[0] + 3.4, handL[1]), pt(p, s, bot[0], bot[1]), "#6b4a2e", 1.3 * s);
+      line(x, pt(p, s, top[0], top[1]), pt(p, s, hx, hy), "rgba(240,230,210,.85)", .7 * s);
+      line(x, pt(p, s, bot[0], bot[1]), pt(p, s, hx, hy), "rgba(240,230,210,.85)", .7 * s);
+      line(x, pt(p, s, hx, hy), pt(p, s, handL[0] + 9.6, hy + .4), "#8a6d46", .9 * s);
+      poly(x, [pt(p, s, handL[0] + 9.6, hy - .4), pt(p, s, handL[0] + 12, hy + .4), pt(p, s, handL[0] + 9.6, hy + 1.2)], "#c9cbc2");
+    } else if (tool == "mirror") { // the polished shell disc, catching the light as he tilts it
+      ell(x, p.x + hx * s, p.y + hy * s, 2.5 * s, 2.5 * s, "#e8e2cc");
+      ell(x, p.x + (hx - .7) * s, p.y + (hy - .7) * s, 1.3 * s, 1.3 * s, "rgba(255,252,230,.95)");
+      const gl = .5 + .5 * sin(t * 4.4);
+      line(x, pt(p, s, hx - 4.4 * gl, hy), pt(p, s, hx + 4.4 * gl, hy), "rgba(255,244,190,.8)", .9 * s);
+    } else if (tool == "saltpot") { // the pot boiled dry, white salt crusted in it
+      poly(x, [pt(p, s, 1.6, -1.2), pt(p, s, 7.4, -1.2), pt(p, s, 6.6, 1.2), pt(p, s, 2.4, 1.2)], "#4a4a52");
+      ell(x, p.x + 4.5 * s, p.y - 1.3 * s, 2.8 * s, .95 * s, "#f2eee2");
+      line(x, pt(p, s, hx, hy), pt(p, s, 4.5, -1.7), "#6b4a2e", 1.1 * s);
+    } else if (tool == "cure") { // a strip over a frame, salt specks falling as he rubs
+      line(x, pt(p, s, 1.8, 1.2), pt(p, s, 1.8, -7.4), "#6b4a2e", 1.1 * s);
+      line(x, pt(p, s, 1.8, -7.4), pt(p, s, 8.2, -7.4), "#7d5836", 1.1 * s);
+      poly(x, [pt(p, s, 3.4, -7.2), pt(p, s, 6.6, -7.2), pt(p, s, 6.2, -2.4), pt(p, s, 3.8, -2.4)], "#c98a6a");
+      for (let n = 0; n < 3; n++) { const ph = cyc(1.8, n / 3);
+        ell(x, p.x + (4 + n * 1.1) * s, p.y + (-4.6 + ph * 3.4) * s, .5 * s, .5 * s, "rgba(242,238,226," + (.9 * (1 - ph)).toFixed(3) + ")") }
+    } else if (tool == "torchlight") { // the unlit torch angled down, sparks catching at its head
+      line(x, pt(p, s, hx - 3.4, hy - 3.6), pt(p, s, hx + 1.6, hy + 2.2), "#6b4a2e", 1.5 * s);
+      ell(x, p.x + (hx - 3.8) * s, p.y + (hy - 4.2) * s, 1.7 * s, 2.1 * s, "#7a5a34");
+      for (let n = 0; n < 3; n++) { const ph = cyc(2.2, n / 3);
+        ell(x, p.x + (hx - 3.8 + sin(ph * 8 + n) * 1.3) * s, p.y + (hy - 5.4 - ph * 3.6) * s, .6 * s, .6 * s, "rgba(255,190,90," + (.9 * (1 - ph)).toFixed(3) + ")") }
+    } else if (tool == "rope") { // the lashing looped round the raft logs, hauled tight
+      line(x, pt(p, s, .6, -1.4), pt(p, s, 9.2, -1.4), "#c9b083", 1.2 * s);
+      line(x, pt(p, s, .6, .8), pt(p, s, 9.2, .8), "#b39a6a", 1.2 * s);
+      line(x, pt(p, s, hx, hy), pt(p, s, 8.6, -.4), "#c9b083", 1 * s);
+      ell(x, p.x + 8.8 * s, p.y - .4 * s, 1.3 * s, 1 * s, "#a8844e");
+    } else if (tool == "push") { // wash sloshing at his braced feet as the raft shifts
+      for (let n = 0; n < 3; n++) { const ph = cyc(1.1, n / 3);
+        ell(x, p.x + (4.6 + ph * 5.4) * s, p.y + (1.6 + n * .9) * s, (1.6 + ph * 2.2) * s, .8 * s, "rgba(190,225,250," + (.55 * (1 - ph)).toFixed(3) + ")") }
+    } else if (tool == "berries") ells(x, [[0, 0], [1.4, .7], [.6, -1.1]].map(([dx, dy]) => [p.x + (hx + dx) * s, p.y + (hy + dy) * s, .85 * s, .85 * s]), "#c94a5a");
+    else if (tool == "seed") { ell(x, p.x + 3.4 * s, p.y + .6 * s, 3.4 * s, 1.3 * s, "#4a3520");
+      poly(x, [pt(p, s, 3.4, .2), pt(p, s, 2.2, -2.2), pt(p, s, 3.6, -1.4)], "#5d9b52");
+      poly(x, [pt(p, s, 3.6, .2), pt(p, s, 5, -2.4), pt(p, s, 3.8, -1.4)], "#4a8a4a"); }
+    else if (tool == "carve") { line(x, pt(p, s, handL[0], handL[1]), pt(p, s, handL[0] + 5.6, handL[1] + 1.8), "#a9825a", 1.4 * s);
+      line(x, pt(p, s, hx, hy), pt(p, s, hx + 2.4, hy + 1.2), "#d9dee2", 1 * s); }
+    else if (tool == "snare") { ell(x, p.x + 5.2 * s, p.y + 1.2 * s, 4.4 * s, 1.7 * s, "rgba(217,201,163,.9)");
+      ell(x, p.x + 5.2 * s, p.y + 1.2 * s, 3 * s, 1.05 * s, "rgba(0,0,0,.18)"); }
+    else if (tool == "strip") { line(x, pt(p, s, 1.8, 1.2), pt(p, s, 1.8, -8.2), "#6b4a2e", 1.1 * s);
+      line(x, pt(p, s, 1.8, -8.2), pt(p, s, 8.6, -8.2), "#7d5836", 1.1 * s);
+      poly(x, [pt(p, s, 4, -8), pt(p, s, 6.8, -8), pt(p, s, 6.4, -3.4), pt(p, s, 4.4, -3.4)], "#c98a6a"); }
+    else if (tool == "bundle") { ell(x, p.x + 5 * s, p.y + .6 * s, 3.6 * s, 2.2 * s, "#a9825a");
+      line(x, pt(p, s, 2.2, -.6), pt(p, s, 7.8, 1.6), "rgba(90,64,36,.7)", .9 * s); }
+    else if (tool == "leaves") ells(x, [[2.6, .8, 3.6, 1.6], [5.6, .2, 3.2, 1.5], [4.2, -.8, 3, 1.4]].map(([dx, dy, rx, ry]) => [p.x + dx * s, p.y + dy * s, rx * s, ry * s]), "#4a7a3c");
     if (torch) { // the carried flame, in the right hand, flickering with t alone
       const fl = sin(t * 11) * .5 + sin(t * 23) * .3;
       line(x, pt(p, s, hx - .8, hy + 2.6), pt(p, s, hx + .6, hy - 3.4), "#6b4a2e", 1.5 * s);
@@ -995,7 +1217,7 @@
     const sig = "t" + places(o.shelters, pair) + "|r" + places(o.racks, pair) + "|g" + places(o.remains, pair)
       + "|x" + places(o.traps, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.kind === "fishtrap" ? "fishtrap" : "snare") : null)
       + "|p" + places(o.sites, t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) ? t.x + "," + t.y + ":" + t.kind + (t.looted ? "!" : "") : null)
-      + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y : null)
+      + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y + (f.signal ? "!" : "") : null)
       + "|h" + places(o.huts, pair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, pair) + "|l" + places(o.lookouts, pair)
       + "|d" + places(o.gardens, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty") : null)
       + "|b" + places(o.benches, pair)
@@ -1019,7 +1241,7 @@
       (o.traps || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
       (o.remains || []).forEach(p => pair(p) && putS(p[0], p[1], "grave"));
       (o.sites || []).forEach(t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) && putS(t.x, t.y, "site:" + t.kind + (t.looted ? "!" : "")));
-      (o.fires || []).forEach(f => f && inside(f.x, f.y) && putS(f.x, f.y, "fire"));
+      (o.fires || []).forEach(f => f && inside(f.x, f.y) && putS(f.x, f.y, f.signal ? "signal" : "fire"));
       const bands = [];
       for (let band = 0; band <= w + h - 2; band++) {
         const i0 = Math.max(0, band - (h - 1)), i1 = Math.min(w - 1, band), cy = v.oy + (band + 1) * v.th / 2;
@@ -1029,11 +1251,15 @@
         const bx = canvas && canvas.getContext && canvas.getContext("2d");
         if (!bx || typeof bx.setTransform !== "function") throw new Error("no offscreen canvas");
         bx.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
-        const water = [];
+        const water = [], reflect = [];
         for (let i = i0; i <= i1; i++) {
           const j = band - i;
           drawTile(bx, v, rows, i, j, 0, "static");
-          if (rows[j][i] === "W") water.push([i, j]);
+          if (rows[j][i] === "W") { // still reflections bake into this water tile's band, over the tile, under front bands
+            water.push([i, j]);
+            const src = reflectionSource(rows, (a, b) => statics.get(a + "," + b), i, j);
+            if (src) { drawReflection(bx, v, rows, i, j, src, s); reflect.push([i, j]) }
+          }
           const ks = statics.get(i + "," + j); if (!ks) continue;
           const p = spot(v, rows, i, j);
           for (const k of ks) {
@@ -1046,28 +1272,46 @@
             else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
             else if (k == "snare" || k == "fishtrap") drawTrap(bx, p, s, k);
             else if (k.startsWith("site:")) drawSite(bx, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
-            else if (k == "grave") drawGrave(bx, p, s); else drawFire(bx, p, s, 0, "base");
+            else if (k == "grave") drawGrave(bx, p, s); else drawFire(bx, p, s, 0, "base", { signal: k == "signal" });
           }
         }
-        bands.push({ canvas, x0, y0, x1, y1, water });
+        bands.push({ canvas, x0, y0, x1, y1, water, reflect });
       }
       cache.key = key; cache.bands = bands; cache.scale = scale;
     }
     // Dynamic items in painter order: band, then tile, then the order things were put on a tile (cursor first).
-    const items = [], add = (i, j, sub, draw) => { const p = spot(v, rows, i, j); items.push({ band: i + j, i, sub, cx: p.x, cy: p.y, draw: () => draw(p) }) };
+    const items = [], add = (i, j, sub, draw, margin) => { const p = spot(v, rows, i, j); items.push({ band: i + j, i, sub, cx: p.x, cy: p.y, margin, draw: () => draw(p) }) };
     (o.animals || []).forEach(a => { if (a && inside(a.x, a.y)) { const i = a.x, j = a.y, kind = a.kind; add(i, j, 0, p => { const far = animalFar(v, o, vp, p); drawAnimal(x, p, s, kind, t, far); if (["deer", "boar", "goat", "turtle", "bird"].includes(kind) && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, kind, t, far) }) } });
     (o.shelters || []).forEach(p => { if (pair(p) && !(o.huts || []).some(h => pair(h) && h[0] === p[0] && h[1] === p[1])) { const i = p[0], j = p[1]; add(i, j, 1, q => drawTent(x, q, s, t, "pennant")) } });
     (o.huts || []).forEach(p => { if (pair(p)) { const i = p[0], j = p[1]; add(i, j, 1, q => drawHut(x, q, s, t, "pennant")) } });
     (o.racks || []).forEach(p => { if (pair(p)) { const i = p[0], j = p[1]; add(i, j, 2, q => drawRack(x, q, s, t, (o.drying || []).filter(d => d.x === i && d.y === j), "strips")) } });
-    (o.fires || []).forEach(f => { if (f && inside(f.x, f.y)) add(f.x, f.y, 3, q => drawFire(x, q, s, t, "flames")) });
+    (o.fires || []).forEach(f => { if (f && inside(f.x, f.y)) add(f.x, f.y, 3, q => drawFire(x, q, s, t, "flames", { signal: !!f.signal, wind: WIND[o.weather] ?? .18, far: animalFar(v, o, vp, q) }), f.signal ? 96 * s + 6 : undefined) }); // a signal column shows from far: keep it while any of it could be on screen
     if (o.cursor && inside(o.cursor.i, o.cursor.j)) { const i = o.cursor.i, j = o.cursor.j; add(i, j, -1, () => ring(x, v, rows, i, j, "#ffffff", t)) }
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
     if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj))
       if (o.dog && Number.isFinite(o.dog.x) && inside(Math.round(o.dog.x), Math.round(o.dog.y)))
         add(Math.round(o.dog.x), Math.round(o.dog.y), 3.5, p => { const q = Iso.toScreen(v, o.dog.x + .5, o.dog.y + .5), dp = { x: q.x, y: q.y - up(rows, Math.round(o.dog.x), Math.round(o.dog.y)) }; drawDog(x, dp, s, o.dog, t, animalFar(v, o, vp, dp), dogPose(o)) });
-      add(pi, pj, 4, () => { ring(x, v, rows, pi, pj, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, pi, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) });
+      add(pi, pj, 4, () => { ring(x, v, rows, pi, pj, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, pi, pj) }, s, t, o.act === "hunt" && o.bow ? "bow" : o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom === "hunt" && o.bow ? "bow" : o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) });
+    // Player and dog reflected in the water in front of them, ordered by that water tile's band.
+    if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj)) {
+      const wt = figureWater(rows, pi, pj);
+      if (wt) add(wt[0], wt[1], -2, () => drawFigureReflection(x, v, rows, pl, wt, s, t, false));
+    }
+    if (o.dog && Number.isFinite(o.dog.x) && Number.isFinite(o.dog.y) && inside(Math.round(o.dog.x), Math.round(o.dog.y))) {
+      const wt = figureWater(rows, Math.round(o.dog.x), Math.round(o.dog.y));
+      if (wt) add(wt[0], wt[1], -1.9, () => drawFigureReflection(x, v, rows, o.dog, wt, s, t, true));
+    }
     items.sort((a, b) => a.band - b.band || a.i - b.i || a.sub - b.sub);
     const view = vp || { x: 0, y: 0, width: v.width, height: v.height }, sc = cache.scale, margin = 46 * s + 6;
+    const prints = printGroups(v, rows, o, s, vp);
+    // Ripple streaks only over the nearest few reflected tiles (level of detail: far reflections are baked
+    // and still, sparkle already moves over them). Nearest the player, else the viewport centre; cap five.
+    const focus = o.player && Number.isFinite(o.player.x) ? Iso.toScreen(v, o.player.x + .5, o.player.y + .5) : { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+    const ripples = new Map();
+    cache.bands.flatMap(b => b.reflect || []).map(([i, j]) => { const p = spot(v, rows, i, j); return [Math.hypot(p.x - focus.x, p.y - focus.y), i, j, p] })
+      .filter(([d, i, j, p]) => d <= 190 && p.x + 16 >= view.x && p.x - 16 <= view.x + view.width && p.y + 16 >= view.y && p.y - 16 <= view.y + view.height)
+      .sort((a, b) => a[0] - b[0]).slice(0, 5)
+      .forEach(([, i, j]) => { const band = i + j; if (!ripples.has(band)) ripples.set(band, []); ripples.get(band).push([i, j]) });
     let next = 0;
     cache.bands.forEach((band, bandIdx) => {
       const dx = Math.max(band.x0, view.x), dy = Math.max(band.y0, view.y);
@@ -1077,15 +1321,18 @@
         const cx = v.ox + (i - j) * v.tw / 2, cy = v.oy + (i + j + 1) * v.th / 2;
         if (cx + 24 >= view.x && cx - 24 <= view.x + view.width && cy + 24 >= view.y && cy - 24 <= view.y + view.height) drawSparkle(x, v, rows, i, j, t);
       }
+      if (ripples.has(bandIdx)) drawRipples(x, v, rows, ripples.get(bandIdx), s, t);
+      drawPrintGroup(x, prints.get(bandIdx));
       while (next < items.length && items[next].band === bandIdx) {
         const it = items[next++];
-        if (it.cx + margin >= view.x && it.cx - margin <= view.x + view.width && it.cy + margin >= view.y && it.cy - margin <= view.y + view.height) it.draw();
+        const m = it.margin ?? margin; if (it.cx + m >= view.x && it.cx - m <= view.x + view.width && it.cy + m >= view.y && it.cy - m <= view.y + view.height) it.draw();
       }
     });
   }
 
-  // Terrain plus things. o = { player: {x, y} (may be fractional), shelters: [[i, j]], fires: [{x, y}],
-  // dark: 0..1 (or night: bool), time: seconds, walking: bool, act: what he is doing (chop, fish, sleep, ...) }.
+  // Terrain plus things. o = { player: {x, y} (may be fractional), shelters: [[i, j]], fires: [{x, y, signal?}],
+  // dark: 0..1 (or night: bool), time: seconds, walking: bool, act: what he is doing (chop, fish, sleep, ...),
+  // bow: hunt with a bow, prints: recent trail [{x, y, age, dog?}] oldest-first, weather/season codes }.
   // Optional o.cache / o.viewport / o.scale / o.makeCanvas turn on the static-layer cache described at the top.
   // At night the picture is tinted blue (only where something was painted) and each fire gets a warm, flickering glow.
   function drawScene(x, v, rows, o = {}) {
@@ -1148,12 +1395,26 @@
     (o.traps || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
     (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
     (o.sites || []).forEach(t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) && put(t.x, t.y, "site:" + t.kind + (t.looted ? "!" : "")));
-    (o.fires || []).forEach(f => f && inside(f.x, f.y) && put(f.x, f.y, "fire"));
+    (o.fires || []).forEach(f => f && inside(f.x, f.y) && put(f.x, f.y, f.signal ? "signal" : "fire"));
     // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
     if (o.dog && Number.isFinite(o.dog.x) && Number.isFinite(o.dog.y) && inside(Math.round(o.dog.x), Math.round(o.dog.y))) put(Math.round(o.dog.x), Math.round(o.dog.y), "dog");
     if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj)) put(pi, pj, "player");
+    const prints = printGroups(v, rows, o, s, vp), printsDrawn = new Set();
+    let ripplesLeft = 5; // same cap as the cached path; painter order spends it on the nearest shore first seen
+    const focus = pl && Number.isFinite(pl.x) ? Iso.toScreen(v, pl.x + .5, pl.y + .5) : null;
     drawTerrain(x, v, rows, (i, j) => {
+      if (!printsDrawn.has(i + j)) { printsDrawn.add(i + j); drawPrintGroup(x, prints.get(i + j)) }
+      if (rows[j][i] === "W") { // still reflection over the tile, ripple streaks near the player, figure reflections
+        const src = reflectionSource(rows, (a, b) => at.get(a + "," + b), i, j);
+        if (src) {
+          drawReflection(x, v, rows, i, j, src, s);
+          const p = spot(v, rows, i, j);
+          if (ripplesLeft > 0 && (!focus || Math.hypot(p.x - focus.x, p.y - focus.y) <= 190)) { ripplesLeft--; drawRipples(x, v, rows, [[i, j]], s, t) }
+        }
+        if (pl && Number.isFinite(pl.x) && inside(pi, pj)) { const wt = figureWater(rows, pi, pj); if (wt && wt[0] === i && wt[1] === j) drawFigureReflection(x, v, rows, pl, wt, s, t, false) }
+        if (o.dog && Number.isFinite(o.dog.x) && inside(Math.round(o.dog.x), Math.round(o.dog.y))) { const wt = figureWater(rows, Math.round(o.dog.x), Math.round(o.dog.y)); if (wt && wt[0] === i && wt[1] === j) drawFigureReflection(x, v, rows, o.dog, wt, s, t, true) }
+      }
       if (o.cursor && o.cursor.i === i && o.cursor.j === j) ring(x, v, rows, i, j, "#ffffff", t);
       const ks = at.get(i + "," + j); if (!ks) return;
       const p = spot(v, rows, i, j);
@@ -1164,19 +1425,19 @@
         else if (k.startsWith("garden:")) drawGarden(x, p, s, k !== "garden:empty", k === "garden:ripe");
         else if (k == "bench") drawBench(x, p, s);
         else if (k == "raft") drawRaft(x, p, s, o.raft?.hull ?? 100);
-        else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
+        else if (k == "grave") drawGrave(x, p, s); else if (k == "fire" || k == "signal") drawFire(x, p, s, t, undefined, { signal: k == "signal", wind: WIND[o.weather] ?? .18, far: animalFar(v, o, vp, p) });
         else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
         else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);
         else if (k.startsWith("site:")) drawSite(x, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
         else if (k == "dog") { const q = Iso.toScreen(v, o.dog.x + .5, o.dog.y + .5), dp = { x: q.x, y: q.y - up(rows, i, j) }; drawDog(x, dp, s, o.dog, t, animalFar(v, o, vp, dp), dogPose(o)) }
         else if (k != "player") { const far = animalFar(v, o, vp, p); drawAnimal(x, p, s, k, t, far); if (["deer", "boar", "goat", "turtle", "bird"].includes(k) && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, k, t, far) }
-        else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) }
+        else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act === "hunt" && o.bow ? "bow" : o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom === "hunt" && o.bow ? "bow" : o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) }
       }
     }, t, vp);
     finish();
   }
 
-  const api = { LOOK, shade, drawTerrain, drawScene, weatherFx, WX_TINT, seasonFx, SEASON_TINT };
+  const api = { LOOK, shade, drawTerrain, drawScene, weatherFx, WX_TINT, seasonFx, SEASON_TINT, poseOf, reflectionSource, WIND };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.IsoView = api;
 })();

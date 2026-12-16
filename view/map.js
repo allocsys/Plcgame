@@ -16,6 +16,22 @@
     let cam = null, last = null, actSeen = null, actFrom = null, actAt = 0; // the last frame in canvas pixels (taps map back through it) and the last scene drawn
     let ctx = null, drawnAt = 0, draws = 0, ambientDraws = -1, padL = 0, padT = 0, contentW = 0; // cached context, when we last painted, and the padding bubble() needs
     let manual = null, geom = null, targetCam = null, snapNext = false, layerScale = null, gesturing = false, pointCache = null, glidePaint = false;
+    // Footprints: the view remembers the recent trail (scene-only, never saved) — a print each tile the
+    // castaway (and a following dog) crosses, fading over about ninety seconds, washed out fast in rain.
+    // A jump of more than a few tiles (a new game, a legacy start) clears it rather than streaking the island.
+    let trail = []; // [{ x, y, at (ms), dog? }] oldest first
+    const noteTrail = scene => {
+      const now = performance.now(), maxAge = ["rain", "storm", "thunder"].includes(scene.weather) ? 18000 : 90000;
+      trail = trail.filter(q => now - q.at < maxAge);
+      for (const [fig, dog] of [[scene.player, false], [scene.dog, true]]) {
+        if (!fig || !Number.isFinite(fig.x) || !Number.isFinite(fig.y)) continue;
+        const x = Math.round(fig.x), y = Math.round(fig.y), lastQ = [...trail].reverse().find(q => !!q.dog === dog);
+        if (lastQ && Math.abs(x - lastQ.x) + Math.abs(y - lastQ.y) > 3) { trail = trail.filter(q => !!q.dog !== dog); continue }
+        if (!lastQ || lastQ.x !== x || lastQ.y !== y) trail.push(dog ? { x, y, at: now, dog: true } : { x, y, at: now });
+      }
+      if (trail.length > 36) trail = trail.slice(-36);
+      return trail.map(q => ({ x: q.x, y: q.y, age: (now - q.at) / 1000, ...(q.dog ? { dog: true } : {}) }));
+    };
     const cache = {}; // IsoView static layers, kept between frames (see isoview.js)
     const setManual = m => { const was = !!manual; manual = m; if (!!m !== was && hooks.onManual) hooks.onManual(!!m) };
     // Ambient life: repaint so water sparkles, fires flicker and the castaway breathes. The stylesheet owns the
@@ -101,7 +117,7 @@
       if (layerScale === null || (!gesturing && cam === target && (target.zoom / layerScale > 1.3 || target.zoom / layerScale < .77))) layerScale = target.zoom;
       const viewport = { x: -cam.tx / cam.zoom, y: -cam.ty / cam.zoom, width: bw / cam.zoom, height: bh / cam.zoom };
       // zoom is CSS px per world px (cam.zoom is backing px): the painter uses it for animal level of detail.
-      IsoView.drawScene(x, v, rows, { ...scene, cursor, animals, cache, viewport, scale: layerScale, zoom: cam.zoom / dpr, ...(ambientOn() ? { time: now, actFrom, actBlend: ease } : {}) });
+      IsoView.drawScene(x, v, rows, { ...scene, prints: noteTrail(scene), cursor, animals, cache, viewport, scale: layerScale, zoom: cam.zoom / dpr, ...(ambientOn() ? { time: now, actFrom, actBlend: ease } : {}) });
     }
     const redraw = snap => { if (!last) return; snapNext = !!snap; draw(...last) };
 

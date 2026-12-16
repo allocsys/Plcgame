@@ -883,7 +883,7 @@
     for (const k of ["hunger", "thirst", "warmth", "energy"]) out[k] = num(s[k], out[k]);
     out.injury = level(s.injury); out.illness = level(s.illness); out.sick = Cd.cleanSick(s.sick, out.time, out.illness); // additive: an old save's illness starts its clock now, cause unknown
     for (const k of Object.keys(out.inv)) out.inv[k] = isInt(s.inv?.[k]) ? clamp(s.inv[k], 0, 99) : 0;
-    out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => ({ x: f.x, y: f.y, until: f.until })).slice(-6);
+    out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => f.signal === true ? { x: f.x, y: f.y, until: f.until, signal: true } : { x: f.x, y: f.y, until: f.until }).slice(-6); // signal is additive: an old save's fires load as campfires
     out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
     out.mirrorDay = isInt(s.mirrorDay) && s.mirrorDay > 0 ? s.mirrorDay : 0; // additive: an old save has flashed no mirror

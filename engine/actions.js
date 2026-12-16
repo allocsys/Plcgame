@@ -673,7 +673,7 @@
           if (inv.wood < WOOD.signal) return r(false, "You need " + WOOD.signal + " wood.");
           inv.wood -= WOOD.signal;
           const seen = E.shipToday(s), day = dayNum(s.time), notes = spend();
-          s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + SIGNAL_TICKS }].slice(-6);
+          s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + SIGNAL_TICKS, signal: true }].slice(-6); // signal: additive, so the painter can raise its tall smoke column; an old save's fires are plain campfires
           notes.push(...moodGrant(s, "hopeful")); // lighting a signal is hope, seen or not; a seen one also lifts the mood target (mood.js)
           if (!seen) return r(true, "Your signal fire burns, but no ship passes to see it.", notes);
           s.signalDays = [...s.signalDays, day].slice(-ESCAPE_SIGNALS);

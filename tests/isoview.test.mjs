@@ -169,9 +169,10 @@ test("a warm cached frame repaints a small fraction of the cold frame, and still
   const warm = rec(); V.drawScene(warm, v, rows, { ...o, time: 2.5, cache, makeCanvas: fake.makeCanvas });
   assert.equal(fake.made.length, rows.length + rows[0].length - 1, "a later time rebuilds nothing");
   assert.ok(warm.log.length < coldOps / 10, `warm frame ${warm.log.length} ops vs cold ${coldOps}`);
-  // Measured 1,351 ops / 276 fills on this scene (27 animals, 22 in the viewport; far ones paint the
-  // level-of-detail variant, same-colour shapes batch). Budget keeps headroom for time-varying bits
-  // (a fish leaping, a snake's tongue) without letting the dynamic layer creep back up.
+  // Measured 1,375 ops / 273 fills on this scene (27 animals, 22 in the viewport; far ones paint the
+  // level-of-detail variant, same-colour shapes batch; brainstorm 6 added capped reflection ripples and
+  // batched smoke, still reflections bake into the static bands). Budget keeps headroom for time-varying
+  // bits (a fish leaping, a snake's tongue) without letting the dynamic layer creep back up.
   assert.ok(warm.log.length < 1450, `warm frame ${warm.log.length} ops (budget 1,450)`);
   assert.ok(warm.fills.length < 320, `warm frame ${warm.fills.length} fills (direct painting is thousands)`);
   assert.ok(warm.log.filter(m => m == "drawImage").length > 0, "static layers are blitted");
