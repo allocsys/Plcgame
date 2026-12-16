@@ -13,7 +13,7 @@ import { recordParty } from "../actors/party-log.js";
 import Items from "../items/items.js";
 import { waterCap } from "../items/water.js";
 import { campDuplicate, isBuildAct, learnCamp, noteSiting, noteTrek } from "../planning/camp-sense.js";
-import { chooseAssignments, moveItem, orderFeasible, taskLabel } from "../planning/party.js";
+import { chooseAssignments, moveItem, orderFeasible, pullMaterials, taskLabel } from "../planning/party.js";
 import { TERRAIN, findPath, tile } from "../world/gen.js";
 import { discover } from "../world/discovery.js";
 import { fireNear } from "../world/camp.js";
@@ -58,7 +58,14 @@ function beforeTick(s, world, rng, notes) {
   if (!idle.length) return;
   const assigned = chooseAssignments(s, world, idle);
   for (const a of idle) {
-    const job = assigned.get(a.id) || { act: "wait", reason: "nothing pressing", claim: null };
+    let job = assigned.get(a.id) || { act: "wait", reason: "nothing pressing", claim: null };
+    // A camp build is paid from the companions' pooled packs: take the shortfall from the others, or hold off
+    // this tick if two jobs wanted the same wood (an ordered job still runs and is refused in the usual way).
+    if (job.act !== "wait") {
+      const pulled = pullMaterials(s, a, job.act, job.x != null ? { x: job.x, y: job.y } : null);
+      for (const t of pulled.taken) notes.push(companionNote(a, "takes " + t.n + " " + t.item + " from " + actorName(t.from) + " for the " + job.act + "."));
+      if (!pulled.ok && !job.ordered) job = { act: "wait", reason: "short of materials", claim: null };
+    }
     const travel = job.x != null && (job.x !== a.x || job.y !== a.y);
     a.task = { act: job.act, reason: job.reason || "", claim: job.claim || null,
       x: job.x ?? null, y: job.y ?? null, item: job.item || null,
