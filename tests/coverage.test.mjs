@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url), Sv = require("../survival.js"), 
 // Every item and action has to be part of some flow the planner knows (gathered ahead, billed by an act, answering a need, or prepared by the
 // act that uses it), so nothing can be added without deciding how the castaway uses it. GAPS lists what is known to be missing; each todo that
 // closes one removes it here, and the test fails when a listed gap is already closed so the list cannot go stale.
-const GAPS = { items: ["herbs"], ahead: [], acts: [] };
+const GAPS = { items: [], ahead: [], acts: [] };
 const none = () => false, q = new Proxy({}, { get: (_, k) => k == "WOOD" ? Sv.WOOD : none });
 const billed = () => {
   const out = new Set();

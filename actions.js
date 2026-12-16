@@ -292,6 +292,7 @@
         skill: "medicine",
         trains: ["medicine"],
         worky: true,
+        bill: (s) => s.injury || s.illness ? { herbs: 1 } : {},
         prep(c, E) {
           const { s, w, inv } = c;
           const { recalls, nearKind } = E;

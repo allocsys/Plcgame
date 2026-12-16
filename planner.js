@@ -144,7 +144,20 @@
     return q.fireNear(s) || fire.length ? { say, steps: fire } : null;
   }
 
-  const api = { DRY, coolDue, dryDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // Wounds and sickness. Herbs in the pack are used before hard work. Without them, someone who knows herbs help looks for some when they grow
+  // near (a few tries, once a day). He who knows about herbs also knows when a case is severe: one he cannot treat makes him leave the job, once a day (insisting goes on).
+  const TRIES = 3, SEVERE = 2, HEALTH_SKIP = ["treat", "sleep", "eat", "cook", "drink", "boil"];
+  function healthDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || HEALTH_SKIP.includes(goal) || !(s.injury || s.illness)) return null;
+    const what = s.injury >= s.illness ? "injury" : "illness", severe = Math.max(s.injury, s.illness) >= SEVERE;
+    if (s.inv.herbs) return { say: temper(s) + "I treat my " + what + " before going on.", tries: 0 };
+    if (s.healTry === q.dayNum(s.time)) return null;
+    const knows = q.knows(s, "treat"), tries = knows && q.hasNear(s, "forage") ? TRIES : 0;
+    if (!knows || (!tries && !severe)) return null;
+    return { say: tries ? temper(s) + "My " + what + " needs seeing to, so I look for herbs." : null, tries, fail: severe ? "My " + what + " is too bad to keep this up. I need herbs and rest." : null };
+  }
+
+  const api = { healthDue, DRY, coolDue, dryDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();
