@@ -68,6 +68,25 @@ ${m || "(no memory yet)"}`;
     }
     return out;
   }
+  // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
+  // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", wait: "Waiting" };
+  const STEP_MS = 140, WALK_MAX_MS = 3600, PLAY_MAX_MS = 9000;
+  function timeline(events, trail, start) {
+    const out = [];
+    let at = 0, t = start.t, v = start.v;
+    for (const ev of events || []) {
+      const end = { t1: ev.t ?? t, v1: ev.v || v }, to = ev.at ?? at;
+      if (to > at) out.push({ kind: "walk", trail: trail.slice(at, to + 1), t0: t, v0: v, ...end, ms: Math.min(WALK_MAX_MS, (to - at) * STEP_MS) });
+      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, ms: Math.min(2400, 500 + (end.t1 - t) * 220), ok: !!ev.ok });
+      at = to; t = end.t1; v = end.v1;
+      const lines = logLines([ev]);
+      if (lines.length) out.push({ kind: "say", lines });
+    }
+    const total = out.reduce((n, s) => n + (s.ms || 0), 0);
+    if (total > PLAY_MAX_MS) for (const s of out) if (s.ms) s.ms = Math.round(s.ms * PLAY_MAX_MS / total);
+    return out;
+  }
   // The same events as one line for the AI's history, so the next turn knows what really happened.
   function outcome(events, g, world, max = 420) {
     const bits = [];
@@ -207,6 +226,6 @@ ${m || "(no memory yet)"}`;
     return save;
   }
 
-  const api = { ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave };
+  const api = { ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();

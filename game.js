@@ -73,18 +73,24 @@ function announce(t) {
   sayT = setTimeout(() => { $("#sr").textContent = said.join(" "); said = [] }, 120)
 }
 function mk([c, t]) { const e = document.createElement("p"); e.className = c; e.textContent = t; return e }
+// A log line is recorded (saved) and shown in two steps, so playback can save everything at once and show it as it happens.
+function record(c, t) { S.log.push([c, t]); if (S.log.length > Turn.MAX_LOG) S.log.shift() }
+function show(c, t) {
+  Sfx.play(Sfx.kindFor(c, t)); toast(c, t); if (c != "you") announce(t);
+  const e = mk([c, t]); e.classList.add("fresh"); $("#log").append(e); toEnd(); return e
+}
 function add(c, t) {
   if (!t) return;
-  S.log.push([c, t]); if (S.log.length > Turn.MAX_LOG) S.log.shift();
-  Sfx.play(Sfx.kindFor(c, t)); toast(c, t); if (c != "you") announce(t);
-  const e = mk([c, t]); e.classList.add("fresh"); $("#log").append(e); toEnd(); persist(); return e
+  record(c, t); persist(); return show(c, t)
 }
 
 // Run a plan through the engine and show what happened: log lines, the walk, why it stopped. Shared by the AI path and local actions.
 async function play(plan) {
-  const before = scene(S.g), snap = { inv: { ...S.g.inv }, hp: S.g.hp }, res = Survival.runPlan(S.g, S.world, plan);
-  for (const [c, x] of Turn.logLines(res.events)) add(c, x);
-  await walk(res.trail, before);
+  const before = scene(S.g), start = { t: S.g.time, v: Survival.vitals(S.g) }, snap = { inv: { ...S.g.inv }, hp: S.g.hp }, res = Survival.runPlan(S.g, S.world, plan);
+  // The engine is done: save the outcome now (a reload mid-playback loses nothing), then play it back.
+  for (const [c, x] of Turn.logLines(res.events)) record(c, x);
+  persist();
+  await playback(Turn.timeline(res.events, res.trail, start), before);
   effects(snap);
   if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
   else if (res.stopped == "time") add("dice", "That is enough for now.");
@@ -192,24 +198,55 @@ function drawMap() {
   x.setTransform(cam.zoom, 0, 0, cam.zoom, cam.tx, cam.ty);
   IsoView.drawScene(x, v, rows, { ...s, cursor, animals: Survival.animals(S.world) });
 }
-// Walk the player along the trail the engine recorded. Purely visual: the engine has already run the plan.
-// Never blocks the game: skipped for reduced motion or a one-tile trail, and always ends within a hard time limit.
-const STEP_MS = 140, WALK_MAX_MS = 3600;
-async function walk(trail, before) {
-  const calm = typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (calm || !trail || trail.length < 2 || typeof requestAnimationFrame != "function") return;
-  const total = Math.min(WALK_MAX_MS, (trail.length - 1) * STEP_MS);
+// Play a plan back: walks along the trail, work with a progress bubble, the clock and needs moving, log lines as they happen.
+// Purely visual: the engine has already run the plan. A tap on the world or Escape skips to the end; ?fast and reduced motion skip it all.
+let skip = null; // set while a playback runs
+const instant = () => /[?&]fast\b/.test(location.search) || typeof requestAnimationFrame != "function" || document.hidden || (typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+function bubble(step, p, pos) {
+  const b = $("#work");
+  b.hidden = !step;
+  if (!step) return;
+  b.firstElementChild.textContent = step.label; b.lastElementChild.firstElementChild.style.width = Math.round(p * 100) + "%";
+  if (!cam) return;
+  const c = $("#map"), cs = getComputedStyle(c), rows = S.world.rows, q = Iso.toScreen(Iso.view(rows[0].length, rows.length, { lift: 34 }), pos.x + .5, pos.y + .5), k = (c.clientWidth - pads(cs, "paddingLeft", "paddingRight")) / c.width || 1;
+  b.style.left = (parseFloat(cs.paddingLeft) || 0) + (q.x * cam.zoom + cam.tx) * k + "px";
+  b.style.top = (parseFloat(cs.paddingTop) || 0) + ((q.y - 34) * cam.zoom + cam.ty) * k + "px";
+}
+async function playback(steps, before) {
+  let quick = instant(), end = null;
+  const sc = { ...before, fires: [...before.fires], shelters: [...before.shelters] };
+  skip = () => { quick = true; end && end() };
+  document.body.classList.add("playing");
+  const run = step => new Promise(done => {
+    if (quick) return done();
+    const t0 = performance.now(), cap = setTimeout(() => end(), step.ms + 1500);
+    let id = 0;
+    end = () => { clearTimeout(cap); cancelAnimationFrame(id); end = null; done() };
+    const frame = now => {
+      const p = Math.max(0, Math.min(1, (now - t0) / step.ms)), t = Math.floor(step.t0 + (step.t1 - step.t0) * p), v = {};
+      for (const k in step.v1) v[k] = Math.round(step.v0[k] + (step.v1[k] - step.v0[k]) * p);
+      if (step.kind == "walk") sc.player = Iso.along(step.trail, p * (step.trail.length - 1));
+      anim = { ...sc, night: Survival.isNight(t) }; drawMap();
+      paintClock(t); paintMeters(v);
+      bubble(step.kind == "work" ? step : null, p, sc.player);
+      if (p < 1) id = requestAnimationFrame(frame); else end()
+    };
+    id = requestAnimationFrame(frame);
+  });
   try {
-    await new Promise(done => {
-      const t0 = performance.now(), cap = setTimeout(done, total + 1500);
-      const frame = now => {
-        const t = Math.min(1, (now - t0) / total);
-        anim = { ...before, player: Iso.along(trail, t * (trail.length - 1)) }; drawMap();
-        if (t < 1) requestAnimationFrame(frame); else { clearTimeout(cap); done() }
-      };
-      requestAnimationFrame(frame);
-    });
-  } catch { } finally { anim = null }
+    for (const step of steps) {
+      if (step.kind == "say") { if (quick) step.lines.forEach(([c, t]) => $("#log").append(mk([c, t]))); else step.lines.forEach(([c, t]) => show(c, t)); continue }
+      await run(step);
+      if (step.kind == "walk") { const [x, y] = step.trail.at(-1); sc.player = { x, y } }
+      else if (step.ok && (step.act == "fire" || step.act == "signal")) sc.fires.push({ ...sc.player });
+      else if (step.ok && step.act == "shelter") sc.shelters.push([sc.player.x, sc.player.y]);
+    }
+    // Skipped or instant: still give the last word as a toast and to screen readers.
+    if (quick) { const last = steps.filter(s => s.kind == "say").flatMap(s => s.lines).slice(-3); last.forEach(([c, t]) => { toast(c, t); announce(t) }); if (last.length) Sfx.play(Sfx.kindFor(...last.at(-1))) }
+  } finally {
+    skip = null; anim = null; bubble(null); document.body.classList.remove("playing");
+    paintClock(S.g.time); paintMeters(Survival.vitals(S.g)); toEnd(); drawMap()
+  }
 }
 
 // Feedback over the world: floating "+3 items" and health popups, and a red flash when hurt. Purely visual.
@@ -234,6 +271,22 @@ function meter(icon, name, pct, text, low) {
   e.className = "vm" + (low ? " low" : ""); e.title = name + ": " + text; e.setAttribute("role", "img"); e.setAttribute("aria-label", name + " " + text);
   u.style.width = Math.max(0, Math.min(100, pct)) + "%"; b.append(Icons.el(icon)); e.append(u, b); return e
 }
+// Meters and clock are redrawn only when what they show has changed (playback calls these every frame).
+let shownMeters = "", shownClock = null;
+function paintMeters(v) {
+  const key = JSON.stringify([v, S.g.max]);
+  if (key == shownMeters) return;
+  shownMeters = key;
+  $("#meters").replaceChildren(meter("heart", "Health", v.hp / S.g.max * 100, v.hp + "/" + S.g.max, v.hp / S.g.max <= .3),
+    ...NEEDS.map(([k, icon, name]) => { const n = Math.round(v[k]); return meter(icon, name, n, Survival.needLabel(n), n < Survival.LOW) }));
+}
+function paintClock(t) {
+  if (t === shownClock) return;
+  shownClock = t;
+  const night = Survival.isNight(t), clock = $("#clock");
+  clock.replaceChildren(Icons.el(night ? "moon" : "sun"), " Day " + Survival.dayNum(t) + " \u00B7 " + String((t || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"); clock.classList.toggle("night", night);
+  document.body.classList.toggle("night", night);
+}
 // Redrawing replaces the hotbar and suggestion buttons: remember where keyboard focus was, and give it back once the turn is over.
 let keep = null;
 function holdFocus() {
@@ -252,11 +305,8 @@ function ui() {
   holdFocus();
   document.body.classList.toggle("busy", busy);
   $("#loc").textContent = Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name.replace(/^./, c => c.toUpperCase()) + " (" + g.x + "," + g.y + ")";
-  $("#meters").replaceChildren(meter("heart", "Health", g.hp / g.max * 100, g.hp + "/" + g.max, g.hp / g.max <= .3),
-    ...NEEDS.map(([k, icon, name]) => { const v = Math.round(g[k]); return meter(icon, name, v, Survival.needLabel(v), v < Survival.LOW) }));
-  const night = Survival.isNight(g.time), clock = $("#clock");
-  clock.replaceChildren(Icons.el(night ? "moon" : "sun"), " Day " + Survival.dayNum(g.time) + " \u00B7 " + String((g.time || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"); clock.classList.toggle("night", night);
-  document.body.classList.toggle("night", night); document.body.classList.toggle("fire", Survival.fireNear(g));
+  paintMeters(Survival.vitals(g)); paintClock(g.time);
+  document.body.classList.toggle("fire", Survival.fireNear(g));
   const wk = Survival.weatherOf(g), wd = Survival.WEATHER[wk];
   for (const k of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + k, k == wk);
   $("#badges").replaceChildren(...(wk != "clear" ? [badge(wd.icon, wd.name)] : []), ...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []),
@@ -399,6 +449,7 @@ function tapPlan(steps, label) {
 function toggleSay() { const on = document.body.classList.toggle("say"); if (on) $("#in").focus(); dock() }
 $("#map").addEventListener("click", e => {
   if (isOpen()) return setOpen(false); // a tap on the world first closes the story
+  if (skip) return skip();
   if (busy || S.g.over) return;
   const c = $("#map"), r = c.getBoundingClientRect(), cs = getComputedStyle(c), pl = parseFloat(cs.paddingLeft) || 0, pt = parseFloat(cs.paddingTop) || 0;
   const cw = r.width - pl - (parseFloat(cs.paddingRight) || 0), ch = r.height - pt - (parseFloat(cs.paddingBottom) || 0);
@@ -434,6 +485,7 @@ $("#map").addEventListener("keydown", e => {
   e.preventDefault(); drawMap()
 });
 $("#map").addEventListener("blur", () => { if (cursor) { cursor = null; drawMap() } });
+addEventListener("keydown", e => { if (e.key == "Escape" && skip && !document.querySelector("dialog[open]")) skip() });
 // Escape also closes the pulled-up story. Dialogs handle their own Escape.
 addEventListener("keydown", e => { if (e.key == "Escape" && isOpen() && !document.querySelector("dialog[open]")) { setOpen(false); $("#grab").focus() } });
 // Panels opened from the menu hand focus back to the menu button.
