@@ -119,7 +119,7 @@ test("cleanSave: rejects junk, repairs fields", () => {
   assert.equal(c.log[1][1].length, 900);
   assert.deepEqual(c.h, [{ role: "user", content: "hi" }]);
   assert.deepEqual(c.choices, ["go", "a", "b"]);
-  assert.deepEqual(c.mem, { bible: "b", npcs: [], facts: ["f"], summary: "" });
+  assert.deepEqual(c.mem, { bible: "b", npcs: [], facts: ["f"], summary: "", past: [] });
 });
 
 test("cleanSave: caps the log and the history", () => {
@@ -144,7 +144,7 @@ test("a whole turn: AI plan in, engine runs it, log and history out", () => {
 
 test("the prompt tells the AI to use goto kinds instead of guessing coordinates, and a goto kind survives readReply", () => {
   const { world } = T.fresh(3), p = T.system(world, Mem.emptyMem());
-  assert.ok(p.includes('"to":"water|forest|rocks|sand|grass|swamp|hills|fire|shelter"'));
+  assert.ok(p.includes('"to":"water|forest|rocks|sand|grass|swamp|hills|fire|shelter|remains"'));
   assert.ok(p.includes("Do NOT guess coordinates"));
   const r = T.readReply(JSON.stringify({ narration: "x", steps: [{ act: "goto", to: "lake" }, { act: "fish" }], choices: [] }), world);
   assert.deepEqual(r.plan.steps, [{ act: "goto", to: "water" }, { act: "fish" }]);

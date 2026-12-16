@@ -38,6 +38,7 @@ function drawGames() {
 $("#gbtn").onclick = () => { note(""); drawGames(); $("#games").showModal() };
 $("#gx").onclick = () => $("#games").close();
 $("#gsave").onclick = () => {
+  if (S.mode == "permadeath") return note("A permadeath game cannot be saved by name or copied: it has one autosave and no second chances.");
   const name = $("#gname").value.trim().slice(0, Turn.MAX_NAME), old = S.name;
   if (!name) return note("Give the game a name first.");
   if (name != old && slots().some(s => s.name == name) && !confirm("Replace the saved game " + name + "?")) return;
@@ -46,6 +47,7 @@ $("#gsave").onclick = () => {
   else { S.name = old; note("Could not save: delete a saved game first (up to " + Turn.MAX_SLOTS + ").") }
 };
 $("#gexport").onclick = () => {
+  if (S.mode == "permadeath") return note("A permadeath game cannot be saved by name or copied: it has one autosave and no second chances.");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([Turn.exportSave(S)], { type: "application/json" }));
   a.download = "castaway-" + (S.name.replace(/[^\w-]+/g, "-") || "day-" + Survival.dayNum(S.g.time)) + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 };
@@ -109,8 +111,9 @@ async function local(cmd, label) {
 const storyMode = () => ["off", "key", "always"].includes(cfg.story) ? cfg.story : "key";
 // Mark what has been seen and return the key moments of this turn.
 function mark(before, res) {
-  const m = Turn.moments(before, S.g, S.world, res.trail, S);
+  const m = Turn.moments(before, S.g, S.world, res.trail, S), found = Turn.finds(res.events);
   S.seen = m.seen; S.nightDay = m.nightDay;
+  if (found.length) { m.list.push("finding the remains of an earlier castaway"); Memory.mergeMemory(S.mem, { facts: Turn.campFacts(found) }) }
   return m.list;
 }
 // Flavour after a local action: an AI call only for key moments (or always), a template line otherwise.
@@ -173,16 +176,22 @@ async function send(t, shown) {
   busy = false; ui()
 }
 function finish() {
-  const g = S.g, text = Turn.endText(g);
+  const g = S.g, text = Turn.endText(g, S.mode);
   if (g.escaped) { add("n", text); Sfx.play("win") } else add("err", text);
+  showEnd()
+}
+// The end dialog (also shown again when a locked permadeath game is reloaded). A permadeath death offers a new castaway on the same island.
+function showEnd() {
+  const g = S.g, text = Turn.endText(g, S.mode), locked = Turn.isLocked(S);
   $("#endt").textContent = g.escaped ? "Rescued" : "You died";
   $("#endp").textContent = text + " You lasted " + Survival.dayNum(g.time) + " day" + (Survival.dayNum(g.time) > 1 ? "s" : "") + ".";
+  $("#next").hidden = !locked;
   $("#end").showModal()
 }
 
 // ---- Map: isometric view of the island (isoview.js paints the terrain, the player, fires and shelters) ----
 let anim = null; // while the walk plays: the scene as it was before the plan, with the player between tiles
-const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), dark: 1 - Survival.daylight(g.time) });
+const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), dark: 1 - Survival.daylight(g.time) });
 // Camera: the canvas is sized to the free space on screen (the map element minus its padding), the picture is zoomed in and follows the player
 // (smoothly while walking), and stops at the map edges. `cam` is the last frame in canvas pixels; taps map back through it.
 let cam = null, cursor = null; // cursor: the tile picked with the arrow keys
@@ -332,12 +341,13 @@ function ui() {
   drawMap();
   const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
   $("#peek").textContent = last ? last[1] : "";
-  $("#choices").replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }));
+  $("#choices").replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }),
+    ...(Turn.isLocked(S) && !busy ? [Object.assign(document.createElement("button"), { textContent: "A new castaway", onclick: () => openChar(true, true) })] : []));
   dock();
   toEnd();
   document.querySelectorAll("#f input,#f button").forEach(b => b.disabled = busy || g.over);
   giveFocus();
-  $("#st").textContent = busy ? "\u2726 The island stirs" : g.over ? "Game over. Open settings to start a new game." : (R.via ? "via " + R.via : "");
+  $("#st").textContent = busy ? "\u2726 The island stirs" : Turn.isLocked(S) ? "Permadeath: this castaway is gone for good. Begin again as a new castaway." : g.over ? "Game over. Open settings to start a new game." : (S.mode == "permadeath" ? "Permadeath" + (R.via ? " \u00b7 via " + R.via : "") : R.via ? "via " + R.via : "");
   persist()
 }
 function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
@@ -524,17 +534,22 @@ function newGame() { openChar(true) }
 // Character dialog: creation for a new game, a read-only sheet for the running one.
 function charSheet(c) {
   const B = Character.BACKGROUNDS[c.bg], el = (t, x) => { const e = document.createElement(t); e.textContent = x; return e };
+  const found = (S.g.camps || []).filter(k => k.found);
   return [el("h3", (c.name || "The castaway") + ", " + c.age), el("p", B.name + ". " + B.info), el("p", "Intelligence " + c.int + "/5"),
+    ...(S.mode == "permadeath" ? [el("p", "Permadeath: one life. If he dies, he is gone for good.")] : []),
+    ...(S.legacy.length ? [el("h3", "Before you"), ...S.legacy.map(r => el("p", (r.name || "A castaway") + ", " + Character.BACKGROUNDS[r.bg].name.toLowerCase() + ", lasted " + r.days + " day" + (r.days > 1 ? "s" : "") + " and " + r.cause + "."))] : []),
+    ...(found.length ? [el("h3", "Remains found"), ...found.map(k => el("p", k.who + "'s camp at " + k.x + "," + k.y))] : []),
     ...c.traits.map(k => { const t = Character.TRAITS[k]; return el("p", t.name + ": " + [t.up, t.down].filter(Boolean).join("; ")) }),
     el("h3", "Skills"), ...Character.SKILLS.map(k => { const xp = S.g.xp[k], n = Character.levelOf(xp); return el("p", k[0].toUpperCase() + k.slice(1) + " " + n + (n < Character.MAX_LEVEL ? " (" + Math.floor((xp - Character.xpFor(n)) / (Character.xpFor(n + 1) - Character.xpFor(n)) * 100) + "% to " + (n + 1) + ")" : "")) }),
     el("h3", "Clothing"), ...[...Survival.SLOTS.map(k => [k, S.g.worn[k]]), ...(S.g.gear || []).map(n => ["pack", n])].map(([k, n]) => el("p", k[0].toUpperCase() + k.slice(1) + ": " + (n ? Survival.GARMENTS[n].name + " (" + Math.round(Survival.GARMENTS[n].warm * 100) + "% warmer, sheds " + Math.round(Survival.GARMENTS[n].rain * 100) + "% of rain)" : "nothing"))), el("p", "You are " + Survival.wetLabel(S.g.wet) + "."),
     el("h3", "Knows"), ...Object.keys(Character.TOPICS).filter(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)).map(k => el("p", Character.TOPICS[k])),
     ...(Object.keys(Character.TOPICS).some(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)) ? [] : [el("p", "Nothing in particular yet. Mistakes teach.")])];
 }
-function openChar(create) {
+// legacy = the next castaway after a permadeath death: same island, some time later, a new person.
+function openChar(create, legacy) {
   const body = $("#chbody"), go = $("#chgo");
-  $("#chart").textContent = create ? "Your castaway" : "Character";
-  go.hidden = !create;
+  $("#chart").textContent = legacy ? "A new castaway" : create ? "Your castaway" : "Character";
+  go.hidden = !create; go.textContent = legacy ? "Wash ashore" : "Start";
   if (!create) { body.replaceChildren(...charSheet(S.g.char)); return $("#char").showModal() }
   const c = Character.clean(null), field = (label, e) => { const l = document.createElement("label"); l.append(label, e); return l };
   const input = (type, props) => Object.assign(document.createElement("input"), { type }, props);
@@ -551,20 +566,32 @@ function openChar(create) {
     const r = read(), left = Character.POINTS - Character.spent(r);
     pts.textContent = "Points left: " + left; go.disabled = left < 0; il.textContent = "Intelligence " + r.int + "/5 (smarter learns faster)"; info.textContent = Character.BACKGROUNDS[r.bg].info
   };
-  body.replaceChildren(field("Name", name), field("Age", age), field("Background", bg), info, field(il, int), pts, ...boxes);
+  // Permadeath is chosen only when a game starts. A next castaway is always permadeath, and picks how long the island waited.
+  const perm = input("checkbox", {}), permLabel = document.createElement("label"), permText = document.createElement("span"), permNote = document.createElement("small");
+  permLabel.className = "trait"; permText.textContent = "Permadeath"; permNote.textContent = "One life: if he dies, he is gone for good (no reload, no named saves). A new castaway can wash up on the same island later and may find his camp.";
+  permText.append(permNote); permLabel.append(perm, permText);
+  const gap = document.createElement("select"), past = document.createElement("p");
+  gap.append(...Object.entries(Turn.GAPS).map(([k, g]) => new Option(g[2].replace(" later", ""), k))); gap.value = "weeks";
+  past.textContent = "The island remembers " + (S.g.char.name || "the last castaway") + ", who lasted " + Survival.dayNum(S.g.time) + " day" + (Survival.dayNum(S.g.time) > 1 ? "s" : "") + " and " + (S.g.cause || "died") + ". Their camp is still out there.";
+  body.replaceChildren(...(legacy ? [past] : []), field("Name", name), field("Age", age), field("Background", bg), info, field(il, int), pts, ...boxes, ...(legacy ? [field("Time has passed", gap)] : [permLabel]));
   body.oninput = body.onchange = sync; sync();
-  go.onclick = () => { $("#char").close(); swap(Turn.fresh(newSeed(), read()), false) };
+  go.onclick = () => {
+    if (!legacy) { $("#char").close(); return swap(Turn.fresh(newSeed(), read(), { mode: perm.checked ? "permadeath" : "normal" }), false) }
+    const nxt = Turn.continueLegacy(S, read(), Turn.rollGap(gap.value, S.world, S.g));
+    if (nxt) { $("#char").close(); swap(nxt, false) }
+  };
   $("#char").showModal()
 }
 $("#chbtn").onclick = () => openChar(false);
 $("#chx").onclick = () => $("#char").close();
-$("#new").onclick = () => { if (confirm(S.name ? "Start a new game? " + S.name + " stays in your saved games." : "Start a new game? Current progress will be lost.")) newGame() };
+$("#new").onclick = () => { if (confirm(S.name ? "Start a new game? " + S.name + " stays in your saved games." : S.mode == "permadeath" && !S.g.over ? "Start a new game? This permadeath castaway will be lost for good." : "Start a new game? Current progress will be lost.")) newGame() };
 $("#again").onclick = newGame;
+$("#next").onclick = () => { $("#end").close(); openChar(true, true) };
 $("#endx").onclick = () => $("#end").close();
 $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; document.body.classList.remove("say"); send(v) } };
 Sfx.setEnabled(LS.pclSnd !== "0");
 Icons.mount(document);
 const firstRun = !load("pclSurv");
 paint(); ui(); start();
-if (firstRun && !instant()) openChar(true);
+if (Turn.isLocked(S)) showEnd(); else if (firstRun && !instant()) openChar(true);
 { const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()); b.replaceChildren(Icons.el("note"), " Sound " + (Sfx.enabled() ? "on" : "off")) }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
