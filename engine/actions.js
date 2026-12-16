@@ -479,8 +479,8 @@
         },
         run(c, E) {
           const { s, world, code, r, inv, roll, spend, fate } = c;
-          const { FIRE_TICKS, FIRE_TICKS_PIT, WOOD, dry, fireNear, firepitAt, learn, sheltered, stormy, weatherOf } = E;
-          const pit = firepitAt(s, s.x, s.y);
+          const { FIRE_LEVELS, fireLevelAt, WOOD, dry, fireNear, learn, sheltered, stormy, weatherOf } = E;
+          const pit = fireLevelAt(s, s.x, s.y);
           if (code === "W") return r(false, "You cannot light a fire on water.");
           if (fireNear(s)) return r(false, "A fire is already burning here.");
           if (stormy(s, world) && !pit) return r(false, weatherOf(s) === "thunder" ? "The thunderstorm snuffs out your tinder. Build a shelter first." : "The storm snuffs out your tinder. Build a shelter first.", [learn(s, "storm")].filter(Boolean));
@@ -488,8 +488,8 @@
           inv.wood -= WOOD.fire;
           const ok = roll(), notes = spend();
           if (!ok) { inv.wood += 1; return r(false, (dry(s, world) || pit ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.") + fate(false), notes); }
-          s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + (pit ? FIRE_TICKS_PIT : FIRE_TICKS) }].slice(-6);
-          return r(true, pit ? "You light a fire in the stone firepit." + fate(true) : "You light a campfire." + fate(true), notes);
+          s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + FIRE_LEVELS[pit].ticks }].slice(-6);
+          return r(true, pit ? "You light a fire in the " + FIRE_LEVELS[pit].name + "." + fate(true) : "You light a campfire." + fate(true), notes);
         }
       },
       shelter: {
@@ -1132,6 +1132,23 @@
         done: "You ring a stone firepit, deep and sheltered from the wind.",
         put(s) { s.firepits = [...(s.firepits || []), [s.x, s.y]]; }
       }),
+      hearth: {
+        ticks: 6, base: null, needs: "a firepit under you and clay or bricks", info: "upgrade the firepit you stand on: clay hearth, then stone fireplace — longer fires, less wood, wind and rain kept out",
+        skill: "building", trains: ["building"], worky: true, labour: true,
+        bill: (s, st, away, q) => { const lv = q.fireLevelAt ? q.fireLevelAt(s, s.x, s.y) : 0; return lv >= 1 && lv < 3 ? { ...q.FIRE_LEVELS[lv + 1].make } : {}; },
+        run(c, E) {
+          const { s, r, inv, spend } = c, lv = E.fireLevelAt(s, s.x, s.y);
+          if (!lv) return r(false, "There is no firepit here to upgrade. Ring one first (4 stones).");
+          if (lv >= 3) return r(false, "The stone fireplace is as good as fire gets.");
+          const next = E.FIRE_LEVELS[lv + 1];
+          if (!E.canPayBuild(inv, next.make)) return r(false, "A " + next.name + " wants " + Object.entries(next.make).map(([m, n]) => n + " " + m).join(" and ") + ".");
+          E.payBuild(inv, next.make);
+          s.firepits = s.firepits.map(p => p[0] === s.x && p[1] === s.y ? [p[0], p[1], lv + 1] : p);
+          const notes = spend();
+          return r(true, lv + 1 === 2 ? "You line the pit with clay and brick it round: a clay hearth. Fires here burn longer and the rain barely reaches them."
+            : "You raise stone walls and a chimney over the hearth: a stone fireplace. Wind and rain cannot touch a fire in it now.", notes);
+        }
+      },
       lookout: building("lookout", 8, {
         here: (E, s) => E.lookoutAt(s, s.x, s.y), count: s => (s.lookouts || []).length,
         done: "You raise a lookout platform on lashed poles.",

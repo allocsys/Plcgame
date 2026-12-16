@@ -348,7 +348,7 @@
     ell(x, p.x, p.y + .4 * s, 1.5 * s, .8 * s, "#5d4028");
     for (const [dx, dy] of [[-8.4, 1.8], [-5, 3.2], [5, 3.2], [8.4, 1.8], [0, -2.8]]) ell(x, p.x + dx * s, p.y + dy * s, 1.6 * s, 1 * s, "#8a8f93");
   }
-  function drawFirepit(x, p, s) {
+  function drawFirepit(x, p, s, lv = 1) {
     ell(x, p.x, p.y + 2.4 * s, 10.5 * s, 3.8 * s, "rgba(0,0,0,.32)");
     ell(x, p.x, p.y + 1 * s, 8.8 * s, 3.4 * s, "#5d5f5a");
     ell(x, p.x, p.y + .6 * s, 6.6 * s, 2.5 * s, "#3a3630");
@@ -357,6 +357,19 @@
       const a = n / 9 * Math.PI * 2, sx = Math.cos(a) * 8.2, sy = 1 + Math.sin(a) * 3;
       ell(x, p.x + sx * s, p.y + sy * s, 2.3 * s, 1.7 * s, n % 2 ? "#8a8f93" : "#76786f");
       ell(x, p.x + sx * .92 * s, p.y + (sy - 1.7) * s, 1.9 * s, 1.4 * s, n % 2 ? "#9aa0a4" : "#83867f");
+    }
+    if (lv >= 2) { // clay hearth: a baked dome over the back half
+      x.fillStyle = lv >= 3 ? "#7d7a72" : "#a4714f"; x.beginPath();
+      x.ellipse(p.x, p.y - 1 * s, 8.6 * s, 6.4 * s, 0, Math.PI, 0); x.fill();
+      x.fillStyle = lv >= 3 ? "#8f8c83" : "#b9835c"; x.beginPath();
+      x.ellipse(p.x - 2 * s, p.y - 2.6 * s, 5.4 * s, 3.8 * s, -.4, Math.PI, 0); x.fill();
+      ell(x, p.x, p.y + .8 * s, 5.6 * s, 2.2 * s, "#2e2a24"); // the mouth
+    }
+    if (lv >= 3) { // stone fireplace: chimney stack with a cap
+      x.fillStyle = "#6f6c64"; x.fillRect(p.x + 3.4 * s, p.y - 17 * s, 4.6 * s, 11 * s);
+      x.fillStyle = "#83807a"; x.fillRect(p.x + 3.4 * s, p.y - 17 * s, 1.8 * s, 11 * s);
+      x.fillStyle = "#5d5a52"; x.fillRect(p.x + 2.8 * s, p.y - 18.4 * s, 5.8 * s, 1.6 * s);
+      ell(x, p.x + 5.7 * s, p.y - 17.6 * s, 1.7 * s, .7 * s, "#3a3630");
     }
   }
   function drawLookout(x, p, s) {
@@ -644,7 +657,7 @@
         handL = [2.4, -3.2]; handR = [4.8 + sin(t * 4.4) * 1.5, -2.9 + Math.cos(t * 4.4) * .45]; tool = "saltpot"; break;
       case "cure": { const rub = sin(t * 5.2); // rubbing salt into a strip, both hands working
         crouch = 1.1; lean = 1.3; handL = [2.6 + rub * 1.2, -5.6]; handR = [5.2 - rub * 1.2, -5.2]; tool = "cure"; break }
-      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "lookout": case "garden": case "bench": { const k = cyc(1.25 + (hash % 5) * .09, ph), hit = k < .5 ? k * 2 : 2 - k * 2;
+      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "hearth": case "lookout": case "garden": case "bench": { const k = cyc(1.25 + (hash % 5) * .09, ph), hit = k < .5 ? k * 2 : 2 - k * 2;
         crouch = .95 + (hash % 4) * .22; lean = .65 + (hash % 3) * .18 + hit; handL = [-3.8 + (hash % 3) * .4, -5.4]; handR = [4.2, -9.4 + hit * 4.6];
         tool = pose == "make" || pose == "repair" ? "needle" : pose == "spear" ? "carve" : pose == "set" ? "snare" : "hammer"; break }
       case "raft": { const pull = (sin(t * 1.7) + 1) / 2; // hauling a lashing tight, hand over hand
@@ -1218,7 +1231,7 @@
       + "|x" + places(o.traps, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.kind === "fishtrap" ? "fishtrap" : "snare") : null)
       + "|p" + places(o.sites, t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) ? t.x + "," + t.y + ":" + t.kind + (t.looted ? "!" : "") : null)
       + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y + (f.signal ? "!" : "") : null)
-      + "|h" + places(o.huts, pair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, pair) + "|l" + places(o.lookouts, pair)
+      + "|h" + places(o.huts, pair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, p => Array.isArray(p) ? p[0] + "," + p[1] + ":" + (p[2] || 1) : "") + "|l" + places(o.lookouts, pair)
       + "|d" + places(o.gardens, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty") : null)
       + "|b" + places(o.benches, pair)
       + "|a" + (o.raft && inside(o.raft.x, o.raft.y) ? o.raft.x + "," + o.raft.y + ":" + (o.raft.hull < 60 ? "torn" : "sound") : "");
@@ -1232,7 +1245,7 @@
       (o.shelters || []).forEach(p => pair(p) && !hutTiles.has(p[0] + "," + p[1]) && putS(p[0], p[1], "tent"));
       (o.huts || []).forEach(p => pair(p) && putS(p[0], p[1], "hut"));
       (o.stores || []).forEach(p => pair(p) && putS(p[0], p[1], "store"));
-      (o.firepits || []).forEach(p => pair(p) && putS(p[0], p[1], "firepit"));
+      (o.firepits || []).forEach(p => pair(p) && putS(p[0], p[1], "firepit:" + (p[2] || 1)));
       (o.lookouts || []).forEach(p => pair(p) && putS(p[0], p[1], "lookout"));
       (o.gardens || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
       (o.benches || []).forEach(p => pair(p) && putS(p[0], p[1], "bench"));
@@ -1264,7 +1277,7 @@
           const p = spot(v, rows, i, j);
           for (const k of ks) {
             if (k == "tent") drawTent(bx, p, s, 0, "base"); else if (k == "hut") drawHut(bx, p, s, 0, "base");
-            else if (k == "store") drawStore(bx, p, s); else if (k == "firepit") drawFirepit(bx, p, s);
+            else if (k == "store") drawStore(bx, p, s); else if (k.startsWith("firepit")) drawFirepit(bx, p, s, +k.slice(8) || 1);
             else if (k == "lookout") drawLookout(bx, p, s);
             else if (k.startsWith("garden:")) drawGarden(bx, p, s, k !== "garden:empty", k === "garden:ripe");
             else if (k == "bench") drawBench(bx, p, s);
@@ -1386,7 +1399,7 @@
     (o.shelters || []).forEach(([i, j]) => inside(i, j) && !hutTiles.has(i + "," + j) && put(i, j, "tent"));
     (o.huts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "hut"));
     (o.stores || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "store"));
-    (o.firepits || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "firepit"));
+    (o.firepits || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "firepit:" + (p[2] || 1)));
     (o.lookouts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "lookout"));
     (o.gardens || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
     (o.benches || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "bench"));
@@ -1420,7 +1433,7 @@
       const p = spot(v, rows, i, j);
       for (const k of ks) {
         if (k == "tent") drawTent(x, p, s, t); else if (k == "hut") drawHut(x, p, s, t);
-        else if (k == "store") drawStore(x, p, s); else if (k == "firepit") drawFirepit(x, p, s);
+        else if (k == "store") drawStore(x, p, s); else if (k.startsWith("firepit")) drawFirepit(x, p, s, +k.slice(8) || 1);
         else if (k == "lookout") drawLookout(x, p, s);
         else if (k.startsWith("garden:")) drawGarden(x, p, s, k !== "garden:empty", k === "garden:ripe");
         else if (k == "bench") drawBench(x, p, s);
