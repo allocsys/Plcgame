@@ -20,6 +20,7 @@
     ["sleep", `(?:go to )?(?:sleep|rest)(?: (?:a while|a bit|for the night))?|take a (?:nap|rest)`],
     ["wait", `wait(?: a (?:while|bit|moment))?`],
     ["fish", `(?:go )?(?:fish|fishing|catch${some} fish)(?: (?:in|at) the (?:water|lake|river))?`],
+    ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water`, { boil: true }],
     ["drink", `(?:go )?(?:drink|get a drink)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river))?`],
     ["cook", `cook(?:${some} (?:food|fish|meat))?`],
     ["eat", `eat(?:${some} (?:food|something|fish|meat|berries))?`],
@@ -27,14 +28,14 @@
     ["forage", `(?:go )?(?:forage|foraging|gather|(?:forage|look|search) for${some} (?:food|berries)|(?:gather|pick|collect|find|get)${some} (?:food|berries))`],
     ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat))?`],
     ["treat", `treat(?: (?:myself|(?:my |the )?(?:wound|injury|illness)))?|use${some} herbs?`]
-  ].map(([act, p]) => [act, new RegExp("^(?:" + p + ")$")]);
+  ].map(([act, p, extra]) => [act, new RegExp("^(?:" + p + ")$"), extra]);
   const GOTO = new RegExp("^(?:go|head|walk|return)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");
   const LEAD = /^(?:(?:ok|okay|please|now|lets|let's|i'll|i will|i want to|i wanna|i'd like to|i|try to|go and) )+/;
 
   function step(clause) {
     const c = clause.replace(LEAD, "").replace(/(?: (?:please|now))+$/, "");
     const hit = ACTS.find(([, re]) => re.test(c));
-    if (hit) return { act: hit[0] };
+    if (hit) return { act: hit[0], ...hit[2] };
     const m = c.match(GOTO);
     return m ? { act: "goto", to: PLACES[m[1]] } : null;
   }

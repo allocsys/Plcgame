@@ -4,12 +4,12 @@
   "use strict";
   const POINTS = 4, AGE = { min: 16, max: 70, def: 30 }, INT = { min: 1, max: 5, def: 3, cost: 2 };
   const BACKGROUNDS = {
-    castaway: { name: "Castaway", info: "Nobody in particular. No special training.", skills: {} },
-    survivalist: { name: "Survivalist", info: "Knows to boil water, cook meat and keep off the bare ground.", skills: { firemaking: 3, foraging: 2, building: 2, crafting: 2 } },
-    hunter: { name: "Hunter", info: "Quiet feet and a steady hand.", skills: { hunting: 3, sneaking: 3, fighting: 2 } },
-    fisher: { name: "Fisher", info: "Grew up on boats.", skills: { fishing: 4, cooking: 2, crafting: 1 } },
-    medic: { name: "Medic", info: "Knows what dirty water does to a body.", skills: { medicine: 4, cooking: 1 } },
-    office: { name: "Office worker", info: "Has never lit a fire without a lighter.", skills: {} }
+    castaway: { name: "Castaway", info: "Nobody in particular. No special training.", skills: {}, knows: [] },
+    survivalist: { name: "Survivalist", info: "Knows to boil water, cook meat and keep off the bare ground.", skills: { firemaking: 3, foraging: 2, building: 2, crafting: 2 }, knows: ["boil", "cook", "bed", "storm", "treat"] },
+    hunter: { name: "Hunter", info: "Quiet feet and a steady hand.", skills: { hunting: 3, sneaking: 3, fighting: 2 }, knows: ["cook", "storm"] },
+    fisher: { name: "Fisher", info: "Grew up on boats.", skills: { fishing: 4, cooking: 2, crafting: 1 }, knows: ["cook"] },
+    medic: { name: "Medic", info: "Knows what dirty water does to a body.", skills: { medicine: 4, cooking: 1 }, knows: ["boil", "cook", "treat"] },
+    office: { name: "Office worker", info: "Has never lit a fire without a lighter.", skills: {}, knows: [] }
   };
   // Effects: hp adds to max health; hunger, thirst, tire, cold, sick, heal (time to heal) and learn multiply; sneak and work add to odds; hurt adds injury levels taken.
   const TRAITS = {
@@ -58,6 +58,25 @@
   const levelOf = xp => Math.min(MAX_LEVEL, Math.floor(Math.sqrt(Math.max(0, xp || 0) / 10)));
   const startXp = c => Object.fromEntries(SKILLS.map(k => [k, xpFor(BACKGROUNDS[c.bg]?.skills[k] || 0)]));
   const cleanXp = (v, c) => { const base = startXp(c); for (const k of SKILLS) if (Number.isFinite(v?.[k])) base[k] = Math.max(0, Math.min(xpFor(MAX_LEVEL), v[k])); return base; };
-  const api = { SKILLS, MAX_LEVEL, xpFor, levelOf, startXp, cleanXp, POINTS, AGE, INT, BACKGROUNDS, TRAITS, clean, spent, mods };
+  // ---- Knowledge: what the castaway knows to do when told something vague. Orders are always obeyed; knowledge only decides the preparation. ----
+  // Sources: background, a skill level, intelligence (clever people work the basics out) and lessons learned the hard way
+  // (one mistake is enough for most people, two for a slow mind).
+  const TOPICS = {
+    boil: "Boils water before drinking it", cook: "Cooks raw fish and meat before eating", bed: "Sleeps under cover, not on bare ground",
+    storm: "Builds a shelter before waiting out a storm", treat: "Looks for herbs to treat wounds and illness"
+  };
+  const KNOW_SKILL = { boil: ["medicine", 2], cook: ["cooking", 2], bed: ["building", 3], storm: ["building", 2], treat: ["medicine", 1] };
+  const KNOW_INT = { 4: ["boil", "cook"], 5: ["boil", "cook", "bed", "storm"] };
+  const lessonsNeeded = c => (c?.int ?? INT.def) <= 2 ? 2 : 1;
+  function knows(c, xp, lessons, topic) {
+    if (!Object.hasOwn(TOPICS, topic)) return false;
+    if (BACKGROUNDS[c?.bg]?.knows.includes(topic)) return true;
+    const [sk, lv] = KNOW_SKILL[topic];
+    if (levelOf(xp?.[sk]) >= lv) return true;
+    if (Object.entries(KNOW_INT).some(([n, list]) => (c?.int ?? INT.def) >= +n && list.includes(topic))) return true;
+    return (lessons?.[topic] || 0) >= lessonsNeeded(c);
+  }
+  const cleanLessons = v => Object.fromEntries(Object.keys(TOPICS).map(k => [k, Number.isFinite(v?.[k]) ? Math.max(0, Math.min(9, Math.floor(v[k]))) : 0]));
+  const api = { TOPICS, knows, cleanLessons, lessonsNeeded, SKILLS, MAX_LEVEL, xpFor, levelOf, startXp, cleanXp, POINTS, AGE, INT, BACKGROUNDS, TRAITS, clean, spent, mods };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else globalThis.Character = api;
 })();
