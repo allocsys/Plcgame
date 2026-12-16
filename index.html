@@ -16,10 +16,11 @@
 </header>
 <div id="vitals"><div id="meters" class="meters" aria-label="Vitals"></div><div id="badges" class="badges" aria-label="Status"></div></div>
 <section class="view" id="world" aria-label="Island">
-<canvas id="map" tabindex="0" role="application" aria-label="Map of the island. Arrow keys choose a tile, Enter acts on it."></canvas>
+<canvas id="map" tabindex="0" role="application" aria-label="Map of the island. Arrow keys choose a tile, Enter acts on it. Drag to pan, pinch or use plus and minus to zoom, 0 to follow again."></canvas>
 <div class="shade" aria-hidden="true"></div>
 <div id="wx" class="wx" aria-hidden="true"></div>
 <div id="fx" aria-hidden="true"></div>
+<button id="follow" class="follow" type="button" aria-label="Return to following the castaway" hidden><span data-icon="locate" aria-hidden="true"></span>Follow</button>
 <button id="work" class="work" type="button" aria-label="Skip to the next step" hidden><span></span><u></u></button>
 </section>
 <main id="sheet">

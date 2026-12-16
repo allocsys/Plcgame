@@ -8,6 +8,7 @@ Update (2026-12-16): Phase 3 (#5, #10) is implemented on `feat/gear-wear-tools` 
 Update (2026-12-16): Phase 4 (#9) is implemented on `feat/traps-nets` off `6792b92` (#123), 444/444 tests pass; #11-#12 remain.
 Update (2026-12-16): Phase 5 (#11) is implemented on `feat/exploration-sites` off `a00427a` (#124), 454/454 tests pass; #12 remains.
 Update (2026-12-16): Phase 6 (#12) is implemented on `feat/night-predators` off `8fec034` (#125), 462/462 tests pass. All six phases are done; #4-#12 are complete.
+Update (2026-12-16): expansion chunk A (zoom/pan) is implemented on `feat/zoom-pan` off `3f817f2` (#126); chunks B-G below remain.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -94,6 +95,16 @@ As built: the roll is in `tick()` (`predatorTick`), one per night tick from day 
 
 ## Rendering performance — done (`perf/static-layer`)
 Ambient repaint used to repaint the whole island every frame (about 41,800 canvas ops, 7,278 fills, ~18ms a frame in headless Chrome at phone size; idle rAF about 28fps). Now the static picture is cached in offscreen layers, one per diagonal band (i+j) so occlusion stays exact, blitted cropped to the viewport with only dynamic bits repainted (sparkle, animals, player, flames, pennants, strips, cursor, ambient, night tint). Warm frame: about 1,180 ops, 253 fills, ~1ms; idle rAF about 54fps headless. Also: viewport culling, backing resolution capped at 2x (already was), no canvas backing-store reset per frame, no ambient double-draw during playback, adaptive ambient rate (60/30/20fps). Tree/grass sway is frozen into the layers at t=0 (under a world pixel); all other animation is unchanged. Layers rebuild on island/camp/view/scale change only. Perf guard tests in `tests/isoview.test.mjs`.
+
+## Expansion
+Joe's next round, one branch and PR per chunk, under the same rules as the phases above.
+- [x] A. Zoom and pan — done (`feat/zoom-pan`): drag pans, pinch and wheel zoom toward the pointer (0.5x-3x of the follow zoom, never out past fit), camera centre clamped inside the island plus a margin, tap-versus-pan threshold so a pan never walks or skips playback, a tap while manual held a beat so double-tap means follow again, Follow button / double-tap / 0 / arrow keys glide back to follow, +/- zoom from the keyboard. Manual view stays manual through playback and walking; the Follow button is the way back. Pure math in `view/iso.js` with unit tests; static layers re-render at the new scale only once a gesture settles.
+- [ ] B. Weather
+- [ ] C. Moods, buffs and debuffs
+- [ ] D. Animals
+- [ ] E. Buildings
+- [ ] F. Workbenches and tools
+- [ ] G. Items and flows
 
 ## Open questions
 - Should rotten food vanish (planned) or stay in the pack as risky food? Answered in Phase 1: it vanishes.
