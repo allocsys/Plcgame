@@ -13,7 +13,7 @@ const at = (kind, o = {}) => { const a = spot(kind); return man({ x: a.x, y: a.y
 const seq = (...vals) => { let i = 0; return () => i < vals.length ? vals[i++] : 0.99; };
 const WIN = () => seq(0.2); // a plain success, outside the stroke-of-luck slice
 
-test("placement: deterministic, on fitting ground, shore animals beside water, no shared tiles", () => {
+test("placement: deterministic, on fitting ground, shore animal beside water, no shared tiles", () => {
   for (let seed = 1; seed <= 20; seed++) {
     const w = S.genWorld(seed), a = S.animals(w);
     assert.deepEqual(a, S.animals(S.genWorld(seed)), "seed " + seed + " is deterministic");
