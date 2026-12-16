@@ -7,6 +7,7 @@
 // Weights are untuned starting values.
 import { clamp, seeded } from "../core/util.js";
 import { applyRelEvent, charisma, ensureRel, hasTrait, leading, relOf } from "./bond.js";
+import { campDuplicate, campQuality } from "../planning/camp-sense.js";
 
 export const PROPOSAL_KINDS = ["go", "do", "split", "rest", "stance", "share", "join"];
 export const STANCES = ["follow", "work", "guard"];
@@ -118,7 +119,36 @@ export function persuade(s, companion, proposal, rng) {
   if (roll < pAccept) outcome = "accept";
   else if (roll < pAccept + 0.25) { outcome = "counter"; counter = counterFor(companion, proposal); }
   else outcome = "refuse";
+  // Camp sense (M7): a sharp companion counter-proposes a wasted duplicate
+  // build instead of obeying it — use, stoke or upgrade what the camp has.
+  const dup = proposal.kind === "do" && proposal.act && s ? campDuplicate(s, companion, proposal.act) : null;
+  if (dup && outcome === "accept" && campQuality(companion) >= 0.55 && roll < 0.75) {
+    outcome = "counter";
+    counter = dup.act === "goto" ? makeProposal("go", { to: proposal.act === "bed" ? "shelter" : proposal.act }) : makeProposal("do", { act: dup.act });
+    reasons.push("the camp already has one; a sharp eye spots the waste");
+  }
   if (outcome === "refuse") applyRelEvent(companion, "refusal");
   else if (outcome === "counter") applyRelEvent(companion, "refusal", 0.5);
+  else applyProposal(companion, proposal, s?.time || 0);
   return { outcome, pull, resistance, fit, pAccept, roll, counter, reasons };
+}
+
+// An accepted proposal lands on the companion (C4): stance changes apply at
+// once and clear the current task; orders are taken up by the planner next
+// tick and judged on completion (planWorked/planFailed in run/party.js).
+export function applyProposal(companion, proposal, time = 0) {
+  if (!companion || !proposal) return null;
+  if (proposal.kind === "stance") {
+    companion.stance = STANCES.includes(proposal.stance) ? proposal.stance : "follow";
+    companion.task = null; companion.order = null;
+  } else if (proposal.kind === "rest") {
+    companion.stance = "guard"; companion.task = null;
+    companion.order = { kind: "rest", act: null, to: null, at: time };
+  } else if (proposal.kind === "split") {
+    companion.stance = "work"; companion.task = null; companion.order = null;
+  } else if (["do", "go", "share"].includes(proposal.kind)) {
+    companion.order = { kind: proposal.kind, act: proposal.act || null, to: proposal.to || null, at: time };
+    companion.task = null;
+  }
+  return companion.stance || null;
 }

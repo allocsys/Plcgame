@@ -148,6 +148,10 @@ test("balance: haul is per actor, so total haul scales with who works", () => {
     total += g.actors[i].inv.wood;
   }
   assert.ok(total >= 3, "three workers bring in at least three hauls");
-  assert.ok(S.usedAt(g, "chop", 1, 1) > 2, "all three drew on the one shared tile stock (regrowth during the work already returned some)");
+  // C4 coordination: companions mirror the hero's chopping on other tiles
+  // (task claims), so the party draws on shared stocks without stripping
+  // the one spot the hero stands on.
+  const drawn = Object.keys(g.used).filter(k => k.startsWith("chop:"));
+  assert.ok(drawn.length >= 2, "work spread over more than one tile: " + drawn.join(", "));
   assert.equal(S.spent(g, "chop", 1, 1), false, "and the scaled stock is not spent by one round of work");
 });

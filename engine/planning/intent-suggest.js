@@ -12,8 +12,11 @@ export function suggest(g, world) {
   const stormy = ["storm", "thunder"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g, world), foul = !["clear", "calm", "overcast", "heat"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g, world);
   // A shelter you already have close by is walked back to, not built again.
   const home = !Sv.sheltered(g, world) && !!Sv.homeShelter(g, world), goHome = "go to my shelter";
-  const canFire = !fire && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g, world) && !home && g.inv.wood >= Sv.WOOD.shelter;
-  const warmUp = () => canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood";
+  const campFire = Sv.structuresOf(g, "fire", Sv.heroOf(g))[0];
+  const fireNearCamp = !!campFire && campFire.d <= Sv.FIRE_RANGE; // M7: use that fire, never light a second
+  const canFire = !fire && !fireNearCamp && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g, world) && !home && g.inv.wood >= Sv.WOOD.shelter;
+  const warmUp = () => fireNearCamp ? (campFire.until - g.time <= 8 && g.inv.wood >= 1 ? "stoke the fire" : "go to my fire")
+    : canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood";
   // Critical needs, worst first.
   const needs = ["thirst", "hunger", "warmth", "energy"].filter(k => g[k] < Sv.LOW).sort((a, b) => g[a] - g[b]);
   for (const k of needs) {

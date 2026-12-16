@@ -1,6 +1,6 @@
 // Night predators and boar fights: sign first, then encounters after dark;
 // fire, shelter, a hut, a lookout and the dog all keep them off.
-import { DOG, dogHurt, dogOf, dogWith } from "./dog.js";
+import { DOG, dogDist, dogHurt, dogOf, dogWith } from "./dog.js";
 import Ch from "../character/character.js";
 import Cd from "../character/conditions.js";
 import { level, mods } from "../character/health.js";
@@ -57,7 +57,7 @@ export function predatorRisk(s, world) {
   if (torchLit(s)) p *= PREDATORS.shelter; // a carried flame is a small fire: it keeps them off, but not wholly
   if (lookoutHere(s)) p *= 0.5; // seen coming from the platform
   if (RAW.some(k => s.inv?.[k] > 0)) p *= PREDATORS.raw; // the smell of raw food carries
-  if (dogWith(s)) p *= DOG.pred; // a dog on watch makes it think twice
+  if (dogWith(s) && dogDist(s) <= 2) p *= DOG.pred; // a dog on watch makes it think twice
   return p * wx(s).pred; // fog hides it, a storm keeps it denned up
 
 }
@@ -69,7 +69,7 @@ export const predatorsKnown = s => s.predators?.sign > 0 || s.predators?.met ===
 export function predatorTick(s, mode, rng, world, notes) {
   if (!isNight(s.time) || s.hp <= 0 || s.over) return;
   // From a lookout the sign is spotted a night early: tracks seen on day 2, before anything hunts (day 3).
-  if (dayNum(s.time) === PREDATORS.fromDay - 1 && (lookoutHere(s) || dogWith(s)) && !s.predators?.sign && !s.predators?.met) {
+  if (dayNum(s.time) === PREDATORS.fromDay - 1 && (lookoutHere(s) || (dogWith(s) && dogDist(s) <= 2)) && !s.predators?.sign && !s.predators?.met) {
     s.predators = { ...emptyPredators(), ...s.predators, sign: dayNum(s.time) };
     notes.push(lookoutHere(s) ? "From the lookout you spot fresh tracks circling close below. Whatever hunts here, a fire would keep it away."
       : dogOf(s).name + " stiffens and growls at fresh tracks circling close. Whatever hunts here, a fire would keep it away.");
@@ -88,7 +88,7 @@ export function predatorTick(s, mode, rng, world, notes) {
   if (rng() >= p) return;
   s.predators.met = true; s.predators.last = s.time;
   const mauled = line => { if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt); notes.push(line); };
-  if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + mods(s).sense + Mood.modifiers(s).wake + Cd.effects(s).wake + (dogWith(s) ? DOG.wake : 0), 0.35, 0.9)) { // rested and hopeful wake easier; feverish sleeps through it; the dog barks you awake
+  if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + mods(s).sense + Mood.modifiers(s).wake + Cd.effects(s).wake + (dogWith(s) && dogDist(s) <= 2 ? DOG.wake : 0), 0.35, 0.9)) { // rested and hopeful wake easier; feverish sleeps through it; the dog barks you awake
     mauled("Something lunges out of the dark and mauls you before you can wake. You drive it off, hurt.");
     notes.push(...dogHurt(s, rng, 0.5, "throwing himself at the predator"));
     return;

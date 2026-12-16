@@ -9,7 +9,8 @@
 // may only word the introduction. Numbers are untuned starting values.
 import Ch from "../character/character.js";
 import { clamp, isInt, seeded } from "../core/util.js";
-import { weatherOf } from "../core/weather.js";
+import { dayNum } from "../core/clock.js";
+import { weatherOf, weatherOfDay } from "../core/weather.js";
 import Sites from "../world/sites.js";
 import { PARTY_CAP, addActor, aliveActors, heroOf, makeActor } from "./actor.js";
 import { cleanRel, startRel } from "./bond.js";
@@ -96,7 +97,10 @@ export const NEWCOMER_STAYS = 48; // ticks a refused/ignored newcomer waits befo
 export function arrivalChance(s, kind) {
   const def = ARRIVALS[kind];
   if (!def || !s || s.over || s.newcomer) return 0;
-  if (kind === "ashore" && !["storm", "thunder"].includes(weatherOf(s))) return 0;
+  // Ashore after a storm night: storm today, or yesterday's storm whose
+  // morning this is (the tick hook rolls at the day boundary, C4).
+  if (kind === "ashore" && !["storm", "thunder"].includes(weatherOf(s))
+    && !(dayNum(s.time) > 1 && ["storm", "thunder"].includes(weatherOfDay(s.wseed, dayNum(s.time) - 1)))) return 0;
   return def.chance * (aliveActors(s).length >= PARTY_CAP ? 0.25 : 1);
 }
 

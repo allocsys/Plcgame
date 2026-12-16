@@ -175,14 +175,16 @@ export function shareOut(s, total, needKind = "hunger") {
 // is worse off); a fair share at a shared meal warms bond. Companions may
 // ignore the policy (take more) when bond is low and grievance high —
 // rolled per companion in fixed order with the caller's rng.
-export function applyRation(s, total, needKind = "hunger", rng) {
+export function applyRation(s, total, needKind = "hunger", rng, opts = {}) {
   const shares = shareOut(s, total, needKind), party = aliveActors(s), hero = heroOf(s);
   const ignored = [];
   for (const c of party.slice(1)) {
     const mine = shares.find(x => x.id === c.id)?.share || 0;
     const heroShare = shares[0]?.share || 0;
     const hungry = (Number.isFinite(c[needKind]) ? c[needKind] : 80) < 40;
-    if (s.ration === "heroFirst" && hungry && mine < heroShare)
+    // opts.ateFirst: the hero ate before the shares went out, which is
+    // judged even when rounding makes the shares look equal.
+    if (s.ration === "heroFirst" && hungry && (mine < heroShare || opts.ateFirst))
       recordConduct(s, "feedSelfFirst", { companion: c, heroNeed: hero?.[needKind], compNeed: c[needKind] });
     else if (mine > 0) applyRelEvent(c, "sharedMeal", 0.5);
     const rel = relOf(c);

@@ -159,7 +159,9 @@ let __api;
     actors: Survival.actorsOf(g).map((a, i) => ({ id: a.id, name: Survival.actorName(a), hero: i === 0, alive: a.hp > 0,
       hp: a.hp, max: a.max, mood: Math.round(Survival.moodOf(a)), moodBand: Survival.moodBand(a).kind,
       bond: i === 0 ? null : Math.round(a.rel?.bond ?? 45), respect: i === 0 ? null : Math.round(a.rel?.respect ?? 45),
-      bondLabel: i === 0 ? null : Survival.bondLabel(a), grievance: i === 0 ? 0 : Math.round(a.rel?.grievance ?? 0) }))
+      bondLabel: i === 0 ? null : Survival.bondLabel(a), grievance: i === 0 ? 0 : Math.round(a.rel?.grievance ?? 0),
+      stance: a.stance || "follow", campSense: Math.round(a.campSense || 0),
+      task: a.task ? { act: a.task.act, label: Survival.taskLabel(a.task), reason: a.task.reason || "" } : null }))
   });
 
   const api = { pack, scene, after, changes, party, NEEDS, LEVELS, MAX_BADGES, meters, clock, sky, badges, location, peek, status };

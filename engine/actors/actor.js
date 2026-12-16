@@ -34,7 +34,8 @@ export const PARTY_CAP = 3; // hero plus up to two companions (plan.md default, 
 // cause, shared).
 export const PERSONAL = ["x", "y", "hp", "max", "char", "xp", "lessons", "hunger", "thirst", "warmth", "energy",
   "injury", "illness", "sick", "inv", "batches", "water", "tools", "torchUntil", "debt", "mood", "effects",
-  "meals", "lastRest", "omens", "wet", "worn", "wear", "gear", "stiff", "campTry", "dressTry", "healTry", "rel"];
+  "meals", "lastRest", "omens", "wet", "worn", "wear", "gear", "stiff", "campTry", "dressTry", "healTry", "rel",
+  "stance", "campSense", "task", "order"];
 const ACTOR_ONLY = ["id", "deathCause"];
 const OWN = new Set([...PERSONAL, ...ACTOR_ONLY]);
 
@@ -50,7 +51,8 @@ export function makeActor(char, x, y, id = 0) {
     inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(),
     torchUntil: 0, debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null,
     omens: Dreams.emptyOmens(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [],
-    stiff: 0, campTry: 0, dressTry: 0, healTry: 0, rel: startRel(c, null), deathCause: null
+    stiff: 0, campTry: 0, dressTry: 0, healTry: 0, rel: startRel(c, null), deathCause: null,
+    stance: "follow", campSense: 0, task: null, order: null
   };
 }
 

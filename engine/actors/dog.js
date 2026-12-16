@@ -107,7 +107,7 @@ export function feedDog(s, item) {
 // The dog is hurt in a fight he threw himself into. Only a dog who is with you risks it.
 export function dogHurt(s, rng, p, cause) {
   const d = dogOf(s);
-  if (!dogWith(s) || rng() >= p) return [];
+  if (!dogWith(s) || dogDist(s) > 2 || rng() >= p) return []; // only a dog beside this actor risks it (C4)
   s.dog = d;
   d.injury = level(d.injury + 1); d.hp = Math.max(0, d.hp - 3);
   if (d.hp <= 0) { d.state = "dead"; d.following = false; return [d.name + " is killed " + cause + ". You bury him where he fell."]; }

@@ -2,7 +2,8 @@
 // the dog, milestones and omens) and advancing several, collapse included.
 import { actorName, actorView, actorsOf, aliveActors, heroOf, isAlive, promoteNext } from "../actors/actor.js";
 import { applyRelEvent, ensureRel } from "../actors/bond.js";
-import { decayGrievance } from "../actors/conduct.js";
+import { decayGrievance, exposureCheck } from "../actors/conduct.js";
+import { rollArrival } from "../actors/gen.js";
 import { dogTick } from "../actors/dog.js";
 import { predatorTick } from "../actors/predators.js";
 import Cd from "../character/conditions.js";
@@ -12,8 +13,8 @@ import { milestoneNotes, moodContext, omenNotes, thresholdKinds } from "../chara
 import { learn } from "../character/skills.js";
 import { DAY_LEN, SEASONS, dayNum, daylight, isNight, seasonOf, seasonOfDay } from "../core/clock.js";
 import { COLLAPSE_TICKS, DMG, LOW, MAX_LEVEL, MAX_NEED, RATE, REGEN_AT, REGEN_EVERY, WARM } from "../core/needs.js";
-import { clamp, isInt } from "../core/util.js";
-import { turnNote, weatherOf, wx } from "../core/weather.js";
+import { clamp, isInt, seeded } from "../core/util.js";
+import { turnNote, weatherOf, weatherOfDay, wx } from "../core/weather.js";
 import { FIRE_LEVELS, OVERRIPE, STORE_RATE, fireLevelAt, firepitAt, hutHere } from "../items/buildings.js";
 import { GARMENTS, SLOTS, WET, bedHere, clothes, overheating, restQuality } from "../items/clothing.js";
 import { torchLit } from "../items/fire.js";
@@ -26,24 +27,54 @@ import { SAIL_NOTE, shipToday } from "../world/ship.js";
 // ---- Time ----
 const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
 
-// Advance one tick. mode is "move", "work" or "sleep". Returns notes about what just happened (low needs, damage).
-// world is only for what stands on a tile (a rack in the sun); without it drying still works, just never faster.
-// Party (Companion C1): the hero's tick advances the shared clock and world once, then each living companion gets a
-// personal-only tick (their needs, pack, clothes, illness, mood) in fixed actor order, same mode, rolls from the same
-// rng in that order — stances (C4) will give companions their own mode. A lone hero is exactly the old tick.
+// Companion execution registers here (run/party.js): tick cannot import
+// doAct (doAct advances time through tick), so the runner that completes
+// companion tasks through doAct plugs in. Without it (tick alone, no world)
+// companions get their personal tick only, as in C1.
+let companionRunner = null;
+export const registerCompanionRunner = runner => { companionRunner = runner; };
+
+// Advance one tick. mode is the hero's "move", "work" or "sleep". Returns
+// notes about what just happened (low needs, damage, companion reports).
+// Party (Companion C4): fixed actor order every tick — idle companions are
+// assigned first (claims, stances), the hero's tick advances the shared
+// clock and world once, each living companion gets a personal tick in the
+// mode their task implies (sleep tasks sleep, travel moves, work works),
+// then companions progress their tasks one tick. All rolls come from the
+// passed rng in that order, so a seeded replay is deterministic wherever
+// the actors stand. A lone hero is exactly the old tick.
 export function tick(s, mode, rng = Math.random, world) {
-  const notes = tickOne(s, mode, rng, world, false, heroOf(s));
-  for (const a of actorsOf(s).slice(1)) if (isAlive(a) && !s.over)
-    notes.push(...tickOne(actorView(s, a), mode, rng, world, true, a).map(n => actorName(a) + ": " + n));
-  // Party upkeep (C3/L1): time together warms bond a little each day,
-  // grievances cool slowly, and a newcomer nobody took in moves on (C3b).
-  // Fixed actor order, no rolls; a lone hero skips all of it.
+  const root = Array.isArray(s.actors) && s.char === s.actors[0]?.char;
+  const notes = [];
+  if (root && companionRunner) companionRunner.beforeTick(s, world, rng, notes);
+  notes.push(...tickOne(s, mode, rng, world, false, heroOf(s)));
+  for (const a of actorsOf(s).slice(1)) if (isAlive(a) && !s.over) {
+    const own = root && companionRunner ? companionRunner.modeFor(a, mode) : mode;
+    notes.push(...tickOne(actorView(s, a), own, rng, world, true, a).map(n => actorName(a) + ": " + n));
+  }
+  if (root && companionRunner && !s.over) companionRunner.afterTick(s, world, rng, notes);
+  // Party upkeep (C3/L1): time together warms bond a little each day and
+  // grievances cool slowly. Fixed actor order, no rolls.
   if (!s.over && aliveActors(s).length > 1) {
     for (const a of aliveActors(s).slice(1)) {
       const rel = ensureRel(a, heroOf(s)?.char);
       if (++rel.together % 24 === 0) applyRelEvent(a, "timeTogether");
     }
     decayGrievance(s);
+  }
+  // Daily hooks at the day boundary, in fixed order after the actors:
+  // conduct exposure (charisma's mask may slip, C3/L1) and the storm-morning
+  // arrival roll (C3b: a castaway washed ashore after a storm night). The
+  // arrival roll derives from the world seed and day, like the weather, so
+  // it never perturbs the act-roll stream; exposure uses the passed rng.
+  if (root && !s.over && s.time > 0 && s.time % DAY_LEN === 0) {
+    if (aliveActors(s).length > 1 && exposureCheck(s, rng).exposed)
+      notes.push("Your companions have seen through the fine words: the mask slips, and trust drops.");
+    const yesterday = weatherOfDay(s.wseed, dayNum(s.time) - 1);
+    if (["storm", "thunder"].includes(yesterday)) {
+      const n = rollArrival(s, "ashore", seeded(((s.wseed || 1) * 2654435761 + dayNum(s.time) * 40503) >>> 0), world);
+      if (n) notes.push(n.char.name + " has washed ashore after the storm and waits near camp, watching.");
+    }
   }
   if (s.newcomer && s.time >= s.newcomer.leavesAt) {
     notes.push((s.newcomer.char?.name || "The newcomer") + " gives up waiting and moves on.");
@@ -187,7 +218,7 @@ function tickOne(s, mode, rng, world, personalOnly, actor) {
     }
   }
   if (s.injury === 1 && s.energy >= 50 && s.hunger >= REGEN_AT && rng() < 0.04) level2(s, "injury", -1);
-  if (!personalOnly) predatorTick(s, mode, rng, world, notes); // after the tick's own damage: a wound from tonight bleeds from the next tick; companions face predators in C6
+  predatorTick(s, mode, rng, world, notes); // per actor position (C4): after the tick's own damage, so a wound from tonight bleeds from the next tick
   if (!personalOnly) dogTick(s, mode, rng, world, notes); // the dog arrives, hungers, heals, leaves, or trots after you
   // Lightning in a thunderstorm: a small chance a tick in the open, twice on high ground; cover is safe. Injury, never death outright.
   if (w.bolt > 0 && !cover && s.hp > 0 && !s.over && rng() < w.bolt * (world && ["R", "H"].includes(tile(world, s.x, s.y)) ? 2 : 1)) {
