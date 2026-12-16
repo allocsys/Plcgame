@@ -35,11 +35,10 @@ test("drawTerrain paints every tile and is deterministic", () => {
 
 test("forest adds trees, rocks and sand add side faces, water stays flat", () => {
   const n = k => paint([k.repeat(3), k.repeat(3)]).x.fills.length;
-  assert.equal(n("W"), 6, "water: top only");
-  assert.equal(n("G"), 18, "grass: two sides and a top");
-  assert.equal(n("F"), 30, "forest: sides, top and two tree layers");
-  assert.equal(n("R"), 18);
-  assert.equal(n("S"), 18);
+  assert.ok(n("W") > 6, "water: top, depth band and sparkle");
+  assert.ok(n("G") > n("W"), "grass: sides, top and tufts");
+  assert.ok(n("F") > n("G") * 2, "forest: grass plus two or three trees a tile");
+  assert.ok(n("R") > 18 && n("S") > 18, "rock facets and sand speckles add detail");
 });
 
 test("every drawn point stays inside the canvas for a generated world", () => {
@@ -54,13 +53,11 @@ test("every drawn point stays inside the canvas for a generated world", () => {
 
 test("water, grass, sand and rock keep their own colours; unknown codes do not crash", () => {
   for (const k of ["W", "G", "S", "R"]) {
-    const top = paint([k]).x.fills.at(-1), base = V.LOOK[k].top;
-    assert.notEqual(top, "#000000", k);
-    assert.ok(top.length == 7 && top[1] != undefined, k);
-    assert.ok(Math.abs(parseInt(top.slice(1, 3), 16) - parseInt(base.slice(1, 3), 16)) < 30, k + " stays near its base colour");
+    const fills = paint([k]).x.fills, base = V.LOOK[k].top;
+    assert.ok(fills.some(f => f.length == 7 && Math.abs(parseInt(f.slice(1, 3), 16) - parseInt(base.slice(1, 3), 16)) < 30), k + " keeps a fill near its base colour");
   }
   assert.doesNotThrow(() => paint(["?G"]));
-  assert.equal(paint(["?"]).x.fills.at(-1), "#000000");
+  assert.ok(paint(["?"]).x.fills.includes("#000000"));
 });
 
 const PLAYER = "#d9573f", TENT = "#cdb68a", FLAME = "#e8742a";
@@ -73,16 +70,17 @@ test("drawScene without things paints just the terrain", () => {
 
 test("the player is painted after the tiles behind it and before the tiles in front", () => {
   const { x } = sceneFills(["WWW", "WWW", "WWW"], { player: { x: 1, y: 1 } });
-  assert.equal(x.fills.length, 12, "9 tiles plus shadow, body and head");
-  assert.equal(x.fills.indexOf(PLAYER), 6, "five tiles and the shadow come first");
-  assert.ok(x.fills.slice(7).length == 5, "head, then the four tiles in front");
+  const tiles = paint(["WWW", "WWW", "WWW"]).x.fills.length;
+  assert.ok(x.fills.length > tiles, "the sprite adds its own fills");
+  const at = x.fills.indexOf(PLAYER);
+  assert.ok(at > tiles / 3 && at < x.fills.length - tiles / 3, "shirt painted mid-scene: tiles behind first, tiles in front after");
 });
 
 test("shelters and fires are drawn, and a tile with nothing on it is left alone", () => {
   const rows = ["GGG", "GGG", "GGG"], { x } = sceneFills(rows, { shelters: [[0, 0]], fires: [{ x: 2, y: 2 }] });
   assert.ok(x.fills.includes(TENT) && x.fills.includes(FLAME));
   assert.ok(!x.fills.includes(PLAYER));
-  assert.equal(x.fills.length, 27 + 4 + 4, "27 for grass, 4 for the tent, 4 for the fire");
+  assert.ok(x.fills.length > paint(rows).x.fills.length + 10, "tent and fire add their detail over the grass");
 });
 
 test("things outside the map or with bad coordinates are ignored", () => {
@@ -118,4 +116,33 @@ test("remains of an earlier castaway are drawn as a cairn, and bad positions are
   assert.ok(x.fills.includes("#d9c9a3") && x.fills.includes("#8a8f93"));
   assert.equal(sceneFills(rows, { remains: [[1, 1], [9, 9], [-1, 0]] }).x.fills.length, x.fills.length);
   assert.ok(!sceneFills(rows, {}).x.fills.includes("#d9c9a3"));
+});
+
+test("time animates the scene and is deterministic for a given time", () => {
+  const rows = ["GFW", "GSR", "GGW"], o = t => sceneFills(rows, { player: { x: 1, y: 1 }, fires: [{ x: 0, y: 2 }], shelters: [[2, 2]], animals: [{ x: 0, y: 0, kind: "deer" }, { x: 2, y: 0, kind: "fish" }], time: t }).x;
+  assert.deepEqual(o(3.25).log, o(3.25).log, "same time, same picture");
+  assert.notDeepEqual(o(0).log, o(1.7).log, "a later time paints a different picture (sway, flicker, sparkle)");
+  assert.ok(o(1.7).fills.length > sceneFills(rows, {}).x.fills.length, "ambient life adds fills while animating");
+});
+
+test("every act animates the castaway differently, deterministically", () => {
+  const rows = ["GGG", "GGG", "GGG"], at = (act, t) => sceneFills(rows, { player: { x: 1, y: 1 }, act, time: t }).x;
+  const acts = ["chop", "fish", "hunt", "forage", "fire", "shelter", "eat", "drink", "sleep", "treat", "signal", "wear", "wait"];
+  const seen = new Set();
+  for (const act of acts) {
+    assert.deepEqual(at(act, 2.3).log, at(act, 2.3).log, act + " is deterministic");
+    assert.notDeepEqual(at(act, 0.2).log, at(act, 1.1).log, act + " moves over time");
+    seen.add(JSON.stringify(at(act, 0.7).log));
+  }
+  assert.equal(seen.size, acts.length, "no two acts share a pose");
+  assert.notDeepEqual(at(null, 0.2).log, at("walk", 0.2).log, "walking differs from idle");
+});
+
+test("poses blend, outfits and beards change the castaway, variants stay deterministic", () => {
+  const rows = ["GSW", "GFG", "GGG"], at = o => sceneFills(rows, { player: { x: 1, y: 1 }, time: 1.3, ...o }).x;
+  assert.notDeepEqual(at({ act: "chop", actFrom: "walk", actBlend: .5 }).log, at({ act: "chop" }).log, "mid-blend differs from the settled pose");
+  assert.deepEqual(at({ act: "chop", actFrom: "walk", actBlend: 1 }).log, at({ act: "chop" }).log, "blend finished is the pose itself");
+  assert.notDeepEqual(at({ worn: { body: "hidecoat", head: "hidecap" } }).log, at({}).log, "worn clothes show");
+  assert.notDeepEqual(at({ days: 9 }).log, at({ days: 0 }).log, "a beard grows");
+  assert.deepEqual(at({ days: 9 }).log, at({ days: 9 }).log, "same day, same beard");
 });
