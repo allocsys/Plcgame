@@ -19,11 +19,14 @@ export function logLines(events) {
 // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
 // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
 export const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", flash: "Flashing the mirror", respects: "Paying respects", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", hut: "Building a hut", expand: "Expanding the tent", insulate: "Insulating the tent", storage: "Digging a storage pit", stash: "Stashing food", retrieve: "Fetching stored food", firepit: "Building a firepit", hearth: "Upgrading the fireplace", lookout: "Building a lookout", climb: "Climbing the lookout", garden: "Clearing a garden plot", plant: "Planting berries", harvest: "Harvesting berries", bench: "Building a workbench", dig: "Digging clay", salt: "Boiling seawater", cure: "Salting food", light: "Lighting a torch", raft: "Building the raft", enlarge: "Enlarging the raft", launch: "Launching the raft", feed: "Feeding the dog", call: "Calling the dog", stay: "Telling the dog to stay", wait: "Waiting" };
-// Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
-// whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
-export const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
-// The Pace setting scales every walk and job (Slow, Normal, Fast).
-export const PACE = { slow: 1.5, normal: 1, fast: 0.5 };
+// Pacing: about 1.1 s per tile walked; work takes 3.5 s plus 3 s per hour of game time (a campfire,
+// 3 hours, is about 12.5 s), and each batch of log lines gets a beat to land (SAY_MS) instead of
+// flashing past. One step is capped, and the whole playback is squeezed under PLAY_MAX_MS when a
+// plan is long (a tap on the world skips it anyway). Slowed game-wide so actions and their
+// animations read as happening, not as instant results.
+export const STEP_MS = 1100, WALK_MAX_MS = 26000, WORK_BASE_MS = 3500, WORK_TICK_MS = 3000, WORK_MAX_MS = 26000, SAY_MS = 800, PLAY_MAX_MS = 300000;
+// The Pace setting scales every walk, job and line beat (Slow, Normal, Fast; Fast is about the old Normal).
+export const PACE = { slow: 2, normal: 1, fast: 0.5 };
 // Gentle ease in and out for a walk (half way between linear and smoothstep), so the castaway sets off and arrives instead of gliding.
 export const ease = p => { const q = Math.max(0, Math.min(1, p)); return q + (q * q * (3 - 2 * q) - q) * 0.5; };
 // Whether playback is skipped. The phone's reduce-motion setting is NOT a reason: walking and work are the game, not decoration (that setting only
@@ -39,7 +42,7 @@ export function timeline(events, trail, start, seed = 1, pace = "normal") {
     else if (end.t1 > t) out.push({ kind: "work", act: ev.act, ...(ev.item ? { item: ev.item } : {}), label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, predator: !!ev.predator, ms: Math.round(k * Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS)), ok: !!ev.ok, stages: Steps.stagesFor(ev.act, { seed: seed * 31 + t * 7 + n, ticks: end.t1 - t, ok: !!ev.ok, label: WORK[ev.act] }) });
     at = to; t = end.t1; v = end.v1;
     const lines = logLines([ev]);
-    if (lines.length) out.push({ kind: "say", lines });
+    if (lines.length) out.push({ kind: "say", lines, ms: Math.round(k * SAY_MS) });
   }
   const total = out.reduce((n, s) => n + (s.ms || 0), 0);
   if (total > PLAY_MAX_MS) for (const s of out) if (s.ms) s.ms = Math.round(s.ms * PLAY_MAX_MS / total);
