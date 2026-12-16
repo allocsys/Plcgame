@@ -76,7 +76,7 @@ export function tick(s, mode, rng = Math.random, world) {
   // it never perturbs the act-roll stream; exposure uses the passed rng.
   if (root && !s.over && s.time > 0 && s.time % DAY_LEN === 0) {
     if (aliveActors(s).length > 1 && exposureCheck(s, rng).exposed)
-      notes.push("Your companions have seen through the fine words: the mask slips, and trust drops.");
+      notes.push("Your companions have seen through the fine words: the mask slips, and it will not cover you again.");
     notes.push(...dailyExtremes(s, rng)); // L3: warnings, returns, subsided crises
     const yesterday = weatherOfDay(s.wseed, dayNum(s.time) - 1);
     if (["storm", "thunder"].includes(yesterday)) {

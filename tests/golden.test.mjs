@@ -16,6 +16,9 @@
 // Regenerated again for Companion M2/L3: additive saved fields only (crisis, actor fateAt, raft size)
 // — verified by stripping those keys before hashing, which reproduces the previous hashes exactly, so
 // lone-hero values and logs are unchanged.
+// Regenerated again for #175-#178: additive saved field only (conduct.pending, the ration policy
+// awaiting its first shared meal) — verified by stripping that key before hashing, which reproduces
+// the previous hashes exactly; the conduct-number changes are party-only, so lone-hero play is unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
