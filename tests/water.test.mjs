@@ -128,7 +128,7 @@ test("saves: batches are kept, bad ones fixed, an old fresh stamp becomes one ba
   assert.deepEqual(o.batches.fish, [[2, 12]], "fresh stamp plus stock is one batch"); assert.deepEqual(o.batches.meat, [[1, 60]]);
   const older = JSON.parse(JSON.stringify(old)); delete older.fresh;
   assert.deepEqual(S.cleanState(older, world).batches.fish, [[2, 60]], "no stamp at all counts as fresh");
-  assert.deepEqual(S.newGame(world).batches, { berries: [], fish: [], meat: [], cooked: [], dried: [] });
+  assert.deepEqual(S.newGame(world).batches, { berries: [], fish: [], meat: [], crab: [], eggs: [], cooked: [], dried: [] });
   assert.deepEqual(S.newGame(world).racks, []); assert.deepEqual(S.newGame(world).drying, []);
 });
 
@@ -182,7 +182,7 @@ test("fill: capacity caps it, lake and swamp are dirty at the worst risk, rain i
   assert.equal(S.doAct(g, world, "fill", OK).ok, true);
   assert.deepEqual(g.water, { clean: 0, dirty: 2, risk: S.POLLUTION.lake });
   assert.equal(S.doAct(g, world, "fill", OK).ok, false, "already full");
-  assert.match(S.doAct(at(...shore), world, "fill", OK).msg, /flask or a pot/);
+  assert.match(S.doAct(at(...shore), world, "fill", OK).msg, /flask, a pot or a turtle shell/);
   assert.equal(S.doAct(withBox(at(...inland)), world, "fill", OK).ok, false, "no source inland in clear weather");
   const swamp = withBox(at(...swampTile), "pot", { clean: 0, dirty: 1, risk: S.POLLUTION.lake });
   S.doAct(swamp, world, "fill", OK);

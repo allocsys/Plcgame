@@ -80,7 +80,7 @@
   // Sources: background, a skill level, intelligence (clever people work the basics out) and lessons learned the hard way
   // (one mistake is enough for most people, two for a slow mind).
   const TOPICS = {
-    boil: "Boils water before drinking it", cook: "Cooks raw fish and meat before eating", bed: "Sleeps under cover, not on bare ground",
+    boil: "Boils water before drinking it", cook: "Cooks raw food before eating", bed: "Sleeps under cover, not on bare ground",
     storm: "Builds a shelter before waiting out a storm", treat: "Looks for herbs to treat wounds and illness",
     hunger: "Sorts out food early, having gone badly hungry", thirst: "Looks for water early, having gone badly thirsty", energy: "Rests early, having collapsed once"
   };

@@ -23,6 +23,10 @@
       if ((g.drying || []).some(d => d.x == t.i && d.y == t.j && g.time >= d.done)) return { kind: "plan", steps: [go(t.i, t.j), { act: "collect" }], label: "collect dried food" };
       if (Survival.raw(g) > 0) return { kind: "plan", steps: [go(t.i, t.j), { act: "dry" }], label: "hang food to dry" };
     }
+    const animal = Survival.animalAt(world, t.i, t.j);
+    if (animal === "crab") return { kind: "plan", steps: [go(t.i, t.j), { act: "forage", want: { item: "crab", n: 1 } }], label: "gather crabs" }; // tap crabs: walk there and gather them
+    if (animal === "bird") return { kind: "plan", steps: [go(t.i, t.j), { act: "forage", want: { item: "eggs", n: 1 } }], label: "gather eggs" }; // tap a nest: eggs and feathers, not a hunt
+    if (animal && Survival.ANIMALS[animal].hunt != null) return { kind: "plan", steps: [go(t.i, t.j), { act: "hunt" }], label: "hunt the " + animal }; // tap prey: walk there and hunt it
     if (code == "F") return { kind: "plan", steps: [go(t.i, t.j), { act: "chop" }], label: "chop wood" }; // tap a tree: walk there and chop
     if (code == "R" || code == "H") return { kind: "plan", steps: [go(t.i, t.j), { act: "gather" }], label: "gather stones" }; // tap rocks or hills: walk there and gather stones
     return { kind: "go", cmd: go(t.i, t.j) };
@@ -32,7 +36,7 @@
     const here = i == g.x && j == g.y, a = Survival.animals(world).find(a => a.x == i && a.y == j);
     const site = Survival.siteAt(world, i, j), place = site && Survival.seenSite(g, site.kind) ? ", " + Survival.SITES[site.kind].name + (site.kind === "wreck" && Survival.siteState(g, site.kind).looted ? ", searched" : "") : "";
     const trap = Survival.trapAt(g, i, j), rack = Survival.rackAt(g, i, j) ? ", drying rack" + ((g.drying || []).some(d => d.x == i && d.y == j && g.time >= d.done) ? " with dried food ready" : (g.drying || []).some(d => d.x == i && d.y == j) ? " with food drying" : "") : "";
-    return Survival.TERRAIN[Survival.tile(world, i, j)].name + place + (a ? ", " + a.kind : "") + (trap ? ", " + Survival.TRAPS[trap.kind].name + " set" : "") + rack + ["forage", "chop", "fish", "hunt", "gather"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
+    return Survival.TERRAIN[Survival.tile(world, i, j)].name + place + (a ? ", " + (a.kind === "bird" ? "bird's nest" : a.kind === "crab" ? "crabs" : a.kind) : "") + (trap ? ", " + Survival.TRAPS[trap.kind].name + " set" : "") + rack + ["forage", "chop", "fish", "hunt", "gather"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
   }
 
   const api = { action, describe };

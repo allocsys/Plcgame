@@ -20,6 +20,7 @@
       if (m === "wood") return wood(n, what);
       if (m === "stones") return nearKind(s, w, "stones") ? { act: "gather", why: need + "gather stones first." } : null;
       if (m === "hides") return nearKind(s, w, "game") ? { act: "hunt", why: need + "go hunting." } : null;
+      if (m === "feathers") return nearKind(s, w, "nest") ? { act: "forage", want: { item: "feathers", n }, why: need + "look for feathers where birds nest." } : nearKind(s, w, "game") ? { act: "hunt", why: need + "hunt a bird." } : null;
       if (m === "bamboo") {
         if (tile(w, s.x, s.y) === "F") return { act: "forage", why: need + "forage in the forest first." };
         const grove = findWhere(w, s, (x, y) => tile(w, x, y) === "F" && atKind(s, w, "forage", x, y));
@@ -42,22 +43,32 @@
         ticks: 0, base: null, needs: "\"to\": " + KINDS.join("|") + " (nearest one, no coordinates needed), or x and y of a land tile", info: "walk to the nearest place of a kind, or to a tile"
       },
       forage: {
-        ticks: 2, base: 0.6,  needs: "grass, forest, swamp or hills", info: "gather berries, sometimes herbs (most in swamps); in the forest, bamboo for a flask until you have one",
+        ticks: 2, base: 0.6,  needs: "grass, forest, swamp, hills, or a shore with crabs", info: "gather berries, sometimes herbs (most in swamps); in the forest, bamboo for a flask until you have one; where birds nest, eggs and feathers; where crabs scuttle, crabs",
         skill: "foraging",
         trains: ["foraging"],
         worky: true, labour: true,
         at: "forage",
         run(c, E) {
           const { s, world, rng, code, r, forest, inv, roll, spend, fate, f, bonus } = c;
-          const { atKind, haul, skill, stock } = E;
+          const { animalAt, atKind, haul, skill, stock } = E;
           if (!atKind(s, world, "forage", s.x, s.y)) return r(false, "Nothing to forage here.");
-          const ok = roll(), notes = spend();
-          if (!ok) return r(false, "You find nothing edible." + fate(false), notes);
+          const animal = animalAt(world, s.x, s.y), ok = roll(), notes = spend();
+          if (!ok) return r(false, (animal === "crab" ? "The crabs scuttle out of reach." : "You find nothing edible.") + fate(false), notes);
+          if (animal === "crab") { // the shore's easy small food; it turns fast, so cook or dry it soon
+            const n = haul(1, f) + bonus();
+            stock(s, "crab", n);
+            return r(true, "You gather " + n + " crab" + (n > 1 ? "s" : "") + " from the shore." + fate(true), notes);
+          }
           const n = haul(1 + Math.floor(rng() * 3) + (skill(s, "foraging") >= 4 ? 1 : 0), f) + bonus(), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
           const leaves = code === "F" ? 2 : code === "M" ? 0 : 1; // no dice: foraging among trees turns up more leaves
           const bamboo = forest && !inv.flask && !inv.bamboo && rng() < 0.45; // a flask's worth, until he has one: more would only pile up
+          // A nest overhead: eggs for the pot and a feather or two for a cloak, on top of the usual haul.
+          const eggs = animal === "bird" && rng() < 0.55 ? 1 + (rng() < 0.25 ? 1 : 0) : 0;
+          const feathers = animal === "bird" && rng() < 0.4 ? 1 : 0;
           stock(s, "berries", n); if (herb) stock(s, "herbs", 1); stock(s, "leaves", leaves); if (bamboo) stock(s, "bamboo", 1);
-          return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + (leaves ? ", plus " + leaves + " leaves" : "") + (bamboo ? " and a length of bamboo" : "") + "." + fate(true), notes);
+          if (eggs) stock(s, "eggs", eggs); if (feathers) stock(s, "feathers", feathers);
+          return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + (leaves ? ", plus " + leaves + " leaves" : "") + (bamboo ? " and a length of bamboo" : "")
+            + (eggs ? " and " + eggs + " egg" + (eggs > 1 ? "s" : "") + " from a nest" : "") + (feathers ? " and a feather" : "") + "." + fate(true), notes);
         }
       },
       fish: {
@@ -84,7 +95,7 @@
         }
       },
       hunt: {
-        ticks: 4, base: 0.35, needs: "forest or an animal", info: "hunt; deer and boar give more meat (boar are dangerous). Optional fields: sneak (+10% shot), fight or flee (what to do if a boar charges)",
+        ticks: 4, base: 0.35, needs: "forest or an animal", info: "hunt; deer, boar, goats and turtles give more meat (boar charge, snakes may bite, turtles leave a shell, birds leave feathers). Optional fields: sneak (+10% shot, and a snake is less likely to bite), fight or flee (what to do if a boar charges)",
         skill: "hunting",
         trains: ["hunting", "sneaking"],
         worky: true, labour: true,
@@ -97,25 +108,44 @@
         },
         run(c, E) {
           const { s, world, rng, opts, r, forest, inv, roll, spend, fate, f, bonus } = c;
-          const { MAX_LEVEL, boarOdds, gameAt, hasTool, haul, level, mods, stock, useTool } = E;
-          const prey = gameAt(world, s.x, s.y);
+          const { ANIMALS, MAX_LEVEL, boarOdds, gameAt, hasTool, haul, level, mods, stock, useTool } = E;
+          const prey = gameAt(world, s.x, s.y), d = prey ? ANIMALS[prey] : null;
           if (!forest && !prey) return r(false, "There is nothing to hunt here.");
           const knife = hasTool(s, "knife"), ok = roll(), notes = spend();
           for (const k of ["spear", "knife"]) { const note = useTool(s, k); if (note) notes.push(note); }
-          // A stone knife butchers cleanly: one more meat from any kill, and a second hide from a deer or boar.
-          const butcher = (meat, hide) => { stock(s, "meat", meat + (knife ? 1 : 0)); if (hide) inv.hides = Math.min(99, inv.hides + 1 + (knife ? 1 : 0)); };
-          if (ok) { butcher(haul(prey ? 2 : 1, f) + bonus(), prey); return r(true, "You bring down " + (prey ? "a " + prey + " and keep the hide" + (knife ? "s" : "") : "small game") + "." + fate(true), notes); }
+          // A stone knife butchers cleanly: one more meat from any kill, and a second hide from a deer, boar or goat.
+          const butcher = meat => {
+            stock(s, "meat", meat + (knife ? 1 : 0));
+            if (d?.hide) inv.hides = Math.min(99, inv.hides + 1 + (knife ? 1 : 0));
+            if (d?.shell) stock(s, "shell", 1);
+            if (d?.feathers) stock(s, "feathers", d.feathers);
+          };
+          const kept = d?.hide ? " and keep the hide" + (knife ? "s" : "") : d?.shell ? " and keep the shell" : d?.feathers ? " and keep the feathers" : "";
+          // A snake's bite, win or lose: likelier when the hunt fails, halved by sneaking, eased by sharp senses.
+          // It wounds, and the venom may sicken him too. Injury and illness only, never direct damage.
+          const bite = p => {
+            if (!d?.bite || rng() >= Math.max(0.02, p * (opts?.sneak ? 0.5 : 1) - mods(s).sense)) return "";
+            if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
+            const venom = rng() < 0.5 && s.illness < MAX_LEVEL;
+            if (venom) s.illness = level(s.illness + 1);
+            return " It bites you" + (venom ? ", and the venom makes you ill" : "") + ".";
+          };
+          if (ok) {
+            butcher(haul(d ? d.meat : 1, f) + bonus());
+            return r(true, "You bring down " + (prey ? "a " + prey + kept : "small game") + "." + (prey === "snake" ? bite(d.bite.win) : "") + fate(true), notes);
+          }
           if (prey === "boar") {
             if (rng() >= 0.6) return r(false, "The boar catches your scent and trots off.", notes);
             // It charges: fight if that is the better bet, otherwise run.
             const odds = boarOdds(s), enc = opts?.fight ? "fight" : opts?.flee ? "flee" : odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
             Object.assign(out, { enc, won });
-            if (won && enc === "fight") { butcher(haul(3, f), true); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide" + (knife ? "s" : "") + "."; return out; }
+            if (won && enc === "fight") { butcher(haul(3, f)); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide" + (knife ? "s" : "") + "."; return out; }
             if (won) { out.msg = "The boar charges. You slip away through the trees."; return out; }
             if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
             out.msg = enc === "fight" ? "The boar charges. You lose the fight and are hurt." : "The boar charges. You cannot outrun it and are hurt.";
             return out;
           }
+          if (prey === "snake") { const b = bite(d.bite.lose); return r(false, (b ? "The snake strikes before you can finish it." + b : "The snake slides away into the reeds.") + fate(false), notes); }
           if (rng() < 0.2 - mods(s).sense && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
           return r(false, "The game escapes." + fate(false), notes);
         }
@@ -190,7 +220,7 @@
           // fire it does not drink at all (clean water in hand is already boiled, so that one needs no fire). A plain drink
           // beside a fire boils what it drinks, as it always has at a source.
           const src = waterAt(s, world, s.x, s.y), boil = act === "boil" || opts?.boil === true, fire = fireNear(s), w = carried(s);
-          const vessel = inv.pot && inv.flask ? "containers" : inv.pot ? "clay pot" : "bamboo flask";
+          const vessel = [inv.pot && "clay pot", inv.flask && "bamboo flask", inv.shell && "turtle shell"].filter(Boolean).length > 1 ? "containers" : inv.pot ? "clay pot" : inv.flask ? "bamboo flask" : "turtle shell";
           const drink = (what, risk) => {
             const notes = spend();
             s.thirst = Math.min(MAX_NEED, s.thirst + DRINK);
@@ -222,13 +252,13 @@
         }
       },
       fill: {
-        ticks: 1, base: null, needs: "a flask or pot with room, at the shore, the spring, in a swamp, or in rain", info: "fill your containers: spring water and rain count clean, lake and swamp water stays dirty until boiled",
+        ticks: 1, base: null, needs: "a flask, pot or turtle shell with room, at the shore, the spring, in a swamp, or in rain", info: "fill your containers: spring water and rain count clean, lake and swamp water stays dirty until boiled",
         at: "drink",
         run(c, E) {
           const { s, world, r, spend } = c;
           const { carried, setWater, waterAt, waterCap } = E;
           const cap = waterCap(s), w = carried(s), src = waterAt(s, world, s.x, s.y);
-          if (!cap) return r(false, "You need a flask or a pot to carry water in. Make one first.");
+          if (!cap) return r(false, "You need a flask, a pot or a turtle shell to carry water in. Make one first.");
           if (!src) return r(false, "There is no water here to fill from.");
           const add = cap - w.clean - w.dirty;
           if (add <= 0) return r(false, "Your containers are already full.");
@@ -248,7 +278,7 @@
           const f = bestFood(s);
           if (step.item || s.hunger >= MAX_NEED - 5) return null;
           if (!f) return food(false);
-          // A cook by habit: raw fish or meat gets cooked first when the character knows better, unless he is starving.
+          // A cook by habit: raw food gets cooked first when the character knows better, unless he is starving.
           if (RAW.includes(f) && s.hunger >= LOW - 5 && recalls(s, "cook")) {
             const lead = "You know raw " + f + " can make you ill, so you ";
             if (nearKind(s, w, "fire")) return { act: "cook", why: lead + "cook it first." };
@@ -279,7 +309,7 @@
         }
       },
       cook: {
-        ticks: 2, base: null, needs: "a fire next to you and raw fish or meat", info: "cook all raw food",
+        ticks: 2, base: null, needs: "a fire next to you and raw food", info: "cook all raw food",
         skill: "cooking",
         trains: ["cooking"],
         worky: true,
@@ -516,7 +546,7 @@
         }
       },
       rack: {
-        ticks: 4, base: null, needs: WOOD.rack + " wood, dry ground to build on", info: "build a drying rack on this tile (at most 3): raw fish and meat hung on it keeps far longer dried; sun on sand dries faster, a fire beside it smokes",
+        ticks: 4, base: null, needs: WOOD.rack + " wood, dry ground to build on", info: "build a drying rack on this tile (at most 3): raw food hung on it keeps far longer dried; sun on sand dries faster, a fire beside it smokes",
         skill: "building",
         trains: ["building"],
         worky: true, labour: true,
@@ -542,7 +572,7 @@
         }
       },
       dry: {
-        ticks: 2, base: null, needs: "a drying rack and raw fish or meat", info: "hang all your raw fish and meat on the nearest rack to dry (about a day of dry weather; rain pauses it, heat, a calm spell and sun on sand are faster, fog and cold slow it, a fire beside the rack smokes it in about 8 ticks)",
+        ticks: 2, base: null, needs: "a drying rack and raw food", info: "hang all your raw food on the nearest rack to dry (about a day of dry weather; rain pauses it, heat, a calm spell and sun on sand are faster, fog and cold slow it, a fire beside the rack smokes it in about 8 ticks)",
         skill: "cooking",
         trains: ["cooking"],
         worky: true,
@@ -646,13 +676,14 @@
           trap.checked = at; trap.uses--;
           let ok = false, msg;
           if (out.kind === "caught") {
-            take(s, d.stock, trap.x, trap.y); // the catch comes out of the tile, like a hunt or a catch by hand
-            stock(s, d.food, 1, out.catchAt); // stamped when it was caught, so it has aged in the trap
+            take(s, out.stock, trap.x, trap.y); // the catch comes out of the tile, like a hunt or a catch by hand
+            stock(s, out.food, 1, out.catchAt); // stamped when it was caught, so it has aged in the trap
+            for (const [k, n] of Object.entries(out.extra || {})) stock(s, k, n);
             ok = true;
-            msg = "Your " + d.name + " has caught " + (d.food === "fish" ? "a fish" : "small game") + "." + (at - out.catchAt >= 24 ? " It has been there a while and smells it." : "");
+            msg = "Your " + d.name + " has caught " + (out.food === "fish" ? "a fish" : out.food === "crab" ? "a crab" : out.prey === "bird" ? "a bird, and you keep the feathers" : out.prey === "snake" ? "a snake, safely dead in the loop" : "small game") + "." + (at - out.catchAt >= 24 ? " It has been there a while and smells it." : "");
           } else if (out.kind === "robbed") {
-            take(s, d.stock, trap.x, trap.y);
-            msg = "Something got to your " + d.name + " first: " + (d.food === "fish" ? "scales and a torn net" : "fur, blood and a sprung loop") + ", and the catch is gone.";
+            take(s, out.stock, trap.x, trap.y);
+            msg = "Something got to your " + d.name + " first: " + (out.food === "fish" || out.food === "crab" ? "scales and a torn net" : "fur, blood and a sprung loop") + ", and the catch is gone.";
           } else msg = "Your " + d.name + " is empty.";
           if (trap.uses <= 0) { s.traps = s.traps.filter(t => t !== trap); notes.push("The " + d.name + " breaks apart as you handle it."); }
           else { trap.set = s.time; msg += " You reset it."; }
@@ -698,7 +729,7 @@
       },
       make: {
         ticks: 3, base: null, needs: "materials: " + [...Object.entries(GARMENTS).filter(([, g]) => g.make), ...Object.entries(Items).filter(([, it]) => it.make), ...Object.entries(TOOLS)].map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ")).join("; "),
-        info: "sew a garment (leafcloak, hidecoat, hidecap) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), or make a tool (axe: chop +1 wood, knife: a kill gives more meat and hides, line: fishing +15%; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
+        info: "sew a garment (leafcloak, feathercloak, hidecoat, hidecap) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), or make a tool (axe: chop +1 wood, knife: a kill gives more meat and hides, line: fishing +15%; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
         skill: "crafting",
         trains: ["crafting"],
         worky: true, labour: true,

@@ -110,7 +110,7 @@ try {
   await page.waitForTimeout(400); await settle();
 
   // Item menu: tapping a pack item opens a bubble and does nothing until an action is picked.
-  await page.evaluate(() => { S.g.inv.berries = 2; S.g.hunger = 40; ui() });
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(S.g, { over: false, cause: null, hp: S.g.max, thirst: 90, energy: 90, hunger: 40 }); S.g.inv.berries = 2; ui() });
   const slotBerries = page.locator("#inv button[aria-label^='Berries']"), bubble = page.locator("#itemmenu"), n4 = await logCount();
   await slotBerries.click();
   ok(await bubble.isVisible() && await bubble.locator("button[role=menuitem]").count() >= 2, "tapping an item opens its menu");
@@ -125,7 +125,7 @@ try {
   await slotBerries.click(); await page.touchscreen.tap(200, 300);
   ok(!(await bubble.isVisible()), "tapping outside puts the menu away");
   await page.waitForTimeout(400); await settle(); // that tap also lands on the island, and may walk or open the craft panel
-  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); S.g.inv.berries = 2; S.g.hunger = 40; ui() });
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(S.g, { over: false, cause: null, hp: S.g.max, thirst: 90, energy: 90, hunger: 40 }); S.g.inv.berries = 2; ui() });
   await slotBerries.click(); await bubble.locator("button", { hasText: "Eat" }).first().click(); await settle();
   ok(await page.evaluate(() => S.g.inv.berries) == 1, "choosing Eat eats that item");
 
@@ -159,6 +159,7 @@ try {
   await page.locator("#gx").click();
 
   // Keyboard: the map takes arrows and Enter, and a suggestion keeps focus after its turn.
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(S.g, { over: false, cause: null, hp: S.g.max, thirst: 90, energy: 90, hunger: 90 }); ui() });
   await page.locator("#map").focus(); await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => /\d+,\d+/.test(document.querySelector("#sr").textContent));
   ok(true, "arrow keys announce a tile");

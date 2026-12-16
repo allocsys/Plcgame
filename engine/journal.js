@@ -22,6 +22,12 @@
     const moodLine = "Mood: " + Mood.band(g).kind + " (" + Math.round(Mood.moodOf(g)) + "/100)" + (Mood.report(g).length ? ", " + Mood.report(g).map(r => r.label + " for " + r.left + " more ticks").join(", ") : "") + ".";
     out.push(h("Spirits"), p(moodLine));
     if ((g.traps || []).length) out.push(h("Traps"), ul(g.traps.map(t => Survival.TRAPS[t.kind].name + " at " + t.x + "," + t.y + ", set " + (g.time - t.set) + " ticks ago, " + t.uses + " checks left")));
+    if (S.world) { // the island's wildlife, as drawn on the map: kinds and how to use them, no coordinates to beeline to
+      const counts = {};
+      for (const a of Survival.animals(S.world)) counts[a.kind] = (counts[a.kind] || 0) + 1;
+      const kinds = Object.keys(Survival.ANIMALS).filter(k => counts[k]);
+      if (kinds.length) out.push(h("Wildlife"), ul(kinds.map(k => counts[k] + " " + Survival.ANIMALS[k].note)));
+    }
     const places = S.world ? Survival.sites(S.world).filter(p => Survival.seenSite(g, p.kind)) : [];
     if (places.length) out.push(h("Places found"), ul(places.map(p => Survival.SITES[p.kind].name + " at " + p.x + "," + p.y + (p.kind === "wreck" ? Survival.siteState(g, p.kind).looted ? ", searched" : ", not searched yet" : p.kind === "cave" ? ", shelter and loose stones" : ", clean water"))));
     if (m.bible) out.push(h("The tale"), p(m.bible));

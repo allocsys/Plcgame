@@ -169,7 +169,8 @@ test("a warm cached frame repaints a small fraction of the cold frame, and still
   const warm = rec(); V.drawScene(warm, v, rows, { ...o, time: 2.5, cache, makeCanvas: fake.makeCanvas });
   assert.equal(fake.made.length, rows.length + rows[0].length - 1, "a later time rebuilds nothing");
   assert.ok(warm.log.length < coldOps / 10, `warm frame ${warm.log.length} ops vs cold ${coldOps}`);
-  assert.ok(warm.fills.length < 400, `warm frame ${warm.fills.length} fills (direct painting is thousands)`);
+  assert.ok(warm.fills.length < 450, // 27 animals in view now, not 11: the wildlife is dynamic
+     `warm frame ${warm.fills.length} fills (direct painting is thousands)`);
   assert.ok(warm.log.filter(m => m == "drawImage").length > 0, "static layers are blitted");
   assert.ok(warm.fills.includes(PLAYER) && warm.fills.includes(FLAME), "player and flames are repainted per frame");
   assert.ok(!warm.fills.includes(TENT), "the tent itself is not repainted per frame");

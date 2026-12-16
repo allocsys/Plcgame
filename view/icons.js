@@ -60,7 +60,11 @@
     spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M19 16l.7 2 2 .7-2 .7L19 21.5l-.7-2.1-2-.7 2-.7z",
     home: "M4 11l8-7 8 7 M6 9.5V20h12V9.5 M10 20v-5h4v5",
     person: "M12 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7z M5 21c.8-3.8 3.6-6 7-6s6.2 2.2 7 6",
-    boat: "M12 3v13 M12 4c4 2 6 6 7 11h-7 M12 7c-3 2-5 5-6 8h6 M3 17h18l-2.5 4h-13z"
+    boat: "M12 3v13 M12 4c4 2 6 6 7 11h-7 M12 7c-3 2-5 5-6 8h6 M3 17h18l-2.5 4h-13z",
+    crab: "M7 13a5 4 0 0 1 10 0a5 4 0 0 1-10 0z M9 10l-1-3 M15 10l1-3 M8.5 7h.01 M15.5 7h.01 M7 12L3 9a2.5 2.5 0 0 1 4-3l1 3 M17 12l4-3a2.5 2.5 0 0 0-4-3l-1 3 M7 16l-3 3 M10 17l-1 3 M14 17l1 3 M17 16l3 3",
+    egg: "M12 3c3 0 6 6 6 11a6 6 0 0 1-12 0c0-5 3-11 6-11z M9.5 8c-1 1.5-1.5 3.5-1.5 5.5",
+    feather: "M20 4c-8 0-14 6-15 14l-1 2 M20 4c1 8-5 14-13 15 M5 19C8 13 13 8 19 5 M9 15h4 M12 12h4",
+    shell: "M4 16a8 7 0 0 1 16 0z M4 16h16 M8 10l4 6 4-6 M8 10h8 M12 9v7"
   };
   const NS = "http://www.w3.org/2000/svg";
   const ATTRS = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" };
