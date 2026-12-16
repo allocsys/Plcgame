@@ -273,7 +273,7 @@
     hidecap: { name: "hide cap", slot: "head", warm: 0.1, rain: 0.2, make: { hides: 1 } }
   };
   const SLOTS = ["body", "head"], MAX_WARM = 0.6, MAX_RAIN = 0.8, HEAVY = 0.3;
-  const BED = { leaves: 4 }, STIFF_TICKS = 12;
+  const BED = { leaves: 4 }, STIFF_TICKS = 12, SNUG = 1.15; // SNUG: a bed of leaves inside a shelter is the best rest there is
   const WET = { dryFire: 12, dryCover: 5, dryClear: 5, dryDamp: 2, chill: 100, sick: 0.04 }; // wetness per tick; WET.chill = wetness per point of chill
   const clothes = s => {
     let warm = 0, rain = 0;
@@ -297,7 +297,7 @@
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
       inv: emptyInv(), fresh: emptyFresh(0), spear: false, fires: [], shelters: [], beds: [], signalDays: [], camps: [],
-      debt: Cd.emptyDebt(), wet: 0, worn: startWear(c), gear: [], stiff: 0,
+      debt: Cd.emptyDebt(), wet: 0, worn: startWear(c), gear: [], stiff: 0, campTry: 0,
       over: false, escaped: false, cause: null
     };
   }
@@ -404,7 +404,7 @@
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
     out.spear = s.spear === true;
     out.beds = (Array.isArray(s.beds) ? s.beds : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
-    out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
+    out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
     out.gear = [...new Set(Array.isArray(s.gear) ? s.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
     if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
     for (const k of RAW) out.fresh[k] = isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time; // old saves: the stock counts as fresh
@@ -544,7 +544,7 @@
   // A clear midday sun on heavy clothes (or heavy clothes right beside a fire) with no shade: thirst and tiredness come faster.
   const overheating = s => clothes(s).warm >= HEAVY && !sheltered(s) && ((weatherOf(s) === "clear" && !isNight(s.time) && (s.time % DAY_LEN) >= 4 && (s.time % DAY_LEN) < 12) || fireNear(s));
   // How well a sleeper rests: shelters are floored with boughs, a bed makes the open ground tolerable, bare ground is the worst.
-  const restQuality = s => sheltered(s) ? 1 : bedHere(s) ? 0.75 : RATE.sleepRough;
+  const restQuality = s => sheltered(s) ? (bedHere(s) ? SNUG : 1) : bedHere(s) ? 0.75 : RATE.sleepRough;
   // ---- Time ----
   const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
   // Advance one tick. mode is "move", "work" or "sleep". Returns notes about what just happened (low needs, damage).
@@ -610,7 +610,7 @@
 
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { recalls, Items, ACTS, BED, DRINK, EAT, ESCAPE_SIGNALS, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, raining, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, waterAt, waterRisk, wearIt, weatherOf });
+  const env = () => E || (E = { recalls, Items, ACTS, BED, DRINK, EAT, ESCAPE_SIGNALS, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, raining, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, waterAt, waterRisk, wearIt, weatherOf });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -622,6 +622,10 @@
   const knows = (s, topic) => Ch.knows(s.char, s.xp, s.lessons, topic);
   // Knowing is not remembering: a clouded mind skips the careful habits. Typed orders are still carried out.
   const recalls = (s, topic) => knows(s, topic) && !Cd.foggy(s);
+  // Who makes a proper camp (a shelter with a bed of leaves in it, and a fire) without being told: someone who knows to keep off the bare ground,
+  // or a clever hand with some building behind him. It is who he is, not how he feels: tiredness and hunger make the work slower and rougher
+  // through the usual odds, they do not decide whether he does it.
+  const builder = s => knows(s, "bed") || (Ch.levelOf(s.xp?.building) >= 2 && (s.char?.int ?? 3) >= 4);
   // A mistake teaches. Returns the note to show when it has just sunk in (null while still unsure or already known).
   function learn(s, topic) {
     if (knows(s, topic)) return null;
@@ -793,7 +797,8 @@
       hasNear: (s, kind) => !!findNear(world, s, kind),
       travels: (s, act) => !!approach(s, world, act),
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
-      isNight, weather: weatherOf, WOOD, LOW
+      isNight, weather: weatherOf, WOOD, LOW, BED, knows, bedHere, builder, dayNum,
+      home: s => !!homeShelter(s, world)
     };
     const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
     // Carry out one step, doing whatever it needs first. needs = interrupt the work for hunger, thirst, cold or exhaustion.
@@ -837,6 +842,11 @@
     }
     // Deal with anything pressing before working on. false = the work has to be dropped.
     function tend(act, goal) {
+      const camp = Pl.campDue(s, act, goal, q);
+      if (camp && !stopped && !s.over) {
+        s.campTry = dayNum(s.time); say(true, camp.say);
+        for (const step of camp.steps) { if (stopped || s.over || ctx.budget < ACTS[step.act].ticks) break; achieve(step, false); }
+      }
       for (const { need, below, giveUp, say: line } of Pl.pressing(s, act, goal, q)) {
         if (stopped || s.over) continue;
         const fits = !need.takes || ctx.budget >= ACTS[need.takes].ticks; // no time left to deal with it: only the fail check below applies
@@ -892,7 +902,7 @@
     return "DAY " + dayNum(s.time) + (isNight(s.time) ? " (night)" : " (day)") + ", weather: " + wx(s).name + ". POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
       + "HP " + s.hp + "/" + s.max + ". hunger " + needLabel(s.hunger) + ", thirst " + needLabel(s.thirst) + ", warmth " + needLabel(s.warmth) + ", energy " + needLabel(s.energy)
       + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". PACK: " + invText(s.inv) + ". "
-      + "Wearing: " + (SLOTS.map(k => GARMENTS[s.worn?.[k]]?.name).filter(Boolean).join(", ") || "nothing") + (s.gear?.length ? " (also carrying: " + s.gear.map(g => GARMENTS[g].name).join(", ") + ")" : "") + ", " + wetLabel(s.wet) + (Cd.labels(s).length ? ", " + Cd.labels(s).join(", ") : "") + (stiff(s) ? ", stiff from the ground" : "") + (overheating(s) ? ", overheating" : "") + ". " + (bedHere(s) ? "A bed of leaves is here. " : "")
+      + "Wearing: " + (SLOTS.map(k => GARMENTS[s.worn?.[k]]?.name).filter(Boolean).join(", ") || "nothing") + (s.gear?.length ? " (also carrying: " + s.gear.map(g => GARMENTS[g].name).join(", ") + ")" : "") + ", " + wetLabel(s.wet) + (Cd.labels(s).length ? ", " + Cd.labels(s).join(", ") : "") + (stiff(s) ? ", stiff from the ground" : "") + (overheating(s) ? ", overheating" : "") + ". " + (bedHere(s) ? (sheltered(s) ? "A bed of leaves is laid in your shelter here. " : "A bed of leaves is here. ") : "")
       + (gameAt(world, s.x, s.y) ? "There are " + gameAt(world, s.x, s.y) + " tracks here. " : "") + (shoalNear(world, s.x, s.y) ? "Fish shoal in the water here. " : "")
       + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }

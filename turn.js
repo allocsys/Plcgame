@@ -166,7 +166,7 @@ ${m || "(no memory yet)"}`;
       const garments = Object.entries(Sv.GARMENTS).filter(([, d]) => d.make && d.make[item]);
       if (item === "leaves") {
         add("Make a bed", "bed", Sv.BED.leaves + " leaves, rest better on open ground",
-          lack0(Sv.BED.leaves) || (Sv.sheltered(g) ? "Your shelter already has a floor of boughs" : Sv.bedHere(g) ? "You already have a bed here" : code === "R" ? "The rocks are too hard" : code === "M" ? "The swamp is too wet" : code === "W" ? "You cannot make a bed on water" : ""));
+          lack0(Sv.BED.leaves) || (Sv.bedHere(g) ? "You already have a bed here" : code === "R" ? "The rocks are too hard" : code === "M" ? "The swamp is too wet" : code === "W" ? "You cannot make a bed on water" : ""));
       }
       for (const [key, d] of garments) {
         const cost = d.make[item];

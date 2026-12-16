@@ -93,7 +93,7 @@ test("making a bed: leaves, dry ground, once, and it trains building", () => {
   assert.equal(e.ok, true); assert.equal(g.inv.leaves, 1); assert.ok(S.bedHere(g)); assert.ok(g.xp.building > Ch.startXp(g.char).building);
   assert.equal(S.doAct(g, world, "bed", OK).ok, false, "one bed per tile");
   const poor = man({ x: gx, y: gy }); poor.inv.leaves = 3; assert.match(S.doAct(poor, world, "bed", OK).msg, /4 leaves/);
-  const roofed = man({ x: gx, y: gy, shelters: [gx + "," + gy] }); roofed.inv.leaves = 9; assert.match(S.doAct(roofed, world, "bed", OK).msg, /floor of boughs/);
+  const roofed = man({ x: gx, y: gy, shelters: [gx + "," + gy] }); roofed.inv.leaves = 9; assert.match(S.doAct(roofed, world, "bed", OK).msg, /bed of leaves inside your shelter/); assert.ok(S.restQuality(roofed) > 1);
   const rock = tileOf("R"); if (rock) { const r = man({ x: rock[0], y: rock[1] }); r.inv.leaves = 9; assert.equal(S.doAct(r, world, "bed", OK).ok, false); }
 });
 
