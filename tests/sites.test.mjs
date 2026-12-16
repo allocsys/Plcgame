@@ -1,12 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import S from "../engine/survival.js";
+import Sites from "../engine/sites.js";
+import T from "../engine/turn.js";
+import I from "../engine/intent.js";
+import P from "../engine/planner.js";
+import Hud from "../engine/hud.js";
+import Craft from "../engine/craft.js";
+import Tiles from "../engine/tiles.js";
+import Journal from "../engine/journal.js";
+import Story from "../engine/story.js";
+import Mem from "../engine/memory.js";
+import V from "../view/isoview.js";
+import Iso from "../view/iso.js";
 
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), Sites = require("../engine/sites.js");
-const T = require("../engine/turn.js"), I = require("../engine/intent.js"), P = require("../engine/planner.js");
-const Hud = require("../engine/hud.js"), Craft = require("../engine/craft.js"), Tiles = require("../engine/tiles.js");
-const Journal = require("../engine/journal.js"), Story = require("../engine/story.js"), Mem = require("../engine/memory.js");
-const V = require("../view/isoview.js"), Iso = require("../view/iso.js");
 const world = S.genWorld(7), SAFE = () => 0.99;
 const at = kind => S.siteOf(world, kind);
 const man = (o = {}) => Object.assign(S.newGame(world, { bg: "office" }), { hunger: 90, thirst: 90, warmth: 90, energy: 90 }, o);

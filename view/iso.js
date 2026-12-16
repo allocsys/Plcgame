@@ -1,3 +1,4 @@
+let __api;
 // Isometric math for the island view: grid <-> screen projection, tile diamonds, draw order, canvas sizing and picking.
 // Pure functions, no DOM and no canvas. Loaded by index.html (global `Iso`) and by the tests (CommonJS).
 // Grid coordinates are in tile units: tile (i, j) covers [i, i+1) x [j, j+1), i to the right and j down (like Survival maps).
@@ -118,6 +119,6 @@
   }
 
   const api = { step, TW, TH, project, unproject, diamond, center, view, toScreen, pick, order, along, zoomFor, frame, toWorld, ZOOM_MIN, ZOOM_MAX, clampZoom, clampCam, panBy, zoomAt, dist, mid, pinchCam, wheelFactor, TAP_PX, TAP_MS, isTap };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Iso = api;
+  __api = api;
 })();
+export default __api;

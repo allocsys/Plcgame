@@ -1,8 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import S from "../engine/survival.js";
+import T from "../engine/turn.js";
+import I from "../engine/intent.js";
+import Hud from "../engine/hud.js";
+import Craft from "../engine/craft.js";
+import Pl from "../engine/planner.js";
+import Ch from "../engine/character.js";
 
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), T = require("../engine/turn.js"), I = require("../engine/intent.js"), Hud = require("../engine/hud.js"), Craft = require("../engine/craft.js"), Pl = require("../engine/planner.js");
 const world = S.genWorld(7), OK = () => 0.3, SICK = () => 0, NEVER = () => 0.999;
 const shore = (() => { for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.atKind({}, world, "water", x, y)) return [x, y]; })();
 const man = (o = {}, char = {}) => Object.assign(S.newGame(world, { bg: "office", ...char }), o);
@@ -96,7 +101,7 @@ test("raw food: base risk, spoilage after a day, cooking skill and stomach", () 
   const g = at(...shore); S.stock(g, "fish", 2);
   assert.equal(S.foodRisk(g, "fish"), 0.4); assert.equal(S.foodRisk(g, "berries"), 0); assert.equal(S.foodRisk(g, "cooked"), 0);
   g.time = S.SPOIL_AFTER; assert.ok(S.spoiled(g, "fish")); assert.equal(Math.round(S.foodRisk(g, "fish") * 100), 65);
-  g.xp.cooking = require("../engine/character.js").xpFor(5); assert.ok(S.foodRisk(g, "fish") < 0.65 && S.foodRisk(g, "fish") >= 0.65 * 0.4 - 1e-9, "a cook is safer");
+  g.xp.cooking = Ch.xpFor(5); assert.ok(S.foodRisk(g, "fish") < 0.65 && S.foodRisk(g, "fish") >= 0.65 * 0.4 - 1e-9, "a cook is safer");
   const gut = at(...shore, {}, { traits: ["ironGut"] }); S.stock(gut, "meat", 1); assert.ok(S.foodRisk(gut, "meat") < 0.4);
   const weak = at(...shore, {}, { traits: ["weakStomach"] }); S.stock(weak, "meat", 1); assert.ok(S.foodRisk(weak, "meat") > 0.4);
 });

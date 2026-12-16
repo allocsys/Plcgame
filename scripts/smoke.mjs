@@ -41,7 +41,7 @@ try {
   const cv = await page.locator("#map").evaluate(c => ({ w: c.width, h: c.height, cw: c.clientWidth, ch: c.clientHeight }));
   ok(cv.w > 100 && cv.h > 100, "map canvas has a drawing size " + cv.w + "x" + cv.h);
   ok(await page.locator("#meters .vm").count() == 5, "five HUD meters");
-  ok(await page.locator("#inv button").count() >= 8, "hotbar slots: " + await page.locator("#inv button").count());
+  ok(await page.locator("#inv button").count() >= 6, "hotbar slots: " + await page.locator("#inv button").count());
   ok(await page.locator("#meters svg, #inv svg, #clock svg").count() >= 10, "icons are SVG");
   // The page must fit the phone: nothing may widen it, and every hotbar slot must be on screen.
   const fit = await page.evaluate(() => ({ vw: innerWidth, sw: document.documentElement.scrollWidth, last: Math.round([...document.querySelectorAll("#inv button")].at(-1).getBoundingClientRect().right) }));
@@ -125,11 +125,12 @@ try {
   await page.waitForTimeout(400); await settle();
 
   // Item menu: tapping a pack item opens a bubble and does nothing until an action is picked.
-  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(S.g, { over: false, cause: null, hp: S.g.max, thirst: 90, energy: 90, hunger: 40 }); S.g.inv.berries = 2; ui() });
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(PlcGame.state.g, { over: false, cause: null, hp: PlcGame.state.g.max, thirst: 90, energy: 90, hunger: 40 }); PlcGame.state.g.inv.berries = 2; PlcGame.ui() });
   const slotBerries = page.locator("#inv button[aria-label^='Berries']"), bubble = page.locator("#itemmenu"), n4 = await logCount();
+  await page.locator("#inv button[aria-label^='Food']").click(); // unfold the food category
   await slotBerries.click();
   ok(await bubble.isVisible() && await bubble.locator("button[role=menuitem]").count() >= 2, "tapping an item opens its menu");
-  ok(await logCount() == n4 && await page.evaluate(() => S.g.inv.berries) == 2, "opening the menu uses nothing");
+  ok(await logCount() == n4 && await page.evaluate(() => PlcGame.state.g.inv.berries) == 2, "opening the menu uses nothing");
   const bx = await bubble.boundingBox();
   ok(bx.x >= 0 && bx.x + bx.width <= 390 && bx.y >= 0, "the menu stays on screen");
   await bubble.locator(".chk").click();
@@ -140,12 +141,13 @@ try {
   await slotBerries.click(); await page.touchscreen.tap(200, 300);
   ok(!(await bubble.isVisible()), "tapping outside puts the menu away");
   await page.waitForTimeout(400); await settle(); // that tap also lands on the island, and may walk or open the craft panel
-  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(S.g, { over: false, cause: null, hp: S.g.max, thirst: 90, energy: 90, hunger: 40 }); S.g.inv.berries = 2; ui() });
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(PlcGame.state.g, { over: false, cause: null, hp: PlcGame.state.g.max, thirst: 90, energy: 90, hunger: 40 }); PlcGame.state.g.inv.berries = 2; PlcGame.ui() });
   await slotBerries.click(); await bubble.locator("button", { hasText: "Eat" }).first().click(); await settle();
-  ok(await page.evaluate(() => S.g.inv.berries) == 1, "choosing Eat eats that item");
+  ok(await page.evaluate(() => PlcGame.state.g.inv.berries) == 1, "choosing Eat eats that item");
 
   // An empty slot still opens its menu, with a gather action.
-  await page.evaluate(() => { S.g.inv.wood = 0; ui() });
+  await page.evaluate(() => { PlcGame.state.g.inv.wood = 0; PlcGame.ui() });
+  await page.locator("#inv button[aria-label^='Materials']").click(); // unfold materials
   await page.locator("#inv button[aria-label^='Wood']").click();
   ok(await bubble.locator("button", { hasText: "Gather wood" }).isEnabled(), "an empty slot offers gathering");
   await page.keyboard.press("Escape");
@@ -174,7 +176,7 @@ try {
   await page.locator("#gx").click();
 
   // Keyboard: the map takes arrows and Enter, and a suggestion keeps focus after its turn.
-  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(S.g, { over: false, cause: null, hp: S.g.max, thirst: 90, energy: 90, hunger: 90 }); ui() });
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); Object.assign(PlcGame.state.g, { over: false, cause: null, hp: PlcGame.state.g.max, thirst: 90, energy: 90, hunger: 90 }); PlcGame.ui() });
   await page.locator("#map").focus(); await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => /\d+,\d+/.test(document.querySelector("#sr").textContent));
   ok(true, "arrow keys announce a tile");
@@ -206,8 +208,8 @@ try {
   // Natural pacing (without ?fast): work plays with a progress bubble and a tap on the world skips it.
   await page.goto(url);
   await page.waitForSelector("#log p", { state: "attached" });
-  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); S = Turn.fresh(7); paint(); ui(); start(); document.querySelector("#toasts").replaceChildren() });
-  await page.evaluate(() => { run(Survival.sanitizePlan({ steps: [{ act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }] }, S.world), "wait") });
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); PlcGame.state = PlcGame.Turn.fresh(7); PlcGame.paint(); PlcGame.ui(); PlcGame.start(); document.querySelector("#toasts").replaceChildren() });
+  await page.evaluate(() => { PlcGame.run(PlcGame.Survival.sanitizePlan({ steps: [{ act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }] }, PlcGame.state.world), "wait") });
   await page.locator("#work").waitFor({ state: "visible" });
   ok(/\S/.test(await page.locator("#work span").textContent()) && (await page.locator("#work u i").count()) >= 2, "work shows a progress bubble with its stages");
   const seg = await page.locator("#work span").textContent();
@@ -219,7 +221,7 @@ try {
   await page.touchscreen.tap(mb.x + mb.width * .15, mb.y + mb.height * .2);
   await settle();
   ok(Date.now() - t0 < 2500 && !(await page.locator("#work").isVisible()), "a tap skips the playback");
-  ok(await page.evaluate(() => S.log.filter(e => e[1] == "You wait.").length == 6 && [...document.querySelectorAll("#log p")].filter(p => p.textContent == "You wait.").length == 6), "every line is logged once after a skip");
+  ok(await page.evaluate(() => PlcGame.state.log.filter(e => e[1] == "You wait.").length == 6 && [...document.querySelectorAll("#log p")].filter(p => p.textContent == "You wait.").length == 6), "every line is logged once after a skip");
   await shot("6-later");
 } catch (e) {
   problems.push("script error: " + e.message);

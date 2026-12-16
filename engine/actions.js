@@ -1,3 +1,4 @@
+let __api;
 // Every action is one entry here: what it costs, what it needs, what it trains and what it does.
 //  ticks, base, needs, info  time, base chance (null = always works) and the text the AI is shown
 //  skill, trains             the skill that helps it, and the skills practising it raises
@@ -1409,6 +1410,6 @@
     };
   }
   const api = { create };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Actions = api;
+  __api = api;
 })();
+export default __api;

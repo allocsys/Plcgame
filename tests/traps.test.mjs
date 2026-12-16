@@ -1,10 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import S from "../engine/survival.js";
+import T from "../engine/turn.js";
+import I from "../engine/intent.js";
+import Hud from "../engine/hud.js";
+import Craft from "../engine/craft.js";
+import Tiles from "../engine/tiles.js";
+import Journal from "../engine/journal.js";
+import V from "../view/isoview.js";
+import Iso from "../view/iso.js";
+import Icons from "../view/icons.js";
 
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), T = require("../engine/turn.js"), I = require("../engine/intent.js");
-const Hud = require("../engine/hud.js"), Craft = require("../engine/craft.js"), Tiles = require("../engine/tiles.js"), Journal = require("../engine/journal.js");
-const V = require("../view/isoview.js"), Iso = require("../view/iso.js"), Icons = require("../view/icons.js");
 const world = S.genWorld(7), OK = () => 0.3, NEVER = () => 0.999;
 const tilesOf = code => { const out = []; for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (S.tile(world, x, y) === code) out.push([x, y]); return out; };
 const grass = tilesOf("G")[0], forest = tilesOf("F")[0], sand = tilesOf("S").find(([x, y]) => S.nearTile(world, x, y, "W"));

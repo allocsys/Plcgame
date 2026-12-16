@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import Iso from "../view/iso.js";
+import V from "../view/isoview.js";
+import Survival from "../engine/survival.js";
+import Hud from "../engine/hud.js";
 
-const require = createRequire(import.meta.url);
-const Iso = require("../view/iso.js"), V = require("../view/isoview.js"), Survival = require("../engine/survival.js"), Hud = require("../engine/hud.js");
 
 // A recording stand-in for a canvas 2D context: ops, fills, strokes and ellipses (with the fill that painted them).
 function rec() {

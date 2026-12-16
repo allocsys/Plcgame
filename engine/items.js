@@ -1,3 +1,4 @@
+let __api;
 // Every pack item is one entry here. Adding one needs no other code, except art in icons.js if `icon` is new.
 // The order is the pack's order.
 //  name, icon     what the pack shows
@@ -51,6 +52,6 @@
     mirror: { name: "Signal mirror", icon: "mirror", words: ["signal mirror", "mirror"], from: "make", get: ["Make a signal mirror", "1 shell polished with 2 stones at a workbench; flash it at a passing ship on a clear day"], ahead: "bench", make: { shell: 1, stones: 2 }, bench: true, ages: "keep" },
     raftpart: { name: "Raft parts", icon: "raftpart", words: ["raft parts", "raft part"], from: "make", get: ["Make raft parts", "2 planks, 1 rope and 2 wood at a workbench; three parts assemble a raft"], ahead: "bench", make: { planks: 2, rope: 1, wood: 2 }, bench: true, ages: "decay" }
   };
-  if (typeof module !== "undefined" && module.exports) module.exports = ITEMS;
-  else globalThis.Items = ITEMS;
+  __api = ITEMS;
 })();
+export default __api;

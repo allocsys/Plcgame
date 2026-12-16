@@ -1,3 +1,4 @@
+let __api;
 // The castaway: name, age, background, six stats and traits bought with points. Every positive trait has a related downside.
 // Loaded by index.html (global `Character`) before survival.js, and by the tests (CommonJS). No DOM.
 (function () {
@@ -97,5 +98,6 @@
   }
   const cleanLessons = v => Object.fromEntries(Object.keys(TOPICS).map(k => [k, Number.isFinite(v?.[k]) ? Math.max(0, Math.min(9, Math.floor(v[k]))) : 0]));
   const api = { TOPICS, knows, cleanLessons, lessonsNeeded, SKILLS, MAX_LEVEL, xpFor, levelOf, startXp, cleanXp, POINTS, AGE, STAT, STATS, BACKGROUNDS, TRAITS, clean, spent, mods };
-  if (typeof module !== "undefined" && module.exports) module.exports = api; else globalThis.Character = api;
+  __api = api;
 })();
+export default __api;

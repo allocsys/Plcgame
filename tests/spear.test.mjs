@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import S from "../engine/survival.js";
+import P from "../engine/planner.js";
 
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), P = require("../engine/planner.js");
 const world = S.genWorld(7), OK = () => 0.3;
 const man = (bg, o = {}) => Object.assign(S.newGame(world, { bg }), { hunger: 90, thirst: 90, energy: 90, time: 3 }, o);
 const acts = g => S.runPlan(g, world, S.sanitizePlan({ steps: [{ act: "fish" }] }, world), OK).events.filter(e => e.act !== "goto" && e.act !== "plan").map(e => e.act);

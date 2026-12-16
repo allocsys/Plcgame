@@ -1,10 +1,10 @@
+import Sv from "./survival.js";
+let __api;
 // Local intent parser: plain commands ("fish", "chop wood then light a fire") become a plan without an AI call.
 // Strict on purpose: every part of the command must match in full. Anything else (questions, dialogue, names,
 // unknown words) returns null and goes to the AI. Loaded by index.html (global `Intent`) and by the tests.
 (function () {
   "use strict";
-  const node = typeof module !== "undefined" && module.exports;
-  const Sv = node ? require("./survival.js") : globalThis.Survival;
 
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
@@ -272,5 +272,6 @@
   }
 
   const api = { parse, suggest, choices };
-  if (node) module.exports = api; else globalThis.Intent = api;
+  __api = api;
 })();
+export default __api;

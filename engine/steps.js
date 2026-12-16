@@ -1,3 +1,4 @@
+let __api;
 // What a piece of work is made of, for the progress bubble: one entry per action, no AI call, no state.
 // Each action is a list of stages in order. A stage is { v: [wordings], opt?: true }: one wording is picked per run, and when the work is short the
 // optional stages drop out first. `win` and `fail` are the closing stage when the act worked or did not. The pick is seeded, so a run always looks
@@ -92,6 +93,6 @@
     return stages.length - 1;
   }
   const api = { stagesFor, stageAt, ACTS: Object.keys(TABLE), MIN, MAX };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Steps = api;
+  __api = api;
 })();
+export default __api;

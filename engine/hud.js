@@ -1,11 +1,11 @@
+import Survival from "./survival.js";
+import Conditions from "./conditions.js";
+import Mood from "./mood.js";
+let __api;
 // What the HUD shows, as plain data: no DOM, icons are only names. The view (view/hud.js) draws it and decides when a redraw is needed.
 // meters(g), clock(t), sky(g, t), badges(g), location(g, w), peek(log, busy, thinking), status(s) -> plain objects and strings.
 (function () {
   "use strict";
-  const node = typeof module !== "undefined" && module.exports;
-  const Survival = node ? require("./survival.js") : globalThis.Survival;
-  const Conditions = node ? require("./conditions.js") : globalThis.Conditions;
-  const Mood = node ? require("./mood.js") : globalThis.Mood;
 
   const NEEDS = [["hunger", "food", "Hunger"], ["thirst", "drop", "Thirst"], ["warmth", "flame", "Warmth"], ["energy", "bolt", "Energy"]];
   const LEVELS = ["", "mild", "bad", "severe"];
@@ -151,5 +151,6 @@
   }
 
   const api = { pack, scene, after, changes, NEEDS, LEVELS, MAX_BADGES, meters, clock, sky, badges, location, peek, status };
-  if (node) module.exports = api; else globalThis.Hud = api;
+  __api = api;
 })();
+export default __api;

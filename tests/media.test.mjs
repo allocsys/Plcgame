@@ -1,9 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import Sfx from "../view/sfx.js";
 
-const require = createRequire(import.meta.url);
-const Sfx = require("../view/sfx.js");
 
 test("sfx: log lines map to cues", () => {
   assert.equal(Sfx.kindFor("dice ok", "STR check: success"), "good");

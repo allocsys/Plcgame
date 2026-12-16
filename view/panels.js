@@ -1,3 +1,5 @@
+import Icons from "./icons.js";
+let __api;
 // The pack hotbar with its item menu, the craft panel and lists of text blocks. Plain data in, callbacks out.
 (function () {
   "use strict";
@@ -102,5 +104,6 @@
   $("#cx").onclick = () => $("#craft").close();
   $("#craft").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
 
-  globalThis.Panels = { blocks, hotbar, openMenu, closeMenu, menuFor: () => menuSlot, craft };
+  __api = { blocks, hotbar, openMenu, closeMenu, menuFor: () => menuSlot, craft };
 })();
+export default __api;

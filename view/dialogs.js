@@ -1,3 +1,4 @@
+let __api;
 // The saved-games list and the character dialog. Plain data in, callbacks out.
 (function () {
   "use strict";
@@ -75,5 +76,6 @@
   }
   $("#chx").onclick = () => $("#char").close();
 
-  globalThis.Dialogs = { games, sheet, create };
+  __api = { games, sheet, create };
 })();
+export default __api;

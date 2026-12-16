@@ -1,13 +1,13 @@
+import Sv from "./survival.js";
+import Ch from "./character.js";
+import Mem from "./memory.js";
+import Steps from "./steps.js";
+let __api;
 // Turn helpers for the survival game: everything game.js does that needs no DOM, so the tests can cover it.
 // Builds the prompt, turns the AI reply into a safe plan, turns engine events into log lines, validates saves.
 // Loaded by index.html (global `Turn`) after survival.js and memory.js, and by the tests (CommonJS).
 (function () {
   "use strict";
-  const node = typeof module !== "undefined" && module.exports;
-  const Sv = node ? require("./survival.js") : globalThis.Survival;
-  const Ch = node ? require("./character.js") : globalThis.Character;
-  const Mem = node ? require("./memory.js") : globalThis.Memory;
-  const Steps = node ? require("./steps.js") : globalThis.Steps;
 
   const SAVE_V = 7, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6, MAX_LEGACY = 5;
   // One step per old save format. v3 added the game's name, v4 the character, v5 the mode (normal or permadeath) and the earlier castaways,
@@ -510,5 +510,6 @@ ${m || "(no memory yet)"}`;
   }
 
   const api = { stageAt: Steps.stageAt, ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, PACE, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, findFacts, MAX_LEGACY };
-  if (node) module.exports = api; else globalThis.Turn = api;
+  __api = api;
 })();
+export default __api;

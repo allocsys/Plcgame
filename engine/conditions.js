@@ -1,3 +1,4 @@
+let __api;
 // Deprivation. One entry per thing he can go without; every effect is data.
 //  Short term: stages by how low the need is right now; gone once he eats, drinks or sleeps.
 //  Long term: a debt (0..100) that builds while he keeps going without, and pays off slowly; it has its own stages.
@@ -113,6 +114,6 @@
   });
 
   const api = { CONDITIONS, ILLNESS, CAUSES, illnessStage, illnessLabel, emptySick, cleanSick, effects, labels, foggy, emptyDebt, cleanDebt, age, report, shuns };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Conditions = api;
+  __api = api;
 })();
+export default __api;

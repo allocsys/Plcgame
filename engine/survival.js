@@ -1,17 +1,18 @@
+import Ch from "./character.js";
+import Act from "./actions.js";
+import Items from "./items.js";
+import Cd from "./conditions.js";
+import Mood from "./mood.js";
+import Dreams from "./dreams.js";
+import Pl from "./planner.js";
+import Sites from "./sites.js";
+let __api;
 // Survival engine: the code owns every number and every roll. The AI only plans.
 // One LLM call per player command returns a plan ({ route, steps }) built from ACTS; this module
 // validates the plan (sanitizePlan), then executes it tick by tick (runPlan), rolling every chance.
 // Loaded by index.html (global `Survival`) and by the tests (CommonJS). No DOM, no network.
 (function () {
   "use strict";
-  const Ch = typeof module !== "undefined" && module.exports ? require("./character.js") : globalThis.Character;
-  const Act = typeof module !== "undefined" && module.exports ? require("./actions.js") : globalThis.Actions;
-  const Items = typeof module !== "undefined" && module.exports ? require("./items.js") : globalThis.Items;
-  const Cd = typeof module !== "undefined" && module.exports ? require("./conditions.js") : globalThis.Conditions;
-  const Mood = typeof module !== "undefined" && module.exports ? require("./mood.js") : globalThis.Mood;
-  const Dreams = typeof module !== "undefined" && module.exports ? require("./dreams.js") : globalThis.Dreams;
-  const Pl = typeof module !== "undefined" && module.exports ? require("./planner.js") : globalThis.Planner;
-  const Sites = typeof module !== "undefined" && module.exports ? require("./sites.js") : globalThis.Sites;
   const mods = s => Ch.mods(s.char);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const isInt = Number.isInteger;
@@ -2211,6 +2212,6 @@
     TORCH_TICKS, torchLit, RAFT_PARTS, raftHere, raftOdds, raftLostOdds, raftSupplies, BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, FIRE_LEVELS, fireLevelAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
     RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, MILESTONES: Dreams.MILESTONES, milestoneList: Dreams.milestoneList, nextMilestones: Dreams.nextMilestones, hasMilestone: Dreams.hasMilestone, DREAMS: Dreams.DREAMS, OMENS: Dreams.OMENS, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, DOG, DOG_FOOD, emptyDog, cleanDog, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Survival = api;
+  __api = api;
 })();
+export default __api;

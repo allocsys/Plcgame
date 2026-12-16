@@ -1,6 +1,6 @@
 # Plan
 
-State (2026-12-16): main at `8f657ab` (#147). All planned work (phases 1-6, expansion A-H, brainstorm 1-6, HUD density) is done. Details are in the README and git history.
+State (2026-12-16): main at `022f7bf` (#150) plus restructure R0+R1 on `refactor/golden-esm`. All planned work (phases 1-6, expansion A-H, brainstorm 1-6, HUD density) is done. Details are in the README and git history.
 
 ## Rules
 - One branch and PR per chunk; merge when CI is green.
@@ -40,25 +40,26 @@ Why: the code is flat and monolithic. `engine/survival.js` is 2,216 lines (196 K
 Each chunk: branch `refactor/<name>`, one PR, CI green, merge, then tick it here and update the checkpoint. A step is ticked only after its work is pushed. If a step turns out wrong or too big, stop and change this plan first; do not improvise.
 
 Gate: Companion C1 may start once R3 is merged; R4 to R6 can run alongside only on files C1 does not touch. Until then no companion code.
-Status: [ ] R0  [ ] R1  [ ] R2  [ ] R3  [ ] R4  [ ] R5  [ ] R6   (next: R0)
+Status: [x] R0  [x] R1  [ ] R2  [ ] R3  [ ] R4  [ ] R5  [ ] R6   (next: R2)
+Folding (Joe, 2026-12-16): related chunks share a branch — R0+R1 `refactor/golden-esm`, R2+R3 `refactor/folders-survival`, R4+R5 `refactor/split-big-app`, R6 `refactor/tests-docs`. Order and merge gates unchanged.
 
 #### R0 safety net (branch `refactor/golden`)
 Done when: the golden test and the cycle check pass on main and nothing else changed.
-- [ ] R0.1 List 6 to 8 scenarios on fixed seeds: new game per background, a day of weather, hunt and fish, build a shelter and fire, sleep through a night, a predator night, rescue on ship day, a save and load round trip.
-- [ ] R0.2 `tests/golden.test.mjs`: replay each scenario through the public API with a seeded `rng` and hash the final state and log.
-- [ ] R0.3 Commit the expected hashes in `tests/golden.expected.json`; the test fails on any difference and prints which scenario.
-- [ ] R0.4 Run it three times and on two Node versions to prove it is deterministic (no `Date`, no unseeded `Math.random`).
-- [ ] R0.5 Add the import-cycle check to `scripts/check.mjs` (passes trivially until R1; it must scan `require` and `import`).
-- [ ] R0.6 CI runs both; PR, merge, tick.
+- [x] R0.1 List 6 to 8 scenarios on fixed seeds: new game per background, a day of weather, hunt and fish, build a shelter and fire, sleep through a night, a predator night, rescue on ship day, a save and load round trip.
+- [x] R0.2 `tests/golden.test.mjs`: replay each scenario through the public API with a seeded `rng` and hash the final state and log.
+- [x] R0.3 Commit the expected hashes in `tests/golden.expected.json`; the test fails on any difference and prints which scenario.
+- [x] R0.4 Run it three times and on two Node versions to prove it is deterministic (no `Date`, no unseeded `Math.random`).
+- [x] R0.5 Add the import-cycle check to `scripts/check.mjs` (passes trivially until R1; it must scan `require` and `import`).
+- [x] R0.6 CI runs both; PR, merge, tick.
 
 #### R1 ES modules (branch `refactor/esm`)
 Done when: the game boots from one module script, all tests pass unchanged in meaning, golden hashes identical.
-- [ ] R1.1 Inventory each file's globals, `require`s and what it puts on `globalThis`; list any file that reads a global another file sets.
-- [ ] R1.2 Convert leaf files first (character, items, tiles, memory, sfx, icons), then up the dependency order to `survival`, `turn`, `game`. Replace each UMD wrapper with `import` and `export`; keep names and exports identical.
-- [ ] R1.3 `index.html`: replace the 30 script tags with one `<script type="module" src="game.js">`; keep `style.css`.
-- [ ] R1.4 Tests: `createRequire` becomes `import`; no assertion changes.
-- [ ] R1.5 `scripts/check.mjs`: follow the import graph from the entry instead of the tag list.
-- [ ] R1.6 Run check, tests, golden, `scripts/smoke.mjs` (page boots, console clean); README run notes updated; PR, merge, tick.
+- [x] R1.1 Inventory each file's globals, `require`s and what it puts on `globalThis`; list any file that reads a global another file sets.
+- [x] R1.2 Convert leaf files first (character, items, tiles, memory, sfx, icons), then up the dependency order to `survival`, `turn`, `game`. Replace each UMD wrapper with `import` and `export`; keep names and exports identical.
+- [x] R1.3 `index.html`: replace the 30 script tags with one `<script type="module" src="game.js">`; keep `style.css`.
+- [x] R1.4 Tests: `createRequire` becomes `import`; no assertion changes.
+- [x] R1.5 `scripts/check.mjs`: follow the import graph from the entry instead of the tag list.
+- [x] R1.6 Run check, tests, golden, `scripts/smoke.mjs` (page boots, console clean); README run notes updated; PR, merge, tick.
 - If one PR is too large: R1a engine, R1b view and game.
 
 #### R2 move into folders (branch `refactor/folders`)
@@ -191,6 +192,6 @@ Leadership has a cost and a payoff. Selfish play pays early and erodes the party
 - No new LLM calls; all chance rolls are seeded.
 
 ## Open
-- Restructure: R0 to R6 not started. Next is R0.
+- Restructure: R0+R1 done (golden net, ES modules). Next is R2+R3.
 - Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned.
 - Playtest and tune: all numbers are starting values.

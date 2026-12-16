@@ -33,7 +33,7 @@ test("view code never reaches into the engine; the app passes it plain data", ()
   for (const f of files("view/")) {
     const src = strip(read("view/" + f));
     assert.doesNotMatch(src, /\b(Survival|Turn|Intent|Planner|Actions|Conditions|Character|Memory|Router|Steps|Items)\./, `view/${f} reaches into the engine`);
-    assert.doesNotMatch(src, /require\(["'`]\.\.\/engine\//, `view/${f} requires an engine file`);
+    assert.doesNotMatch(src, /from\s*["'`]\.\.\/engine\//, `view/${f} imports an engine file`);
   }
 });
 
@@ -42,10 +42,12 @@ test("every script lives in a layer (engine/, view/) or is the app entry", () =>
   assert.deepEqual(top.sort(), ["game.js"], "put new code in engine/ or view/");
 });
 
-test("index.html loads the engine before the view before the app", () => {
+test("index.html loads one module entry and every import stays in a layer", () => {
   const html = read("index.html");
   const srcs = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]);
-  assert.ok(srcs.length > 5);
-  for (const s of srcs) assert.match(s, /^(engine\/|view\/|game\.js$)/, `${s} is outside a layer`);
-  assert.equal(srcs.at(-1), "game.js", "the app loads last");
+  assert.deepEqual(srcs, ["game.js"], "one module entry; the import graph does the rest");
+  assert.match(html, /<script type="module" src="game\.js"><\/script>/);
+  for (const dir of ["engine/", "view/"]) for (const f of files(dir))
+    for (const m of strip(read(dir + f)).matchAll(/^import\s+\w+\s+from\s*["']([^"']+)["']/gm))
+      assert.ok(m[1].startsWith("./") && !m[1].includes(".."), `${dir}${f} imports outside its layer: ${m[1]}`);
 });

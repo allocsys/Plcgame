@@ -1,10 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const S = require("../engine/survival.js"), Cd = require("../engine/conditions.js"), Mood = require("../engine/mood.js"), P = require("../engine/planner.js");
-const Intent = require("../engine/intent.js"), Hud = require("../engine/hud.js"), Journal = require("../engine/journal.js");
-const Craft = require("../engine/craft.js"), Turn = require("../engine/turn.js"), Icons = require("../view/icons.js");
+import S from "../engine/survival.js";
+import Cd from "../engine/conditions.js";
+import Mood from "../engine/mood.js";
+import P from "../engine/planner.js";
+import Intent from "../engine/intent.js";
+import Hud from "../engine/hud.js";
+import Journal from "../engine/journal.js";
+import Craft from "../engine/craft.js";
+import Turn from "../engine/turn.js";
+import Icons from "../view/icons.js";
 
 const world = S.genWorld(7), SAFE = () => 0.99;
 const man = (o = {}) => Object.assign(S.newGame(world), { time: 4, hunger: 60, thirst: 60, warmth: 80, energy: 90 }, o);

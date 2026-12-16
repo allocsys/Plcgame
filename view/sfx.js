@@ -1,4 +1,5 @@
-// Sound effects: tiny WebAudio synth, no audio files. Browser: globalThis.Sfx. Node: module.exports (cues and kindFor are pure).
+let __api;
+// Sound effects: tiny WebAudio synth, no audio files (cues and kindFor are pure).
 (function () {
   "use strict";
   // Each cue is a list of [frequency Hz, start s, length s, wave, gain].
@@ -43,6 +44,6 @@
     } catch { return false; }
   }
   const api = { CUES, kindFor, play, enabled, setEnabled };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Sfx = api;
+  __api = api;
 })();
+export default __api;

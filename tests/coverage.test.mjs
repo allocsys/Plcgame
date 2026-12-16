@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url), Sv = require("../engine/survival.js"), Items = require("../engine/items.js"), P = require("../engine/planner.js");
+import Sv from "../engine/survival.js";
+import Items from "../engine/items.js";
+import P from "../engine/planner.js";
 
 // Every item and action has to be part of some flow the planner knows (gathered ahead, billed by an act, carrying water, answering a need, or prepared by the
 // act that uses it), so nothing can be added without deciding how the castaway uses it. GAPS lists what is known to be missing; each todo that

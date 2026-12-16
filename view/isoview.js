@@ -1,3 +1,5 @@
+import Iso from "./iso.js";
+let __api;
 // Isometric terrain painter: draws the island's tiles (codes G, F, S, R, W, M, H) onto a 2D canvas context, back to front.
 // Needs Iso (iso.js) for the projection. No DOM access except making offscreen canvases for the static-layer cache
 // (feature-detected, and injectable via o.makeCanvas), so tests can pass a recording stub.
@@ -23,7 +25,6 @@
 // and the screen centre (animalFar); near animals and zoomed-in views (o.zoom, CSS px per world px) stay full.
 (function () {
   "use strict";
-  const Iso = typeof require == "function" && typeof module !== "undefined" && module.exports ? require("./iso.js") : globalThis.Iso;
 
   // Top colour, height above the water line (px) and tree height per terrain code.
   const LOOK = {
@@ -1451,6 +1452,6 @@
   }
 
   const api = { LOOK, shade, drawTerrain, drawScene, weatherFx, WX_TINT, seasonFx, SEASON_TINT, poseOf, reflectionSource, WIND };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.IsoView = api;
+  __api = api;
 })();
+export default __api;

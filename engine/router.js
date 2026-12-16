@@ -1,3 +1,4 @@
+let __api;
 // Provider-agnostic AI router.
 // Loaded by index.html (global `Router`) and by the tests (CommonJS).
 // A provider is plain data plus a few small functions; the router owns model
@@ -209,6 +210,6 @@
   }
 
   const api = { create, orderModels, localBase, LOCAL_URL, PROVIDERS };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Router = api;
+  __api = api;
 })();
+export default __api;

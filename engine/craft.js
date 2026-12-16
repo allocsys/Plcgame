@@ -1,9 +1,9 @@
+import Survival from "./survival.js";
+let __api;
 // What the craft panel offers right now, as plain data: no DOM, icons are only names. The view draws one button per entry.
 // options(g) -> [{ act, icon, name, cost, enabled }]; `act` is an act name or an act object ready for the engine to run.
 (function () {
   "use strict";
-  const node = typeof module !== "undefined" && module.exports;
-  const Survival = node ? require("./survival.js") : globalThis.Survival;
   const costText = recipe => Object.entries(recipe).map(([m, n]) => n + " " + m).join(", ");
   const canPay = (g, recipe) => Object.entries(recipe).every(([m, n]) => g.inv[m] >= n);
   const WD = Survival.WOOD, RECIPES = [
@@ -80,5 +80,6 @@
   }
 
   const api = { options };
-  if (node) module.exports = api; else globalThis.Craft = api;
+  __api = api;
 })();
+export default __api;

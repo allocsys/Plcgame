@@ -1,3 +1,4 @@
+let __api;
 // Exploration sites: one wreck, one cave and one spring on every island, placed from the world seed
 // like the animals in survival.js, so nothing about where they are is ever saved (only seen/looted,
 // in the state). The wreck washes up on the shore, the cave opens in high or rocky ground, the
@@ -80,6 +81,6 @@
   const cleanSites = v => Object.fromEntries(KINDS.map(k => [k, { seen: v?.[k]?.seen === true, looted: v?.[k]?.looted === true }]));
 
   const api = { SITES, KINDS, sites, siteAt, siteOf, emptySites, cleanSites };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Sites = api;
+  __api = api;
 })();
+export default __api;

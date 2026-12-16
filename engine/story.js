@@ -1,10 +1,10 @@
+import Turn from "./turn.js";
+import Mem from "./memory.js";
+let __api;
 // Story policy and the story's memory of a game: when a local action earns an AI call, what the turn marks as seen,
 // and how the reply is kept. Plain state in and out: no DOM, no network (the app makes the call).
 (function () {
   "use strict";
-  const node = typeof module !== "undefined" && module.exports;
-  const Turn = node ? require("./turn.js") : globalThis.Turn;
-  const Mem = node ? require("./memory.js") : globalThis.Memory;
 
   const MODES = ["off", "key", "always"];
   const SUMMARIZE_AT = 20, KEEP_AFTER_SUMMARY = 8, KEEP = 40; // history messages
@@ -42,5 +42,6 @@
   }
 
   const api = { MODES, mode, summaryDue, mark, wantsCall, noteLocal, remember };
-  if (node) module.exports = api; else globalThis.Story = api;
+  __api = api;
 })();
+export default __api;

@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import S from "../engine/survival.js";
+import Ch from "../engine/character.js";
+import I from "../engine/intent.js";
 
-const require = createRequire(import.meta.url), S = require("../engine/survival.js"), Ch = require("../engine/character.js"), I = require("../engine/intent.js");
 const world = S.genWorld(7), OK = () => 0.3, SICK = () => 0, NEVER = () => 0.999;
 const man = (bg, o = {}, char = {}) => Object.assign(S.newGame(world, { bg, ...char }), o);
 const wood = (n, extra = {}) => ({ ...S.newGame(world).inv, wood: n, ...extra });

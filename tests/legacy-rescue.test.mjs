@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const req = createRequire(import.meta.url);
-const S = req("../engine/survival.js"), T = req("../engine/turn.js"), Mood = req("../engine/mood.js"),
-  Intent = req("../engine/intent.js"), Craft = req("../engine/craft.js"), Tiles = req("../engine/tiles.js"),
-  Journal = req("../engine/journal.js"), Hud = req("../engine/hud.js");
+import S from "../engine/survival.js";
+import T from "../engine/turn.js";
+import Mood from "../engine/mood.js";
+import Intent from "../engine/intent.js";
+import Craft from "../engine/craft.js";
+import Tiles from "../engine/tiles.js";
+import Journal from "../engine/journal.js";
+import Hud from "../engine/hud.js";
 
 // A state on a clear ship day at mid-morning, mirror in pack, standing on rocks.
 function shipDayState(over = {}) {

@@ -1,3 +1,4 @@
+let __api;
 // One icon set for the whole UI: 24x24 line icons drawn with currentColor, so the palette in style.css colours them.
 // Replaces emoji, which look different on every device. No DOM access at load; el() and mount() need a document.
 // Loaded by index.html (global `Icons`) and by the tests (CommonJS).
@@ -121,6 +122,6 @@
   }
 
   const api = { names: Object.keys(P), has, paths, markup, el, mount };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalThis.Icons = api;
+  __api = api;
 })();
+export default __api;
