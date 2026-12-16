@@ -63,3 +63,11 @@ test("craft options: costs come from the rules and enabled follows the pack", ()
   const worn = Craft.options(g).filter(o => o.act?.act == "strip");
   assert.equal(worn.length, Sv.SLOTS.filter(k => g.worn[k]).length);
 });
+
+test("the map scene and the gain popups are plain data", () => {
+  const g = require("../engine/turn.js").fresh(7).g;
+  assert.deepEqual(Hud.scene(g).player, { x: g.x, y: g.y });
+  const snap = { inv: { ...g.inv }, hp: g.hp }, item = Object.keys(g.inv)[0];
+  g.inv[item] += 2; g.hp -= 3;
+  assert.deepEqual(Hud.changes(g, snap).map(p => [p[0], p[1]]), [["+2", false], ["−3", true]]);
+});

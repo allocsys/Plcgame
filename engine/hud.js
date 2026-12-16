@@ -45,6 +45,16 @@
       : s.via ? "via " + s.via : "";
   }
 
-  const api = { NEEDS, LEVELS, meters, clock, sky, badges, location, peek, status };
+  // The world as the map draws it: the player, shelters, found camps, burning fires and how dark it is.
+  const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), dark: 1 - Survival.daylight(g.time) });
+  // What changed since snap ({ inv, hp }), as up to five popups: [text, bad, icon].
+  function changes(g, snap) {
+    const pop = (d, icon) => [(d > 0 ? "+" : "\u2212") + Math.abs(d), d < 0, icon], out = [];
+    for (const [k, it] of Object.entries(Survival.ITEMS)) { const d = g.inv[k] - snap.inv[k]; if (d) out.push(pop(d, it.icon)) }
+    if (g.hp != snap.hp) out.push(pop(g.hp - snap.hp, "heart"));
+    return out.slice(0, 5);
+  }
+
+  const api = { scene, changes, NEEDS, LEVELS, meters, clock, sky, badges, location, peek, status };
   if (node) module.exports = api; else globalThis.Hud = api;
 })();
