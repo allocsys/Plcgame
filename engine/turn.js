@@ -77,7 +77,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", hut: "Building a hut", storage: "Digging a storage pit", stash: "Stashing food", retrieve: "Fetching stored food", firepit: "Building a firepit", lookout: "Building a lookout", climb: "Climbing the lookout", garden: "Clearing a garden plot", plant: "Planting berries", harvest: "Harvesting berries", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
@@ -142,6 +142,16 @@ ${m || "(no memory yet)"}`;
     const odds = r => Math.round(r * 10) + " in 10";
     const none = n < 1 ? "You have none" : "";
     const lack0 = need => n < need ? "Needs " + need + " (you have " + n + ")" : "";
+    const buildWhy = (kind, hereBad) => { const d = Sv.BUILDINGS[kind], lacking = Object.entries(d.make).find(([m, c]) => g.inv[m] < c);
+      return lacking ? "Needs " + lacking[1] + " " + lacking[0] + " (you have " + g.inv[lacking[0]] + ")" : hereBad || ""; };
+    const buildAdd = kind => { const d = Sv.BUILDINGS[kind];
+      const hereBad = kind === "hut" ? (Sv.hutHere(g) ? "You already have a hut here" : !Sv.sheltered(g) || Sv.caveHere(g, world) ? "Upgrade a shelter: build one here first" : "")
+        : kind === "storage" ? (Sv.storeAt(g, g.x, g.y) ? "You already have a storage pit here" : (g.stores || []).length >= d.max ? "You cannot keep up more than " + d.max + " storage pits" : "")
+        : kind === "firepit" ? (Sv.firepitAt(g, g.x, g.y) ? "You already have a firepit here" : (g.firepits || []).length >= d.max ? "You cannot keep up more than " + d.max + " firepits" : "")
+        : kind === "lookout" ? (Sv.lookoutAt(g, g.x, g.y) ? "You already have a lookout here" : (g.lookouts || []).length >= d.max ? "You cannot keep up more than " + d.max + " lookouts" : "")
+        : (Sv.gardenAt(g, g.x, g.y) ? "You already have a garden plot here" : (g.gardens || []).length >= d.max ? "You cannot keep up more than " + d.max + " garden plots" : "");
+      add(kind === "hut" ? "Upgrade shelter to a hut" : "Build a " + d.name, kind,
+        Object.entries(d.make).map(([m, c]) => c + " " + m).join(", ") + "; " + d.info, buildWhy(kind, hereBad), kind === "hut" ? "upgrade my shelter to a hut" : "build a " + d.name); };
     let info = "";
     if (item === "wood") {
       add("Light a campfire", "fire", W.fire + " wood, burns " + Sv.FIRE_TICKS + " hours",
@@ -152,6 +162,7 @@ ${m || "(no memory yet)"}`;
         lack(W.shelter) || (Sv.caveHere(g, world) ? "The cave already shelters you here" : Sv.sheltered(g) ? "You already have a shelter here" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Build a drying rack", "rack", W.rack + " wood, on this tile; dried food keeps about ten days",
         lack(W.rack) || (Sv.rackAt(g, g.x, g.y) ? "You already have a rack here" : (g.racks || []).length >= Sv.MAX_RACKS ? "You cannot keep up more than " + Sv.MAX_RACKS + " racks" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
+      buildAdd("hut"); buildAdd("storage"); buildAdd("lookout"); buildAdd("garden");
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
         lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ["rain", "storm", "thunder"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : ""));
       for (const k of ["snare", "fishtrap"]) { const d = Sv.TRAPS[k];
@@ -160,11 +171,17 @@ ${m || "(no memory yet)"}`;
       if ((g.traps || []).length) add("Check traps", "check", "take any catch and reset; a catch left too long may be robbed", "", "check the traps");
       add("Carve a spear", "spear", W.spear + " wood, better fishing and hunting (" + Sv.TOOLS.spear.uses + " uses)",
         lack(W.spear) || (Sv.hasTool(g, "spear") ? "You already have a spear (" + Sv.toolUses(g, "spear") + " uses left)" : ""));
-      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + ", a drying rack " + W.rack + ", a spear " + W.spear + " and a signal fire " + W.signal + ". With leaves it also makes traps: a snare in forest or grass, a fish trap beside water, catching food while you are away.";
+      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + ", a drying rack " + W.rack + ", a spear " + W.spear + " and a signal fire " + W.signal + ". With leaves it also makes traps, and buildings: a hut upgrades a shelter (6 wood, 4 leaves, 1 hide), a storage pit keeps food at half ageing, a lookout spots places and weather, and a garden plot grows berries.";
     } else if (Sv.ITEMS[item].eat && !Sv.ITEMS[item].eat.cooksTo) {
       if (item === "cooked") add("Cook all raw food", "cook", "turns raw food into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       if (item === "dried") add("Collect dried food", "collect", "take what has dried on the rack", (g.drying || []).some(d => g.time >= d.done) ? "" : (g.drying || []).length ? "Nothing on the rack is ready yet" : "Nothing is drying on a rack");
       add("Eat", { act: "eat", item }, "+" + E[item].gain + " hunger", none || notHungry, "eat " + ITEM_NAMES[item].toLowerCase());
+      add("Stash food in the pit", "stash", "ages at half rate in a storage pit", (g.stores || []).length ? none : "You need a storage pit first", "stash food in the pit");
+      if (Sv.storedFood(g)) add("Fetch stored food", "retrieve", Sv.storedFood(g) + " portions in the pit", "", "retrieve food from the pit");
+      if (item === "berries") {
+        add("Plant berries", "plant", Sv.PLANT_BERRIES + " berries; ripe in about three days, harvest " + Sv.GARDEN_YIELD, (g.gardens || []).some(t => t.planted == null) ? (n < Sv.PLANT_BERRIES ? "Needs " + Sv.PLANT_BERRIES + " berries (you have " + n + ")" : "") : "You need an empty garden plot first", "plant berries");
+        if ((g.gardens || []).some(t => Sv.gardenRipe(g, t))) add("Harvest the garden", "harvest", Sv.GARDEN_YIELD + " portions of berries", "", "harvest the garden");
+      }
       info = "You carry " + n + (item === "cooked" ? " cooked portions. " : " " + ITEM_NAMES[item].toLowerCase() + ". ") + "Each one restores " + E[item].gain + " hunger"
         + (Sv.spoiled(g, item) ? ", but the oldest has sat too long and smells off." : " and is safe to eat.")
         + (item === "dried" ? " It keeps for about ten days." : item === "cooked" ? " Cooked food turns after a couple of days; dried food keeps far longer." : item === "berries" ? " Berries keep about three days." : "")
@@ -176,6 +193,7 @@ ${m || "(no memory yet)"}`;
       add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + (know ? odds(risk) + " chance of illness" : "you are not sure it is safe"), none || notHungry, "eat raw " + item);
       add("Cook all raw food", "cook", "at a fire, then +" + E[Sv.ITEMS[item].eat.cooksTo].gain + " hunger each and safe", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       add("Hang to dry", "dry", "on a rack, about a day of dry weather; keeps about ten days dried", Sv.raw(g) < 1 ? "You have nothing raw to dry" : (g.racks || []).length ? "" : "You need a drying rack first");
+      add("Stash food in the pit", "stash", "ages at half rate in a storage pit", (g.stores || []).length ? none : "You need a storage pit first", "stash food in the pit");
       info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger, but " + (know ? "you know it can make you ill, about " + odds(risk) + " times." : "you cannot say whether it is safe.") + turned
         + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + ". Raw " + item + " rots after about " + Math.round(Sv.ITEMS[item].life.gone / 24) + " days; dried on a rack it keeps about ten." + hungerNow;
     } else if (item === "leaves" || item === "hides" || item === "feathers") {
@@ -195,6 +213,7 @@ ${m || "(no memory yet)"}`;
         else add((left === 0 ? "Remake a " : "Make a ") + "fishing line", { act: "make", item: "line" }, "4 leaves, 1 wood; fishing is 15% likelier (" + t.uses + " uses)",
           left > 0 ? "You already have one (" + left + " uses left)" : lack0(4) || (g.inv.wood < 1 ? "Needs 1 wood (you have " + g.inv.wood + ")" : ""), "make a fishing line");
       }
+      if (item === "leaves" || item === "hides") { buildAdd("hut"); if (item === "leaves") { buildAdd("lookout"); buildAdd("garden"); } }
       info = "You carry " + n + " " + item + ". " + (item === "feathers" ? "Feathers come from birds' nests and hunted birds; six of them and two leaves sew a feather cloak, warm and rain-shedding. " : item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor), and twisted leaves make a fishing line. " : "Hides come from deer, boar and goats. ")
         + "Garments keep the cold out and the rain off, and wear thin with work and foul weather; heavy ones are hot at midday.";
     } else if (Sv.ITEMS[item].holds) {
@@ -220,8 +239,9 @@ ${m || "(no memory yet)"}`;
           left > 0 ? "You already have one (" + left + " uses left)" : Object.entries(t.make).some(([m, c]) => g.inv[m] < c) ? "Needs " + Object.entries(t.make).map(([m, c]) => c + " " + m).join(" and ") : "", "make a " + t.name);
       }
       add("Make a clay pot", { act: "make", item: "pot" }, "3 stones; holds 4 drinks", g.inv.pot ? "You already have a clay pot" : lack0(3), "make a clay pot");
+      buildAdd("firepit"); buildAdd("storage");
       const held = Object.keys(Sv.TOOLS).filter(k => Sv.hasTool(g, k)).map(k => Sv.TOOLS[k].name + " (" + Sv.toolUses(g, k) + " uses left)");
-      info = "You carry " + n + " stones. Knapped stone makes a stone axe (2 stones, 1 wood; chop brings in one more wood) and a stone knife (2 stones; a kill gives more meat and hides), and 3 stones make a clay pot. Tools wear out with use; mend one for about half its recipe before it breaks."
+      info = "You carry " + n + " stones. Four stones ring a firepit whose fires burn longer and light in a storm, and stones line a storage pit. Knapped stone makes a stone axe (2 stones, 1 wood; chop brings in one more wood) and a stone knife (2 stones; a kill gives more meat and hides), and 3 stones make a clay pot. Tools wear out with use; mend one for about half its recipe before it breaks."
         + (held.length ? " You have a " + held.join(", a ") + "." : "");
     } else if (item === "herbs") {
       add("Treat wounds", "treat", "uses 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
@@ -305,6 +325,16 @@ ${m || "(no memory yet)"}`;
     repair: ["You bind and patch it back together.", "A little care buys it more life."],
     wear: ["You pull it on and shrug it into place."],
     strip: ["You peel it off and fold it away."],
+    hut: ["Walls rise where a lean-to stood.", "A hide door, a thatched roof: home."],
+    storage: ["Cool earth and a snug lid.", "The pit is dug and lined."],
+    stash: ["Food put by for leaner days.", "The lid settles over the store."],
+    retrieve: ["The pit gives up its store.", "Still good, down in the cool dark."],
+    firepit: ["Stone on stone, a ring against the wind.", "A hearth that will hold a fire."],
+    lookout: ["Poles lashed against the sky.", "The island spreads out below."],
+    climb: ["Wind in your face, the whole island below.", "You read the island from above."],
+    garden: ["Turned soil and a stick fence.", "A little plot, waiting."],
+    plant: ["Berries pressed into dark soil.", "Now rain and patience."],
+    harvest: ["Ripe berries, warm from the sun.", "The plot pays back its planting."],
     wait: ["The tide creeps along the shore.", "Clouds drift by."]
   };
   function narrate(events, g, world, rng = Sv.seeded(world.seed + g.time)) {

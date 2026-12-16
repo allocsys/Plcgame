@@ -64,7 +64,11 @@
     crab: "M7 13a5 4 0 0 1 10 0a5 4 0 0 1-10 0z M9 10l-1-3 M15 10l1-3 M8.5 7h.01 M15.5 7h.01 M7 12L3 9a2.5 2.5 0 0 1 4-3l1 3 M17 12l4-3a2.5 2.5 0 0 0-4-3l-1 3 M7 16l-3 3 M10 17l-1 3 M14 17l1 3 M17 16l3 3",
     egg: "M12 3c3 0 6 6 6 11a6 6 0 0 1-12 0c0-5 3-11 6-11z M9.5 8c-1 1.5-1.5 3.5-1.5 5.5",
     feather: "M20 4c-8 0-14 6-15 14l-1 2 M20 4c1 8-5 14-13 15 M5 19C8 13 13 8 19 5 M9 15h4 M12 12h4",
-    shell: "M4 16a8 7 0 0 1 16 0z M4 16h16 M8 10l4 6 4-6 M8 10h8 M12 9v7"
+    shell: "M4 16a8 7 0 0 1 16 0z M4 16h16 M8 10l4 6 4-6 M8 10h8 M12 9v7",
+    chest: "M4 10h16v9H4z M4 10a8 5 0 0 1 16 0 M4 14h16 M12 13v3 M8 10v9 M16 10v9",
+    firepit: "M5 19a7 3 0 0 0 14 0 M5 19h14 M7 16l-1 3 M12 17v3 M17 16l1 3 M12 4c.8 2.4 3.4 3.8 3.4 6.8a3.4 3.4 0 0 1-6.8 0c0-1.4.7-2 1.4-2.7.3 1 .7 1.3 1.4 1.3 0-2-.7-3.4.6-5.4z",
+    lookout: "M7 21L10 9 M17 21L14 9 M6 21h12 M8.5 15h7 M5 9h14 M5 9V5h14v4 M12 5V2 M9 9v4 M15 9v4",
+    garden: "M12 21v-8 M12 13c0-4 3-7 8-7 0 5-3 8-8 7z M12 13c0-3.4-2.4-6-6.5-6 0 4 2.4 6.4 6.5 6z M4 21h16"
   };
   const NS = "http://www.w3.org/2000/svg";
   const ATTRS = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" };

@@ -35,7 +35,10 @@
     return [b(mood.icon, "mood: " + mood.kind, mood.kind === "low" || mood.kind === "despairing" ? "bad" : undefined),
       ...Mood.report(g).map(r => b(r.icon, r.label + " " + r.left, r.good ? undefined : "bad")),
       ...(notable ? [b(fc.icon, "tomorrow: " + fc.name + (fc.sure ? "" : "?"), ["heat", "cold", "storm", "thunder"].includes(fc.code) ? "bad" : undefined)] : []),
-      ...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(hunted ? [b("moon", "predators tonight", "bad")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
+      ...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(hunted ? [b("moon", "predators tonight", "bad")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.hutHere(g) ? [b("home", "hut")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
+      ...(Survival.lookoutHere(g) ? [b("lookout", "lookout")] : []),
+      ...((g.gardens || []).some(t => Survival.gardenRipe(g, t)) ? [b("garden", "garden ripe")] : []),
+      ...(Survival.storedFood(g) ? [b("chest", Survival.storedFood(g) + " stored")] : []),
       ...Object.keys(Survival.TOOLS).filter(k => Survival.hasTool(g, k)).map(k => b(Survival.TOOLS[k].icon, Survival.TOOLS[k].name + " " + Survival.toolUses(g, k), Survival.toolNearly(g, k) ? "bad" : undefined)),
       ...(Survival.waterCap(g) ? [b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined)] : []),
       ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
@@ -64,7 +67,7 @@
   const pack = g => Object.entries(Survival.ITEMS).map(([key, it]) => ({ key, icon: it.icon, name: it.name, n: g.inv[key], warn: Survival.goingOff(g, key) }));
   // The world as the map draws it: the player, shelters, found camps and places, burning fires and
   // how dark it is. A site is only drawn once found, so the map never gives one away.
-  const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), weather: Survival.weatherOf(g), worn: g.worn || {}, days: Math.floor(g.time / 24),
+  const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], huts: (g.huts || []).map(p => p.split(",").map(Number)), stores: (g.stores || []).map(t => [t.x, t.y]), firepits: g.firepits || [], lookouts: g.lookouts || [], gardens: (g.gardens || []).map(t => ({ x: t.x, y: t.y, planted: t.planted != null, ripe: Survival.gardenRipe(g, t) })), traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), weather: Survival.weatherOf(g), worn: g.worn || {}, days: Math.floor(g.time / 24),
     predator: g.predators?.last != null && Survival.isNight(g.time) && Survival.dayNum(g.predators.last) === Survival.dayNum(g.time) }); // its eyes linger the night it closed in
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
   function after(sc, step) {
@@ -75,6 +78,13 @@
       : step.ok && step.act === "dry" ? { ...sc, drying: [...(sc.drying || []), { x: sc.player.x, y: sc.player.y, ready: false }] }
       : step.ok && step.act === "set" ? { ...sc, traps: [...(sc.traps || []), { x: sc.player.x, y: sc.player.y, kind: step.item || "snare" }] }
       : step.ok && step.act === "collect" ? { ...sc, drying: (sc.drying || []).filter(d => !(d.x === sc.player.x && d.y === sc.player.y && d.ready)) }
+      : step.ok && step.act === "hut" ? { ...sc, huts: [...(sc.huts || []), [sc.player.x, sc.player.y]] }
+      : step.ok && step.act === "storage" ? { ...sc, stores: [...(sc.stores || []), [sc.player.x, sc.player.y]] }
+      : step.ok && step.act === "firepit" ? { ...sc, firepits: [...(sc.firepits || []), [sc.player.x, sc.player.y]] }
+      : step.ok && step.act === "lookout" ? { ...sc, lookouts: [...(sc.lookouts || []), [sc.player.x, sc.player.y]] }
+      : step.ok && step.act === "garden" ? { ...sc, gardens: [...(sc.gardens || []), { x: sc.player.x, y: sc.player.y, planted: false, ripe: false }] }
+      : step.ok && step.act === "plant" ? { ...sc, gardens: (sc.gardens || []).map(t => t.x === sc.player.x && t.y === sc.player.y ? { ...t, planted: true, ripe: false } : t) }
+      : step.ok && step.act === "harvest" ? { ...sc, gardens: (sc.gardens || []).map(t => t.x === sc.player.x && t.y === sc.player.y ? { ...t, planted: false, ripe: false } : t) }
       : sc;
     return step.predator === undefined ? out : { ...out, predator: !!step.predator }; // eyes for the step it closed in, gone after
   }

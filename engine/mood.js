@@ -113,11 +113,11 @@
       if (recent.some(m => ["cooked", "dried"].includes(m.kind))) add("cooked or dried food", 3);
       else if (recent.every(m => ["fish", "meat", "crab", "eggs"].includes(m.kind))) add("nothing but raw food", -4);
     }
-    add(ctx.sheltered ? "a roof over his head" : ctx.bed ? "a bed of leaves" : "no cover", ctx.sheltered ? 6 : ctx.bed ? 4 : -3);
-    if (ctx.bed && ctx.sheltered) add("a bed under cover", 3);
+    add(ctx.hut ? "a proper hut" : ctx.sheltered ? "a roof over his head" : ctx.bed ? "a bed of leaves" : "no cover", ctx.hut ? 10 : ctx.sheltered ? 6 : ctx.bed ? 4 : -3);
+    if (ctx.bed && ctx.sheltered) add(ctx.hut ? "a bed in the hut" : "a bed under cover", 3);
     if (ctx.fire) add("a fire burning", 4);
     const sky = SKY[ctx.weather] || 0;
-    add("the weather (" + (ctx.weather || "clear") + ")", sky < 0 && ctx.sheltered ? sky / 2 : sky);
+    add("the weather (" + (ctx.weather || "clear") + ")", sky < 0 && ctx.hut ? sky / 4 : sky < 0 && ctx.sheltered ? sky / 2 : sky); // hut walls shut the weather further out
     if (s.injury) add("injury", -6 * s.injury);
     if (s.illness) add("illness", -7 * s.illness);
     if (ctx.discoveries) add("places found", Math.min(9, 3 * ctx.discoveries));

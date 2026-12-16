@@ -5,7 +5,7 @@
 // drawScene takes o.time in seconds (default 0) for sway, shimmer, flicker and ambient life; the same rows and time always paint the same picture.
 //
 // Performance: repainting every tile each ambient frame is tens of thousands of canvas ops, so drawScene can cache
-// the static picture (terrain, tile detail, shelters, racks, traps, graves, found places, fire bases) in offscreen layers, one per
+// the static picture (terrain, tile detail, shelters, buildings, racks, traps, graves, found places, fire bases) in offscreen layers, one per
 // diagonal band (i+j), and blit them back in painter order with only the dynamic bits repainted between bands:
 // water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life, the weather and the night tint.
 // Bands (not one flat layer) keep the occlusion exact: a tree in front of the player still covers him. Sway is the
@@ -285,6 +285,81 @@
       poly(x, [pt(p, s, -2, .6), pt(p, s, 1.6, .6), pt(p, s, -.2, -2.6)], "#7d9b4a");
     }
   }
+  // Buildings (expansion E), still like a rack frame so they paint into the static layers. A hut keeps
+  // the shelter's pennant (part "pennant" is the fluttering flag repainted per frame, as drawTent).
+  function drawHut(x, p, s, t, part) {
+    if (part !== "pennant") {
+      ell(x, p.x, p.y + 2.4 * s, 12 * s, 4.2 * s, "rgba(0,0,0,.32)");
+      poly(x, [pt(p, s, -9.5, 3), pt(p, s, 0, 3), pt(p, s, 0, -8), pt(p, s, -9.5, -5)], "#a9825a");
+      poly(x, [pt(p, s, 0, 3), pt(p, s, 9.5, 3), pt(p, s, 9.5, -5), pt(p, s, 0, -8)], "#8a6a44");
+      for (const dx of [-7, -4, 4, 7]) line(x, pt(p, s, dx, 3), pt(p, s, dx, -5.6), "rgba(90,64,36,.45)", .7 * s);
+      poly(x, [pt(p, s, -11.5, -4.6), pt(p, s, 0, -16.5), pt(p, s, 0, -7.6)], "#c9a86a");
+      poly(x, [pt(p, s, 0, -16.5), pt(p, s, 11.5, -4.6), pt(p, s, 0, -7.6)], "#a8844e");
+      for (const dx of [-7.5, -4, 4, 7.5]) line(x, pt(p, s, dx, -6.4), pt(p, s, dx * .35, -14.6), "rgba(120,90,45,.5)", .7 * s);
+      poly(x, [pt(p, s, -2.6, 3), pt(p, s, 2.6, 3), pt(p, s, 2.2, -4.6), pt(p, s, -2.2, -4.6)], "#6e5136");
+      line(x, pt(p, s, 0, 3), pt(p, s, 0, -4.6), "rgba(40,28,16,.6)", .8 * s);
+      ell(x, p.x + 6.4 * s, p.y - 1.6 * s, 1.7 * s, 1.3 * s, "#3a2e1e");
+    }
+    if (part === "base") return;
+    const fl = Math.sin(t * 5) * 1.2;
+    line(x, pt(p, s, 0, -16.5), pt(p, s, 0, -21), "#6b4a2e", 1 * s);
+    poly(x, [pt(p, s, 0, -21), pt(p, s, 5.4, -19.6 + fl * .4), pt(p, s, 0, -18.2)], "#c2543f");
+  }
+  function drawStore(x, p, s) {
+    ell(x, p.x, p.y + 2.2 * s, 10 * s, 3.6 * s, "rgba(0,0,0,.3)");
+    ell(x, p.x, p.y + 1.2 * s, 8.6 * s, 3.4 * s, "#6e5136");
+    ell(x, p.x, p.y + .4 * s, 7.4 * s, 2.9 * s, "#83643f");
+    poly(x, [pt(p, s, -6.4, .8), pt(p, s, 0, -2.6), pt(p, s, 6.4, .8), pt(p, s, 0, 3.4)], "#a9825a");
+    line(x, pt(p, s, -6.4, .8), pt(p, s, 6.4, .8), "rgba(90,64,36,.55)", .8 * s);
+    line(x, pt(p, s, -3.2, -1), pt(p, s, -3.2, 2.2), "rgba(90,64,36,.45)", .7 * s);
+    line(x, pt(p, s, 3.2, -1), pt(p, s, 3.2, 2.2), "rgba(90,64,36,.45)", .7 * s);
+    ell(x, p.x, p.y + .4 * s, 1.5 * s, .8 * s, "#5d4028");
+    for (const [dx, dy] of [[-8.4, 1.8], [-5, 3.2], [5, 3.2], [8.4, 1.8], [0, -2.8]]) ell(x, p.x + dx * s, p.y + dy * s, 1.6 * s, 1 * s, "#8a8f93");
+  }
+  function drawFirepit(x, p, s) {
+    ell(x, p.x, p.y + 2.4 * s, 10.5 * s, 3.8 * s, "rgba(0,0,0,.32)");
+    ell(x, p.x, p.y + 1 * s, 8.8 * s, 3.4 * s, "#5d5f5a");
+    ell(x, p.x, p.y + .6 * s, 6.6 * s, 2.5 * s, "#3a3630");
+    ell(x, p.x - 1.4 * s, p.y + .4 * s, 3.6 * s, 1.4 * s, "#6b6560");
+    for (let n = 0; n < 9; n++) {
+      const a = n / 9 * Math.PI * 2, sx = Math.cos(a) * 8.2, sy = 1 + Math.sin(a) * 3;
+      ell(x, p.x + sx * s, p.y + sy * s, 2.3 * s, 1.7 * s, n % 2 ? "#8a8f93" : "#76786f");
+      ell(x, p.x + sx * .92 * s, p.y + (sy - 1.7) * s, 1.9 * s, 1.4 * s, n % 2 ? "#9aa0a4" : "#83867f");
+    }
+  }
+  function drawLookout(x, p, s) {
+    ell(x, p.x, p.y + 2.6 * s, 10 * s, 3.6 * s, "rgba(0,0,0,.3)");
+    for (const [dx, top] of [[-7.5, -4.6], [7.5, -4.6], [-4.6, -3.2], [4.6, -3.2]])
+      line(x, pt(p, s, dx, 3), pt(p, s, top, -21), "#6b4a2e", 1.5 * s);
+    line(x, pt(p, s, -6.4, -7), pt(p, s, 6.4, -13), "rgba(107,74,46,.75)", 1 * s);
+    line(x, pt(p, s, 6.4, -7), pt(p, s, -6.4, -13), "rgba(107,74,46,.75)", 1 * s);
+    line(x, pt(p, s, -5.6, -15.5), pt(p, s, 5.6, -15.5), "rgba(107,74,46,.6)", .9 * s);
+    poly(x, [pt(p, s, -8.6, -20.4), pt(p, s, 0, -23.4), pt(p, s, 8.6, -20.4), pt(p, s, 0, -17.6)], "#a9825a");
+    poly(x, [pt(p, s, -8.6, -20.4), pt(p, s, 8.6, -20.4), pt(p, s, 8.6, -18.8), pt(p, s, -8.6, -18.8)], "#83643f");
+    for (const dx of [-8, -4, 0, 4, 8]) line(x, pt(p, s, dx, -20.2 + Math.abs(dx) * .18), pt(p, s, dx, -24.4 + Math.abs(dx) * .18), "#7d5836", .9 * s);
+    line(x, pt(p, s, -8.4, -24.2), pt(p, s, 0, -26.2), "#7d5836", 1 * s);
+    line(x, pt(p, s, 0, -26.2), pt(p, s, 8.4, -24.2), "#7d5836", 1 * s);
+    line(x, pt(p, s, 2.2, 3), pt(p, s, 1.4, -18.6), "#7d5836", 1.1 * s);
+    line(x, pt(p, s, 5.4, 3), pt(p, s, 4.4, -18.6), "#7d5836", 1.1 * s);
+    for (let n = 0; n < 5; n++) line(x, pt(p, s, 2.1 - n * .16, -1 - n * 4), pt(p, s, 5.3 - n * .2, -1 - n * 4), "rgba(125,88,54,.85)", .9 * s);
+    line(x, pt(p, s, -6, -22.4), pt(p, s, -6, -28.6), "#6b4a2e", 1 * s);
+    poly(x, [pt(p, s, -6, -28.6), pt(p, s, -1.2, -27.4), pt(p, s, -6, -26.2)], "#e8b04a");
+  }
+  function drawGarden(x, p, s, planted, ripe) {
+    ell(x, p.x, p.y + 2.4 * s, 11.5 * s, 4 * s, "rgba(0,0,0,.28)");
+    poly(x, [pt(p, s, -10.5, 1.6), pt(p, s, 0, -3.6), pt(p, s, 10.5, 1.6), pt(p, s, 0, 6.4)], "#4a3520");
+    poly(x, [pt(p, s, -9, 1.2), pt(p, s, 0, -2.6), pt(p, s, 9, 1.2), pt(p, s, 0, 5.4)], "#5d4326");
+    for (const dy of [-1.2, .8, 2.8]) line(x, pt(p, s, -7.6 + Math.abs(dy) * .8, dy + 1.4), pt(p, s, 7.6 - Math.abs(dy) * .8, dy + 1.4), "rgba(40,26,14,.55)", 1 * s);
+    for (const [dx, dy] of [[-10, .4], [-5, -2], [0, -3.2], [5, -2], [10, .4], [-5, 4.6], [5, 4.6]])
+      line(x, pt(p, s, dx, dy + 2.6), pt(p, s, dx, dy - 2.2), "#7d5836", 1.1 * s);
+    line(x, pt(p, s, -10, -1.2), pt(p, s, 0, -4.6), "rgba(125,88,54,.8)", .8 * s);
+    line(x, pt(p, s, 0, -4.6), pt(p, s, 10, -1.2), "rgba(125,88,54,.8)", .8 * s);
+    if (planted) for (const [dx, dy] of [[-6, .6], [-2, -.8], [2.4, -.4], [6.4, 1], [-3.6, 2.6], [1.2, 3], [5.4, 3.4]]) {
+      ell(x, p.x + dx * s, p.y + (dy - 1.6) * s, 2.3 * s, 1.8 * s, ripe ? "#33703f" : "#4a8a4a");
+      ell(x, p.x + (dx - .7) * s, p.y + (dy - 2.4) * s, 1.4 * s, 1.1 * s, ripe ? "#3d7f47" : "#5d9b52");
+      if (ripe) for (const [bx, by] of [[-1.2, -1.8], [.8, -2.6], [0, -1]]) ell(x, p.x + (dx + bx) * s, p.y + (dy + by) * s, .62 * s, .62 * s, "#c94a5a");
+    }
+  }
   // A found place, still as a rack frame, so it paints into the static layers: the wreck's ribs and
   // broken mast on the shore (sparser once searched), a cave mouth in the rock, a spring pool ringed
   // with stones. Only found sites reach the painter (hud.js scene), so the map gives nothing away.
@@ -352,11 +427,11 @@
       case "fish": crouch = .8; lean = .8; handL = [3.4, -6.4 + sin(t * 1.8) * .5]; handR = [5, -5.6 + sin(t * 1.8) * .5]; tool = "rod"; break;
       case "hunt": { const k = cyc(.7), th = k < .6 ? 0 : sin((k - .6) / .4 * P); // crouch, then thrust
         crouch = 2.4; lean = 1.4 + th * 2; handL = [2 + th * 3.4, -6.8]; handR = [4.6 + th * 3.4, -6]; tool = "spear"; break }
-      case "forage": case "bed": case "dry": case "collect": case "check": case "fill": case "gather": case "search": { const bend = (sin(t * 2.2) + 1) / 2;
+      case "forage": case "bed": case "dry": case "collect": case "check": case "fill": case "gather": case "search": case "stash": case "retrieve": case "plant": case "harvest": { const bend = (sin(t * 2.2) + 1) / 2;
         crouch = bend * 2.6; lean = bend * 2.4; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8, -4.4 + bend * 3]; break }
       case "fire": case "stoke": case "cook": case "boil": crouch = 3; lean = 1.6;
         handL = [2.6 + sin(t * 7) * 1.1, -3.6]; handR = [4.4 - sin(t * 7) * 1.1, -3.2]; tool = "sparks"; break;
-      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
+      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "lookout": case "garden": case "climb": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
         crouch = 1.2; lean = .8 + hit; handL = [-3.8, -5.4]; handR = [4.2, -9.4 + hit * 4.6]; tool = pose == "make" || pose == "repair" ? "needle" : "hammer"; break }
       case "eat": case "drink": { const lift = (sin(t * 2.6) + 1) / 2;
         handL = [-4.7, -4.9]; handR = [4.7 - lift * 3.4, -4.9 - lift * 6.4]; tool = pose == "eat" ? "food" : "cup"; break }
@@ -725,14 +800,22 @@
     const sig = "t" + places(o.shelters, pair) + "|r" + places(o.racks, pair) + "|g" + places(o.remains, pair)
       + "|x" + places(o.traps, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.kind === "fishtrap" ? "fishtrap" : "snare") : null)
       + "|p" + places(o.sites, t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) ? t.x + "," + t.y + ":" + t.kind + (t.looted ? "!" : "") : null)
-      + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y : null);
+      + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y : null)
+      + "|h" + places(o.huts, pair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, pair) + "|l" + places(o.lookouts, pair)
+      + "|d" + places(o.gardens, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty") : null);
     // Render layers near backing resolution, bucketed so a gliding zoom does not rebuild them every frame.
     const want = Number.isFinite(o.scale) && o.scale > 0 ? o.scale : 1;
     const scale = Math.min(4, Math.max(.25, Math.pow(2, Math.round(Math.log2(want) * 8) / 8)));
     const key = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height, scale, sig].join("|");
     if (cache.key !== key || !cache.bands) {
       const statics = new Map(), putS = (i, j, k) => { const at = i + "," + j; if (!statics.has(at)) statics.set(at, []); statics.get(at).push(k) };
-      (o.shelters || []).forEach(p => pair(p) && putS(p[0], p[1], "tent"));
+      const hutTiles = new Set((o.huts || []).map(pair).filter(Boolean));
+      (o.shelters || []).forEach(p => pair(p) && !hutTiles.has(p[0] + "," + p[1]) && putS(p[0], p[1], "tent"));
+      (o.huts || []).forEach(p => pair(p) && putS(p[0], p[1], "hut"));
+      (o.stores || []).forEach(p => pair(p) && putS(p[0], p[1], "store"));
+      (o.firepits || []).forEach(p => pair(p) && putS(p[0], p[1], "firepit"));
+      (o.lookouts || []).forEach(p => pair(p) && putS(p[0], p[1], "lookout"));
+      (o.gardens || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
       (o.racks || []).forEach(p => pair(p) && putS(p[0], p[1], "rack"));
       (o.traps || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
       (o.remains || []).forEach(p => pair(p) && putS(p[0], p[1], "grave"));
@@ -742,7 +825,7 @@
       for (let band = 0; band <= w + h - 2; band++) {
         const i0 = Math.max(0, band - (h - 1)), i1 = Math.min(w - 1, band), cy = v.oy + (band + 1) * v.th / 2;
         const x0 = Math.max(0, v.ox + (2 * i0 - band) * v.tw / 2 - v.tw / 2 - 3 * s), x1 = Math.min(v.width, v.ox + (2 * i1 - band) * v.tw / 2 + v.tw / 2 + 3 * s);
-        const y0 = Math.max(0, cy - 30 * s), y1 = Math.min(v.height, cy + 13 * s);
+        const y0 = Math.max(0, cy - 36 * s), y1 = Math.min(v.height, cy + 13 * s); // headroom for a lookout
         const canvas = make(Math.ceil((x1 - x0) * scale), Math.ceil((y1 - y0) * scale));
         const bx = canvas && canvas.getContext && canvas.getContext("2d");
         if (!bx || typeof bx.setTransform !== "function") throw new Error("no offscreen canvas");
@@ -755,7 +838,11 @@
           const ks = statics.get(i + "," + j); if (!ks) continue;
           const p = spot(v, rows, i, j);
           for (const k of ks) {
-            if (k == "tent") drawTent(bx, p, s, 0, "base"); else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
+            if (k == "tent") drawTent(bx, p, s, 0, "base"); else if (k == "hut") drawHut(bx, p, s, 0, "base");
+            else if (k == "store") drawStore(bx, p, s); else if (k == "firepit") drawFirepit(bx, p, s);
+            else if (k == "lookout") drawLookout(bx, p, s);
+            else if (k.startsWith("garden:")) drawGarden(bx, p, s, k !== "garden:empty", k === "garden:ripe");
+            else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
             else if (k == "snare" || k == "fishtrap") drawTrap(bx, p, s, k);
             else if (k.startsWith("site:")) drawSite(bx, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
             else if (k == "grave") drawGrave(bx, p, s); else drawFire(bx, p, s, 0, "base");
@@ -768,7 +855,8 @@
     // Dynamic items in painter order: band, then tile, then the order things were put on a tile (cursor first).
     const items = [], add = (i, j, sub, draw) => { const p = spot(v, rows, i, j); items.push({ band: i + j, i, sub, cx: p.x, cy: p.y, draw: () => draw(p) }) };
     (o.animals || []).forEach(a => { if (a && inside(a.x, a.y)) { const i = a.x, j = a.y, kind = a.kind; add(i, j, 0, p => { drawAnimal(x, p, s, kind, t); if (["deer", "boar", "goat", "turtle", "bird"].includes(kind) && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, kind, t) }) } });
-    (o.shelters || []).forEach(p => { if (pair(p)) { const i = p[0], j = p[1]; add(i, j, 1, q => drawTent(x, q, s, t, "pennant")) } });
+    (o.shelters || []).forEach(p => { if (pair(p) && !(o.huts || []).some(h => pair(h) && h[0] === p[0] && h[1] === p[1])) { const i = p[0], j = p[1]; add(i, j, 1, q => drawTent(x, q, s, t, "pennant")) } });
+    (o.huts || []).forEach(p => { if (pair(p)) { const i = p[0], j = p[1]; add(i, j, 1, q => drawHut(x, q, s, t, "pennant")) } });
     (o.racks || []).forEach(p => { if (pair(p)) { const i = p[0], j = p[1]; add(i, j, 2, q => drawRack(x, q, s, t, (o.drying || []).filter(d => d.x === i && d.y === j), "strips")) } });
     (o.fires || []).forEach(f => { if (f && inside(f.x, f.y)) add(f.x, f.y, 3, q => drawFire(x, q, s, t, "flames")) });
     if (o.cursor && inside(o.cursor.i, o.cursor.j)) { const i = o.cursor.i, j = o.cursor.j; add(i, j, -1, () => ring(x, v, rows, i, j, "#ffffff", t)) }
@@ -831,7 +919,13 @@
     }
     const at = new Map(), put = (i, j, k) => { const key = i + "," + j; if (!at.has(key)) at.set(key, []); at.get(key).push(k) };
     (o.animals || []).forEach(a => a && inside(a.x, a.y) && put(a.x, a.y, a.kind));
-    (o.shelters || []).forEach(([i, j]) => inside(i, j) && put(i, j, "tent"));
+    const hutTiles = new Set((o.huts || []).filter(p => Array.isArray(p) && inside(p[0], p[1])).map(p => p[0] + "," + p[1]));
+    (o.shelters || []).forEach(([i, j]) => inside(i, j) && !hutTiles.has(i + "," + j) && put(i, j, "tent"));
+    (o.huts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "hut"));
+    (o.stores || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "store"));
+    (o.firepits || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "firepit"));
+    (o.lookouts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "lookout"));
+    (o.gardens || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
     (o.racks || []).forEach(([i, j]) => inside(i, j) && put(i, j, "rack"));
     (o.traps || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
     (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
@@ -845,7 +939,11 @@
       const ks = at.get(i + "," + j); if (!ks) return;
       const p = spot(v, rows, i, j);
       for (const k of ks) {
-        if (k == "tent") drawTent(x, p, s, t); else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
+        if (k == "tent") drawTent(x, p, s, t); else if (k == "hut") drawHut(x, p, s, t);
+        else if (k == "store") drawStore(x, p, s); else if (k == "firepit") drawFirepit(x, p, s);
+        else if (k == "lookout") drawLookout(x, p, s);
+        else if (k.startsWith("garden:")) drawGarden(x, p, s, k !== "garden:empty", k === "garden:ripe");
+        else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
         else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
         else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);
         else if (k.startsWith("site:")) drawSite(x, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));

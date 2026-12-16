@@ -277,7 +277,31 @@
     return null;
   }
 
-  const api = { comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // Buildings kept in use, once a command (survival.js keeps the flag), each a short walk away at most:
+  // hungry with nothing ready to eat, he fetches stored food or harvests a ripe plot before looking
+  // elsewhere; with a surplus in the pack and a pit near, he stashes it to age slowly; an empty plot
+  // and berries to spare, he plants. Building one unasked is never done: that is ordered.
+  const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "lookout", "garden", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill"];
+  const BUILD_RANGE = 6;
+  function buildingDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || BUILD_SKIP.includes(goal)) return null;
+    const ready = Object.keys(Items).some(k => Items[k].eat && !Items[k].eat.cooksTo && s.inv[k] > 0);
+    const stored = (s.stores || []).reduce((n, t) => n + Object.values(t.food || {}).reduce((m, list) => m + list.reduce((a, b) => a + b[0], 0), 0), 0);
+    const ripe = (s.gardens || []).some(t => t.planted != null && s.time >= t.done);
+    if (s.hunger < 50 && !ready && stored > 0 && q.within(s, "storage", BUILD_RANGE))
+      return { say: temper(s) + "I'm hungry, and there is food in the storage pit, so I fetch it first.", steps: [{ act: "retrieve" }] };
+    if (ripe && (s.hunger < 65 || (s.gardens || []).some(t => t.planted != null && s.time >= t.done + 72)) && q.within(s, "garden", BUILD_RANGE))
+      return { say: temper(s) + "The berries in the garden are ripe, so I harvest them first.", steps: [{ act: "harvest" }] };
+    const carried = Object.keys(Items).filter(k => Items[k].eat).reduce((n, k) => n + (s.inv[k] || 0), 0);
+    const room = (s.stores || []).some(t => Object.values(t.food || {}).reduce((m, list) => m + list.reduce((a, b) => a + b[0], 0), 0) < 12);
+    if (s.hunger >= 55 && carried >= 6 && room && q.within(s, "storage", BUILD_RANGE))
+      return { say: temper(s) + "I have more food than I need, so I stash it in the pit where it keeps longer.", steps: [{ act: "stash" }] };
+    if (s.hunger >= 50 && s.inv.berries >= 4 && (s.gardens || []).some(t => t.planted == null) && q.within(s, "garden", BUILD_RANGE))
+      return { say: temper(s) + "The garden plot is empty and I have berries to spare, so I plant some first.", steps: [{ act: "plant" }] };
+    return null;
+  }
+
+  const api = { buildingDue, comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();
