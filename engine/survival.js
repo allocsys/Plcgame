@@ -22,23 +22,23 @@
   // and an old save simply finds itself in whatever season its day falls in. SEASONS is the one table every system
   // reads: nightFrom/dusk/dawn set the daylight length (spring is the old 16:00 night, so the first month plays as
   // before; summer nights are 7 ticks, winter nights 10, and predator exposure, warmth and dark work follow), odds
-  // are the weather shares a fresh draw uses that season, garden/yield/forage/fish/hunt are haul and growth
+  // are the weather shares a fresh draw uses that season, temp is the season warmth baseline added to weather chill, garden/yield/forage/fish/hunt are haul and growth
   // multipliers, and eggs is the chance a nest holds eggs when foraged. All numbers are starting values.
   const DAY_LEN = 24, NIGHT_FROM = 16, SEASON_LEN = 30, YEAR_LEN = SEASON_LEN * 4;
   const dayNum = t => Math.floor((t || 0) / DAY_LEN) + 1;
   const SEASON_ORDER = ["spring", "summer", "autumn", "winter"];
   const SEASONS = {
-    spring: { name: "spring", icon: "garden", nightFrom: 16, dusk: [14, 17], dawn: [21.5, 24], garden: 1, yield: 1, forage: 1, fish: 1, hunt: 1, eggs: 0.75,
-      odds: [["clear", 0.38], ["calm", 0.12], ["fog", 0.08], ["rain", 0.16], ["heat", 0.08], ["cold", 0.08], ["storm", 0.06], ["thunder", 0.04]],
+    spring: { name: "spring", icon: "garden", temp: 0.5, nightFrom: 16, dusk: [14, 17], dawn: [21.5, 24], garden: 1, yield: 1, forage: 1, fish: 1, hunt: 1, eggs: 0.75,
+      odds: [["clear", 0.48], ["calm", 0.18], ["fog", 0.06], ["rain", 0.12], ["heat", 0.04], ["cold", 0.03], ["storm", 0.04], ["thunder", 0.05]],
       turn: "The season turns: spring is here, and the island greens again." },
-    summer: { name: "summer", icon: "sun", nightFrom: 17, dusk: [15, 18], dawn: [20.5, 23.5], garden: 1.3, yield: 1.2, forage: 1.15, fish: 1.1, hunt: 1, eggs: 0.55,
-      odds: [["clear", 0.44], ["calm", 0.16], ["fog", 0.04], ["rain", 0.08], ["heat", 0.18], ["cold", 0], ["storm", 0.06], ["thunder", 0.04]],
+    summer: { name: "summer", icon: "sun", temp: 1.5, nightFrom: 17, dusk: [15, 18], dawn: [20.5, 23.5], garden: 1.3, yield: 1.2, forage: 1.15, fish: 1.1, hunt: 1, eggs: 0.55,
+      odds: [["clear", 0.42], ["calm", 0.14], ["fog", 0.03], ["rain", 0.06], ["heat", 0.22], ["cold", 0], ["storm", 0.06], ["thunder", 0.07]],
       turn: "The season turns: summer is here, with long days and a hot sun." },
-    autumn: { name: "autumn", icon: "leaf", nightFrom: 15, dusk: [13.5, 16.5], dawn: [21.75, 24], garden: 0.7, yield: 1, forage: 1.25, fish: 1, hunt: 1.05, eggs: 0.35,
-      odds: [["clear", 0.34], ["calm", 0.08], ["fog", 0.14], ["rain", 0.22], ["heat", 0.02], ["cold", 0.08], ["storm", 0.08], ["thunder", 0.04]],
+    autumn: { name: "autumn", icon: "leaf", temp: -0.5, nightFrom: 15, dusk: [13.5, 16.5], dawn: [21.75, 24], garden: 0.7, yield: 1, forage: 1.25, fish: 1, hunt: 1.05, eggs: 0.35,
+      odds: [["clear", 0.30], ["calm", 0.06], ["fog", 0.16], ["rain", 0.26], ["heat", 0.01], ["cold", 0.10], ["storm", 0.07], ["thunder", 0.04]],
       turn: "The season turns: autumn is here, and winter is on its way. Time to put food by." },
-    winter: { name: "winter", icon: "snow", nightFrom: 14, dusk: [13, 16], dawn: [22, 24], garden: 0.35, yield: 0.6, forage: 0.65, fish: 0.8, hunt: 0.85, eggs: 0.15,
-      odds: [["clear", 0.34], ["calm", 0.10], ["fog", 0.08], ["rain", 0.16], ["heat", 0], ["cold", 0.20], ["storm", 0.10], ["thunder", 0.02]],
+    winter: { name: "winter", icon: "snow", temp: -2, nightFrom: 14, dusk: [13, 16], dawn: [22, 24], garden: 0.35, yield: 0.6, forage: 0.65, fish: 0.8, hunt: 0.85, eggs: 0.15,
+      odds: [["clear", 0.30], ["calm", 0.08], ["fog", 0.08], ["rain", 0.14], ["heat", 0], ["cold", 0.26], ["storm", 0.12], ["thunder", 0.02]],
       turn: "The season turns: winter is here, with short days and long, cold nights." }
   };
   const seasonOfDay = day => SEASON_ORDER[Math.floor(((Math.max(1, isInt(day) ? day : 1) - 1) % YEAR_LEN) / SEASON_LEN)];
@@ -79,7 +79,7 @@
     thunder: { name: "thunderstorm", icon: "thunder", level: 4, chill: -2, drain: 3, work: 0.22, wet: 14, thirst: 1, dry: 0, spoil: 1.1, sight: 0.08, rest: 0.65, pred: 0.5, fire: 0, bolt: 0.004, start: "Thunder cracks overhead and the sky opens.", sign: "Towering clouds, birds gone quiet and a charge in the air" }
   };
   // The kinds a whole day can have (overcast and drizzle are only the sky turning). WEATHER_ODDS is the spring
-  // (balanced) table; each season draws from its own shares in SEASONS, and the four average back near these.
+  // (mild) table; each season draws from its own shares in SEASONS.
   const WEATHER_DAILY = ["clear", "calm", "fog", "rain", "heat", "cold", "storm", "thunder"];
   const WEATHER_ODDS = SEASONS.spring.odds;
   const WEATHER_STAY = 0.35, SPELL_BLOCK = 30;
@@ -114,6 +114,7 @@
   function wx(s) {
     const day = dayNum(s.time), a = weatherOfDay(s.wseed, day), b = weatherOfDay(s.wseed, day + 1), p = turnShare(s.time), row = { ...WEATHER[weatherOf(s)] };
     if (p > 0 && a !== b) for (const k of WX_NUM) row[k] = WEATHER[a][k] + (WEATHER[b][k] - WEATHER[a][k]) * p;
+    row.chill += SEASONS[seasonAt(s.time)].temp; // the season's own warmth, under whatever weather
     return row;
   }
   // What to say when the sky changes from one code to the next.

@@ -28,7 +28,11 @@ test("weather is deterministic, comes in spells, and every daily kind occurs at 
     if (d > 2 && k === S.weatherOfDay(seed, d - 1)) same++;
   }
   assert.ok(same / total > 0.42 && same / total < 0.56, "spells: same as yesterday " + (same / total).toFixed(3));
-  for (const [k, share] of S.WEATHER_ODDS) assert.ok(Math.abs(n[k] / total - share) < 0.03, k + " " + (n[k] / total).toFixed(3));
+  // A full year mixes the four season tables, so compare against their average share.
+  for (const k of S.WEATHER_DAILY) {
+    const share = Object.values(S.SEASONS).reduce((a, s) => a + s.odds.find(([x]) => x === k)[1], 0) / 4;
+    assert.ok(Math.abs(n[k] / total - share) < 0.03, k + " " + (n[k] / total).toFixed(3) + " vs " + share.toFixed(3));
+  }
 });
 
 test("the sky turns gradually into and out of the new kinds", () => {
@@ -82,7 +86,7 @@ test("heatwave: thirst drains faster, food turns sooner, racks dry faster, light
 
 test("cold snap: chill on top of the day, food keeps longer, drying slows, garments matter more", () => {
   const warmth = (kind, o = {}) => { const g = at(kind, { warmth: 80, worn: {}, ...o }); S.tick(g, "work", NEVER, world); return g.warmth; };
-  assert.equal(warmth("cold"), 80 + S.WARM.day + S.WEATHER.cold.chill);
+  assert.equal(warmth("cold"), 80 + S.WARM.day + S.WEATHER.cold.chill + S.SEASONS[S.seasonOfDay(dayOf("cold"))].temp);
   assert.ok(warmth("cold", { worn: { body: "hidecoat", head: "hidecap" } }) > warmth("cold"), "clothes keep the cold out");
   const rot = kind => { const g = at(kind); g.inv.fish = 1; g.batches.fish = [[1, g.time - 80]]; S.tick(g, "work", NEVER, world); return g.inv.fish; };
   assert.equal(rot("clear"), 0, "80-tick fish is gone in clear weather");
