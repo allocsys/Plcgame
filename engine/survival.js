@@ -201,6 +201,30 @@
   const gameAt = (world, x, y) => animals(world).find(a => a.kind !== "fish" && a.x === x && a.y === y)?.kind || null;
   const shoalNear = (world, x, y) => animals(world).some(a => a.kind === "fish" && Math.abs(a.x - x) + Math.abs(a.y - y) === 1);
 
+  // ---- Depletion ----
+  // Ground, trees, shoals and game run out. Each success takes one unit from that tile; a unit grows back every `back` ticks. Saved as
+  // s.used = { "act:x,y": [units taken, time of the last take] }, so nothing needs updating per tick.
+  const STOCKS = { forage: { cap: 4, back: 12 }, chop: { cap: 6, back: 16 }, fish: { cap: 6, back: 8 }, hunt: { cap: 3, back: 24 } };
+  const MAX_USED = 200;
+  const usedAt = (s, act, x, y) => {
+    const u = s.used?.[act + ":" + x + "," + y];
+    return u ? Math.max(0, u[0] - Math.max(0, s.time - u[1]) / STOCKS[act].back) : 0;
+  };
+  const spent = (s, act, x, y) => !!STOCKS[act] && usedAt(s, act, x, y) > STOCKS[act].cap - 1; // not a whole unit left
+  // 0 while at least half is left, up to 0.5 as the last of it goes: thinner pickings before it runs out.
+  const thinned = (s, act, x = s.x, y = s.y) => STOCKS[act] ? Math.max(0, usedAt(s, act, x, y) / STOCKS[act].cap - 0.5) : 0;
+  function take(s, act, x = s.x, y = s.y) {
+    if (!STOCKS[act]) return;
+    const used = { ...s.used, [act + ":" + x + "," + y]: [usedAt(s, act, x, y) + 1, s.time] };
+    const keys = Object.keys(used);
+    if (keys.length > MAX_USED) for (const k of keys.sort((a, b) => used[a][1] - used[b][1]).slice(0, keys.length - MAX_USED)) delete used[k];
+    s.used = used;
+  }
+  const cleanUsed = (v, time) => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {})
+    .filter(([k, u]) => /^(forage|chop|fish|hunt):\d+,\d+$/.test(k) && Array.isArray(u) && Number.isFinite(u[0]) && u[0] > 0 && isInt(u[1]))
+    .slice(-MAX_USED).map(([k, u]) => [k, [Math.min(u[0], 20), clamp(u[1], 0, time)]]));
+  const SPENT_MSG = { forage: "This patch is picked clean.", chop: "There is no loose wood left here.", fish: "This stretch is fished out.", hunt: "The game has moved off from here." };
+
   // ---- Targets by kind ----
   // The AI (or a tap) names a kind of place; the engine finds the nearest tile that fits, so nobody has to guess coordinates.
   // water = a land tile with water next to it (where you can fish and drink); fire = next to a burning fire; forage = grass or forest.
@@ -208,7 +232,7 @@
     water: "You make your way to the water's edge.", forest: "You head into the trees.", rocks: "You climb up to the rocks.",
     sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.", remains: "You make your way to the old camp.",
     swamp: "You wade into the swamp.", hills: "You climb into the hills.",
-    forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge.", bed: "You go back to your bed of leaves."
+    fishing: "You look for a place to fish.", forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge.", bed: "You go back to your bed of leaves."
   };
   const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains"]; // what a plan may ask for (forage and game are internal)
   const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills" };
@@ -218,15 +242,16 @@
     const c = tile(w, x, y);
     switch (kind) {
       case "water": return walkable(w, x, y) && nearTile(w, x, y, "W");
-      case "forest": return c === "F";
+      case "forest": return c === "F" && !spent(s, "chop", x, y);
+      case "fishing": return walkable(w, x, y) && nearTile(w, x, y, "W") && !spent(s, "fish", x, y);
       case "rocks": return c === "R";
       case "sand": return c === "S";
       case "grass": return c === "G";
       case "swamp": return c === "M";
       case "hills": return c === "H";
-      case "forage": return c === "G" || c === "F" || c === "M" || c === "H";
+      case "forage": return (c === "G" || c === "F" || c === "M" || c === "H") && !spent(s, "forage", x, y);
       case "drink": return walkable(w, x, y) && (raining(s) || nearTile(w, x, y, "W")); // clean-ish water: the shore, or anywhere in the rain (swamps are only drunk from underfoot)
-      case "game": return c === "F" || (walkable(w, x, y) && !!gameAt(w, x, y));
+      case "game": return (c === "F" || (walkable(w, x, y) && !!gameAt(w, x, y))) && !spent(s, "hunt", x, y);
       case "fire": return (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1);
       case "shelter": return (s.shelters || []).includes(x + "," + y);
       case "bed": return (s.beds || []).includes(x + "," + y);
@@ -296,7 +321,7 @@
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), fresh: emptyFresh(0), spear: false, fires: [], shelters: [], beds: [], signalDays: [], camps: [],
+      inv: emptyInv(), fresh: emptyFresh(0), spear: false, fires: [], shelters: [], beds: [], signalDays: [], camps: [], used: {},
       debt: Cd.emptyDebt(), wet: 0, worn: startWear(c), gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
@@ -410,6 +435,7 @@
     for (const k of RAW) out.fresh[k] = isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time; // old saves: the stock counts as fresh
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
     out.camps = cleanCamps(s.camps, world);
+    out.used = cleanUsed(s.used, out.time);
     out.escaped = s.escaped === true;
     out.over = s.over === true || out.hp <= 0 || out.escaped;
     out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : out.hp <= 0 ? "died" : null;
@@ -487,7 +513,7 @@
     if (!["forage", "fish", "hunt", "chop"].includes(act)) return 1;
     const place = act === "fish" ? (shoalNear(world, s.x, s.y) ? 0.25 : 0) : act === "hunt" ? (gameAt(world, s.x, s.y) ? 0.15 : 0) : act === "forage" ? (tile(world, s.x, s.y) === "F" ? 0.1 : 0) : 0;
     const tool = s.spear ? (act === "fish" ? 0.15 : act === "hunt" ? 0.1 : 0) : 0;
-    return clamp(1 + place + tool + 0.03 * skillOf(s, act) + 0.5 * mods(s).work - strain(s) - 0.2 * gloom(s) - (sheltered(s) ? 0 : 1.5 * wx(s).work) + 0.1 * fortune(s) + Cd.effects(s).haul + (act === "chop" || act === "hunt" ? mods(s).haul : 0), 0.5, 1.6);
+    return clamp(1 + place + tool + 0.03 * skillOf(s, act) + 0.5 * mods(s).work - strain(s) - 0.2 * gloom(s) - (sheltered(s) ? 0 : 1.5 * wx(s).work) + 0.1 * fortune(s) + Cd.effects(s).haul + (act === "chop" || act === "hunt" ? mods(s).haul : 0) - 0.6 * thinned(s, act), 0.5, 1.6);
   }
   const haul = (base, f) => Math.max(1, Math.round(base * f));
   // Time an act takes for this character, as expected before any luck: skilled hands are quicker, strain and weather slow it.
@@ -514,7 +540,7 @@
     const bonus = (act === "forage" && code === "F" ? 0.15 : 0) + (act === "hunt" && gameAt(world, s.x, s.y) === "deer" ? 0.2 : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
     const spear = s.spear ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0;
     const m = mods(s), hurt = strain(s);
-    let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt + FORTUNE * fortune(s) + (["forage", "fish", "hunt"].includes(act) ? m.sense : 0);
+    let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt + FORTUNE * fortune(s) + (["forage", "fish", "hunt"].includes(act) ? m.sense : 0) - 0.3 * thinned(s, act);
     if (act === "fire") p += (dry(s) ? (weatherOf(s) === "drizzle" && !sheltered(s) ? -0.08 : 0) : -0.2) + (sheltered(s) ? 0.05 : 0);
     else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) + (opts?.sneak ? SNEAK_SHOT : 0) : 0) - (fireNear(s) ? 0 : 0.15 * (1 - daylight(s.time))) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
@@ -664,6 +690,7 @@
     const forest = code === "F", water = nearTile(world, s.x, s.y, "W"), inv = s.inv;
     // The roll itself carries the luck: the best slice of a success is a stroke of luck (+1 haul, a tick saved on a long job), the worst
     // slice of a failure a mishap (a tick lost). No extra random numbers are drawn.
+    if (spent(s, act, s.x, s.y)) return r(false, SPENT_MSG[act]);
     let luck = 0;
     const roll = () => {
       const p = chance(s, act, world, opts), u = rng(), ok = u < p;
@@ -674,7 +701,9 @@
     const fate = ok => ok ? (luck > 0 ? " A stroke of luck." : "") : luck < 0 ? " Bad luck." : "";
     const f = plenty(s, act, world), bonus = () => luck > 0 ? 1 : 0;
     const c = { s, world, rng, opts, a, code, r, forest, water, inv, roll, spend, fate, f, bonus, act };
-    return ACTS[a.runAs || act].run(c, env());
+    const out = ACTS[a.runAs || act].run(c, env());
+    if (out.ok) take(s, act);
+    return out;
   }
 
   // ---- Plans ----
@@ -738,7 +767,7 @@
   function goKind(s, world, kind, ctx, events, rng, quiet) {
     if (atKind(s, world, kind, s.x, s.y)) { if (!quiet) events.push({ act: "goto", ok: true, msg: "You are already there.", notes: [] }); return true; }
     const t = findNear(world, s, kind);
-    if (!t) { events.push({ act: "goto", ok: false, msg: "You find no " + (kind === "forage" ? "good ground" : kind) + " within reach.", notes: [] }); return false; }
+    if (!t) { events.push({ act: "goto", ok: false, msg: "You find no " + (kind === "forage" ? "good ground" : kind === "fishing" ? "water" : kind) + " within reach.", notes: [] }); return false; }
     return walkTo(s, world, t[0], t[1], ctx, events, rng, KIND_TEXT[kind]);
   }
 
@@ -751,7 +780,7 @@
   // Where the next meal should come from. After two empty tries at one source, the other is tried.
   function foodSource(s, w, tries, needRaw) {
     const opts = [];
-    if (nearKind(s, w, "water")) opts.push("fish");
+    if (nearKind(s, w, "fishing")) opts.push("fish");
     if (nearKind(s, w, "game") && !Cd.shuns(s, "hunt")) opts.push("hunt"); // too worn out to choose a risky hunt himself (a typed hunt still goes ahead)
     if (!needRaw && nearKind(s, w, "forage")) {
       // Berries are the quick answer in daylight; in the dark or foul weather a fish is no worse a bet.
@@ -943,7 +972,7 @@
       + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". PACK: " + invText(s.inv) + ". "
       + "Wearing: " + (SLOTS.map(k => GARMENTS[s.worn?.[k]]?.name).filter(Boolean).join(", ") || "nothing") + (s.gear?.length ? " (also carrying: " + s.gear.map(g => GARMENTS[g].name).join(", ") + ")" : "") + ", " + wetLabel(s.wet) + (Cd.labels(s).length ? ", " + Cd.labels(s).join(", ") : "") + (stiff(s) ? ", stiff from the ground" : "") + (overheating(s) ? ", overheating" : "") + ". " + (bedHere(s) ? (sheltered(s) ? "A bed of leaves is laid in your shelter here. " : "A bed of leaves is here. ") : "")
       + (gameAt(world, s.x, s.y) ? "There are " + gameAt(world, s.x, s.y) + " tracks here. " : "") + (shoalNear(world, s.x, s.y) ? "Fish shoal in the water here. " : "")
-      + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
+      + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
   function mapText(world) {
@@ -958,7 +987,7 @@
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
-    MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
+    STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
