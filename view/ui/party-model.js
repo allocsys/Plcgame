@@ -1,0 +1,125 @@
+// Party UI view-model (plan.md Companion C5): the pure decisions behind the
+// candidate picker, party strip, actor sheet and dialogue panel — selection
+// limits, chip text, proposal wording and outcome lines. No DOM, no engine:
+// the app passes plain data in (Hud.party, candidate cards) and the view
+// (view/ui/party.js) draws what this returns. Unit-tested in tests/view/.
+
+// One shirt/avatar colour per actor id, so a companion reads the same on the
+// map, in the strip and on their sheet. The hero keeps the classic red.
+export const COLOURS = ["#d9573f", "#3f7fd9", "#8a5fd0", "#2e9e6b", "#c9a83c"];
+export const colourFor = id => COLOURS[Math.abs(Number.isInteger(id) ? id : 0) % COLOURS.length];
+export const initialOf = name => (String(name || "?").trim()[0] || "?").toUpperCase();
+
+// ---- Candidate picker ----
+// Toggle one candidate in the selection. At the cap, picking a new face is a
+// no-op (the view greys the rest); picking a chosen face frees the slot.
+// Solo (an empty selection) is always allowed.
+export function togglePick(selected, i, cap = 2) {
+  const cur = Array.isArray(selected) ? selected : [];
+  if (cur.includes(i)) return cur.filter(x => x !== i);
+  return cur.length >= cap ? cur : [...cur, i];
+}
+export const pickFull = (selected, cap = 2) => (selected || []).length >= cap;
+// The confirm button says exactly who washes ashore with you.
+export function pickLabel(cards, selected) {
+  const names = (selected || []).map(i => cards[i]?.name).filter(Boolean);
+  return !names.length ? "Start solo" : "Start with " + names.join(" & ");
+}
+// One candidate card's blurb: background line plus trait names, plain text.
+export const cardBlurb = card => card?.blurb || ""; // traits get their own line on the card
+
+// ---- Party strip ----
+// Chips for the living companions plus a waiting newcomer. A lone hero (and
+// no newcomer) gives no chips at all, so the lone-hero UI stays identical.
+export const STANCE_LABEL = { follow: "following", work: "working", guard: "guarding camp" };
+export const STANCE_ICON = { follow: "follow", work: "hammer", guard: "guard" };
+// Task label already carries its reason ("fishing — hungry"); never double it.
+export const taskText = task => !task ? "" : task.reason && !task.label.includes(task.reason)
+  ? task.label + " — " + task.reason : task.label;
+export function chips(party) {
+  const out = (party?.actors || []).filter(a => !a.hero && a.alive).map(a => ({
+    id: a.id, name: a.name, initial: initialOf(a.name), colour: colourFor(a.id),
+    moodBand: a.moodBand, moodClass: ["low", "despairing"].includes(a.moodBand) ? "low" : ["hopeful", "elated"].includes(a.moodBand) ? "high" : "mid", stance: a.stance, stanceIcon: STANCE_ICON[a.stance] || "follow",
+    taskText: a.task ? taskText(a.task) : STANCE_LABEL[a.stance] || a.stance,
+    newcomer: false
+  }));
+  if (party?.newcomer) out.push({
+    id: null, name: party.newcomer.name, initial: initialOf(party.newcomer.name), colour: "#9db3a4",
+    moodBand: null, stance: null, stanceIcon: "person", taskText: "waiting — tap to meet them", newcomer: true
+  });
+  return out;
+}
+export const hasPartyChrome = party => chips(party).length > 0;
+
+// ---- Dialogue ----
+// The proposal buttons. `proposal` is the plain shape the engine's
+// makeProposal/persuade take; the app fills in nothing else.
+export const PROPOSALS = [
+  { key: "follow", label: "Follow me", icon: "follow", proposal: { kind: "stance", stance: "follow" } },
+  { key: "work", label: "Work on your own", icon: "hammer", proposal: { kind: "stance", stance: "work" } },
+  { key: "guard", label: "Guard the camp", icon: "guard", proposal: { kind: "stance", stance: "guard" } },
+  { key: "rest", label: "Rest", icon: "moon", proposal: { kind: "rest" } },
+  { key: "share", label: "Share food", icon: "share", proposal: { kind: "share" } },
+  { key: "split", label: "Split up", icon: "party", proposal: { kind: "split" } }
+];
+// How a proposal reads in a sentence, for counter-offers and log lines.
+export function proposalLabel(p) {
+  if (!p) return "that";
+  if (p.kind === "stance") return { follow: "follow you", work: "work on their own", guard: "guard the camp" }[p.stance] || "change stance";
+  if (p.kind === "rest") return "rest first";
+  if (p.kind === "share") return "share food first";
+  if (p.kind === "split") return "split up";
+  if (p.kind === "join") return "camp at the edge first and decide later";
+  if (p.kind === "do") return p.act || "do that";
+  if (p.kind === "go") return "go to " + (p.to || "there");
+  return p.kind;
+}
+// The outcome of a persuasion roll as one readable line. Reasons come from
+// the engine; the counter-offer is named so it can be accepted as-is.
+export function outcomeLine(name, result, original) {
+  if (!result) return "";
+  const why = result.reasons?.length ? " (" + result.reasons.join("; ") + ")" : "";
+  if (result.outcome === "accept") return name + " agrees." + why;
+  if (result.outcome === "counter") return name + " counters: " + proposalLabel(result.counter) +
+    (original && proposalLabel(result.counter) === proposalLabel(original) ? ", but on their terms" : "") + "." + why;
+  if (result.outcome === "full") return "The party is full — there is no room for " + name + " just now.";
+  if (result.outcome === "none") return "Nobody is waiting any more.";
+  return name + " refuses." + why;
+}
+// How a newcomer is introduced, by where they came from.
+export function arrivalLine(kind, name) {
+  return kind === "wreck" ? name + " survived the wreck and has been living rough near it."
+    : kind === "cave" ? name + " has been sheltering in the cave, alone."
+    : name + " washed ashore in the storm and is still standing.";
+}
+
+// ---- Rationing and needs ----
+export const RATIONS = [
+  { key: "equal", label: "Equal shares" },
+  { key: "need", label: "By need" },
+  { key: "heroFirst", label: "Hero first" }
+];
+export const rationLabel = key => RATIONS.find(r => r.key === key)?.label || "Equal shares";
+// Need rows for an actor sheet: health first, then the four needs, low flagged.
+export function needRows(actor) {
+  if (!actor) return [];
+  const n = actor.needs || {};
+  return [
+    { label: "Health", pct: actor.max ? Math.round(actor.hp / actor.max * 100) : 0, text: actor.hp + "/" + actor.max },
+    ...[["hunger", "Hunger"], ["thirst", "Thirst"], ["warmth", "Warmth"], ["energy", "Energy"]]
+      .map(([k, label]) => ({ label, pct: Math.round(n[k] ?? 0), text: String(Math.round(n[k] ?? 0)) }))
+  ].map(r => ({ ...r, low: r.pct < 30 }));
+}
+// Relation read for a companion sheet: labels, with the numbers kept small
+// and honest beside them. Conduct is only ever a label (never a raw score).
+export function relationRows(actor) {
+  if (!actor || actor.hero) return [];
+  return [
+    { label: "Bond", text: (actor.bondLabel || "") + " (" + actor.bond + ")" },
+    { label: "Respect", text: String(actor.respect) },
+    { label: "Grievance", text: actor.grievance ? String(actor.grievance) : "none" },
+    { label: "Mood", text: actor.moodBand + " (" + actor.mood + ")" },
+    { label: "Stance", text: STANCE_LABEL[actor.stance] || actor.stance },
+    { label: "Task", text: actor.task ? taskText(actor.task) : "nothing just now" }
+  ];
+}

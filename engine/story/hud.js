@@ -116,6 +116,11 @@ let __api;
   // how dark it is. A site is only drawn once found, so the map never gives one away.
   const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => f.signal ? { x: f.x, y: f.y, signal: true } : { x: f.x, y: f.y }), racks: g.racks || [], huts: (g.huts || []).map(p => p.split(",").map(Number)), stores: (g.stores || []).map(t => [t.x, t.y]), firepits: g.firepits || [], lookouts: g.lookouts || [], gardens: (g.gardens || []).map(t => ({ x: t.x, y: t.y, planted: t.planted != null, ripe: Survival.gardenRipe(g, t) })), benches: g.benches || [], raft: g.raft ? { x: g.raft.x, y: g.raft.y, hull: g.raft.hull } : null, torch: Survival.torchLit(g), bow: Survival.hasTool(g, "bow") && g.inv.arrows > 0, glint: g.inv.mirror > 0 && Survival.shipToday(g) && Survival.mirrorSky(g), traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), weather: Survival.weatherOf(g), season: Survival.seasonOf(g), worn: g.worn || {}, days: Math.floor(g.time / 24),
     dog: Survival.dogPresent(g) ? (() => { const d = Survival.dogOf(g); return { x: d.x, y: d.y, state: d.state, following: d.following, injury: d.injury, hunger: d.hunger, name: d.name }; })() : null,
+    // Living companions and a waiting newcomer as map figures (C5): position,
+    // worn clothes and current task act (the pose), so the iso scene can draw
+    // each actor distinctly. Empty/null for a lone hero.
+    actors: Survival.actorsOf(g).slice(1).filter(a => a.hp > 0).map(a => ({ id: a.id, name: Survival.actorName(a), x: a.x, y: a.y, worn: a.worn || {}, stance: a.stance || "follow", act: a.task?.act || null })),
+    newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", x: g.newcomer.x, y: g.newcomer.y } : null,
     predator: g.predators?.last != null && Survival.isNight(g.time) && Survival.dayNum(g.predators.last) === Survival.dayNum(g.time) }); // its eyes linger the night it closed in
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
   function after(sc, step) {
@@ -153,14 +158,27 @@ let __api;
   // The party as plain data for the HUD (M1/C3/L1): per-actor mood and
   // relation, plus the conduct read (a label, not the raw number) and the
   // rationing policy. Data only — the view branch decides how it draws.
+  // A character spec as sheet data (C5 picker/arrival/actor sheet): the app
+  // words background/trait/stat names, so keys travel as-is.
+  const sheetOf = c => c ? { name: c.name || "A stranger", age: c.age, bg: c.bg, traits: [...(c.traits || [])],
+    stats: Object.fromEntries(["int", "intuition", "strength", "endurance", "dex", "will"].map(k => [k, c[k]])) } : null;
   const party = g => ({
     conduct: Survival.conductLabel(g), ration: g.ration || "equal",
-    newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", kind: g.newcomer.kind } : null,
+    newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", kind: g.newcomer.kind,
+      x: g.newcomer.x, y: g.newcomer.y, arrivedAt: g.newcomer.arrivedAt, leavesAt: g.newcomer.leavesAt,
+      char: sheetOf(g.newcomer.char) } : null,
     actors: Survival.actorsOf(g).map((a, i) => ({ id: a.id, name: Survival.actorName(a), hero: i === 0, alive: a.hp > 0,
-      hp: a.hp, max: a.max, mood: Math.round(Survival.moodOf(a)), moodBand: Survival.moodBand(a).kind,
+      x: a.x, y: a.y, hp: a.hp, max: a.max, mood: Math.round(Survival.moodOf(a)), moodBand: Survival.moodBand(a).kind,
       bond: i === 0 ? null : Math.round(a.rel?.bond ?? 45), respect: i === 0 ? null : Math.round(a.rel?.respect ?? 45),
       bondLabel: i === 0 ? null : Survival.bondLabel(a), grievance: i === 0 ? 0 : Math.round(a.rel?.grievance ?? 0),
       stance: a.stance || "follow", campSense: Math.round(a.campSense || 0),
+      char: sheetOf(a.char),
+      needs: Object.fromEntries(["hunger", "thirst", "warmth", "energy"].map(k => [k, Math.round(a[k] ?? 0)])),
+      pack: Object.entries(Survival.ITEMS).filter(([k]) => (a.inv?.[k] || 0) > 0)
+        .map(([k, it]) => ({ key: k, name: it.name, icon: it.icon, n: a.inv[k] })),
+      gear: Survival.SLOTS.map(k => a.worn?.[k]).filter(Boolean).map(k => Survival.GARMENTS[k]?.name || k),
+      tools: Object.keys(Survival.TOOLS).filter(k => Survival.toolUses(Survival.actorView(g, a), k) > 0)
+        .map(k => ({ key: k, name: Survival.TOOLS[k].name, uses: Survival.toolUses(Survival.actorView(g, a), k) })),
       task: a.task ? { act: a.task.act, label: Survival.taskLabel(a.task), reason: a.task.reason || "" } : null }))
   });
 

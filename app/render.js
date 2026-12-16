@@ -57,7 +57,7 @@ export function createRender(A) {
     paintMeters(Survival.vitals(g)); paintClock(g.time);
     document.body.classList.toggle("fire", Survival.fireNear(g));
     HudView.badges(Hud.badges(g, w)); paintSky(g.time);
-    Panels.closeMenu(false); A.drawHotbar(g);
+    Panels.closeMenu(false); A.drawHotbar(g); A.drawParty?.(); // party strip + arrival prompt (C5); absent for a lone hero
     drawMap();
     $("#peek").textContent = Hud.peek(A.S.log, A.busy, A.thinking);
     $("#choices").replaceChildren(...((A.busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), A.S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => A.send(c); return b }),

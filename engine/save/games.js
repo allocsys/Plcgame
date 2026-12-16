@@ -16,7 +16,7 @@ export const cleanLog = l => (Array.isArray(l) ? l : []).filter(e => Array.isArr
 // A fresh game from a seed: { v, world, g, log, h, mem, choices }.
 export function fresh(seed, char, opts) {
   const world = Sv.genWorld(seed);
-  const g = Sv.newGame(world, char);
+  const g = Sv.newGame(world, char, opts?.party || []); // opts.party: picked companion specs (C5)
   return { v: SAVE_V, name: "", mode: opts?.mode === "permadeath" ? "permadeath" : "normal", legacy: [], world, g, log: [], h: [], mem: Mem.emptyMem(), choices: [], ...startMarks(g, world) };
 }
 // Validate a stored save. Returns a safe save or null (then the caller starts a new game).
