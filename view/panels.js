@@ -3,8 +3,13 @@
   "use strict";
   const $ = s => document.querySelector(s);
   const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e };
-  // { tag, text, cls? } or { tag: "ul", items }
+  // { tag, text, cls? }, { tag: "ul", items } or { tag: "dl", rows: [[name, value, note?]] }
   const blocks = list => list.map(b => {
+    if (b.tag == "dl") {
+      const e = make("dl");
+      e.append(...b.rows.map(([name, value, note]) => { const r = make("div"); r.append(make("dt", name), make("dd", value)); if (note) r.append(make("small", note)); return r }));
+      return e
+    }
     if (b.tag != "ul") return make(b.tag, b.text, b.cls);
     const e = make("ul"); e.append(...b.items.map(t => make("li", t))); return e
   });

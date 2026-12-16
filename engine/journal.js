@@ -27,25 +27,29 @@
 
   function skill(g, k) {
     const xp = g.xp[k], n = Ch.levelOf(xp);
-    return cap(k) + " " + n + (n < Ch.MAX_LEVEL ? " (" + Math.floor((xp - Ch.xpFor(n)) / (Ch.xpFor(n + 1) - Ch.xpFor(n)) * 100) + "% to " + (n + 1) + ")" : "");
+    return n + (n < Ch.MAX_LEVEL ? " (" + Math.floor((xp - Ch.xpFor(n)) / (Ch.xpFor(n + 1) - Ch.xpFor(n)) * 100) + "% to " + (n + 1) + ")" : "");
   }
   function garment(n) {
     if (!n) return "nothing";
     const d = Survival.GARMENTS[n];
     return d.name + " (" + Math.round(d.warm * 100) + "% warmer, sheds " + Math.round(d.rain * 100) + "% of rain)";
   }
+  // The sheet is split into pages so none is a long scroll: [{ title, blocks }]. A "dl" block is rows of [name, value, note?].
+  const dl = rows => ({ tag: "dl", rows });
   function sheet(S) {
     const g = S.g, c = g.char, B = Ch.BACKGROUNDS[c.bg];
     const found = (g.camps || []).filter(k => k.found), known = Object.keys(Ch.TOPICS).filter(k => Ch.knows(c, g.xp, g.lessons, k));
-    return [h((c.name || "The castaway") + ", " + c.age), p(B.name + ". " + B.info), h("Stats"), ...Object.entries(Ch.STATS).map(([k, d]) => p(d.name + " " + c[k] + "/5: " + d.info)),
+    const about = [h((c.name || "The castaway") + ", " + c.age), p(B.name + ". " + B.info),
       ...(S.mode === "permadeath" ? [p("Permadeath: one life. If he dies, he is gone for good.")] : []),
+      ...(c.traits.length ? [h("Traits"), dl(c.traits.map(k => { const t = Ch.TRAITS[k]; return [t.name, "", [t.up, t.down].filter(Boolean).join("; ")] }))] : []),
       ...(S.legacy.length ? [h("Before you"), ...S.legacy.map(r => p((r.name || "A castaway") + ", " + Ch.BACKGROUNDS[r.bg].name.toLowerCase() + ", lasted " + days(r.days) + " and " + r.cause + "."))] : []),
-      ...(found.length ? [h("Remains found"), ...found.map(k => p(k.who + "'s camp at " + k.x + "," + k.y))] : []),
-      ...c.traits.map(k => { const t = Ch.TRAITS[k]; return p(t.name + ": " + [t.up, t.down].filter(Boolean).join("; ")) }),
-      h("Skills"), ...Ch.SKILLS.map(k => p(skill(g, k))),
-      h("Clothing"), ...[...Survival.SLOTS.map(k => [k, g.worn[k]]), ...(g.gear || []).map(n => ["pack", n])].map(([k, n]) => p(cap(k) + ": " + garment(n))), p("You are " + Survival.wetLabel(g.wet) + "."),
-      h("Condition"), ...Cond.report(g).map(r => p(cap(r.key) + ": " + (r.now ? r.now + " (" + r.nowWhy + ")" : "fine") + ". Debt " + r.debt + "/100" + (r.long ? ", " + r.long + " (" + r.longWhy + ")" : "") + ".")),
-      h("Knows"), ...(known.length ? known.map(k => p(Ch.TOPICS[k])) : [p("Nothing in particular yet. Mistakes teach.")])];
+      ...(found.length ? [h("Remains found"), ...found.map(k => p(k.who + "'s camp at " + k.x + "," + k.y))] : [])];
+    const abilities = [h("Stats"), dl(Object.entries(Ch.STATS).map(([k, d]) => [d.name, c[k] + "/5", d.info])),
+      h("Skills"), dl(Ch.SKILLS.map(k => [cap(k), skill(g, k)]))];
+    const condition = [h("Condition"), dl(Cond.report(g).map(r => [cap(r.key), r.now ? r.now : "fine", (r.now ? r.nowWhy + ". " : "") + "Debt " + r.debt + "/100" + (r.long ? ", " + r.long + " (" + r.longWhy + ")" : "")])),
+      h("Clothing"), dl([...Survival.SLOTS.map(k => [k, g.worn[k]]), ...(g.gear || []).map(n => ["pack", n])].map(([k, n]) => [cap(k), garment(n)])), p("You are " + Survival.wetLabel(g.wet) + ".")];
+    const knows = [h("Knows"), ...(known.length ? known.map(k => p(Ch.TOPICS[k])) : [p("Nothing in particular yet. Mistakes teach.")])];
+    return [{ title: "About", blocks: about }, { title: "Abilities", blocks: abilities }, { title: "Condition", blocks: condition }, { title: "Knows", blocks: knows }];
   }
 
   const api = { journal, sheet };
