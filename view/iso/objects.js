@@ -9,8 +9,9 @@ import { ell, ells, line, poly, pt } from "./paint.js";
 
 // part: "base" is the static tent, "pennant" the fluttering flag repainted per frame; no part paints both.
 // up = { cap, ins } (tent expansions/insulation): cap 2 adds a lean-to wing
-// on the right, cap 3 a second wing on the left; ins 1 layers hide panels
-// and a door flap, ins 2 adds clay-daub bands over the walls.
+// on the right, cap 3 a second wing on the left; ins 1 wraps both slopes
+// in dark stitched hide, ins 2 adds a pale clay skirt and terracotta band
+// — both read at phone size, unlike a tint change.
 export function drawTent(x, p, s, t, part, up = {}) {
   const cap = up.cap || 1, ins = up.ins || 0;
   if (part !== "pennant") {
@@ -32,19 +33,27 @@ export function drawTent(x, p, s, t, part, up = {}) {
       line(x, pt(p, s, 16.5, 3.4), pt(p, s, 13, -6.5), "rgba(90,70,40,.55)", .8 * s);
       poly(x, [pt(p, s, 11.4, 3.4), pt(p, s, 13.6, 3.4), pt(p, s, 12.5, -1.5)], "#3a2e1e");
     }
-    if (ins >= 1) { // hide panels stitched over both slopes
-      poly(x, [pt(p, s, -7.6, 1.2), pt(p, s, -3.4, 1.2), pt(p, s, -2.2, -5.4), pt(p, s, -5.2, -5.4)], "rgba(146,104,66,.85)");
-      poly(x, [pt(p, s, 3.4, 1.2), pt(p, s, 7.6, 1.2), pt(p, s, 5.2, -5.4), pt(p, s, 2.2, -5.4)], "rgba(128,90,56,.85)");
-      line(x, pt(p, s, -7.6, 1.2), pt(p, s, -5.2, -5.4), "rgba(70,48,26,.6)", .6 * s);
-      line(x, pt(p, s, 7.6, 1.2), pt(p, s, 5.2, -5.4), "rgba(70,48,26,.6)", .6 * s);
+    if (ins >= 1) { // dark hide wrapped over both slopes, pale stitching along the top seam
+      poly(x, [pt(p, s, -9.4, 3), pt(p, s, 0, 3), pt(p, s, 0, -9.2), pt(p, s, -4.6, -9.2)], "#7a4a28");
+      poly(x, [pt(p, s, 0, 3), pt(p, s, 9.4, 3), pt(p, s, 4.6, -9.2), pt(p, s, 0, -9.2)], "#633b1f");
+      for (let i = 0; i < 4; i++) { // stitch dashes
+        line(x, pt(p, s, -4.4 + i * 1.1, -8.6 + i * .2), pt(p, s, -3.9 + i * 1.1, -8.5 + i * .2), "#e8d5ae", .9 * s);
+        line(x, pt(p, s, 4.4 - i * 1.1, -8.6 + i * .2), pt(p, s, 3.9 - i * 1.1, -8.5 + i * .2), "#e8d5ae", .9 * s);
+      }
+      line(x, pt(p, s, -9.4, 3), pt(p, s, 9.4, 3), "#4a2e16", 1.4 * s); // rolled eave
     }
-    if (ins >= 2) { // clay-daub bands sealing the lower walls
-      poly(x, [pt(p, s, -10, 3), pt(p, s, 0, 3), pt(p, s, -1.8, -2.4), pt(p, s, -7.4, -2.4)], "rgba(164,113,79,.9)");
-      poly(x, [pt(p, s, 0, 3), pt(p, s, 10, 3), pt(p, s, 7.4, -2.4), pt(p, s, 1.8, -2.4)], "rgba(146,98,66,.9)");
-      line(x, pt(p, s, -7.4, -2.4), pt(p, s, 7.4, -2.4), "rgba(90,58,34,.65)", .7 * s);
+    if (ins >= 2) { // pale clay skirt + terracotta band sealing the lower walls
+      poly(x, [pt(p, s, -10, 3), pt(p, s, 0, 3), pt(p, s, -2.6, -4.2), pt(p, s, -7.8, -4.2)], "#dcb98f");
+      poly(x, [pt(p, s, 0, 3), pt(p, s, 10, 3), pt(p, s, 7.8, -4.2), pt(p, s, 2.6, -4.2)], "#c9a273");
+      poly(x, [pt(p, s, -8.6, -.6), pt(p, s, -1.4, -.6), pt(p, s, -2, -2.2), pt(p, s, -7.9, -2.2)], "#b4653a");
+      poly(x, [pt(p, s, 1.4, -.6), pt(p, s, 8.6, -.6), pt(p, s, 7.9, -2.2), pt(p, s, 2, -2.2)], "#a3562f");
+      line(x, pt(p, s, -7.8, -4.2), pt(p, s, 7.8, -4.2), "#8a5a34", 1 * s);
     }
     poly(x, [pt(p, s, -2.5, 3), pt(p, s, 2.5, 3), pt(p, s, 0, -5)], "#3a2e1e");
-    if (ins >= 1) poly(x, [pt(p, s, .4, 3), pt(p, s, 2.9, 3), pt(p, s, .4, -4.6)], "#6e5136"); // door flap, half drawn
+    if (ins >= 1) { // heavy door flap with a warm slit of firelight
+      poly(x, [pt(p, s, .4, 3), pt(p, s, 2.9, 3), pt(p, s, .4, -4.6)], "#54351c");
+      line(x, pt(p, s, .45, 2.8), pt(p, s, .45, -4.2), "#ffb84d", 1 * s);
+    }
   }
   if (part === "base") return;
   // A little pennant that flutters, so camp reads as home from across the island.
@@ -125,19 +134,25 @@ export function drawHut(x, p, s, t, part, up = {}) {
       poly(x, [pt(p, s, 8.5, -5.2), pt(p, s, 17.4, -1.2), pt(p, s, 17.4, .6), pt(p, s, 8.5, -3)], "#9a7a48");
       poly(x, [pt(p, s, 11.6, 3.4), pt(p, s, 13.6, 3.4), pt(p, s, 13.3, -.8), pt(p, s, 11.9, -.8)], "#4a3220");
     }
-    if (ins >= 1) { // hide panels over the walls
-      poly(x, [pt(p, s, -8.6, 2.2), pt(p, s, -4.2, 2.2), pt(p, s, -4.2, -3.6), pt(p, s, -8.6, -2.6)], "rgba(146,104,66,.8)");
-      poly(x, [pt(p, s, 4.2, 2.2), pt(p, s, 8.6, 2.2), pt(p, s, 8.6, -2.6), pt(p, s, 4.2, -3.6)], "rgba(128,90,56,.8)");
+    if (ins >= 1) { // dark hide panels wrapping both walls, pale stitching
+      poly(x, [pt(p, s, -9.5, 3), pt(p, s, 0, 3), pt(p, s, 0, -6.4), pt(p, s, -9.5, -3.8)], "#7a4a28");
+      poly(x, [pt(p, s, 0, 3), pt(p, s, 9.5, 3), pt(p, s, 9.5, -3.8), pt(p, s, 0, -6.4)], "#633b1f");
+      for (const dx of [-7, -4, 4, 7]) line(x, pt(p, s, dx, 2.6), pt(p, s, dx, -4.4), "#e8d5ae", .7 * s);
     }
-    if (ins >= 2) { // clay daub over the lower walls, both faces
-      poly(x, [pt(p, s, -9.5, 3), pt(p, s, 0, 3), pt(p, s, 0, -.6), pt(p, s, -9.5, .8)], "rgba(164,113,79,.92)");
-      poly(x, [pt(p, s, 0, 3), pt(p, s, 9.5, 3), pt(p, s, 9.5, .8), pt(p, s, 0, -.6)], "rgba(146,98,66,.92)");
-      line(x, pt(p, s, -9.5, .8), pt(p, s, 0, -.6), "rgba(90,58,34,.65)", .7 * s);
-      line(x, pt(p, s, 0, -.6), pt(p, s, 9.5, .8), "rgba(90,58,34,.65)", .7 * s);
+    if (ins >= 2) { // pale clay-daubed lower walls with a terracotta band
+      poly(x, [pt(p, s, -9.5, 3), pt(p, s, 0, 3), pt(p, s, 0, -2.4), pt(p, s, -9.5, -1)], "#dcb98f");
+      poly(x, [pt(p, s, 0, 3), pt(p, s, 9.5, 3), pt(p, s, 9.5, -1), pt(p, s, 0, -2.4)], "#c9a273");
+      poly(x, [pt(p, s, -9.5, .4), pt(p, s, 0, .4), pt(p, s, 0, -1), pt(p, s, -9.5, .1)], "#b4653a");
+      poly(x, [pt(p, s, 0, .4), pt(p, s, 9.5, .4), pt(p, s, 9.5, .1), pt(p, s, 0, -1)], "#a3562f");
+      line(x, pt(p, s, -9.5, -1), pt(p, s, 0, -2.4), "#8a5a34", 1 * s);
+      line(x, pt(p, s, 0, -2.4), pt(p, s, 9.5, -1), "#8a5a34", 1 * s);
     }
     poly(x, [pt(p, s, -2.6, 3), pt(p, s, 2.6, 3), pt(p, s, 2.2, -4.6), pt(p, s, -2.2, -4.6)], "#6e5136");
     line(x, pt(p, s, 0, 3), pt(p, s, 0, -4.6), "rgba(40,28,16,.6)", .8 * s);
-    if (ins >= 1) poly(x, [pt(p, s, .3, 3), pt(p, s, 3, 3), pt(p, s, 2.6, -4.4), pt(p, s, .3, -4.4)], "#83643f"); // heavier door flap
+    if (ins >= 1) { // heavier door flap, warm slit of firelight
+      poly(x, [pt(p, s, .3, 3), pt(p, s, 3, 3), pt(p, s, 2.6, -4.4), pt(p, s, .3, -4.4)], "#54351c");
+      line(x, pt(p, s, .35, 2.8), pt(p, s, .35, -4), "#ffb84d", 1 * s);
+    }
     ell(x, p.x + 6.4 * s, p.y - 1.6 * s, 1.7 * s, 1.3 * s, "#3a2e1e");
   }
   if (part === "base") return;

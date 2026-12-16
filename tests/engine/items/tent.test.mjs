@@ -159,12 +159,12 @@ test("painter draws wings and insulation; cache key follows upgrades", () => {
   assert.ok(wings.fills.length > wing.fills.length, "cap 3 paints both wings");
   const lined = scene({ shelters: [[3, 3, 1, 1]] });
   const daubed = scene({ shelters: [[3, 3, 1, 2]] });
-  assert.ok(lined.fills.includes("rgba(146,104,66,.85)"), "hide panels painted");
-  assert.ok(daubed.fills.includes("rgba(164,113,79,.9)"), "clay daub painted");
+  assert.ok(lined.fills.includes("#7a4a28"), "hide panels painted");
+  assert.ok(daubed.fills.includes("#dcb98f"), "clay daub painted");
   const hutBase = scene({ shelters: [[3, 3, 1, 0]], huts: [[3, 3, 1, 0]] });
   const hutFull = scene({ shelters: [[3, 3, 3, 2]], huts: [[3, 3, 3, 2]] });
   assert.ok(hutFull.fills.length > hutBase.fills.length, "hut annexes + daub painted");
-  assert.ok(hutFull.fills.includes("rgba(164,113,79,.92)"));
+  assert.ok(hutFull.fills.includes("#dcb98f"));
   // Static cache: same scene reuses bands, an upgrade rebuilds them.
   const made = [];
   const makeCanvas = (w, h) => { const cv = { width: w, height: h, ctx: rec() }; cv.getContext = () => cv.ctx; made.push(cv); return cv };
