@@ -369,4 +369,10 @@ test("animations setting: reduce-motion rules only apply without motion-on, and 
   for (const m of css.matchAll(/@media \(prefers-reduced-motion:reduce\)\{([^}]*)/g)) assert.match(m[1], /body:not\(\.motion-on\)/);
   assert.match(html, /id="motion"/);
   assert.match(js, /classList\.toggle\("motion-on"/);
+  // Default is Always on: only an explicit "phone" choice follows the
+  // phone. Unset and the legacy stored "auto" (written on every settings
+  // save, chosen or not) both get the default, so ambient life, weather
+  // overlay and fades play like walking and work already did.
+  assert.match(js, /motionMode = cfg => cfg\?\.motion == "phone" \? "phone" : "on"/);
+  assert.match(html, /<option value="on">Always on<\/option><option value="phone">Auto/);
 });
