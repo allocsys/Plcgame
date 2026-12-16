@@ -107,7 +107,8 @@ test("the map scene and the gain popups are plain data", () => {
 test("a finished step moves the player or adds what was built, without changing the old scene", () => {
   const sc = { player: { x: 1, y: 2 }, fires: [], shelters: [] };
   assert.deepEqual(Hud.after(sc, { kind: "walk", trail: [[1, 2], [3, 4]] }).player, { x: 3, y: 4 });
-  for (const act of ["fire", "signal"]) assert.deepEqual(Hud.after(sc, { kind: "work", act, ok: true }).fires, [{ x: 1, y: 2 }]);
+  assert.deepEqual(Hud.after(sc, { kind: "work", act: "fire", ok: true }).fires, [{ x: 1, y: 2 }]);
+  assert.deepEqual(Hud.after(sc, { kind: "work", act: "signal", ok: true }).fires, [{ x: 1, y: 2, signal: true }], "a signal fire is marked for its smoke column");
   assert.deepEqual(Hud.after(sc, { kind: "work", act: "shelter", ok: true }).shelters, [[1, 2]]);
   assert.equal(Hud.after(sc, { kind: "work", act: "fire", ok: false }), sc);
   assert.deepEqual(sc, { player: { x: 1, y: 2 }, fires: [], shelters: [] });
