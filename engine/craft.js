@@ -25,7 +25,7 @@
     { act: "harvest", icon: "berries", name: "Harvest the garden", cost: Survival.GARDEN_YIELD + " portions of berries when ripe", ok: g => (g.gardens || []).some(t => Survival.gardenRipe(g, t)) },
     ...Object.entries(Survival.SITES).map(([k, d]) => ({ act: { act: "search", item: k }, icon: k === "wreck" ? "boat" : k === "spring" ? "drop" : "tent", name: "Search " + d.title, cost: k === "wreck" ? "loot it once; broken timbers can hurt, worse in a storm" : k === "cave" ? "loose stones; risky in the dark without a fire" : "clean water that never runs dry", ok: g => Survival.seenSite(g, k) && !(k === "wreck" && Survival.siteState(g, k).looted) })),
     { act: "fill", icon: "drop", name: "Fill containers", cost: "at the shore, in a swamp, or in rain", ok: g => Survival.waterCap(g) > Survival.waterCarried(g) },
-    { act: { act: "drink", boil: true }, icon: "flask", name: "Boil carried water", cost: "dirty water you carry, at a fire", ok: g => (g.water?.dirty || 0) > 0 },
+    { act: { act: "drink", boil: true }, icon: "flask", name: "Boil carried water", cost: "dirty water you carry, at a fire; needs a pot or bamboo flask", ok: g => (g.water?.dirty || 0) > 0 && Survival.canBoil(g) },
     { act: "gather", icon: "stones", name: "Gather stones", cost: "at the rocks or hills", ok: () => true },
     { act: "dig", icon: "clay", name: "Dig clay", cost: "in a swamp or on wet shore sand; a shovel digs faster and deeper", ok: () => true },
     { act: "treat", icon: "herb", name: "Treat wounds", cost: "1 medicine (both injury and illness) or 1 herb, when injured or ill", ok: g => (g.inv.herbs > 0 || g.inv.medicine > 0) && (g.injury > 0 || g.illness > 0) },

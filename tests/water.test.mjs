@@ -240,6 +240,26 @@ test("boil makes carried water safe at any fire, and stores it when he is not th
   assert.ok(!pr.events.some(e => e.act === "goto")); assert.deepEqual(plain.water, { clean: 1, dirty: 0, risk: 0 }); assert.equal(plain.illness, 0);
 });
 
+test("a shell alone cannot boil: no surface offers it, suggestions point at making a vessel", () => {
+  const g = withBox(at(...inland, { thirst: 90, hunger: 90, warmth: 90, energy: 90, fires: [{ x: inland[0], y: inland[1], until: 99 }] }), "shell", { clean: 0, dirty: 1, risk: S.POLLUTION.lake });
+  assert.equal(S.canBoil(g), false);
+  const got = I.suggest(g, world);
+  assert.ok(!got.includes("boil water"), got.join());
+  assert.ok(got.includes("make a clay pot"), got.join());
+  g.inv.bamboo = 1;
+  assert.ok(I.suggest(g, world).includes("make a flask"), "bamboo in hand: the cheaper vessel");
+  g.inv.bamboo = 0;
+  const craft = Craft.options(g).find(o => o.name === "Boil carried water");
+  assert.equal(craft.enabled, false); assert.match(craft.cost, /needs a pot or bamboo flask/);
+  const menu = T.itemMenu("shell", g, world).actions.find(a => a.label === "Boil carried water");
+  assert.match(menu.why, /pot or bamboo flask/);
+  // With a vessel that can boil, all three offer it again.
+  g.inv.flask = 1;
+  assert.ok(I.suggest(g, world).includes("boil water"));
+  assert.equal(Craft.options(g).find(o => o.name === "Boil carried water").enabled, true);
+  assert.equal(T.itemMenu("shell", g, world).actions.find(a => a.label === "Boil carried water").why, "");
+});
+
 test("planner: carried water is ready supply, fills before a long trip, refills in passing", () => {
   const thirst = Pl.NEEDS.find(n => n.key === "thirst");
   const q = { within: () => false, isNight: () => false, weather: () => "clear" };

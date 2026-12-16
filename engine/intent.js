@@ -223,7 +223,8 @@
     if (night && !fire && g.inv.torch > 0 && !Sv.torchLit(g)) add("light a torch");
     if (!g.raft && g.inv.raftpart >= Sv.RAFT_PARTS) add("build a raft");
     if (g.raft && g.raft.hull < 100 && g.inv.raftpart >= 1 && g.inv.rope >= 1) add("mend the raft");
-    if (g.water?.dirty > 0 && fire) add("boil water");
+    // Carried water only boils in a pot or bamboo flask: a shell alone cannot, so point at making one instead of looping on a refusal.
+    if (g.water?.dirty > 0 && fire) add(Sv.canBoil(g) ? "boil water" : g.inv.bamboo ? "make a flask" : "make a clay pot");
     if (Sv.waterCap(g) > Sv.waterCarried(g) && Sv.waterAt(g, world, g.x, g.y)) add("fill up");
     if (g.inv.bamboo && !g.inv.flask) add("make a flask");
     for (const k of Object.keys(Sv.TOOLS)) if (Sv.toolUses(g, k) === 0) add("make a " + Sv.TOOLS[k].name); // a broken tool he knows

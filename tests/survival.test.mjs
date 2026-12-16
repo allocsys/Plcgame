@@ -250,6 +250,18 @@ test("signal fires: rocks, wood, once a day; three days bring rescue", () => {
   assert.equal(S.doAct(s, W, "wait", ALWAYS).ok, false, "game over: nothing happens");
 });
 
+test("signal refusals away from the rocks name the real blocker: rain first, then already lit", () => {
+  const day = kind => { for (let d = 2; d < 500; d++) if (S.weatherOfDay(1, d) === kind) return d; };
+  const away = (d, o = {}) => at(2, 2, { time: (d - 1) * 24 + 4, inv: { ...S.newGame(W).inv, wood: 10 }, ...o });
+  const wet = away(day("rain")), wetAt = wet.time;
+  assert.match(S.doAct(wet, W, "signal", ALWAYS).msg, /rain drowns/); assert.equal(wet.time, wetAt); assert.deepEqual([wet.x, wet.y], [2, 2], "no walk to the rocks in the rain");
+  const lit = away(day("clear"), { signalDays: [day("clear")] }), r2 = S.runPlan(lit, W, S.sanitizePlan({ steps: ["signal"] }, W), ALWAYS);
+  assert.match(r2.events.at(-1).msg, /already lit a signal today/); assert.equal(r2.ticks, 0); assert.deepEqual([lit.x, lit.y], [2, 2]);
+  const both = away(day("rain"), { signalDays: [day("rain")] });
+  assert.match(S.doAct(both, W, "signal", ALWAYS).msg, /rain drowns/, "rain is named before already-lit");
+  assert.match(S.doAct(away(day("clear")), W, "signal", ALWAYS).msg, /go to the rocks/, "dry and not lit: the tile is the blocker");
+});
+
 test("sanitizePlan keeps only menu acts, in-bounds points and caps lengths", () => {
   const p = S.sanitizePlan({
     narration: "  Off to fish.  ", hp: 999, success: true,
