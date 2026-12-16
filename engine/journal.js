@@ -26,7 +26,8 @@
       ...(g.stores || []).map(t => "storage pit at " + t.x + "," + t.y + " holding " + Survival.storedCount(t) + "/" + Survival.STORE_CAP + " portions (ages at half rate)"),
       ...(g.firepits || []).map(([x, y]) => "stone firepit at " + x + "," + y + " (longer, storm-proof fires)"),
       ...(g.lookouts || []).map(([x, y]) => "lookout platform at " + x + "," + y + " (climb to spot places and read the sky)"),
-      ...(g.gardens || []).map(t => "garden plot at " + t.x + "," + t.y + (t.planted == null ? " (empty)" : Survival.gardenRipe(g, t) ? " (ripe: harvest)" : " (growing)"))
+      ...(g.gardens || []).map(t => "garden plot at " + t.x + "," + t.y + (t.planted == null ? " (empty)" : Survival.gardenRipe(g, t) ? " (ripe: harvest)" : " (growing)")),
+      ...(g.benches || []).map(([x, y]) => "workbench at " + x + "," + y + " (advanced tools and arrows are made and mended there)")
     ];
     if (buildings.length) out.push(h("Buildings"), ul(buildings));
     if ((g.traps || []).length) out.push(h("Traps"), ul(g.traps.map(t => Survival.TRAPS[t.kind].name + " at " + t.x + "," + t.y + ", set " + (g.time - t.set) + " ticks ago, " + t.uses + " checks left")));

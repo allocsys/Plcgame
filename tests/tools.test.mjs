@@ -22,9 +22,9 @@ test("tools: uses are spent per attempt at the job, win or lose", () => {
   const c = man({ x: fx, y: fy, tools: { spear: null, axe: 30, knife: null, line: null } });
   S.doAct(c, world, "chop", OK);
   assert.equal(c.tools.axe, 29);
-  const idle = man({ x: fx, y: fy, tools: { spear: 20, axe: 30, knife: 40, line: 15 } });
+  const idle = man({ x: fx, y: fy, tools: { ...S.emptyTools(), spear: 20, axe: 30, knife: 40, line: 15 } });
   S.doAct(idle, world, "wait", OK);
-  assert.deepEqual(idle.tools, { spear: 20, axe: 30, knife: 40, line: 15 }, "no job, no wear");
+  assert.deepEqual(idle.tools, { ...S.emptyTools(), spear: 20, axe: 30, knife: 40, line: 15 }, "no job, no wear");
 });
 
 test("tools: a break is a note and removes the bonus from then on", () => {
@@ -147,15 +147,15 @@ test("planner: a nearly broken line is mended before fishing; a broken spear is 
 test("saves: v6 spear:true migrates to full uses; tools and wear are validated", () => {
   const save = T.fresh(7); save.v = 6; save.g.spear = true; delete save.g.tools; delete save.g.wear;
   const c = T.cleanSave(JSON.parse(JSON.stringify(save)));
-  assert.equal(c.v, 7); assert.deepEqual(c.g.tools, { spear: 20, axe: null, knife: null, line: null });
+  assert.equal(c.v, 7); assert.deepEqual(c.g.tools, { ...S.emptyTools(), spear: 20 });
   assert.equal(c.g.spear, undefined);
   assert.equal(c.g.wear[c.g.worn.body], S.GARMENTS[c.g.worn.body].life, "old clothes start unworn");
   const noSpear = T.fresh(7); noSpear.v = 6; noSpear.g.spear = false; delete noSpear.g.tools;
   assert.equal(T.cleanSave(JSON.parse(JSON.stringify(noSpear))).g.tools.spear, null);
   const bad = S.cleanState({ x: fx, y: fy, tools: { spear: 999, axe: -1, knife: "x", line: 3 }, worn: { body: "jacket", head: null }, wear: { jacket: 99999, crown: 5 } }, world);
-  assert.deepEqual(bad.tools, { spear: 20, axe: 0, knife: null, line: 3 });
+  assert.deepEqual(bad.tools, { ...S.emptyTools(), spear: 20, axe: 0, line: 3 });
   assert.deepEqual(bad.wear, { jacket: S.GARMENTS.jacket.life }, "wear clamped, unowned dropped");
-  assert.deepEqual(S.newGame(world).tools, { spear: null, axe: null, knife: null, line: null });
+  assert.deepEqual(S.newGame(world).tools, S.emptyTools());
   assert.deepEqual(T.cleanSave(JSON.parse(JSON.stringify(T.fresh(7)))).g.tools, S.newGame(world).tools, "a new save round-trips");
 });
 

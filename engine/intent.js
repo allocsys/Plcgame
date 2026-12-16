@@ -8,7 +8,7 @@
 
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
-    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap", hut: "hut", "storage pit": "storage", chest: "storage", storehouse: "storage", "fire pit": "firepit", firepit: "firepit", hearth: "firepit", lookout: "lookout", platform: "lookout", garden: "garden", plot: "garden", "garden plot": "garden",
+    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap", hut: "hut", "storage pit": "storage", chest: "storage", storehouse: "storage", "fire pit": "firepit", firepit: "firepit", hearth: "firepit", lookout: "lookout", platform: "lookout", garden: "garden", plot: "garden", "garden plot": "garden", bench: "bench", workbench: "bench", "work bench": "bench",
     wreck: "wreck", shipwreck: "wreck", boat: "wreck", cave: "cave", cavern: "cave", spring: "spring",
     // Hinglish and a few more names
     jungle: "forest", van: "forest", pani: "water", paani: "water", nadi: "water", jheel: "water", talab: "water", samundar: "water", kinara: "water", kinaare: "water",
@@ -45,6 +45,8 @@
     ["lookout", `(?:build|make|put up|raise)${some} (?:lookout(?: platform)?|platform|watchtower|tower)|lookout platform`],
     ["climb", `(?:climb|go up)${some} (?:lookout|platform|tower)|climb up and look(?: around)?|look around from${some} (?:lookout|platform)`],
     ["garden", `(?:build|make|clear|dig|put up)${some} (?:garden(?: plot)?|plot)|garden plot`],
+    ["bench", `(?:build|make|put up)${some} (?:work ?bench|bench)|work ?bench`],
+    ["dig", `(?:dig|gather|collect|get)${some} clay|dig`],
     ["plant", `plant${some} (?:berries|seeds|crop)(?: in${some} (?:garden|plot))?|plant berries`],
     ["harvest", `harvest${some} (?:berries|garden|plot|crop)|pick${some} (?:ripe )?berries from${some} (?:garden|plot)`],
     ["shelter", `(?:build|make|put up|set up)${some} (?:shelter|lean-to)|build|shelter|(?:ghar|jhopdi) banao`],
@@ -66,13 +68,14 @@
     ["search", `(?:search|explore|look at|check)${some} spring`, { item: "spring" }],
     ["search", `search(?: around| the place| here)?|look around`],
     ["forage", `(?:go )?(?:forage|foraging|scavenge(?: for food)?|gather|(?:forage|look|search) for${some} (?:food|berries|herbs|leaves|eggs|feathers|crabs)|(?:gather|pick|collect|find|get)${some} (?:food|berries|herbs|leaves|eggs|feathers|crabs))`],
-    ["treat", `treat(?: (?:myself|(?:my |the )?(?:wounds?|injury|illness)))?|use${some} herbs?|(?:bandage|heal|patch up)(?: myself| my wounds?)?`]
+    ["treat", `treat(?: (?:myself|(?:my |the )?(?:wounds?|injury|illness)))?|use${some} (?:herbs?|medicine)|take${some} medicine|(?:bandage|heal|patch up)(?: myself| my wounds?)?`]
   ].map(([act, p, extra]) => [act, new RegExp("^(?:" + p + ")$"), extra]);
   const GOTO = new RegExp("^(?:go|head|walk|return|run|sneak|hurry)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");
   const GOTO_HI = new RegExp("^(?:(?:the |my )?(" + Object.keys(PLACES).join("|") + ") (?:ko )?(?:jao|chalo|ja)|(?:chalo|jao) (" + Object.keys(PLACES).join("|") + ") (?:ko|tak))$");
   const MAKE = new RegExp("^(?:make|sew|craft|stitch)" + some + " " + garment + "$");
-  const MAKE_BOX = new RegExp("^(?:make|craft|build)" + some + " (bamboo flask|flask|clay pot|pot|stone axe|axe|stone knife|knife|fishing line|line)$");
-  const REPAIR = new RegExp("^(?:repair|mend|fix)" + some + " (spear|stone axe|axe|stone knife|knife|fishing line|line|" + garment.slice(1, -1) + "|clothes)$|^(?:repair|mend|fix)(?: my)? (?:tools|gear)$");
+  const MAKE_BOX = new RegExp("^(?:make|craft|build)" + some + " (bamboo flask|flask|clay pot|pot|stone axe|axe|stone knife|knife|fishing line|line|hammer|saw|shovel|fishing rod|rod|bow|sewing kit|needle|mortar|arrows|arrow|medicine|clay bricks|bricks|brick)$");
+  const BOX_ITEM = { flask: "flask", pot: "pot", axe: "axe", knife: "knife", line: "line", hammer: "hammer", saw: "saw", shovel: "shovel", rod: "rod", bow: "bow", needle: "needle", kit: "needle", mortar: "mortar", arrows: "arrows", arrow: "arrows", medicine: "medicine", bricks: "bricks", brick: "bricks" };
+  const REPAIR = new RegExp("^(?:repair|mend|fix)" + some + " (spear|stone axe|axe|stone knife|knife|fishing line|line|hammer|saw|shovel|fishing rod|rod|bow|sewing kit|needle|mortar|" + garment.slice(1, -1) + "|clothes)$|^(?:repair|mend|fix)(?: my)? (?:tools|gear)$");
   const WEAR = new RegExp("^(?:wear|put on|don)" + some + " " + garment + "$|^put" + some + " " + garment + " on$");
   const STRIP = new RegExp("^(?:take off|remove)" + some + " (?:" + garment + "|(clothes|headgear))$|^take" + some + " " + garment + " off$");
   const LEAD = /^(?:(?:ok|okay|please|now|lets|let's|i'll|i will|i want to|i wanna|i'd like to|i|try to|go and) )+/;
@@ -102,11 +105,11 @@
     if (hit) return { act: hit[0], ...hit[2] };
     if ((m = c.match(GOTO))) return { act: "goto", to: PLACES[m[1]] };
     if ((m = c.match(GOTO_HI))) return { act: "goto", to: PLACES[m[1] || m[2]] };
-    if ((m = c.match(MAKE_BOX))) return { act: "make", item: m[1].includes("flask") ? "flask" : m[1].includes("pot") ? "pot" : m[1].includes("axe") ? "axe" : m[1].includes("knife") ? "knife" : "line" };
+    if ((m = c.match(MAKE_BOX))) return { act: "make", item: BOX_ITEM[m[1].split(" ").at(-1)] };
     if ((m = c.match(REPAIR))) {
       if (!m[1]) return { act: "repair" };
       if (m[1] === "clothes") return { act: "repair", item: "body" };
-      const tool = ["spear", "axe", "knife", "line"].find(k => m[1].includes(k));
+      const tool = m[1] === "sewing kit" ? "needle" : ["spear", "axe", "knife", "line", "hammer", "saw", "shovel", "rod", "bow", "needle", "mortar"].find(k => m[1].includes(k));
       return { act: "repair", item: tool || CLOTHES[m[1]] };
     }
     if ((m = c.match(MAKE))) { const k = CLOTHES[m[1]]; return Sv.GARMENTS[k].make ? { act: "make", item: k } : null; }

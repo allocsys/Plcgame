@@ -133,7 +133,7 @@ test("walking up to a camp finds it once: the journal, the remains and what is l
   assert.match(finds[0].msg, /^You find the ruins of an old camp\. Mara starved here after 6 days\.$/);
   assert.match(finds[1].msg, /You take .*wood.*2 hides.*jacket.*spear.* from what is left\. The food has long since rotted\./);
   assert.deepEqual(finds[0].camp, { who: "Mara", days: 6, cause: "starved" });
-  assert.equal(c.found, true); assert.deepEqual(c.loot, { inv: {}, gear: [], wear: {}, tools: { spear: null, axe: null, knife: null, line: null } });
+  assert.equal(c.found, true); assert.deepEqual(c.loot, { inv: {}, gear: [], wear: {}, tools: S.emptyTools() });
   assert.ok(g.inv.wood > inv0.wood && g.inv.hides === 2 && g.gear.includes("jacket") && g.tools.spear === 7);
   assert.ok(jr.every(e => /^Journal: /.test(e.msg)));
   const again = S.runPlan(g, n.world, { narration: "", route: [[c.x, c.y]], steps: [] }, rng).events;
@@ -177,7 +177,7 @@ test("stored camps are repaired on load: junk dropped, loot bounded", () => {
   const c = T.cleanSave(save).g.camps;
   assert.equal(c.length, 2);
   assert.equal(c[0].who.length, 30); assert.equal(c[0].days, 1); assert.equal(c[0].cause, "died");
-  assert.deepEqual(c[0].loot, { inv: { wood: 99 }, gear: ["jacket"], wear: { jacket: S.GARMENTS.jacket.life }, tools: { spear: null, axe: null, knife: null, line: null } });
+  assert.deepEqual(c[0].loot, { inv: { wood: 99 }, gear: ["jacket"], wear: { jacket: S.GARMENTS.jacket.life }, tools: S.emptyTools() });
   assert.deepEqual(c[0].journal.map(l => l.length), [1, 160]);
   const water = JSON.parse(JSON.stringify(n)); const [wx, wy] = [...Array(n.world.rows.length).keys()].flatMap(y => [...n.world.rows[y]].map((ch, x) => ch === "W" ? [x, y] : null)).find(Boolean);
   water.g.camps[0].x = wx; water.g.camps[0].y = wy; assert.equal(T.cleanSave(water).g.camps.length, 0);

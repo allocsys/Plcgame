@@ -68,7 +68,20 @@
     chest: "M4 10h16v9H4z M4 10a8 5 0 0 1 16 0 M4 14h16 M12 13v3 M8 10v9 M16 10v9",
     firepit: "M5 19a7 3 0 0 0 14 0 M5 19h14 M7 16l-1 3 M12 17v3 M17 16l1 3 M12 4c.8 2.4 3.4 3.8 3.4 6.8a3.4 3.4 0 0 1-6.8 0c0-1.4.7-2 1.4-2.7.3 1 .7 1.3 1.4 1.3 0-2-.7-3.4.6-5.4z",
     lookout: "M7 21L10 9 M17 21L14 9 M6 21h12 M8.5 15h7 M5 9h14 M5 9V5h14v4 M12 5V2 M9 9v4 M15 9v4",
-    garden: "M12 21v-8 M12 13c0-4 3-7 8-7 0 5-3 8-8 7z M12 13c0-3.4-2.4-6-6.5-6 0 4 2.4 6.4 6.5 6z M4 21h16"
+    garden: "M12 21v-8 M12 13c0-4 3-7 8-7 0 5-3 8-8 7z M12 13c0-3.4-2.4-6-6.5-6 0 4 2.4 6.4 6.5 6z M4 21h16",
+    bench: "M3 9h18 M5 9v10 M19 9v10 M5 15h14 M8 9V5h8v4 M12 5V3",
+    hammer: "M4 20L13 11 M11 4h8l1 5-6 2-4-3z M14 9l3 3",
+    saw: "M3 15l14-8 4 3-3 2 2 2-4 1-1 3-4-1-2 3-3-2-3 2z M6 14l2 2 M10 11l2 2",
+    shovel: "M14 3l7 7 M17 6l-8 8 M9 14c-3 1-5 4-5 7 3 0 6-2 7-5z M14 3h4v4",
+    rod: "M4 21L18 4 M18 4c1 5 0 9-3 12 M15 16v3 M13.5 20.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0z",
+    bow: "M6 3c6 5 6 13 0 18 M6 3v18 M6 12h13 M15 8l4 4-4 4 M19 12H9",
+    needle: "M4 20L17 7 M17 7a2.5 2.5 0 1 0 3.5-3.5A2.5 2.5 0 0 0 17 7z M4 20c4 1 8-1 10-5",
+    mortar: "M4 10h16c0 6-3.5 10-8 10S4 16 4 10z M3 10h18 M14 9L20 3 M18 3l3 3-2 2",
+    planks: "M3 8h18v4H3z M3 14h18v4H3z M7 8v4 M16 14v4",
+    clay: "M5 18c-1-5 3-10 8-10 4 0 7 3 6 7-1 3-4 5-8 5-3 0-5-1-6-2z M9 12c2-2 5-2 7 0",
+    bricks: "M3 8h18v5H3z M3 15h18v5H3z M9 8v5 M15 15v5 M15 8v5 M9 15v5",
+    arrows: "M4 20L16 8 M13 4l7-1-1 7-4-2z M4 20l1-5 M4 20l5-1 M8 16l-3 1 M12 12l-3 1",
+    medicine: "M9 3h6v4h4v6h-4v8H9v-8H5V7h4z M12 9v6 M9 12h6"
   };
   const NS = "http://www.w3.org/2000/svg";
   const ATTRS = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" };

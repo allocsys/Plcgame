@@ -12,14 +12,17 @@
   function create({ WOOD, BED, GARMENTS, TOOLS, TRAPS, BUILDINGS, repairCost, FIRE_TICKS, FIRE_TICKS_PIT, KINDS, Items }) {
     // The next step to gather what a recipe lacks, or null when it is all in the pack (or nowhere to get it).
     // `what` names the thing being made or mended, for the line the player reads.
-    const gatherFor = (c, E, recipe, what) => {
+    const gatherFor = (c, E, recipe, what, build = false) => {
       const { s, w, inv, wood } = c, { atKind, findWhere, nearKind, tile } = E;
-      const lack = Object.entries(recipe || {}).find(([m, n]) => inv[m] < n);
+      const lack = Object.entries(recipe || {}).find(([m, n]) => (build ? E.buildHave(inv, m) : inv[m]) < n);
       if (!lack) return null;
       const [m, n] = lack, need = "You need " + n + " " + m + " for " + what + ", so you ";
       if (m === "wood") return wood(n, what);
       if (m === "stones") return nearKind(s, w, "stones") ? { act: "gather", why: need + "gather stones first." } : null;
       if (m === "hides") return nearKind(s, w, "game") ? { act: "hunt", why: need + "go hunting." } : null;
+      if (m === "clay") return nearKind(s, w, "clay") ? { act: "dig", want: { item: "clay", n, total: true }, why: need + "dig clay first." } : null;
+      if (m === "planks") return nearKind(s, w, "forest") ? { act: "chop", want: { item: "planks", n, total: true }, why: need + "saw planks first." } : null;
+      if (m === "arrows" || m === "medicine" || m === "bricks") return { act: "make", item: m, why: need + "make some first." };
       if (m === "feathers") return nearKind(s, w, "nest") ? { act: "forage", want: { item: "feathers", n }, why: need + "look for feathers where birds nest." } : nearKind(s, w, "game") ? { act: "hunt", why: need + "hunt a bird." } : null;
       if (m === "bamboo") {
         if (tile(w, s.x, s.y) === "F") return { act: "forage", why: need + "forage in the forest first." };
@@ -29,6 +32,23 @@
       return nearKind(s, w, "forage") ? { act: "forage", why: need + "gather some first." } : null;
     };
     const costText = recipe => Object.entries(recipe).map(([m, n]) => n + " " + m).join(" and ");
+    // Standing at a workbench, for bench work: walk to one he has, or gather for and build one where he stands
+    // (walking to ground that will take it first). null when he is already at a bench.
+    const benchStep = (c, E, what) => {
+      const { s, w } = c;
+      if (E.benchHere(s)) return null;
+      const at = E.findWhere(w, s, (x, y) => E.atKind(s, w, "bench", x, y));
+      if (at) return { act: "goto", x: at[0], y: at[1], why: what + " needs a workbench, so you go to yours first.", arrive: "You arrive at your workbench." };
+      if ((s.benches || []).length >= BUILDINGS.bench.max) return null; // cannot build another; the act itself will say so
+      const gather = gatherFor(c, E, BUILDINGS.bench.make, "a workbench", true);
+      if (gather) return gather;
+      if (!BUILDINGS.bench.ground.includes(E.tile(w, s.x, s.y))) {
+        const ground = E.findWhere(w, s, (x, y) => BUILDINGS.bench.ground.includes(E.tile(w, x, y)));
+        if (ground) return { act: "goto", x: ground[0], y: ground[1], why: "You need a workbench for " + what.toLowerCase() + ", so you find ground for one first.", arrive: "You arrive on good ground." };
+        return null;
+      }
+      return { act: "bench", why: what + " needs a workbench, so you build one first." };
+    };
     // What a repair order mends: the named tool or garment, a slot's garment, or (unnamed) the most worn thing he owns.
     const repairTarget = (s, item) => {
       if (TOOLS[item] || GARMENTS[item]) return item;
@@ -52,7 +72,7 @@
         prep(c, E) {
           if (opts.prep) return opts.prep(c, E);
           if (opts.here(E, c.s) || opts.count(c.s) >= d.max) return null; // refused in place, not after gathering
-          return gatherFor(c, E, d.make, "a " + d.name);
+          return gatherFor(c, E, d.make, "a " + d.name, true);
         },
         run(c, E) {
           const { s, code, r, inv, spend } = c;
@@ -60,10 +80,11 @@
             : opts.count(s) >= d.max ? "You cannot keep up more than " + d.max + " " + d.name + "s."
             : d.ground && !d.ground.includes(code) ? (code === "M" ? "The swamp is too wet to build on." : code === "W" ? "You cannot build on water." : "The ground here will not take a " + d.name + ".") : null;
           if (bad) return r(false, bad);
-          if (Object.entries(d.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(d.make) + " for a " + d.name + ".");
-          for (const [m, n] of Object.entries(d.make)) inv[m] -= n;
+          if (!E.canPayBuild(inv, d.make)) return r(false, "You need " + costText(d.make) + " for a " + d.name + " (planks pay for wood, bricks for stones).");
+          E.payBuild(inv, d.make);
           const notes = spend();
           opts.put(s, E);
+          for (const k of kind === "storage" || kind === "garden" ? ["hammer", "shovel"] : ["hammer"]) { const note = E.useTool(s, k); if (note) notes.push(note); }
           return r(true, opts.done, notes);
         }
       };
@@ -102,7 +123,7 @@
         }
       },
       fish: {
-        ticks: 3, base: 0.5,  needs: "water next to you", info: "catch a fish",
+        ticks: 3, base: 0.5,  needs: "water next to you", info: "catch a fish (a fishing rod beats a line)",
         skill: "fishing",
         trains: ["fishing"],
         worky: true, labour: true,
@@ -118,14 +139,14 @@
           const { haul, stock, useTool } = E;
           if (!water) return r(false, "There is no water next to you.");
           const ok = roll(), notes = spend();
-          for (const k of ["spear", "line"]) { const note = useTool(s, k); if (note) notes.push(note); } // a use is spent win or lose
+          for (const k of ["spear", E.hasTool(s, "rod") ? "rod" : "line"]) { const note = useTool(s, k); if (note) notes.push(note); } // a use is spent win or lose; a rod is used instead of a line
           const n = haul(1, f) + bonus();
           if (ok) stock(s, "fish", n);
           return r(ok, (ok ? (n > 1 ? "You catch " + n + " fish." : "You catch a fish.") : "Nothing bites.") + fate(ok), notes);
         }
       },
       hunt: {
-        ticks: 4, base: 0.35, needs: "forest or an animal", info: "hunt; deer, boar, goats and turtles give more meat (boar charge, snakes may bite, turtles leave a shell, birds leave feathers). Optional fields: sneak (+10% shot, and a snake is less likely to bite), fight or flee (what to do if a boar charges)",
+        ticks: 4, base: 0.35, needs: "forest or an animal", info: "hunt; deer, boar, goats and turtles give more meat (boar charge, snakes may bite, turtles leave a shell, birds leave feathers; a bow with arrows hunts from a distance, so nothing charges or bites). Optional fields: sneak (+10% shot, and a snake is less likely to bite), fight or flee (what to do if a boar charges)",
         skill: "hunting",
         trains: ["hunting", "sneaking"],
         worky: true, labour: true,
@@ -134,15 +155,19 @@
         prep(c, E) {
           const { s, wood } = c;
           const { WOOD, wantsSpear } = E;
-          return wantsSpear(s) ? wood(WOOD.spear, "a spear") || (s.inv.wood >= WOOD.spear ? { act: "spear", why: "You know a spear helps, so you carve one first." } : null) : null;
+          if (wantsSpear(s)) return wood(WOOD.spear, "a spear") || (s.inv.wood >= WOOD.spear ? { act: "spear", why: "You know a spear helps, so you carve one first." } : null);
+          // A bow with no arrows, at a bench with the makings in hand: fletch a few before setting out.
+          return E.hasTool(s, "bow") && !s.inv.arrows && E.benchHere(s) && s.inv.wood >= 1 && s.inv.feathers >= 1
+            ? { act: "make", item: "arrows", why: "Your bow needs arrows, so you make some at the workbench first." } : null;
         },
         run(c, E) {
           const { s, world, rng, opts, r, forest, inv, roll, spend, fate, f, bonus } = c;
           const { ANIMALS, MAX_LEVEL, boarOdds, gameAt, hasTool, haul, level, mods, stock, useTool } = E;
           const prey = gameAt(world, s.x, s.y), d = prey ? ANIMALS[prey] : null;
           if (!forest && !prey) return r(false, "There is nothing to hunt here.");
-          const knife = hasTool(s, "knife"), ok = roll(), notes = spend();
-          for (const k of ["spear", "knife"]) { const note = useTool(s, k); if (note) notes.push(note); }
+          const knife = hasTool(s, "knife"), bowShot = hasTool(s, "bow") && inv.arrows > 0, ok = roll(), notes = spend();
+          if (bowShot) inv.arrows--; // one arrow a shot, win or lose, and the bow wears instead of the spear
+          for (const k of [bowShot ? "bow" : "spear", "knife"]) { const note = useTool(s, k); if (note) notes.push(note); }
           // A stone knife butchers cleanly: one more meat from any kill, and a second hide from a deer, boar or goat.
           const butcher = meat => {
             stock(s, "meat", meat + (knife ? 1 : 0));
@@ -154,7 +179,7 @@
           // A snake's bite, win or lose: likelier when the hunt fails, halved by sneaking, eased by sharp senses.
           // It wounds, and the venom may sicken him too. Injury and illness only, never direct damage.
           const bite = p => {
-            if (!d?.bite || rng() >= Math.max(0.02, p * (opts?.sneak ? 0.5 : 1) - mods(s).sense)) return "";
+            if (bowShot || !d?.bite || rng() >= Math.max(0.02, p * (opts?.sneak ? 0.5 : 1) - mods(s).sense)) return ""; // shot from a distance, it never gets its teeth in
             if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
             const venom = rng() < 0.5 && s.illness < MAX_LEVEL;
             if (venom) s.illness = level(s.illness + 1);
@@ -162,9 +187,10 @@
           };
           if (ok) {
             butcher(haul(d ? d.meat : 1, f) + bonus());
-            return r(true, "You bring down " + (prey ? "a " + prey + kept : "small game") + "." + (prey === "snake" ? bite(d.bite.win) : "") + fate(true), notes);
+            return r(true, "You bring down " + (prey ? "a " + prey + kept : "small game") + (bowShot ? " with an arrow" : "") + "." + (prey === "snake" ? bite(d.bite.win) : "") + fate(true), notes);
           }
           if (prey === "boar") {
+            if (bowShot) return r(false, "Your arrow misses and the boar crashes off through the trees, too far to charge you.", notes);
             if (rng() >= 0.6) return r(false, "The boar catches your scent and trots off.", notes);
             // It charges: fight if that is the better bet, otherwise run.
             const odds = boarOdds(s), enc = opts?.fight ? "fight" : opts?.flee ? "flee" : odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
@@ -176,12 +202,12 @@
             return out;
           }
           if (prey === "snake") { const b = bite(d.bite.lose); return r(false, (b ? "The snake strikes before you can finish it." + b : "The snake slides away into the reeds.") + fate(false), notes); }
-          if (rng() < 0.2 - mods(s).sense && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
+          if (!bowShot && rng() < 0.2 - mods(s).sense && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
           return r(false, "The game escapes." + fate(false), notes);
         }
       },
       chop: {
-        ticks: 3, base: 0.9,  needs: "forest", info: "gather wood",
+        ticks: 3, base: 0.9,  needs: "forest", info: "gather wood (a saw also saws planks, which pay the wood share of a building)",
         skill: "building",
         trains: ["building"],
         worky: true, labour: true,
@@ -190,11 +216,11 @@
           const { s, r, forest, inv, roll, spend, fate, f, bonus } = c;
           const { hasTool, haul, skill, useTool } = E;
           if (!forest) return r(false, "You need a forest to gather wood.");
-          const axe = hasTool(s, "axe"), ok = roll(), notes = spend(), note = useTool(s, "axe");
-          if (note) notes.push(note);
-          const n = haul(2 + (skill(s, "building") >= 4 ? 1 : 0), f) + bonus() + (axe ? 1 : 0); // a stone axe brings in one more log
-          if (ok) inv.wood = Math.min(99, inv.wood + n);
-          return r(ok, (ok ? "You gather " + n + " wood." : "You find no usable wood.") + fate(ok), notes);
+          const axe = hasTool(s, "axe"), saw = hasTool(s, "saw"), ok = roll(), notes = spend();
+          for (const k of ["axe", "saw"]) { const note = useTool(s, k); if (note) notes.push(note); }
+          const n = haul(2 + (skill(s, "building") >= 4 ? 1 : 0), f) + bonus() + (axe ? 1 : 0) + (saw ? 1 : 0); // a stone axe, and a saw, each bring in one more log
+          if (ok) { inv.wood = Math.min(99, inv.wood + n); if (saw) inv.planks = Math.min(99, inv.planks + 2); }
+          return r(ok, (ok ? "You gather " + n + " wood" + (saw ? " and saw 2 planks" : "") + "." : "You find no usable wood.") + fate(ok), notes);
         }
       },
       gather: {
@@ -211,6 +237,23 @@
           const n = haul(2 + Math.floor(rng() * 2), f) + bonus();
           if (ok) inv.stones = Math.min(99, inv.stones + n);
           return r(ok, (ok ? "You gather " + n + " stones." : "You find no stones worth carrying.") + fate(ok), notes);
+        }
+      },
+      dig: {
+        ticks: 2, base: 0.85, needs: "a swamp, or sand beside water", info: "dig clay (twice as fast and twice as much with a shovel; 2 clay make 2 bricks, which pay the stone share of a building)",
+        skill: "foraging",
+        trains: ["foraging"],
+        worky: true, labour: true,
+        at: "clay",
+        run(c, E) {
+          const { s, world, r, inv, roll, spend, fate, f, bonus } = c;
+          const { atKind, hasTool, haul, useTool } = E;
+          if (!atKind(s, world, "clay", s.x, s.y)) return r(false, "There is no clay to dig here. Try a swamp, or wet sand beside water.");
+          const shovel = hasTool(s, "shovel"), ok = roll(), notes = spend(), note = useTool(s, "shovel");
+          if (note) notes.push(note);
+          const n = haul(shovel ? 2 : 1, f) + bonus();
+          if (ok) inv.clay = Math.min(99, inv.clay + n);
+          return r(ok, (ok ? "You dig " + n + " clay" + (shovel ? " with your shovel" : " with your hands") + "." : "You find no clay worth carrying.") + fate(ok), notes);
         }
       },
       drink: {
@@ -410,9 +453,9 @@
           if (sheltered(s)) return r(false, "You already have a shelter here.");
           if (code === "R") return r(false, "The rocks are too hard to build on.");
           if (code === "M") return r(false, "The swamp is too wet to build on.");
-          if (inv.wood < WOOD.shelter) return r(false, "You need " + WOOD.shelter + " wood.");
-          inv.wood -= WOOD.shelter;
-          const notes = spend();
+          if (!E.canPayBuild(inv, { wood: WOOD.shelter })) return r(false, "You need " + WOOD.shelter + " wood.");
+          E.payBuild(inv, { wood: WOOD.shelter });
+          const notes = spend(), note = E.useTool(s, "hammer"); if (note) notes.push(note);
           s.shelters = [...(s.shelters || []), here(s)].slice(-6);
           return r(true, "You build a shelter.", notes);
         }
@@ -466,20 +509,28 @@
         }
       },
       treat: {
-        ticks: 2, base: null, needs: "herbs and an injury or illness", info: "use a herb to treat",
+        ticks: 2, base: null, needs: "medicine or herbs, and an injury or illness", info: "treat an injury or illness (medicine, ground from herbs in a mortar, treats both together; a herb treats the worse one)",
         skill: "medicine",
         trains: ["medicine"],
         worky: true,
-        bill: (s) => s.injury || s.illness ? { herbs: 1 } : {},
+        bill: (s) => s.injury || s.illness ? (s.inv?.medicine > 0 ? {} : { herbs: 1 }) : {},
         prep(c, E) {
           const { s, w, inv } = c;
           const { recalls, nearKind } = E;
-          return !inv.herbs && (s.injury || s.illness) && recalls(s, "treat") && nearKind(s, w, "forage") ? { act: "forage", why: "You know the right herbs help, so you look for some first." } : null;
+          return !inv.herbs && !inv.medicine && (s.injury || s.illness) && recalls(s, "treat") && nearKind(s, w, "forage") ? { act: "forage", why: "You know the right herbs help, so you look for some first." } : null;
         },
         run(c, E) {
           const { s, r, inv, spend } = c;
-          if (!inv.herbs) return r(false, "You have no herbs.");
           if (!s.injury && !s.illness) return r(false, "You need no treatment.");
+          if (inv.medicine > 0) { // ground medicine does both jobs at once, and a little good besides
+            inv.medicine--;
+            const notes = spend(), both = s.injury > 0 && s.illness > 0;
+            if (s.injury > 0) s.injury--;
+            if (s.illness > 0) s.illness--;
+            if (s.hp < s.max) s.hp++;
+            return r(true, both ? "You take your medicine. It eases your injury and your illness together." : "You take your medicine and feel it work.", notes);
+          }
+          if (!inv.herbs) return r(false, "You have no herbs or medicine.");
           inv.herbs--;
           const notes = spend(), what = s.injury >= s.illness ? "injury" : "illness";
           s[what]--;
@@ -521,7 +572,7 @@
           if (inv.wood < WOOD.spear) return r(false, "You need " + WOOD.spear + " wood.");
           inv.wood -= WOOD.spear;
           const notes = spend();
-          s.tools = { spear: null, axe: null, knife: null, line: null, ...s.tools, spear: TOOLS.spear.uses };
+          s.tools = { ...s.tools, spear: TOOLS.spear.uses };
           delete s.spear;
           return r(true, "You carve a wooden spear.", notes);
         }
@@ -598,9 +649,9 @@
           if (code === "R") return r(false, "The rocks are too hard to build on.");
           if (code === "M") return r(false, "The swamp is too wet to build on.");
           if (code === "W") return r(false, "You cannot build a rack on water.");
-          if (inv.wood < WOOD.rack) return r(false, "You need " + WOOD.rack + " wood.");
-          inv.wood -= WOOD.rack;
-          const notes = spend();
+          if (!E.canPayBuild(inv, { wood: WOOD.rack })) return r(false, "You need " + WOOD.rack + " wood.");
+          E.payBuild(inv, { wood: WOOD.rack });
+          const notes = spend(), note = E.useTool(s, "hammer"); if (note) notes.push(note);
           s.racks = [...(s.racks || []), [s.x, s.y]].slice(-MAX_RACKS);
           return r(true, "You build a drying rack.", notes);
         }
@@ -752,7 +803,7 @@
           const notes = spend(), got = [];
           stock(s, "wood", 6); got.push("6 wood");
           stock(s, "pot", 1); got.push("a clay pot");
-          if ((toolUses(s, "knife") || 0) < TOOLS.knife.uses) { s.tools = { spear: null, axe: null, knife: null, line: null, ...s.tools, knife: TOOLS.knife.uses }; got.push("a stone knife"); }
+          if ((toolUses(s, "knife") || 0) < TOOLS.knife.uses) { s.tools = { ...s.tools, knife: TOOLS.knife.uses }; got.push("a stone knife"); }
           if (!(s.gear || []).includes("jacket") && s.worn?.body !== "jacket") {
             s.gear = [...(s.gear || []), "jacket"].slice(-8); s.wear = { ...s.wear, jacket: GARMENTS.jacket.life }; got.push("a jacket");
           }
@@ -762,8 +813,8 @@
         }
       },
       make: {
-        ticks: 3, base: null, needs: "materials: " + [...Object.entries(GARMENTS).filter(([, g]) => g.make), ...Object.entries(Items).filter(([, it]) => it.make), ...Object.entries(TOOLS)].map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ")).join("; "),
-        info: "sew a garment (leafcloak, feathercloak, hidecoat, hidecap) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), or make a tool (axe: chop +1 wood, knife: a kill gives more meat and hides, line: fishing +15%; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
+        ticks: 3, base: null, needs: "materials: " + [...Object.entries(GARMENTS).filter(([, g]) => g.make), ...Object.entries(Items).filter(([, it]) => it.make), ...Object.entries(TOOLS)].map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ") + (g.bench ? " (at a workbench)" : "") + (g.mortar ? " (needs a mortar)" : "")).join("; "),
+        info: "sew a garment (leafcloak, feathercloak, hidecoat, hidecap; a sewing kit halves the cost) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), worked goods (arrows at a workbench, medicine ground in a mortar, clay bricks), or make a tool (axe, knife and line by hand anywhere; hammer, saw, shovel, fishing rod, bow and mortar are bench work and need a workbench to stand at; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
         skill: "crafting",
         trains: ["crafting"],
         worky: true, labour: true,
@@ -771,39 +822,50 @@
         prep(c, E) {
           const { s, step, inv } = c;
           const { GARMENTS, Items, TOOLS, hasTool } = E;
-          const recipe = GARMENTS[step.item]?.make || Items[step.item]?.make || TOOLS[step.item]?.make;
+          const recipe = E.garmentMake(s, step.item) || Items[step.item]?.make || TOOLS[step.item]?.make;
           if (!recipe || (Items[step.item]?.holds && inv[step.item] > 0) || (TOOLS[step.item] && hasTool(s, step.item))) return null; // one of each is what he can carry
+          if (GARMENTS[step.item] && (s.worn?.[GARMENTS[step.item].slot] === step.item || (s.gear || []).includes(step.item))) return null;
           const name = GARMENTS[step.item]?.name || TOOLS[step.item]?.name || Items[step.item].name.toLowerCase();
-          return gatherFor(c, E, recipe, "a " + name);
+          // Medicine needs a mortar first: gather for it, get to (or build) a bench, make it, then grind.
+          if (Items[step.item]?.mortar && !hasTool(s, "mortar"))
+            return gatherFor(c, E, TOOLS.mortar.make, "a mortar") || benchStep(c, E, "A mortar") || { act: "make", item: "mortar", why: "You need a mortar to grind medicine, so you make one first." };
+          // Materials first, then the bench: gathering may walk him away from it, and prep is asked again after.
+          return gatherFor(c, E, recipe, "a " + name) || (TOOLS[step.item]?.bench || Items[step.item]?.bench ? benchStep(c, E, "A " + name) : null);
         },
         run(c, E) {
           const { s, opts, r, inv, spend } = c;
-          const { GARMENTS, Items, TOOLS, hasTool, stock, wearIt } = E;
+          const { GARMENTS, Items, TOOLS, hasTool, stock, useTool, wearIt } = E;
           const tool = TOOLS[opts?.item];
           if (tool) {
             if (hasTool(s, opts.item)) return r(false, "You already have a " + tool.name + ".");
+            if (tool.bench && !E.benchHere(s)) return r(false, "A " + tool.name + " needs a workbench: stand at one to make it.");
             if (Object.entries(tool.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(tool.make) + " for a " + tool.name + ".");
             for (const [m, n] of Object.entries(tool.make)) inv[m] -= n;
             const notes = spend();
-            s.tools = { spear: null, axe: null, knife: null, line: null, ...s.tools, [opts.item]: tool.uses };
+            s.tools = { ...s.tools, [opts.item]: tool.uses };
             delete s.spear;
             return r(true, "You make a " + tool.name + " (" + tool.info + "; " + tool.uses + " uses).", notes);
           }
           const it = Items[opts?.item];
-          if (it?.holds) {
-            if (inv[opts.item] > 0) return r(false, "You already have a " + it.name.toLowerCase() + ".");
-            if (Object.entries(it.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(it.make) + " for a " + it.name.toLowerCase() + ".");
+          if (it?.make) {
+            if (it.holds && inv[opts.item] > 0) return r(false, "You already have a " + it.name.toLowerCase() + ".");
+            if (it.bench && !E.benchHere(s)) return r(false, it.name + " need a workbench: stand at one to make them.");
+            if (it.mortar && !hasTool(s, "mortar")) return r(false, "You need a mortar to grind " + it.name.toLowerCase() + ".");
+            if (Object.entries(it.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(it.make) + " for " + it.name.toLowerCase() + ".");
             for (const [m, n] of Object.entries(it.make)) inv[m] -= n;
-            const notes = spend();
-            stock(s, opts.item, 1);
-            return r(true, "You make a " + it.name.toLowerCase() + ". It holds " + it.holds + " drinks and can boil water over a fire.", notes);
+            const notes = spend(), n = it.yields || 1;
+            if (it.mortar) { const note = useTool(s, "mortar"); if (note) notes.push(note); }
+            stock(s, opts.item, n);
+            return r(true, it.holds ? "You make a " + it.name.toLowerCase() + ". It holds " + it.holds + " drinks and can boil water over a fire."
+              : "You make " + n + " " + it.name.toLowerCase() + ".", notes);
           }
           const g = GARMENTS[opts?.item];
           if (!g || !g.make) return r(false, "You do not know what to make.");
-          if (Object.entries(g.make).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(g.make) + " for a " + g.name + ".");
+          const recipe = E.garmentMake(s, opts.item); // a sewing kit in hand halves the cloth
+          if (Object.entries(recipe).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(recipe) + " for a " + g.name + ".");
           if (s.worn?.[g.slot] === opts.item || (s.gear || []).includes(opts.item)) return r(false, "You already have a " + g.name + ".");
-          for (const [m, n] of Object.entries(g.make)) inv[m] -= n;
-          const notes = spend();
+          for (const [m, n] of Object.entries(recipe)) inv[m] -= n;
+          const notes = spend(), note = useTool(s, "needle"); if (note) notes.push(note);
           s.gear = [...(s.gear || []), opts.item];
           s.wear = { ...s.wear, [opts.item]: g.life };
           const worse = GARMENTS[s.worn?.[g.slot]], put = !worse || g.warm + g.rain > worse.warm + worse.rain;
@@ -812,7 +874,7 @@
         }
       },
       repair: {
-        ticks: 2, base: null, needs: "a worn tool or garment and about half its recipe", info: "mend a tool or garment back to full, for about half what making it costs (a broken tool cannot be mended; make it again): {\"act\":\"repair\",\"item\":\"axe\"}",
+        ticks: 2, base: null, needs: "a worn tool or garment and about half its recipe (bench tools are mended at a workbench)", info: "mend a tool or garment back to full, for about half what making it costs (a broken tool cannot be mended; make it again; a sewing kit halves garment mending): {\"act\":\"repair\",\"item\":\"axe\"}",
         skill: "crafting",
         trains: ["crafting"],
         worky: true, labour: true,
@@ -820,20 +882,23 @@
         prep(c, E) {
           const { s, step } = c;
           const { GARMENTS, TOOLS, repairCost } = E, item = repairTarget(s, step.item), cost = item && repairCost(s, item);
-          return cost ? gatherFor(c, E, cost, "mending your " + (TOOLS[item]?.name || GARMENTS[item].name)) : null;
+          if (!cost) return null;
+          return gatherFor(c, E, cost, "mending your " + (TOOLS[item]?.name || GARMENTS[item].name))
+            || (TOOLS[item]?.bench ? benchStep(c, E, "Mending your " + TOOLS[item].name) : null);
         },
         run(c, E) {
           const { s, opts, r, inv, spend } = c;
-          const { GARMENTS, TOOLS, repairCost, toolUses } = E, item = repairTarget(s, opts?.item);
+          const { GARMENTS, TOOLS, repairCost, toolUses, useTool } = E, item = repairTarget(s, opts?.item);
           if (!item) return r(false, "You have nothing that needs mending.");
           if (TOOLS[item] && toolUses(s, item) === 0) return r(false, "Your " + TOOLS[item].name + " is broken beyond mending. Make a new one.");
+          if (TOOLS[item]?.bench && !E.benchHere(s)) return r(false, "Mending your " + TOOLS[item].name + " needs a workbench: stand at one to mend it.");
           const cost = repairCost(s, item), name = TOOLS[item]?.name || GARMENTS[item].name;
           if (!cost) return r(false, "Your " + name + " needs no mending.");
           if (Object.entries(cost).some(([m, n]) => inv[m] < n)) return r(false, "You need " + costText(cost) + " to mend your " + name + ".");
           for (const [m, n] of Object.entries(cost)) inv[m] -= n;
           const notes = spend();
           if (TOOLS[item]) s.tools = { ...s.tools, [item]: TOOLS[item].uses };
-          else s.wear = { ...s.wear, [item]: GARMENTS[item].life };
+          else { s.wear = { ...s.wear, [item]: GARMENTS[item].life }; const note = useTool(s, "needle"); if (note) notes.push(note); }
           return r(true, "You mend your " + name + ". It is as good as new.", notes);
         }
       },
@@ -872,9 +937,9 @@
           const upgradable = (s.shelters || []).some(p => !(s.huts || []).includes(p));
           if (!upgradable) { // no shelter to upgrade: gather for both, put the shelter up, then upgrade it
             const total = E.WOOD.shelter + d.make.wood;
-            return wood(total, "a shelter and a hut") || (inv.wood >= total ? { act: "shelter", why: "A hut starts as a shelter, so you build one first." } : null);
+            return wood(total - (inv.planks || 0), "a shelter and a hut") || (E.buildHave(inv, "wood") >= total ? { act: "shelter", why: "A hut starts as a shelter, so you build one first." } : null);
           }
-          return gatherFor(c, E, d.make, "a hut");
+          return gatherFor(c, E, d.make, "a hut", true);
         },
         check(c, E) {
           const { s } = c;
@@ -977,6 +1042,11 @@
         here: (E, s) => !!E.gardenAt(s, s.x, s.y), count: s => (s.gardens || []).length,
         done: "You clear a garden plot and fence it with sticks and leaves.",
         put(s) { s.gardens = [...(s.gardens || []), { x: s.x, y: s.y, planted: null, done: null }]; }
+      }),
+      bench: building("bench", 5, {
+        here: (E, s) => E.benchAt(s, s.x, s.y), count: s => (s.benches || []).length,
+        done: "You build a workbench: a flat top on stout legs, with room to work.",
+        put(s) { s.benches = [...(s.benches || []), [s.x, s.y]]; }
       }),
       plant: {
         ticks: 2, base: null, needs: "an empty garden plot and " + "2 berries", info: "plant berries in the garden plot; ripe in about three days (rain hurries growth, cold and storm slow it), then harvest",

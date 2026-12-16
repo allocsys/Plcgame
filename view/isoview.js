@@ -360,6 +360,20 @@
       if (ripe) for (const [bx, by] of [[-1.2, -1.8], [.8, -2.6], [0, -1]]) ell(x, p.x + (dx + bx) * s, p.y + (dy + by) * s, .62 * s, .62 * s, "#c94a5a");
     }
   }
+  function drawBench(x, p, s) {
+    ell(x, p.x, p.y + 2.4 * s, 11 * s, 3.8 * s, "rgba(0,0,0,.3)");
+    for (const dx of [-7.5, 7.5]) line(x, pt(p, s, dx, 2.6), pt(p, s, dx * .82, -5.4), "#6b4a2e", 1.6 * s);
+    for (const dx of [-4.6, 4.6]) line(x, pt(p, s, dx, 3.4), pt(p, s, dx * .9, -4.2), "#7d5836", 1.4 * s);
+    line(x, pt(p, s, -7, -.6), pt(p, s, 7, -.6), "rgba(107,74,46,.7)", 1 * s); // stretcher
+    poly(x, [pt(p, s, -10.5, -5.2), pt(p, s, 0, -8.6), pt(p, s, 10.5, -5.2), pt(p, s, 0, -1.8)], "#c9a86a"); // the flat top
+    poly(x, [pt(p, s, -10.5, -5.2), pt(p, s, 10.5, -5.2), pt(p, s, 10.5, -3.4), pt(p, s, -10.5, -3.4)], "#a9825a");
+    for (const dx of [-6, -2, 2, 6]) line(x, pt(p, s, dx, -6.9 + Math.abs(dx) * .16), pt(p, s, dx, -3.6 + Math.abs(dx) * .16), "rgba(120,90,45,.5)", .7 * s); // plank seams
+    ell(x, p.x - 4.4 * s, p.y - 6.2 * s, 2 * s, 1.2 * s, "#8a8f93"); // a stone waiting to be worked
+    line(x, pt(p, s, 2.6, -5.6), pt(p, s, 6.4, -7.4), "#6b4a2e", 1.1 * s); // a tool laid down
+    poly(x, [pt(p, s, 5.6, -8.6), pt(p, s, 8.2, -8.6), pt(p, s, 8.2, -6.8), pt(p, s, 5.6, -6.8)], "#76786f");
+    ell(x, p.x + 8.6 * s, p.y + 2.8 * s, 2.4 * s, 1.1 * s, "#c9a86a"); // offcuts underneath
+    ell(x, p.x - 8.8 * s, p.y + 3 * s, 1.8 * s, .9 * s, "#a9825a");
+  }
   // A found place, still as a rack frame, so it paints into the static layers: the wreck's ribs and
   // broken mast on the shore (sparser once searched), a cave mouth in the rock, a spring pool ringed
   // with stones. Only found sites reach the painter (hud.js scene), so the map gives nothing away.
@@ -429,9 +443,11 @@
         crouch = 2.4; lean = 1.4 + th * 2; handL = [2 + th * 3.4, -6.8]; handR = [4.6 + th * 3.4, -6]; tool = "spear"; break }
       case "forage": case "bed": case "dry": case "collect": case "check": case "fill": case "gather": case "search": case "stash": case "retrieve": case "plant": case "harvest": { const bend = (sin(t * 2.2) + 1) / 2;
         crouch = bend * 2.6; lean = bend * 2.4; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8, -4.4 + bend * 3]; break }
+      case "dig": { const k = cyc(1.1), push = k < .5 ? k * 2 : 2 - k * 2;
+        crouch = 1.6 + push; lean = 1.2 + push * 1.6; handL = [1.2 + push * 2.4, -7.4 + push * 3.4]; handR = [3.6 + push * 2.4, -5.8 + push * 3.4]; tool = "shovel"; break }
       case "fire": case "stoke": case "cook": case "boil": crouch = 3; lean = 1.6;
         handL = [2.6 + sin(t * 7) * 1.1, -3.6]; handR = [4.4 - sin(t * 7) * 1.1, -3.2]; tool = "sparks"; break;
-      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "lookout": case "garden": case "climb": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
+      case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "lookout": case "garden": case "bench": case "climb": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
         crouch = 1.2; lean = .8 + hit; handL = [-3.8, -5.4]; handR = [4.2, -9.4 + hit * 4.6]; tool = pose == "make" || pose == "repair" ? "needle" : "hammer"; break }
       case "eat": case "drink": { const lift = (sin(t * 2.6) + 1) / 2;
         handL = [-4.7, -4.9]; handR = [4.7 - lift * 3.4, -4.9 - lift * 6.4]; tool = pose == "eat" ? "food" : "cup"; break }
@@ -523,6 +539,11 @@
     } else if (tool == "hammer") {
       line(x, pt(p, s, hx, hy), pt(p, s, hx + 2.8, hy - 3.4), "#6b4a2e", 1.3 * s);
       poly(x, [pt(p, s, hx + 1.2, hy - 4.6), pt(p, s, hx + 4.6, hy - 4.6), pt(p, s, hx + 4.6, hy - 2.6), pt(p, s, hx + 1.2, hy - 2.6)], "#8a8f93");
+    } else if (tool == "shovel") {
+      line(x, pt(p, s, handL[0], handL[1]), pt(p, s, hx + 3.4, hy + 4.6), "#6b4a2e", 1.3 * s);
+      poly(x, [pt(p, s, hx + 2.2, hy + 4.2), pt(p, s, hx + 5.4, hy + 4.2), pt(p, s, hx + 4.6, hy + 7.6), pt(p, s, hx + 3, hy + 7.6)], "#8a8f93");
+      if ((t * 1.1) % 1 > .45 && (t * 1.1) % 1 < .62) for (let n = 0; n < 3; n++) // clay flies on the lift
+        ell(x, p.x + (hx + 5 + n * 1.4) * s, p.y + (hy + 4 - n * 1.1) * s, .7 * s, .55 * s, "#a97a52");
     } else if (tool == "needle") {
       line(x, pt(p, s, hx, hy), pt(p, s, hx + 2.2, hy - 1.4), "#d9dee2", .8 * s);
       line(x, pt(p, s, hx + 2.2, hy - 1.4), pt(p, s, handL[0], handL[1]), "rgba(240,230,210,.75)", .6 * s);
@@ -802,7 +823,8 @@
       + "|p" + places(o.sites, t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) ? t.x + "," + t.y + ":" + t.kind + (t.looted ? "!" : "") : null)
       + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y : null)
       + "|h" + places(o.huts, pair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, pair) + "|l" + places(o.lookouts, pair)
-      + "|d" + places(o.gardens, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty") : null);
+      + "|d" + places(o.gardens, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty") : null)
+      + "|b" + places(o.benches, pair);
     // Render layers near backing resolution, bucketed so a gliding zoom does not rebuild them every frame.
     const want = Number.isFinite(o.scale) && o.scale > 0 ? o.scale : 1;
     const scale = Math.min(4, Math.max(.25, Math.pow(2, Math.round(Math.log2(want) * 8) / 8)));
@@ -816,6 +838,7 @@
       (o.firepits || []).forEach(p => pair(p) && putS(p[0], p[1], "firepit"));
       (o.lookouts || []).forEach(p => pair(p) && putS(p[0], p[1], "lookout"));
       (o.gardens || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
+      (o.benches || []).forEach(p => pair(p) && putS(p[0], p[1], "bench"));
       (o.racks || []).forEach(p => pair(p) && putS(p[0], p[1], "rack"));
       (o.traps || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
       (o.remains || []).forEach(p => pair(p) && putS(p[0], p[1], "grave"));
@@ -842,6 +865,7 @@
             else if (k == "store") drawStore(bx, p, s); else if (k == "firepit") drawFirepit(bx, p, s);
             else if (k == "lookout") drawLookout(bx, p, s);
             else if (k.startsWith("garden:")) drawGarden(bx, p, s, k !== "garden:empty", k === "garden:ripe");
+            else if (k == "bench") drawBench(bx, p, s);
             else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
             else if (k == "snare" || k == "fishtrap") drawTrap(bx, p, s, k);
             else if (k.startsWith("site:")) drawSite(bx, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
@@ -926,6 +950,7 @@
     (o.firepits || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "firepit"));
     (o.lookouts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "lookout"));
     (o.gardens || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
+    (o.benches || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "bench"));
     (o.racks || []).forEach(([i, j]) => inside(i, j) && put(i, j, "rack"));
     (o.traps || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
     (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
@@ -943,6 +968,7 @@
         else if (k == "store") drawStore(x, p, s); else if (k == "firepit") drawFirepit(x, p, s);
         else if (k == "lookout") drawLookout(x, p, s);
         else if (k.startsWith("garden:")) drawGarden(x, p, s, k !== "garden:empty", k === "garden:ripe");
+        else if (k == "bench") drawBench(x, p, s);
         else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
         else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
         else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);
