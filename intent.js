@@ -150,8 +150,10 @@
     const food = Sv.FOOD.some(f => g.inv[f] > 0), raw = g.inv.fish + g.inv.meat > 0, fire = Sv.fireNear(g), night = Sv.isNight(g.time);
     // A storm stops fires being lit in the open, so then a shelter comes first.
     const stormy = Sv.weatherOf(g) === "storm" && !Sv.sheltered(g), foul = !["clear", "overcast"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g);
-    const canFire = !fire && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g) && g.inv.wood >= Sv.WOOD.shelter;
-    const warmUp = () => canFire ? "light a fire" : stormy && canShelter ? "build a shelter" : "chop wood";
+    // A shelter you already have close by is walked back to, not built again.
+    const home = !Sv.sheltered(g) && !!Sv.homeShelter(g, world), goHome = "go to my shelter";
+    const canFire = !fire && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g) && !home && g.inv.wood >= Sv.WOOD.shelter;
+    const warmUp = () => canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood";
     // Critical needs, worst first.
     const needs = ["thirst", "hunger", "warmth", "energy"].filter(k => g[k] < Sv.LOW).sort((a, b) => g[a] - g[b]);
     for (const k of needs) {
@@ -162,10 +164,11 @@
     }
     if ((g.injury || g.illness) && g.inv.herbs) add("treat myself");
     if (night && !fire) add(warmUp());
+    if ((night || foul) && home) add(goHome);
     if ((night || foul) && canShelter) add("build a shelter");
-    if (foul && !canShelter && !Sv.sheltered(g)) add("chop wood");
+    if (foul && !canShelter && !home && !Sv.sheltered(g)) add("chop wood");
     // Useful next steps.
-    if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && canShelter ? "build a shelter" : "chop wood");
+    if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood");
     if (g.thirst < 60) add("drink");
     if (g.hunger < 60) add(food ? "eat" : "forage");
     if (g.inv.wood < Sv.WOOD.shelter) add("chop wood"); else if (canShelter) add("build a shelter");
