@@ -3,7 +3,7 @@
 //  skill, trains             the skill that helps it, and the skills practising it raises
 //  worky                     strain, dark and weather slow it      labour  a pressing need interrupts it
 //  at                        the kind of place it happens (the engine walks there)
-//  yields                    what "gather 6 wood" can count        bill    materials it will use up (planner.js looks ahead)
+//                            (items and what gathers them: items.js)   bill    materials it will use up (planner.js looks ahead)
 //  prep(c, E)                the next { act, why } to do first, or null (prepAs: borrow another act's)
 //  run(c, E)                 do it: returns c.r(ok, message, notes) (runAs: borrow another act's)
 // c is the situation, E the engine (survival.js). To add an action, add an entry; survival.js needs no change.
@@ -20,7 +20,6 @@
         trains: ["foraging"],
         worky: true, labour: true,
         at: "forage",
-        yields: ["berries", "herbs", "leaves"],
         run(c, E) {
           const { s, world, rng, code, r, forest, inv, roll, spend, fate, f, bonus } = c;
           const { atKind, haul, skill } = E;
@@ -39,7 +38,6 @@
         trains: ["fishing"],
         worky: true, labour: true,
         at: "water",
-        yields: ["fish"],
         run(c, E) {
           const { s, r, water, roll, spend, fate, f, bonus } = c;
           const { haul, stock } = E;
@@ -56,7 +54,6 @@
         trains: ["hunting", "sneaking"],
         worky: true, labour: true,
         at: "game",
-        yields: ["meat", "hides"],
         run(c, E) {
           const { s, world, rng, opts, r, forest, inv, roll, spend, fate, f, bonus } = c;
           const { MAX_LEVEL, boarOdds, gameAt, haul, level, mods, stock } = E;
@@ -85,7 +82,6 @@
         trains: ["building"],
         worky: true, labour: true,
         at: "forest",
-        yields: ["wood"],
         run(c, E) {
           const { s, r, forest, inv, roll, spend, fate, f, bonus } = c;
           const { haul, skill } = E;
@@ -140,12 +136,12 @@
         ticks: 1, base: null, needs: "food in the pack", info: "eat the best food you carry",
         prep(c, E) {
           const { s, w, step, inv, wood, food } = c;
-          const { LOW, MAX_NEED, WOOD, bestFood, knows, nearKind, stormy } = E;
+          const { LOW, MAX_NEED, RAW, WOOD, bestFood, knows, nearKind, stormy } = E;
           const f = bestFood(s);
           if (step.item || s.hunger >= MAX_NEED - 5) return null;
           if (!f) return food(false);
           // A cook by habit: raw fish or meat gets cooked first when the character knows better, unless he is starving.
-          if ((f === "fish" || f === "meat") && s.hunger >= LOW - 5 && knows(s, "cook")) {
+          if (RAW.includes(f) && s.hunger >= LOW - 5 && knows(s, "cook")) {
             const lead = "You know raw " + f + " can make you ill, so you ";
             if (nearKind(s, w, "fire")) return { act: "cook", why: lead + "cook it first." };
             if (stormy(s)) return null;
@@ -183,11 +179,11 @@
         },
         run(c, E) {
           const { s, r, inv, spend } = c;
-          const { fireNear, raw } = E;
+          const { Items, RAW, fireNear, raw } = E;
           if (!fireNear(s)) return r(false, "You need a fire next to you.");
           if (!raw(s)) return r(false, "You have nothing raw to cook.");
           const n = raw(s), notes = spend();
-          inv.cooked = Math.min(99, inv.cooked + n); inv.fish = 0; inv.meat = 0;
+          for (const k of RAW) { const to = Items[k].eat.cooksTo; inv[to] = Math.min(99, inv[to] + inv[k]); inv[k] = 0; }
           return r(true, "You cook " + n + " portion" + (n > 1 ? "s" : "") + ".", notes);
         }
       },

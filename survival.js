@@ -6,6 +6,7 @@
   "use strict";
   const Ch = typeof module !== "undefined" && module.exports ? require("./character.js") : globalThis.Character;
   const Act = typeof module !== "undefined" && module.exports ? require("./actions.js") : globalThis.Actions;
+  const Items = typeof module !== "undefined" && module.exports ? require("./items.js") : globalThis.Items;
   const Pl = typeof module !== "undefined" && module.exports ? require("./planner.js") : globalThis.Planner;
   const mods = s => Ch.mods(s.char);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -283,15 +284,18 @@
   const bedHere = s => (s.beds || []).includes(s.x + "," + s.y);
 
   // ---- State ----
-  const FOOD = ["cooked", "berries", "fish", "meat"];
-  const emptyInv = () => ({ wood: 0, berries: 0, fish: 0, meat: 0, cooked: 0, herbs: 0, leaves: 0, hides: 0 });
+  // Everything about items comes from items.js.
+  const FOOD = Object.keys(Items).filter(k => Items[k].eat).sort((a, b) => Items[a].eat.order - Items[b].eat.order);
+  const emptyInv = () => Object.fromEntries(Object.keys(Items).map(k => [k, 0]));
+  const RAW = Object.keys(Items).filter(k => Items[k].eat?.cooksTo);
+  const emptyFresh = t => Object.fromEntries(RAW.map(k => [k, t]));
   const startWear = c => ({ body: Ch.BACKGROUNDS[c.bg]?.wear in GARMENTS ? Ch.BACKGROUNDS[c.bg].wear : "shirt", head: null });
   function newGame(world, char) {
     const [x, y] = world.start, c = Ch.clean(char), max = HP_MAX + Ch.mods(c).hp;
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), fresh: { fish: 0, meat: 0 }, spear: false, fires: [], shelters: [], beds: [], signalDays: [], camps: [],
+      inv: emptyInv(), fresh: emptyFresh(0), spear: false, fires: [], shelters: [], beds: [], signalDays: [], camps: [],
       wet: 0, worn: startWear(c), gear: [], stiff: 0,
       over: false, escaped: false, cause: null
     };
@@ -327,8 +331,8 @@
     if (c.found) return c;
     const inv = {}; let spoiled = c.spoiled || 0;
     for (const [k, n] of Object.entries(c.loot.inv)) {
-      if (k === "hides") inv.hides = n;
-      else if (k === "wood") { const keep = Math.floor(n * Math.max(0.3, 1 - gap / DAY_LEN / WOOD_LIFE)); if (keep) inv.wood = keep; }
+      if (Items[k].ages === "keep") inv[k] = n;
+      else if (Items[k].ages === "decay") { const keep = Math.floor(n * Math.max(0.3, 1 - gap / DAY_LEN / WOOD_LIFE)); if (keep) inv[k] = keep; }
       else spoiled += n;
     }
     return { ...c, spoiled: Math.min(999, spoiled), loot: { ...c.loot, inv } };
@@ -338,7 +342,7 @@
   function legacyGame(world, char, prev, gapDays, journal) {
     const days = clamp(isInt(gapDays) ? gapDays : 30, MIN_GAP, MAX_GAP), g = newGame(world, char);
     g.time = (Math.floor(prev.time / DAY_LEN) + days) * DAY_LEN;
-    g.fresh = { fish: g.time, meat: g.time };
+    g.fresh = emptyFresh(g.time);
     const gap = g.time - prev.time, rng = seeded((isInt(world.seed) ? world.seed : 1) + prev.time), camp = campOf(prev, journal);
     const keep = clamp(1 - gap / DAY_LEN / SHELTER_LIFE, 0, 1), old = prev.shelters || [];
     g.shelters = old.filter(() => rng() < keep).slice(-6); // the rest came down (their wood lies about the camp); beds rotted, fires are long out
@@ -420,14 +424,15 @@
   // fewer left is stoked by the engine on its own when you carry wood and are awake, with no command and no AI call.
   const STOKE_TICKS = 10, FIRE_LOW = 6;
   // What one portion of each food gives, and the chance that eating it raw makes you ill.
-  const EAT = { cooked: { gain: 40, risk: 0 }, berries: { gain: 10, risk: 0 }, fish: { gain: 30, risk: 0.4 }, meat: { gain: 35, risk: 0.4 } };
+  const RAW_RISK = 0.4;
+  const EAT = Object.fromEntries(FOOD.map(k => [k, { gain: Items[k].eat.gain, risk: Items[k].eat.cooksTo ? RAW_RISK : 0 }]));
   // ---- Water and food safety ----
   // Every water source has a pollution level: the chance that a drink from it makes you ill before traits and health. Rainwater is cleanest, lake
   // water is so-so and standing swamp water is bad. Boiling (a fire next to you) makes any of it safe. Raw fish and meat carry RAW_RISK,
   // plus SPOIL_RISK once the stock has sat for SPOIL_AFTER ticks (a day). Cooking skill makes a cleaner job of raw food.
   const POLLUTION = { rain: 0.08, lake: 0.25, swamp: 0.55 };
   const WATER_NAME = { rain: "rainwater", lake: "lake water", swamp: "swamp water" };
-  const RAW = ["fish", "meat"], RAW_RISK = 0.4, SPOIL_RISK = 0.25, SPOIL_AFTER = DAY_LEN, MAX_SICK = 0.9;
+  const SPOIL_RISK = 0.25, SPOIL_AFTER = DAY_LEN, MAX_SICK = 0.9;
   const raining = s => weatherOf(s) === "rain" || weatherOf(s) === "storm";
   // The water you could drink at tile (x, y): rain (anywhere, cleanest), the lake when water is next to the tile, or swamp water on a swamp tile.
   // { kind, name, pollution } or null.
@@ -598,11 +603,11 @@
 
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { ACTS, BED, DRINK, EAT, ESCAPE_SIGNALS, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, raining, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, waterAt, waterRisk, wearIt, weatherOf });
+  const env = () => E || (E = { Items, ACTS, BED, DRINK, EAT, ESCAPE_SIGNALS, FIRE_TICKS, FOOD, GARMENTS, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, raining, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, waterAt, waterRisk, wearIt, weatherOf });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
-  const raw = s => s.inv.fish + s.inv.meat;
+  const raw = s => RAW.reduce((n, k) => n + s.inv[k], 0);
   // Which skills an act trains. A success teaches more than a failure; intelligence and traits set the speed.
   // Acts train what their entry says; a boar fight or escape trains too.
   const TRAINS = { fight: ["fighting"], flee: ["sneaking"], ...Object.fromEntries(Object.entries(ACTS).filter(([, a]) => a.trains).map(([k, a]) => [k, a.trains])) };
@@ -662,7 +667,8 @@
   // (hp, chances, results) never reach the state: the engine rolls everything itself.
   const MAX_ROUTE = 6, MAX_STEPS = 6, MAX_TICKS = 48, STOP_HP = 0.3;
   // "gather 6 wood" / "fish until I have 3": the act repeats until the pack holds enough (bounded by the time budget).
-  const YIELDS = Object.fromEntries(Object.entries(ACTS).filter(([, a]) => a.yields).map(([k, a]) => [k, a.yields]));
+  const YIELDS = {};
+  for (const [k, it] of Object.entries(Items)) if (it.from) (YIELDS[it.from] ||= []).push(k);
   const MAX_WANT = 30, MAX_REPEAT = 20;
   const wantOf = (act, w) => w && typeof w === "object" && (YIELDS[act] || []).includes(w.item) && isInt(w.n) && w.n >= 1 && w.n <= MAX_WANT ? { item: w.item, n: w.n, total: w.total === true } : null;
   const pt = (w, p) => {
@@ -883,7 +889,7 @@
 
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
-    YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
+    ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel

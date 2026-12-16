@@ -53,9 +53,9 @@
   // ---- Quantities: "gather 6 wood", "catch 3 more fish", "fish until I have 3" ----
   const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20 };
   const NUM = "(\\d+|" + Object.keys(NUMBERS).join("|") + ")";
-  const ITEM = { wood: "wood", firewood: "wood", logs: "wood", sticks: "wood", berries: "berries", herbs: "herbs", herb: "herbs", leaves: "leaves", fish: "fish", meat: "meat", hides: "hides", hide: "hides" };
+  const ITEM = Object.fromEntries(Object.entries(Sv.ITEMS).flatMap(([k, it]) => it.words.map(w => [w, k])));
   const itemRe = "(" + Object.keys(ITEM).join("|") + ")";
-  const FROM = { wood: "chop", berries: "forage", herbs: "forage", leaves: "forage", fish: "fish", meat: "hunt", hides: "hunt" };
+  const FROM = Object.fromEntries(Object.entries(Sv.ITEMS).map(([k, it]) => [k, it.from]));
   const COUNT = new RegExp("^(?:go )?(?:gather|collect|chop|cut|get|find|pick|catch|hunt|forage|fetch)(?: for| up)? " + NUM + "(?: more)?(?: pieces of| units of)? " + itemRe + "$");
   const UNTIL = new RegExp("^(.+?) (?:until|till) (?:i have|i've got|i got|you have|we have|there (?:is|are)) " + NUM + "(?: " + itemRe + ")?$");
   const num = v => NUMBERS[v] || Number(v);
@@ -148,7 +148,7 @@
   function suggest(g, world) {
     if (!g || g.over) return [];
     const out = [], add = c => { if (c && !out.includes(c)) out.push(c) };
-    const food = Sv.FOOD.some(f => g.inv[f] > 0), raw = g.inv.fish + g.inv.meat > 0, fire = Sv.fireNear(g), night = Sv.isNight(g.time);
+    const food = Sv.FOOD.some(f => g.inv[f] > 0), raw = Sv.raw(g) > 0, fire = Sv.fireNear(g), night = Sv.isNight(g.time);
     // A storm stops fires being lit in the open, so then a shelter comes first.
     const stormy = Sv.weatherOf(g) === "storm" && !Sv.sheltered(g), foul = !["clear", "overcast"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g);
     // A shelter you already have close by is walked back to, not built again.

@@ -357,7 +357,7 @@ function start() { if (S.log.length) return; if (ready() && storyMode() != "off"
 function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#motion").value = cfg.motion == "on" ? "on" : "auto"; $("#dlg").showModal() }
 
 // Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping an item opens its menu (openItemMenu).
-const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"], ["leaves", "leaf", "Leaves"], ["hides", "hide", "Hides"]];
+const ITEMS = Object.entries(Survival.ITEMS).map(([k, it]) => [k, it.icon, it.name]);
 function slot(icon, name, n, off, tap, menu) { // a pack slot with n = 0 is greyed but still opens its menu, to gather more
   const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; e.className = "slot"; b.append(Icons.el(icon)); e.append(b);
   if (n === 0) e.classList.add("empty");
@@ -418,7 +418,7 @@ const WD = Survival.WOOD, RECIPES = [
   { act: "fire", icon: "flame", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
   { act: "shelter", icon: "tent", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
   { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !g.signalDays.includes(Survival.dayNum(g.time)) },
-  { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => g.inv.fish + g.inv.meat > 0 },
+  { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => Survival.raw(g) > 0 },
   { act: "bed", icon: "bed", name: "Bed of leaves", cost: Survival.BED.leaves + " leaves, better rest on open ground", ok: g => g.inv.leaves >= Survival.BED.leaves && !Survival.sheltered(g) && !Survival.bedHere(g) },
   ...Object.entries(Survival.GARMENTS).filter(([, d]) => d.make).map(([k, d]) => ({ act: { act: "make", item: k }, icon: "shirt", name: d.name.replace(/^./, c => c.toUpperCase()), cost: Object.entries(d.make).map(([m, n]) => n + " " + m).join(", "), ok: g => Object.entries(d.make).every(([m, n]) => g.inv[m] >= n) && g.worn[d.slot] != k && !(g.gear || []).includes(k) })),
   { act: "treat", icon: "herb", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
