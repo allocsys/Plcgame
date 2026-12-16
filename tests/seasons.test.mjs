@@ -90,7 +90,8 @@ test("forecast, HUD, journal and status name the season; the turn is announced",
   assert.match(fc.text, /season turns tomorrow: summer begins/);
   assert.equal(S.forecast({ ...lastSpring, time: 28 * 24 + 10 }).turns, false);
   const winter = at("winter");
-  assert.ok(Hud.badges(winter, world).some(b => b.text.startsWith("winter ")), Hud.badges(winter, world).map(b => b.text).join());
+  assert.match(Hud.clock(winter.time).text, /\u00B7 winter$/, "season rides in the clock pill, not a badge");
+  assert.ok(!Hud.badges(winter, world).some(b => b.text.startsWith("winter ")), "no season badge");
   assert.equal(Hud.scene(winter, world).season, "winter");
   assert.equal(Hud.sky(winter, winter.time).season, "winter");
   const blocks = Journal.journal({ g: winter, world, mem: {}, mode: "normal", legacy: [] });

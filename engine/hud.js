@@ -16,7 +16,8 @@
     return [{ icon: "heart", name: "Health", pct: v.hp / g.max * 100, text: v.hp + "/" + g.max, low: v.hp / g.max <= .3 },
       ...NEEDS.map(([k, icon, name]) => { const n = Math.round(v[k]); return { icon, name, pct: n, text: Survival.needLabel(n), low: n < Survival.LOW } })];
   }
-  const clock = t => ({ night: Survival.isNight(t), icon: Survival.isNight(t) ? "moon" : "sun", text: "Day " + Survival.dayNum(t) + " \u00B7 " + String((t || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00" });
+  const clock = t => ({ night: Survival.isNight(t), icon: Survival.isNight(t) ? "moon" : "sun",
+    text: "Day " + Survival.dayNum(t) + " \u00B7 " + String((t || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00 \u00B7 " + Survival.SEASONS[Survival.seasonAt(Math.floor(t || 0))].name });
   // How dark it is (0..1 as a string, for a CSS variable) and the weather at time t; icon and name are null when the sky is clear.
   // forecast is the castaway's guess at tomorrow (Survival.forecast), for the badge and the journal.
   function sky(g, t) {
@@ -35,7 +36,7 @@
     // Dusk warning: predators likely tonight and no fire that will last it (a fire about to die warns too).
     const shortFire = (g.fires || []).some(f => f.until > g.time && Math.abs(f.x - g.x) + Math.abs(f.y - g.y) <= 1 && f.until - g.time <= 8);
     const hunted = world && g.time % Survival.DAY_LEN >= 12 && Survival.predatorRisk(shortFire ? { ...g, fires: [] } : g, world) >= 0.01;
-    const fc = Survival.forecast(g), notable = ["fog", "heat", "cold", "rain", "storm", "thunder"].includes(fc.code) && g.time % Survival.DAY_LEN >= 8;
+    const fc = Survival.forecast(g), notable = ["heat", "cold", "storm", "thunder"].includes(fc.code) && g.time % Survival.DAY_LEN >= 8;
     const mood = Mood.band(g), effects = Mood.report(g);
     // Gear: every tool and worn garment in one badge. It only turns bad for a broken tool or the
     // one nearest breaking, and names that tool; a healthy kit is just a count (plus what he wears).
@@ -64,19 +65,21 @@
     const water = Survival.waterCap(g) ? b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined) : null;
     const danger = [...(hunted ? [b("moon", "predators tonight", "bad")] : []),
       ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + (Survival.illnessLabel(g) || LEVELS[g.illness]), "bad")] : []),
-      ...Conditions.labels(g).map(l => b("sick", l, "bad")),
+      ...(() => { const ls = Conditions.labels(g), needs = ls.filter(l => ["starving", "underfed", "hungry", "thirsty", "parched"].includes(l));
+        const worst = needs.includes("starving") ? "starving" : needs.find(l => l != "underfed") || needs[0];
+        return [...(worst ? [b("sick", worst, "bad")] : []), ...ls.filter(l => !needs.includes(l)).map(l => b("sick", l, "bad"))] })(),
       ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []),
       ...(raft?.cls ? [raft] : []), ...(gear?.cls ? [gear] : []), ...(water?.cls ? [water] : [])];
     const dog = Survival.dogPresent(g) ? Survival.dogOf(g) : null;
     const dogBadge = dog ? b("dog", (dog.state === "wild" ? "wild dog" : dog.name) + (dog.injury >= 2 ? " hurt" : dog.hunger < 20 ? " hungry" : dog.state === "taming" ? " trust " + Math.round(dog.trust) : dog.state === "tamed" ? dog.following ? " following" : " staying" : " nearby"),
       dog.injury >= 2 || dog.hunger < 15 ? "bad" : undefined) : null;
-    const season = Survival.SEASONS[Survival.seasonOf(g)];
     const all = [...danger, ...(dogBadge?.cls ? [dogBadge] : []),
       ...(notable ? [b(fc.icon, "tomorrow: " + fc.name + (fc.sure ? "" : "?"), ["heat", "cold", "storm", "thunder"].includes(fc.code) ? "bad" : undefined)] : []),
-      b(season.icon, season.name + " " + Survival.seasonDay(Survival.dayNum(g.time)) + "/" + Survival.SEASON_LEN),
-      // The mood band is dropped when an effect of the same name already says it, with ticks left.
-      ...(effects.some(r => r.label == mood.kind) ? [] : [b(mood.icon, "mood: " + mood.kind, mood.kind === "low" || mood.kind === "despairing" ? "bad" : undefined)]),
-      ...[...effects].sort((a, c) => a.good - c.good).map(r => b(r.icon, r.label + " " + r.left, r.good ? undefined : "bad")),
+      // Season lives in the clock pill now. Mood shows only when low or soaring, and at most
+      // three effects (worst first) — the character sheet lists everything.
+      ...(effects.some(r => r.label == mood.kind) || !["low", "despairing", "hopeful", "elated"].includes(mood.kind) ? []
+        : [b(mood.icon, "mood: " + mood.kind, mood.kind === "low" || mood.kind === "despairing" ? "bad" : undefined)]),
+      ...[...effects].sort((a, c) => a.good - c.good).slice(0, 3).map(r => b(r.icon, r.label + " " + r.left, r.good ? undefined : "bad")),
       ...(Survival.shipToday(g) ? [b("signal", "sail in sight")] : Survival.shipHint(g).inDays != null && Survival.shipHint(g).inDays <= 3 ? [b("signal", "ship ~" + Survival.shipHint(g).inDays + "d")] : []),
       ...(g.signalDays.length ? [b("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []),
       ...(Survival.torchLit(g) ? [b("torch", "torch " + (g.torchUntil - g.time))] : []),
