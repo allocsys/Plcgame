@@ -1,405 +1,46 @@
-import { DOG, DOG_FOOD, cleanDog, dogDist, dogFood, dogHurt, dogLabel, dogName, dogNear, dogOf, dogPos, dogPresent, dogTamed, dogTick, dogWith, emptyDog, feedDog } from "./actors/dog.js";
-import { PREDATORS, SNEAK_SHOT, boarOdds, cleanPredators, emptyPredators, predatorRisk, predatorTick, predatorsKnown } from "./actors/predators.js";
+import { DOG, DOG_FOOD, cleanDog, dogDist, dogFood, dogHurt, dogLabel, dogNear, dogOf, dogPos, dogPresent, dogTamed, dogTick, dogWith, emptyDog, feedDog } from "./actors/dog.js";
+import { PREDATORS, SNEAK_SHOT, boarOdds, emptyPredators, predatorRisk, predatorTick, predatorsKnown } from "./actors/predators.js";
 import Ch from "./character/character.js";
 import Cd from "./character/conditions.js";
 import Dreams from "./character/dreams.js";
 import { level, mods, sicken, vitals, weak } from "./character/health.js";
 import Mood from "./character/mood.js";
+import { dreamNotes, milestoneNotes, moodContext, omenNotes, thresholdKinds } from "./character/omens.js";
 import { builder, knows, learn, recalls, skill, train } from "./character/skills.js";
 import { DAY_LEN, NIGHT_FROM, SEASONS, SEASON_LEN, SEASON_ORDER, YEAR_LEN, dayNum, daylight, isNight, seasonAt, seasonDay, seasonOf, seasonOfDay } from "./core/clock.js";
 import { COLLAPSE_TICKS, DMG, HP_MAX, LOW, MAX_LEVEL, MAX_NEED, RATE, REGEN_AT, REGEN_EVERY, WARM } from "./core/needs.js";
-import { clamp, isInt, listOf, seeded } from "./core/util.js";
+import { clamp, isInt, seeded } from "./core/util.js";
 import { TURN, WEATHER, WEATHER_DAILY, WEATHER_ODDS, forecast, raining, turnNote, weatherAt, weatherOf, weatherOfDay, windfall, wx } from "./core/weather.js";
 import { BUILDINGS, FIRE_LEVELS, GARDEN_YIELD, GROW_TICKS, OVERRIPE, PLANT_BERRIES, STORE_CAP, STORE_RATE, benchAt, benchHere, buildHave, canPayBuild, fireLevelAt, firepitAt, gardenAt, gardenRipe, gardenYield, hutHere, lookoutAt, lookoutHere, payBuild, storeAt, storedCount, storedFood } from "./items/buildings.js";
-import { BED, GARMENTS, HEAVY, HUT_REST, SLOTS, STIFF_TICKS, WET, bedHere, cleanWear, clothes, overheating, restQuality, stiff, wearFactor, wearIt, wetLabel } from "./items/clothing.js";
+import { BED, GARMENTS, HEAVY, HUT_REST, SLOTS, STIFF_TICKS, WET, bedHere, clothes, overheating, restQuality, stiff, wearFactor, wearIt, wetLabel } from "./items/clothing.js";
 import { DRINK, FIRE_LOW, FIRE_TICKS, FIRE_TICKS_PIT, SIGNAL_TICKS, STOKE_TICKS, TORCH_TICKS, WOOD, torchLit } from "./items/fire.js";
-import { DRY_TICKS, EAT, FOOD, MAX_BATCHES, MAX_RACKS, PERISH, RAW, RAW_RISK, RECIPES, SMOKE_TICKS, bestFood, canRecipe, emptyBatches, emptyInv, foodName, raw, recipeMissing, recipeNeeds } from "./items/food.js";
+import { DRY_TICKS, EAT, FOOD, MAX_BATCHES, MAX_RACKS, PERISH, RAW, RAW_RISK, RECIPES, SMOKE_TICKS, bestFood, canRecipe, foodName, raw, recipeMissing, recipeNeeds } from "./items/food.js";
 import Items from "./items/items.js";
 import { RAFT_PARTS, raftHere, raftLostOdds, raftOdds, raftSupplies } from "./items/raft.js";
 import { foodRisk, goingOff, rackAt, smoking, spoiled, stock, stockAge, unstock } from "./items/spoilage.js";
-import { BUILD_ACTS, TOOLS, TOOL_FOR, cleanTools, emptyTools, garmentMake, hasTool, repairCost, toolKnown, toolNearly, toolUses, toolWork, useTool } from "./items/tools.js";
+import { BUILD_ACTS, TOOLS, TOOL_FOR, emptyTools, garmentMake, hasTool, repairCost, toolKnown, toolNearly, toolUses, toolWork, useTool } from "./items/tools.js";
 import { MAX_TRAPS, TRAPS, TRAP_CAP, trapAt, trapOutcome } from "./items/traps.js";
-import { POLLUTION, SPOIL_AFTER, SPOIL_RISK, canBoil, carried, cleanWater, setWater, sickRisk, waterAt, waterCap, waterCarried, waterRisk } from "./items/water.js";
+import { POLLUTION, SPOIL_AFTER, SPOIL_RISK, canBoil, carried, setWater, sickRisk, waterAt, waterCap, waterCarried, waterRisk } from "./items/water.js";
 import Pl from "./planning/planner.js";
 import { ACTS, ACT_NAMES, SKILL_FAST, SKILL_STEP, WEAK_COST, WORKY, menuText, skillOf } from "./run/acts.js";
+import { cleanState } from "./save/clean.js";
+import { INHERIT_CAP, INHERIT_SHARE, MAX_CAMPS, MAX_GAP, MIN_GAP, ageCamp, campOf, foundCamps, inheritedSkills, legacyGame } from "./save/legacy.js";
+import { newGame } from "./save/state.js";
 import { ANIMALS, animalAt, animals, gameAt, shoalNear } from "./world/animals.js";
 import { caveHere, fireNear, here, sheltered, stokeFire } from "./world/camp.js";
-import { SPENT_MSG, STOCKS, cleanUsed, spent, take, thinned, usedAt } from "./world/depletion.js";
+import { SPENT_MSG, STOCKS, spent, take, thinned, usedAt } from "./world/depletion.js";
+import { discover } from "./world/discovery.js";
 import { MAX_PATH, TERRAIN, cleanWorld, findPath, genWorld, inside, nearTile, neighbours, size, tile, walkable } from "./world/gen.js";
 import { KINDS, KIND_TEXT, atSite, kindOf, seenSite, siteState } from "./world/kinds.js";
 import { ESCAPE_SIGNALS, SAIL_NOTE, mirrorOdds, mirrorSky, nextShipIn, shipDay, shipHint, shipToday } from "./world/ship.js";
 import Sites from "./world/sites.js";
+import { HOME_RANGE, atKind, findDist, findNear, findWhere, homeBed, homeShelter, nearKind, scanLookout } from "./world/targets.js";
 let __api;
 // Survival engine: the code owns every number and every roll. The AI only plans.
 // Being split into domain modules (plan.md R3); what remains here imports the
 // extracted sections back, and engine/index.js is the facade callers use.
 (function () {
   "use strict";
-  // Does tile (x, y) meet the kind, for state s?
-  function atKind(s, w, kind, x, y) {
-    const c = tile(w, x, y);
-    switch (kind) {
-      case "water": return walkable(w, x, y) && nearTile(w, x, y, "W");
-      case "forest": return c === "F" && !spent(s, "chop", x, y);
-      case "fishing": return walkable(w, x, y) && nearTile(w, x, y, "W") && !spent(s, "fish", x, y);
-      case "rocks": return c === "R";
-      case "sand": return c === "S";
-      case "grass": return c === "G";
-      case "swamp": return c === "M";
-      case "hills": return c === "H";
-      case "forage": return (c === "G" || c === "F" || c === "M" || c === "H" || animalAt(w, x, y) === "crab") && !spent(s, "forage", x, y); // crabs are foraged off the shore
-      case "crabs": return animalAt(w, x, y) === "crab" && !spent(s, "forage", x, y);
-      case "nest": return animalAt(w, x, y) === "bird" && !spent(s, "forage", x, y);
-      case "turtle": return animalAt(w, x, y) === "turtle" && !spent(s, "hunt", x, y);
-      case "drink": return walkable(w, x, y) && (raining(s) || nearTile(w, x, y, "W") || (seenSite(s, "spring") && atSite(w, "spring", x, y))); // clean-ish water: the shore, the spring once found, or anywhere in the rain (swamps are only drunk from underfoot)
-      case "game": return (c === "F" || (walkable(w, x, y) && !!gameAt(w, x, y))) && !spent(s, "hunt", x, y);
-      case "stones": return (c === "R" || c === "H" || (seenSite(s, "cave") && atSite(w, "cave", x, y))) && !spent(s, "gather", x, y); // the cave floor is littered with loose stones
-      case "fire": return (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1);
-      case "shelter": return (s.shelters || []).includes(x + "," + y) || (seenSite(s, "cave") && atSite(w, "cave", x, y)); // a found cave is cover he already owns
-      case "bed": return (s.beds || []).includes(x + "," + y);
-      case "remains": return foundCamps(s).some(c => c.x === x && c.y === y);
-      case "rack": return (s.racks || []).some(([a, b]) => a === x && b === y);
-      case "hut": return (s.huts || []).includes(x + "," + y);
-      case "storage": return (s.stores || []).some(t => t.x === x && t.y === y);
-      case "firepit": return (s.firepits || []).some(([a, b]) => a === x && b === y);
-      case "lookout": return (s.lookouts || []).some(([a, b]) => a === x && b === y);
-      case "garden": return (s.gardens || []).some(t => t.x === x && t.y === y);
-      case "bench": return (s.benches || []).some(([a, b]) => a === x && b === y);
-      case "shore": return c === "S" && nearTile(w, x, y, "W"); // sand beside the water: seawater to boil, a raft to launch
-      case "raft": return !!s.raft && s.raft.x === x && s.raft.y === y;
-      case "dog": { const d = dogOf(s); return dogPresent(s) && d.x === x && d.y === y; }
-      case "clay": return (c === "M" || (c === "S" && nearTile(w, x, y, "W"))) && !spent(s, "dig", x, y); // clay in the swamp mud and the wet shore sand
-      case "upgradable": return (s.shelters || []).includes(x + "," + y) && !(s.huts || []).includes(x + "," + y);
-      case "storageroom": { const t = (s.stores || []).find(t => t.x === x && t.y === y); return !!t && storedCount(t) < STORE_CAP; }
-      case "storagefull": { const t = (s.stores || []).find(t => t.x === x && t.y === y); return !!t && storedCount(t) > 0; }
-      case "gardenempty": { const t = (s.gardens || []).find(t => t.x === x && t.y === y); return !!t && t.planted == null; }
-      case "gardenripe": { const t = (s.gardens || []).find(t => t.x === x && t.y === y); return !!t && gardenRipe(s, t); }
-      case "trap": return (s.traps || []).some(t => t.x === x && t.y === y);
-      case "wreck": case "cave": case "spring": return seenSite(s, kind) && atSite(w, kind, x, y);
-      case "site": return Sites.KINDS.some(k => seenSite(s, k) && atSite(w, k, x, y)); // any found site, for a plain "search"
-      // Where a trap can be set: a snare on forest or grass with game still about, a fish trap beside water that is not fished out, one trap to a tile.
-      case "snare": return (c === "F" || c === "G") && !spent(s, "hunt", x, y) && !(s.traps || []).some(t => t.x === x && t.y === y);
-      case "fishtrap": return walkable(w, x, y) && nearTile(w, x, y, "W") && !spent(s, "fish", x, y) && !(s.traps || []).some(t => t.x === x && t.y === y);
-      default: return false;
-    }
-  }
-  // Nearest walkable tile that passes test(x, y) (breadth first, within `limit` steps). [x, y] (the player's own tile counts) or null.
-  function findWhere(w, s, test, limit = MAX_PATH) {
-    if (!inside(w, s.x, s.y)) return null;
-    const wd = w.rows[0].length, key = (x, y) => y * wd + x, seen = new Set([key(s.x, s.y)]);
-    let frontier = [[s.x, s.y]];
-    for (let d = 0; d <= limit && frontier.length; d++) {
-      for (const [x, y] of frontier) if (test(x, y)) return [x, y];
-      const next = [];
-      for (const [x, y] of frontier) for (const [a, b] of neighbours(w, x, y)) {
-        const k = key(a, b);
-        if (seen.has(k) || !walkable(w, a, b)) continue;
-        seen.add(k); next.push([a, b]);
-      }
-      frontier = next;
-    }
-    return null;
-  }
-  // Nearest walkable tile that meets the kind. [x, y] (the player's own tile counts) or null.
-  const findNear = (w, s, kind, limit = MAX_PATH) => KIND_TEXT[kind] ? findWhere(w, s, (x, y) => atKind(s, w, kind, x, y), limit) : null;
-  // Cover you already own is used, not rebuilt: a shelter (or a bed) within HOME_RANGE steps is walked back to instead of making another.
-  // ok(x, y) narrows it (a shelter that also has water next to it, say). [x, y] or null.
-  const HOME_RANGE = 12;
-  const homeShelter = (s, w, ok) => findWhere(w, s, (x, y) => atKind(s, w, "hut", x, y) && (!ok || ok(x, y)), HOME_RANGE) || findWhere(w, s, (x, y) => atKind(s, w, "shelter", x, y) && (!ok || ok(x, y)), HOME_RANGE); // a hut is home first
-  const homeBed = (s, w) => findNear(w, s, "bed", HOME_RANGE);
-  const startWear = c => ({ body: Ch.BACKGROUNDS[c.bg]?.wear in GARMENTS ? Ch.BACKGROUNDS[c.bg].wear : "shirt", head: null });
-  function newGame(world, char) {
-    const [x, y] = world.start, c = Ch.clean(char), max = HP_MAX + Ch.mods(c).hp, worn = startWear(c);
-    return {
-      v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
-      hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0, sick: Cd.emptySick(),
-      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], mirrorDay: 0, legacyGift: null, camps: [], used: {}, torchUntil: 0, raft: null, dog: emptyDog(world.seed),
-      debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null, milestones: [], omens: Dreams.emptyOmens(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
-      over: false, escaped: false, cause: null
-    };
-  }
-  // ---- Remains of earlier castaways (permadeath with legacy) ----
-  // When a permadeath castaway dies, a later one can wash up on the same island days to months afterwards. The dead one's camp is still out
-  // there: fires are long dead, beds have rotted, shelters have mostly come down (each leaves a little wood), food has spoiled, but hides,
-  // clothes, tools and some dry wood survive. A camp is found by walking next to it; its journal and remains come with it.
-  const MAX_CAMPS = 4, MIN_GAP = 3, MAX_GAP = 150, SHELTER_LIFE = 60, WOOD_LIFE = 150;
-  const cleanLoot = v => {
-    const gear = [...new Set(Array.isArray(v?.gear) ? v.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
-    return {
-      inv: Object.fromEntries(Object.keys(emptyInv()).map(k => [k, isInt(v?.inv?.[k]) ? clamp(v.inv[k], 0, 99) : 0]).filter(([, n]) => n > 0)),
-      gear, wear: cleanWear(v?.wear, gear), tools: cleanTools(v)
-    };
-  };
-  // A predecessor's strongest skill (their journal's lesson at the grave), and what a new castaway
-  // inherits of it: a quarter of the top two skills' xp, capped at level 3, never below the new
-  // background's own start. Bounded on purpose: a head start, not a second life at full strength.
-  const bestSkill = xp => Ch.SKILLS.map(k => [k, Number.isFinite(xp?.[k]) ? xp[k] : 0]).sort((a, b) => b[1] - a[1])[0][0];
-  const INHERIT_SHARE = 0.25, INHERIT_CAP = 90; // xpFor(3)
-  function inheritedSkills(prev) {
-    return Ch.SKILLS.map(k => [k, Math.min(INHERIT_CAP, Math.floor((Number.isFinite(prev?.xp?.[k]) ? prev.xp[k] : 0) * INHERIT_SHARE))])
-      .filter(([, xp]) => xp >= 10).sort((a, b) => b[1] - a[1]).slice(0, 2)
-      .map(([skill, xp]) => ({ skill, xp, level: Ch.levelOf(xp) }));
-  }
-  const cleanLegacyGift = v => {
-    if (!v || typeof v !== "object") return null;
-    const skills = Object.fromEntries(Object.entries(v.skills && typeof v.skills === "object" ? v.skills : {})
-      .filter(([k, xp]) => Ch.SKILLS.includes(k) && Number.isFinite(xp)).slice(0, 2).map(([k, xp]) => [k, clamp(Math.floor(xp), 0, INHERIT_CAP)]));
-    const camp = Object.fromEntries(["shelters", "huts", "lookouts", "benches", "firepits", "stores", "gardens", "racks", "traps"]
-      .map(k => [k, isInt(v.camp?.[k]) ? clamp(v.camp[k], 0, 12) : 0]));
-    camp.raftHull = isInt(v.camp?.raftHull) ? clamp(v.camp.raftHull, 0, 100) : 0;
-    camp.dog = v.camp?.dog === true;
-    return { who: typeof v.who === "string" ? v.who.trim().slice(0, 30) || "A castaway" : "A castaway", skills, camp };
-  };
-  function cleanCamps(v, world) {
-    const text = (t, n) => typeof t === "string" ? t.trim().slice(0, n) : "";
-    return (Array.isArray(v) ? v : []).filter(c => c && typeof c === "object" && inside(world, c.x, c.y) && walkable(world, c.x, c.y)).slice(-MAX_CAMPS).map(c => ({
-      x: c.x, y: c.y, who: text(c.who, 30) || "A castaway", bg: Object.hasOwn(Ch.BACKGROUNDS, c.bg) ? c.bg : "castaway", days: isInt(c.days) && c.days > 0 ? Math.min(c.days, 99999) : 1,
-      cause: text(c.cause, 60) || "died", died: isInt(c.died) && c.died >= 0 ? c.died : 0, journal: (Array.isArray(c.journal) ? c.journal : []).map(l => text(l, 160)).filter(Boolean).slice(0, 6),
-      found: c.found === true, loot: c.found === true ? cleanLoot(null) : cleanLoot(c.loot), spoiled: c.found === true ? 0 : isInt(c.spoiled) ? clamp(c.spoiled, 0, 999) : 0,
-      skill: Ch.SKILLS.includes(c.skill) ? c.skill : bestSkill(Ch.startXp({ bg: Object.hasOwn(Ch.BACKGROUNDS, c.bg) ? c.bg : "castaway" })),
-      respectsDay: isInt(c.respectsDay) && c.respectsDay > 0 ? c.respectsDay : 0
-    }));
-  }
-  // The camp a dead castaway leaves: where they fell, what they carried and wore, and the journal.
-  function campOf(s, journal) {
-    const gear = [...new Set([...(s.gear || []), ...SLOTS.map(k => s.worn?.[k]).filter(Boolean)])].slice(0, 8);
-    return {
-      x: s.x, y: s.y, who: s.char?.name || "A castaway", bg: s.char?.bg || "castaway", days: dayNum(s.time), cause: s.cause || "died", died: s.time,
-      journal: (journal || []).slice(0, 6), found: false, skill: bestSkill(s.xp), respectsDay: 0, loot: cleanLoot({ inv: s.inv, gear, wear: s.wear, tools: s.tools, spear: s.spear }), spoiled: 0
-    };
-  }
-  // Time passes over a camp that has not been found: food rots, dry wood slowly goes, hides keep.
-  function ageCamp(c, gap) {
-    if (c.found) return c;
-    const inv = {}; let spoiled = c.spoiled || 0;
-    for (const [k, n] of Object.entries(c.loot.inv)) {
-      if (Items[k].ages === "keep") inv[k] = n;
-      else if (Items[k].ages === "decay") { const keep = Math.floor(n * Math.max(0.3, 1 - gap / DAY_LEN / WOOD_LIFE)); if (keep) inv[k] = keep; }
-      else spoiled += n;
-    }
-    return { ...c, spoiled: Math.min(999, spoiled), loot: { ...c.loot, inv } };
-  }
-  // A new castaway on the same island, `gapDays` after the last one died (clamped to MIN_GAP..MAX_GAP), at the start of that day. Needs
-  // and skills are the new character's own; the old camp, aged, waits somewhere out there. prev is the dead castaway's final state.
-  function legacyGame(world, char, prev, gapDays, journal) {
-    const days = clamp(isInt(gapDays) ? gapDays : 30, MIN_GAP, MAX_GAP), g = newGame(world, char);
-    g.time = (Math.floor(prev.time / DAY_LEN) + days) * DAY_LEN;
-    const gap = g.time - prev.time, rng = seeded((isInt(world.seed) ? world.seed : 1) + prev.time), camp = campOf(prev, journal);
-    const keep = clamp(1 - gap / DAY_LEN / SHELTER_LIFE, 0, 1), old = prev.shelters || [];
-    g.shelters = old.filter(() => rng() < keep).slice(-6); // the rest came down (their wood lies about the camp); beds rotted, fires are long out
-    // Drying racks weather like shelters. What hung on one that still stands has long since dried, unless it hung so long it rotted too.
-    g.racks = (prev.racks || []).filter(() => rng() < keep).slice(-MAX_RACKS);
-    g.drying = (prev.drying || []).filter(d => g.racks.some(([x, y]) => x === d.x && y === d.y) && d.done + Items.dried.life.gone > g.time);
-    camp.spoiled = Math.min(999, camp.spoiled + (prev.drying || []).filter(d => !g.drying.includes(d)).reduce((n, d) => n + d.n, 0));
-    // Traps weather like racks, and lose a use for every month left out; what is left stands sprung and empty, set afresh from the day he lands.
-    g.traps = (prev.traps || []).filter(() => rng() < keep)
-      .map(t => ({ ...t, set: g.time, checked: g.time, uses: t.uses - Math.floor(days / 30) })).filter(t => t.uses > 0).slice(-MAX_TRAPS);
-    // The island keeps its sites: what the wreck held is gone if he took it, but the new castaway
-    // has found none of them yet, whatever the old one knew.
-    g.sites = Sites.cleanSites(Object.fromEntries(Sites.KINDS.map(k => [k, { looted: prev.sites?.[k]?.looted === true }])));
-    // Buildings weather like shelters and racks. A hut stands only where its shelter stands (sturdier, so
-    // no second roll); a stone firepit simply remains; stored food ages at the pit's half rate over the gap
-    // and what is past its life is spoiled; a planted crop ripens and, left long enough, rots where it grew.
-    g.huts = (prev.huts || []).filter(h => g.shelters.includes(h));
-    g.firepits = (prev.firepits || []).slice(-BUILDINGS.firepit.max);
-    g.lookouts = (prev.lookouts || []).filter(() => rng() < keep).slice(-BUILDINGS.lookout.max);
-    g.benches = (prev.benches || []).filter(() => rng() < keep).slice(-BUILDINGS.bench.max); // a workbench weathers like a lookout
-    // A raft left on the shore weathers over the gap: sound lashings slacken, a battered hull gives up.
-    g.raft = prev.raft && prev.raft.hull - Math.floor(days / 2) > 0 ? { x: prev.raft.x, y: prev.raft.y, hull: prev.raft.hull - Math.floor(days / 2) } : null;
-    // A tamed dog outlives his castaway at the camp, if the gap is not too long: he waits there, wary
-    // of the stranger (trust reset, following off), and must be won over again with food. A gap over
-    // ninety days is too long: the old dog is gone, and a wild one may come to the new camp instead.
-    { const pd = dogOf(prev);
-      if (pd.state === "tamed" && pd.hp > 0 && days <= 90)
-        g.dog = { ...pd, state: "taming", trust: 25, hunger: 60, hp: Math.max(6, pd.hp), injury: 0, following: false, x: prev.x, y: prev.y, seen: true, fedDay: 0, feeds: 0, goneAt: null };
-    }
-    g.stores = [];
-    for (const t of prev.stores || []) {
-      if (!(rng() < keep)) { camp.spoiled = Math.min(999, camp.spoiled + storedCount(t)); continue; }
-      const food = {};
-      for (const [k, list] of Object.entries(t.food || {})) for (const [n, stamp, at] of list) {
-        const age = (at - stamp) + (g.time - at) * STORE_RATE;
-        if (Items[k]?.life && age < Items[k].life.gone) (food[k] ||= []).push([n, stamp, at]);
-        else camp.spoiled = Math.min(999, camp.spoiled + n);
-      }
-      g.stores.push({ x: t.x, y: t.y, food });
-    }
-    g.gardens = [];
-    for (const t of prev.gardens || []) {
-      if (!(rng() < keep)) continue;
-      if (t.planted == null) g.gardens.push({ x: t.x, y: t.y, planted: null, done: null });
-      else if (g.time <= t.done + OVERRIPE) g.gardens.push({ x: t.x, y: t.y, planted: t.planted, done: Math.min(t.done, g.time) });
-      else { g.gardens.push({ x: t.x, y: t.y, planted: null, done: null }); camp.spoiled = Math.min(999, camp.spoiled + GARDEN_YIELD); }
-    }
-    const fell = old.length - g.shelters.length;
-    if (fell) camp.loot.inv.wood = Math.min(99, (camp.loot.inv.wood || 0) + fell);
-    g.camps = [...(prev.camps || []).map(c => ageCamp(c, gap)), ageCamp(camp, gap)].slice(-MAX_CAMPS);
-    // Inherited skills: a quarter of the predecessor's top two, capped (inheritedSkills), on top of
-    // whatever the new background already knows. The gift is recorded so the journal can name it.
-    const gift = inheritedSkills(prev);
-    for (const { skill, xp } of gift) g.xp[skill] = Math.max(g.xp[skill] || 0, xp);
-    g.legacyGift = { who: prev.char?.name || "A castaway", skills: Object.fromEntries(gift.map(({ skill, xp }) => [skill, xp])),
-      camp: { shelters: g.shelters.length, huts: g.huts.length, lookouts: g.lookouts.length, benches: g.benches.length,
-        firepits: g.firepits.length, stores: g.stores.length, gardens: g.gardens.length, racks: g.racks.length,
-        traps: g.traps.length, raftHull: g.raft?.hull || 0, dog: dogOf(g).state === "taming" } };
-    return g;
-  }
-  const foundCamps = s => (s.camps || []).filter(c => c.found);
-  // Walking next to an unfound camp finds it: you read the journal and take what is left. Events go through `events` so they play back and log.
-  function discover(s, events, world) {
-    // A site is found by walking next to it, like a camp: seen from then on, shown on the map, and
-    // its lead goes into the story memory (story.js), with no AI call of its own.
-    const reach = weatherOf(s) === "fog" ? 0 : lookoutHere(s) ? 2 : 1; // in fog a place is only found by standing on it; a lookout spots it further off
-    if (world) for (const p of Sites.sites(world)) {
-      if (seenSite(s, p.kind) || Math.abs(p.x - s.x) + Math.abs(p.y - s.y) > reach) continue;
-      s.sites = { ...Sites.cleanSites(s.sites), [p.kind]: { ...siteState(s, p.kind), seen: true } };
-      events.push({ act: "find", ok: true, site: p.kind, msg: Sites.SITES[p.kind].found, notes: [...Mood.grant(s, "inspired"), ...milestoneNotes(s, ["site"])], gains: [] });
-    }
-    for (const c of s.camps || []) {
-      if (c.found || Math.abs(c.x - s.x) + Math.abs(c.y - s.y) > reach) continue;
-      const got = [], inv = c.loot.inv;
-      for (const [k, n] of Object.entries(inv)) { const had = s.inv[k]; stock(s, k, n); if (s.inv[k] > had) got.push((s.inv[k] - had) + " " + k); }
-      const gear = c.loot.gear.filter(g => !(s.gear || []).includes(g) && s.worn?.[GARMENTS[g].slot] !== g);
-      s.gear = [...new Set([...(s.gear || []), ...gear])].slice(0, 8);
-      s.wear = { ...s.wear, ...cleanWear(c.loot.wear, gear) }; // clothes keep the wear they were left with
-      for (const g of gear) got.push("a " + GARMENTS[g].name);
-      for (const k of Object.keys(TOOLS)) { // a tool with uses left, taken when it beats the one in hand (or the broken one)
-        const left = c.loot.tools?.[k];
-        if (left > 0 && left > (toolUses(s, k) || 0)) { s.tools = { ...emptyTools(), ...s.tools, [k]: left }; delete s.spear; got.push("a " + TOOLS[k].name); }
-      }
-      const cause = /^(died|starved|froze|bled)/.test(c.cause) ? c.cause : "died";
-      c.found = true; c.loot = cleanLoot(null);
-      const lost = c.spoiled; c.spoiled = 0;
-      const inspired = Mood.grant(s, "inspired");
-      events.push({ act: "find", ok: true, camp: { who: c.who, days: c.days, cause }, notes: inspired, msg: "You find the ruins of an old camp. " + c.who + " " + cause + " here after " + c.days + " day" + (c.days > 1 ? "s" : "") + ". A cairn marks the grave, its cross carved: \"" + c.who + " — " + c.days + " day" + (c.days > 1 ? "s" : "") + ", " + cause + ".\" Pay respects here and their " + (c.skill || "foraging") + " lesson is yours for the day.", gains: [] });
-      for (const l of c.journal) events.push({ act: "journal", ok: true, msg: "Journal: " + l, notes: [], gains: [] });
-      events.push({ act: "find", ok: true, msg: (got.length ? "You take " + listOf(got) + " from what is left." : "Nothing useful is left.") + (lost ? " The food has long since rotted." : ""), notes: [], gains: [] });
-    }
-  }
-  const num = (n, d) => Number.isFinite(n) ? clamp(Math.round(n), 0, MAX_NEED) : d;
-  // Batches from a save, reconciled with inv (the total): counts are kept oldest first and trimmed or topped up (fresh) to match it.
-  // A pre-batches save has only fresh[k] (when the raw stock began): that plus inv[k] becomes one batch; no stamp at all counts as fresh.
-  function cleanBatches(s, out) {
-    const batches = emptyBatches();
-    for (const k of PERISH) {
-      let list = (Array.isArray(s.batches?.[k]) ? s.batches[k] : [])
-        .filter(b => Array.isArray(b) && isInt(b[0]) && b[0] > 0 && isInt(b[1]))
-        .map(b => [Math.min(b[0], 99), clamp(b[1], 0, out.time)]).sort((a, b) => a[1] - b[1]);
-      if (!list.length && out.inv[k] > 0) list = [[out.inv[k], isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time]];
-      while (list.length > MAX_BATCHES) { list[0][0] += list[1][0]; list.splice(1, 1); } // merge the oldest, keeping its time, as stock() does
-      let total = list.reduce((n, b) => n + b[0], 0);
-      while (total > out.inv[k] && list.length) { const take = Math.min(list[0][0], total - out.inv[k]); list[0][0] -= take; total -= take; if (!list[0][0]) list.shift(); }
-      if (total < out.inv[k]) list.push([out.inv[k] - total, out.time]);
-      while (list.length > MAX_BATCHES) { list[0][0] += list[1][0]; list.splice(1, 1); }
-      batches[k] = list;
-    }
-    return batches;
-  }
-  const cleanRacks = (v, world) => [...new Map((Array.isArray(v) ? v : [])
-    .filter(p => Array.isArray(p) && inside(world, p[0], p[1]) && walkable(world, p[0], p[1]))
-    .map(p => [p[0] + "," + p[1], [p[0], p[1]]])).values()].slice(-MAX_RACKS);
-  // Food on a rack: only where a rack stands, raw kinds only, done no further off than a fresh hang (rain only ever holds it there).
-  const cleanDrying = (v, racks, time) => (Array.isArray(v) ? v : [])
-    .filter(d => d && RAW.includes(d.kind) && isInt(d.n) && d.n > 0 && isInt(d.done) && racks.some(([x, y]) => x === d.x && y === d.y))
-    .map(d => ({ x: d.x, y: d.y, kind: d.kind, n: Math.min(d.n, 99), done: Math.min(d.done, time + DRY_TICKS) })).slice(-12);
-  // Traps from a save: a known kind on a tile it could be set on, one to a tile, at most MAX_TRAPS. A save from before traps has none.
-  const cleanTraps = (v, world, time) => [...new Map((Array.isArray(v) ? v : [])
-    .filter(t => t && TRAPS[t.kind] && inside(world, t.x, t.y) && isInt(t.set) && isInt(t.uses) && t.uses > 0
-      && (t.kind === "snare" ? ["F", "G"].includes(tile(world, t.x, t.y)) : walkable(world, t.x, t.y) && nearTile(world, t.x, t.y, "W")))
-    .map(t => { const set = clamp(t.set, 0, time); return [t.x + "," + t.y, { x: t.x, y: t.y, kind: t.kind, set, checked: isInt(t.checked) ? clamp(t.checked, 0, set) : set, uses: clamp(t.uses, 1, TRAPS[t.kind].uses) }]; })).values()].slice(-MAX_TRAPS);
-  // Buildings from a save: only where they could stand, one to a tile, capped. A save from before
-  // buildings has none of these fields and simply starts with none (no SAVE_V bump, like traps).
-  const cleanPairs = (v, world, max, ground) => [...new Map((Array.isArray(v) ? v : [])
-    .filter(p => Array.isArray(p) && inside(world, p[0], p[1]) && walkable(world, p[0], p[1]) && (!ground || ground.includes(tile(world, p[0], p[1]))))
-    .map(p => [p[0] + "," + p[1], [p[0], p[1]]])).values()].slice(-max);
-  // Stored food: known perishable kinds, batches [count, stocked, put-in] with stocked <= put-in <= now,
-  // trimmed to the pit's capacity from the newest end so the oldest (most urgent) is never silently dropped.
-  function cleanStores(v, world, time) {
-    const out = [], seen = new Set();
-    for (const t of Array.isArray(v) ? v : []) {
-      if (!t || !inside(world, t.x, t.y) || !BUILDINGS.storage.ground.includes(tile(world, t.x, t.y)) || seen.has(t.x + "," + t.y)) continue;
-      seen.add(t.x + "," + t.y);
-      const food = {}; let total = 0;
-      for (const k of PERISH) {
-        const list = (Array.isArray(t.food?.[k]) ? t.food[k] : [])
-          .filter(b => Array.isArray(b) && isInt(b[0]) && b[0] > 0 && isInt(b[1]) && isInt(b[2]))
-          .map(b => { const at = clamp(b[2], 0, time); return [Math.min(b[0], STORE_CAP), clamp(b[1], 0, at), at]; })
-          .sort((a, b) => a[1] - b[1]);
-        while (list.length > MAX_BATCHES) { list[0][0] += list[1][0]; list.splice(1, 1); }
-        if (list.length) { food[k] = list; total += list.reduce((n, b) => n + b[0], 0); }
-      }
-      while (total > STORE_CAP) { // trim the newest batch across kinds
-        let newest = null;
-        for (const [k, list] of Object.entries(food)) for (const b of list) if (!newest || b[1] > newest.b[1]) newest = { k, b };
-        const take = Math.min(newest.b[0], total - STORE_CAP); newest.b[0] -= take; total -= take;
-        if (!newest.b[0]) { food[newest.k] = food[newest.k].filter(b => b !== newest.b); if (!food[newest.k].length) delete food[newest.k]; }
-      }
-      out.push({ x: t.x, y: t.y, food });
-      if (out.length >= BUILDINGS.storage.max) break;
-    }
-    return out;
-  }
-  const cleanGardens = (v, world, time) => [...new Map((Array.isArray(v) ? v : [])
-    .filter(t => t && inside(world, t.x, t.y) && BUILDINGS.garden.ground.includes(tile(world, t.x, t.y)))
-    .map(t => {
-      const planted = isInt(t.planted) ? clamp(t.planted, 0, time) : null;
-      const done = planted == null ? null : Number.isFinite(t.done) ? clamp(t.done, planted, time + GROW_TICKS) : planted + GROW_TICKS;
-      return [t.x + "," + t.y, { x: t.x, y: t.y, planted, done }];
-    })).values()].slice(-BUILDINGS.garden.max);
-  // Validate stored state against the world (also used when loading a save).
-  function cleanState(v, world) {
-    const s = v && typeof v === "object" ? v : {};
-    const out = newGame(world, s.char);
-    if (inside(world, s.x, s.y) && walkable(world, s.x, s.y)) { out.x = s.x; out.y = s.y; }
-    out.time = isInt(s.time) && s.time >= 0 ? s.time : 0;
-    out.hp = isInt(s.hp) ? clamp(s.hp, 0, out.max) : out.max;
-    for (const k of ["hunger", "thirst", "warmth", "energy"]) out[k] = num(s[k], out[k]);
-    out.injury = level(s.injury); out.illness = level(s.illness); out.sick = Cd.cleanSick(s.sick, out.time, out.illness); // additive: an old save's illness starts its clock now, cause unknown
-    for (const k of Object.keys(out.inv)) out.inv[k] = isInt(s.inv?.[k]) ? clamp(s.inv[k], 0, 99) : 0;
-    out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => f.signal === true ? { x: f.x, y: f.y, until: f.until, signal: true } : { x: f.x, y: f.y, until: f.until }).slice(-6); // signal is additive: an old save's fires load as campfires
-    out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
-    out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
-    out.mirrorDay = isInt(s.mirrorDay) && s.mirrorDay > 0 ? s.mirrorDay : 0; // additive: an old save has flashed no mirror
-    out.legacyGift = cleanLegacyGift(s.legacyGift); // additive: an old save inherited nothing recorded
-    out.tools = cleanTools(s); // a pre-tools save's spear: true becomes full uses; no tools at all is none had
-    out.beds = (Array.isArray(s.beds) ? s.beds : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
-    out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.dressTry = isInt(s.dressTry) && s.dressTry > 0 ? s.dressTry : 0; out.healTry = isInt(s.healTry) && s.healTry > 0 ? s.healTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
-    out.gear = [...new Set(Array.isArray(s.gear) ? s.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8);
-    if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
-    out.wear = cleanWear(s.wear, [...new Set([...SLOTS.map(k => out.worn[k]).filter(Boolean), ...out.gear])]); // old saves: clothes unworn
-    out.batches = cleanBatches(s, out);
-    out.water = cleanWater(s.water, waterCap(out));
-    out.huts = [...new Set((Array.isArray(s.huts) ? s.huts : []).filter(p => out.shelters.includes(p)))].slice(-BUILDINGS.hut.max);
-    out.stores = cleanStores(s.stores, world, out.time);
-    out.firepits = cleanPairs(s.firepits, world, BUILDINGS.firepit.max, BUILDINGS.firepit.ground)
-      .map(([x, y]) => { const old = (Array.isArray(s.firepits) ? s.firepits : []).find(p => Array.isArray(p) && p[0] === x && p[1] === y); const lv = clamp(isInt(old?.[2]) ? old[2] : 1, 1, 3); return lv > 1 ? [x, y, lv] : [x, y]; });
-    out.lookouts = cleanPairs(s.lookouts, world, BUILDINGS.lookout.max, BUILDINGS.lookout.ground);
-    out.gardens = cleanGardens(s.gardens, world, out.time);
-    out.benches = cleanPairs(s.benches, world, BUILDINGS.bench.max, BUILDINGS.bench.ground); // a save from before workbenches has none
-    out.torchUntil = isInt(s.torchUntil) && s.torchUntil > out.time ? Math.min(s.torchUntil, out.time + TORCH_TICKS) : 0; // a save from before torches has none lit
-    out.raft = s.raft && inside(world, s.raft.x, s.raft.y) && walkable(world, s.raft.x, s.raft.y) && isInt(s.raft.hull) && s.raft.hull > 0
-      ? { x: s.raft.x, y: s.raft.y, hull: clamp(s.raft.hull, 1, 100) } : null; // additive: an old save has no raft
-    out.racks = cleanRacks(s.racks, world);
-    out.drying = cleanDrying(s.drying, out.racks, out.time);
-    out.traps = cleanTraps(s.traps, world, out.time);
-    out.sites = Sites.cleanSites(s.sites); // a save from before sites has found none of them
-    out.predators = cleanPredators(s.predators, out.time); // a save from before predators has seen no sign of them
-    out.dog = cleanDog(s.dog, world, out.time, out.wseed); // additive: a save from before the dog has a wild one still to come
-    out.mood = Mood.cleanMood(s.mood); out.effects = Mood.cleanEffects(s.effects, out.time); out.meals = Mood.cleanMeals(s.meals, out.time, FOOD); out.lastRest = Number.isFinite(s.lastRest) ? clamp(s.lastRest, 0, HUT_REST) : null; // additive: an old save starts steady, no effects, no meals remembered
-    out.omens = Dreams.cleanOmens(s.omens, out.time, dayNum(out.time)); // additive: an old save has dreamed nothing recorded and seen no omen
-    out.milestones = Dreams.cleanMilestones(s.milestones, dayNum(out.time));
-    if (!Array.isArray(s.milestones)) { // a save from before milestones: mark what the standing state proves, silently (no mood, no log), thresholds at their own day
-      const day = dayNum(out.time);
-      Dreams.checkMilestones(out, { ...milestoneFacts(out, world), winter: day >= 91 }, day, { day7: 7, day30: 30, day100: 100, winter: 91 }); // past day 91 he has seen a winter, whatever season the save sits in
-    }
-    out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
-    out.camps = cleanCamps(s.camps, world);
-    out.used = cleanUsed(s.used, out.time);
-    out.escaped = s.escaped === true;
-    out.over = s.over === true || out.hp <= 0 || out.escaped;
-    out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : out.hp <= 0 ? "died" : null;
-    return out;
-  }
   // ---- Conditions: one model behind an act's time, chance and yield ----
   // Place (weather, light, terrain, game and shoals), the character (skill, traits, tools, injury, illness, tiredness, hunger, thirst, cold,
   // stiffness) and luck (the luck of the day, plus the roll itself) all push the three numbers the same way: a bad day is slow, unlikely and meagre.
@@ -502,99 +143,6 @@ let __api;
       : lookoutHere(s) || atKind(s, world, "rocks", s.x, s.y) ? null : "rocks"; // high ground: the rocks, or his own platform
     if (act === "respects") return atKind(s, world, "remains", s.x, s.y) ? null : foundCamps(s).some(c => c.respectsDay !== dayNum(s.time)) ? "remains" : null;
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
-  }
-  // What mood.js needs to know about the world, in one place: weather, cover, discoveries, signal
-  // progress, how the last sleep went, and willpower (grit damps the bad drivers).
-  const moodContext = (s, world) => ({ weather: weatherOf(s), sheltered: sheltered(s, world), hut: hutHere(s), bed: bedHere(s), fire: fireNear(s),
-    discoveries: Sites.KINDS.filter(k => seenSite(s, k)).length + foundCamps(s).length, signals: (s.signalDays || []).length,
-    raft: s.raft ? 1 : Math.min(1, (s.inv?.raftpart || 0) / RAFT_PARTS),
-    dog: dogTamed(s) && (dogOf(s).following || dogDist(s) <= 1), dogName: dogOf(s).name,
-    restQ: Number.isFinite(s.lastRest) ? s.lastRest : undefined, grit: mods(s).grit });
-  // ---- Dreams, omens, milestones (brainstorm 4; tables and selection in dreams.js) ----
-  // The standing facts a milestone can be read off, for the clock thresholds and the silent
-  // old-save backfill in cleanState. Day thresholds read off the clock; winter is the first
-  // winter season (from day 91, then every 120).
-  function milestoneFacts(s, world) {
-    const day = dayNum(s.time);
-    return {
-      fire: (s.fires || []).some(f => f.until > s.time) || (s.signalDays || []).length > 0,
-      shelter: (s.shelters || []).length > 0,
-      hut: (s.huts || []).length > 0,
-      dog: dogTamed(s),
-      site: Sites.KINDS.some(k => seenSite(s, k)),
-      signal: (s.signalDays || []).length > 0,
-      raftpart: (s.inv?.raftpart || 0) > 0 || !!s.raft,
-      raft: !!s.raft,
-      day7: day >= 7, day30: day >= 30, day100: day >= 100,
-      winter: seasonOf(s) === "winter"
-    };
-  }
-  const bumpMood = (s, n) => { if (n) s.mood = clamp(Mood.moodOf(s) + n, 0, 100); };
-  // Mark the named milestones (the transitions the caller just saw: an act finished, a place
-  // found, a day threshold crossed in tick) and apply their morale: a bounded mood lift and an
-  // effect through Mood.grant (opposites and the cap still apply). Returns log notes. Standing
-  // facts alone never award: an inherited hut or a camp found standing is not his first, and an
-  // old save's proven firsts are backfilled silently in cleanState. Never for the dead or the
-  // rescued: the tale is over, and a threshold crossed dying is not a morale event.
-  function milestoneNotes(s, kinds) {
-    if (s.over || s.hp <= 0) return [];
-    const notes = [];
-    for (const kind of kinds) {
-      const r = Dreams.award(s, kind, dayNum(s.time));
-      if (!r) continue;
-      bumpMood(s, r.mood);
-      notes.push(r.line, ...(r.effect ? Mood.grant(s, r.effect, r.effectDur) : []));
-    }
-    return notes;
-  }
-  // The clock thresholds tick watches: a week, a month, a hundred days, the first winter day.
-  const thresholdKinds = s => { const f = milestoneFacts(s); return ["day7", "day30", "day100", "winter"].filter(k => f[k]); };
-  // The dream on waking from a sleep, once a day: seeded from the world and the wake day, so
-  // the same night always dreams the same and no turn dice are spent. State bends the weights
-  // (dreams.js); a prophetic dream hints at the true tomorrow with intuition-bound reliability.
-  function dreamNotes(s, world) {
-    const day = dayNum(s.time), om = s.omens = Dreams.omensOf(s, day);
-    if (s.over || s.hp <= 0 || om.dreamDay === day) return [];
-    const dog = dogOf(s), recent = Dreams.milestoneList(s).some(m => ["site", "signal"].includes(m.kind) && day - m.day <= 2)
-      || (s.signalDays || []).some(d => day - d <= 1);
-    const rng = seeded((isInt(s.wseed) ? s.wseed : 1) * 6151 + day * 31337 + 11);
-    const dream = Dreams.pickDream({ mood: Mood.moodOf(s), hunger: s.hunger, thirst: s.thirst, illness: s.illness, injury: s.injury,
-      dog: dog.state, dogName: dog.name, season: seasonOf(s), homesick: Mood.has(s, "homesick"), lonely: Mood.has(s, "lonely"),
-      recentDiscovery: recent, signals: (s.signalDays || []).length, predatorKnown: predatorsKnown(s), intuition: s.char?.intuition }, rng);
-    om.dreamDay = day; om.dreamKind = dream.kind;
-    let line = dream.line;
-    if (dream.kind === "omen") {
-      const tomorrow = weatherOfDay(s.wseed, day + 1);
-      line = Dreams.prophecy({ intuition: s.char?.intuition, weatherCode: tomorrow, weatherName: WEATHER[tomorrow].name,
-        foul: ["rain", "storm", "thunder", "cold", "fog", "heat"].includes(tomorrow),
-        shipIn: (() => { const n = nextShipIn(s.wseed, day + 1, 1); return n == null ? null : n + 1; })(),
-        predator: day >= PREDATORS.fromDay - 1 && predatorRisk({ ...s, fires: [], torchUntil: 0 }, world) > 0,
-        weatherNames: WEATHER_DAILY.map(k => WEATHER[k].name) }, rng).text;
-    }
-    bumpMood(s, dream.mood);
-    if (dream.clear) s.effects = (s.effects || []).filter(e => e.kind !== dream.clear);
-    return [line, ...(dream.effect ? Mood.grant(s, dream.effect, dream.effectDur || undefined) : [])].filter(Boolean);
-  }
-  // A rare omen while awake, seeded from the world and the tick (no turn dice spent), at most
-  // one in three days and none on day 1. Strange tracks feed the one predator-sign state: they
-  // warn a day early like the lookout's, and that night nothing closes in (predatorTick).
-  const OMEN_P = 0.008, OMEN_GAP = 3;
-  function omenNotes(s, mode, world) {
-    const day = dayNum(s.time), om = s.omens = Dreams.omensOf(s, day);
-    if (mode === "sleep" || s.over || s.hp <= 0 || day < 2 || day - om.omenDay < OMEN_GAP) return [];
-    if (seeded((isInt(s.wseed) ? s.wseed : 1) * 97 + s.time * 131 + 17)() >= OMEN_P) return [];
-    const code = world ? tile(world, s.x, s.y) : null, tomorrow = weatherOfDay(s.wseed, day + 1);
-    const omen = Dreams.pickOmen({ hour: s.time % DAY_LEN, weather: weatherOf(s), code,
-      nearWater: code === "S" || (world ? nearTile(world, s.x, s.y, "W") : false),
-      signKnown: predatorsKnown(s), shipSoon: (nextShipIn(s.wseed, day, 1) ?? 99) <= 1,
-      tomorrowFoul: ["rain", "storm", "thunder", "cold", "fog", "heat"].includes(tomorrow) },
-      seeded((isInt(s.wseed) ? s.wseed : 1) * 271 + s.time * 17 + 3));
-    if (!omen) return [];
-    om.omenDay = day; om.omenKind = omen.kind;
-    if (omen.sky) om.skyUntil = s.time + DAY_LEN;
-    if (omen.sign && !predatorsKnown(s)) s.predators = { ...emptyPredators(), ...s.predators, sign: day };
-    bumpMood(s, omen.mood);
-    return [omen.line, ...(omen.effect ? Mood.grant(s, omen.effect, omen.effectDur || undefined) : [])];
   }
   // ---- Time ----
   const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
@@ -771,19 +319,6 @@ let __api;
     }
     return notes;
   }
-
-  // Climbing the lookout: places within three tiles are spotted (seen, not looted), animal sign within
-  // two is read, and tomorrow's sky is judged from up high. Returns { found: [site kinds], sign: [kinds] }.
-  function scanLookout(s, world) {
-    const found = [];
-    for (const p of Sites.sites(world)) {
-      if (seenSite(s, p.kind) || Math.abs(p.x - s.x) + Math.abs(p.y - s.y) > 3) continue;
-      s.sites = { ...Sites.cleanSites(s.sites), [p.kind]: { ...siteState(s, p.kind), seen: true } };
-      found.push(p.kind);
-    }
-    const sign = [...new Set(animals(world).filter(a => Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2).map(a => a.kind))];
-    return { found, sign };
-  }
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
   const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, shipHint, mirrorOdds, mirrorSky, foundCamps, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k, Items[k]?.eat?.wellFed), RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, cleanSick: Cd.cleanSick, emptySick: Cd.emptySick, moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, FIRE_LEVELS, fireLevelAt, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, FIRE_LEVELS, fireLevelAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS, DOG, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, foodName, walkable });
@@ -910,11 +445,6 @@ let __api;
     if (!t) { events.push({ act: "goto", ok: false, msg: Sites.KINDS.includes(kind) ? "You have not found " + Sites.SITES[kind].title + " yet." : kind === "site" ? "You have found nowhere worth searching yet." : "You find no " + (kind === "forage" ? "good ground" : kind === "fishing" ? "water" : kind) + " within reach.", notes: [] }); return false; }
     return walkTo(s, world, t[0], t[1], ctx, events, rng, KIND_TEXT[kind]);
   }
-
-  // ---- Prerequisites ----
-  // What has to happen before `act` can work: the next { act, why } to do first, or null when nothing is missing (or nothing can be done
-  // about it). Called again after every step, so a failed catch or a burnt-out fire is simply planned for again.
-  const nearKind = (s, w, kind) => !!findNear(w, s, kind);
   // Worth carving a spear before a hunt or a catch: he has none in hand, and practice or going badly hungry has taught him it
   // helps. A broken spear (0 uses) is always remade: he has had one, so he knows.
   const wantsSpear = s => !hasTool(s, "spear") && (toolUses(s, "spear") === 0 || skill(s, "hunting") >= 1 || skill(s, "fishing") >= 1 || (s.lessons?.hunger || 0) >= Ch.lessonsNeeded(s.char));
@@ -955,24 +485,6 @@ let __api;
     return def?.prep ? def.prep({ s, w, step, tries, act, inv, wood, food }, env()) : null;
   }
   const MAX_PREP = 10, PREP_TICKS = 18; // at most this much time is spent getting ready for one step
-
-  // Steps to the nearest tile of a kind (or to x, y), breadth first within MAX_PATH; null when out of reach. The planner's trip length.
-  function findDist(w, s, kind, x, y) {
-    if (!inside(w, s.x, s.y)) return null;
-    const wd = w.rows[0].length, key = (a, b) => b * wd + a, seen = new Set([key(s.x, s.y)]);
-    let frontier = [[s.x, s.y]];
-    for (let d = 0; d <= MAX_PATH && frontier.length; d++) {
-      for (const [a, b] of frontier) if (kind ? atKind(s, w, kind, a, b) : a === x && b === y) return d;
-      const next = [];
-      for (const [a, b] of frontier) for (const [c, e] of neighbours(w, a, b)) {
-        const k = key(c, e);
-        if (seen.has(k) || !walkable(w, c, e)) continue;
-        seen.add(k); next.push([c, e]);
-      }
-      frontier = next;
-    }
-    return null;
-  }
   // Execute a sanitized plan. Each event is stamped with t (the clock), at (index in the trail) and v (health and needs) as of the moment
   // it happened, so the UI can play the plan back over time. Mutates state. Returns { events, ticks, stopped, trail } where each event is { act, ok, msg, notes } and trail is the tiles walked, [[x, y], ...] from the start.
   // A failed walk ends the plan (the rest assumed you got there). A failed act only costs time. Plans also end on death, rescue,
