@@ -126,3 +126,30 @@ test("a quantity repeats the act until the pack holds enough, and says when it f
   const short = run("catch 30 fish");
   assert.ok(short.g.inv.fish < 30); assert.match(short.r.events.at(-1).msg, /You stop with \d+ of 30 fish/);
 });
+
+test("delegation: camp work verbs parse as orders for one companion", () => {
+  const names = ["Mara", "Ivo"];
+  const act = text => I.parseProposal(text, names)?.proposal?.act;
+  assert.equal(act("Mara, build a workbench"), "bench");
+  assert.equal(act("ask Ivo to build a drying rack"), "rack");
+  assert.equal(act("Mara, gather stones"), "gather");
+  assert.equal(act("tell Ivo to gather wood"), "chop");
+  assert.equal(act("Mara, dig clay"), "dig");
+  assert.equal(act("Ivo, expand the tent"), "expand");
+  assert.equal(act("Ivo, build a stone firepit"), "firepit");
+  assert.equal(act("Mara, gather"), "forage", "the old plain verb is unchanged");
+});
+
+test("delegation: everyone gets the same proposal, shares stay one-to-one", () => {
+  const names = ["Mara", "Ivo"];
+  for (const text of ["everyone gather stones", "Everyone, gather stones!", "tell everyone to gather stones", "all of you, gather stones"]) {
+    const r = I.parseProposal(text, names);
+    assert.equal(r?.all, true, text);
+    assert.equal(r.who, null);
+    assert.deepEqual(r.proposal, { kind: "do", act: "gather", risk: 0.2 }, text);
+  }
+  assert.equal(I.parseProposal("everyone follow me", names).proposal.stance, "follow");
+  assert.equal(I.parseProposal("everyone give me food", names), null, "sharing is asked of one person");
+  assert.equal(I.parseProposal("everyone sing", names), null, "not plain: the AI sorts it out");
+  assert.equal(I.parseProposal("all fish are gone", names), null);
+});

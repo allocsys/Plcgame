@@ -6,12 +6,38 @@
 // a parsed proposal to persuade(). Anything not plain returns null.
 import { PLACES } from "./intent-patterns.js";
 
-// Verbs a companion can be asked to do, mapped to engine acts.
+// Verbs a companion can be asked to do, mapped to engine acts. Every act the
+// camp planner can pick is orderable (todo #3), so the hero can delegate camp
+// work as well as survival chores.
 const DO = { fish: "fish", hunt: "hunt", forage: "forage", chop: "chop", gather: "forage", cook: "cook",
   eat: "eat", drink: "drink", "fetch water": "fill", "get water": "fill", "light a fire": "fire",
   "tend the fire": "stoke", "stoke the fire": "stoke", build: "shelter", "build a shelter": "shelter",
-  "treat yourself": "treat", "check the traps": "check" };
+  "treat yourself": "treat", "check the traps": "check",
+  "gather wood": "chop", "chop wood": "chop", "get wood": "chop", "collect firewood": "chop", "fetch wood": "chop",
+  "gather stone": "gather", "gather stones": "gather", "get stone": "gather", "get stones": "gather", "fetch stones": "gather",
+  "gather food": "forage", "find food": "forage", "dig": "dig", "dig clay": "dig", "gather clay": "dig",
+  "make a bed": "bed", "build a bed": "bed", "build a drying rack": "rack", "build a rack": "rack", "make a rack": "rack",
+  "build a workbench": "bench", "build a bench": "bench", "make a workbench": "bench",
+  "build a storage pit": "storage", "dig a storage pit": "storage", "build storage": "storage",
+  "build a firepit": "firepit", "build a stone firepit": "firepit", "upgrade the firepit": "hearth", "build a hearth": "hearth",
+  "build a hut": "hut", "upgrade the shelter": "hut", "expand the tent": "expand", "expand the shelter": "expand",
+  "insulate the tent": "insulate", "insulate the shelter": "insulate", "plant a garden": "garden", "build a garden": "garden",
+  "build a lookout": "lookout", "dry the food": "dry", "dry the fish": "dry", "dry food": "dry", "collect the dried food": "collect" };
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// What was asked of a companion (or of everyone), as a proposal, or null when it is not plain.
+function parseRest(rest) {
+  if (/^(?:rest|sleep|take a rest|lie down)$/.test(rest)) return { kind: "rest", risk: 0 };
+  if (/^(?:follow me|stay with me|come with me)$/.test(rest)) return { kind: "stance", stance: "follow", risk: 0.1 };
+  if (/^(?:guard(?: the)? camp|keep watch|stay here|watch the camp)$/.test(rest)) return { kind: "stance", stance: "guard", risk: 0.1 };
+  if (/^(?:work(?: on your own)?|find your own work|keep busy)$/.test(rest)) return { kind: "stance", stance: "work", risk: 0.1 };
+  if (/^split up$/.test(rest)) return { kind: "split", risk: 0.5 };
+  if (/^(?:share|give me)(?: some)? (?:food|water)$/.test(rest)) return { kind: "share", risk: 0 };
+  const go = rest.match(/^(?:go|head|walk)(?: back)?(?: to)?(?: the| my| a)? ([a-z ]+)$/);
+  if (go && PLACES[go[1]]) return { kind: "go", to: PLACES[go[1]], risk: 0.2 };
+  if (DO[rest]) return { kind: "do", act: DO[rest], risk: rest === "hunt" ? 0.45 : 0.2 };
+  return null;
+}
 
 // parseProposal(text, names): names are the companions' first names (any case).
 // Returns { who, proposal } / { who: null, ration } / null. who is the name as
@@ -27,21 +53,22 @@ export function parseProposal(text, names = []) {
   if (/^(?:i|hero) (?:eat|drink|get fed) first$|^(?:hero|me) first (?:for )?(?:food|water|rations?)?$/.test(t))
     return { who: null, ration: "heroFirst" };
   if (/^(?:let'?s )?split up$/.test(t)) return { who: names[0] || null, proposal: { kind: "split", risk: 0.5 } };
+  // The whole party at once (todo #3): "everyone gather stones", "all of you, chop wood". Share and feed are
+  // one-to-one, so they are not offered to a group. Returns { who: null, all: true, proposal }.
+  const everyone = t.match(/^(?:(?:ask|tell|get) )?(?:everyone|everybody|all of you|all)(?: to)?[, ]+(.+)$/)
+    || t.match(/^(?:ask|tell|get) (?:everyone|everybody|all of you) to (.+)$/);
+  if (everyone) {
+    const proposal = parseRest(everyone[1].trim());
+    return proposal && proposal.kind !== "share" ? { who: null, all: true, proposal } : null;
+  }
   for (const name of names) {
     const n = esc(String(name).toLowerCase().split(" ")[0]);
     const addressed = t.match(new RegExp(`^(?:ask|tell|get) ${n} to (.+)$`)) || t.match(new RegExp(`^${n}[, ]+(.+)$`));
     if (!addressed) continue;
     const rest = addressed[1].trim();
     const who = name;
-    if (/^(?:rest|sleep|take a rest|lie down)$/.test(rest)) return { who, proposal: { kind: "rest", risk: 0 } };
-    if (/^(?:follow me|stay with me|come with me)$/.test(rest)) return { who, proposal: { kind: "stance", stance: "follow", risk: 0.1 } };
-    if (/^(?:guard(?: the)? camp|keep watch|stay here|watch the camp)$/.test(rest)) return { who, proposal: { kind: "stance", stance: "guard", risk: 0.1 } };
-    if (/^(?:work(?: on your own)?|find your own work|keep busy)$/.test(rest)) return { who, proposal: { kind: "stance", stance: "work", risk: 0.1 } };
-    if (/^split up$/.test(rest)) return { who, proposal: { kind: "split", risk: 0.5 } };
-    if (/^(?:share|give me)(?: some)? (?:food|water)$/.test(rest)) return { who, proposal: { kind: "share", risk: 0 } };
-    const go = rest.match(/^(?:go|head|walk)(?: back)?(?: to)?(?: the| my| a)? ([a-z ]+)$/);
-    if (go && PLACES[go[1]]) return { who, proposal: { kind: "go", to: PLACES[go[1]], risk: 0.2 } };
-    if (DO[rest]) return { who, proposal: { kind: "do", act: DO[rest], risk: rest === "hunt" ? 0.45 : 0.2 } };
+    const proposal = parseRest(rest);
+    if (proposal) return { who, proposal };
     return null; // addressed to them, but not plain: the AI sorts it out
   }
   // Sharing with a named companion: "share food with Mara" feeds Mara
