@@ -56,14 +56,17 @@ test("talk: seeded roll gives accept, counter and refuse; refusal costs relation
   const mid = S.persuade(g, m, p, () => 0.99);
   assert.equal(mid.outcome, "refuse");
   assert.equal(m.rel.bond, before - 2, "a refusal costs relation");
+  g.time += 1; // same-tick re-asks wait instead of re-rolling (#168)
   // Counter band sits between accept and refuse for the same terms.
   const terms = S.persuasionTerms(g, m, p);
   const pAccept = Math.min(0.97, Math.max(0.03, 0.55 + (terms.pull - terms.resistance) / 90));
   const counter = S.persuade(g, m, p, () => Math.min(0.99, pAccept + 0.1));
   assert.equal(counter.outcome, "counter");
   assert.ok(counter.counter && counter.counter.kind, "counter-offer is a proposal");
-  // Same seed, same answer: reproducible without a passed rng.
-  assert.equal(S.persuade(g, m, p).outcome, S.persuade(g, m, p).outcome);
+  // Same seed, same answer: reproducible without a passed rng. Two fresh
+  // identical parties, since a same-tick re-ask waits instead (#168).
+  const a = party(), b = party();
+  assert.equal(S.persuade(a, a.actors[1], p).outcome, S.persuade(b, b.actors[1], p).outcome);
   assert.equal(S.makeProposal("do"), null, "a do proposal needs an act");
   assert.equal(S.makeProposal("nonsense"), null);
 });

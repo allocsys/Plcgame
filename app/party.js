@@ -4,27 +4,22 @@
 // the deps object D: S/busy getters, add (log line), ui (repaint), persist.
 // No rule lives here — persuade/offerJoin/setRation decide, this only asks
 // and reports. A lone hero with no newcomer never sees any of it.
-import Character from "../engine/character/character.js";
 import Survival from "../engine/index.js";
 import Intent from "../engine/planning/intent.js";
 import Hud from "../engine/story/hud.js";
 import PartyView from "../view/ui/party.js";
-import { arrivalLine, outcomeLine, proposalLabel, rationLabel } from "../view/ui/party-model.js";
+import { cardFor, companionsOf } from "./party-data.js";
+import { arrivalLine, controlsOff, outcomeLine, proposalLabel, rationLabel } from "../view/ui/party-model.js";
 
-const STAT_SHORT = { int: "Int", intuition: "Intu", strength: "Str", endurance: "End", dex: "Dex", will: "Will" };
-// A character spec (or Hud sheet data) as a display card for the view.
-export function cardFor(c) {
-  const bg = Character.BACKGROUNDS[c?.bg] || Character.BACKGROUNDS.castaway;
-  return {
-    name: c?.name || "A stranger", age: c?.age ?? 30, bgName: bg.name, blurb: bg.info,
-    stats: Object.keys(Character.STATS).map(k => [STAT_SHORT[k], c?.[k] ?? 3]),
-    traits: (c?.traits || []).map(k => Character.TRAITS[k]?.name || k)
-  };
-}
+export { cardFor };
 
 export function createParty(D) {
   const g = () => D.S.g;
-  const companions = () => Survival.actorsOf(g()).slice(1).filter(a => a.hp > 0);
+  const companions = () => companionsOf(g());
+  // Party controls lock during playback / an AI wait and after game over,
+  // like the main action buttons (#171): the view disables them and the
+  // handlers below refuse, so a stale dialog cannot act mid-turn.
+  const off = () => controlsOff(D.busy, g().over);
   const actorById = id => Survival.actorsOf(g()).find(a => a.id === id);
   const partyData = () => Hud.party(g());
   let seenNewcomer = "", seenRescue = "", seenCrisis = ""; // prompts show once, then their chip reopens them
@@ -41,7 +36,7 @@ export function createParty(D) {
   // Strip + menu entry + the one-time arrival prompt, called from ui().
   function drawParty() {
     const data = partyData();
-    PartyView.strip(data, { onActor: openActor, onNewcomer: () => openArrival(), onRescue: openRescue, onCrisis: openCrisis });
+    PartyView.strip(data, { off: off(), onActor: openActor, onNewcomer: () => openArrival(), onRescue: openRescue, onCrisis: openCrisis });
     const menuBtn = D.$("#pbtn");
     if (menuBtn) menuBtn.hidden = !(data.actors.some(a => !a.hero && a.alive) || data.newcomer || data.rescue || data.crisis);
     if (data.rescue && !D.busy && !g().over) {
@@ -62,23 +57,41 @@ export function createParty(D) {
     }
   }
 
-  function openArrival(outcome, joined) {
+  // state: { outcome, joined (the real actor, #170), counter, kind }.
+  function openArrival(state = {}) {
     const n = g().newcomer;
-    if (!n && !joined) return PartyView.close();
-    const name = n?.char?.name || joined;
+    if (!n && !state.joined) return PartyView.close();
+    const name = n?.char?.name || Survival.actorName(state.joined);
+    const kind = n?.kind || state.kind;
     PartyView.arrival({
-      card: cardFor(n ? n.char : { name }), line: arrivalLine(n?.kind, name), outcome, joined: !!joined
+      card: cardFor(state.joined ? state.joined.char : n.char),
+      line: arrivalLine(kind, name), outcome: state.outcome, joined: !!state.joined,
+      counter: state.counter || null, askWait: !!partyData().newcomer?.askWait, off: off()
     }, {
       onOffer: () => {
+        if (off()) return;
         const res = Survival.offerJoin(g());
         const line = res.outcome === "accept"
           ? name + " joins the party. Another pair of hands, another mouth."
           : outcomeLine(name, res);
         D.add(res.outcome === "accept" ? "n" : "dice", line);
         D.persist(); D.ui();
-        openArrival(line, res.outcome === "accept" ? name : null);
+        openArrival({ outcome: line, joined: res.outcome === "accept" ? res.actor : null,
+          counter: res.outcome === "counter" ? res.counter : null, kind });
+      },
+      // Accept their counter (#169): they join on their terms, no re-roll.
+      onAcceptCounter: counter => {
+        if (off()) return;
+        const res = Survival.acceptJoinCounter(g(), counter);
+        const line = res.outcome === "accept"
+          ? name + " joins the party, on their terms: " + proposalLabel(counter) + "."
+          : outcomeLine(name, res);
+        D.add(res.outcome === "accept" ? "n" : "dice", line);
+        D.persist(); D.ui();
+        openArrival({ outcome: line, joined: res.outcome === "accept" ? res.actor : null, kind });
       },
       onRefuse: () => {
+        if (off()) return;
         Survival.dismissNewcomer(g());
         D.add("n", "You turn " + name + " away. They move on alone.");
         PartyView.close(); D.persist(); D.ui();
@@ -135,11 +148,12 @@ export function createParty(D) {
   function openActor(id) {
     const data = partyData();
     const actor = data.actors.find(a => a.id === id) || data.actors[1] || data.actors[0];
-    PartyView.sheet({ party: data, actor, card: cardFor(actor.char) }, {
+    PartyView.sheet({ party: data, actor, card: cardFor(actor.char), off: off() }, {
       onSwitch: openActor,
       onNewcomer: () => openArrival(),
       onTalk: openTalk,
       onRation: key => {
+        if (off()) return;
         const before = g().ration;
         const res = Survival.setRation(g(), key);
         if (res && before !== key) {
@@ -159,6 +173,7 @@ export function createParty(D) {
   // One proposal to one companion: the engine rolls, the log and the dialogue
   // both show the answer. A counter-offer stays on screen to accept as-is.
   function propose(actor, proposal, label, inDialogue) {
+    if (off()) return null;
     D.add("you", "> " + Survival.actorName(actor) + ", " + (label || proposalLabel(proposal)).toLowerCase());
     const res = Survival.persuade(g(), actor, Survival.makeProposal(proposal.kind, proposal));
     const line = outcomeLine(Survival.actorName(actor), res, proposal);
@@ -173,7 +188,7 @@ export function createParty(D) {
     const actor = data.actors.find(a => a.id === id);
     const real = actorById(id);
     if (!actor || !real) return openActor(id);
-    PartyView.dialogue({ actor, outcome: state.outcome || "", counter: state.counter || null }, {
+    PartyView.dialogue({ actor, outcome: state.outcome || "", counter: state.counter || null, off: off() }, {
       onProposal: (proposal, label) => propose(real, proposal, label, true),
       onText: text => {
         const parsed = Intent.parseProposal(text, [Survival.actorName(real)]);
@@ -182,6 +197,7 @@ export function createParty(D) {
         else openTalk(id, { outcome: Survival.actorName(real) + " waits. Try “follow me”, “guard the camp”, “rest”, or “share food”." });
       },
       onAcceptCounter: counter => {
+        if (off()) return;
         Survival.applyProposal(real, counter, g().time);
         const line = "You agree: " + Survival.actorName(real) + " will " + proposalLabel(counter) + ".";
         D.add("n", line); D.persist(); D.ui();

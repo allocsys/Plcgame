@@ -192,6 +192,7 @@ let __api;
         name: a ? Survival.actorName(a) : "A companion",
         ticksLeft: Math.max(0, c.until - g.time), stolen: c.stolen || null }; })(),
     newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", kind: g.newcomer.kind,
+      askWait: g.newcomer.askWaitAt === g.time,
       x: g.newcomer.x, y: g.newcomer.y, arrivedAt: g.newcomer.arrivedAt, leavesAt: g.newcomer.leavesAt,
       char: sheetOf(g.newcomer.char) } : null,
     actors: Survival.actorsOf(g).map((a, i) => ({ id: a.id, name: Survival.actorName(a), hero: i === 0, alive: Survival.actorAlive(a),
@@ -199,7 +200,7 @@ let __api;
       x: a.x, y: a.y, hp: a.hp, max: a.max, mood: Math.round(Survival.moodOf(a)), moodBand: Survival.moodBand(a).kind,
       bond: i === 0 ? null : Math.round(a.rel?.bond ?? 45), respect: i === 0 ? null : Math.round(a.rel?.respect ?? 45),
       bondLabel: i === 0 ? null : Survival.bondLabel(a), grievance: i === 0 ? 0 : Math.round(a.rel?.grievance ?? 0),
-      stance: a.stance || "follow", campSense: Math.round(a.campSense || 0),
+      stance: a.stance || "follow", campSense: Math.round(a.campSense || 0), askWait: a.askWaitAt === g.time,
       char: sheetOf(a.char),
       needs: Object.fromEntries(["hunger", "thirst", "warmth", "energy"].map(k => [k, Math.round(a[k] ?? 0)])),
       pack: Object.entries(Survival.ITEMS).filter(([k]) => (a.inv?.[k] || 0) > 0)

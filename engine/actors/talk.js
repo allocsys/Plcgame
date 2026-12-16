@@ -113,6 +113,14 @@ function counterFor(companion, proposal) {
 // when the plan works (applyRelEvent "planWorked").
 export function persuade(s, companion, proposal, rng) {
   if (!companion || !proposal) return { outcome: "refuse", pull: 0, resistance: 0, pAccept: 0, roll: 1, counter: null, reasons: ["no proposal"] };
+  // Same-tick guard (#168): the seeded roll derives from seed + time + actor,
+  // so re-asking within the tick could never change the answer — it only
+  // charged relation again. After a refusal/counter, any further proposal
+  // to them waits until time passes: no re-roll, no extra cost. An accepted
+  // proposal clears the wait, so a follow-up order in the same tick is fine.
+  if (Number.isInteger(s?.time) && companion.askWaitAt === s.time)
+    return { outcome: "wait", pull: 0, resistance: 0, pAccept: 0, roll: 1, counter: null,
+      reasons: ["they have just answered; give them a moment"], reaction: s ? reactionLine(s, companion) : "" };
   ensureRel(companion, s?.actors?.[0]?.char);
   const { pull, resistance, fit } = persuasionTerms(s, companion, proposal);
   const pAccept = clamp(0.55 + (pull - resistance) / 90, 0.03, 0.97);
@@ -140,6 +148,7 @@ export function persuade(s, companion, proposal, rng) {
   if (outcome === "refuse") applyRelEvent(companion, "refusal");
   else if (outcome === "counter") applyRelEvent(companion, "refusal", 0.5);
   else applyProposal(companion, proposal, s?.time || 0);
+  companion.askWaitAt = outcome === "accept" ? null : (Number.isInteger(s?.time) ? s.time : null);
   // A party member's refusal is remembered (C6); a newcomer's join refusal
   // is recorded by offerJoin, so it is not doubled here. The reaction line
   // (L2) is what they say about how they are led, templated by the engine.

@@ -60,6 +60,11 @@ export function chips(party) {
 }
 export const hasPartyChrome = party => chips(party).length > 0;
 
+// Party controls lock while a turn plays back / the AI thinks, and once the
+// game is over — same rule as the main action buttons (#171). The app passes
+// busy/over in; the view disables, the app handlers also refuse.
+export const controlsOff = (busy, over) => !!(busy || over);
+
 // ---- Dialogue ----
 // The proposal buttons. `proposal` is the plain shape the engine's
 // makeProposal/persuade take; the app fills in nothing else.
@@ -89,6 +94,7 @@ export function proposalLabel(p) {
 export function outcomeLine(name, result, original) {
   if (!result) return "";
   const why = result.reasons?.length ? " (" + result.reasons.join("; ") + ")" : "";
+  if (result.outcome === "wait") return name + " has just answered — give them a moment and ask again later.";
   if (result.outcome === "accept") return name + " agrees." + why;
   if (result.outcome === "counter") return name + " counters: " + proposalLabel(result.counter) +
     (original && proposalLabel(result.counter) === proposalLabel(original) ? ", but on their terms" : "") + "." + why;

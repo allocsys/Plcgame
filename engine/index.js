@@ -4,7 +4,7 @@
 import { PARTY_CAP, PERSONAL as PERSONAL_FIELDS, actorName, actorView, actorsOf, addActor, aliveActors, heroOf, isAlive as actorAlive, makeActor, partySize, promoteNext } from "./actors/actor.js";
 import { REL_EVENTS, applyRelEvent, bondLabel, charisma, cleanRel, ensureRel, fightChance, hasTrait, leading, relOf, refusesToLeave, startRel, willHelp, willShareLast, willingness } from "./actors/bond.js";
 import { CONDUCT_EVENTS, RATIONS, applyRation, conductLabel, conductOf, conductRisk, crisisLoyalty, exposureCheck, grievanceFactor, justified, perceivedConduct, recordConduct, setRation, shareOut } from "./actors/conduct.js";
-import { ARRIVALS, PICK_CAP, POOL_SIZE, arrivalChance, candidatePool, dismissNewcomer, generateChar, offerJoin, pickCandidates, rollArrival } from "./actors/gen.js";
+import { ARRIVALS, PICK_CAP, POOL_SIZE, acceptJoinCounter, arrivalChance, candidatePool, dismissNewcomer, generateChar, offerJoin, pickCandidates, rollArrival } from "./actors/gen.js";
 import { PROPOSAL_KINDS, STANCES, applyProposal, makeProposal, needFit, needUrgency, persuade, persuasionTerms } from "./actors/talk.js";
 import { PARTY_LOG_MAX, cleanPartyLog, memoryLine, partyLogLines, recordParty } from "./actors/party-log.js";
 import { conductLine, reactionLine } from "./actors/react.js";
@@ -65,7 +65,7 @@ const api = {
   PROPOSAL_KINDS, STANCES, makeProposal, needFit, needUrgency, persuasionTerms, persuade, applyProposal,
   CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf,
   ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanTask, cleanOrder, freshClaims, moveItem, orderFeasible, resolveClaims, taskLabel,
-  POOL_SIZE, PICK_CAP, ARRIVALS, generateChar, candidatePool, pickCandidates, arrivalChance, rollArrival, offerJoin, dismissNewcomer,
+  POOL_SIZE, PICK_CAP, ARRIVALS, generateChar, candidatePool, pickCandidates, arrivalChance, rollArrival, offerJoin, acceptJoinCounter, dismissNewcomer,
   CONDUCT_EVENTS, RATIONS, conductOf, perceivedConduct, conductLabel, conductRisk, crisisLoyalty, justified, grievanceFactor, recordConduct, exposureCheck, setRation, shareOut, applyRation,
   PARTY_LOG_MAX, cleanPartyLog, recordParty, memoryLine, partyLogLines, conductLine, reactionLine, handleDeath, heroCausedDeath,
   RESCUE, RAFT_GATHER, cleanRescue, openRescue, rescueCandidates, boardRescue, dismissRescue, expireRescue, raftBoarding, raftCandidates, finishRaftEscape, endingFacts, boardingConsent, planRaftLaunch, raftLoad, takeRaftSupplies, resolveRaftVoyage, EXTREMES, CRISIS_KINDS, cleanCrisis, activeCrisis, extremeRisk, extremeKind, dailyExtremes, expireCrisis, resolveCrisis,
