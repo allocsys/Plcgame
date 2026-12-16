@@ -10,7 +10,106 @@ State (2026-12-16): main at `8f657ab` (#147). All planned work (phases 1-6, expa
 - Keep `tests/coverage.test.mjs` passing with empty `GAPS`.
 - Update README, run `scripts/check.mjs`, the tests and, for UI changes, `scripts/smoke.mjs`.
 
+## Restructure (decided 2026-12-16, do before Companion)
+Why: the code is flat and monolithic. `engine/survival.js` is 2,216 lines (196 KB, 155 functions in about 20 sections), `view/isoview.js` 1,456, `engine/actions.js` 1,414, `engine/turn.js` 514, `engine/planner.js` 387, `game.js` 341; `engine/` and `tests/` have no subfolders; `index.html` lists 30 classic `<script>` tags whose order is load-bearing, and every file repeats a UMD wrapper (browser global or CommonJS). Companion work (actors, planner per actor, save migration) would land in these giant files, so structure comes first.
+
+### Rules for every R chunk
+- Behavior does not change: no new features, no number changes. Each chunk keeps all tests and the R0 golden test green with no edits to expected values.
+- One branch and PR per chunk; each stays small enough to review; moves and edits are separate commits (moves keep history readable).
+- Target: no source file over about 400 lines; one domain per file; names say what is inside.
+- `engine/` stays DOM-free. No import cycles (a check in `scripts/check.mjs` fails CI on one). Dependencies point one way: `data` and `core` at the bottom, `run` and `narrate` above, `app` on top.
+- README and this plan.md updated on landing; `scripts/check.mjs`, tests and (UI chunks) `scripts/smoke.mjs` run.
+
+### Target layout
+- `engine/core/`: clock and seasons, weather, rng and `chance`, needs.
+- `engine/world/`: `genWorld`, tiles, sites, animals, depletion and stocks.
+- `engine/character/`: character, conditions, mood, dreams, skills.
+- `engine/items/`: items, craft, buildings, tools, clothing, spoilage and batches, water.
+- `engine/actors/`: dog, predators now; `gen`, `bond`, `talk`, `conduct` for the companion work later.
+- `engine/planning/`: planner, intent, router, steps.
+- `engine/run/`: executing an act, plans, tick and advance, prerequisites.
+- `engine/story/`: turn prompt and reply, story, journal, memory, HUD text, narration policy.
+- `engine/save/`: state, `cleanState`, `SAVE_V` and `MIGRATIONS`, permadeath legacy, named games.
+- `engine/data/`: tuning tables only (ACTS, items, weather, seasons, stocks, buildings, tools), so balance is one place.
+- `engine/index.js`: facade that re-exports the old `Survival` API, so callers and tests change little.
+- `view/`: `iso/` (isoview split into terrain, objects, overlays and weather, water and footprints), `ui/` (hud, panels, dialogs, feed, map, playback), `icons.js`, `sfx.js`, `style.css`.
+- `app/`: `game.js` split into bootstrap, input, render loop, settings and storage.
+- `tests/` mirrors the source folders; `scripts/` stays.
+
+### Chunks (strict order; do not start a chunk before the one above is merged)
+Each chunk: branch `refactor/<name>`, one PR, CI green, merge, then tick it here and update the checkpoint. A step is ticked only after its work is pushed. If a step turns out wrong or too big, stop and change this plan first; do not improvise.
+
+Gate: Companion C1 may start once R3 is merged; R4 to R6 can run alongside only on files C1 does not touch. Until then no companion code.
+Status: [ ] R0  [ ] R1  [ ] R2  [ ] R3  [ ] R4  [ ] R5  [ ] R6   (next: R0)
+
+#### R0 safety net (branch `refactor/golden`)
+Done when: the golden test and the cycle check pass on main and nothing else changed.
+- [ ] R0.1 List 6 to 8 scenarios on fixed seeds: new game per background, a day of weather, hunt and fish, build a shelter and fire, sleep through a night, a predator night, rescue on ship day, a save and load round trip.
+- [ ] R0.2 `tests/golden.test.mjs`: replay each scenario through the public API with a seeded `rng` and hash the final state and log.
+- [ ] R0.3 Commit the expected hashes in `tests/golden.expected.json`; the test fails on any difference and prints which scenario.
+- [ ] R0.4 Run it three times and on two Node versions to prove it is deterministic (no `Date`, no unseeded `Math.random`).
+- [ ] R0.5 Add the import-cycle check to `scripts/check.mjs` (passes trivially until R1; it must scan `require` and `import`).
+- [ ] R0.6 CI runs both; PR, merge, tick.
+
+#### R1 ES modules (branch `refactor/esm`)
+Done when: the game boots from one module script, all tests pass unchanged in meaning, golden hashes identical.
+- [ ] R1.1 Inventory each file's globals, `require`s and what it puts on `globalThis`; list any file that reads a global another file sets.
+- [ ] R1.2 Convert leaf files first (character, items, tiles, memory, sfx, icons), then up the dependency order to `survival`, `turn`, `game`. Replace each UMD wrapper with `import` and `export`; keep names and exports identical.
+- [ ] R1.3 `index.html`: replace the 30 script tags with one `<script type="module" src="game.js">`; keep `style.css`.
+- [ ] R1.4 Tests: `createRequire` becomes `import`; no assertion changes.
+- [ ] R1.5 `scripts/check.mjs`: follow the import graph from the entry instead of the tag list.
+- [ ] R1.6 Run check, tests, golden, `scripts/smoke.mjs` (page boots, console clean); README run notes updated; PR, merge, tick.
+- If one PR is too large: R1a engine, R1b view and game.
+
+#### R2 move into folders (branch `refactor/folders`)
+Done when: every file is in its target folder, no file content changed except import paths.
+- [ ] R2.1 Write the move table (old path, new path) into the PR description.
+- [ ] R2.2 `git mv` only, one commit; no edits.
+- [ ] R2.3 Fix import paths in a second commit; no other edits.
+- [ ] R2.4 Update `index.html`, `scripts/*`, README file references.
+- [ ] R2.5 check, tests, golden, smoke; PR, merge, tick.
+
+#### R3 split `survival.js` (branch `refactor/split-survival`; several PRs allowed, one per group)
+Done when: `survival.js` is gone, `engine/index.js` re-exports the same API, nothing over about 400 lines, golden identical.
+- [ ] R3.0 Create `engine/index.js` facade that re-exports the current `Survival` API unchanged (callers do not change).
+- [ ] R3.1 Extract clock and seasons, weather, needs into `engine/core/`. One section at a time: copy out, import back, tests green, commit.
+- [ ] R3.2 Extract world, animals, depletion, targets into `engine/world/`.
+- [ ] R3.3 Extract clothing, tools, buildings, water and food safety, spoilage, traps into `engine/items/`.
+- [ ] R3.4 Extract conditions and the character-driven parts into `engine/character/`.
+- [ ] R3.5 Extract predators and the dog into `engine/actors/`.
+- [ ] R3.6 Extract state, legacy and prerequisites into `engine/save/` and `engine/run/`.
+- [ ] R3.7 Extract executing an act, plans, time and text into `engine/run/` and `engine/story/`.
+- [ ] R3.8 Delete the empty `survival.js` shell; the facade is the only entry; README names updated.
+- Each substep is its own commit; after each: check, tests, golden. No renames of exported functions.
+
+#### R4 split the other big files (branch `refactor/split-big`; one PR per file)
+Done when: no source file over about 400 lines, tables live in `engine/data/`.
+- [ ] R4.1 `actions.js`: tables to `engine/data/`, logic to `engine/run/`.
+- [ ] R4.2 `turn.js`: prompt, reply, item menu, narration policy, saves, legacy, named games each get a file.
+- [ ] R4.3 `planner.js` and `intent.js` into `engine/planning/` by topic.
+- [ ] R4.4 `isoview.js` into `view/iso/` (terrain, objects, overlays, weather, water, footprints); smoke script checks the picture still draws.
+
+#### R5 split `game.js` (branch `refactor/app`)
+Done when: `app/` holds bootstrap, input, render loop, settings and storage; entry file is under 100 lines.
+- [ ] R5.1 Map the sections of `game.js` and what state each shares.
+- [ ] R5.2 Extract settings and storage, then input, then render loop, then bootstrap.
+- [ ] R5.3 smoke script, check, tests; PR, merge, tick.
+
+#### R6 tests, CI, docs (branch `refactor/tests-docs`)
+Done when: tests mirror the folders, CI finds them all, docs match the code.
+- [ ] R6.1 Move tests into folders mirroring the source; no assertion edits.
+- [ ] R6.2 CI: `node --test "tests/**/*.test.mjs"`; confirm the test count equals the count before R6.
+- [ ] R6.3 README: new layout section and file references; plan.md rules updated for the new paths.
+- [ ] R6.4 Update the checkpoint.
+
+### Risks
+- A silent behavior change in a move: the golden test and the existing seeded balance tests (`odds`, `variance`, `predators`) are the guard; do not weaken them.
+- Load order and shared state disappear with the UMD globals: R1 must find any file that relied on a global set by another; the smoke script catches a page that fails to boot.
+- Merge pain: no other branch may edit the big files during R3 to R5; docs-only branches are fine.
+- README is long and names `survival.js` functions throughout; the facade keeps those names valid, and R6 fixes file paths.
+
 ## Companion (decided 2026-12-16)
+Starts after the Restructure above (C1 after R3); file paths below are shown flat and live in the layout folders (`engine/actors/` for `gen`, `bond`, `talk`, `conduct`).
 Why: a lone hero cannot survive. Add a companion who is a full individual, and make the decision engine work for several actors.
 
 ### Decisions
@@ -92,5 +191,6 @@ Leadership has a cost and a payoff. Selfish play pays early and erodes the party
 - No new LLM calls; all chance rolls are seeded.
 
 ## Open
+- Restructure: R0 to R6 not started. Next is R0.
 - Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned.
 - Playtest and tune: all numbers are starting values.
