@@ -19,7 +19,8 @@ export function newGame(world, char, party = []) {
   const [x, y] = world.start;
   const chars = [char, ...(Array.isArray(party) ? party : [])].slice(0, PARTY_CAP);
   const actors = chars.map((c, i) => makeActor(c, x, y, i));
-  for (const a of actors.slice(1)) a.rel = startRel(a.char, actors[0].char);
+  // Companions start in work stance (#10): they take on camp work by themselves; the hero can still set follow or guard.
+  for (const a of actors.slice(1)) { a.rel = startRel(a.char, actors[0].char); a.stance = "work"; }
   const state = attachHero({
     v: 1, time: 0, wseed: isInt(world.seed) ? world.seed : 1,
     actors,
