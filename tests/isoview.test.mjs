@@ -9,7 +9,7 @@ const Iso = require("../view/iso.js"), V = require("../view/isoview.js"), Surviv
 function rec() {
   const log = [], pts = [];
   const x = { fills: [], log };
-  for (const m of ["beginPath", "closePath", "stroke", "save", "restore", "ellipse"]) x[m] = () => log.push(m);
+  for (const m of ["beginPath", "closePath", "stroke", "save", "restore", "ellipse", "drawImage", "setTransform", "clearRect"]) x[m] = () => log.push(m);
   x.rects = [];
   x.fillRect = () => { x.rects.push(x.globalCompositeOperation); log.push("rect") };
   x.moveTo = (a, b) => { pts.push([a, b]); log.push("m" + a + "," + b) };
@@ -145,4 +145,74 @@ test("poses blend, outfits and beards change the castaway, variants stay determi
   assert.notDeepEqual(at({ worn: { body: "hidecoat", head: "hidecap" } }).log, at({}).log, "worn clothes show");
   assert.notDeepEqual(at({ days: 9 }).log, at({ days: 0 }).log, "a beard grows");
   assert.deepEqual(at({ days: 9 }).log, at({ days: 9 }).log, "same day, same beard");
+});
+
+// ---- Static-layer cache: the perf guard. A warm frame must repaint only the dynamic bits, not the island. ----
+// Fake offscreen canvases whose contexts record like the main one, so cold (band painting) and warm ops both count.
+function fakeCanvases() {
+  const made = [];
+  const makeCanvas = (w, h) => { const cv = { width: w, height: h, ctx: rec() }; cv.getContext = () => cv.ctx; made.push(cv); return cv };
+  return { made, makeCanvas, bandOps: () => made.reduce((n, cv) => n + cv.ctx.log.length, 0), bandFills: () => made.flatMap(cv => cv.ctx.fills) };
+}
+const cachedScene = (extra = {}) => {
+  const w = Survival.genWorld(42), g = Survival.newGame(w);
+  return { rows: w.rows, o: { player: { x: g.x, y: g.y }, shelters: [[g.x, g.y]], fires: [{ x: g.x + 1, y: g.y }], racks: [[g.x, g.y + 1]], drying: [{ x: g.x, y: g.y + 1, ready: false }], animals: Survival.animals(w), time: 1, viewport: { x: 294, y: -95, width: 420, height: 624 }, scale: 1.76, ...extra } };
+};
+
+test("a warm cached frame repaints a small fraction of the cold frame, and still draws the dynamic bits", () => {
+  const { rows, o } = cachedScene(), v = Iso.view(rows[0].length, rows.length, { lift: 34 });
+  const fake = fakeCanvases(), cache = {};
+  const cold = rec(); V.drawScene(cold, v, rows, { ...o, cache, makeCanvas: fake.makeCanvas });
+  const coldOps = cold.log.length + fake.bandOps();
+  assert.equal(fake.made.length, rows.length + rows[0].length - 1, "one static layer per diagonal band");
+  assert.ok(fake.bandFills().includes(TENT), "the tent is painted into a static layer");
+  const warm = rec(); V.drawScene(warm, v, rows, { ...o, time: 2.5, cache, makeCanvas: fake.makeCanvas });
+  assert.equal(fake.made.length, rows.length + rows[0].length - 1, "a later time rebuilds nothing");
+  assert.ok(warm.log.length < coldOps / 10, `warm frame ${warm.log.length} ops vs cold ${coldOps}`);
+  assert.ok(warm.fills.length < 400, `warm frame ${warm.fills.length} fills (direct painting is thousands)`);
+  assert.ok(warm.log.filter(m => m == "drawImage").length > 0, "static layers are blitted");
+  assert.ok(warm.fills.includes(PLAYER) && warm.fills.includes(FLAME), "player and flames are repainted per frame");
+  assert.ok(!warm.fills.includes(TENT), "the tent itself is not repainted per frame");
+  const again = rec(); V.drawScene(again, v, rows, { ...o, time: 2.5, cache, makeCanvas: fake.makeCanvas });
+  assert.deepEqual(again.log, warm.log, "same time, same warm picture");
+});
+
+test("the cache rebuilds when static things change, not when only time, dark or the player move", () => {
+  const { rows, o } = cachedScene(), v = Iso.view(rows[0].length, rows.length, { lift: 34 });
+  const fake = fakeCanvases(), cache = {}, draw = extra => V.drawScene(rec(), v, rows, { ...o, ...extra, cache, makeCanvas: fake.makeCanvas });
+  draw({}); const built = fake.made.length;
+  draw({ time: 9, dark: 1, player: { x: o.player.x + 1, y: o.player.y }, cursor: { i: 3, j: 3 } });
+  assert.equal(fake.made.length, built, "time, dark, player and cursor are dynamic: no rebuild");
+  draw({ shelters: [...o.shelters, [2, 2]] });
+  assert.ok(fake.made.length > built, "a new shelter rebuilds the static layers");
+  const rebuilt = fake.made.length;
+  draw({ shelters: [...o.shelters, [2, 2]], fires: [] });
+  assert.ok(fake.made.length > rebuilt, "a fire going out rebuilds (its base was static)");
+  const again = fake.made.length;
+  draw({ shelters: [...o.shelters, [2, 2]], fires: [], scale: 3.5 });
+  assert.ok(fake.made.length > again, "a new backing scale rebuilds at that resolution");
+});
+
+test("viewport culling cuts direct painting and cached blits to what is on screen", () => {
+  const { rows, o } = cachedScene(), v = Iso.view(rows[0].length, rows.length, { lift: 34 });
+  const full = rec(); V.drawScene(full, v, rows, { ...o, viewport: undefined });
+  const corner = rec(); V.drawScene(corner, v, rows, { ...o, viewport: { x: 0, y: 0, width: 120, height: 120 } });
+  assert.ok(corner.fills.length < full.fills.length / 4, `corner ${corner.fills.length} fills vs full ${full.fills.length}`);
+  const fake = fakeCanvases(), cache = {};
+  const blits = vp => { const x = rec(); V.drawScene(x, v, rows, { ...o, viewport: vp, cache, makeCanvas: fake.makeCanvas }); return x.log.filter(m => m == "drawImage").length };
+  const all = blits(undefined), few = blits({ x: 300, y: 100, width: 160, height: 120 });
+  assert.ok(few > 0 && few < all, `small viewport blits ${few} bands, whole island ${all}`);
+});
+
+test("without usable offscreen canvases the cached path falls back to direct painting", () => {
+  const { rows, o } = cachedScene(), v = Iso.view(rows[0].length, rows.length, { lift: 34 });
+  for (const makeCanvas of [() => { throw new Error("no canvas") }, () => null, () => ({ getContext: () => null })]) {
+    const x = rec(), cache = {};
+    assert.doesNotThrow(() => V.drawScene(x, v, rows, { ...o, cache, makeCanvas }));
+    assert.ok(x.fills.includes(PLAYER) && x.fills.includes(TENT), "everything still paints, directly");
+    assert.ok(cache.failed, "the failure is remembered, not retried every frame");
+  }
+  const noCache = rec(); // no cache passed at all (Node, tests): direct painting, as before
+  V.drawScene(noCache, v, rows, { ...o, viewport: undefined });
+  assert.ok(noCache.fills.length > 1000 && !noCache.log.includes("drawImage"));
 });
