@@ -310,3 +310,28 @@ test("rationing: toggle + one shared meal, repeated, farms no more than one bonu
   }
   assert.ok(selfish.conduct.score < 50, "hero-first judged every time: " + selfish.conduct.score);
 });
+
+test("rationing: the reform bonus needs a heroFirst that was actually penalized", () => {
+  // Justified heroFirst (nobody better or worse off) costs nothing, so leaving it earns nothing.
+  const g = party();
+  g.hunger = 60; g.actors[1].hunger = 60;
+  for (let d = 0; d < 20; d++) {
+    S.setRation(g, d % 2 ? "need" : "heroFirst");
+    S.applyRation(g, 4, "hunger", () => 1);
+    g.time += 48;
+  }
+  assert.equal(g.conduct.score, 50, "20 days of justified heroFirst <-> need farms nothing");
+  // A real penalty is owed, survives a save, and is credited once.
+  const h = party();
+  h.hunger = 85; h.actors[1].hunger = 20;
+  S.setRation(h, "heroFirst"); S.applyRation(h, 4, "hunger", () => 1);
+  const low = h.conduct.score;
+  assert.ok(low < 50);
+  assert.equal(S.cleanState(JSON.parse(JSON.stringify(h)), world).conduct.owed, true, "owed survives save/reload");
+  h.time += 48; S.setRation(h, "need"); S.applyRation(h, 4, "hunger", () => 1);
+  assert.equal(h.conduct.score, low + 2, "reform after a real penalty is credited");
+  h.hunger = h.actors[1].hunger = 60;
+  h.time += 48; S.setRation(h, "heroFirst"); S.applyRation(h, 4, "hunger", () => 1);
+  h.time += 48; S.setRation(h, "need"); S.applyRation(h, 4, "hunger", () => 1);
+  assert.equal(h.conduct.score, low + 2, "the credit is spent: a later justified round earns nothing");
+});
