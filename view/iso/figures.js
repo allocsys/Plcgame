@@ -44,7 +44,7 @@ export function poseOf(pose, t) {
       handL = [2.4, -3.2]; handR = [4.8 + sin(t * 4.4) * 1.5, -2.9 + Math.cos(t * 4.4) * .45]; tool = "saltpot"; break;
     case "cure": { const rub = sin(t * 5.2); // rubbing salt into a strip, both hands working
       crouch = 1.1; lean = 1.3; handL = [2.6 + rub * 1.2, -5.6]; handR = [5.2 - rub * 1.2, -5.2]; tool = "cure"; break }
-    case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "storage": case "firepit": case "hearth": case "lookout": case "garden": case "bench": { const k = cyc(1.25 + (hash % 5) * .09, ph), hit = k < .5 ? k * 2 : 2 - k * 2;
+    case "shelter": case "make": case "spear": case "rack": case "set": case "repair": case "hut": case "expand": case "insulate": case "storage": case "firepit": case "hearth": case "lookout": case "garden": case "bench": { const k = cyc(1.25 + (hash % 5) * .09, ph), hit = k < .5 ? k * 2 : 2 - k * 2;
       crouch = .95 + (hash % 4) * .22; lean = .65 + (hash % 3) * .18 + hit; handL = [-3.8 + (hash % 3) * .4, -5.4]; handR = [4.2, -9.4 + hit * 4.6];
       tool = pose == "make" || pose == "repair" ? "needle" : pose == "spear" ? "carve" : pose == "set" ? "snare" : "hammer"; break }
     case "raft": { const pull = (sin(t * 1.7) + 1) / 2; // hauling a lashing tight, hand over hand

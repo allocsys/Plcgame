@@ -1,7 +1,7 @@
 // The action registry: ACTS built by actions.js from the tables it needs, the
 // menu text for the prompt, and per-act skill/training/worky derivations.
 import Ch from "../character/character.js";
-import { BUILDINGS } from "../items/buildings.js";
+import { BUILDINGS, TENT_EXPAND, TENT_INSULATE } from "../items/buildings.js";
 import { BED, GARMENTS } from "../items/clothing.js";
 import { FIRE_TICKS, FIRE_TICKS_PIT, WOOD } from "../items/fire.js";
 import Items from "../items/items.js";
@@ -11,7 +11,7 @@ import Act from "./actions.js";
 import { KINDS } from "../world/kinds.js";
 
 // The registry of actions lives in actions.js.
-export const ACTS = Act.create({ WOOD, BED, GARMENTS, TOOLS, TRAPS, BUILDINGS, repairCost, FIRE_TICKS, FIRE_TICKS_PIT, KINDS, Items });
+export const ACTS = Act.create({ WOOD, BED, GARMENTS, TOOLS, TRAPS, BUILDINGS, TENT_EXPAND, TENT_INSULATE, repairCost, FIRE_TICKS, FIRE_TICKS_PIT, KINDS, Items });
 
 export const ACT_NAMES = Object.keys(ACTS);
 

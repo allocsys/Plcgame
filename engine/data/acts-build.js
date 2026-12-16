@@ -20,6 +20,14 @@ export const buildMeta = (D) => ({
     ticks: 6, base: null, needs: "a firepit under you and clay or bricks", info: "upgrade the firepit you stand on: clay hearth, then stone fireplace — longer fires, less wood, wind and rain kept out",
     skill: "building", trains: ["building"], worky: true, labour: true,
   },
+  expand: {
+    ticks: 5, base: null, needs: "a shelter or hut under you; wood and leaves, then a hide", info: "expand the shelter or hut you stand on with a lean-to wing so it sleeps two, then three (the whole party); without it, sleepers past its capacity sleep rough beside it",
+    skill: "building", trains: ["building"], worky: true, labour: true,
+  },
+  insulate: {
+    ticks: 5, base: null, needs: "a shelter or hut under you; leaves and a hide, then clay", info: "insulate the shelter or hut you stand on: leaf-and-hide lining, then clay-daubed double walls — less cold and wet chill gets in, and sleep is better",
+    skill: "building", trains: ["building"], worky: true, labour: true,
+  },
   climb: {
     ticks: 2, base: null, needs: "a lookout platform", info: "climb the lookout and look around: places within three tiles are spotted, animal sign nearby is read, and tomorrow's sky is judged from up high",
     skill: "foraging", trains: ["foraging"], worky: true, at: "lookout",

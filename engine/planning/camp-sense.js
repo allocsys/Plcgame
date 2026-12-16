@@ -11,13 +11,13 @@
 // once or twice. Pure logic over plain state; no DOM, no rolls.
 import Ch from "../character/character.js";
 import { clamp } from "../core/util.js";
-import { BUILDINGS, FIRE_LEVELS, STORE_CAP, canPayBuild, fireLevelAt, storedCount } from "../items/buildings.js";
+import { BUILDINGS, FIRE_LEVELS, STORE_CAP, TENT_EXPAND, canPayBuild, fireLevelAt, storedCount, tentCapAt } from "../items/buildings.js";
 import { FIRE_LOW } from "../items/fire.js";
 import { tile, walkable } from "../world/gen.js";
 
 export const CAMP_RANGE = 8; // a structure this close (Manhattan) is "the camp's"
 export const FIRE_RANGE = 6; // a burning fire this close is the camp fire, not a reason for another
-export const BUILD_ACTS_CAMP = ["fire", "shelter", "bed", "rack", "storage", "firepit", "hearth", "hut", "bench", "garden", "lookout"];
+export const BUILD_ACTS_CAMP = ["fire", "shelter", "bed", "rack", "storage", "firepit", "hearth", "hut", "expand", "insulate", "bench", "garden", "lookout"];
 const dist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
 const pair = p => Array.isArray(p) ? p : String(p).split(",").map(Number);
 
@@ -114,6 +114,10 @@ export function campDuplicate(s, actor, act) {
   if (kind === "storage" && near.every(r => r.full)) return null; // full: a second pit earns its place
   if (kind === "rack" && near.every(r => r.full)) return null;
   const r = near.find(x => !x.full) || near[0];
+  const partySize = (s.actors || []).filter(a => a && a.hp > 0 && !a.fate).length || 1;
+  if (kind === "shelter" && partySize > tentCapAt(s, r.x, r.y) && canPayBuild(inv, TENT_EXPAND[tentCapAt(s, r.x, r.y) + 1]))
+    return { act: "expand", x: r.x, y: r.y, upgrade: true,
+      why: "No sense in a second shelter — you add a wing to the camp tent so it sleeps " + (tentCapAt(s, r.x, r.y) + 1) + " instead." };
   if (kind === "shelter" && !r.hut && canPayBuild(inv, BUILDINGS.hut.make))
     return { act: "hut", x: r.x, y: r.y, upgrade: true,
       why: "No sense in a second shelter — you upgrade the camp shelter to a hut instead." };
@@ -188,7 +192,7 @@ export function placementWalk(s, world, actor, act) {
   // Never site a second one into the camp: if the camp already has this
   // kind, the duplicate rule (near) or building where they stand (far, a
   // new camp) decides — placement does not walk them back to double it.
-  const kind = act === "hearth" ? "firepit" : act === "hut" ? "shelter" : act;
+  const kind = act === "hearth" ? "firepit" : ["hut", "expand", "insulate"].includes(act) ? "shelter" : act;
   if (structuresOf(s, kind, { x: centre.x, y: centre.y }).some(r => r.d <= CAMP_RANGE)) return null;
   if (dist(actor.x, actor.y, centre.x, centre.y) <= campReach(actor)) return null;
   const p = campPlacement(s, world, actor, act);

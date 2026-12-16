@@ -75,7 +75,7 @@ function runPlanCore(s, world, plan, rng) {
     // companions coordinate around it from the first tick of the walk.
     const heroActor = heroOf(s);
     if (heroActor) heroActor.task = { act: st.act, reason: needs ? "ordered" : "getting ready",
-      claim: ["fire","shelter","bed","rack","bench","storage","firepit","hearth","hut","garden","lookout"].includes(st.act) ? "build:" + st.act : null,
+      claim: ["fire","shelter","bed","rack","bench","storage","firepit","hearth","hut","expand","insulate","garden","lookout"].includes(st.act) ? "build:" + st.act : null,
       x: s.x, y: s.y, item: st.item || null, phase: "work", left: 1, wait: 0, at: s.time, until: s.time + 24, ordered: false, helpId: null };
     // Camp sense (M7), hero included: never a second fire while one burns
     // near camp, no duplicate building within camp range — walk to, stoke or

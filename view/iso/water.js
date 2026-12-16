@@ -33,7 +33,7 @@ export function reflectionSource(rows, kindsAt, i, j) {
     const kinds = kindsAt ? kindsAt(si, sj) || [] : [];
     let kind = null, score = 0;
     for (const c of kinds) {
-      const name = c.startsWith("site:wreck") ? "wreck" : c.startsWith("raft") ? "raft" : c;
+      const name = c.startsWith("site:wreck") ? "wreck" : c.startsWith("raft") ? "raft" : c.startsWith("tent") ? "tent" : c.startsWith("hut") ? "hut" : c;
       if (["hut", "tent", "lookout", "raft", "wreck", "grave"].includes(name) && score < 5) { kind = name; score = 5 }
     }
     if (!kind && k === "F") { kind = "tree"; score = 4 }

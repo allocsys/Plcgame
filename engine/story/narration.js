@@ -105,6 +105,8 @@ const FLAVOUR = {
   wear: ["You pull it on and shrug it into place."],
   strip: ["You peel it off and fold it away."],
   hut: ["Walls rise where a lean-to stood.", "A hide door, a thatched roof: home."],
+  expand: ["A lean-to wing against the tent: room to stretch out.", "The tent grows a wing, and the party fits."],
+  insulate: ["Leaves and hide packed into the walls.", "Thick walls now; the wind slides off."],
   storage: ["Cool earth and a snug lid.", "The pit is dug and lined."],
   stash: ["Food put by for leaner days.", "The lid settles over the store."],
   retrieve: ["The pit gives up its store.", "Still good, down in the cool dark."],

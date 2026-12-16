@@ -26,6 +26,9 @@
 // once-a-day fair-policy bonus cooldown) — lone-hero values and logs are unchanged.
 // Regenerated again for #194: additive saved field only (conduct.pendingFrom, the policy a
 // pending ration change replaced) — lone-hero values and logs are unchanged.
+// Regenerated again for tent expansions/insulation: additive saved field only (tentUp, per-shelter
+// capacity/insulation) — verified by stripping that key before hashing, which reproduces the previous
+// hashes exactly, so lone-hero values and logs are unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";

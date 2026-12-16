@@ -12,11 +12,11 @@ import { dayNum, isNight } from "../core/clock.js";
 import { MAX_LEVEL } from "../core/needs.js";
 import { clamp, isInt } from "../core/util.js";
 import { wx } from "../core/weather.js";
-import { hutHere, lookoutHere } from "../items/buildings.js";
+import { lookoutHere, tentInsAt } from "../items/buildings.js";
 import { torchLit } from "../items/fire.js";
 import { RAW } from "../items/food.js";
 import { hasTool, useTool } from "../items/tools.js";
-import { fireNear, sheltered } from "../world/camp.js";
+import { fireNear, hutCover, sheltered } from "../world/camp.js";
 import { tile } from "../world/gen.js";
 
 // Night predators (below, by boarOdds): sign is the day the warning tracks were found (0 = not yet), met whether one has
@@ -63,7 +63,8 @@ export function predatorRisk(s, world) {
   if (dayNum(s.time) < PREDATORS.fromDay || fireNear(s)) return 0;
   const code = world ? tile(world, s.x, s.y) : null;
   let p = code === "F" || code === "M" ? PREDATORS.rough : PREDATORS.calm;
-  if (hutHere(s)) p *= PREDATORS.shelter / 2.5; else if (sheltered(s, world)) p *= PREDATORS.shelter; // a hut's walls keep it further out than a lean-to
+  if (hutCover(s)) p *= PREDATORS.shelter / 2.5; else if (sheltered(s, world)) p *= PREDATORS.shelter; // a hut's walls keep it further out than a lean-to
+  if (sheltered(s, world)) p *= 1 - 0.1 * tentInsAt(s, s.x, s.y); // lined, daubed walls and a door flap smell less of sleeper
   if (torchLit(s)) p *= PREDATORS.shelter; // a carried flame is a small fire: it keeps them off, but not wholly
   if (lookoutHere(s)) p *= 0.5; // seen coming from the platform
   if (RAW.some(k => s.inv?.[k] > 0)) p *= PREDATORS.raw; // the smell of raw food carries

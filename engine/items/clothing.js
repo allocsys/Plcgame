@@ -4,8 +4,8 @@ import { DAY_LEN, SEASONS, isNight, seasonOf } from "../core/clock.js";
 import { RATE } from "../core/needs.js";
 import { clamp, isInt } from "../core/util.js";
 import { weatherOf } from "../core/weather.js";
-import { hutHere } from "./buildings.js";
-import { fireNear, sheltered } from "../world/camp.js";
+import { tentInsAt } from "./buildings.js";
+import { caveHere, fireNear, hutCover, sheltered } from "../world/camp.js";
 
 // ---- Clothing, wetness and beds ----
 // A garment fills one slot and has warm (the share of cold it keeps out) and rain (the share of rain it sheds). Heavy warm clothes
@@ -57,7 +57,9 @@ export const overheating = (s, world) => !sheltered(s, world) && ((weatherOf(s) 
   || (clothes(s).warm >= HEAVY && ((["clear", "calm"].includes(weatherOf(s)) && !isNight(s.time) && (s.time % DAY_LEN) >= 4 && (s.time % DAY_LEN) < 12) || fireNear(s))));
 
 // How well a sleeper rests: shelters are floored with boughs, a bed makes the open ground tolerable, bare ground is the worst.
-export const restQuality = (s, world) => hutHere(s) ? (bedHere(s) ? HUT_REST : SNUG) : sheltered(s, world) ? (bedHere(s) ? SNUG : 1) : bedHere(s) ? 0.75 : RATE.sleepRough; // the cave rests like a shelter; a hut alone rests like a bed under a roof
+// Insulation adds a step of rest per level under a built roof (not the cave).
+export const restQuality = (s, world) => (hutCover(s) ? (bedHere(s) ? HUT_REST : SNUG) : sheltered(s, world) ? (bedHere(s) ? SNUG : 1) : bedHere(s) ? 0.75 : RATE.sleepRough)
+  + (sheltered(s, world) && !caveHere(s, world) ? tentInsAt(s, s.x, s.y) * 0.05 : 0); // the cave rests like a shelter; a hut alone rests like a bed under a roof
 
 // Put a garment on: it leaves the pack, and whatever it replaces goes back into it.
 export function wearIt(s, name) {
