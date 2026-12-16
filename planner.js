@@ -27,7 +27,24 @@
   }
   // How hard is it to deal with a need right now? "ready" (in the pack or right here), "raw" (needs cooking), "find" (has to be looked for
   // or walked to) or "hard" (looked for at night, or with night coming, in cold or in a storm). The harder, the sooner he acts (`below`).
-  const harsh = (s, q) => q.isNight(s.time) || q.isNight(s.time + DUSK_AHEAD) || ["cold", "storm"].includes(q.weather(s));
+  const Ch = typeof module !== "undefined" && module.exports ? require("./character.js") : globalThis.Character;
+  // Who he is moves those levels (points of the need; more = acts sooner). Temperament and background set the tone, a clever mind sees
+  // night coming further off, days survived and lessons learned the hard way make him careful, and skill lets him cut it finer.
+  const BACKGROUND_CAUTION = { survivalist: 5, office: -5 };
+  const MAX_SEASONED = 5, LESSON = 8, PER_LEVEL = 1.5;
+  const FLOOR = 22, CEILING = 80; // never so reckless that he waits for the penalties (under 20), never so careful that he does nothing
+  const SKILL_FOR = { hunger: ["fishing", "hunting", "foraging"], warmth: ["firemaking"] }; // skills that make the need easier to meet
+  const foresight = s => DUSK_AHEAD + ((s.char?.int ?? 3) - 3); // hours ahead he thinks about the dark
+  function caution(s, key, level) {
+    const m = Ch.mods(s.char), seasoned = Math.min(MAX_SEASONED, Math.floor(s.time / (24 * 3)));
+    const lesson = (s.lessons?.[key] || 0) >= Ch.lessonsNeeded(s.char) ? LESSON : 0;
+    // Skill only matters when the thing still has to be found.
+    const skill = level === "ready" || level === "raw" ? 0 : Math.max(0, ...(SKILL_FOR[key] || []).map(k => Ch.levelOf(s.xp?.[k])));
+    return m.caution + (BACKGROUND_CAUTION[s.char?.bg] || 0) + seasoned + lesson - Math.round(skill * PER_LEVEL);
+  }
+  const limit = (s, need, level) => Math.max(FLOOR, Math.min(CEILING, need.below[level] + caution(s, need.key, level)));
+  const temper = s => s.char?.traits?.includes("cautious") ? "Better safe than sorry. " : s.char?.traits?.includes("reckless") ? "I've pushed this as far as I dare. " : "";
+  const harsh = (s, q) => q.isNight(s.time) || q.isNight(s.time + foresight(s)) || ["cold", "storm"].includes(q.weather(s));
   const DUSK_AHEAD = 4; // hours: food is sorted out before dark, not after
   const away = (s, q) => harsh(s, q) ? "hard" : "find";
   const stocked = s => Object.keys(Items).some(k => Items[k].eat && s.inv[k] > 0);
@@ -56,19 +73,20 @@
     return act === "chop" && harsh(s, q) && !q.fireNear(s) && s.inv.wood < q.WOOD.fire + q.WOOD.shelter;
   }
   // Acts marked `labour` are hard enough that a need comes first. Eating, drinking, sleeping and the like are never interrupted.
-  // Returns [{ need, below, early }]: early = he is dropping work sooner than usual because help is far off.
+  // Returns [{ need, below, giveUp, say }]: giveUp = the level under which the job is left if the need could not be met.
   function pressing(s, act, goal, q) {
     if (!q.acts[act]?.labour) return [];
     const out = [];
     for (const need of NEEDS) {
       if (need.busy?.includes(goal) || need.feeds?.(s, act) || need.skip?.(s, q)) continue;
-      const level = essential(s, act, goal, q) ? "ready" : need.supply?.(s, q) || "ready", below = need.below[level];
-      if (s[need.key] < below) out.push({ need, below, early: level === "hard" });
+      const level = essential(s, act, goal, q) ? "ready" : need.supply?.(s, q) || "ready", below = limit(s, need, level);
+      // With help far off, he drops the job sooner than the usual "about to suffer".
+      if (s[need.key] < below) out.push({ need, below, giveUp: level === "hard" ? limit(s, need, "find") : q.LOW, say: temper(s) + need.say });
     }
     return out;
   }
 
-  const api = { MATERIALS, NEEDS, shortfalls, pressing };
+  const api = { MATERIALS, NEEDS, caution, limit, shortfalls, pressing };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

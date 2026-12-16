@@ -20,7 +20,7 @@ test("knowledge: background, skill, intelligence and lessons each teach; unknown
   assert.equal(kn({ bg: "office" }, {}, { boil: 1 }), true, "one lesson is enough at average intelligence");
   assert.equal(kn({ bg: "office", int: 2 }, {}, { boil: 1 }), false); assert.equal(kn({ bg: "office", int: 2 }, {}, { boil: 2 }), true, "a slow mind needs two");
   assert.equal(Ch.knows(Ch.clean({ bg: "survivalist" }), {}, {}, "nonsense"), false);
-  assert.deepEqual(Ch.cleanLessons({ boil: 99, cook: -4, bed: "x", storm: 1.7 }), { boil: 9, cook: 0, bed: 0, storm: 1, treat: 0 });
+  assert.deepEqual(Ch.cleanLessons({ boil: 99, cook: -4, bed: "x", storm: 1.7 }), { boil: 9, cook: 0, bed: 0, storm: 1, treat: 0, hunger: 0, thirst: 0, energy: 0 });
   assert.equal(S.cleanState({ lessons: { boil: 2, junk: 1 } }, world).lessons.boil, 2);
   assert.equal(S.newGame(world).lessons.boil, 0, "old saves without lessons get zeros");
 });
