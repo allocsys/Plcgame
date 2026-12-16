@@ -40,18 +40,20 @@ export function wireInput(A) {
   // A tap on the world (a click while following, or the map's held-back tap while manual).
   function mapTap(e) {
     if (A.isOpen()) return A.setOpen(false); // a tap on the world first closes the story
+    const ringWas = document.body.classList.contains("orbit-open");
     Orbit.open(false);
     if (A.player.running()) return A.player.skip();
     if (A.busy || A.S.g.over) return;
     const t = A.map.tileAt(A.S.world.rows, e);
-    if (t) actTile(t);
+    if (t) actTile(t, ringWas);
   }
   // What tapping (or pressing Enter on) a tile does.
-  function actTile(t) {
+  function actTile(t, ringWas = document.body.classList.contains("orbit-open")) {
     if (A.busy || A.S.g.over) return;
     const a = Tiles.action(A.S.g, A.S.world, t);
     if (!a) return;
-    if (a.kind == "craft") A.openCraft(); else if (a.kind == "plan") tapPlan(a.steps, a.label); else A.local(a.cmd);
+    // Tap yourself: on the phone HUD that opens the action ring (Make is one of its buttons); the long menu is only a deliberate tap away.
+    if (a.kind == "craft") { const hero = $("#hero"); if (hero && hero.offsetParent) Orbit.open(!ringWas); else A.openCraft() } else if (a.kind == "plan") tapPlan(a.steps, a.label); else A.local(a.cmd);
   }
   // Keyboard play: arrows move a cursor over the island (and bring the camera back to following it), Enter or space acts on that tile, Escape puts it away, + and - zoom, 0 follows again.
   const describe = t => Tiles.describe(A.S.g, A.S.world, t);

@@ -59,6 +59,14 @@ try {
   await page.locator("#hero").click();
   ok(await page.locator("#acts button:visible").count() == 5, "tapping the castaway shows five actions");
   await page.locator("#hero").click();
+  // A tap anywhere on the castaway's own tile (the ring itself is not tappable) opens the action ring, never the long Make and use sheet.
+  { const h = await page.locator("#hero").boundingBox(); let opened = 0;
+    for (const [dx, dy] of [[0, 0], [0, 20], [0, 40], [0, 60], [20, 40], [-20, 40], [30, 20], [-30, 20], [40, 60]]) {
+      await page.touchscreen.tap(h.x + h.width / 2 + dx, h.y + h.height / 2 + dy); await page.waitForTimeout(450);
+      if (await page.locator("#craft[open]").count()) opened++;
+      await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); document.body.classList.remove("orbit-open") });
+    }
+    ok(!opened, "tapping around the castaway never opens Make and use (" + opened + " of 9 taps did)"); }
   await page.locator("#packbtn").click();
   // The page must fit the phone: nothing may widen it, and every hotbar slot must be on screen.
   const fit = await page.evaluate(() => ({ vw: innerWidth, sw: document.documentElement.scrollWidth, last: Math.round([...document.querySelectorAll("#inv button")].at(-1).getBoundingClientRect().right) }));
