@@ -2,7 +2,7 @@
 // bill/prep/run per act; tables in engine/data/acts-camp.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
 export const campActs = (D, H) => {
-  const { WOOD, BED, TOOLS } = D;
+  const { WOOD, BED } = D;
   return {
     fire: {
       bill: (s, st, away, q) => !away && q.fireNear(s) ? {} : { wood: WOOD.fire },
@@ -13,7 +13,7 @@ export const campActs = (D, H) => {
       },
       run(c, E) {
         const { s, world, code, r, inv, roll, spend, fate } = c;
-        const { FIRE_LEVELS, fireLevelAt, WOOD, dry, fireNear, learn, sheltered, stormy, weatherOf } = E;
+        const { FIRE_LEVELS, fireLevelAt, WOOD, dry, fireNear, learn, stormy, weatherOf } = E;
         const pit = fireLevelAt(s, s.x, s.y);
         if (code === "W") return r(false, "You cannot light a fire on water.");
         if (fireNear(s)) return r(false, "A fire is already burning here.");

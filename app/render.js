@@ -10,6 +10,7 @@ import Playback from "../view/ui/playback.js";
 import Feed from "../view/ui/feed.js";
 import HudView from "../view/ui/hud.js";
 import Panels from "../view/ui/panels.js";
+import Sfx from "../view/sfx.js";
 
 export function createRender(A) {
   const $ = A.$;

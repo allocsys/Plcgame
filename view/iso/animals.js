@@ -2,7 +2,7 @@
 // and which ones paint far (level of detail inside a viewport at follow zoom; near animals and
 // zoomed-in views stay full). Repainted every frame, so same-colour shapes batch into one path.
 import Iso from "./iso.js";
-import { ell, ells, line, lines, poly, polys, pt, shade, up } from "./paint.js";
+import { ell, ells, line, lines, poly, polys, pt, shade } from "./paint.js";
 
 // Animals: deer, boar and goats stand on their tile (grazing, ears and tails), crabs scuttle sideways, a snake
 // slithers in place, a turtle plods, a bird hops and flaps by its nest, a fish shoal is fins and ripples.

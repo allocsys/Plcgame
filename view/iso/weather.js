@@ -1,7 +1,7 @@
 // Weather and seasons over the island (plan.md R4.4): painted per frame in finish(), never into
 // the static layers, so a change of sky rebuilds nothing. Deterministic in t. WIND is smoke drift
 // and how hard flames lean, by weather code.
-import { ell, ells, jitter, line, lines, up } from "./paint.js";
+import { ell, ells, jitter, line } from "./paint.js";
 
 // Wind by weather code, for smoke drift (and how hard flames lean): calm air lets a column rise straight,
 // storm air tears it sideways. Pure in the code, so the picture stays deterministic in t.

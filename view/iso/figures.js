@@ -1,6 +1,6 @@
 // Figures (plan.md R4.4): the castaway animated by what he is doing (poseOf gives the numbers
 // over time, drawPlayer blends between poses) and the companion dog. Dynamic only, never cached.
-import { ell, ells, line, poly, polys, pt, shade, up } from "./paint.js";
+import { ell, ells, line, poly, polys, pt, shade } from "./paint.js";
 
 // The castaway, animated by what he is doing. pose is an act name (chop, fish, sleep, ...), "walk", or null for idle.
 // Every pose is a few numbers over time: a crouch, a lean, where each hand is, and an optional tool or effect.

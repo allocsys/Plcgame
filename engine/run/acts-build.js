@@ -2,7 +2,7 @@
 // bill/prep/run per act; tables in engine/data/acts-build.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
 export const buildActs = (D, H) => {
-  const { WOOD, GARMENTS, BUILDINGS } = D;
+  const { BUILDINGS } = D;
   const { gatherFor, building } = H;
   return {
     wear: {

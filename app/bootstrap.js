@@ -31,7 +31,7 @@ applyMotion(cfg);
 // Named games. The running game autosaves in pclSurv; a named one is also copied to its slot when saved or set aside.
 // Replace the running game, keeping the old one if it is named.
 function swap(next, ask) {
-  if (busy) return;
+  if (busy) { note("Wait for the current turn to finish, then load."); return; }
   const kept = S.name && S.name != next.name && stash(S);
   if (!kept && ask && !confirm("The current game is not saved and will be lost. Continue?")) return;
   S = next; map.follow(); for (const d of document.querySelectorAll("dialog[open]")) d.close(); $("#toasts").replaceChildren(); paint(); ui(); start()
