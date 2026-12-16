@@ -50,7 +50,12 @@ let __api;
       });
       try {
         for (const step of steps) {
-          if (step.kind == "say") { hooks.say(step.lines, quick); continue }
+          if (step.kind == "say") {
+            hooks.say(step.lines, quick);
+            // A beat for the lines to land; a tap (skip) cuts it short.
+            if (!quick && step.ms) await new Promise(done => { const id = setTimeout(done, step.ms); end = () => { clearTimeout(id); end = null; done() }; });
+            continue;
+          }
           await run(step);
           sc = hooks.after(sc, step); // what the finished step changed in the world
         }
