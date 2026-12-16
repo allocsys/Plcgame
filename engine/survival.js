@@ -15,18 +15,43 @@
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const isInt = Number.isInteger;
 
-  // ---- Clock ----
-  // One tick per move, action step or sleep hour. A day is 24 ticks and the last 8 are night.
-  const DAY_LEN = 24, NIGHT_FROM = 16;
-  const isNight = t => (t || 0) % DAY_LEN >= NIGHT_FROM;
+  // ---- Clock and seasons ----
+  // One tick per move, action step or sleep hour. A day is 24 ticks; how many of them are night depends on the season.
+  // Seasons are derived from the day count alone (30 days each, a 120-day year, day 1 in spring), so nothing is saved
+  // and an old save simply finds itself in whatever season its day falls in. SEASONS is the one table every system
+  // reads: nightFrom/dusk/dawn set the daylight length (spring is the old 16:00 night, so the first month plays as
+  // before; summer nights are 7 ticks, winter nights 10, and predator exposure, warmth and dark work follow), odds
+  // are the weather shares a fresh draw uses that season, garden/yield/forage/fish/hunt are haul and growth
+  // multipliers, and eggs is the chance a nest holds eggs when foraged. All numbers are starting values.
+  const DAY_LEN = 24, NIGHT_FROM = 16, SEASON_LEN = 30, YEAR_LEN = SEASON_LEN * 4;
   const dayNum = t => Math.floor((t || 0) / DAY_LEN) + 1;
+  const SEASON_ORDER = ["spring", "summer", "autumn", "winter"];
+  const SEASONS = {
+    spring: { name: "spring", icon: "garden", nightFrom: 16, dusk: [14, 17], dawn: [21.5, 24], garden: 1, yield: 1, forage: 1, fish: 1, hunt: 1, eggs: 0.75,
+      odds: [["clear", 0.38], ["calm", 0.12], ["fog", 0.08], ["rain", 0.16], ["heat", 0.08], ["cold", 0.08], ["storm", 0.06], ["thunder", 0.04]],
+      turn: "The season turns: spring is here, and the island greens again." },
+    summer: { name: "summer", icon: "sun", nightFrom: 17, dusk: [15, 18], dawn: [20.5, 23.5], garden: 1.3, yield: 1.2, forage: 1.15, fish: 1.1, hunt: 1, eggs: 0.55,
+      odds: [["clear", 0.44], ["calm", 0.16], ["fog", 0.04], ["rain", 0.08], ["heat", 0.18], ["cold", 0], ["storm", 0.06], ["thunder", 0.04]],
+      turn: "The season turns: summer is here, with long days and a hot sun." },
+    autumn: { name: "autumn", icon: "leaf", nightFrom: 15, dusk: [13.5, 16.5], dawn: [21.75, 24], garden: 0.7, yield: 1, forage: 1.25, fish: 1, hunt: 1.05, eggs: 0.35,
+      odds: [["clear", 0.34], ["calm", 0.08], ["fog", 0.14], ["rain", 0.22], ["heat", 0.02], ["cold", 0.08], ["storm", 0.08], ["thunder", 0.04]],
+      turn: "The season turns: autumn is here, and winter is on its way. Time to put food by." },
+    winter: { name: "winter", icon: "snow", nightFrom: 14, dusk: [13, 16], dawn: [22, 24], garden: 0.35, yield: 0.6, forage: 0.65, fish: 0.8, hunt: 0.85, eggs: 0.15,
+      odds: [["clear", 0.34], ["calm", 0.10], ["fog", 0.08], ["rain", 0.16], ["heat", 0], ["cold", 0.20], ["storm", 0.10], ["thunder", 0.02]],
+      turn: "The season turns: winter is here, with short days and long, cold nights." }
+  };
+  const seasonOfDay = day => SEASON_ORDER[Math.floor(((Math.max(1, isInt(day) ? day : 1) - 1) % YEAR_LEN) / SEASON_LEN)];
+  const seasonDay = day => ((Math.max(1, isInt(day) ? day : 1) - 1) % SEASON_LEN) + 1; // 1..30 within the season
+  const seasonAt = t => seasonOfDay(dayNum(t));
+  const seasonOf = s => seasonAt(s?.time);
+  const isNight = t => (((t || 0) % DAY_LEN) + DAY_LEN) % DAY_LEN >= SEASONS[seasonAt(t)].nightFrom;
 
-  // Daylight 0 (dark) .. 1 (full day): dusk and dawn each fade over a few hours around the night boundaries.
-  const DUSK = [14, 17], DAWN = [21.5, 24];
+  // Daylight 0 (dark) .. 1 (full day): dusk and dawn each fade over a few hours around the night boundaries,
+  // and both move with the season, so a winter afternoon is already dim and a summer evening is still light.
   const ramp = (x, [a, b]) => clamp((x - a) / (b - a), 0, 1);
   function daylight(t) {
-    const h = (((t || 0) % DAY_LEN) + DAY_LEN) % DAY_LEN;
-    return h < 12 ? ramp(h + DAY_LEN, DAWN) : h < DAWN[0] ? 1 - ramp(h, DUSK) : ramp(h, DAWN);
+    const h = (((t || 0) % DAY_LEN) + DAY_LEN) % DAY_LEN, { dusk, dawn } = SEASONS[seasonAt(t)];
+    return h < 12 ? ramp(h + DAY_LEN, dawn) : h < dawn[0] ? 1 - ramp(h, dusk) : ramp(h, dawn);
   }
 
   // ---- Weather ----
@@ -52,19 +77,20 @@
     storm: { name: "storm", icon: "storm", level: 4, chill: -2, drain: 3, work: 0.2, wet: 14, thirst: 1, dry: 0, spoil: 1.1, sight: 0.06, rest: 0.7, pred: 0.5, fire: 0, bolt: 0, start: "A storm breaks over the island.", sign: "A falling hush, then wind worrying at the trees" },
     thunder: { name: "thunderstorm", icon: "thunder", level: 4, chill: -2, drain: 3, work: 0.22, wet: 14, thirst: 1, dry: 0, spoil: 1.1, sight: 0.08, rest: 0.65, pred: 0.5, fire: 0, bolt: 0.004, start: "Thunder cracks overhead and the sky opens.", sign: "Towering clouds, birds gone quiet and a charge in the air" }
   };
-  // The kinds a whole day can have (overcast and drizzle are only the sky turning), and their long-run shares.
+  // The kinds a whole day can have (overcast and drizzle are only the sky turning). WEATHER_ODDS is the spring
+  // (balanced) table; each season draws from its own shares in SEASONS, and the four average back near these.
   const WEATHER_DAILY = ["clear", "calm", "fog", "rain", "heat", "cold", "storm", "thunder"];
-  const WEATHER_ODDS = [["clear", 0.38], ["calm", 0.12], ["fog", 0.08], ["rain", 0.16], ["heat", 0.08], ["cold", 0.08], ["storm", 0.06], ["thunder", 0.04]];
+  const WEATHER_ODDS = SEASONS.spring.odds;
   const WEATHER_STAY = 0.35, SPELL_BLOCK = 30;
-  const pickWeather = r => { let sum = 0; for (const [k, p] of WEATHER_ODDS) { sum += p; if (r < sum) return k; } return "clear"; };
+  const pickWeather = (r, day) => { let sum = 0; for (const [k, p] of SEASONS[seasonOfDay(day)].odds) { sum += p; if (r < sum) return k; } return "clear"; };
   const weatherCache = new Map(); // a day's weather is asked for constantly (every chance, pace and tick); it never changes
   function weatherOfDay(seed, day) {
     if (!isInt(day) || day <= 1) return "clear";
     const sd = isInt(seed) ? seed : 1, key = sd + ":" + day, hit = weatherCache.get(key);
     if (hit) return hit;
     const start = 2 + Math.floor((day - 2) / SPELL_BLOCK) * SPELL_BLOCK;
-    let kind = pickWeather(seeded(sd * 7919 + start * 104729)());
-    for (let d = start + 1; d <= day; d++) { const rng = seeded(sd * 7919 + d * 104729); if (rng() >= WEATHER_STAY) kind = pickWeather(rng()); }
+    let kind = pickWeather(seeded(sd * 7919 + start * 104729)(), start);
+    for (let d = start + 1; d <= day; d++) { const rng = seeded(sd * 7919 + d * 104729); if (rng() >= WEATHER_STAY) kind = pickWeather(rng(), d); }
     if (weatherCache.size > 4096) weatherCache.clear();
     weatherCache.set(key, kind);
     return kind;
@@ -101,8 +127,9 @@
     const rng = seeded((isInt(s.wseed) ? s.wseed : 1) * 31337 + day * 99991 + 7);
     const code = rng() < accuracy ? tomorrow
       : WEATHER_DAILY[(WEATHER_DAILY.indexOf(tomorrow) + 1 + Math.floor(rng() * (WEATHER_DAILY.length - 1))) % WEATHER_DAILY.length];
-    const w = WEATHER[code], sure = accuracy >= 0.75;
-    return { code, name: w.name, icon: w.icon, sure, accuracy, text: w.sign + (sure ? ": tomorrow looks like " : ": tomorrow might bring ") + w.name + "." };
+    const w = WEATHER[code], sure = accuracy >= 0.75, season = seasonOfDay(day + 1), turns = season !== seasonOfDay(day);
+    return { code, name: w.name, icon: w.icon, sure, accuracy, season, turns,
+      text: w.sign + (sure ? ": tomorrow looks like " : ": tomorrow might bring ") + w.name + "." + (turns ? " The season turns tomorrow: " + season + " begins." : "") };
   }
   // Fallen branches after a storm or thunderstorm: chopping brings in more the day after (derived, nothing saved).
   const windfall = s => ["storm", "thunder"].includes(weatherOfDay(s.wseed, dayNum(s.time) - 1));
@@ -473,7 +500,7 @@
     storage: { name: "storage pit", icon: "chest", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "store up to 12 portions of food; it ages at half rate in the pit" },
     firepit: { name: "stone firepit", icon: "firepit", make: { stones: 4 }, max: 3, ground: ["G", "F", "S", "H"], info: "fires lit in it burn half again as long, shrug off wind and rain, light in a storm and smoke food faster" },
     lookout: { name: "lookout platform", icon: "lookout", make: { wood: 8, leaves: 2 }, max: 2, ground: ["G", "F", "S", "H", "R"], info: "from it places are spotted further off, the forecast is surer and predators are seen sooner" },
-    garden: { name: "garden plot", icon: "garden", make: { wood: 3, leaves: 3 }, max: 3, ground: ["G", "F", "H"], info: "plant 2 berries, harvest 5 after about three days; rain hurries growth, cold and storm slow it" },
+    garden: { name: "garden plot", icon: "garden", make: { wood: 3, leaves: 3 }, max: 3, ground: ["G", "F", "H"], info: "plant 2 berries, harvest about 5 after about three days; rain and summer hurry growth, cold, storm and winter slow it" },
     bench: { name: "workbench", icon: "bench", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "advanced tools and arrows are made and mended standing at it" }
   };
   // Worked materials pay a building's shares: planks stand in for wood, clay bricks for stones, rope lashes
@@ -498,6 +525,7 @@
   const storedCount = t => Object.values(t?.food || {}).reduce((n, list) => n + list.reduce((m, b) => m + b[0], 0), 0);
   const storedFood = s => (s.stores || []).reduce((n, t) => n + storedCount(t), 0);
   const gardenRipe = (s, t) => !!t && t.planted != null && s.time >= t.done;
+  const gardenYield = s => Math.max(1, Math.round(GARDEN_YIELD * SEASONS[seasonOf(s)].yield)); // a summer crop gives more, a winter one less
   const benchAt = (s, x, y) => (s.benches || []).some(([a, b]) => a === x && b === y);
   const benchHere = s => benchAt(s, s.x, s.y);
   // A lit torch is carried fire: s.torchUntil is when it burns out (0 = none lit). It lights the dark like a
@@ -962,7 +990,8 @@
     if (!["forage", "fish", "hunt", "chop", "gather"].includes(act)) return 1;
     const place = act === "fish" ? (shoalNear(world, s.x, s.y) ? 0.25 : 0) : act === "hunt" ? (gameAt(world, s.x, s.y) ? 0.15 : 0) : act === "forage" ? (animalAt(world, s.x, s.y) === "crab" ? 0.15 : tile(world, s.x, s.y) === "F" ? 0.1 : 0) : 0;
     const tool = (hasTool(s, "spear") ? (act === "fish" ? 0.15 : act === "hunt" ? 0.1 : 0) : 0) + (act === "fish" && hasTool(s, "rod") ? 0.1 : 0); // axe, knife and saw add flat amounts in their acts, line and bow help the chance
-    return clamp(1 + place + tool + (act === "chop" && windfall(s) ? 0.25 : 0) + 0.03 * skillOf(s, act) + 0.5 * mods(s).work - strain(s) - 0.2 * gloom(s) - (sheltered(s, world) ? 0 : 1.5 * wx(s).work) + 0.1 * fortune(s) + Cd.effects(s).haul + (act === "chop" || act === "hunt" ? mods(s).haul : 0) - 0.6 * thinned(s, act), 0.5, 1.6);
+    const season = SEASONS[seasonOf(s)][act] ?? 1; // autumn berries, summer shoals, winter scarcity (SEASONS)
+    return clamp(season + place + tool + (act === "chop" && windfall(s) ? 0.25 : 0) + 0.03 * skillOf(s, act) + 0.5 * mods(s).work - strain(s) - 0.2 * gloom(s) - (sheltered(s, world) ? 0 : 1.5 * wx(s).work) + 0.1 * fortune(s) + Cd.effects(s).haul + (act === "chop" || act === "hunt" ? mods(s).haul : 0) - 0.6 * thinned(s, act), 0.5, 1.6);
   }
   const haul = (base, f) => Math.max(1, Math.round(base * f));
   // Time an act takes for this character, as expected before any luck: skilled hands are quicker, strain and weather slow it.
@@ -1112,7 +1141,7 @@
   }
 
   // A clear midday sun on heavy clothes (or heavy clothes right beside a fire) with no shade: thirst and tiredness come faster.
-  const overheating = (s, world) => !sheltered(s, world) && ((weatherOf(s) === "heat" && !isNight(s.time) && (s.time % DAY_LEN) >= 2 && (s.time % DAY_LEN) < 16 && clothes(s).warm >= 0.15)
+  const overheating = (s, world) => !sheltered(s, world) && ((weatherOf(s) === "heat" && !isNight(s.time) && (s.time % DAY_LEN) >= 2 && (s.time % DAY_LEN) < SEASONS[seasonOf(s)].nightFrom && clothes(s).warm >= 0.15)
     || (clothes(s).warm >= HEAVY && ((["clear", "calm"].includes(weatherOf(s)) && !isNight(s.time) && (s.time % DAY_LEN) >= 4 && (s.time % DAY_LEN) < 12) || fireNear(s))));
   // How well a sleeper rests: shelters are floored with boughs, a bed makes the open ground tolerable, bare ground is the worst.
   const restQuality = (s, world) => hutHere(s) ? (bedHere(s) ? HUT_REST : SNUG) : sheltered(s, world) ? (bedHere(s) ? SNUG : 1) : bedHere(s) ? 0.75 : RATE.sleepRough; // the cave rests like a shelter; a hut alone rests like a bed under a roof
@@ -1133,6 +1162,7 @@
     const w = wx(s), turn = turnNote(sky, weatherOf(s));
     if (turn) notes.push(turn);
     if (s.time % DAY_LEN === 0 && shipToday(s)) notes.push(SAIL_NOTE);
+    if (s.time % DAY_LEN === 0 && seasonOfDay(dayNum(s.time)) !== seasonOfDay(dayNum(s.time) - 1)) notes.push(SEASONS[seasonOf(s)].turn);
     // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
     if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= firepitAt(s, f.x, f.y) ? Math.floor((w.drain - 1) / 2) : w.drain - 1; // stone walls blunt the wind
     s.fires = (s.fires || []).filter(f => f.until > s.time);
@@ -1176,10 +1206,10 @@
       }
       if (lost) notes.push("Some food in your storage pit has rotted.");
     }
-    // Garden growth: rain hurries it, a calm clear spell helps, cold, fog and storm slow it. Ripe is
+    // Garden growth: rain and summer hurry it, a calm clear spell helps, cold, fog, storm and winter slow it. Ripe is
     // announced once; left OVERRIPE ticks past ripe the crop rots where it grew.
     if (s.gardens?.length) {
-      const rate = { rain: 1.5, drizzle: 1.4, clear: 1.15, calm: 1.25, heat: 0.8, overcast: 1, fog: 0.75, cold: 0.5, storm: 0.5, thunder: 0.5 }[weatherOf(s)] ?? 1;
+      const rate = ({ rain: 1.5, drizzle: 1.4, clear: 1.15, calm: 1.25, heat: 0.8, overcast: 1, fog: 0.75, cold: 0.5, storm: 0.5, thunder: 0.5 }[weatherOf(s)] ?? 1) * SEASONS[seasonOf(s)].garden;
       for (const t of s.gardens) {
         if (t.planted == null) continue;
         if (s.time >= t.done + OVERRIPE) { t.planted = null; t.done = null; notes.push("The berries in your garden plot have rotted on the bush."); continue; }
@@ -1283,7 +1313,7 @@
   }
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k), moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k), moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -1520,6 +1550,7 @@
       smoking,
       predatorRisk: s => predatorRisk(s, world),
       forecast: s => forecast(s).code,
+      season: s => seasonOf(s),
       wantsSpear,
       toolWork, wearFactor
     };
@@ -1635,6 +1666,9 @@
       // Passing a source with room in the containers, he tops up, once a command.
       const refill = !ctx.filled && !stopped && !s.over && Pl.refillDue(s, act, goal, q);
       if (refill) { ctx.filled = true; say(true, refill.say); achieve(refill.steps[0], false); }
+      // In autumn a smaller surplus is put by before winter (salt, rack or pit), once a command.
+      const stockpile = !ctx.stockpiled && !stopped && !s.over && Pl.seasonDue(s, act, goal, q);
+      if (stockpile) { ctx.stockpiled = true; say(true, stockpile.say); achieve(stockpile.steps[0], false); }
       // A surplus of raw food near a rack is hung to dry before it turns, once a command, after pressing needs are dealt with.
       const hang = !ctx.hung && !stopped && !s.over && Pl.hangDue(s, act, goal, q);
       if (hang) { ctx.hung = true; say(true, hang.say); achieve(hang.steps[0], false); }
@@ -1696,7 +1730,7 @@
   const invText = inv => Object.entries(inv).filter(([, n]) => n > 0).map(([k, n]) => n + " " + k).join(", ") || "nothing";
   function statusText(s, world) {
     const code = tile(world, s.x, s.y), around = neighbours(world, s.x, s.y).map(([x, y]) => TERRAIN[tile(world, x, y)].name);
-    return "DAY " + dayNum(s.time) + (isNight(s.time) ? " (night)" : " (day)") + ", weather: " + wx(s).name + ". Sky signs: " + forecast(s).text + " POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
+    return "DAY " + dayNum(s.time) + " (" + seasonOf(s) + ", day " + seasonDay(dayNum(s.time)) + " of " + SEASON_LEN + (isNight(s.time) ? ", night" : ", day") + "), weather: " + wx(s).name + ". Sky signs: " + forecast(s).text + " POSITION " + s.x + "," + s.y + " on " + TERRAIN[code].name + ", next to " + [...new Set(around)].join(", ") + ". "
       + "HP " + s.hp + "/" + s.max + ". hunger " + needLabel(s.hunger) + ", thirst " + needLabel(s.thirst) + ", warmth " + needLabel(s.warmth) + ", energy " + needLabel(s.energy)
       + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". Mood " + Mood.band(s).kind + " (" + Math.round(Mood.moodOf(s)) + ")"
       + (Mood.report(s).length ? ", effects: " + Mood.report(s).map(r => r.label + " (" + r.left + " ticks left)").join(", ") : "") + ". PACK: " + invText(s.inv) + ". "
@@ -1736,12 +1770,12 @@
   }
 
   const api = {
-    DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
+    DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, ANIMALS, animalAt, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,
-    TORCH_TICKS, torchLit, RAFT_PARTS, raftHere, raftOdds, raftLostOdds, raftSupplies, BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
+    TORCH_TICKS, torchLit, RAFT_PARTS, raftHere, raftOdds, raftLostOdds, raftSupplies, BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
     vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

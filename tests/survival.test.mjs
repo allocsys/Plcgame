@@ -366,7 +366,7 @@ test("prompt text lists every action and reflects the state", () => {
   const menu = S.menuText();
   for (const a of S.ACT_NAMES) assert.ok(menu.includes(a + " - "));
   const st = S.statusText(at(1, 1, { time: 17 }), W);
-  assert.match(st, /DAY 1 \(night\)/); assert.match(st, /next to .*water/); assert.match(st, /PACK: nothing/);
+  assert.match(st, /DAY 1 \(spring, day 1 of 30, night\)/); assert.match(st, /next to .*water/); assert.match(st, /PACK: nothing/);
   assert.match(S.mapText(W), /water around/);
   assert.match(S.mapText(W), /forest around/);
 });

@@ -116,7 +116,7 @@
   const DRESS_ACTS = ["wear", "make", "strip"], URGENT = ["drink", "boil", "fill", "eat", "cook", "fire", "shelter"];
   function dressDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal)) return null;
-    const chilled = s.warmth < CHILLED, foul = FOUL.includes(q.weather(s)) && !q.sheltered(s);
+    const chilled = s.warmth < CHILLED, foul = (FOUL.includes(q.weather(s)) || q.season?.(s) === "winter") && !q.sheltered(s); // winter itself is foul enough to dress for
     if (!chilled && !foul && !q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return null;
     const G = q.GARMENTS, worth = k => G[k] ? (G[k].warm + G[k].rain) * (q.wearFactor?.(s, k) ?? 1) : 0, gain = k => worth(k) - worth(s.worn?.[G[k].slot]); // worn-thin clothes are worth half
     const best = list => list.filter(k => gain(k) > 1e-9).sort((a, b) => gain(b) - gain(a))[0];
@@ -308,7 +308,26 @@
     return null;
   }
 
-  const api = { buildingDue, comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // Putting food by before winter. In autumn a smaller surplus than hangDue/buildingDue wait for is salted,
+  // hung or stashed before hard work: raw food from 2 portions (salt in hand first, else a rack in reach),
+  // carried food from 4 into a storage pit with room. Once a command (survival.js keeps the flag), and only
+  // in autumn, so the rest of the year the usual thresholds rule.
+  const STOCK_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto", "fill", "drink", "boil", "cure", "salt", "stash", "retrieve"];
+  function seasonDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || STOCK_SKIP.includes(goal) || q.season?.(s) !== "autumn" || s.hunger < 40) return null;
+    const raw = Object.keys(Items).filter(k => Items[k].eat?.cooksTo).reduce((n, k) => n + (s.inv[k] || 0), 0);
+    if (raw >= 2 && s.inv.salt >= Math.ceil(raw / 3))
+      return { say: temper(s) + "Winter is coming, so I salt this surplus while I can.", steps: [{ act: "cure" }] };
+    if (raw >= 2 && q.within?.(s, "rack", HANG_RANGE))
+      return { say: temper(s) + "Winter is coming, so I hang this surplus on the rack to dry.", steps: [{ act: "dry" }] };
+    const carried = Object.keys(Items).filter(k => Items[k].eat).reduce((n, k) => n + (s.inv[k] || 0), 0);
+    const room = (s.stores || []).some(t => Object.values(t.food || {}).reduce((m, list) => m + list.reduce((a, b) => a + b[0], 0), 0) < 12);
+    if (carried >= 4 && room && q.within?.(s, "storage", BUILD_RANGE))
+      return { say: temper(s) + "Winter is coming, so I stash this food in the pit where it keeps longer.", steps: [{ act: "stash" }] };
+    return null;
+  }
+
+  const api = { seasonDue, buildingDue, comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

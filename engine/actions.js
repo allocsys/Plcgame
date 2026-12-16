@@ -96,7 +96,7 @@
         ticks: 0, base: null, needs: "\"to\": " + KINDS.join("|") + " (nearest one, no coordinates needed), or x and y of a land tile", info: "walk to the nearest place of a kind, or to a tile"
       },
       forage: {
-        ticks: 2, base: 0.6,  needs: "grass, forest, swamp, hills, or a shore with crabs", info: "gather berries, sometimes herbs (most in swamps); in the forest, bamboo for a flask until you have one; where birds nest, eggs and feathers; where crabs scuttle, crabs",
+        ticks: 2, base: 0.6,  needs: "grass, forest, swamp, hills, or a shore with crabs", info: "gather berries (most in autumn, fewest in winter), sometimes herbs (most in swamps); in the forest, bamboo for a flask until you have one; where birds nest, eggs (most in spring) and feathers; where crabs scuttle, crabs",
         skill: "foraging",
         trains: ["foraging"],
         worky: true, labour: true,
@@ -116,7 +116,8 @@
           const leaves = code === "F" ? 2 : code === "M" ? 0 : 1; // no dice: foraging among trees turns up more leaves
           const bamboo = forest && !inv.flask && !inv.bamboo && rng() < 0.45; // a flask's worth, until he has one: more would only pile up
           // A nest overhead: eggs for the pot and a feather or two for a cloak, on top of the usual haul.
-          const eggs = animal === "bird" && rng() < 0.55 ? 1 + (rng() < 0.25 ? 1 : 0) : 0;
+          // Birds lay in spring and barely at all in winter (SEASONS eggs).
+          const eggs = animal === "bird" && rng() < E.SEASONS[E.seasonOf(s)].eggs ? 1 + (rng() < 0.25 ? 1 : 0) : 0;
           const feathers = animal === "bird" && rng() < 0.4 ? 1 : 0;
           stock(s, "berries", n); if (herb) stock(s, "herbs", 1); stock(s, "leaves", leaves); if (bamboo) stock(s, "bamboo", 1);
           if (eggs) stock(s, "eggs", eggs); if (feathers) stock(s, "feathers", feathers);
@@ -1052,7 +1053,7 @@
         put(s) { s.benches = [...(s.benches || []), [s.x, s.y]]; }
       }),
       plant: {
-        ticks: 2, base: null, needs: "an empty garden plot and " + "2 berries", info: "plant berries in the garden plot; ripe in about three days (rain hurries growth, cold and storm slow it), then harvest",
+        ticks: 2, base: null, needs: "an empty garden plot and " + "2 berries", info: "plant berries in the garden plot; ripe in about three days (rain and summer hurry growth, cold, storm and winter slow it), then harvest",
         skill: "foraging", trains: ["foraging"], worky: true, at: "garden",
         prep(c, E) {
           const { s, inv } = c;
@@ -1074,7 +1075,7 @@
         }
       },
       harvest: {
-        ticks: 2, base: null, needs: "a ripe garden plot", info: "harvest the ripe berries from the garden plot (5 portions; left too long past ripe, the crop rots)",
+        ticks: 2, base: null, needs: "a ripe garden plot", info: "harvest the ripe berries from the garden plot (about 5 portions, more in summer, fewer in winter; left too long past ripe, the crop rots)",
         skill: "foraging", trains: ["foraging"], worky: true, at: "garden",
         run(c, E) {
           const { s, r, spend } = c, plot = E.gardenAt(s, s.x, s.y);
@@ -1083,8 +1084,9 @@
           if (!E.gardenRipe(s, plot)) return r(false, "The berries are not ripe yet (about " + Math.max(1, Math.ceil((plot.done - s.time) / 24)) + " day" + (plot.done - s.time > 24 ? "s" : "") + " to go).");
           const notes = spend();
           plot.planted = null; plot.done = null;
-          E.stock(s, "berries", E.GARDEN_YIELD);
-          return r(true, "You harvest " + E.GARDEN_YIELD + " portions of berries from the garden plot.", notes);
+          const n = E.gardenYield(s);
+          E.stock(s, "berries", n);
+          return r(true, "You harvest " + n + " portions of berries from the garden plot.", notes);
         }
       },
       salt: {
