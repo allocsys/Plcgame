@@ -8,7 +8,7 @@
 
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
-    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap", hut: "hut", "storage pit": "storage", chest: "storage", storehouse: "storage", "fire pit": "firepit", firepit: "firepit", hearth: "firepit", lookout: "lookout", platform: "lookout", garden: "garden", plot: "garden", "garden plot": "garden", bench: "bench", workbench: "bench", "work bench": "bench", raft: "raft", "my raft": "raft",
+    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap", hut: "hut", "storage pit": "storage", chest: "storage", storehouse: "storage", "fire pit": "firepit", firepit: "firepit", hearth: "firepit", lookout: "lookout", platform: "lookout", garden: "garden", plot: "garden", "garden plot": "garden", bench: "bench", workbench: "bench", "work bench": "bench", raft: "raft", "my raft": "raft", dog: "dog", puppy: "dog",
     wreck: "wreck", shipwreck: "wreck", boat: "wreck", cave: "cave", cavern: "cave", spring: "spring",
     // Hinglish and a few more names
     jungle: "forest", van: "forest", pani: "water", paani: "water", nadi: "water", jheel: "water", talab: "water", samundar: "water", kinara: "water", kinaare: "water",
@@ -24,6 +24,12 @@
   const boar = "(?: the| a| that)? (?:wild )?(?:boar|pig)";
   // First match wins. Each pattern must cover the whole clause. Hinglish phrases sit next to their English ones.
   const ACTS = [
+    ...["meat", "fish", "crab", "eggs", "berries", "cooked", "dried", "salted"].map(f =>
+      ["feed", `(?:feed|give)${some} (?:dog|puppy) ${f}|give${some} ${f} to${some} (?:dog|puppy)`, { item: f }]),
+    ["feed", `(?:feed|give${some} (?:food|scraps?|something) to)${some} (?:dog|puppy)|feed${some} dog`],
+    ["call", `(?:call|whistle for|summon)${some} (?:dog|puppy)|(?:dog|puppy) follow me|follow me|come here(?: dog| puppy)?`],
+    ["stay", `(?:tell|make|ask)${some} (?:dog|puppy) to stay|(?:dog|puppy) stay(?: here)?|stay here`],
+    ["treat", `(?:treat|bandage|heal|patch up)${some} (?:dog|puppy)`, { item: "dog" }],
     ["spear", `(?:make|craft|carve|build|sharpen)${some}(?: wooden)? spear|spear|bhala banao`],
     ["gather", `(?:gather|collect|pick up|find|get|look for)${some} (?:stones|stone|rocks)|gather stones`],
     ["rack", `(?:build|make|put up|set up)${some}(?: drying)? rack|drying rack`],
@@ -206,6 +212,12 @@
       else if (!fire) add(warmUp());
     }
     if ((g.injury || g.illness) && g.inv.herbs) add("treat myself");
+    const dog = g.dog;
+    if (dog?.seen && ["wild", "taming", "tamed"].includes(dog.state)) {
+      if (dog.injury > 0 && (g.inv.herbs || g.inv.medicine)) add("treat the dog");
+      else if (food && (dog.state !== "tamed" || dog.hunger < 45)) add("feed the dog");
+      else if (dog.state === "tamed" && !dog.following) add("call the dog");
+    }
     if (night && !fire) add(warmUp());
     if ((night || foul) && home) add(goHome);
     if ((night || foul) && canShelter) add("build a shelter");

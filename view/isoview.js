@@ -763,6 +763,58 @@
     poly(x, [pt(q, s, 3.2, (deer ? -6.4 : goat ? -5.8 : -4.8) - hop), pt(q, s, 2.4, (deer ? -8 : goat ? -7.2 : -6.2) - hop), pt(q, s, 4.2, (deer ? -6.6 : goat ? -6 : -5) - hop)], shade(body, .82));
     if (goat && !far) poly(x, [pt(q, s, 3.8, -6.2 - hop), pt(q, s, 3.2, -7.8 - hop), pt(q, s, 4.8, -6.4 - hop)], "#e6dcc4"); // horn nubs on the kid
   }
+  // The companion dog, dynamic only (never in the static cache): trotting at your heels while you
+  // walk, sitting and wagging while you work, curled asleep when you sleep, standing wary while
+  // wild. Same LOD rule as the animals — near the player he is full detail; a dog left staying far
+  // away paints the plain silhouette. Deterministic in t like every other sprite.
+  function drawDog(x, p, s, dog, t, far, pose) {
+    const body = "#8a5a36", dark = "#6b4226", cream = "#e3c9a3";
+    const hurt = (dog?.injury || 0) > 0, wag = dog?.state === "tamed" ? Math.sin(t * 8) * 1.6 : 0;
+    ell(x, p.x, p.y + 1.4 * s, 5.6 * s, 2.1 * s, "rgba(0,0,0,.3)");
+    if (pose === "sleep") { // curled nose-to-tail, breathing slowly
+      const br = Math.sin(t * 1.6) * .35;
+      ell(x, p.x, p.y - 1.7 * s, 5.4 * s, (2.9 + br * .4) * s, body);
+      if (!far) ell(x, p.x - 1.6 * s, p.y - 2.8 * s, 3 * s, 1.6 * s, shade(body, 1.12));
+      ell(x, p.x + 4 * s, p.y - 1.2 * s, 2.3 * s, 1.7 * s, body); // head tucked on paws
+      poly(x, [pt(p, s, 3.2, -2.6), pt(p, s, 2.4, -4.4), pt(p, s, 4.6, -3)], dark); // ear
+      if (!far) ell(x, p.x + 5.6 * s, p.y - .8 * s, .55 * s, .45 * s, "#241a12"); // nose
+      line(x, pt(p, s, -5.2, -1), pt(p, s, -3.4, .8), dark, 1.3 * s); // tail wrapped round
+      return;
+    }
+    if (pose === "sit") { // haunches down, front legs straight, tail sweeping the ground
+      line(x, pt(p, s, -3.6, -.4), pt(p, s, -6.4, .9 + wag * .5), dark, 1.4 * s);
+      ell(x, p.x - 2.2 * s, p.y - 2.2 * s, 3.6 * s, 3 * s, body); // haunch
+      polys(x, [0, 1].map(n => [pt(p, s, 1.4 + n * 1.8, -4.6), pt(p, s, 2.6 + n * 1.8, -4.6), pt(p, s, 2.8 + n * 1.8, 1.5), pt(p, s, 1.6 + n * 1.8, 1.5)]), dark);
+      ell(x, p.x + .6 * s, p.y - 5.4 * s, 3.4 * s, 4.2 * s, body); // chest up
+      if (!far) ell(x, p.x + 1.8 * s, p.y - 4.6 * s, 1.9 * s, 3 * s, cream);
+      const hy = hurt ? -9.4 : -10.6;
+      ell(x, p.x + 2.4 * s, p.y + hy * s, 2.7 * s, 2.3 * s, body);
+      poly(x, [pt(p, s, .8, hy - 1.2), pt(p, s, .2, hy - 4.2), pt(p, s, 2.6, hy - 2)], dark); // ear up
+      poly(x, [pt(p, s, 4.4, hy + .6), pt(p, s, 7.2, hy + 1.4), pt(p, s, 4.6, hy + 2)], body); // muzzle
+      if (!far) { ell(x, p.x + 3.4 * s, p.y + (hy - .5) * s, .42 * s, .48 * s, "#241a12"); ell(x, p.x + 6.8 * s, p.y + (hy + 1.3) * s, .55 * s, .45 * s, "#241a12"); }
+      if (!far && dog?.state === "tamed") line(x, pt(p, s, .4, hy + 2.6), pt(p, s, 4.4, hy + 3.4), "#b03a2e", 1.2 * s); // collar
+      if (!far && hurt) poly(x, [pt(p, s, -3.4, -4.4), pt(p, s, -.6, -4.8), pt(p, s, -.4, -2.8), pt(p, s, -3.2, -2.4)], cream); // bandage
+      return;
+    }
+    // Trot or stand: four legs (two far), tail up and wagging when tamed, low when wild or hurt.
+    const trot = pose === "trot", bob = trot ? Math.abs(Math.sin(t * 9)) * .8 : Math.sin(t * 1.8) * .25;
+    const swing = trot ? Math.sin(t * 9) * 1.9 : 0;
+    polys(x, (far ? [-3.2, 3] : [-4, -2.2, 2.4, 4]).map((dx, n) => {
+      const sw = n % 2 ? swing : -swing;
+      return [pt(p, s, dx, -3.6 - bob), pt(p, s, dx + 1.3, -3.6 - bob), pt(p, s, dx + 1 + sw, 1.5), pt(p, s, dx - .2 + sw, 1.5)];
+    }), dark);
+    const tailUp = dog?.state === "tamed" && !hurt;
+    line(x, pt(p, s, -5.4, -6.4 - bob), pt(p, s, -8.2, (tailUp ? -9.6 : -4.6) - bob + wag * .7), dark, 1.5 * s);
+    ell(x, p.x, p.y - (5.6 + bob) * s, 5.8 * s, 3.3 * s, body);
+    if (!far) { ell(x, p.x - 1.2 * s, p.y - (6.8 + bob) * s, 3.4 * s, 1.8 * s, shade(body, 1.12)); ell(x, p.x + .8 * s, p.y - (4.2 + bob) * s, 3.2 * s, 1.5 * s, cream); }
+    const hy = (hurt ? -7.2 : -8.6) - bob;
+    ell(x, p.x + 6.2 * s, p.y + hy * s, 2.8 * s, 2.3 * s, body);
+    poly(x, [pt(p, s, 4.6, hy - 1.4), pt(p, s, 4, hy - 4.4), pt(p, s, 6.4, hy - 2.2)], dark); // ear
+    poly(x, [pt(p, s, 8.2, hy + .4), pt(p, s, 11, hy + 1.2), pt(p, s, 8.4, hy + 1.9)], body); // muzzle
+    if (!far) { ell(x, p.x + 7.2 * s, p.y + (hy - .5) * s, .42 * s, .48 * s, "#241a12"); ell(x, p.x + 10.6 * s, p.y + (hy + 1.1) * s, .55 * s, .45 * s, "#241a12"); }
+    if (!far && dog?.state === "tamed") line(x, pt(p, s, 4.2, hy + 2.2), pt(p, s, 7.6, hy + 3), "#b03a2e", 1.2 * s); // collar
+    if (!far && hurt) poly(x, [pt(p, s, -1.8, -7.6 - bob), pt(p, s, 1.2, -7.9 - bob), pt(p, s, 1.4, -5.6 - bob), pt(p, s, -1.6, -5.3 - bob)], cream); // bandage
+  }
   // Which animals paint far (level of detail, above): only inside a viewport at follow-ish zoom — with no
   // viewport the whole island paints full detail exactly as before, and zoomed in (o.zoom in CSS px per world
   // px, about 0.88 at phone follow; o.scale/2 stands in for it, the backing scale at the capped 2x) the sprite
@@ -916,6 +968,7 @@
   // (sparkle, then animals, pennants, strips, flames, cursor and player in painter order) before the next band
   // covers what stands behind it. Bands are rebuilt only when the key changes: rows, view, backing scale bucket,
   // or where shelters, racks, traps, remains, found places and fire bases stand. Time, dark, animals and the player never rebuild.
+  const dogPose = o => o.act === "sleep" ? "sleep" : o.walking || o.act === "walk" ? "trot" : o.dog?.state === "wild" ? "stand" : "sit";
   function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
     const w = rows[0].length, h = rows.length;
     const places = (list, xy) => (list || []).map(xy).filter(Boolean).sort().join(";");
@@ -991,6 +1044,8 @@
     if (o.cursor && inside(o.cursor.i, o.cursor.j)) { const i = o.cursor.i, j = o.cursor.j; add(i, j, -1, () => ring(x, v, rows, i, j, "#ffffff", t)) }
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
     if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj))
+      if (o.dog && Number.isFinite(o.dog.x) && inside(Math.round(o.dog.x), Math.round(o.dog.y)))
+        add(Math.round(o.dog.x), Math.round(o.dog.y), 3.5, p => { const q = Iso.toScreen(v, o.dog.x + .5, o.dog.y + .5), dp = { x: q.x, y: q.y - up(rows, Math.round(o.dog.x), Math.round(o.dog.y)) }; drawDog(x, dp, s, o.dog, t, animalFar(v, o, vp, dp), dogPose(o)) });
       add(pi, pj, 4, () => { ring(x, v, rows, pi, pj, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, pi, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) });
     items.sort((a, b) => a.band - b.band || a.i - b.i || a.sub - b.sub);
     const view = vp || { x: 0, y: 0, width: v.width, height: v.height }, sc = cache.scale, margin = 46 * s + 6;
@@ -1073,6 +1128,7 @@
     (o.fires || []).forEach(f => f && inside(f.x, f.y) && put(f.x, f.y, "fire"));
     // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
+    if (o.dog && Number.isFinite(o.dog.x) && Number.isFinite(o.dog.y) && inside(Math.round(o.dog.x), Math.round(o.dog.y))) put(Math.round(o.dog.x), Math.round(o.dog.y), "dog");
     if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj)) put(pi, pj, "player");
     drawTerrain(x, v, rows, (i, j) => {
       if (o.cursor && o.cursor.i === i && o.cursor.j === j) ring(x, v, rows, i, j, "#ffffff", t);
@@ -1089,6 +1145,7 @@
         else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
         else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);
         else if (k.startsWith("site:")) drawSite(x, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
+        else if (k == "dog") { const q = Iso.toScreen(v, o.dog.x + .5, o.dog.y + .5), dp = { x: q.x, y: q.y - up(rows, i, j) }; drawDog(x, dp, s, o.dog, t, animalFar(v, o, vp, dp), dogPose(o)) }
         else if (k != "player") { const far = animalFar(v, o, vp, p); drawAnimal(x, p, s, k, t, far); if (["deer", "boar", "goat", "turtle", "bird"].includes(k) && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, k, t, far) }
         else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) }
       }

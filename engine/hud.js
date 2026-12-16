@@ -67,8 +67,11 @@
       ...Conditions.labels(g).map(l => b("sick", l, "bad")),
       ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []),
       ...(raft?.cls ? [raft] : []), ...(gear?.cls ? [gear] : []), ...(water?.cls ? [water] : [])];
+    const dog = Survival.dogPresent(g) ? Survival.dogOf(g) : null;
+    const dogBadge = dog ? b("dog", (dog.state === "wild" ? "wild dog" : dog.name) + (dog.injury >= 2 ? " hurt" : dog.hunger < 20 ? " hungry" : dog.state === "taming" ? " trust " + Math.round(dog.trust) : dog.state === "tamed" ? dog.following ? " following" : " staying" : " nearby"),
+      dog.injury >= 2 || dog.hunger < 15 ? "bad" : undefined) : null;
     const season = Survival.SEASONS[Survival.seasonOf(g)];
-    const all = [...danger,
+    const all = [...danger, ...(dogBadge?.cls ? [dogBadge] : []),
       ...(notable ? [b(fc.icon, "tomorrow: " + fc.name + (fc.sure ? "" : "?"), ["heat", "cold", "storm", "thunder"].includes(fc.code) ? "bad" : undefined)] : []),
       b(season.icon, season.name + " " + Survival.seasonDay(Survival.dayNum(g.time)) + "/" + Survival.SEASON_LEN),
       // The mood band is dropped when an effect of the same name already says it, with ticks left.
@@ -77,6 +80,7 @@
       ...(Survival.shipToday(g) ? [b("signal", "sail in sight")] : []),
       ...(g.signalDays.length ? [b("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []),
       ...(Survival.torchLit(g) ? [b("torch", "torch " + (g.torchUntil - g.time))] : []),
+      ...(dogBadge && !dogBadge.cls ? [dogBadge] : []),
       camp, stores, ...(water && !water.cls ? [water] : []), ...(raft && !raft.cls ? [raft] : []), ...(gear && !gear.cls ? [gear] : []), here].filter(Boolean);
     return all.length > MAX_BADGES ? [...all.slice(0, MAX_BADGES - 1), b("menu", "+" + (all.length - MAX_BADGES + 1) + " more")] : all;
   }
@@ -100,10 +104,14 @@
   // The world as the map draws it: the player, shelters, found camps and places, burning fires and
   // how dark it is. A site is only drawn once found, so the map never gives one away.
   const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], huts: (g.huts || []).map(p => p.split(",").map(Number)), stores: (g.stores || []).map(t => [t.x, t.y]), firepits: g.firepits || [], lookouts: g.lookouts || [], gardens: (g.gardens || []).map(t => ({ x: t.x, y: t.y, planted: t.planted != null, ripe: Survival.gardenRipe(g, t) })), benches: g.benches || [], raft: g.raft ? { x: g.raft.x, y: g.raft.y, hull: g.raft.hull } : null, torch: Survival.torchLit(g), traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), weather: Survival.weatherOf(g), season: Survival.seasonOf(g), worn: g.worn || {}, days: Math.floor(g.time / 24),
+    dog: Survival.dogPresent(g) ? (() => { const d = Survival.dogOf(g); return { x: d.x, y: d.y, state: d.state, following: d.following, injury: d.injury, hunger: d.hunger, name: d.name }; })() : null,
     predator: g.predators?.last != null && Survival.isNight(g.time) && Survival.dayNum(g.predators.last) === Survival.dayNum(g.time) }); // its eyes linger the night it closed in
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
   function after(sc, step) {
-    const out = step.kind === "walk" ? { ...sc, player: { x: step.trail.at(-1)[0], y: step.trail.at(-1)[1] } }
+    const walked = step.kind === "walk" ? { x: step.trail.at(-1)[0], y: step.trail.at(-1)[1] } : sc.player;
+    const out = step.kind === "walk" ? { ...sc, player: walked, dog: sc.dog?.following ? { ...sc.dog, x: walked.x, y: walked.y } : sc.dog }
+      : step.ok && step.act === "call" && sc.dog ? { ...sc, dog: { ...sc.dog, following: true, x: sc.player.x, y: sc.player.y } }
+      : step.ok && step.act === "stay" && sc.dog ? { ...sc, dog: { ...sc.dog, following: false } }
       : step.ok && (step.act === "fire" || step.act === "signal") ? { ...sc, fires: [...sc.fires, { ...sc.player }] }
       : step.ok && step.act === "shelter" ? { ...sc, shelters: [...sc.shelters, [sc.player.x, sc.player.y]] }
       : step.ok && step.act === "rack" ? { ...sc, racks: [...(sc.racks || []), [sc.player.x, sc.player.y]] }

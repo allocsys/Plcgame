@@ -190,7 +190,9 @@
           };
           if (ok) {
             butcher(haul(d ? d.meat : 1, f) + bonus());
-            return r(true, "You bring down " + (prey ? "a " + prey + kept : "small game") + (bowShot ? " with an arrow" : "") + "." + (prey === "snake" ? bite(d.bite.win) : "") + fate(true), notes);
+            let retrieved = "";
+            if (E.dogWith(s) && rng() < E.DOG.retrieve) { stock(s, "meat", 1); retrieved = " " + E.dogOf(s).name + " retrieves a rabbit from the brush (+1 meat)."; }
+            return r(true, "You bring down " + (prey ? "a " + prey + kept : "small game") + (bowShot ? " with an arrow" : "") + "." + retrieved + (prey === "snake" ? bite(d.bite.win) : "") + fate(true), notes);
           }
           if (prey === "boar") {
             if (bowShot) return r(false, "Your arrow misses and the boar crashes off through the trees, too far to charge you.", notes);
@@ -198,10 +200,11 @@
             // It charges: fight if that is the better bet, otherwise run.
             const odds = boarOdds(s), enc = opts?.fight ? "fight" : opts?.flee ? "flee" : odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
             Object.assign(out, { enc, won });
-            if (won && enc === "fight") { butcher(haul(3, f)); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide" + (knife ? "s" : "") + "."; return out; }
-            if (won) { out.msg = "The boar charges. You slip away through the trees."; return out; }
+            if (won && enc === "fight") { butcher(haul(3, f)); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide" + (knife ? "s" : "") + "."; notes.push(...E.dogHurt(s, rng, 0.15, "in the fight with the boar")); return out; }
+            if (won) { out.msg = "The boar charges. You slip away through the trees."; notes.push(...E.dogHurt(s, rng, 0.1, "in the fight with the boar")); return out; }
             if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
             out.msg = enc === "fight" ? "The boar charges. You lose the fight and are hurt." : "The boar charges. You cannot outrun it and are hurt.";
+            notes.push(...E.dogHurt(s, rng, 0.45, "in the fight with the boar"));
             return out;
           }
           if (prey === "snake") { const b = bite(d.bite.lose); return r(false, (b ? "The snake strikes before you can finish it." + b : "The snake slides away into the reeds.") + fate(false), notes); }
@@ -512,18 +515,29 @@
         }
       },
       treat: {
-        ticks: 2, base: null, needs: "medicine or herbs, and an injury or illness", info: "treat an injury or illness (medicine, ground from herbs in a mortar, treats both together; a herb treats the worse one)",
+        ticks: 2, base: null, needs: "medicine or herbs, and an injury or illness", info: "treat an injury or illness (medicine, ground from herbs in a mortar, treats both together; a herb treats the worse one); {\"act\":\"treat\",\"item\":\"dog\"} treats the dog instead",
         skill: "medicine",
         trains: ["medicine"],
         worky: true,
-        bill: (s) => s.injury || s.illness ? (s.inv?.medicine > 0 ? {} : { herbs: 1 }) : {},
+        bill: (s, st) => s.injury || s.illness || st?.item === "dog" ? (s.inv?.medicine > 0 ? {} : { herbs: 1 }) : {},
         prep(c, E) {
-          const { s, w, inv } = c;
+          const { s, w, inv, step } = c;
           const { recalls, nearKind } = E;
-          return !inv.herbs && !inv.medicine && (s.injury || s.illness) && recalls(s, "treat") && nearKind(s, w, "forage") ? { act: "forage", why: "You know the right herbs help, so you look for some first." } : null;
+          const dogHurt = E.dogPresent(s) && E.dogOf(s).injury > 0;
+          return !inv.herbs && !inv.medicine && (s.injury || s.illness || step?.item === "dog" && dogHurt) && recalls(s, "treat") && nearKind(s, w, "forage") ? { act: "forage", why: "You know the right herbs help, so you look for some first." } : null;
         },
         run(c, E) {
-          const { s, r, inv, spend } = c;
+          const { s, r, inv, spend, opts } = c;
+          const dog = E.dogOf(s), forDog = opts?.item === "dog" || (!s.injury && !s.illness && E.dogPresent(s) && dog.injury > 0);
+          if (forDog) {
+            if (!E.dogPresent(s)) return r(false, "There is no dog here to treat.");
+            if (!dog.injury) return r(false, dog.name + " needs no treatment.");
+            if (!inv.medicine && !inv.herbs) return r(false, "You have no herbs or medicine for " + dog.name + ".");
+            if (inv.medicine > 0) inv.medicine--; else inv.herbs--;
+            const notes = spend();
+            s.dog = { ...dog, injury: dog.injury - 1, hp: Math.min(E.DOG.hp, dog.hp + 2), trust: Math.min(100, dog.trust + 5) };
+            return r(true, "You clean and bind " + dog.name + "'s wound. He licks your hand and settles.", notes);
+          }
           if (!s.injury && !s.illness) return r(false, "You need no treatment.");
           if (inv.medicine > 0) { // ground medicine does both jobs at once, and a little good besides
             inv.medicine--;
@@ -1219,6 +1233,53 @@
             return r(false, "The " + sea + " sea throws you back on the shore, hurt and soaked, and the raft breaks up. You salvage 2 planks from the wreckage.", notes);
           }
           return r(false, "The " + sea + " sea throws you back on the shore, hurt and soaked, and the raft is battered (hull " + s.raft.hull + "/100). Mend it, stock up, and pick a calmer day.", notes);
+        }
+      },
+      feed: {
+        ticks: 1, base: null, needs: "a dog nearby and food in the pack", info: "feed the dog one portion (scraps first: meat, fish, crab, eggs, then cooked, dried, salted, berries; optional item names the food). Feeding wins a wild dog's trust over days; a tamed dog must be kept fed or he leaves",
+        at: "dog",
+        prep(c, E) {
+          const { s, food } = c;
+          return E.dogPresent(s) && !E.dogFood(s) ? food(false) : null; // nothing to give him: look for food first
+        },
+        run(c, E) {
+          const { s, r, opts, spend } = c, d = E.dogOf(s);
+          if (!E.dogPresent(s)) return r(false, d.state === "dead" ? d.name + " is dead." : d.state === "gone" ? d.name + " has gone." : "There is no dog here to feed. One may come to camp after a few days, drawn by fire and food.");
+          if (E.dogDist(s) > 1) return r(false, "The dog is not close enough to feed.");
+          const item = E.dogFood(s, opts?.item);
+          if (!item) return r(false, "You have no food to give the dog.");
+          if (d.hunger > 85) return r(false, (d.state === "tamed" ? d.name : "The dog") + " is full and turns away from the " + E.foodName(item) + ".");
+          if (!E.unstock(s, item, 1)) return r(false, "It has rotted before you could give it to him.");
+          const notes = spend();
+          return r(true, E.feedDog(s, item), notes);
+        }
+      },
+      call: {
+        ticks: 1, base: null, needs: "a tamed dog", info: "call the dog: he comes to you and follows again",
+        prep() { return null; },
+        run(c, E) {
+          const { s, world, r, spend } = c, d = E.dogOf(s);
+          if (!E.dogTamed(s)) return r(false, E.dogPresent(s) ? "The dog is not yours to call yet. Feed him to win his trust." : "There is no dog to call.");
+          const notes = spend();
+          s.dog = { ...E.dogOf(s), following: true };
+          if (E.dogDist(s) <= 1) return r(true, d.name + " is already at your heels, tail wagging.", notes);
+          if (E.dogDist(s) > 16) return r(true, "You whistle for " + d.name + ". He is far off, but he will make his way back to you.", notes);
+          const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [s.x + dx, s.y + dy]).find(([x, y]) => E.walkable(world, x, y));
+          if (beside) s.dog = { ...s.dog, x: beside[0], y: beside[1] };
+          return r(true, "You whistle, and " + d.name + " comes trotting in to your heels.", notes);
+        }
+      },
+      stay: {
+        ticks: 1, base: null, needs: "a tamed dog beside you", info: "tell the dog to stay: he waits where he is (scavenging around camp) until called",
+        at: "dog",
+        prep() { return null; },
+        run(c, E) {
+          const { s, r, spend } = c, d = E.dogOf(s);
+          if (!E.dogTamed(s)) return r(false, E.dogPresent(s) ? "The dog is not yours to command yet. Feed him to win his trust." : "There is no dog to tell to stay.");
+          if (E.dogDist(s) > 1) return r(false, d.name + " is not beside you to tell to stay. Call him first.");
+          const notes = spend();
+          s.dog = { ...E.dogOf(s), following: false, x: d.x ?? s.x, y: d.y ?? s.y };
+          return r(true, "You tell " + d.name + " to stay. He sits, watching you go.", notes);
         }
       },
       wait: {

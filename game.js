@@ -110,7 +110,7 @@ async function story(list, res) {
 async function run(plan, label) {
   thinking = ""; Panels.closeMenu(false); busy = true; ui(); add("you", "> " + label);
   try {
-    const before = { injury: S.g.injury, illness: S.g.illness };
+    const before = { injury: S.g.injury, illness: S.g.illness, dog: S.g.dog?.state };
     const res = await play(plan);
     Story.noteLocal(S, label, res.events);
     await story(Story.mark(S, before, res), res);
@@ -133,7 +133,7 @@ async function send(t, shown) {
     const raw = await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]);
     const a = Turn.readReply(raw, S.world);
     add("n", a.plan.narration);
-    const before = { injury: S.g.injury, illness: S.g.illness };
+    const before = { injury: S.g.injury, illness: S.g.illness, dog: S.g.dog?.state };
     const res = await play(a.plan);
     Story.mark(S, before, res); // this turn already had its AI call
     Story.remember(S, user, a, sumReq, a.plan.narration + Turn.outcome(res.events, S.g, S.world));

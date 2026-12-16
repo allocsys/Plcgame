@@ -23,7 +23,11 @@
         const frame = now => {
           const p = last = Math.max(0, Math.min(1, (now - t0 + offset) / step.ms)), t = Math.floor(step.t0 + (step.t1 - step.t0) * p), v = {};
           for (const k in step.v1) v[k] = Math.round(step.v0[k] + (step.v1[k] - step.v0[k]) * p);
-          if (step.kind == "walk") sc.player = Iso.along(step.trail, hooks.ease(p) * (step.trail.length - 1));
+          if (step.kind == "walk") {
+            const at = hooks.ease(p) * (step.trail.length - 1);
+            sc.player = Iso.along(step.trail, at);
+            if (sc.dog?.following) { const dp = Iso.along(step.trail, Math.max(0, at - 1)); sc.dog = { ...sc.dog, x: dp.x, y: dp.y }; } // trotting a tile behind
+          }
           const ft = step.t0 + (step.t1 - step.t0) * p; // fractional, so the light fades smoothly
           anim = { ...sc, dark: 1 - hooks.light(ft), act: step.kind == "work" ? step.act : null, walking: step.kind == "walk" }; hooks.frame(anim, ft, t, v);
           hooks.bubble(step.kind == "work" ? step : null, p, sc.player);

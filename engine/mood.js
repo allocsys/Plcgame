@@ -123,8 +123,9 @@
     if (ctx.discoveries) add("places found", Math.min(9, 3 * ctx.discoveries));
     if (ctx.signals) add("signals seen (" + ctx.signals + ")", Math.min(12, 6 * ctx.signals));
     if (ctx.raft) add(ctx.raft >= 1 ? "a raft ready on the shore" : "a raft taking shape", Math.round(8 * Math.min(1, ctx.raft)));
-    const day = Math.floor((s.time || 0) / 24) + 1, alone = Math.min(12, Math.max(0, day - 2) * 1.5);
+    const day = Math.floor((s.time || 0) / 24) + 1, alone = ctx.dog ? 0 : Math.min(12, Math.max(0, day - 2) * 1.5);
     if (alone) add("days alone", has(s, "hopeful") || has(s, "inspired") ? -alone / 2 : -alone);
+    if (ctx.dog) add("company (" + (ctx.dogName || "the dog") + ")", 8); // a companion at his heels: no days-alone drag, and a lift of its own
     if (Number.isFinite(ctx.restQ)) add(ctx.restQ >= 1 ? "a good last rest" : ctx.restQ >= 0.75 ? "a fair last rest" : "a rough last rest", ctx.restQ >= 1 ? 6 : ctx.restQ >= 0.75 ? 2 : -6);
     for (const [k, label] of [["hunger", "hunger"], ["thirst", "thirst"], ["warmth", "the cold"], ["energy", "tiredness"]])
       if (Number.isFinite(s[k])) add(label, s[k] < 20 ? -6 : s[k] < 35 ? -3 : 0);
@@ -142,7 +143,7 @@
     if ((s.warmth < 20 || (s.wet >= 60 && ["cold", "rain", "storm", "thunder", "fog"].includes(ctx.weather))) && !ctx.fire) notes.push(...grant(s, "chilled"));
     if (s.illness >= 2) notes.push(...grant(s, "feverish", 6)); // refreshed while it burns, gone soon after it breaks
     const day = Math.floor((s.time || 0) / 24) + 1;
-    if ((s.time || 0) % 24 === 0 && day >= 4 && moodOf(s) < 60 && !has(s, "hopeful") && !has(s, "inspired")) notes.push(...grant(s, "lonely")); // a settled, hopeful camp is spared
+    if ((s.time || 0) % 24 === 0 && day >= 4 && moodOf(s) < 60 && !ctx.dog && !has(s, "hopeful") && !has(s, "inspired")) notes.push(...grant(s, "lonely")); // a settled, hopeful camp is spared; so is a man with a dog
     return notes;
   }
 
