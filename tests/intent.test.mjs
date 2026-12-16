@@ -83,20 +83,24 @@ test("suggestions put a shelter first when the weather turns, and never suggest 
   assert.ok(I.suggest(at("storm", { warmth: 10, inv: { wood: 8 }, shelters: ["2,2"] }), world).includes("light a fire"), "in a shelter a fire can be lit in a storm");
 });
 
-const full = t => I.parse(t)?.steps.map(s => [s.act, s.item || s.to, s.want && s.want.item + (s.want.total ? "=" : "+") + s.want.n, s.fight && "fight", s.boil && "boil"].filter(Boolean).join(":")).join(" ") ?? null;
+const full = t => I.parse(t)?.steps.map(s => [s.act, s.item || s.to, s.want && s.want.item + (s.want.total ? "=" : "+") + s.want.n, s.fight && "fight", s.flee && "flee", s.sneak && "sneak", s.boil && "boil"].filter(Boolean).join(":")).join(" ") ?? null;
 
 test("phrase table: new actions, synonyms, typos, quantities, conditions and Hinglish", () => {
   const table = {
     "make a spear": "spear", "boil water": "drink:boil", "build a bed": "bed", "make a bed of leaves": "bed",
     "wear the jacket": "wear:jacket", "put on my hide coat": "wear:hidecoat", "put the hat on": "wear:hidecap", "take off my clothes": "strip:body",
     "take off the oilskin": "strip:oilskin", "sew a leaf cloak": "make:leafcloak", "make a hide cap": "make:hidecap",
-    "fight the boar": "hunt:fight", "stalk a deer": "hunt", "hunt quietly": "hunt", "run to the shelter": "goto:shelter", "sneak to the woods": "goto:forest",
+    "fight the boar": "hunt:fight", "stalk a deer": "hunt:sneak", "hunt quietly": "hunt:sneak", "track a deer": "hunt", "run to the shelter": "goto:shelter", "sneak to the woods": "goto:forest",
     "roast the meat": "cook", "heal myself": "treat", "gather leaves": "forage",
     "fsh": null, "fihs": "fish", "chpo wood": "chop", "biuld a shelter": "shelter", "drnik water": "drink",
     "gather 6 wood": "chop:wood+6", "catch three more fish": "fish:fish+3", "collect 8 leaves": "forage:leaves+8", "get 2 hides": "hunt:hides+2",
     "fish until i have 3": "fish:fish=3", "chop wood till i have 10 wood": "chop:wood=10", "forage until i have 4 herbs": "forage:herbs=4",
     "gahter 6 wood": "chop:wood+6", "colect berries": "forage", "catch some fsih": "fish", "gather firewod": "chop", "go to the forset": "goto:forest",
-    "fish untill i have 3": "fish:fish=3", "hunt quietyl": "hunt", "sleeep": "sleep", "wear the jakcet": "wear:jacket", "light a campfrie": "fire",
+    "fish untill i have 3": "fish:fish=3", "hunt quietyl": "hunt:sneak", "sleeep": "sleep", "wear the jakcet": "wear:jacket", "light a campfrie": "fire",
+    "hunt, run if it charges": "hunt:flee", "hunt and fight if it charges": "hunt:fight", "hunt quietly, run if it charges then cook": "hunt:flee:sneak cook",
+    "hunt, flee if the boar attacks": "hunt:flee", "run if it charges": null, "fish, run if it charges": null, "hunt, fight if it charges, run if it charges": null,
+    "jungle jao": "goto:forest", "pani jao": "goto:water", "pahad chalo": "goto:hills", "chalo jungle tak": "goto:forest", "chupke shikar karo": "hunt:sneak",
+    "get some sleep": "sleep", "turn in": "sleep", "stay put": "wait", "grab a bite": "eat", "cast a line": "fish", "scavenge for food": "forage",
     "tish": null, "good wood": null, "make fine": null, "gather fod": null,
     "machli pakdo aur khana pakao": "fish cook", "aag jalao phir so jao": "fire sleep", "pani ubalo": "drink:boil"
   };

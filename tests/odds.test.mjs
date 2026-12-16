@@ -115,6 +115,22 @@ test("boar: a clean hunt still just brings it down for the meat", () => {
   assert.equal(r.ok, true); assert.equal(s.inv.meat, 2); assert.equal(r.enc, undefined);
 });
 
+test("hunt stances: sneak adds 10 points to the shot, fight or flee forces the answer to a charge", () => {
+  const base = S.chance(onBoar(), "hunt", boarWorld), sneaky = S.chance(onBoar(), "hunt", boarWorld, { sneak: true });
+  assert.ok(Math.abs(sneaky - base - 0.1) < 1e-9, "sneak +10%: " + base + " -> " + sneaky);
+  assert.equal(S.chance(onBoar(), "fish", boarWorld, { sneak: true }), S.chance(onBoar(), "fish", boarWorld), "only a hunt benefits");
+  // The untrained office worker would run; told to fight, he fights. The trained spear fighter would fight; told to flee, he runs.
+  const forced = S.doAct(onBoar(), boarWorld, "hunt", seq(0.99, 0.1, 0.99), { fight: true });
+  assert.equal(forced.enc, "fight"); assert.match(forced.msg, /lose the fight/);
+  const ran = S.doAct(withSkill(onBoar({ spear: true }), "fighting", 4), boarWorld, "hunt", seq(0.99, 0.1, 0.0), { flee: true });
+  assert.equal(ran.enc, "flee"); assert.equal(ran.won, true); assert.match(ran.msg, /slip away/);
+  assert.equal(S.doAct(onBoar(), boarWorld, "hunt", seq(0.99, 0.1, 0.0), { fight: true, flee: true }).enc, "fight", "fight wins if both are given");
+});
+test("hunt stances survive the sanitizer, and only on a hunt", () => {
+  const plan = S.sanitizePlan({ steps: [{ act: "hunt", flee: true, sneak: true }, { act: "hunt", fight: true, flee: true }, { act: "fish", sneak: true, fight: true }, { act: "hunt", sneak: "yes" }] }, boarWorld).steps;
+  assert.deepEqual(plan, [{ act: "hunt", flee: true, sneak: true }, { act: "hunt", fight: true }, { act: "fish" }, { act: "hunt" }]);
+});
+
 // ---- Balance: seeded simulations keep the numbers in sensible bands ----
 const rate = (n, trial) => { const rng = S.seeded(12345); let k = 0; for (let i = 0; i < n; i++) if (trial(rng)) k++; return k / n; };
 test("balance: fire odds across skill and weather stay in sensible bands (seeded)", () => {

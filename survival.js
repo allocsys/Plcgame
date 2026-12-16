@@ -430,7 +430,7 @@
     goto:    { ticks: 0, base: null, needs: "\"to\": " + KINDS.join("|") + " (nearest one, no coordinates needed), or x and y of a land tile", info: "walk to the nearest place of a kind, or to a tile" },
     forage:  { ticks: 2, base: 0.6,  needs: "grass, forest, swamp or hills", info: "gather berries, sometimes herbs (most in swamps)" },
     fish:    { ticks: 3, base: 0.5,  needs: "water next to you", info: "catch a fish" },
-    hunt:    { ticks: 4, base: 0.35, needs: "forest or an animal", info: "hunt; deer and boar give more meat (boar are dangerous)" },
+    hunt:    { ticks: 4, base: 0.35, needs: "forest or an animal", info: "hunt; deer and boar give more meat (boar are dangerous). Optional fields: sneak (+10% shot), fight or flee (what to do if a boar charges)" },
     chop:    { ticks: 3, base: 0.9,  needs: "forest", info: "gather wood" },
     drink:   { ticks: 1, base: null, needs: "water next to you, rain, or a swamp underfoot", info: "drink (lake and swamp water can make you ill unless a fire boils it; rainwater is cleaner); {\"act\":\"drink\",\"boil\":true} is the same as boil" },
     boil:    { ticks: 2, base: null, needs: "water as for drink; a fire is lit first when there is none", info: "boil water and drink it: always safe" },
@@ -467,7 +467,8 @@
   // Chance of an act working right now: base, plus terrain, spear, skill and traits, minus injury, illness, weakness, unlit night work
   // and bad weather (a shelter keeps weather out), kept within 5%..95%. Fire is about dry tinder, not light or sky: it ignores night and weather
   // work penalties and loses 20% on wet wood instead.
-  function chance(s, act, world) {
+  // opts.sneak on a hunt (moving quietly, "hunt quietly") adds 10 points to the shot.
+  function chance(s, act, world, opts) {
     const a = ACTS[act];
     if (!a || a.base == null) return 1;
     const code = tile(world, s.x, s.y);
@@ -476,12 +477,13 @@
     const m = mods(s), hurt = 0.1 * s.injury + 0.1 * s.illness + WEAK_COST * weak(s) + (stiff(s) ? WEAK_COST : 0);
     let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt;
     if (act === "fire") p += (dry(s) ? (weatherOf(s) === "drizzle" && !sheltered(s) ? -0.08 : 0) : -0.2) + (sheltered(s) ? 0.05 : 0);
-    else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) : 0) - (fireNear(s) ? 0 : 0.15 * (1 - daylight(s.time))) - (sheltered(s) ? 0 : wx(s).work);
+    else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) + (opts?.sneak ? SNEAK_SHOT : 0) : 0) - (fireNear(s) ? 0 : 0.15 * (1 - daylight(s.time))) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
   }
 
   // A boar that has noticed you charges. You fight if that is the better bet, otherwise you run. Odds come from fighting, a spear, sneaking
   // (quiet feet get you away), build and condition.
+  const SNEAK_SHOT = 0.1;
   function boarOdds(s) {
     const m = mods(s), fit = 0.1 * s.injury + WEAK_COST * weak(s), sneak = Ch.levelOf(s.xp?.sneaking), fight = Ch.levelOf(s.xp?.fighting);
     return {
@@ -602,7 +604,7 @@
     if (s.over) return r(false, "");
     const forest = code === "F", water = nearTile(world, s.x, s.y, "W"), inv = s.inv;
     const spend = () => advance(s, ticksFor(s, act), "work", rng);
-    const roll = () => rng() < chance(s, act, world);
+    const roll = () => rng() < chance(s, act, world, opts);
     switch (act) {
       case "forage": {
         if (!atKind(s, world, "forage", s.x, s.y)) return r(false, "Nothing to forage here.");
@@ -627,7 +629,7 @@
         if (prey === "boar") {
           if (rng() >= 0.6) return r(false, "The boar catches your scent and trots off.", notes);
           // It charges: fight if that is the better bet, otherwise run.
-          const odds = boarOdds(s), enc = opts?.fight || odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
+          const odds = boarOdds(s), enc = opts?.fight ? "fight" : opts?.flee ? "flee" : odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
           Object.assign(out, { enc, won });
           if (won && enc === "fight") { stock(s, "meat", 3); inv.hides = Math.min(99, inv.hides + 1); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it, keeping the hide."; return out; }
           if (won) { out.msg = "The boar charges. You slip away through the trees."; return out; }
@@ -786,6 +788,8 @@
     const x = Array.isArray(p) ? p[0] : p?.x, y = Array.isArray(p) ? p[1] : p?.y;
     return inside(w, x, y) ? [x, y] : null;
   };
+  // Hunt stance: fight or flee decides what happens when a boar charges (fight wins if both are given), sneak adds to the shot.
+  const huntStance = s => s && typeof s === "object" ? { ...(s.fight === true ? { fight: true } : s.flee === true ? { flee: true } : {}), ...(s.sneak === true ? { sneak: true } : {}) } : {};
   function sanitizePlan(raw, world) {
     const a = raw && typeof raw === "object" ? raw : {};
     const route = (Array.isArray(a.route) ? a.route : []).map(p => pt(world, p)).filter(Boolean).slice(0, MAX_ROUTE);
@@ -803,7 +807,7 @@
       else if (act === "boil" || (act === "drink" && s && typeof s === "object" && s.boil === true)) steps.push({ act: "drink", boil: true }); // one meaning: boil, then drink
       else {
         const want = s && typeof s === "object" ? wantOf(act, s.want) : null;
-        steps.push({ act, ...(want ? { want } : {}), ...(act === "hunt" && s?.fight === true ? { fight: true } : {}) });
+        steps.push({ act, ...(want ? { want } : {}), ...(act === "hunt" ? huntStance(s) : {}) });
       }
       if (steps.length >= MAX_STEPS) break;
     }
