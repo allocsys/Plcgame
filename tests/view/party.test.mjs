@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import Sv from "../../engine/index.js";
+import Turn from "../../engine/story/turn.js";
+import Hud from "../../engine/story/hud.js";
+import Icons from "../../view/icons.js";
+import { PROPOSALS, RATIONS, arrivalLine, chips, colourFor, hasPartyChrome, needRows, outcomeLine, pickLabel, proposalLabel, relationRows, togglePick } from "../../view/ui/party-model.js";
+
+// Companion C5 UI-adjacent logic: picker limits, party view-model, dialogue
+// wording, and the engine data the UI draws (Hud.party / Hud.scene / fresh).
+
+test("picker selection caps at two, deselect frees a slot, solo is empty", () => {
+  let sel = [];
+  sel = togglePick(sel, 0); sel = togglePick(sel, 2);
+  assert.deepEqual(sel, [0, 2]);
+  assert.deepEqual(togglePick(sel, 1), [0, 2], "a third pick at the cap is a no-op");
+  assert.deepEqual(togglePick(sel, 0), [2], "tapping a chosen face unpicks it");
+  assert.deepEqual(togglePick([2], 2), [], "solo is always reachable");
+  const cards = [{ name: "Mara" }, { name: "Ivo" }, { name: "Sana" }];
+  assert.equal(pickLabel(cards, []), "Start solo");
+  assert.equal(pickLabel(cards, [0]), "Start with Mara");
+  assert.equal(pickLabel(cards, [0, 2]), "Start with Mara & Sana");
+});
+
+test("the same seed offers the same pool, and fresh() starts with the picks", () => {
+  const pool = Sv.candidatePool(12345);
+  assert.equal(pool.length, 4);
+  assert.deepEqual(Sv.candidatePool(12345).map(c => c.name), pool.map(c => c.name), "reloads show the same faces");
+  const picks = Sv.pickCandidates(pool, [0, 2]);
+  const S = Turn.fresh(12345, { name: "Joe" }, { party: picks });
+  assert.equal(S.g.actors.length, 3);
+  assert.deepEqual(S.g.actors.slice(1).map(a => a.char.name), picks.map(c => c.name));
+  assert.equal(Turn.fresh(12345, { name: "Joe" }).g.actors.length, 1, "no picks, lone hero");
+  assert.equal(Sv.pickCandidates(pool, [0, 1, 2]), null, "engine still enforces the pick cap");
+});
+
+test("party view-model: lone hero has no chrome, companions and newcomer chip", () => {
+  const solo = Turn.fresh(7, { name: "Joe" });
+  assert.deepEqual(chips(Hud.party(solo.g)), []);
+  assert.equal(hasPartyChrome(Hud.party(solo.g)), false);
+  assert.deepEqual(Hud.scene(solo.g, solo.world).actors, []);
+  assert.equal(Hud.scene(solo.g, solo.world).newcomer, null);
+
+  const S = Turn.fresh(7, { name: "Joe" }, { party: Sv.candidatePool(7).slice(0, 2) });
+  S.g.actors[1].task = { act: "fish", reason: "hungry" };
+  const data = Hud.party(S.g), list = chips(data);
+  assert.equal(list.length, 2);
+  assert.match(list[0].taskText, /hungry/, "task and reason ride the chip");
+  assert.doesNotMatch(list[0].taskText, /hungry.*hungry/, "the reason is never doubled");
+  assert.equal(list[0].colour, colourFor(S.g.actors[1].id));
+  assert.notEqual(list[0].colour, list[1].colour, "companions read distinctly");
+  assert.equal(typeof data.conduct, "string", "conduct is a label, not a raw number");
+  assert.ok(RATIONS.some(r => r.key === data.ration));
+  const scene = Hud.scene(S.g, S.world);
+  assert.equal(scene.actors.length, 2);
+  assert.equal(scene.actors[0].act, "fish", "the map poses a companion by their task");
+
+  S.g.newcomer = { kind: "ashore", char: Sv.candidatePool(9)[0], x: S.g.x, y: S.g.y, arrivedAt: 0, leavesAt: 48, rel: null };
+  const withNew = chips(Hud.party(S.g));
+  assert.equal(withNew.length, 3);
+  assert.equal(withNew[2].newcomer, true);
+  assert.equal(Hud.scene(S.g, S.world).newcomer.name, S.g.newcomer.char.name);
+  assert.match(arrivalLine("ashore", "Mara"), /washed ashore/);
+});
+
+test("actor sheet rows: needs flagged low, relation labelled, hero has none", () => {
+  const S = Turn.fresh(11, { name: "Joe" }, { party: Sv.candidatePool(11).slice(0, 1) });
+  S.g.actors[1].hunger = 12;
+  const [hero, mate] = Hud.party(S.g).actors;
+  assert.equal(needRows(mate)[0].label, "Health");
+  assert.equal(needRows(mate).find(r => r.label === "Hunger").low, true);
+  assert.deepEqual(relationRows(hero), []);
+  const rows = relationRows(mate);
+  assert.ok(rows.some(r => r.label === "Bond" && /\(/.test(r.text)));
+  assert.ok(rows.some(r => r.label === "Stance"));
+  assert.ok(mate.char && mate.pack && mate.needs, "sheet data travels with the actor");
+});
+
+test("dialogue wording: proposals, counters and outcomes read plainly", () => {
+  assert.deepEqual(PROPOSALS.map(p => p.key), ["follow", "work", "guard", "rest", "share", "split"]);
+  for (const p of PROPOSALS) {
+    assert.ok(Icons.has(p.icon), "proposal icon exists: " + p.icon);
+    assert.ok(Sv.makeProposal(p.proposal.kind, p.proposal), "engine accepts the proposal: " + p.key);
+  }
+  for (const icon of ["party", "talk", "follow", "guard", "share"]) assert.ok(Icons.has(icon), icon);
+  assert.equal(proposalLabel({ kind: "rest" }), "rest first");
+  assert.equal(proposalLabel({ kind: "stance", stance: "guard" }), "guard the camp");
+  assert.match(outcomeLine("Mara", { outcome: "accept", reasons: [] }), /Mara agrees/);
+  assert.match(outcomeLine("Mara", { outcome: "counter", counter: { kind: "share" }, reasons: ["they are wary"] }),
+    /counters: share food first.*wary/);
+  assert.match(outcomeLine("Mara", { outcome: "refuse", reasons: [] }), /refuses/);
+  assert.match(outcomeLine("Mara", { outcome: "full" }), /party is full/);
+});
