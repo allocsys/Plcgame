@@ -82,3 +82,41 @@ test("suggestions put a shelter first when the weather turns, and never suggest 
   assert.ok(!I.suggest(shelter, world).includes("build a shelter"));
   assert.ok(I.suggest(at("storm", { warmth: 10, inv: { wood: 8 }, shelters: ["2,2"] }), world).includes("light a fire"), "in a shelter a fire can be lit in a storm");
 });
+
+const full = t => I.parse(t)?.steps.map(s => [s.act, s.item || s.to, s.want && s.want.item + (s.want.total ? "=" : "+") + s.want.n, s.fight && "fight", s.boil && "boil"].filter(Boolean).join(":")).join(" ") ?? null;
+
+test("phrase table: new actions, synonyms, typos, quantities, conditions and Hinglish", () => {
+  const table = {
+    "make a spear": "spear", "boil water": "drink:boil", "build a bed": "bed", "make a bed of leaves": "bed",
+    "wear the jacket": "wear:jacket", "put on my hide coat": "wear:hidecoat", "put the hat on": "wear:hidecap", "take off my clothes": "strip:body",
+    "take off the oilskin": "strip:oilskin", "sew a leaf cloak": "make:leafcloak", "make a hide cap": "make:hidecap",
+    "fight the boar": "hunt:fight", "stalk a deer": "hunt", "hunt quietly": "hunt", "run to the shelter": "goto:shelter", "sneak to the woods": "goto:forest",
+    "roast the meat": "cook", "heal myself": "treat", "gather leaves": "forage",
+    "fsh": null, "fihs": "fish", "chpo wood": "chop", "biuld a shelter": "shelter", "drnik water": "drink",
+    "gather 6 wood": "chop:wood+6", "catch three more fish": "fish:fish+3", "collect 8 leaves": "forage:leaves+8", "get 2 hides": "hunt:hides+2",
+    "fish until i have 3": "fish:fish=3", "chop wood till i have 10 wood": "chop:wood=10", "forage until i have 4 herbs": "forage:herbs=4",
+    "machli pakdo aur khana pakao": "fish cook", "aag jalao phir so jao": "fire sleep", "pani ubalo": "drink:boil"
+  };
+  for (const [text, want] of Object.entries(table)) assert.equal(full(text), want, text);
+});
+
+test("still left to the AI: wrong items, absurd counts, ambiguity and chatter", () => {
+  for (const t of ["gather 500 wood", "gather 0 wood", "fish until i have 3 wood", "sleep until i have 3", "make a jacket", "wear the coat", "wish", "run away",
+    "sneak past the guard", "take off", "fight the shark", "sing until i have 3 fish"]) assert.equal(I.parse(t), null, t);
+});
+
+test("plans with quantities and clothes survive the sanitizer unchanged", () => {
+  const world = Sv.genWorld(3);
+  for (const t of ["gather 6 wood", "fight the boar", "wear the jacket and take off my clothes"]) assert.deepEqual(Sv.sanitizePlan(I.parse(t), world), I.parse(t), t);
+});
+
+test("a quantity repeats the act until the pack holds enough, and says when it falls short", () => {
+  const world = Sv.genWorld(3), sure = () => 0.01, run = (t, inv = {}) => { const g = Sv.newGame(world); Object.assign(g.inv, inv); const r = Sv.runPlan(g, world, I.parse(t), sure); return { g, r }; };
+  assert.ok(run("gather 6 wood", { wood: 1 }).g.inv.wood >= 7);
+  const until = run("chop wood until i have 8", { wood: 3 }).g.inv.wood;
+  assert.ok(until >= 8 && until < 10, "wood " + until);
+  const done = run("chop wood until i have 2", { wood: 5 });
+  assert.equal(done.g.time, 0); assert.match(done.r.events[0].msg, /already have 5 wood/);
+  const short = run("catch 30 fish");
+  assert.ok(short.g.inv.fish < 30); assert.match(short.r.events.at(-1).msg, /You stop with \d+ of 30 fish/);
+});

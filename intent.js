@@ -11,40 +11,93 @@
     rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter"
   };
   const some = "(?: a| an| the| my| some| more)?";
-  // First match wins. Each pattern must cover the whole clause.
+  // Clothes by the names a player might type. "coat" alone is left to the AI: it could mean either coat.
+  const CLOTHES = {
+    "shirt": "shirt", "suit": "suit", "office suit": "suit", "scrubs": "scrubs", "jacket": "jacket", "oilskin": "oilskin", "oilskin coat": "oilskin",
+    "leaf cloak": "leafcloak", "cloak": "leafcloak", "hide coat": "hidecoat", "hide cap": "hidecap", "cap": "hidecap", "hat": "hidecap"
+  };
+  const garment = "(" + Object.keys(CLOTHES).sort((a, b) => b.length - a.length).join("|") + ")";
+  const boar = "(?: the| a| that)? (?:wild )?(?:boar|pig)";
+  // First match wins. Each pattern must cover the whole clause. Hinglish phrases sit next to their English ones.
   const ACTS = [
-    ["spear", `(?:make|craft|carve|build)${some}(?: wooden)? spear|spear`],
+    ["spear", `(?:make|craft|carve|build|sharpen)${some}(?: wooden)? spear|spear|bhala banao`],
+    ["bed", `(?:make|build|lay(?: out| down)?|prepare)${some}(?: leaf)? bed(?: of leaves)?|bistar (?:banao|lagao)`],
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
-    ["fire", `(?:light|make|build|start)${some} (?:camp ?)?fire|(?:camp ?)?fire`],
-    ["shelter", `(?:build|make|put up)${some} shelter|build|shelter`],
-    ["sleep", `(?:go to )?(?:sleep|rest)(?: (?:a while|a bit|for the night))?|take a (?:nap|rest)`],
-    ["wait", `wait(?: a (?:while|bit|moment))?`],
-    ["fish", `(?:go )?(?:fish|fishing|catch${some} fish)(?: (?:in|at) the (?:water|lake|river))?`],
-    ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water`, { boil: true }],
-    ["drink", `(?:go )?(?:drink|get a drink)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river))?`],
-    ["cook", `cook(?:${some} (?:food|fish|meat))?`],
-    ["eat", `eat(?:${some} (?:food|something|fish|meat|berries))?`],
-    ["chop", `(?:go )?(?:chop|(?:chop|cut|gather|collect|get|find)(?: down)?${some} (?:wood|firewood|trees?))`],
-    ["forage", `(?:go )?(?:forage|foraging|gather|(?:forage|look|search) for${some} (?:food|berries)|(?:gather|pick|collect|find|get)${some} (?:food|berries))`],
-    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat))?`],
-    ["treat", `treat(?: (?:myself|(?:my |the )?(?:wound|injury|illness)))?|use${some} herbs?`]
+    ["fire", `(?:light|make|build|start|kindle)${some} (?:camp ?)?fire|(?:camp ?)?fire|aag (?:jalao|lagao)`],
+    ["shelter", `(?:build|make|put up|set up)${some} (?:shelter|hut|lean-to)|build|shelter|(?:ghar|jhopdi) banao`],
+    ["sleep", `(?:go to )?(?:sleep|rest|bed)(?: (?:a while|a bit|for the night))?|take a (?:nap|rest)|lie down|nap|so ?jao|aaram karo`],
+    ["wait", `wait(?: a (?:while|bit|moment))?|ruko`],
+    ["hunt", `(?:fight|attack|kill|spear)${boar}`, { fight: true }],
+    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar))?(?: (?:quietly|sneakily|carefully))?|(?:sneak up on|stalk|track)(?: a| the)? (?:deer|boar|animal|game|prey)|shikar karo`],
+    ["fish", `(?:go )?(?:fish|fishing|catch${some} fish)(?: (?:in|at) the (?:water|lake|river))?|(?:machli|machhli) (?:pakdo|pakadna)`],
+    ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water|pani (?:ubalo|ubaalo)`, { boil: true }],
+    ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river))?|(?:pani|paani) (?:piyo|pee ?lo)`],
+    ["cook", `(?:cook|roast|grill|fry)(?:${some} (?:food|fish|meat))?|khana (?:pakao|banao)`],
+    ["eat", `eat(?:${some} (?:food|something|fish|meat|berries))?|have (?:a meal|something to eat)|khana khao|khao`],
+    ["chop", `(?:go )?(?:chop|(?:chop|cut|gather|collect|get|find|pick up|fetch)(?: down)?${some} (?:wood|firewood|trees?|sticks|logs))|(?:lakdi|lakri) (?:kato|lao|ikattha karo|ikatha karo)`],
+    ["forage", `(?:go )?(?:forage|foraging|gather|(?:forage|look|search) for${some} (?:food|berries|herbs|leaves)|(?:gather|pick|collect|find|get)${some} (?:food|berries|herbs|leaves))`],
+    ["treat", `treat(?: (?:myself|(?:my |the )?(?:wounds?|injury|illness)))?|use${some} herbs?|(?:bandage|heal|patch up)(?: myself| my wounds?)?`]
   ].map(([act, p, extra]) => [act, new RegExp("^(?:" + p + ")$"), extra]);
-  const GOTO = new RegExp("^(?:go|head|walk|return)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");
+  const GOTO = new RegExp("^(?:go|head|walk|return|run|sneak|hurry)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");
+  const MAKE = new RegExp("^(?:make|sew|craft|stitch)" + some + " " + garment + "$");
+  const WEAR = new RegExp("^(?:wear|put on|don)" + some + " " + garment + "$|^put" + some + " " + garment + " on$");
+  const STRIP = new RegExp("^(?:take off|remove)" + some + " (?:" + garment + "|(clothes|headgear))$|^take" + some + " " + garment + " off$");
   const LEAD = /^(?:(?:ok|okay|please|now|lets|let's|i'll|i will|i want to|i wanna|i'd like to|i|try to|go and) )+/;
+
+  // ---- Quantities: "gather 6 wood", "catch 3 more fish", "fish until I have 3" ----
+  const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20 };
+  const NUM = "(\\d+|" + Object.keys(NUMBERS).join("|") + ")";
+  const ITEM = { wood: "wood", firewood: "wood", logs: "wood", sticks: "wood", berries: "berries", herbs: "herbs", herb: "herbs", leaves: "leaves", fish: "fish", meat: "meat", hides: "hides", hide: "hides" };
+  const itemRe = "(" + Object.keys(ITEM).join("|") + ")";
+  const FROM = { wood: "chop", berries: "forage", herbs: "forage", leaves: "forage", fish: "fish", meat: "hunt", hides: "hunt" };
+  const COUNT = new RegExp("^(?:go )?(?:gather|collect|chop|cut|get|find|pick|catch|hunt|forage|fetch)(?: for| up)? " + NUM + "(?: more)?(?: pieces of| units of)? " + itemRe + "$");
+  const UNTIL = new RegExp("^(.+?) (?:until|till) (?:i have|i've got|i got|you have|we have|there (?:is|are)) " + NUM + "(?: " + itemRe + ")?$");
+  const num = v => NUMBERS[v] || Number(v);
+  const enough = (act, item, n, total) => (Sv.YIELDS[act] || []).includes(item) && n >= 1 && n <= Sv.MAX_WANT ? { act, want: { item, n, total } } : null;
+
+  function exact(c) {
+    let m = c.match(COUNT);
+    if (m) return enough(FROM[ITEM[m[2]]], ITEM[m[2]], num(m[1]), false);
+    m = c.match(UNTIL);
+    if (m) {
+      const base = exact(m[1]);
+      if (!base || base.want) return null;
+      // Without a named item the act's usual one is meant ("fish until I have 3").
+      return enough(base.act, m[3] ? ITEM[m[3]] : Sv.YIELDS[base.act]?.[0], num(m[2]), true);
+    }
+    const hit = ACTS.find(([, re]) => re.test(c));
+    if (hit) return { act: hit[0], ...hit[2] };
+    if ((m = c.match(GOTO))) return { act: "goto", to: PLACES[m[1]] };
+    if ((m = c.match(MAKE))) { const k = CLOTHES[m[1]]; return Sv.GARMENTS[k].make ? { act: "make", item: k } : null; }
+    if ((m = c.match(WEAR))) return { act: "wear", item: CLOTHES[m[1] || m[2]] };
+    if ((m = c.match(STRIP))) return { act: "strip", item: m[2] ? (m[2] === "headgear" ? "head" : "body") : CLOTHES[m[1] || m[3]] };
+    return null;
+  }
+
+  // ---- Typos ----
+  // A word of 4+ letters that is one slip away from a command word (and starts the same) is read as that word. Only the whole clause
+  // matching a pattern counts in the end, so this cannot turn chatter into a command on its own.
+  const VOCAB = ("fish fishing catch drink water boil boiled cook roast gather collect chop wood firewood berries forage hunt hunting light make build start fire campfire " +
+    "shelter sleep rest wait treat herbs leaves hides meat signal rescue spear craft carve wear remove take jacket cloak scrubs shirt oilskin forest woods rocks swamp hills beach lake river " +
+    "shore until have more quietly sneak stalk fight attack boar walk head return camp food").split(" ");
+  function slip(a, b) { // one insert, delete, swap of neighbours or changed letter
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    const x = a.slice(i), y = b.slice(i);
+    return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+  }
+  const fix = c => c.split(" ").map(w => w.length < 4 || VOCAB.includes(w) ? w : VOCAB.find(v => v[0] === w[0] && slip(w, v)) || w).join(" ");
 
   function step(clause) {
     const c = clause.replace(LEAD, "").replace(/(?: (?:please|now))+$/, "");
-    const hit = ACTS.find(([, re]) => re.test(c));
-    if (hit) return { act: hit[0], ...hit[2] };
-    const m = c.match(GOTO);
-    return m ? { act: "goto", to: PLACES[m[1]] } : null;
+    return exact(c) || exact(fix(c));
   }
 
   // Returns { narration: "", route: [], steps } or null when the command is not plain.
   function parse(text) {
     const t = String(text || "").toLowerCase().replace(/\u2019/g, "'").replace(/\s+/g, " ").trim();
     if (!t || t.length > 120 || /[?"\[\]:]/.test(t)) return null;
-    const clauses = t.split(/[,;.!]|\band\b|\bthen\b/).map(c => c.trim()).filter(Boolean);
+    const clauses = t.split(/[,;.!]|\band\b|\bthen\b|\baur\b|\bphir\b/).map(c => c.trim()).filter(Boolean);
     if (!clauses.length || clauses.length > Sv.MAX_STEPS) return null;
     const steps = clauses.map(step);
     return steps.includes(null) ? null : { narration: "", route: [], steps };
