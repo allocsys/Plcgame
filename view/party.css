@@ -85,6 +85,11 @@
 .pprop{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 14px;border-radius:var(--r);
   text-align:left;font-size:15px;background:linear-gradient(180deg,var(--raise),var(--panel))}
 .pprop .ic{width:22px;height:22px;color:var(--lamp)}
+.pwork summary{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
+  border:1px solid #ffffff1f;border-radius:99px;font-weight:700}
+.pwork summary::after{content:"▾";color:var(--lamp)}
+.pwork[open] summary::after{content:"▴"}
+.pwork .ph3{margin:10px 0 6px}
 .ptalk-form{display:flex;gap:8px;padding:0;background:none}
 .ptalk-form input{flex:1;min-width:0;min-height:50px;border-radius:99px;padding:11px 16px;background:#ffffff09;font-size:16px}
 .ptalk-form button{flex:none;min-height:50px;padding:11px 20px;border-radius:99px}

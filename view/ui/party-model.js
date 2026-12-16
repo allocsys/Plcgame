@@ -76,6 +76,25 @@ export const PROPOSALS = [
   { key: "share", label: "Share food", icon: "share", proposal: { kind: "share" } },
   { key: "split", label: "Split up", icon: "party", proposal: { kind: "split" } }
 ];
+// Camp work the hero can hand out (todo #3): the same acts the typed orders
+// cover (planning/intent-talk.js), grouped for the dialogue and group panels.
+const order = (act, label, risk = 0.2) => ({ key: act, label, proposal: { kind: "do", act, risk } });
+export const WORK_ORDERS = [
+  { title: "Gather", orders: [order("chop", "Chop wood"), order("gather", "Gather stones"), order("dig", "Dig clay"),
+    order("forage", "Forage"), order("fish", "Fish"), order("hunt", "Hunt", 0.45), order("fill", "Fetch water"),
+    order("check", "Check the traps")] },
+  { title: "Camp", orders: [order("fire", "Light a fire"), order("stoke", "Stoke the fire"), order("cook", "Cook"),
+    order("dry", "Dry the food"), order("collect", "Collect the dried food")] },
+  { title: "Build", orders: [order("shelter", "Build a shelter"), order("bed", "Make a bed"),
+    order("rack", "Build a drying rack"), order("bench", "Build a workbench"), order("storage", "Dig a storage pit"),
+    order("firepit", "Build a firepit"), order("hearth", "Build a hearth"), order("hut", "Build a hut"),
+    order("expand", "Expand the shelter"), order("insulate", "Insulate the shelter"),
+    order("garden", "Plant a garden"), order("lookout", "Build a lookout")] }
+];
+const WORK_WORDS = Object.fromEntries(WORK_ORDERS.flatMap(g => g.orders).map(o => [o.key, o.label.toLowerCase()]));
+// Sharing is one-to-one, so the whole-party panel leaves it out.
+export const GROUP_PROPOSALS = PROPOSALS.filter(p => p.proposal.kind !== "share");
+
 // How a proposal reads in a sentence, for counter-offers and log lines.
 export function proposalLabel(p) {
   if (!p) return "that";
@@ -85,7 +104,7 @@ export function proposalLabel(p) {
   if (p.kind === "feed") return "eat first — you share your food with them";
   if (p.kind === "split") return "split up";
   if (p.kind === "join") return "camp at the edge first and decide later";
-  if (p.kind === "do") return p.act || "do that";
+  if (p.kind === "do") return WORK_WORDS[p.act] || p.act || "do that";
   if (p.kind === "go") return "go to " + (p.to || "there");
   return p.kind;
 }
