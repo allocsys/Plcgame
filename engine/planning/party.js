@@ -22,6 +22,7 @@ import { carried, waterCap } from "../items/water.js";
 import { fireNear } from "../world/camp.js";
 import { stockCap, usedAt } from "../world/depletion.js";
 import { atKind, findNear, findWhere, homeShelter } from "../world/targets.js";
+import { QUEUE_KINDS, QUEUE_MAX } from "../actors/queue.js";
 import { campCentre, campDuplicate, campPlacement, structuresOf } from "./camp-sense.js";
 
 export const CLAIM_TTL = 24; // a claim older than a turn (one command's budget) is ignored
@@ -83,6 +84,11 @@ export function cleanOrder(v, time = 0) {
   if (!v || typeof v !== "object" || !["do", "go", "rest", "share", "feed", "split"].includes(v.kind)) return null;
   const str = (x, n) => typeof x === "string" ? x.slice(0, n) : null;
   return { kind: v.kind, act: str(v.act, 30), to: str(v.to, 30), at: isInt(v.at) ? clamp(v.at, 0, time) : time };
+}
+
+export function cleanQueue(v) {
+  return (Array.isArray(v) ? v : []).map(e => cleanOrder(e)).filter(e => e && QUEUE_KINDS.includes(e.kind))
+    .slice(0, QUEUE_MAX).map(({ kind, act, to }) => ({ kind, act, to }));
 }
 
 // Claims currently held by busy actors (hero included), fresh ones only: a

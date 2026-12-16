@@ -35,7 +35,7 @@ export const PARTY_CAP = 3; // hero plus up to two companions (plan.md default, 
 export const PERSONAL = ["x", "y", "hp", "max", "char", "xp", "lessons", "hunger", "thirst", "warmth", "energy",
   "injury", "illness", "sick", "inv", "batches", "water", "tools", "torchUntil", "debt", "mood", "effects",
   "meals", "lastRest", "omens", "wet", "worn", "wear", "gear", "stiff", "campTry", "dressTry", "healTry", "rel",
-  "stance", "campSense", "task", "order"];
+  "stance", "campSense", "task", "order", "queue"];
 const ACTOR_ONLY = ["id", "deathCause", "fate", "fateAt", "askWaitAt"];
 const OWN = new Set([...PERSONAL, ...ACTOR_ONLY]);
 
@@ -52,7 +52,7 @@ export function makeActor(char, x, y, id = 0) {
     torchUntil: 0, debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null,
     omens: Dreams.emptyOmens(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [],
     stiff: 0, campTry: 0, dressTry: 0, healTry: 0, rel: startRel(c, null), deathCause: null, fate: null, fateAt: null,
-    stance: "follow", campSense: 0, task: null, order: null, askWaitAt: null
+    stance: "follow", campSense: 0, task: null, order: null, queue: [], askWaitAt: null
   };
 }
 
@@ -192,7 +192,7 @@ export function promoteNext(s) {
   if (i < 0) return null;
   const [next] = s.actors.splice(i, 1);
   s.actors.unshift(next);
-  next.task = null; next.order = null; next.stance = "follow";
+  next.task = null; next.order = null; next.queue = []; next.stance = "follow";
   next.rel = startRel(next.char, null);
   for (const a of s.actors.slice(1)) {
     if (!isAlive(a)) continue;

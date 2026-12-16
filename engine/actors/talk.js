@@ -10,6 +10,7 @@ import { applyRelEvent, charisma, ensureRel, hasTrait, leading, relOf } from "./
 import { campDuplicate, campQuality } from "../planning/camp-sense.js";
 import { recordParty } from "./party-log.js";
 import { crisisLoyalty } from "./conduct.js";
+import { QUEUE_KINDS, QUEUE_MAX, clearQueue, enqueue } from "./queue.js";
 import { weatherOf } from "../core/weather.js";
 import { reactionLine } from "./react.js";
 
@@ -34,6 +35,7 @@ export function makeProposal(kind, opts = {}) {
   if (kind === "stance") p.stance = STANCES.includes(opts.stance) ? opts.stance : "follow";
   if (kind === "do" && !p.act) return null;
   if (kind === "go" && !p.to && !p.act) return null;
+  if (opts.queue === true && QUEUE_KINDS.includes(kind)) p.queue = true; // line it up instead of dropping what they do
   return p;
 }
 
@@ -121,6 +123,9 @@ export function persuade(s, companion, proposal, rng) {
   if (Number.isInteger(s?.time) && companion.askWaitAt === s.time)
     return { outcome: "wait", pull: 0, resistance: 0, pAccept: 0, roll: 1, counter: null,
       reasons: ["they have just answered; give them a moment"], reaction: s ? reactionLine(s, companion) : "" };
+  // A full queue is refused before the roll: nothing to charge or remember.
+  if (proposal.queue && (companion.queue?.length || 0) >= QUEUE_MAX)
+    return { outcome: "queueFull", pull: 0, resistance: 0, pAccept: 0, roll: 1, counter: null, reasons: [], reaction: "" };
   ensureRel(companion, s?.actors?.[0]?.char);
   const { pull, resistance, fit } = persuasionTerms(s, companion, proposal);
   const pAccept = clamp(0.55 + (pull - resistance) / 90, 0.03, 0.97);
@@ -142,7 +147,7 @@ export function persuade(s, companion, proposal, rng) {
   const dup = proposal.kind === "do" && proposal.act && s ? campDuplicate(s, companion, proposal.act) : null;
   if (dup && outcome === "accept" && campQuality(companion) >= 0.55 && roll < 0.75) {
     outcome = "counter";
-    counter = dup.act === "goto" ? makeProposal("go", { to: proposal.act === "bed" ? "shelter" : proposal.act }) : makeProposal("do", { act: dup.act });
+    counter = dup.act === "goto" ? makeProposal("go", { to: proposal.act === "bed" ? "shelter" : proposal.act, queue: proposal.queue }) : makeProposal("do", { act: dup.act, queue: proposal.queue });
     reasons.push("the camp already has one; a sharp eye spots the waste");
   }
   if (outcome === "refuse") applyRelEvent(companion, "refusal");
@@ -163,6 +168,13 @@ export function persuade(s, companion, proposal, rng) {
 // tick and judged on completion (planWorked/planFailed in run/party.js).
 export function applyProposal(companion, proposal, time = 0) {
   if (!companion || !proposal) return null;
+  if (proposal.queue) {
+    // Queued work starts now if they are only filling time on their own.
+    if (enqueue(companion, proposal) && !companion.order && !companion.task?.ordered) companion.task = null;
+    return companion.stance || null;
+  }
+  // A new stance is a change of plan: what was lined up is dropped with it.
+  if (proposal.kind === "stance" || proposal.kind === "split") clearQueue(companion);
   if (proposal.kind === "stance") {
     companion.stance = STANCES.includes(proposal.stance) ? proposal.stance : "follow";
     companion.task = null; companion.order = null;

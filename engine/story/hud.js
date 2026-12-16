@@ -211,6 +211,8 @@ let __api;
       gear: Survival.SLOTS.map(k => a.worn?.[k]).filter(Boolean).map(k => Survival.GARMENTS[k]?.name || k),
       tools: Object.keys(Survival.TOOLS).filter(k => Survival.toolUses(Survival.actorView(g, a), k) > 0)
         .map(k => ({ key: k, name: Survival.TOOLS[k].name, uses: Survival.toolUses(Survival.actorView(g, a), k) })),
+      queue: (a.queue || []).map(e => ({ kind: e.kind, act: e.act, to: e.to })),
+      order: a.order ? { kind: a.order.kind, act: a.order.act, to: a.order.to } : null,
       task: a.task ? { act: a.task.act, label: Survival.taskLabel(a.task), reason: a.task.reason || "", progress: Survival.taskProgress(a, g.time) } : null }))
   });
 

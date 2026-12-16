@@ -94,7 +94,7 @@ const supportersOf = (s, leader) => aliveActors(s).slice(1)
     && !(hasTrait(a, "loyal") && relOf(a).bond >= 55));
 
 function desert(s, a, why) {
-  a.fate = "deserted"; a.fateAt = s.time; a.task = null; a.order = null;
+  a.fate = "deserted"; a.fateAt = s.time; a.task = null; a.order = null; a.queue = [];
   recordParty(s, "desertion", a, actorName(a) + " deserted the party.");
   return actorName(a) + " " + why + " They take their own pack and go.";
 }
@@ -157,7 +157,7 @@ function doMutiny(s, leader, rng) {
   }
   const rest = s.actors.filter(a => a !== leader);
   s.actors = [leader, ...rest];
-  leader.rel = startRel(leader.char, null); leader.task = null; leader.order = null;
+  leader.rel = startRel(leader.char, null); leader.task = null; leader.order = null; leader.queue = [];
   const conduct = ensureConduct(s);
   conduct.score = 50; conduct.masked = 0; conduct.exposures = 0; conduct.pending = null; delete conduct.owed; s.ration = "equal"; // a new leader, a fresh read
   const notes = [actorName(leader) + " takes over the party. " + actorName(hero)
@@ -167,7 +167,7 @@ function doMutiny(s, leader, rng) {
     const base = startRel(a.char, leader.char), old = relOf(a);
     a.rel = { ...base, grievance: Math.round(old.grievance * 0.4),
       bond: clamp(base.bond + (supporters.includes(a) ? 10 : 0), 0, 100) };
-    a.task = null; a.order = null;
+    a.task = null; a.order = null; a.queue = [];
   }
   if (isAlive(hero)) {
     const walks = (hasTrait(hero, "proud") || hasTrait(hero, "stubborn") || relOf(hero).bond < 20)

@@ -153,6 +153,9 @@ export function createParty(D) {
       onNewcomer: () => openArrival(),
       onTalk: openTalk,
       onEveryone: () => openEveryone({ from: actor.id }),
+      onQueueMove: (i, dir) => editQueue(actor.id, a => Survival.moveQueued(a, i, dir)),
+      onQueueRemove: i => editQueue(actor.id, a => Survival.dequeue(a, i)),
+      onQueueClear: () => editQueue(actor.id, Survival.clearQueue),
       onRation: key => {
         if (off()) return;
         const before = g().ration;
@@ -171,11 +174,19 @@ export function createParty(D) {
     });
   }
 
+  // Reordering or removing lined-up work needs no roll: it is the hero's list.
+  function editQueue(id, change) {
+    const real = actorById(id);
+    if (off() || !real) return;
+    change(real); D.persist(); D.ui();
+    openActor(id);
+  }
+
   // One proposal to one companion: the engine rolls, the log and the dialogue
   // both show the answer. A counter-offer stays on screen to accept as-is.
   function propose(actor, proposal, label, inDialogue) {
     if (off()) return null;
-    D.add("you", "> " + Survival.actorName(actor) + ", " + (label || proposalLabel(proposal)).toLowerCase());
+    D.add("you", "> " + Survival.actorName(actor) + ", " + (proposal.queue && !/^(then|after|later|next|queue)\b/i.test(label || "") ? "then " : "") + (label || proposalLabel(proposal)).toLowerCase());
     const res = Survival.persuade(g(), actor, Survival.makeProposal(proposal.kind, proposal));
     const line = outcomeLine(Survival.actorName(actor), res, proposal);
     D.add(res.outcome === "accept" ? "n" : "dice", line);

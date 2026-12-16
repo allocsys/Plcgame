@@ -78,7 +78,7 @@ export function boardRescue(s, ids) {
   if (!heroBoarded && boarded.length)
     recordConduct(s, "rescueCompanion", { targets: left.filter(a => a !== hero) });
   for (const a of boarded) {
-    a.fate = "rescued"; a.fateAt = s.time; a.task = null; a.order = null;
+    a.fate = "rescued"; a.fateAt = s.time; a.task = null; a.order = null; a.queue = [];
     recordParty(s, "boarded", a, actorName(a) + " boarded the rescue boat.");
   }
   for (const a of left)
@@ -156,7 +156,7 @@ export function finishRaftEscape(s, boardedIds, opts = {}) {
   if (!heroBoarded && boarded.length)
     recordConduct(s, "rescueCompanion", { targets: left.filter(a => a !== hero) });
   for (const a of boarded) {
-    a.fate = "rescued"; a.fateAt = s.time; a.task = null; a.order = null;
+    a.fate = "rescued"; a.fateAt = s.time; a.task = null; a.order = null; a.queue = [];
     recordParty(s, "boarded", a, actorName(a) + " sailed away on the raft.");
   }
   for (const a of left)

@@ -45,6 +45,17 @@ function beforeTick(s, world, rng, notes) {
   // An order that cannot be taken up is dropped with a note, not left to
   // fire much later (#183): no reachable target, or untaken for two days
   // (urgent needs kept outranking it) and gone stale.
+  // Lined-up work (todo #5): with no order and no task of their own, the next
+  // queued job becomes the order. One that cannot be done is dropped with a
+  // note and the one after it is tried.
+  for (const a of companions) {
+    while (!a.order && !a.task && a.queue?.length) {
+      a.order = { ...a.queue.shift(), at: s.time };
+      if (orderFeasible(s, a, world)) break;
+      notes.push(companionNote(a, "can't " + (a.order.kind === "go" ? "get to the " + a.order.to : "do that here") + " — skipping to the next job."));
+      a.order = null;
+    }
+  }
   for (const a of companions) {
     if (!a.order || a.task) continue;
     const stale = s.time - (a.order.at ?? s.time) > 48;

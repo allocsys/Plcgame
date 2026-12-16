@@ -32,7 +32,7 @@ import { cleanCamps, cleanLegacyGift } from "./legacy.js";
 import { newGame } from "./state.js";
 import { cleanUsed } from "../world/depletion.js";
 import { cleanCampSense } from "../planning/camp-sense.js";
-import { cleanOrder, cleanTask } from "../planning/party.js";
+import { cleanOrder, cleanQueue, cleanTask } from "../planning/party.js";
 import { inside, nearTile, tile, walkable } from "../world/gen.js";
 import { ESCAPE_SIGNALS } from "../world/ship.js";
 import Sites from "../world/sites.js";
@@ -141,6 +141,7 @@ function cleanActor(raw, world, time, id, heroChar) {
   out.stance = ["follow", "work", "guard"].includes(s.stance) ? s.stance : "follow"; // additive (C4): old saves follow
   out.campSense = cleanCampSense(s.campSense); // additive (M7): no lessons learned yet
   out.task = cleanTask(s.task, time); out.order = cleanOrder(s.order, time); // additive (C4): idle, no orders
+  out.queue = cleanQueue(s.queue); // additive: an old save has nothing lined up
   out.deathCause = out.hp <= 0 && typeof s.deathCause === "string" ? s.deathCause.slice(0, 60) : null;
   out.fate = ["rescued", "deserted"].includes(s.fate) && out.hp > 0 ? s.fate : null; // additive (C6/L3): boarded or gone
   out.fateAt = out.fate && isInt(s.fateAt) ? clamp(s.fateAt, 0, time) : null;

@@ -1,5 +1,5 @@
 import Icons from "../icons.js";
-import { CRISIS_WORDS, GROUP_PROPOSALS, PROPOSALS, WORK_ORDERS, RATIONS, SUPPLY_CHOICES, boardLabel, cardBlurb, chips, colourFor, crisisChoices, defaultBoard, defaultRaftBoard, initialOf, needRows, pickFull, pickLabel, proposalLabel, raftLaunchLabel, raftRows, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
+import { CRISIS_WORDS, GROUP_PROPOSALS, PROPOSALS, WORK_ORDERS, RATIONS, SUPPLY_CHOICES, boardLabel, cardBlurb, chips, colourFor, crisisChoices, defaultBoard, defaultRaftBoard, initialOf, jobLabel, needRows, pickFull, pickLabel, proposalLabel, queueable, raftLaunchLabel, raftRows, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
 let __api;
 // The party UI (plan.md Companion C5): candidate picker, arrival prompt,
 // party strip, actor sheet with switcher, and the dialogue panel. Plain data
@@ -160,6 +160,7 @@ let __api;
       const all = iconBtn("party", "Give everyone an order", "pmeet", hooks.onEveryone);
       all.disabled = !!view.off; kids.push(all);
     }
+    if (!actor.hero && actor.alive) kids.push(...queueList(actor, !!view.off, hooks));
     if (!actor.hero) kids.push(dl(relationRows(actor)));
     else kids.push(el("p", "Mood: " + actor.moodBand + " (" + actor.mood + ").", "pnote"));
     kids.push(el("p", packLine(actor), "pnote"));
@@ -176,6 +177,43 @@ let __api;
       kids.push(seg);
     }
     open(actor.hero ? "Your party" : actor.name, ...kids);
+  }
+
+  // "Do now" or "Add to queue" for the work and rest buttons below it.
+  let lineUp = false;
+  function modeToggle(disabled) {
+    const seg = el("div", null, "pseg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "When to do it");
+    const buttons = [["Do now", false], ["Add to queue", true]].map(([label, value]) => {
+      const b = btn(label, lineUp === value ? "on" : "", () => {
+        lineUp = value;
+        for (const [other, v] of buttons) { other.className = lineUp === v ? "on" : ""; other.setAttribute("aria-pressed", String(lineUp === v)) }
+      });
+      b.disabled = disabled; b.setAttribute("aria-pressed", String(lineUp === value));
+      return [b, value];
+    });
+    seg.append(...buttons.map(([b]) => b));
+    return seg;
+  }
+  const timed = onProposal => (proposal, label) =>
+    onProposal(lineUp && queueable(proposal) ? { ...proposal, queue: true } : proposal, label);
+
+  // The jobs lined up for a companion, with reorder, remove and clear.
+  function queueList(actor, off, hooks) {
+    const jobs = actor.queue || [];
+    if (!jobs.length && !actor.order) return [];
+    const list = el("ol", null, "pqueue");
+    if (actor.order) { const li = el("li", null, "now"); li.append(el("span", "Next: " + jobLabel(actor.order))); list.append(li) }
+    jobs.forEach((job, i) => {
+      const li = el("li"), name = jobLabel(job);
+      const act = (glyph, label, disabled, fn) => { const b = btn(glyph, "", fn); b.disabled = off || disabled; b.setAttribute("aria-label", label + " " + name); return b };
+      li.append(el("span", name), act("↑", "Sooner:", i === 0, () => hooks.onQueueMove(i, -1)),
+        act("↓", "Later:", i === jobs.length - 1, () => hooks.onQueueMove(i, 1)),
+        act("✕", "Remove:", false, () => hooks.onQueueRemove(i)));
+      list.append(li);
+    });
+    const out = [el("h3", "Work queue", "ph3"), list];
+    if (jobs.length) { const clear = btn("Clear the queue", "pback", hooks.onQueueClear); clear.disabled = off; out.push(clear) }
+    return out;
   }
 
   // Stance/rest buttons plus the camp work list (folded, so the panel stays
@@ -213,7 +251,7 @@ let __api;
     const kids = [el("p", "Ask " + view.names.join(", ") + ". Each answers for themselves.", "pnote"),
       ...view.outcomes.map(line => el("p", line, "poutcome")),
       ...(view.askWait && !view.off ? [el("p", "They have just answered — give them a moment before asking again.", "pnote")] : []),
-      proposalGrid(GROUP_PROPOSALS, disabled, hooks.onProposal), workList(disabled, hooks.onProposal)];
+      modeToggle(disabled), proposalGrid(GROUP_PROPOSALS, disabled, timed(hooks.onProposal)), workList(disabled, timed(hooks.onProposal))];
     for (const c of view.counters) {
       const agree = btn("Agree with " + c.name + ": " + proposalLabel(c.counter), "primary", () => hooks.onAcceptCounter(c));
       agree.disabled = !!view.off; kids.push(agree);
@@ -234,7 +272,7 @@ let __api;
     const disabled = !!view.off || !!actor.askWait; // #171 busy/over, #168 just answered
     if (actor.askWait && !view.off)
       kids.push(el("p", actor.name + " has just answered — give them a moment before asking again.", "pnote"));
-    kids.push(proposalGrid(PROPOSALS, disabled, hooks.onProposal), workList(disabled, hooks.onProposal));
+    kids.push(modeToggle(disabled), proposalGrid(PROPOSALS, disabled, timed(hooks.onProposal)), workList(disabled, timed(hooks.onProposal)));
     const form = el("form", null, "ptalk-form"), input = el("input");
     input.placeholder = "Or say it: “" + actor.name + ", guard the camp”";
     input.setAttribute("aria-label", "Say something to " + actor.name);
