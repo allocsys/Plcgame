@@ -4,6 +4,9 @@
 // behavior change: GOLDEN_UPDATE=1 node --test tests/golden.test.mjs
 // Hashes regenerated once for Companion C1 (SAVE_V 8): the state shape changed (personal fields moved into
 // actors[0], mirrored on the root), so the hashed JSON differs while lone-hero values and logs are identical.
+// Regenerated again for Companion C3/C3b/M1/L1/M5: additive saved fields only (actor rel, party conduct,
+// ration, newcomer) — verified by stripping those four keys before hashing, which reproduces the previous
+// hashes exactly, so lone-hero values and logs are unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
