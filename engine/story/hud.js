@@ -131,7 +131,7 @@ let __api;
     // Living companions and a waiting newcomer as map figures (C5): position,
     // worn clothes and current task act (the pose), so the iso scene can draw
     // each actor distinctly. Empty/null for a lone hero.
-    actors: Survival.actorsOf(g).slice(1).filter(a => Survival.actorAlive(a)).map(a => ({ id: a.id, name: Survival.actorName(a), x: a.x, y: a.y, worn: a.worn || {}, stance: a.stance || "follow", act: a.task?.act || null })),
+    actors: Survival.actorsOf(g).slice(1).filter(a => Survival.actorAlive(a)).map(a => ({ id: a.id, name: Survival.actorName(a), x: a.x, y: a.y, worn: a.worn || {}, stance: a.stance || "follow", act: a.task?.act || null, progress: Survival.taskProgress(a, g.time) })),
     newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", x: g.newcomer.x, y: g.newcomer.y } : null,
     predator: g.predators?.last != null && Survival.isNight(g.time) && Survival.dayNum(g.predators.last) === Survival.dayNum(g.time) }); // its eyes linger the night it closed in
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
@@ -211,7 +211,7 @@ let __api;
       gear: Survival.SLOTS.map(k => a.worn?.[k]).filter(Boolean).map(k => Survival.GARMENTS[k]?.name || k),
       tools: Object.keys(Survival.TOOLS).filter(k => Survival.toolUses(Survival.actorView(g, a), k) > 0)
         .map(k => ({ key: k, name: Survival.TOOLS[k].name, uses: Survival.toolUses(Survival.actorView(g, a), k) })),
-      task: a.task ? { act: a.task.act, label: Survival.taskLabel(a.task), reason: a.task.reason || "" } : null }))
+      task: a.task ? { act: a.task.act, label: Survival.taskLabel(a.task), reason: a.task.reason || "", progress: Survival.taskProgress(a, g.time) } : null }))
   });
 
   const api = { pack, scene, after, changes, party, NEEDS, LEVELS, MAX_BADGES, meters, clock, sky, badges, location, peek, status };

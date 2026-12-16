@@ -67,10 +67,11 @@ function beforeTick(s, world, rng, notes) {
       if (!pulled.ok && !job.ordered) job = { act: "wait", reason: "short of materials", claim: null };
     }
     const travel = job.x != null && (job.x !== a.x || job.y !== a.y);
+    const workTicks = job.act === "wait" ? 4 : Math.max(1, ticksFor(actorView(s, a), job.act === "goto" || job.act === "help" || job.act === "share" ? "wait" : job.act, world));
     a.task = { act: job.act, reason: job.reason || "", claim: job.claim || null,
       x: job.x ?? null, y: job.y ?? null, item: job.item || null,
       phase: travel ? "travel" : "work",
-      left: travel ? 1 : job.act === "wait" ? 4 : Math.max(1, ticksFor(actorView(s, a), job.act === "goto" || job.act === "help" || job.act === "share" ? "wait" : job.act, world)), wait: 0, trek: 0,
+      left: travel ? 1 : workTicks, total: workTicks, wait: 0, trek: 0,
       at: s.time, until: s.time + Math.min(24, (travel ? Math.abs(job.x - a.x) + Math.abs(job.y - a.y) : 0) + 12),
       ordered: !!job.ordered, helpId: job.helpId ?? null, receive: !!job.receive };
     if (job.ordered) a.order = null; // taken up; outcome lands on completion
@@ -189,7 +190,7 @@ function afterTick(s, world, rng, notes) {
     if (t.phase === "travel" && t.x != null) {
       if (stepToward(s, actor, world, t.x, t.y, notes) === false) continue; // null: unreachable, fall through and let the act refuse in place
       t.phase = "work";
-      t.left = Math.max(1, ticksFor(actorView(s, actor), t.act === "goto" ? "wait" : t.act, world));
+      t.left = t.total = Math.max(1, ticksFor(actorView(s, actor), t.act === "goto" ? "wait" : t.act, world));
       if (t.act === "goto") { complete(s, actor, world, rng, notes); }
       continue; // the travel tick is spent arriving
     }

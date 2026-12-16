@@ -42,6 +42,24 @@ export const ACT_LABEL = { goto: "walking", wait: "waiting", sleep: "sleeping", 
   plant: "planting berries", harvest: "harvesting the garden", search: "searching", help: "helping",
   share: "sharing supplies" };
 export const taskLabel = task => task ? (ACT_LABEL[task.act] || task.act) + (task.reason ? " — " + task.reason : "") : "idle";
+// How far through their task a companion is, 0..1, for the progress ring
+// on the map and party chip. Null when there is nothing to show (no task,
+// or waiting — waiting is idle, not work). Travel (and chasing a help/share
+// target) counts steps taken against steps still to go; work counts ticks
+// spent of the task's total. Tasks saved before total existed fall back to
+// elapsed-since-assigned, so the ring still moves sensibly. Never NaN.
+export function taskProgress(actor, time = 0) {
+  const t = actor?.task;
+  if (!t || t.act === "wait") return null;
+  const travelling = t.phase === "travel" || ["goto", "help", "share"].includes(t.act);
+  if (travelling && t.x != null && t.y != null && Number.isFinite(actor.x) && Number.isFinite(actor.y)) {
+    const left = Math.abs(actor.x - t.x) + Math.abs(actor.y - t.y), trek = Math.max(0, t.trek || 0);
+    if (left > 0 || trek > 0) return clamp(trek / (trek + left), 0, 1);
+  }
+  const left = Math.max(0, t.left || 0);
+  const total = t.total > 0 ? t.total : left + Math.max(0, time - (t.at ?? time));
+  return total > 0 ? clamp(1 - left / total, 0, 1) : 0;
+}
 const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const skillOf = (actor, act) => ACT_SKILL[act] ? Ch.levelOf(actor.xp?.[ACT_SKILL[act]]) : 0;
 const worstNeed = a => Math.min(a.hunger ?? 80, a.thirst ?? 80, a.warmth ?? 80, a.energy ?? 80);
@@ -54,6 +72,8 @@ export function cleanTask(v, time = 0) {
     x: isInt(v.x) ? v.x : null, y: isInt(v.y) ? v.y : null, item: str(v.item, 30),
     phase: v.phase === "travel" ? "travel" : "work",
     left: isInt(v.left) ? clamp(v.left, 0, 48) : 1, wait: isInt(v.wait) ? clamp(v.wait, 0, 4) : 0,
+    trek: isInt(v.trek) ? clamp(v.trek, 0, 99) : 0,
+    total: isInt(v.total) && v.total > 0 ? clamp(v.total, 1, 48) : null,
     at: isInt(v.at) ? clamp(v.at, 0, time) : time,
     until: isInt(v.until) ? clamp(v.until, time, time + CLAIM_TTL) : time + CLAIM_TTL,
     ordered: v.ordered === true, helpId: isInt(v.helpId) ? v.helpId : null,

@@ -109,6 +109,11 @@ let __api;
       const t = el("span", null, "pchip-t");
       t.append(el("b", c.name), el("small", c.taskText));
       const av = el("span", null, "pav"); av.append(avatar(c.name, c.colour));
+      if (Number.isFinite(c.progress)) { // circular progress around the avatar, matching the map ring
+        const pr = el("i", null, "pring");
+        pr.style.background = "conic-gradient(" + c.colour + " " + Math.round(c.progress * 360) + "deg, rgba(255,255,255,.18) 0)";
+        av.append(pr);
+      }
       if (c.moodClass) av.append(el("i", null, "pmood " + c.moodClass)); // mood as a dot; the sheet words it
       b.append(av, t, Icons.el(c.stanceIcon));
       return b;

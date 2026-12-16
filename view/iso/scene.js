@@ -44,6 +44,18 @@ function drawActorFigure(x, v, rows, o, s, t, a, dx, colour) {
   ring(x, v, rows, i, j, colour, t);
   drawPlayer(x, p, s, t, a.act || (a.stance === "guard" ? "wait" : null), undefined, 1, a.worn || {}, o.days || 0, false, colour);
   drawNameTag(x, p, s, initialOf(a.name), colour);
+  // Circular progress around the name tag: they are doing something, and
+  // this is how far through it they are. Track + companion-colour arc from
+  // the top, clockwise. Idle/waiting companions (progress null) get none.
+  if (Number.isFinite(a.progress)) {
+    const cx = p.x, cy = p.y - 19.5 * s, r = 7.6 * s, frac = Math.max(0, Math.min(1, a.progress));
+    x.save();
+    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2);
+    x.strokeStyle = "rgba(10,18,12,.55)"; x.lineWidth = 2.6 * s; x.stroke();
+    x.beginPath(); x.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+    x.strokeStyle = colour; x.lineWidth = 1.9 * s; x.lineCap = "round"; x.stroke();
+    x.restore();
+  }
 }
 
 // The cached frame: blit the static diagonal bands back to front, repainting only the dynamic bits of each band
