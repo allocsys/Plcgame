@@ -180,7 +180,7 @@
     water: "You make your way to the water's edge.", forest: "You head into the trees.", rocks: "You climb up to the rocks.",
     sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.",
     swamp: "You wade into the swamp.", hills: "You climb into the hills.",
-    forage: "You look for a place to forage.", game: "You follow the tracks."
+    forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge."
   };
   const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter"]; // what a plan may ask for (forage and game are internal)
   const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills" };
@@ -197,6 +197,7 @@
       case "swamp": return c === "M";
       case "hills": return c === "H";
       case "forage": return c === "G" || c === "F" || c === "M" || c === "H";
+      case "drink": return walkable(w, x, y) && (raining(s) || nearTile(w, x, y, "W")); // clean-ish water: the shore, or anywhere in the rain (swamps are only drunk from underfoot)
       case "game": return c === "F" || (walkable(w, x, y) && !!gameAt(w, x, y));
       case "fire": return (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1);
       case "shelter": return (s.shelters || []).includes(x + "," + y);
@@ -229,7 +230,7 @@
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), spear: false, fires: [], shelters: [], signalDays: [],
+      inv: emptyInv(), fresh: { fish: 0, meat: 0 }, spear: false, fires: [], shelters: [], signalDays: [],
       over: false, escaped: false, cause: null
     };
   }
@@ -252,6 +253,7 @@
     out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
     out.spear = s.spear === true;
+    for (const k of RAW) out.fresh[k] = isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time; // old saves: the stock counts as fresh
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
     out.escaped = s.escaped === true;
     out.over = s.over === true || out.hp <= 0 || out.escaped;
@@ -266,13 +268,43 @@
   const FIRE_TICKS = 20, SIGNAL_TICKS = 30, DRINK = 60;
   // What one portion of each food gives, and the chance that eating it raw makes you ill.
   const EAT = { cooked: { gain: 40, risk: 0 }, berries: { gain: 10, risk: 0 }, fish: { gain: 30, risk: 0.4 }, meat: { gain: 35, risk: 0.4 } };
+  // ---- Water and food safety ----
+  // Every water source has a pollution level: the chance that a drink from it makes you ill before traits and health. Rainwater is cleanest, lake
+  // water is so-so and standing swamp water is bad. Boiling (a fire next to you) makes any of it safe. Raw fish and meat carry RAW_RISK,
+  // plus SPOIL_RISK once the stock has sat for SPOIL_AFTER ticks (a day). Cooking skill makes a cleaner job of raw food.
+  const POLLUTION = { rain: 0.08, lake: 0.25, swamp: 0.55 };
+  const WATER_NAME = { rain: "rainwater", lake: "lake water", swamp: "swamp water" };
+  const RAW = ["fish", "meat"], RAW_RISK = 0.4, SPOIL_RISK = 0.25, SPOIL_AFTER = DAY_LEN, MAX_SICK = 0.9;
+  const raining = s => weatherOf(s) === "rain" || weatherOf(s) === "storm";
+  // The water you could drink at tile (x, y): rain (anywhere, cleanest), the lake when water is next to the tile, or swamp water on a swamp tile.
+  // { kind, name, pollution } or null.
+  function waterAt(s, world, x, y) {
+    const mk = kind => ({ kind, name: WATER_NAME[kind], pollution: POLLUTION[kind] });
+    if (!walkable(world, x, y)) return null;
+    if (raining(s)) return mk("rain");
+    if (nearTile(world, x, y, "W")) return mk("lake");
+    return tile(world, x, y) === "M" ? mk("swamp") : null;
+  }
+  // Chance that something with this base risk makes the character ill: his stomach (iron gut, weak stomach) and being run down both count.
+  const sickRisk = (s, base) => clamp(base * mods(s).sick * (s.hp < s.max * 0.5 ? 1.25 : 1), 0, MAX_SICK);
+  const waterRisk = (s, src, boiled) => boiled || !src ? 0 : sickRisk(s, src.pollution);
+  // Ticks since the current stock of raw fish or meat was started, and its chance of making you ill.
+  const stockAge = (s, k) => Math.max(0, s.time - (isInt(s.fresh?.[k]) ? s.fresh[k] : s.time));
+  const spoiled = (s, k) => stockAge(s, k) >= SPOIL_AFTER;
+  const foodRisk = (s, k) => !RAW.includes(k) ? 0 : sickRisk(s, (RAW_RISK + (spoiled(s, k) ? SPOIL_RISK : 0)) * Math.max(0.4, 1 - 0.06 * Ch.levelOf(s.xp?.cooking)));
+  // Add portions to the pack; a raw stock that was empty starts its clock now.
+  function stock(s, k, n) {
+    if (RAW.includes(k) && !s.inv[k]) s.fresh = { ...s.fresh, [k]: s.time };
+    s.inv[k] = Math.min(99, s.inv[k] + n);
+  }
   const ACTS = {
     goto:    { ticks: 0, base: null, needs: "\"to\": " + KINDS.join("|") + " (nearest one, no coordinates needed), or x and y of a land tile", info: "walk to the nearest place of a kind, or to a tile" },
     forage:  { ticks: 2, base: 0.6,  needs: "grass, forest, swamp or hills", info: "gather berries, sometimes herbs (most in swamps)" },
     fish:    { ticks: 3, base: 0.5,  needs: "water next to you", info: "catch a fish" },
     hunt:    { ticks: 4, base: 0.35, needs: "forest or an animal", info: "hunt; deer and boar give more meat (boar are dangerous)" },
     chop:    { ticks: 3, base: 0.9,  needs: "forest", info: "gather wood" },
-    drink:   { ticks: 1, base: null, needs: "water next to you", info: "drink (risky unless a fire boils it); {\"act\":\"drink\",\"boil\":true} lights a fire first and boils it" },
+    drink:   { ticks: 1, base: null, needs: "water next to you, rain, or a swamp underfoot", info: "drink (lake and swamp water can make you ill unless a fire boils it; rainwater is cleaner); {\"act\":\"drink\",\"boil\":true} is the same as boil" },
+    boil:    { ticks: 2, base: null, needs: "water as for drink; a fire is lit first when there is none", info: "boil water and drink it: always safe" },
     eat:     { ticks: 1, base: null, needs: "food in the pack", info: "eat the best food you carry" },
     cook:    { ticks: 2, base: null, needs: "a fire next to you and raw fish or meat", info: "cook all raw food" },
     fire:    { ticks: 3, base: 0.8,  needs: WOOD.fire + " wood", info: "light a campfire (burns " + FIRE_TICKS + " ticks; wet wood and a poor hand may fail)" },
@@ -288,7 +320,7 @@
   const menuText = () => ACT_NAMES.map(a => a + " - " + ACTS[a].info + " [needs " + ACTS[a].needs + "]").join("\n");
 
   // Which skill each act draws on. Each level adds SKILL_STEP to the chance and takes SKILL_FAST off the time (never below half).
-  const ACT_SKILL = { forage: "foraging", fish: "fishing", hunt: "hunting", chop: "building", shelter: "building", fire: "firemaking", signal: "firemaking", spear: "crafting", cook: "cooking", treat: "medicine" };
+  const ACT_SKILL = { forage: "foraging", fish: "fishing", hunt: "hunting", chop: "building", shelter: "building", fire: "firemaking", signal: "firemaking", spear: "crafting", cook: "cooking", boil: "cooking", treat: "medicine" };
   const SKILL_STEP = 0.04, SKILL_FAST = 0.05, WEAK_COST = 0.05;
   const skillOf = (s, act) => ACT_SKILL[act] ? Ch.levelOf(s.xp?.[ACT_SKILL[act]]) : 0;
   // Time an act takes for this character: skilled hands are quicker.
@@ -325,9 +357,10 @@
   }
 
   // The kind of place an act needs you to stand at, when you are not there yet and the act could otherwise work. null = nothing to do.
-  const NEEDS_AT = { fish: "water", drink: "water", chop: "forest", hunt: "game", forage: "forage" };
+  const NEEDS_AT = { fish: "water", drink: "drink", boil: "drink", chop: "forest", hunt: "game", forage: "forage" };
   function approach(s, world, act) {
     let kind = NEEDS_AT[act];
+    if (kind === "drink" && waterAt(s, world, s.x, s.y)) return null; // already at a source (a swamp underfoot counts)
     if (act === "cook" && raw(s) > 0) kind = "fire";
     if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time))) kind = "rocks";
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
@@ -384,7 +417,7 @@
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
   const raw = s => s.inv.fish + s.inv.meat;
   // Which skills an act trains. A success teaches more than a failure; intelligence and traits set the speed.
-  const TRAINS = { fight: ["fighting"], flee: ["sneaking"], forage: ["foraging"], fish: ["fishing"], hunt: ["hunting", "sneaking"], chop: ["building"], shelter: ["building"], fire: ["firemaking"], signal: ["firemaking"], spear: ["crafting"], cook: ["cooking"], treat: ["medicine"] };
+  const TRAINS = { fight: ["fighting"], flee: ["sneaking"], forage: ["foraging"], fish: ["fishing"], hunt: ["hunting", "sneaking"], chop: ["building"], shelter: ["building"], fire: ["firemaking"], signal: ["firemaking"], spear: ["crafting"], cook: ["cooking"], boil: ["cooking"], treat: ["medicine"] };
   const skill = (s, k) => Ch.levelOf(s.xp?.[k]);
   const knows = (s, topic) => Ch.knows(s.char, s.xp, s.lessons, topic);
   // A mistake teaches. Returns the note to show when it has just sunk in (null while still unsure or already known).
@@ -428,20 +461,20 @@
       case "fish": {
         if (!water) return r(false, "There is no water next to you.");
         const ok = roll(), notes = spend();
-        if (ok) inv.fish = Math.min(99, inv.fish + 1);
+        if (ok) stock(s, "fish", 1);
         return r(ok, ok ? "You catch a fish." : "Nothing bites.", notes);
       }
       case "hunt": {
         const prey = gameAt(world, s.x, s.y);
         if (!forest && !prey) return r(false, "There is nothing to hunt here.");
         const ok = roll(), notes = spend();
-        if (ok) { inv.meat = Math.min(99, inv.meat + (prey ? 2 : 1)); return r(true, "You bring down " + (prey ? "a " + prey : "small game") + ".", notes); }
+        if (ok) { stock(s, "meat", prey ? 2 : 1); return r(true, "You bring down " + (prey ? "a " + prey : "small game") + ".", notes); }
         if (prey === "boar") {
           if (rng() >= 0.6) return r(false, "The boar catches your scent and trots off.", notes);
           // It charges: fight if that is the better bet, otherwise run.
           const odds = boarOdds(s), enc = odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
           Object.assign(out, { enc, won });
-          if (won && enc === "fight") { inv.meat = Math.min(99, inv.meat + 3); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it."; return out; }
+          if (won && enc === "fight") { stock(s, "meat", 3); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it."; return out; }
           if (won) { out.msg = "The boar charges. You slip away through the trees."; return out; }
           if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
           out.msg = enc === "fight" ? "The boar charges. You lose the fight and are hurt." : "The boar charges. You cannot outrun it and are hurt.";
@@ -457,24 +490,29 @@
         if (ok) inv.wood = Math.min(99, inv.wood + n);
         return r(ok, ok ? "You gather " + n + " wood." : "You find no usable wood.", notes);
       }
-      case "drink": {
-        if (!water) return r(false, "There is no water next to you.");
+      case "drink":
+      case "boil": {
+        // A boil order (the boil act, or a drink with boil: true) is never swapped for a raw drink: no fire, no drink.
+        const src = waterAt(s, world, s.x, s.y), boil = act === "boil" || opts?.boil === true;
+        if (!src) return r(false, "There is no water next to you.");
+        if (boil && !fireNear(s)) return r(false, "You need a fire next to you to boil water.");
         const boiled = fireNear(s), notes = spend();
         s.thirst = Math.min(MAX_NEED, s.thirst + DRINK);
-        const sick = !boiled && rng() < 0.25 * mods(s).sick && s.illness < MAX_LEVEL;
+        const sick = !boiled && rng() < waterRisk(s, src, boiled) && s.illness < MAX_LEVEL;
         if (sick) { s.illness++; const l = learn(s, "boil"); if (l) notes.push(l); }
-        return r(true, "You drink" + (boiled ? " boiled water." : ".") + (sick ? " It makes you ill." : ""), notes);
+        const what = boiled ? "You drink boiled " + (src.kind === "lake" ? "water" : src.name) + "." : src.kind === "lake" ? "You drink." : "You drink " + src.name + ".";
+        return r(true, what + (sick ? " It makes you ill." : ""), notes);
       }
       case "eat": {
         const want = FOOD.includes(opts?.item) ? opts.item : null, f = want || bestFood(s);
         if (!f) return r(false, "You have nothing to eat.");
         if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f) + ".");
         if (s.hunger >= MAX_NEED - 5) return r(false, "You are not hungry.");
-        const notes = spend(), gain = EAT[f].gain;
+        const risk = foodRisk(s, f), old = RAW.includes(f) && spoiled(s, f), notes = spend(), gain = EAT[f].gain;
         inv[f]--; s.hunger = Math.min(MAX_NEED, s.hunger + gain);
-        const sick = EAT[f].risk > 0 && rng() < EAT[f].risk * mods(s).sick && s.illness < MAX_LEVEL;
+        const sick = rng() < risk && s.illness < MAX_LEVEL;
         if (sick) { s.illness++; const l = learn(s, "cook"); if (l) notes.push(l); }
-        return r(true, "You eat " + (f === "cooked" ? "cooked food" : f === "berries" ? "berries" : "raw " + f) + " (+" + gain + " hunger)." + (sick ? " The raw food makes you ill." : ""), notes);
+        return r(true, "You eat " + (f === "cooked" ? "cooked food" : f === "berries" ? "berries" : (old ? "old raw " : "raw ") + f) + " (+" + gain + " hunger)." + (sick ? (old ? " It had turned and makes you ill." : " The raw food makes you ill.") : ""), notes);
       }
       case "cook": {
         if (!fireNear(s)) return r(false, "You need a fire next to you.");
@@ -561,7 +599,7 @@
         if (kind) steps.push({ act, to: kind }); else if (p) steps.push({ act, x: p[0], y: p[1] });
       }
       else if (act === "eat" && s && typeof s === "object" && FOOD.includes(s.item)) steps.push({ act, item: s.item });
-      else if (act === "drink" && s && typeof s === "object" && s.boil === true) steps.push({ act, boil: true });
+      else if (act === "boil" || (act === "drink" && s && typeof s === "object" && s.boil === true)) steps.push({ act: "drink", boil: true }); // one meaning: boil, then drink
       else steps.push({ act });
       if (steps.length >= MAX_STEPS) break;
     }
@@ -636,10 +674,10 @@
         return null;
       }
       case "drink": {
-        // Boiling is asked for (boil: true: always) or done by habit when the character knows better, unless he is desperate for a drink.
+        // Boiling is asked for (boil: true: always) or done by habit when the character knows better, unless he is desperate for a drink or it is raining.
         if (fireNear(s)) return null;
         const insist = step.boil === true;
-        if (!insist && (s.thirst < LOW - 5 || !knows(s, "boil"))) return null;
+        if (!insist && (s.thirst < LOW - 5 || !knows(s, "boil") || raining(s))) return null; // rainwater is clean enough: no kettle by habit
         if (stormy(s)) return !insist ? null : wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
         return wood(WOOD.fire, "a fire to boil water") || (inv.wood >= WOOD.fire ? { act: "fire", why: insist ? "You boil the water first, so you light a fire." : "You know lake water can make you ill, so you light a fire to boil it." } : null);
       }
@@ -738,6 +776,7 @@
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
+    POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
