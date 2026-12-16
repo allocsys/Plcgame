@@ -223,6 +223,65 @@ try {
   ok(Date.now() - t0 < 2500 && !(await page.locator("#work").isVisible()), "a tap skips the playback");
   ok(await page.evaluate(() => PlcGame.state.log.filter(e => e[1] == "You wait.").length == 6 && [...document.querySelectorAll("#log p")].filter(p => p.textContent == "You wait.").length == 6), "every line is logged once after a skip");
   await shot("6-later");
+  // Party UI (C5): strip, actor sheet, ration, dialogue, arrival, picker.
+  await page.evaluate(() => {
+    PlcGame.state = PlcGame.Turn.fresh(123, { name: "Joe" }, { party: PlcGame.Survival.candidatePool(123).slice(0, 2) });
+    PlcGame.state.log = [["n", "You wake up on the shore."]];
+    PlcGame.paint(); PlcGame.ui();
+  });
+  ok(await page.locator("#party .pchip").count() == 2, "party strip shows both companions");
+  ok(await page.locator("#party").isVisible(), "party strip is visible");
+  const pfit = await page.evaluate(() => document.documentElement.scrollWidth);
+  ok(pfit <= 390, "party strip does not widen the page (" + pfit + ")");
+  await shot("8-party");
+  await page.locator("#party .pchip").first().click();
+  ok(await page.locator("#party-dlg").evaluate(d => d.open), "tapping a chip opens the actor sheet");
+  ok(await page.locator("#party-body .ptab").count() == 3, "sheet switcher covers the whole party");
+  ok(await page.locator("#party-body .pseg button").count() == 3, "ration control offers three policies");
+  await page.locator("#party-body .pseg button", { hasText: "By need" }).click();
+  ok(await page.evaluate(() => PlcGame.state.g.ration) == "need", "ration policy changes from the sheet");
+  await shot("8b-actor-sheet");
+  const nTalk = await logCount();
+  await page.locator("#party-body .ptalk").click();
+  ok(await page.locator("#party-body .pprop").count() == 6, "dialogue offers six proposals");
+  await page.locator("#party-body .pprop", { hasText: "Guard the camp" }).click();
+  ok(await page.locator("#party-body .poutcome").isVisible(), "the persuasion outcome shows in dialogue");
+  ok(await logCount() > nTalk, "the proposal and answer reach the log");
+  await shot("8c-dialogue");
+  await page.locator("#party-x").click();
+
+  // Arrival: the prompt appears once, Later leaves a chip that reopens it.
+  await page.evaluate(() => {
+    const g = PlcGame.state.g;
+    g.newcomer = { kind: "ashore", char: PlcGame.Survival.candidatePool(9)[0], x: g.x, y: g.y, arrivedAt: g.time, leavesAt: g.time + 48, rel: null };
+    PlcGame.ui();
+  });
+  ok(await page.locator("#party-dlg").evaluate(d => d.open), "arrival prompt opens when a newcomer appears");
+  ok(await page.locator("#party-body .pcard").count() == 1, "arrival prompt shows their sheet");
+  await shot("8d-arrival");
+  await page.locator("#party-body .row button", { hasText: "Later" }).click();
+  ok(!(await page.locator("#party-dlg").evaluate(d => d.open)), "Later dismisses the arrival prompt");
+  ok(await page.locator("#party .pchip.newcomer").count() == 1, "the newcomer waits as a strip chip");
+  await page.locator("#party .pchip.newcomer").click();
+  ok(await page.locator("#party-dlg").evaluate(d => d.open), "the chip reopens the arrival prompt");
+  await page.locator("#party-body .row button", { hasText: "Turn away" }).click();
+  ok(await page.evaluate(() => PlcGame.state.g.newcomer) == null, "turning them away clears the newcomer");
+
+  // Candidate picker: hero creation flows into picking up to two, or solo.
+  await page.evaluate(() => PlcGame.openChar(true));
+  ok(await page.locator("#char").evaluate(d => d.open), "character creation opens for a new game");
+  await page.locator("#chgo").click();
+  ok(await page.locator("#party-body .pcard").count() == 4, "picker offers four candidates");
+  await page.locator("#party-body .pcard").nth(0).click();
+  await page.locator("#party-body .pcard").nth(1).click();
+  ok(await page.locator("#party-body .pcard").nth(2).isDisabled(), "a third pick is refused at the cap");
+  ok(/Start with/.test(await page.locator("#party-body .pgo").textContent()), "confirm names the picks");
+  await shot("8e-picker");
+  await page.locator("#party-body .pgo").click();
+  await settle();
+  ok(await page.evaluate(() => PlcGame.state.g.actors.length) == 3, "the new game starts with the picked party");
+  ok(await page.locator("#party .pchip").count() == 2, "the strip shows the new companions");
+
 } catch (e) {
   problems.push("script error: " + e.message);
 } finally {

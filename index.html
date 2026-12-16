@@ -7,6 +7,7 @@
 <title>Castaway - AI Survival</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8b04a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v13M12 4c4 2 6 6 7 11h-7M12 7c-3 2-5 5-6 8h6M3 17h18l-2.5 4h-13z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="view/style.css">
+<link rel="stylesheet" href="view/party.css">
 </head>
 <body>
 <header>
@@ -28,6 +29,7 @@
 <div class="hud">
 <div class="where"><span id="loc">Oakhollow Village</span></div>
 </div>
+<div id="party" aria-label="Party" hidden></div>
 <div id="inv" class="hotbar" role="toolbar" aria-label="Pack"></div>
 <div id="peek" aria-hidden="true"></div>
 <div id="story">
@@ -46,6 +48,7 @@
 <button id="qbtn" type="button" aria-haspopup="dialog"><span data-icon="book" aria-hidden="true"></span> Journal</button>
 <button id="gbtn" type="button" aria-haspopup="dialog"><span data-icon="boat" aria-hidden="true"></span> Saved games</button>
 <button id="chbtn" type="button" aria-haspopup="dialog"><span data-icon="heart" aria-hidden="true"></span> Character</button>
+<button id="pbtn" type="button" aria-haspopup="dialog" hidden><span data-icon="party" aria-hidden="true"></span> Party</button>
 <button id="snd" type="button" aria-pressed="true"><span data-icon="note" aria-hidden="true"></span> Sound</button>
 <button id="cfg" type="button" aria-haspopup="dialog"><span data-icon="gear" aria-hidden="true"></span> Settings</button>
 </div>
@@ -97,6 +100,12 @@
 <div id="chtabs"></div>
 <div id="chbody"></div>
 <div class="row" id="chfoot"><p id="chpts" aria-live="polite"></p><button id="chgo" type="button" class="primary">Start</button></div>
+</div>
+</dialog>
+<dialog id="party-dlg" aria-labelledby="party-title">
+<div class="sheet">
+<div class="sheethead"><div><h2 id="party-title">Your party</h2></div><button id="party-x" type="button" aria-label="Close party">&times;</button></div>
+<div id="party-body"></div>
 </div>
 </dialog>
 <dialog id="end" aria-labelledby="endt">

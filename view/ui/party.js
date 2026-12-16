@@ -1,0 +1,181 @@
+import Icons from "../icons.js";
+import { PROPOSALS, RATIONS, cardBlurb, chips, colourFor, initialOf, needRows, pickFull, pickLabel, proposalLabel, relationRows, taskText, togglePick } from "./party-model.js";
+let __api;
+// The party UI (plan.md Companion C5): candidate picker, arrival prompt,
+// party strip, actor sheet with switcher, and the dialogue panel. Plain data
+// in, callbacks out — every decision (selection limits, wording) lives in
+// party-model.js and every rule in the engine; this file only draws.
+// One dialog (#party-dlg) hosts picker/arrival/sheet/dialogue; the strip
+// lives in the story sheet and is absent for a lone hero.
+(function () {
+  "use strict";
+  const $ = s => document.querySelector(s);
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e };
+  const btn = (label, cls, fn) => { const b = el("button", null, cls); b.type = "button"; if (label) b.append(label); b.onclick = fn; return b };
+  const avatar = (name, colour, cls) => { const a = el("span", initialOf(name), "avatar" + (cls ? " " + cls : "")); a.style.background = colour; a.setAttribute("aria-hidden", "true"); return a };
+  const iconBtn = (icon, label, cls, fn) => { const b = btn(null, cls, fn); b.append(Icons.el(icon), el("span", label)); return b };
+
+  function open(title, ...kids) {
+    $("#party-title").textContent = title;
+    $("#party-body").replaceChildren(...kids);
+    const d = $("#party-dlg");
+    if (!d.open) d.showModal();
+    $("#party-body").scrollTop = 0;
+    requestAnimationFrame(() => { $("#party-body").scrollTop = 0 }); // focus must not scroll the tabs away
+  }
+  const close = () => { const d = $("#party-dlg"); if (d.open) d.close() };
+  $("#party-x").onclick = close;
+  $("#party-dlg").addEventListener("click", e => { if (e.target === e.currentTarget) close() });
+
+  // A character card: avatar, name, age/background, blurb, stat row, traits.
+  // Used by the picker (as a toggle button) and the arrival prompt (plain).
+  function card(c, colour) {
+    const head = el("div", null, "pcard-head");
+    head.append(avatar(c.name, colour, "big"), (() => { const t = el("div"); t.append(el("b", c.name), el("small", c.age + " · " + c.bgName)); return t })());
+    const stats = el("div", null, "pstats");
+    for (const [label, v] of c.stats || []) { const s = el("span"); s.append(el("i", label), el("b", String(v))); stats.append(s) }
+    const kids = [head, el("p", cardBlurb(c), "pblurb"), stats];
+    if (c.traits?.length) kids.push(el("p", c.traits.join(" · "), "ptraits"));
+    return kids;
+  }
+
+  // Candidate picker: tap up to `cap` faces, or none for solo. Confirm starts
+  // the game; Cancel returns to hero creation (still open underneath).
+  function picker(cards, cap, onConfirm) {
+    let selected = [];
+    const grid = el("div", null, "pgrid"), note = el("p", null, "pnote"), go = btn(null, "primary pgo", () => { close(); onConfirm(selected) });
+    const draw = () => {
+      grid.replaceChildren(...cards.map((c, i) => {
+        const on = selected.includes(i), b = btn(null, "pcard" + (on ? " on" : ""), () => { selected = togglePick(selected, i, cap); draw() });
+        b.setAttribute("aria-pressed", String(on));
+        b.setAttribute("aria-label", (on ? "Unpick " : "Pick ") + c.name);
+        if (!on && pickFull(selected, cap)) b.disabled = true;
+        b.append(...card(c, colourFor(i + 1)), el("span", on ? "Coming with you" : "Tap to bring them", "ppick"));
+        return b;
+      }));
+      note.textContent = "Pick up to " + cap + " to wash ashore with you — or start solo.";
+      go.textContent = pickLabel(cards, selected);
+    };
+    draw();
+    open("Your party", note, grid, (() => { const r = el("div", null, "row"); r.append(btn("Back", "", close), go); return r })());
+  }
+
+  // Arrival prompt: meet the newcomer, offer a place, turn them away, or
+  // decide later (they wait; the strip chip reopens this). `outcome` is the
+  // persuasion result line after an offer, shown in place.
+  function arrival(view, hooks) {
+    const kids = [el("p", view.line, "pnote"), (() => { const d = el("div", null, "pcard plain"); d.append(...card(view.card, "#9db3a4")); return d })()];
+    if (view.outcome) kids.push(el("p", view.outcome, "poutcome"));
+    const row = el("div", null, "row");
+    if (view.joined) row.append(btn("Welcome aboard", "primary", close));
+    else {
+      row.append(btn("Turn away", "", hooks.onRefuse), btn("Later", "", close),
+        btn(view.outcome ? "Offer again" : "Offer a place", "primary", hooks.onOffer));
+    }
+    kids.push(row);
+    open(view.card.name + " is here", ...kids);
+  }
+
+  // Party strip in the story sheet: one chip per living companion (avatar,
+  // name, mood, task and why, stance icon) plus a waiting newcomer. No chips,
+  // no strip — a lone hero sees exactly the old UI. Redraws only on change,
+  // so keyboard focus on a chip survives a ui() pass.
+  let stripKey = "";
+  function strip(party, hooks) {
+    const list = chips(party), box = $("#party");
+    const key = JSON.stringify(list);
+    if (key === stripKey) return;
+    stripKey = key;
+    box.hidden = !list.length;
+    box.replaceChildren(...list.map(c => {
+      const b = btn(null, "pchip" + (c.newcomer ? " newcomer" : ""), () => c.newcomer ? hooks.onNewcomer() : hooks.onActor(c.id));
+      b.setAttribute("aria-label", c.newcomer ? "Meet " + c.name + ", waiting" : c.name + ", " + c.taskText + ", mood " + c.moodBand);
+      const t = el("span", null, "pchip-t");
+      t.append(el("b", c.name), el("small", c.taskText));
+      const av = el("span", null, "pav"); av.append(avatar(c.name, c.colour));
+      if (c.moodClass) av.append(el("i", null, "pmood " + c.moodClass)); // mood as a dot; the sheet words it
+      b.append(av, t, Icons.el(c.stanceIcon));
+      return b;
+    }));
+  }
+
+  const dl = rows => { const d = el("dl", null, "pdl"); for (const r of rows) { const w = el("div"); w.append(el("dt", r.label), el("dd", r.text)); d.append(w) } return d };
+  function needs(actor) {
+    const box = el("div", null, "pneeds");
+    for (const r of needRows(actor)) {
+      const row = el("div", null, "pneed" + (r.low ? " low" : "")), bar = el("span", null, "pbar"), fill = el("i");
+      fill.style.width = Math.max(0, Math.min(100, r.pct)) + "%"; bar.append(fill);
+      row.append(el("span", r.label), bar, el("b", r.text)); box.append(row);
+    }
+    return box;
+  }
+  const packLine = actor => {
+    const items = (actor.pack || []).map(p => p.name + " ×" + p.n);
+    const gear = [...(actor.gear || []), ...(actor.tools || []).map(t => t.name + " (" + t.uses + ")")];
+    return [items.length ? "Pack: " + items.join(", ") : "Pack: empty",
+      gear.length ? "Gear: " + gear.join(", ") : null].filter(Boolean).join(". ") + ".";
+  };
+
+  // Actor sheet with a switcher across the whole party (hero included, in the
+  // same spirit as the character sheet), relation/conduct read, the ration
+  // control, and a way into dialogue. view: { party, actor, card }.
+  function sheet(view, hooks) {
+    const { party, actor } = view;
+    const tabs = el("div", null, "ptabs"); tabs.setAttribute("role", "tablist");
+    for (const a of party.actors) {
+      const b = btn(null, "ptab" + (a.id === actor.id ? " on" : "") + (a.alive ? "" : " dead"), () => hooks.onSwitch(a.id));
+      b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(a.id === actor.id));
+      b.append(avatar(a.name, colourFor(a.id)), el("span", a.hero ? a.name + " (you)" : a.name + (a.alive ? "" : " — dead")));
+      tabs.append(b);
+    }
+    const kids = [tabs];
+    if (party.newcomer) kids.push(iconBtn("person", party.newcomer.name + " is waiting — meet them", "pmeet", hooks.onNewcomer));
+    const head = el("div", null, "pcard plain"); head.append(...card(view.card, colourFor(actor.id))); kids.push(head, needs(actor));
+    if (!actor.hero && actor.alive) kids.push(iconBtn("talk", "Talk to " + actor.name, "primary ptalk", () => hooks.onTalk(actor.id)));
+    if (!actor.hero) kids.push(dl(relationRows(actor)));
+    else kids.push(el("p", "Mood: " + actor.moodBand + " (" + actor.mood + ").", "pnote"));
+    kids.push(el("p", packLine(actor), "pnote"));
+    if (party.actors.filter(a => a.alive).length > 1) {
+      kids.push(el("h3", "How the party shares", "ph3"),
+        el("p", "They read you as " + party.conduct + ". Rations: " + RATIONS.find(r => r.key === party.ration)?.label.toLowerCase() + ".", "pnote"));
+      const seg = el("div", null, "pseg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Rationing policy");
+      for (const r of RATIONS) {
+        const b = btn(r.label, party.ration === r.key ? "on" : "", () => hooks.onRation(r.key));
+        b.setAttribute("aria-pressed", String(party.ration === r.key)); seg.append(b);
+      }
+      kids.push(seg);
+    }
+    open(actor.hero ? "Your party" : actor.name, ...kids);
+  }
+
+  // Dialogue panel: proposal buttons, a free-text line (routed through the
+  // same proposal parser as typed commands), and the outcome — including a
+  // counter-offer that can be accepted as-is. view: { actor, outcome, counter }.
+  function dialogue(view, hooks) {
+    const { actor } = view;
+    const kids = [el("p", actor.name + " is " + (actor.task ? taskText(actor.task) : "waiting") +
+      ". Mood " + actor.moodBand + ", bond " + (actor.bondLabel || actor.bond) + ".", "pnote")];
+    const grid = el("div", null, "pprops");
+    for (const p of PROPOSALS) grid.append(iconBtn(p.icon, p.label, "pprop", () => hooks.onProposal(p.proposal, p.label)));
+    kids.push(grid);
+    const form = el("form", null, "ptalk-form"), input = el("input");
+    input.placeholder = "Or say it: “" + actor.name + ", guard the camp”";
+    input.setAttribute("aria-label", "Say something to " + actor.name);
+    input.autocomplete = "off"; input.enterKeyHint = "send";
+    form.append(input, btn("Say", "primary", null));
+    form.onsubmit = e => { e.preventDefault(); const v = input.value.trim(); if (v) { input.value = ""; hooks.onText(v) } };
+    kids.push(form);
+    if (view.outcome) kids.push(el("p", view.outcome, "poutcome"));
+    if (view.counter) {
+      const row = el("div", null, "row");
+      row.append(btn("No, leave it", "", () => hooks.onDeclineCounter()),
+        btn("Agree: " + proposalLabel(view.counter), "primary", () => hooks.onAcceptCounter(view.counter)));
+      kids.push(row);
+    }
+    kids.push(btn("Back to " + actor.name + "'s sheet", "pback", () => hooks.onBack(actor.id)));
+    open("Talk to " + actor.name, ...kids);
+  }
+
+  __api = { picker, arrival, strip, sheet, dialogue, close };
+})();
+export default __api;

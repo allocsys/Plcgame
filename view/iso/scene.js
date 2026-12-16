@@ -13,7 +13,8 @@ import { drawTerrain, drawTile } from "./terrain.js";
 import { drawSparkle, reflectionSource, drawReflection, drawRipples, figureWater, drawFigureReflection } from "./water.js";
 import { drawTent, drawGrave, drawGlint, drawRack, drawTrap, drawHut, drawStore, drawFirepit, drawLookout, drawGarden, drawBench, drawRaft, drawSite, drawFire } from "./objects.js";
 import { printGroups, drawPrintGroup } from "./footprints.js";
-import { drawPlayer, drawDog, dogPose } from "./figures.js";
+import { drawPlayer, drawDog, dogPose, drawNameTag } from "./figures.js";
+import { colourFor, initialOf } from "../ui/party-model.js";
 import { drawAnimal, drawYoung, animalFar } from "./animals.js";
 import { ring, ambient, drawEyes } from "./overlays.js";
 import { WIND, seasonFx, weatherFx } from "./weather.js";
@@ -21,6 +22,29 @@ import { WIND, seasonFx, weatherFx } from "./weather.js";
 // Offscreen canvases for the static layers, where the platform has them. Tests inject o.makeCanvas instead.
 const defaultMake = typeof document !== "undefined" && document.createElement
   ? (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c } : null;
+
+// Companions and a waiting newcomer (C5) as map figures: same painter as the
+// hero, tinted in their colour with a name-initial tag, posed by their task.
+// Figures sharing a tile fan out sideways so nobody hides behind the hero.
+function figureOffsets(o, s) {
+  const seen = new Map(), out = new Map(), fan = [0, -12, 12, -24, 24];
+  const place = (key, f) => {
+    if (!f || !Number.isFinite(f.x) || !Number.isFinite(f.y)) return;
+    const tile = Math.round(f.x) + "," + Math.round(f.y), n = seen.get(tile) || 0;
+    seen.set(tile, n + 1); out.set(key, (fan[n] || 0) * s);
+  };
+  place("player", o.player);
+  (o.actors || []).forEach((a, i) => place("actor" + i, a));
+  place("newcomer", o.newcomer);
+  return out;
+}
+function drawActorFigure(x, v, rows, o, s, t, a, dx, colour) {
+  const i = Math.round(a.x), j = Math.round(a.y), q = Iso.toScreen(v, a.x + .5, a.y + .5);
+  const p = { x: q.x + dx, y: q.y - up(rows, i, j) };
+  ring(x, v, rows, i, j, colour, t);
+  drawPlayer(x, p, s, t, a.act || (a.stance === "guard" ? "wait" : null), undefined, 1, a.worn || {}, o.days || 0, false, colour);
+  drawNameTag(x, p, s, initialOf(a.name), colour);
+}
 
 // The cached frame: blit the static diagonal bands back to front, repainting only the dynamic bits of each band
 // (sparkle, then animals, pennants, strips, flames, cursor and player in painter order) before the next band
@@ -109,6 +133,12 @@ function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
   if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj))
     if (o.dog && Number.isFinite(o.dog.x) && inside(Math.round(o.dog.x), Math.round(o.dog.y)))
       add(Math.round(o.dog.x), Math.round(o.dog.y), 3.5, p => { const q = Iso.toScreen(v, o.dog.x + .5, o.dog.y + .5), dp = { x: q.x, y: q.y - up(rows, Math.round(o.dog.x), Math.round(o.dog.y)) }; drawDog(x, dp, s, o.dog, t, animalFar(v, o, vp, dp), dogPose(o)) });
+  { const off = figureOffsets(o, s);
+    (o.actors || []).forEach((a, i) => { if (a && Number.isFinite(a.x) && inside(Math.round(a.x), Math.round(a.y)))
+      add(Math.round(a.x), Math.round(a.y), 3.6 + i * .05, () => drawActorFigure(x, v, rows, o, s, t, a, off.get("actor" + i) || 0, colourFor(a.id))) });
+    if (o.newcomer && Number.isFinite(o.newcomer.x) && inside(Math.round(o.newcomer.x), Math.round(o.newcomer.y)))
+      add(Math.round(o.newcomer.x), Math.round(o.newcomer.y), 3.55, () => drawActorFigure(x, v, rows, o, s, t, o.newcomer, off.get("newcomer") || 0, "#9db3a4"));
+  }
     add(pi, pj, 4, () => { ring(x, v, rows, pi, pj, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, pi, pj) }, s, t, o.act === "hunt" && o.bow ? "bow" : o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom === "hunt" && o.bow ? "bow" : o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) });
   // Player and dog reflected in the water in front of them, ordered by that water tile's band.
   if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj)) {
@@ -217,7 +247,10 @@ export function drawScene(x, v, rows, o = {}) {
   // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
   const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
   if (o.dog && Number.isFinite(o.dog.x) && Number.isFinite(o.dog.y) && inside(Math.round(o.dog.x), Math.round(o.dog.y))) put(Math.round(o.dog.x), Math.round(o.dog.y), "dog");
+  (o.actors || []).forEach((a, i) => { if (a && Number.isFinite(a.x) && inside(Math.round(a.x), Math.round(a.y))) put(Math.round(a.x), Math.round(a.y), "actor:" + i) });
+  if (o.newcomer && Number.isFinite(o.newcomer.x) && inside(Math.round(o.newcomer.x), Math.round(o.newcomer.y))) put(Math.round(o.newcomer.x), Math.round(o.newcomer.y), "newcomer");
   if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj)) put(pi, pj, "player");
+  const off = figureOffsets(o, s);
   const prints = printGroups(v, rows, o, s, vp), printsDrawn = new Set();
   let ripplesLeft = 5; // same cap as the cached path; painter order spends it on the nearest shore first seen
   const focus = pl && Number.isFinite(pl.x) ? Iso.toScreen(v, pl.x + .5, pl.y + .5) : null;
@@ -247,6 +280,8 @@ export function drawScene(x, v, rows, o = {}) {
       else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
       else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);
       else if (k.startsWith("site:")) drawSite(x, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
+      else if (k.startsWith("actor:")) { const a = o.actors[+k.slice(6)]; drawActorFigure(x, v, rows, o, s, t, a, off.get("actor" + k.slice(6)) || 0, colourFor(a.id)) }
+      else if (k == "newcomer") drawActorFigure(x, v, rows, o, s, t, o.newcomer, off.get("newcomer") || 0, "#9db3a4");
       else if (k == "dog") { const q = Iso.toScreen(v, o.dog.x + .5, o.dog.y + .5), dp = { x: q.x, y: q.y - up(rows, i, j) }; drawDog(x, dp, s, o.dog, t, animalFar(v, o, vp, dp), dogPose(o)) }
       else if (k != "player") { const far = animalFar(v, o, vp, p); drawAnimal(x, p, s, k, t, far); if (["deer", "boar", "goat", "turtle", "bird"].includes(k) && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, k, t, far) }
       else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act === "hunt" && o.bow ? "bow" : o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom === "hunt" && o.bow ? "bow" : o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) }

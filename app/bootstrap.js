@@ -22,6 +22,7 @@ import { LS, load, newSeed, persist, slots, writeSlots, stash } from "./storage.
 import { DEF, applyMotion, wireSettings } from "./settings.js";
 import { createRender } from "./render.js";
 import { wireInput } from "./input.js";
+import { createParty } from "./party.js";
 
 const $ = s => document.querySelector(s);
 let cfg = load("pclCfg"), busy = false, thinking = "", S = Turn.cleanSave(load("pclSurv")) || Turn.fresh(newSeed());
@@ -135,6 +136,7 @@ async function run(plan, label) {
 // One player command: build the prompt, get the plan, let the engine run it, show what happened.
 async function send(t, shown) {
   if (busy || S.g.over) return;
+  if (A.handlePartyText?.(t)) return; // addressed to a companion / rationing: a proposal, never a hero step (C5)
   const plain = Intent.parse(t); // plain commands run in the engine alone, no AI call
   if (plain) return run(plain, t);
   if (!ready()) return A.openCfg();
@@ -205,7 +207,11 @@ function openChar(create, legacy) {
     past: legacy ? "The island remembers " + (S.g.char.name || "the last castaway") + ", who lasted " + d + " day" + (d > 1 ? "s" : "") + " and " + (S.g.cause || "died") + ". Their camp is still out there."
       + (Survival.inheritedSkills(S.g).length ? " A quarter of their best know-how comes down to the next castaway: " + Survival.inheritedSkills(S.g).map(g => g.skill + " level " + g.level).join(", ") + " (capped, on top of the new background)." : "") : ""
   }, ({ who, permadeath, gap }) => {
-    if (!legacy) { swap(Turn.fresh(newSeed(), who, { mode: permadeath ? "permadeath" : "normal" }), false); return false }
+    if (!legacy) { // candidate picker (C5): pool from the new seed, pick up to 2 or start solo
+      const seed = newSeed();
+      A.openPicker(seed, party => swap(Turn.fresh(seed, who, { mode: permadeath ? "permadeath" : "normal", party }), false));
+      return false;
+    }
     const nxt = Turn.continueLegacy(S, who, Turn.rollGap(gap, S.world, S.g));
     if (nxt) swap(nxt, false);
     return false
@@ -226,9 +232,13 @@ const render = createRender(A), { map, player, ui, paint } = render;
 Object.assign(A, render);
 wireInput(A);
 wireSettings(A);
+// Party UI (C5): strip, picker, arrival, sheet, dialogue — see app/party.js.
+const party = createParty({ $, get S() { return S }, get busy() { return busy }, add, ui, persist: () => persist(S) });
+Object.assign(A, { drawParty: party.drawParty, openPicker: party.openPicker, openParty: party.openParty, handlePartyText: party.handleText });
+$("#pbtn").onclick = () => party.openParty();
 
 // Debug/smoke handle: the module scope is closed, so the smoke script reaches the game through here.
-globalThis.PlcGame = { local, send, ui, paint, start, run, Turn, Survival, get state() { return S }, set state(v) { S = v } };
+globalThis.PlcGame = { local, send, ui, paint, start, run, Turn, Survival, openChar, openParty: () => A.openParty?.(), get state() { return S }, set state(v) { S = v } };
 
 Sfx.setEnabled(LS.pclSnd !== "0");
 Icons.mount(document);
