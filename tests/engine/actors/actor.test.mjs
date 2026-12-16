@@ -19,7 +19,10 @@ test("actors: hero is actors[0], mirrored on the root; party is capped at 3", ()
   assert.deepEqual(g.actors.map(a => a.id), [0, 1, 2]);
   assert.equal(S.partySize(g), 3);
   g.actors[2].hp = 0; assert.equal(S.partySize(g), 2, "the dead do not draw on stocks");
-  assert.equal(S.addActor(g, S.makeActor({}, 1, 1)), null, "addActor respects the cap");
+  // Living cap (C3b decision): a death frees a slot; the dead stay in actors[].
+  assert.ok(S.addActor(g, S.makeActor({ name: "New" }, 1, 1)), "a death frees a party slot");
+  assert.equal(g.actors.length, 4); assert.equal(S.partySize(g), 3);
+  assert.equal(S.addActor(g, S.makeActor({}, 1, 1)), null, "addActor respects the living cap");
 });
 
 test("actors: a companion view writes personal fields to the actor, shared to the state", () => {

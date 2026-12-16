@@ -20,7 +20,22 @@ import Sites from "../world/sites.js";
 
 // What mood.js needs to know about the world, in one place: weather, cover, discoveries, signal
 // progress, how the last sleep went, and willpower (grit damps the bad drivers).
-export const moodContext = (s, world) => ({ weather: weatherOf(s), sheltered: sheltered(s, world), hut: hutHere(s), bed: bedHere(s), fire: fireNear(s),
+// Party facts for morale (M1): living party size, this actor's bond and
+// grievance (the hero reads the companions' average), losses, shared meals
+// and perceived conduct. A lone hero gets party 1 and no bond, so mood.js
+// adds no party drivers and lone play is unchanged.
+const partyFacts = s => {
+  const actors = Array.isArray(s.actors) ? s.actors : [s];
+  const alive = actors.filter(a => a.hp > 0), losses = actors.filter(a => a.hp <= 0).length;
+  const isHero = !actors[0] || s.char === actors[0].char;
+  const rels = (isHero ? alive.slice(1) : [actors.find(a => a.char === s.char) || s]).map(a => a.rel).filter(r => r && Number.isFinite(r.bond));
+  const avg = k => rels.length ? rels.reduce((n, r) => n + (r[k] || 0), 0) / rels.length : undefined;
+  return { party: Math.max(1, alive.length), losses, bond: alive.length > 1 ? avg("bond") : undefined,
+    grievance: alive.length > 1 ? avg("grievance") : undefined,
+    sharedMeal: rels.some(r => r.meals > 0) || undefined,
+    conduct: alive.length > 1 && s.conduct ? clamp((s.conduct.score ?? 50) + (s.conduct.masked || 0), 0, 100) : undefined };
+};
+export const moodContext = (s, world) => ({ ...partyFacts(s), weather: weatherOf(s), sheltered: sheltered(s, world), hut: hutHere(s), bed: bedHere(s), fire: fireNear(s),
   discoveries: Sites.KINDS.filter(k => seenSite(s, k)).length + foundCamps(s).length, signals: (s.signalDays || []).length,
   raft: s.raft ? 1 : Math.min(1, (s.inv?.raftpart || 0) / RAFT_PARTS),
   dog: dogTamed(s) && (dogOf(s).following || dogDist(s) <= 1), dogName: dogOf(s).name,

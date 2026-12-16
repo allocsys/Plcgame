@@ -150,7 +150,19 @@ let __api;
     return out.slice(0, 5);
   }
 
-  const api = { pack, scene, after, changes, NEEDS, LEVELS, MAX_BADGES, meters, clock, sky, badges, location, peek, status };
+  // The party as plain data for the HUD (M1/C3/L1): per-actor mood and
+  // relation, plus the conduct read (a label, not the raw number) and the
+  // rationing policy. Data only — the view branch decides how it draws.
+  const party = g => ({
+    conduct: Survival.conductLabel(g), ration: g.ration || "equal",
+    newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", kind: g.newcomer.kind } : null,
+    actors: Survival.actorsOf(g).map((a, i) => ({ id: a.id, name: Survival.actorName(a), hero: i === 0, alive: a.hp > 0,
+      hp: a.hp, max: a.max, mood: Math.round(Survival.moodOf(a)), moodBand: Survival.moodBand(a).kind,
+      bond: i === 0 ? null : Math.round(a.rel?.bond ?? 45), respect: i === 0 ? null : Math.round(a.rel?.respect ?? 45),
+      bondLabel: i === 0 ? null : Survival.bondLabel(a), grievance: i === 0 ? 0 : Math.round(a.rel?.grievance ?? 0) }))
+  });
+
+  const api = { pack, scene, after, changes, party, NEEDS, LEVELS, MAX_BADGES, meters, clock, sky, badges, location, peek, status };
   __api = api;
 })();
 export default __api;

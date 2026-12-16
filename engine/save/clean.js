@@ -3,6 +3,9 @@
 // A pre-Companion save has the hero's personal fields flat on the state and no
 // actors[]; it loads as a one-actor party, identical play (SAVE_V 8).
 import { PARTY_CAP, makeActor, promoteNext } from "../actors/actor.js";
+import { cleanRel } from "../actors/bond.js";
+import { cleanConduct, cleanRation } from "../actors/conduct.js";
+import { cleanNewcomer } from "../actors/gen.js";
 import { cleanDog } from "../actors/dog.js";
 import { cleanPredators } from "../actors/predators.js";
 import Ch from "../character/character.js";
@@ -109,7 +112,7 @@ const cleanGardens = (v, world, time) => [...new Map((Array.isArray(v) ? v : [])
 // One actor from a save: every personal field checked or defaulted, exactly as
 // the flat hero was before actors[]. raw is the saved actor, or the whole old
 // flat state for a pre-Companion save.
-function cleanActor(raw, world, time, id) {
+function cleanActor(raw, world, time, id, heroChar) {
   const s = raw && typeof raw === "object" ? raw : {};
   const out = makeActor(s.char, world.start[0], world.start[1], id);
   if (inside(world, s.x, s.y) && walkable(world, s.x, s.y)) { out.x = s.x; out.y = s.y; }
@@ -128,6 +131,7 @@ function cleanActor(raw, world, time, id) {
   out.mood = Mood.cleanMood(s.mood); out.effects = Mood.cleanEffects(s.effects, time); out.meals = Mood.cleanMeals(s.meals, time, FOOD); out.lastRest = Number.isFinite(s.lastRest) ? clamp(s.lastRest, 0, HUT_REST) : null; // additive: an old save starts steady, no effects, no meals remembered
   out.omens = Dreams.cleanOmens(s.omens, time, dayNum(time)); // additive: an old save has dreamed nothing recorded and seen no omen
   out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
+  out.rel = cleanRel(s.rel, out.char, heroChar); // additive: an old save starts from trait/background defaults
   out.deathCause = out.hp <= 0 && typeof s.deathCause === "string" ? s.deathCause.slice(0, 60) : null;
   return out;
 }
@@ -135,13 +139,20 @@ function cleanActor(raw, world, time, id) {
 // Validate stored state against the world (also used when loading a save).
 export function cleanState(v, world) {
   const s = v && typeof v === "object" ? v : {};
-  const rawActors = (Array.isArray(s.actors) ? s.actors.filter(a => a && typeof a === "object") : []).slice(0, PARTY_CAP);
+  // Living cap, dead kept (C3b): at most PARTY_CAP living actors load, plus
+  // the dead (bounded), so a recruit who took a dead companion's slot survives
+  // a reload; a fourth living actor in a damaged save is dropped.
+  const rawAll = Array.isArray(s.actors) ? s.actors.filter(a => a && typeof a === "object") : [];
+  let living = 0;
+  const rawActors = rawAll.filter(a => (Number.isFinite(a.hp) && a.hp <= 0) || ++living <= PARTY_CAP).slice(0, 8);
   const out = newGame(world, rawActors[0]?.char ?? s.char);
   out.time = isInt(s.time) && s.time >= 0 ? s.time : 0;
   // No actors[]: an old flat save, whose root is the hero. Ids are kept when
   // they are unique integers, else renumbered in party order.
-  out.actors = (rawActors.length ? rawActors : [s]).map((raw, i) => cleanActor(raw, world, out.time, isInt(raw.id) && raw.id >= 0 ? raw.id : i));
+  out.actors = (rawActors.length ? rawActors : [s]).map((raw, i) => cleanActor(raw, world, out.time, isInt(raw.id) && raw.id >= 0 ? raw.id : i, (rawActors[0] || s)?.char));
   if (new Set(out.actors.map(a => a.id)).size !== out.actors.length) out.actors.forEach((a, i) => a.id = i);
+  out.conduct = cleanConduct(s.conduct); out.ration = cleanRation(s.ration); // additive: an old save starts fair, sharing equally
+  out.newcomer = cleanNewcomer(s.newcomer, out.time, out.actors[0]?.char); // additive: nobody waiting in an old save
   out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => f.signal === true ? { x: f.x, y: f.y, until: f.until, signal: true } : { x: f.x, y: f.y, until: f.until }).slice(-6); // signal is additive: an old save's fires load as campfires
   out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
   out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);

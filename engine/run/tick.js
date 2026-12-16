@@ -1,6 +1,8 @@
 // Time: advancing one tick (needs, weather, fire, wetness, illness, predators,
 // the dog, milestones and omens) and advancing several, collapse included.
-import { actorName, actorView, actorsOf, heroOf, isAlive, promoteNext } from "../actors/actor.js";
+import { actorName, actorView, actorsOf, aliveActors, heroOf, isAlive, promoteNext } from "../actors/actor.js";
+import { applyRelEvent, ensureRel } from "../actors/bond.js";
+import { decayGrievance } from "../actors/conduct.js";
 import { dogTick } from "../actors/dog.js";
 import { predatorTick } from "../actors/predators.js";
 import Cd from "../character/conditions.js";
@@ -33,6 +35,20 @@ export function tick(s, mode, rng = Math.random, world) {
   const notes = tickOne(s, mode, rng, world, false, heroOf(s));
   for (const a of actorsOf(s).slice(1)) if (isAlive(a) && !s.over)
     notes.push(...tickOne(actorView(s, a), mode, rng, world, true, a).map(n => actorName(a) + ": " + n));
+  // Party upkeep (C3/L1): time together warms bond a little each day,
+  // grievances cool slowly, and a newcomer nobody took in moves on (C3b).
+  // Fixed actor order, no rolls; a lone hero skips all of it.
+  if (!s.over && aliveActors(s).length > 1) {
+    for (const a of aliveActors(s).slice(1)) {
+      const rel = ensureRel(a, heroOf(s)?.char);
+      if (++rel.together % 24 === 0) applyRelEvent(a, "timeTogether");
+    }
+    decayGrievance(s);
+  }
+  if (s.newcomer && s.time >= s.newcomer.leavesAt) {
+    notes.push((s.newcomer.char?.name || "The newcomer") + " gives up waiting and moves on.");
+    s.newcomer = null;
+  }
   return notes;
 }
 
