@@ -56,7 +56,7 @@
     const out = [], add = c => { if (c && !out.includes(c)) out.push(c) };
     const food = Sv.FOOD.some(f => g.inv[f] > 0), raw = g.inv.fish + g.inv.meat > 0, fire = Sv.fireNear(g), night = Sv.isNight(g.time);
     // A storm stops fires being lit in the open, so then a shelter comes first.
-    const stormy = Sv.weatherOf(g) === "storm" && !Sv.sheltered(g), foul = Sv.weatherOf(g) !== "clear" && !Sv.sheltered(g);
+    const stormy = Sv.weatherOf(g) === "storm" && !Sv.sheltered(g), foul = !["clear", "overcast"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g);
     const canFire = !fire && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g) && g.inv.wood >= Sv.WOOD.shelter;
     const warmUp = () => canFire ? "light a fire" : stormy && canShelter ? "build a shelter" : "chop wood";
     // Critical needs, worst first.

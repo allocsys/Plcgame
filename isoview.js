@@ -105,7 +105,7 @@
     x.strokeStyle = color; x.lineWidth = 2; x.stroke();
   }
 
-  // Terrain plus things. o = { player: {x, y} (may be fractional), shelters: [[i, j]], fires: [{x, y}], night: bool }.
+  // Terrain plus things. o = { player: {x, y} (may be fractional), shelters: [[i, j]], fires: [{x, y}], dark: 0..1 (or night: bool) }.
   // At night the picture is tinted blue (only where something was painted) and each fire gets a warm glow.
   function drawScene(x, v, rows, o = {}) {
     const at = new Map(), put = (i, j, k) => { const key = i + "," + j; if (!at.has(key)) at.set(key, []); at.get(key).push(k) }, s = v.tw / Iso.TW;
@@ -125,9 +125,10 @@
         else { ring(x, v, rows, i, j); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, j) }, s) }
       }
     });
-    if (o.night) {
-      x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40,.38)"; x.fillRect(0, 0, v.width, v.height); x.restore();
-      for (const f of o.fires || []) if (inside(f.x, f.y)) { const p = spot(v, rows, f.x, f.y); ell(x, p.x, p.y, 28 * s, 14 * s, "rgba(255,170,60,.2)"); ell(x, p.x, p.y, 14 * s, 7 * s, "rgba(255,190,80,.22)") }
+    const dark = o.dark ?? (o.night ? 1 : 0); // 0 full day .. 1 night, so dusk and dawn fade
+    if (dark > 0) {
+      x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40," + +(.38 * dark).toFixed(3) + ")"; x.fillRect(0, 0, v.width, v.height); x.restore();
+      for (const f of o.fires || []) if (inside(f.x, f.y)) { const p = spot(v, rows, f.x, f.y); ell(x, p.x, p.y, 28 * s, 14 * s, "rgba(255,170,60," + +(.2 * dark).toFixed(3) + ")"); ell(x, p.x, p.y, 14 * s, 7 * s, "rgba(255,190,80," + +(.22 * dark).toFixed(3) + ")") }
     }
   }
 

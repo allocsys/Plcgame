@@ -179,7 +179,7 @@ function finish() {
 
 // ---- Map: isometric view of the island (isoview.js paints the terrain, the player, fires and shelters) ----
 let anim = null; // while the walk plays: the scene as it was before the plan, with the player between tiles
-const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), night: Survival.isNight(g.time) });
+const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), dark: 1 - Survival.daylight(g.time) });
 // Camera: the canvas is sized to the free space on screen (the map element minus its padding), the picture is zoomed in and follows the player
 // (smoothly while walking), and stops at the map edges. `cam` is the last frame in canvas pixels; taps map back through it.
 let cam = null, cursor = null; // cursor: the tile picked with the arrow keys
@@ -226,7 +226,8 @@ async function playback(steps, before) {
       const p = Math.max(0, Math.min(1, (now - t0) / step.ms)), t = Math.floor(step.t0 + (step.t1 - step.t0) * p), v = {};
       for (const k in step.v1) v[k] = Math.round(step.v0[k] + (step.v1[k] - step.v0[k]) * p);
       if (step.kind == "walk") sc.player = Iso.along(step.trail, p * (step.trail.length - 1));
-      anim = { ...sc, night: Survival.isNight(t) }; drawMap();
+      const ft = step.t0 + (step.t1 - step.t0) * p; // fractional, so the light fades smoothly
+      anim = { ...sc, dark: 1 - Survival.daylight(ft) }; drawMap(); paintSky(ft);
       paintClock(t); paintMeters(v);
       bubble(step.kind == "work" ? step : null, p, sc.player);
       if (p < 1) id = requestAnimationFrame(frame); else end()
@@ -245,7 +246,7 @@ async function playback(steps, before) {
     if (quick) { const last = steps.filter(s => s.kind == "say").flatMap(s => s.lines).slice(-3); last.forEach(([c, t]) => { toast(c, t); announce(t) }); if (last.length) Sfx.play(Sfx.kindFor(...last.at(-1))) }
   } finally {
     skip = null; anim = null; bubble(null); document.body.classList.remove("playing");
-    paintClock(S.g.time); paintMeters(Survival.vitals(S.g)); toEnd(); drawMap()
+    paintClock(S.g.time); paintSky(S.g.time); paintMeters(Survival.vitals(S.g)); toEnd(); drawMap()
   }
 }
 
@@ -287,6 +288,17 @@ function paintClock(t) {
   clock.replaceChildren(Icons.el(night ? "moon" : "sun"), " Day " + Survival.dayNum(t) + " \u00B7 " + String((t || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00"); clock.classList.toggle("night", night);
   document.body.classList.toggle("night", night);
 }
+// The sky over the world: how dark it is (a CSS variable, so it fades) and the weather overlay and badge at time t.
+let shownSky = "";
+function paintSky(t) {
+  document.body.style.setProperty("--dark", (1 - Survival.daylight(t)).toFixed(2));
+  const wk = Survival.weatherAt(S.g.wseed, Math.floor(t)).code;
+  if (wk === shownSky) return;
+  shownSky = wk;
+  for (const k of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + k, k == wk);
+  const old = $("#badges .sky"), next = wk != "clear" ? badge(Survival.WEATHER[wk].icon, Survival.WEATHER[wk].name, "sky") : null;
+  if (old) next ? old.replaceWith(next) : old.remove(); else if (next) $("#badges").prepend(next);
+}
 // Redrawing replaces the hotbar and suggestion buttons: remember where keyboard focus was, and give it back once the turn is over.
 let keep = null;
 function holdFocus() {
@@ -307,13 +319,12 @@ function ui() {
   $("#loc").textContent = Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name.replace(/^./, c => c.toUpperCase()) + " (" + g.x + "," + g.y + ")";
   paintMeters(Survival.vitals(g)); paintClock(g.time);
   document.body.classList.toggle("fire", Survival.fireNear(g));
-  const wk = Survival.weatherOf(g), wd = Survival.WEATHER[wk];
-  for (const k of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + k, k == wk);
-  $("#badges").replaceChildren(...(wk != "clear" ? [badge(wd.icon, wd.name)] : []), ...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []), ...(g.spear ? [badge("tools", "spear")] : []),
+  $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []), ...(g.spear ? [badge("tools", "spear")] : []),
     ...(g.wet >= 25 ? [badge("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [badge("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [badge("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [badge("bed", "bed")] : []),
     ...Survival.SLOTS.filter(k => g.worn[k]).map(k => badge("shirt", Survival.GARMENTS[g.worn[k]].name)),
     ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
     ...(g.signalDays.length ? [badge("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
+  shownSky = ""; paintSky(g.time);
   closeItemMenu(false); drawHotbar(g);
   drawMap();
   const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
