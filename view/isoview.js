@@ -7,7 +7,7 @@
 // Performance: repainting every tile each ambient frame is tens of thousands of canvas ops, so drawScene can cache
 // the static picture (terrain, tile detail, shelters, buildings, racks, traps, graves, found places, fire bases) in offscreen layers, one per
 // diagonal band (i+j), and blit them back in painter order with only the dynamic bits repainted between bands:
-// water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life, the weather and the night tint.
+// water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life, the season tint, the weather and the night tint.
 // Bands (not one flat layer) keep the occlusion exact: a tree in front of the player still covers him. Sway is the
 // one animation frozen into the static layers, at its t=0 pose (the same picture reduced motion shows); it leans
 // crowns and tufts by under a world pixel, while sparkle, fire, animals and ambient life keep moving.
@@ -844,6 +844,26 @@
     for (const dx of [-1.7, 1.7]) ell(x, p.x + dx * s, p.y, 1.15 * s, 1.5 * s, "rgba(255,214,90," + a + ")");
   }
 
+  // The season over the island, painted per frame in finish() like the weather (never into the static layers,
+  // so a season turn rebuilds nothing): fresh green in spring, golden in summer, warm in autumn with a few
+  // falling leaves, pale blue in winter with snow dusting. Speckle is one batched path, deterministic in t.
+  const SEASON_TINT = { spring: "rgba(110,220,140,.06)", summer: "rgba(255,190,80,.08)", autumn: "rgba(220,120,40,.12)", winter: "rgba(170,200,240,.14)" };
+  function seasonFx(x, v, t, dark, vp, code, animated) {
+    const tint = SEASON_TINT[code];
+    if (!tint) return;
+    const W = v.width, H = v.height, view = vp || { x: 0, y: 0, width: W, height: H };
+    x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = tint;
+    x.fillRect(view.x - 2, view.y - 2, view.width + 4, view.height + 4); x.restore();
+    if (code !== "winter" && code !== "autumn") return;
+    const dots = [], fall = animated ? t * (code === "winter" ? 14 : 9) : 0;
+    for (let i = 0; i < 36; i++) {
+      const sx = jitter(i, 97) * W + (animated ? Math.sin(t * .8 + i * 1.7) * 4 : 0), sy = (jitter(i, 101) * H + fall + i * 29) % H;
+      if (sx + 3 >= view.x && sx - 3 <= view.x + view.width && sy + 3 >= view.y && sy - 3 <= view.y + view.height)
+        dots.push([sx, sy, code === "winter" ? 1.6 : 2.2, code === "winter" ? 1.1 : 1.4]);
+    }
+    if (dots.length) ells(x, dots, code === "winter" ? "rgba(240,248,255," + (.5 * (1 - dark * .6)).toFixed(3) + ")" : "rgba(214,120,44,.55)");
+  }
+
   // Weather over the island, painted per frame in finish() (never into the static layers, so a change of sky rebuilds nothing):
   // fog veils, heat tint and shimmer, a calm golden wash, cold pale tint with frost at the edges, storm/thunder darkening with
   // rain streaks and, only while animating (o.time given: the --ambient / reduced-motion decision), an occasional lightning flash.
@@ -1002,6 +1022,7 @@
     const vp = o.viewport && [o.viewport.x, o.viewport.y, o.viewport.width, o.viewport.height].every(Number.isFinite) && o.viewport.width > 0 && o.viewport.height > 0 ? o.viewport : null;
     const finish = () => {
       if (o.time != null) ambient(x, v, t, dark, vp); // ambient life only when the caller is animating
+      seasonFx(x, v, t, dark, vp, o.season, o.time != null); // dynamic seasonal tint/speckle; the static cache never sees the season
       weatherFx(x, v, t, dark, vp, o.weather, o.time != null); // dynamic tint/veils/streaks; the static cache never sees the sky
       if (dark > 0) {
         x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40," + +(.38 * dark).toFixed(3) + ")";
@@ -1075,7 +1096,7 @@
     finish();
   }
 
-  const api = { LOOK, shade, drawTerrain, drawScene, weatherFx, WX_TINT };
+  const api = { LOOK, shade, drawTerrain, drawScene, weatherFx, WX_TINT, seasonFx, SEASON_TINT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.IsoView = api;
 })();
