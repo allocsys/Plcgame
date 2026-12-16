@@ -93,19 +93,20 @@ test("lone hero rescue is instant and unchanged; raft seam and lost-at-sea takeo
   assert.ok(ev.ok && g.escaped && g.over && !g.rescue);
   assert.match(ev.msg, /You are rescued!/);
   const { world: w2, g: g2 } = duo();
+  g2.raft = { x: g2.x, y: g2.y, hull: 100, size: 1 };
   assert.deepEqual(S.raftBoarding(g2), { capacity: 2, boarded: [0, 1], left: [] },
-    "branch-6 seam: today the raft takes the living party");
+    "M2: a base raft has room for the duo");
   // Hero lost at sea beside a companion: control passes, raft gone.
   const shore = (() => { for (let y = 0; y < w2.rows.length; y++)
     for (let x = 0; x < w2.rows[0].length; x++) if (S.tile(w2, x, y) === "S") return [x, y]; })();
   for (const a of g2.actors) { a.x = shore[0]; a.y = shore[1]; }
   g2.raft = { x: shore[0], y: shore[1], hull: 100 };
-  const rolls = [0.99, 0];
+  const rolls = [0, 0.99, 0, 0.99]; // Mara consents, voyage fails, hero lost, Mara washed back
   const lost = S.doAct(g2, w2, "launch", () => rolls.length ? rolls.shift() : 0.5);
   assert.equal(lost.ok, false);
   assert.equal(g2.over, false, "Mara carries on");
-  assert.equal(g2.char.name, "Mara");
-  assert.equal(g2.raft, null);
+  assert.equal(g2.char.name, "Mara", "washed back, she takes over");
+  assert.equal(g2.raft.hull, 65, "the raft is battered, not gone, when someone washes back");
   assert.ok(g2.actors.some(a => a.deathCause === "lost at sea"));
 });
 

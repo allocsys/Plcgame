@@ -63,7 +63,7 @@ function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
     + "|h" + places(o.huts, pair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, p => Array.isArray(p) ? p[0] + "," + p[1] + ":" + (p[2] || 1) : "") + "|l" + places(o.lookouts, pair)
     + "|d" + places(o.gardens, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty") : null)
     + "|b" + places(o.benches, pair)
-    + "|a" + (o.raft && inside(o.raft.x, o.raft.y) ? o.raft.x + "," + o.raft.y + ":" + (o.raft.hull < 60 ? "torn" : "sound") : "");
+    + "|a" + (o.raft && inside(o.raft.x, o.raft.y) ? o.raft.x + "," + o.raft.y + ":" + (o.raft.hull < 60 ? "torn" : "sound") + ":" + (o.raft.size || 1) : "");
   // Render layers near backing resolution, bucketed so a gliding zoom does not rebuild them every frame.
   const want = Number.isFinite(o.scale) && o.scale > 0 ? o.scale : 1;
   const scale = Math.min(4, Math.max(.25, Math.pow(2, Math.round(Math.log2(want) * 8) / 8)));
@@ -78,7 +78,7 @@ function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
     (o.lookouts || []).forEach(p => pair(p) && putS(p[0], p[1], "lookout"));
     (o.gardens || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
     (o.benches || []).forEach(p => pair(p) && putS(p[0], p[1], "bench"));
-    if (o.raft && inside(o.raft.x, o.raft.y)) putS(o.raft.x, o.raft.y, "raft:" + (o.raft.hull < 60 ? "torn" : "sound"));
+    if (o.raft && inside(o.raft.x, o.raft.y)) putS(o.raft.x, o.raft.y, "raft:" + (o.raft.hull < 60 ? "torn" : "sound") + ":" + (o.raft.size || 1));
     (o.racks || []).forEach(p => pair(p) && putS(p[0], p[1], "rack"));
     (o.traps || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
     (o.remains || []).forEach(p => pair(p) && putS(p[0], p[1], "grave"));
@@ -110,7 +110,7 @@ function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
           else if (k == "lookout") drawLookout(bx, p, s);
           else if (k.startsWith("garden:")) drawGarden(bx, p, s, k !== "garden:empty", k === "garden:ripe");
           else if (k == "bench") drawBench(bx, p, s);
-          else if (k.startsWith("raft:")) drawRaft(bx, p, s, k === "raft:torn" ? 40 : 100);
+          else if (k.startsWith("raft:")) drawRaft(bx, p, s, k.startsWith("raft:torn") ? 40 : 100, k.endsWith(":2") ? 2 : 1);
           else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
           else if (k == "snare" || k == "fishtrap") drawTrap(bx, p, s, k);
           else if (k.startsWith("site:")) drawSite(bx, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
@@ -275,7 +275,7 @@ export function drawScene(x, v, rows, o = {}) {
       else if (k == "lookout") drawLookout(x, p, s);
       else if (k.startsWith("garden:")) drawGarden(x, p, s, k !== "garden:empty", k === "garden:ripe");
       else if (k == "bench") drawBench(x, p, s);
-      else if (k == "raft") drawRaft(x, p, s, o.raft?.hull ?? 100);
+      else if (k == "raft") drawRaft(x, p, s, o.raft?.hull ?? 100, o.raft?.size || 1);
       else if (k == "grave") drawGrave(x, p, s); else if (k == "fire" || k == "signal") drawFire(x, p, s, t, undefined, { signal: k == "signal", wind: WIND[o.weather] ?? .18, far: animalFar(v, o, vp, p) });
       else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
       else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);

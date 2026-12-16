@@ -1,9 +1,7 @@
 // Action logic (plan.md R4.1): Garden, escape and the dog: plant, harvest, salt, cure, light, raft, launch, feed, call, stay, wait.
 // bill/prep/run per act; tables in engine/data/acts-escape.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
-import { aliveActors, heroOf } from "../actors/actor.js";
-import { handleDeath } from "../actors/death.js";
-import { finishRaftEscape } from "../actors/rescue.js";
+import { planRaftLaunch, resolveRaftVoyage, takeRaftSupplies } from "../actors/voyage.js";
 export const escapeActs = (D, H) => {
   const { WOOD, BUILDINGS, Items } = D;
   const { gatherFor } = H;
@@ -115,7 +113,8 @@ export const escapeActs = (D, H) => {
         const { s, world, r, inv, spend } = c;
         if (s.raft) {
           if (!E.raftHere(s)) return r(false, "Your raft waits at " + s.raft.x + "," + s.raft.y + ". Go to it to mend or launch it.");
-          if (s.raft.hull >= 100) return r(false, "The raft is sound. Launch it when the sea and your supplies are right.");
+          if (s.raft.hull >= 100) return r(false, "The raft is sound, with room for " + E.raftCapacity(s) + ". Launch it when the sea and your supplies are right"
+            + (E.raftSize(s) === 1 ? ", or enlarge it for the whole party." : "."));
           if (inv.raftpart < 1 || inv.rope < 1) return r(false, "Mending the raft takes 1 raft part and 1 rope.");
           inv.raftpart--; inv.rope--;
           const notes = spend();
@@ -127,45 +126,49 @@ export const escapeActs = (D, H) => {
         if (inv.raftpart < E.RAFT_PARTS) return r(false, "You need " + E.RAFT_PARTS + " raft parts (made at a workbench from planks, rope and wood).");
         inv.raftpart -= E.RAFT_PARTS;
         const notes = spend(), note = E.useTool(s, "hammer"); if (note) notes.push(note);
-        s.raft = { x: s.x, y: s.y, hull: 100 };
+        s.raft = { x: s.x, y: s.y, hull: 100, size: 1 };
         notes.push(...E.moodGrant(s, "hopeful")); // a way off the island, built by his own hands
-        return r(true, "You lash the parts into a raft on the shore. She could carry you off this island: stock food and clean water, pick a calm day, and launch.", notes);
+        return r(true, "You lash the parts into a raft on the shore, room for two. She could carry you off this island: stock food and clean water, pick a calm day, and launch. Two more parts and rope would enlarge her for three.", notes);
+      }
+    },
+    enlarge: {
+      bill: () => ({ raftpart: 2, rope: 1 }),
+      prep(c, E) {
+        const { s } = c;
+        if (!s.raft || E.raftSize(s) === 2 || s.raft.hull < 100) return null; // refused in place, or walked to by approach
+        return gatherFor(c, E, { raftpart: 2, rope: 1 }, "enlarging the raft");
+      },
+      run(c, E) {
+        const { s, r, inv, spend } = c;
+        if (!s.raft) return r(false, "You have no raft to enlarge. Assemble one on the shore from raft parts.");
+        if (!E.raftHere(s)) return r(false, "Your raft waits at " + s.raft.x + "," + s.raft.y + ". Go to it to enlarge it.");
+        if (E.raftSize(s) === 2) return r(false, "The raft already has room for three, the whole party.");
+        if (s.raft.hull < 100) return r(false, "Mend the raft first (1 raft part and 1 rope), then enlarge her.");
+        if (inv.raftpart < 2 || inv.rope < 1) return r(false, "Enlarging the raft takes 2 raft parts and 1 rope.");
+        inv.raftpart -= 2; inv.rope--;
+        const notes = spend(), note = E.useTool(s, "hammer"); if (note) notes.push(note);
+        s.raft.size = 2;
+        notes.push(...E.moodGrant(s, "hopeful"));
+        return r(true, "You lash a second deck alongside the first. The raft has room for three now — the whole party.", notes);
       }
     },
     launch: {
       bill: () => ({}),
       run(c, E) {
-        const { s, rng, r, inv, spend } = c;
+        const { s, rng, r, opts, spend } = c;
         if (!s.raft) return r(false, "You have no raft. Assemble one on the shore from raft parts.");
         if (!E.raftHere(s)) return r(false, "Your raft waits at " + s.raft.x + "," + s.raft.y + ".");
-        const odds = E.raftOdds(s), lost = E.raftLostOdds(s), sea = E.weatherOf(s);
-        // Supplies go aboard and are spent win or lose: ready food first, then the clean water.
-        let foodLeft = 4;
-        for (const k of E.FOOD.filter(k => !E.Items[k].eat.cooksTo)) { const take = Math.min(foodLeft, inv[k]); if (take) { E.unstock(s, k, take); foodLeft -= take; } }
-        const w = E.carried(s); E.setWater(s, Math.max(0, w.clean - 4), w.dirty, w.risk);
-        const roll = rng(), fateRoll = roll < odds ? null : rng();
+        // Departure is the hero's choice (M2): who boards, who stays, what
+        // supplies go aboard, and whether each companion asked will sail.
+        // A refusal holds the launch with no time or supplies spent.
+        const plan = planRaftLaunch(s, opts || {}, rng);
+        if (!plan.ok) return r(false, plan.msg, plan.notes);
+        takeRaftSupplies(s, plan);
+        const roll = rng();
+        const fateRolls = roll < plan.odds ? [] : plan.boarded.map(() => rng());
         const notes = spend();
-        if (roll < odds) {
-          finishRaftEscape(s); // who the raft takes: the branch-6 seam (actors/rescue.js)
-          return r(true, "You push the raft out through the surf and sail. Days later, a ship's lookout spots your sail. You are rescued!", notes);
-        }
-        if (fateRoll < lost) {
-          // Lost at sea is this actor's death (C6): companions ashore carry
-          // on under a new hero; a lone hero's game ends as before. The
-          // raft is gone either way.
-          s.raft = null; s.hp = 0;
-          const actor = aliveActors(s).find(a => a.char === s.char) || heroOf(s);
-          notes.push(...handleDeath(s, actor, "lost at sea", { grave: false }));
-          return r(false, "The sea takes the raft apart far from shore. You are lost at sea.", notes);
-        }
-        s.raft.hull -= 35;
-        s.wet = 100; s.warmth = Math.max(0, s.warmth - 20); s.hunger = Math.max(0, s.hunger - 15); s.thirst = Math.max(0, s.thirst - 15);
-        if (s.injury < E.MAX_LEVEL) s.injury++;
-        if (s.raft.hull <= 0) {
-          s.raft = null; E.stock(s, "planks", 2);
-          return r(false, "The " + sea + " sea throws you back on the shore, hurt and soaked, and the raft breaks up. You salvage 2 planks from the wreckage.", notes);
-        }
-        return r(false, "The " + sea + " sea throws you back on the shore, hurt and soaked, and the raft is battered (hull " + s.raft.hull + "/100). Mend it, stock up, and pick a calmer day.", notes);
+        const out = resolveRaftVoyage(s, plan, roll, fateRolls);
+        return r(out.ok, out.msg, [...notes, ...out.notes]);
       }
     },
     feed: {

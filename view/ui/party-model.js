@@ -38,6 +38,10 @@ export const taskText = task => !task ? "" : task.reason && !task.label.includes
   ? task.label + " — " + task.reason : task.label;
 export function chips(party) {
   const out = [];
+  if (party?.crisis) out.push({ id: null, name: party.crisis.name, initial: "!",
+    colour: "#c0392b", moodBand: null, stance: null, stanceIcon: "signal", crisis: true,
+    taskText: (party.crisis.stage === "done" ? "stole supplies" : CRISIS_WORDS[party.crisis.kind].chip)
+      + " · " + party.crisis.ticksLeft + "h — tap to answer", newcomer: false });
   if (party?.rescue) out.push({ id: null, name: "Rescue boat", initial: "!", colour: "#c9a83c",
     moodBand: null, stance: null, stanceIcon: "signal", rescue: true,
     taskText: "room for " + party.rescue.room + " · " + party.rescue.ticksLeft + "h left — choose who boards",
@@ -154,4 +158,48 @@ export function boardLabel(party, selected) {
   if (!names.length) return "Choose who boards";
   const left = rescueRows(party, selected).filter(c => !c.selected).map(c => c.name);
   return "Board: " + names.join(" & ") + (left.length ? " — leave " + left.join(" & ") : "");
+}
+
+// ---- Raft departure (M2) and conduct crisis (L3) ----
+export const CRISIS_WORDS = {
+  theft: { chip: "may steal", title: "Supplies at risk",
+    text: n => n + " has been eyeing the stores and counting shares aloud. Left alone, supplies will go missing." },
+  desertion: { chip: "may desert", title: "A companion may desert",
+    text: n => n + " packs and repacks their bag and talks about the far side of the island. Left alone, they will desert with their own pack." },
+  mutiny: { chip: "may mutiny", title: "Mutiny is brewing",
+    text: n => n + " is gathering support against your leadership, openly now. Left alone, they may take over the party or leave with their supporters." }
+};
+export function crisisChoices(party) {
+  const c = party?.crisis;
+  if (!c) return [];
+  return [
+    { id: "confront", label: c.stage === "done" ? "Confront and demand it back" : "Confront them" },
+    { id: "share", label: "Share your own supplies" },
+    { id: "letGo", label: c.kind === "theft" ? "Let it go" : "Let them go" },
+    { id: "later", label: "Not yet" }
+  ];
+}
+export function raftRows(party, selected) {
+  return (party?.raft?.candidates || []).map(c => ({ ...c,
+    selected: (selected || []).includes(c.id),
+    note: (c.here ? "at the raft" : c.dist + " tiles from the raft — gather first")
+      + " · " + c.food + " food, " + c.water + " water in pack"
+      + (c.bondLabel ? " · " + c.bondLabel : "") }));
+}
+export function defaultRaftBoard(party) {
+  const r = party?.raft;
+  if (!r) return [];
+  return [...r.candidates].filter(c => c.here)
+    .sort((a, b) => (b.hero - a.hero) || a.id - b.id).slice(0, r.capacity).map(c => c.id);
+}
+export const SUPPLY_CHOICES = [
+  { value: 0, label: "No supplies" }, { value: 2, label: "Light (2 of each)" },
+  { value: 4, label: "Full (4 of each)" }
+];
+export function raftLaunchLabel(party, selected) {
+  const rows = raftRows(party, selected);
+  const names = rows.filter(c => c.selected).map(c => c.name);
+  if (!names.length) return "Choose who boards";
+  const left = rows.filter(c => !c.selected).map(c => c.name);
+  return "Launch: " + names.join(" & ") + (left.length ? " — leave " + left.join(" & ") : "");
 }

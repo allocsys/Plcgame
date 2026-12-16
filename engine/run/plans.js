@@ -55,6 +55,12 @@ export function sanitizePlan(raw, world) {
     else if (act === "search") { const item = s && typeof s === "object" ? String(s.item || s.to || "").toLowerCase() : ""; const kind = Sites.KINDS.includes(item) ? item : kindOf(item); steps.push(Sites.KINDS.includes(kind) ? { act, item: kind } : { act }); }
     else if (act === "repair") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(TOOLS[item] || GARMENTS[item] || SLOTS.includes(item) ? { act, item } : { act }); }
     else if (act === "strip") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(SLOTS.includes(item) || GARMENTS[item] ? { act, item } : { act }); }
+    else if (act === "launch") {
+      const boarded = s && typeof s === "object" && Array.isArray(s.boarded)
+        ? [...new Set(s.boarded.filter(n => isInt(n) && n >= 0))].slice(0, 3) : null;
+      const supplies = s && typeof s === "object" && [0, 2, 4].includes(s.supplies) ? s.supplies : null;
+      steps.push({ act, ...(boarded?.length ? { boarded } : {}), ...(supplies != null ? { supplies } : {}) });
+    }
     else if (act === "boil" || (act === "drink" && s && typeof s === "object" && s.boil === true)) steps.push({ act: "drink", boil: true }); // one meaning: boil, then drink
     else {
       const want = s && typeof s === "object" ? wantOf(act, s.want) : null;

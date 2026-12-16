@@ -51,12 +51,12 @@ test("badges stay capped and grouped in a rich late-game camp", () => {
   assert.ok(texts.some(t => t.startsWith(Object.keys(tools).length + " tools")), "gear badge counts the kit: " + texts.join(" | "));
   assert.ok(!texts.some(t => /spear \d|stone axe/.test(t)), "no individual tool badges");
   assert.ok(texts.includes("hopeful 14") && !texts.includes("mood: hopeful"), "same-name effect replaces the mood band");
-  assert.ok(texts.includes("raft 85/100") && !b.find(x => x.text == "raft 85/100").cls, "a scratched raft is not an alarm");
+  assert.ok(texts.includes("raft 85/100 · room 2") && !b.find(x => x.text == "raft 85/100 · room 2").cls, "a scratched raft is not an alarm");
   assert.ok(texts.some(t => t.includes("fire") && t.includes("garden ripe")), "camp state grouped");
   assert.ok(texts.some(t => t.includes("4 stored") && t.includes("2 traps set")), "stores and traps grouped");
   const battered = Hud.badges({ ...rich, raft: { x: g.x, y: g.y, hull: 30 } }, w);
-  assert.equal(battered.find(x => x.text == "raft 30/100").cls, "bad", "a hull under 40 warns");
-  assert.ok(battered.findIndex(x => x.text == "raft 30/100") < battered.findIndex(x => x.text == "hopeful 14"), "danger ahead of effects");
+  assert.equal(battered.find(x => x.text == "raft 30/100 · room 2").cls, "bad", "a hull under 40 warns");
+  assert.ok(battered.findIndex(x => x.text == "raft 30/100 · room 2") < battered.findIndex(x => x.text == "hopeful 14"), "danger ahead of effects");
   const worn = Hud.badges({ ...rich, tools: { ...tools, line: 3 } }, w);
   const gear = worn.find(x => x.icon == "tools");
   assert.equal(gear.cls, "bad"); assert.match(gear.text, /fishing line 3$/, "the tool nearest breaking is named");

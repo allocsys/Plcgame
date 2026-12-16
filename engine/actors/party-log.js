@@ -12,7 +12,7 @@ import { actorName } from "./actor.js";
 export const PARTY_LOG_MAX = 24; // entries kept; older party memory falls off
 export const PARTY_LOG_TEXT = 120; // chars per entry
 export const PARTY_LOG_KINDS = ["join", "refuse", "arrival", "death", "takeover", "rescue",
-  "left", "boarded", "conduct", "lesson", "signal"];
+  "left", "boarded", "conduct", "lesson", "signal", "warning", "theft", "desertion", "mutiny", "return"];
 
 const cleanText = v => typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, PARTY_LOG_TEXT) : "";
 
@@ -55,6 +55,7 @@ export function memoryLine(s, actor) {
   const name = actorName(actor);
   if (actor.hp <= 0) return name + " " + (actor.deathCause || "died") + ".";
   if (actor.fate === "rescued") return name + " was taken off the island by boat.";
+  if (actor.fate === "deserted") return name + " deserted the party.";
   const together = actor.rel?.together || 0;
   if (together >= 24) return name + " has survived " + Math.floor(together / 24) + " day"
     + (together >= 48 ? "s" : "") + " beside the party.";

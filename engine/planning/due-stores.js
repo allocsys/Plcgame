@@ -79,7 +79,7 @@ export function trapDue(s, act, goal, q) {
 // a fire already burning, else a fire lit for the purpose when the wood is in hand. Pressing needs,
 // urgent goals and a mood already comforted all skip it; the signal fire is left to the player (10 wood
 // is too dear to spend unasked).
-const COMFORT_SKIP = ["eat", "cook", "fire", "stoke", "wait", "sleep", "signal", "treat", "drink", "boil", "fill", "goto", "shelter", "bed", "raft", "launch", "flash", "respects"];
+const COMFORT_SKIP = ["eat", "cook", "fire", "stoke", "wait", "sleep", "signal", "treat", "drink", "boil", "fill", "goto", "shelter", "bed", "raft", "enlarge", "launch", "flash", "respects"];
 export function comfortDue(s, act, goal, q) {
   if (!q.acts[act]?.labour || COMFORT_SKIP.includes(goal) || Mood.moodOf(s) >= 40) return null;
   if (["hunger", "thirst", "warmth", "energy"].some(k => s[k] < 35)) return null; // a pressing need comes first

@@ -24,7 +24,7 @@ export function journalOf(save) {
   // Party permadeath (C6): the journal names the party's dead and rescued;
   // the run locked only when nobody was left, so this is the whole party.
   const party = (g.actors || []).length > 1 ? (g.actors || []).slice(1).map(a =>
-    (a.char?.name || "A companion") + (a.hp <= 0 ? " " + (a.deathCause || "died") : a.fate === "rescued" ? " was taken off the island" : " was left on the island") + ".") : [];
+    (a.char?.name || "A companion") + (a.hp <= 0 ? " " + (a.deathCause || "died") : a.fate === "rescued" ? " was taken off the island" : a.fate === "deserted" ? " deserted the party" : " was left on the island") + ".") : [];
   return [...head, ...party, ...story].slice(0, 6).concat("The last page is dated day " + Sv.dayNum(g.time) + ".");
 }
 export const deathRecord = save => ({ name: save.g.char.name, bg: save.g.char.bg, age: save.g.char.age, days: Sv.dayNum(save.g.time), cause: save.g.cause || "died", journal: journalOf(save) });

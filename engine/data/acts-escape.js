@@ -23,11 +23,15 @@ export const escapeMeta = (D) => ({
     skill: "firemaking", trains: ["firemaking"], worky: true, labour: true,
   },
   raft: {
-    ticks: 8, base: null, needs: "3 raft parts on the shore (or 1 part and 1 rope at a damaged raft to mend it)", info: "assemble a raft on the shore from 3 raft parts made at a workbench, then launch to sail for rescue; at a damaged raft, mend it with 1 part and 1 rope",
+    ticks: 8, base: null, needs: "3 raft parts on the shore (or 1 part and 1 rope at a damaged raft to mend it)", info: "assemble a raft on the shore from 3 raft parts made at a workbench (room for two), then launch to sail for rescue; at a damaged raft, mend it with 1 part and 1 rope",
     skill: "building", trains: ["building"], worky: true, labour: true, at: "shore",
   },
+  enlarge: {
+    ticks: 8, base: null, needs: "a sound raft here, 2 raft parts and 1 rope", info: "enlarge the raft at the shore with 2 more raft parts and 1 rope, so she has room for three, the whole party",
+    skill: "building", trains: ["building"], worky: true, labour: true, at: "raft",
+  },
   launch: {
-    ticks: 6, base: null, needs: "a raft here", info: "launch the raft and sail for rescue: the odds ride on the weather, the hull and the food and clean water aboard; failure usually washes you back hurt, and foul weather can lose you at sea. Never done unasked",
+    ticks: 6, base: null, needs: "a raft here", info: "launch the raft and sail for rescue: the odds ride on the weather, the hull, the load and the food and clean water aboard; failure usually washes the boarded back hurt, and foul weather can lose them at sea. With a party, who boards is a choice (boarded: actor ids, supplies: 0, 2 or 4 of each kind) and companions may refuse a foul sea. Never done unasked",
     skill: "building", trains: ["building"], worky: true, labour: true, at: "raft",
   },
   feed: {

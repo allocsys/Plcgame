@@ -121,6 +121,15 @@ async function story(list, res) {
   add("n", Turn.narrate(res.events, S.g, S.world));
 }
 async function run(plan, label) {
+  // M2: a party launch is a deliberate departure choice, never a tap that
+  // leaves someone behind — ask who boards and what supplies go, then run
+  // the same plan with the explicit step. AI plans bypass this and meet
+  // the engine's own refusal instead.
+  const launchStep = (plan?.steps || []).find(s => s.act === "launch" && !s.boarded);
+  if (launchStep && S.g.raft && Survival.partySize(S.g) > 1 && !S.g.over) {
+    return party.openRaft((boarded, supplies) => run(
+      { ...plan, steps: plan.steps.map(s => s === launchStep ? { ...s, boarded, supplies } : s) }, label));
+  }
   thinking = ""; Panels.closeMenu(false); busy = true; ui(); add("you", "> " + label);
   try {
     const before = { injury: S.g.injury, illness: S.g.illness, dog: S.g.dog?.state, ...Turn.partySnapshot(S.g) };

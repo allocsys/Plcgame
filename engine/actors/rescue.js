@@ -8,14 +8,15 @@
 // rescueCompanion. The ending (story/events.js endText) reads fate/death
 // off the actors, so it names who boarded, stayed and died.
 // A lone hero never sees any of this: their third signal rescues at once,
-// exactly as before. Raft capacity is branch 6 (M2): raftBoarding below is
-// the seam — today the raft takes the living party, as it always has.
+// exactly as before. The raft ending (M2) shares the boarding facts below;
+// its departure choice, consent and voyage live in actors/voyage.js.
 import { isInt } from "../core/util.js";
 import { actorName, aliveActors, heroOf } from "./actor.js";
 import { applyRelEvent, refusesToLeave } from "./bond.js";
 import { recordConduct } from "./conduct.js";
 import { dogDist, dogOf } from "./dog.js";
 import { recordParty } from "./party-log.js";
+import { raftCapacity } from "../items/raft.js";
 
 // Tuning (starting values): the boat waits half a day; it usually has room
 // for all but one, sometimes for everyone — waiting for a bigger boat is
@@ -77,7 +78,7 @@ export function boardRescue(s, ids) {
   if (!heroBoarded && boarded.length)
     recordConduct(s, "rescueCompanion", { targets: left.filter(a => a !== hero) });
   for (const a of boarded) {
-    a.fate = "rescued"; a.task = null; a.order = null;
+    a.fate = "rescued"; a.fateAt = s.time; a.task = null; a.order = null;
     recordParty(s, "boarded", a, actorName(a) + " boarded the rescue boat.");
   }
   for (const a of left)
@@ -115,22 +116,58 @@ export function dismissRescue(s, expired = false) {
 export const expireRescue = s => s?.rescue && !s.over && s.time >= s.rescue.until
   ? dismissRescue(s, true) : null;
 
-// Raft seam for branch 6 (M2 capacity): who a launch takes. Today, as
-// before C6, the living party; branch 6 replaces capacity/boarded here and
-// reuses boardRescue's left-behind conduct and ending facts.
-export function raftBoarding(s) {
-  const alive = aliveActors(s);
-  return { capacity: alive.length, boarded: alive.map(a => a.id), left: [] };
+// Raft boarding facts (M2): capacity by raft size (base 2, enlarged 3),
+// who is chosen to board and who stays. With no ids chosen, the default is
+// everyone living who is already at the raft, hero first in fixed actor
+// order, up to capacity — voyage.js refuses an ambiguous default (someone
+// left by accident) and asks for an explicit choice instead.
+export const RAFT_GATHER = 2; // boarding reach, as at the rescue boat
+export const raftCandidates = s => !s?.raft ? [] : aliveActors(s).map(a => ({
+  id: a.id, name: actorName(a), hero: a === heroOf(s),
+  dist: Math.abs(a.x - s.raft.x) + Math.abs(a.y - s.raft.y),
+  here: Math.abs(a.x - s.raft.x) + Math.abs(a.y - s.raft.y) <= RAFT_GATHER
+}));
+export function raftBoarding(s, ids) {
+  const alive = aliveActors(s), capacity = raftCapacity(s);
+  const wanted = Array.isArray(ids) ? [...new Set(ids)] : null;
+  const boarded = wanted ? alive.filter(a => wanted.includes(a.id))
+    : alive.filter(a => Math.abs(a.x - (s.raft?.x ?? a.x)) + Math.abs(a.y - (s.raft?.y ?? a.y)) <= RAFT_GATHER)
+        .slice(0, Math.max(capacity, alive.length === 1 ? 1 : 0));
+  return { capacity, boarded: boarded.map(a => a.id),
+    left: alive.filter(a => !boarded.includes(a)).map(a => a.id) };
 }
-export function finishRaftEscape(s) {
-  const { boarded } = raftBoarding(s);
-  for (const a of aliveActors(s)) if (boarded.includes(a.id)) {
-    a.fate = "rescued"; a.task = null; a.order = null;
+
+// A raft voyage that made it (voyage.js decided the rolls): the boarded are
+// rescued, whoever stayed is left behind at the usual conduct cost when the
+// hero sails, and sending companions while staying is credited. Hero aboard
+// ends the game; hero ashore, the game goes on without the raft.
+export function finishRaftEscape(s, boardedIds, opts = {}) {
+  const alive = aliveActors(s), hero = heroOf(s);
+  const boarded = alive.filter(a => (boardedIds || []).includes(a.id));
+  const left = alive.filter(a => !boarded.includes(a));
+  const heroBoarded = boarded.includes(hero), notes = [...(opts.notes || [])];
+  if (heroBoarded && left.length) {
+    recordConduct(s, "leftBehind", { targets: left });
+    for (const a of left) if (refusesToLeave(a)) {
+      applyRelEvent(a, "leftBehind", 0.5); // devoted: being left is a second wound
+      notes.push(actorName(a) + " has to be held back from the raft.");
+    }
+  }
+  if (!heroBoarded && boarded.length)
+    recordConduct(s, "rescueCompanion", { targets: left.filter(a => a !== hero) });
+  for (const a of boarded) {
+    a.fate = "rescued"; a.fateAt = s.time; a.task = null; a.order = null;
     recordParty(s, "boarded", a, actorName(a) + " sailed away on the raft.");
   }
-  s.escaped = s.over = true; s.cause = "rescued by raft";
-  s.ending = { via: "raft", dog: false };
-  return boarded;
+  for (const a of left)
+    recordParty(s, heroBoarded ? "left" : "rescue", a,
+      actorName(a) + (heroBoarded ? " was left behind on the island." : " stayed on the island."));
+  s.raft = null;
+  if (heroBoarded) {
+    s.escaped = s.over = true; s.cause = "rescued by raft";
+    s.ending = { via: "raft", dog: !!opts.dog };
+  }
+  return { boarded: boarded.map(a => a.id), left: left.map(a => a.id), heroBoarded, notes };
 }
 
 // Ending facts off the actors: who boarded, who is still on the island,
@@ -140,7 +177,8 @@ export function endingFacts(s) {
   const actors = Array.isArray(s?.actors) ? s.actors : [];
   return {
     boarded: actors.filter(a => a.fate === "rescued").map(actorName),
-    left: actors.filter(a => a.hp > 0 && a.fate !== "rescued").map(actorName),
+    left: actors.filter(a => a.hp > 0 && !a.fate).map(actorName),
+    deserted: actors.filter(a => a.hp > 0 && a.fate === "deserted").map(actorName),
     died: actors.filter(a => a.hp <= 0).map(a => ({ name: actorName(a), cause: a.deathCause || "died" })),
     dog: !!s?.ending?.dog, via: s?.ending?.via || null
   };

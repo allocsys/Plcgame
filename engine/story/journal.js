@@ -30,9 +30,19 @@ let __api;
       out.push(h("The party"), ul(g.actors.map((a, i) => (a.char?.name || "A companion")
         + (i === 0 ? " (you)" : "") + " — " + (a.hp <= 0 ? (a.deathCause || "dead")
           : a.fate === "rescued" ? "rescued, gone from the island"
+          : a.fate === "deserted" ? "deserted the party"
           : "hp " + a.hp + "/" + a.max + ", mood " + Mood.band(a).kind
             + (i ? ", bond " + Survival.bondLabel(a) : "")))));
       out.push(p(conductLine(g) + " Rations: " + (g.ration || "equal") + "."));
+      { const c = Survival.activeCrisis(g);
+        if (c && !g.over) { const a = g.actors.find(x => x.id === c.actorId);
+          out.push(p("Crisis: " + (a?.char?.name || "A companion")
+            + (c.stage === "done" ? " stole supplies and has not answered for it"
+              : c.kind === "mutiny" ? " is gathering support for a mutiny"
+              : c.kind === "desertion" ? " may desert the party"
+              : " may steal supplies")
+            + " — about " + Math.max(0, c.until - g.time)
+            + " hours to confront them, share supplies, or let it go.", "qfail")); } }
       const log = partyLogLines(g, 8);
       if (log.length) out.push(h("Party turning points"), ul(log));
     }
@@ -59,8 +69,9 @@ let __api;
       ...(g.benches || []).map(([x, y]) => "workbench at " + x + "," + y + " (advanced tools and arrows are made and mended there)")
     ];
     if (buildings.length) out.push(h("Buildings"), ul(buildings));
-    if (g.raft) out.push(h("Raft"), p("Your raft waits at " + g.raft.x + "," + g.raft.y + ", hull " + g.raft.hull + "/100. Launch odds in this weather, with what you carry: about " + Math.round(Survival.raftOdds(g) * 100) + "%. Food and clean water aboard steady her; a calm day and a sound hull are worth waiting for."));
-    else if ((g.inv.raftpart || 0) > 0) out.push(h("Raft"), p("Raft parts in the pack: " + g.inv.raftpart + "/" + Survival.RAFT_PARTS + ". Three parts assemble a raft on the shore."));
+    if (g.raft) out.push(h("Raft"), p("Your raft waits at " + g.raft.x + "," + g.raft.y + ", hull " + g.raft.hull + "/100, room for " + Survival.raftCapacity(g) + ". Launch odds in this weather, with what you carry: about " + Math.round(Survival.raftOdds(g) * 100) + "%. Food and clean water aboard steady her; a calm day and a sound hull are worth waiting for."
+      + (Survival.raftSize(g) === 1 ? " Two more raft parts and a rope enlarge her for the whole party of three." : " She can carry the whole party.")));
+    else if ((g.inv.raftpart || 0) > 0) out.push(h("Raft"), p("Raft parts in the pack: " + g.inv.raftpart + "/" + Survival.RAFT_PARTS + ". Three parts assemble a raft on the shore, room for two; two more parts and rope enlarge her for three."));
     if (Survival.torchLit(g)) out.push(p("A torch burns in your hand (" + (g.torchUntil - g.time) + " ticks left)."));
     { const d = Survival.dogOf(g);
       if (d.seen) out.push(h("Companion"), p(d.state === "dead" ? d.name + " is dead. The camp is quieter without him."

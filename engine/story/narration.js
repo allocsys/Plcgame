@@ -32,6 +32,8 @@ export function moments(before, g, world, trail, marks) {
       if (!is) continue;
       if (was.hp > 0 && is.hp <= 0) list.push(was.name + " dies");
       else if (was.fate !== "rescued" && is.fate === "rescued") list.push(was.name + " is taken off the island");
+      else if (was.fate !== "deserted" && is.fate === "deserted") list.push(was.name + " deserts the party");
+      else if (was.fate === "deserted" && !is.fate) list.push(was.name + " returns to the party");
       else if (is.injury > was.injury && was.id !== before.heroId) list.push(was.name + " is hurt");
     }
     for (const is of now.party) if (!before.party.some(a => a.id === is.id)) list.push(is.name + " joins the party");
@@ -119,6 +121,7 @@ const FLAVOUR = {
   cure: ["Salt worked into every cut.", "Food put by for leaner days."],
   light: ["Flame in hand against the dark.", "The torch spits and steadies."],
   raft: ["Lashing by lashing, a way off.", "Timbers bound against the sea."],
+  enlarge: ["A second deck, lashed alongside.", "Room for everyone, now."],
   launch: ["Surf, spray and open water.", "The island falls behind."],
   feed: ["A tail thumps the ground.", "Eager eyes watch your hand."],
   call: ["Paws patter somewhere close.", "A bark answers."],

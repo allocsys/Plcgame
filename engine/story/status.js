@@ -13,7 +13,7 @@ import { FIRE_LEVELS, STORE_CAP, benchHere, fireLevelAt, gardenRipe, hutHere, lo
 import { GARMENTS, SLOTS, bedHere, overheating, stiff, wearFactor, wetLabel } from "../items/clothing.js";
 import { torchLit } from "../items/fire.js";
 import { PERISH } from "../items/food.js";
-import { RAFT_PARTS, raftOdds } from "../items/raft.js";
+import { RAFT_PARTS, raftCapacity, raftOdds, raftSize } from "../items/raft.js";
 import { goingOff } from "../items/spoilage.js";
 import { TOOLS, toolKnown, toolUses } from "../items/tools.js";
 import { TRAPS } from "../items/traps.js";
@@ -62,7 +62,7 @@ export function statusText(s, world) {
     + ((s.benches || []).length ? "Workbenches at " + s.benches.map(([x, y]) => x + "," + y).join("; ") + (benchHere(s) ? " (you stand at one: advanced tools and arrows can be made and mended)" : " (goto bench; advanced tools and arrows are made there)") + ". " : "")
     + (lookoutHere(s) && weatherOf(s) !== "fog" ? (() => { const near = [...new Set(animals(world).filter(a => Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2).map(a => ANIMALS[a.kind].sign))]; return near.length ? "From the lookout: " + near.join(", ") + " nearby. " : ""; })() : "")
     + (torchLit(s) ? "A lit torch burns in your hand (" + (s.torchUntil - s.time) + " ticks left). " : "")
-    + (s.raft ? "Your raft waits at " + s.raft.x + "," + s.raft.y + " (hull " + s.raft.hull + "/100; launch to sail, odds about " + Math.round(raftOdds(s) * 100) + "% in this weather with what you carry). " : (s.inv.raftpart || 0) ? "Raft parts in the pack: " + s.inv.raftpart + "/" + RAFT_PARTS + " (raft assembles them on the shore). " : "")
+    + (s.raft ? "Your raft waits at " + s.raft.x + "," + s.raft.y + " (hull " + s.raft.hull + "/100, room for " + raftCapacity(s) + (raftSize(s) === 1 ? "; enlarge with 2 raft parts and 1 rope for room for three" : "") + "; launch to sail, odds about " + Math.round(raftOdds(s) * 100) + "% in this weather with what you carry). " : (s.inv.raftpart || 0) ? "Raft parts in the pack: " + s.inv.raftpart + "/" + RAFT_PARTS + " (raft assembles them on the shore, room for two). " : "")
     + (dogPresent(s) || ["gone", "dead"].includes(dogOf(s).state) && dogOf(s).seen ? "Dog: " + dogLabel(s) + (dogOf(s).state === "wild" ? " at the edge of camp (feed the dog to win him over)" : dogOf(s).state === "taming" ? " (feed the dog to win him over)" : dogOf(s).state === "tamed" ? " (feed the dog, call the dog, tell the dog to stay)" : "") + ". " : "")
     + (dogWith(s) && weatherOf(s) !== "fog" ? (() => { const near = [...new Set(animals(world).filter(a => Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2 && ANIMALS[a.kind].hunt != null).map(a => ANIMALS[a.kind].sign))]; return near.length ? dogOf(s).name + " scents " + near.join(", ") + " nearby. " : ""; })() : "")
     + (Dreams.milestoneList(s).length ? "Milestones marked: " + Dreams.milestoneList(s).map(m => m.label.toLowerCase() + " (day " + m.day + ")").join(", ") + ". " : "")

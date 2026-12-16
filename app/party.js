@@ -27,7 +27,7 @@ export function createParty(D) {
   const companions = () => Survival.actorsOf(g()).slice(1).filter(a => a.hp > 0);
   const actorById = id => Survival.actorsOf(g()).find(a => a.id === id);
   const partyData = () => Hud.party(g());
-  let seenNewcomer = "", seenRescue = ""; // prompts show once, then their chip reopens them
+  let seenNewcomer = "", seenRescue = "", seenCrisis = ""; // prompts show once, then their chip reopens them
 
   // Candidate picker after hero creation: the pool derives from the new
   // game's seed, so the same seed always offers the same faces. Confirm
@@ -41,12 +41,16 @@ export function createParty(D) {
   // Strip + menu entry + the one-time arrival prompt, called from ui().
   function drawParty() {
     const data = partyData();
-    PartyView.strip(data, { onActor: openActor, onNewcomer: () => openArrival(), onRescue: openRescue });
+    PartyView.strip(data, { onActor: openActor, onNewcomer: () => openArrival(), onRescue: openRescue, onCrisis: openCrisis });
     const menuBtn = D.$("#pbtn");
-    if (menuBtn) menuBtn.hidden = !(data.actors.some(a => !a.hero && a.alive) || data.newcomer || data.rescue);
+    if (menuBtn) menuBtn.hidden = !(data.actors.some(a => !a.hero && a.alive) || data.newcomer || data.rescue || data.crisis);
     if (data.rescue && !D.busy && !g().over) {
       const key = data.rescue.x + "," + data.rescue.y + ":" + data.rescue.room + ":" + (g().time + data.rescue.ticksLeft);
       if (key !== seenRescue && !document.querySelector("dialog[open]")) { seenRescue = key; openRescue(); }
+    }
+    if (data.crisis && !D.busy && !g().over) {
+      const key = data.crisis.kind + ":" + data.crisis.stage + ":" + data.crisis.actorId + ":" + (g().time + data.crisis.ticksLeft);
+      if (key !== seenCrisis && !document.querySelector("dialog[open]")) { seenCrisis = key; openCrisis(); }
     }
     const n = data.newcomer;
     if (n && !D.busy && !g().over) {
@@ -101,6 +105,31 @@ export function createParty(D) {
         PartyView.close(); D.persist(); D.ui();
       }
     });
+  }
+
+  // Raft departure (M2): the dialog picks who boards and the supplies cap;
+  // the confirmed choice goes back as an explicit launch step.
+  function openRaft(onLaunch) {
+    const data = partyData();
+    if (!data.raft) return PartyView.close();
+    PartyView.raft(data, {
+      onLaunch: (ids, supplies) => { PartyView.close(); onLaunch(ids, supplies); }
+    });
+  }
+
+  // Conduct crisis (L3): confront / share / let go; the engine resolves.
+  function answerCrisis(choice) {
+    const res = Survival.resolveCrisis(g(), choice);
+    D.add(res.ok ? "n" : "dice", res.msg);
+    for (const line of res.notes || []) D.add("n", line);
+    PartyView.close(); D.persist(); D.ui();
+    if (g().over) D.finish?.();
+    return res;
+  }
+  function openCrisis() {
+    const data = partyData();
+    if (!data.crisis) return PartyView.close();
+    PartyView.crisis(data, { onCrisisChoice: answerCrisis });
   }
 
   function openActor(id) {
@@ -178,6 +207,16 @@ export function createParty(D) {
   // before plain commands and the AI: "Mara, guard the camp" is a proposal,
   // never a hero step. Returns true when handled.
   function handleText(text) {
+    // A crisis answer typed plainly: "confront Mara", "share with Mara",
+    // "let Mara go" — only while a crisis is open.
+    if (Survival.activeCrisis(g())) {
+      const m = String(text).trim().toLowerCase().match(/^(confront|share(?: with)?|let(?: them| \w+)? go)\b/);
+      if (m) {
+        D.add("you", "> " + text);
+        answerCrisis(m[1].startsWith("confront") ? "confront" : m[1].startsWith("share") ? "share" : "letGo");
+        return true;
+      }
+    }
     const names = companions().map(a => Survival.actorName(a));
     const parsed = Intent.parseProposal(text, names);
     if (!parsed) return false;
@@ -195,5 +234,5 @@ export function createParty(D) {
     openActor((data.actors.find(a => !a.hero && a.alive) || data.actors[0]).id);
   }
 
-  return { openPicker, drawParty, openArrival, openActor, openTalk, openParty, openRescue, handleText };
+  return { openPicker, drawParty, openArrival, openActor, openTalk, openParty, openRescue, openRaft, openCrisis, handleText };
 }

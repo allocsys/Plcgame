@@ -179,15 +179,16 @@ export function drawBench(x, p, s) {
 }
 // A raft on the shore, still as a rack frame so it paints into the static layers: lashed logs, a mast and
 // a leaf sail, torn when the hull is battered.
-export function drawRaft(x, p, s, hull = 100) {
+export function drawRaft(x, p, s, hull = 100, size = 1) {
   ell(x, p.x, p.y + 2.2 * s, 11 * s, 3 * s, "rgba(0,0,0,.3)");
-  for (let n = -2; n <= 2; n++) {
+  const logs = size === 2 ? 3 : 2; // an enlarged raft is visibly broader
+  for (let n = -logs; n <= logs; n++) {
     const dx = n * 3.6, dy = Math.abs(n) * .7;
     poly(x, [pt(p, s, dx - 1.6, 1.6 + dy), pt(p, s, dx + 1.6, 1.6 + dy), pt(p, s, dx + 1.2, -3.4 + dy), pt(p, s, dx - 1.2, -3.4 + dy)], n % 2 ? "#8a6238" : "#75522e");
     ell(x, p.x + dx * s, p.y + (1.8 + dy) * s, 1.5 * s, .8 * s, "#c9a86a");
   }
-  line(x, pt(p, s, -8.6, -.6), pt(p, s, 8.6, -.6), "#5a4630", 1.1 * s); // lashings
-  line(x, pt(p, s, -8.6, -2.6), pt(p, s, 8.6, -2.6), "#5a4630", 1.1 * s);
+  line(x, pt(p, s, -8.6 - logs, -.6), pt(p, s, 8.6 + logs, -.6), "#5a4630", 1.1 * s); // lashings
+  line(x, pt(p, s, -8.6 - logs, -2.6), pt(p, s, 8.6 + logs, -2.6), "#5a4630", 1.1 * s);
   line(x, pt(p, s, 0, -2), pt(p, s, 0, -17), "#6b4a2e", 1.6 * s); // mast
   if (hull >= 60) poly(x, [pt(p, s, .8, -16.4), pt(p, s, 8.6, -4.4), pt(p, s, .8, -4.4)], "#e8dcc0");
   else poly(x, [pt(p, s, .8, -16.4), pt(p, s, 5.4, -9), pt(p, s, 2.6, -10.4), pt(p, s, 6.8, -4.4), pt(p, s, .8, -4.4)], "#d9c9a8"); // torn sail

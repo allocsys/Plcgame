@@ -9,6 +9,8 @@ import { clamp, seeded } from "../core/util.js";
 import { applyRelEvent, charisma, ensureRel, hasTrait, leading, relOf } from "./bond.js";
 import { campDuplicate, campQuality } from "../planning/camp-sense.js";
 import { recordParty } from "./party-log.js";
+import { crisisLoyalty } from "./conduct.js";
+import { weatherOf } from "../core/weather.js";
 import { reactionLine } from "./react.js";
 
 export const PROPOSAL_KINDS = ["go", "do", "split", "rest", "stance", "share", "join"];
@@ -76,7 +78,8 @@ export function persuasionTerms(s, companion, proposal) {
     + ((hero?.char?.int ?? 3) - 3) * 4 * Math.max(0, fit) + fit * 14
     + (charisma(hero?.char) - 3) * 5
     + (rel.bond - 45) * 0.35 + (rel.respect - 45) * 0.3
-    + (mood - 55) * 0.12 - rel.grievance * 0.25;
+    + (mood - 55) * 0.12 - rel.grievance * 0.25
+    + crisisLoyalty(s, companion); // L3: a selfless hero is backed in a crisis
   let resistance = needUrgency(companion) * (fit > 0.3 ? 4 : 16)
     + (proposal?.risk || 0) * 22;
   if (hasTrait(companion, "cautious")) resistance += 6 + (proposal?.risk || 0) * 10;
@@ -86,6 +89,8 @@ export function persuasionTerms(s, companion, proposal) {
   if (hasTrait(companion, "loyal")) resistance -= 6;
   if (hasTrait(companion, "pragmatic") && fit > 0.3) resistance -= 5; // it works, that is enough
   if (hasTrait(companion, "reckless")) resistance -= (proposal?.risk || 0) * 8;
+  if (["storm", "thunder"].includes(weatherOf(s || {})))
+    resistance -= crisisLoyalty(s, companion) * 0.5; // storm orders land from a trusted leader
   return { pull, resistance, fit };
 }
 

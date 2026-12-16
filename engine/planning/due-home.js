@@ -9,7 +9,7 @@ import { HANG_RANGE } from "./due-stores.js";
 // hungry with nothing ready to eat, he fetches stored food or harvests a ripe plot before looking
 // elsewhere; with a surplus in the pack and a pit near, he stashes it to age slowly; an empty plot
 // and berries to spare, he plants. Building one unasked is never done: that is ordered.
-const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "hearth", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill", "raft", "launch", "flash", "respects", "light", "salt", "cure"];
+const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "hearth", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill", "raft", "enlarge", "launch", "flash", "respects", "light", "salt", "cure"];
 const BUILD_RANGE = 6;
 export function buildingDue(s, act, goal, q) {
   if (!q.acts[act]?.labour || BUILD_SKIP.includes(goal)) return null;
@@ -74,7 +74,7 @@ export function dogDue(s, act, goal, q) {
 // surplus (four or more portions, so the recipe never takes his last meal), a recipe's ingredients
 // are in hand, and a fire burns or wood for one is carried (trail mix needs neither). The meal is
 // cooked and eaten before hard work; pressing needs still interrupt everything else as usual.
-const RECIPE_SKIP = ["cook", "eat", "treat", "sleep", "goto", "drink", "boil", "fill", "wait", "raft", "launch", "flash", "respects"];
+const RECIPE_SKIP = ["cook", "eat", "treat", "sleep", "goto", "drink", "boil", "fill", "wait", "raft", "enlarge", "launch", "flash", "respects"];
 // Ingredient sets mirrored from survival.js RECIPES (the planner cannot require survival.js: it requires the planner).
 const RECIPE_NEEDS = { stew: [{ meat: 1, berries: 1 }], soup: [{ fish: 1, herbs: 1 }, { crab: 1, herbs: 1 }],
   trailmix: [{ dried: 1, berries: 1 }], tea: [{ herbs: 1 }] };

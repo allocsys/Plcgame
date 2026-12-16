@@ -6,6 +6,7 @@ import { recordParty } from "../actors/party-log.js";
 import { expireRescue } from "../actors/rescue.js";
 import { applyRelEvent, ensureRel } from "../actors/bond.js";
 import { decayGrievance, exposureCheck } from "../actors/conduct.js";
+import { dailyExtremes, expireCrisis } from "../actors/extremes.js";
 import { rollArrival } from "../actors/gen.js";
 import { dogTick } from "../actors/dog.js";
 import { predatorTick } from "../actors/predators.js";
@@ -73,6 +74,7 @@ export function tick(s, mode, rng = Math.random, world) {
   if (root && !s.over && s.time > 0 && s.time % DAY_LEN === 0) {
     if (aliveActors(s).length > 1 && exposureCheck(s, rng).exposed)
       notes.push("Your companions have seen through the fine words: the mask slips, and trust drops.");
+    notes.push(...dailyExtremes(s, rng)); // L3: warnings, returns, subsided crises
     const yesterday = weatherOfDay(s.wseed, dayNum(s.time) - 1);
     if (["storm", "thunder"].includes(yesterday)) {
       const n = rollArrival(s, "ashore", seeded(((s.wseed || 1) * 2654435761 + dayNum(s.time) * 40503) >>> 0), world);
@@ -86,6 +88,7 @@ export function tick(s, mode, rng = Math.random, world) {
   }
   const boatGone = expireRescue(s); // C6: the rescue window is real time
   if (boatGone) notes.push(boatGone);
+  if (root && !s.over) notes.push(...expireCrisis(s, rng)); // L3: an ignored warning lands
   return notes;
 }
 

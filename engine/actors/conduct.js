@@ -45,8 +45,20 @@ export const conductLabel = s => {
   const p = perceivedConduct(s);
   return p >= 70 ? "selfless" : p >= 55 ? "fair" : p >= 40 ? "rough" : p >= 25 ? "selfish" : "tyrannical";
 };
-// L3 thresholds, exposed now so later branches share them.
-export const conductRisk = s => ({ desertion: conductOf(s) < 20, mutiny: conductOf(s) < 12, crisisLoyalty: conductOf(s) >= 70 });
+// L3 thresholds (extremes.js judges each companion against these).
+export const conductRisk = s => ({ theft: conductOf(s) < 30, desertion: conductOf(s) < 20,
+  mutiny: conductOf(s) < 12, crisisLoyalty: conductOf(s) >= 70 });
+
+// The other extreme (L3): a selfless hero is backed in a crisis. The bonus
+// (persuasion pull points) needs both the conduct and this companion's bond;
+// a loyal companion adds a little more. Zero at ordinary conduct, so lone
+// and fair-party play are untouched.
+export function crisisLoyalty(s, companion) {
+  const score = conductOf(s), rel = relOf(companion);
+  if (score < 70 || rel.bond < 55) return 0;
+  return clamp((score - 70) * 0.35 + (rel.bond - 55) * 0.12
+    + (hasTrait(companion, "loyal") ? 4 : 0), 0, 14);
+}
 
 // Necessity check: is this apparently selfish choice justified by the facts?
 // ctx may carry heroNeed/compNeed (the need being served, lower is worse),
