@@ -19,6 +19,8 @@
     warmBlooded: { name: "Warm blooded", cost: 2, up: "shrugs off the cold", down: "sweats it out: gets thirsty faster", fx: { cold: 0.7, thirst: 1.2 } },
     quickLearner: { name: "Quick learner", cost: 3, up: "skills grow faster", down: "restless mind: tires faster", fx: { learn: 1.5, tire: 1.15 } },
     nimble: { name: "Nimble", cost: 2, up: "good with his hands", down: "lean: feels the cold", fx: { work: 0.08, cold: 1.2 } },
+    cautious: { name: "Cautious", cost: 0, up: "sees to hunger, thirst and rest early", down: "stops often, so gets less done", fx: { caution: 10 } },
+    reckless: { name: "Reckless", cost: 0, up: "pushes on and gets more done", down: "leaves food, water and rest late", fx: { caution: -10 } },
     weakStomach: { name: "Weak stomach", cost: -3, up: "", down: "gets sick easily", fx: { sick: 1.6 } },
     clumsy: { name: "Clumsy", cost: -2, up: "", down: "worse at every job", fx: { work: -0.08 } },
     chilly: { name: "Feels the cold", cost: -2, up: "", down: "loses warmth faster", fx: { cold: 1.35 } },
@@ -37,13 +39,14 @@
       bg: Object.hasOwn(BACKGROUNDS, o.bg) ? o.bg : "castaway",
       traits: [...new Set(Array.isArray(o.traits) ? o.traits : [])].filter(t => typeof t === "string" && Object.hasOwn(TRAITS, t)).sort()
     };
+    if (out.traits.includes("cautious") && out.traits.includes("reckless")) out.traits = out.traits.filter(t => t !== "cautious" && t !== "reckless"); // one temperament at most
     if (spent(out) > POINTS) { out.traits = out.traits.filter(t => TRAITS[t].cost < 0); out.int = Math.min(out.int, INT.def); }
     return out;
   }
   const MUL = ["hunger", "thirst", "tire", "cold", "sick", "heal", "learn"];
   // All effects of a character combined: traits, age and intelligence.
   function mods(c) {
-    const m = { hp: 0, sneak: 0, work: 0, hurt: 0, hunger: 1, thirst: 1, tire: 1, cold: 1, sick: 1, heal: 1, learn: 1 };
+    const m = { caution: 0, hp: 0, sneak: 0, work: 0, hurt: 0, hunger: 1, thirst: 1, tire: 1, cold: 1, sick: 1, heal: 1, learn: 1 };
     if (!c) return m;
     for (const t of c.traits || []) for (const [k, x] of Object.entries(TRAITS[t]?.fx || {})) m[k] = MUL.includes(k) ? m[k] * x : m[k] + x;
     const age = c.age ?? AGE.def;
@@ -63,7 +66,8 @@
   // (one mistake is enough for most people, two for a slow mind).
   const TOPICS = {
     boil: "Boils water before drinking it", cook: "Cooks raw fish and meat before eating", bed: "Sleeps under cover, not on bare ground",
-    storm: "Builds a shelter before waiting out a storm", treat: "Looks for herbs to treat wounds and illness"
+    storm: "Builds a shelter before waiting out a storm", treat: "Looks for herbs to treat wounds and illness",
+    hunger: "Sorts out food early, having gone badly hungry", thirst: "Looks for water early, having gone badly thirsty", energy: "Rests early, having collapsed once"
   };
   const KNOW_SKILL = { boil: ["medicine", 2], cook: ["cooking", 2], bed: ["building", 3], storm: ["building", 2], treat: ["medicine", 1] };
   const KNOW_INT = { 4: ["boil", "cook"], 5: ["boil", "cook", "bed", "storm"] };
@@ -71,8 +75,8 @@
   function knows(c, xp, lessons, topic) {
     if (!Object.hasOwn(TOPICS, topic)) return false;
     if (BACKGROUNDS[c?.bg]?.knows.includes(topic)) return true;
-    const [sk, lv] = KNOW_SKILL[topic];
-    if (levelOf(xp?.[sk]) >= lv) return true;
+    const [sk, lv] = KNOW_SKILL[topic] || []; // some things are only learned the hard way
+    if (sk && levelOf(xp?.[sk]) >= lv) return true;
     if (Object.entries(KNOW_INT).some(([n, list]) => (c?.int ?? INT.def) >= +n && list.includes(topic))) return true;
     return (lessons?.[topic] || 0) >= lessonsNeeded(c);
   }

@@ -585,6 +585,7 @@
     if (hot && !wasHot) notes.push("You are overheating in these heavy clothes.");
     for (const [k, label] of [["hunger", "You are starving."], ["thirst", "You are parched."], ["warmth", "You are freezing."], ["energy", "You can barely stay awake."]])
       if (before[k] >= LOW && s[k] < LOW) notes.push(label);
+    for (const k of ["hunger", "thirst"]) if (before[k] >= LOW / 2 && s[k] < LOW / 2) { const l = learn(s, k); if (l) notes.push(l); }
     if (s.hp <= 0) { s.over = true; s.cause = s.thirst <= 0 ? "died of thirst" : s.warmth <= 0 ? "froze to death" : s.hunger <= 0 ? "starved" : s.injury >= 2 ? "bled out" : "died of illness"; notes.push("You die: " + s.cause + "."); }
     return notes;
   }
@@ -595,6 +596,7 @@
       notes.push(...tick(s, mode, rng));
       if (!s.over && s.energy <= 0 && mode !== "sleep") {
         notes.push("You collapse from exhaustion.");
+        const l = learn(s, "energy"); if (l) notes.push(l);
         for (let j = 0; j < COLLAPSE_TICKS && !s.over; j++) notes.push(...tick(s, "sleep", rng));
       }
     }
@@ -781,7 +783,7 @@
       hasNear: (s, kind) => !!findNear(world, s, kind),
       travels: (s, act) => !!approach(s, world, act),
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
-      isNight, weather: weatherOf, WOOD
+      isNight, weather: weatherOf, WOOD, LOW
     };
     const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
     // Carry out one step, doing whatever it needs first. needs = interrupt the work for hunger, thirst, cold or exhaustion.
@@ -825,10 +827,10 @@
     }
     // Deal with anything pressing before working on. false = the work has to be dropped.
     function tend(act, goal) {
-      for (const { need, below, early } of Pl.pressing(s, act, goal, q)) {
+      for (const { need, below, giveUp, say: line } of Pl.pressing(s, act, goal, q)) {
         if (stopped || s.over) continue;
         const fits = !need.takes || ctx.budget >= ACTS[need.takes].ticks; // no time left to deal with it: only the fail check below applies
-        if (fits) say(true, need.say);
+        if (fits) say(true, line);
         const enough = Math.max(need.enough, below);
         for (let i = 0; fits && i < 3 && s[need.key] < enough && !stopped && !s.over; i++) {
           const before = s[need.key];
@@ -836,7 +838,7 @@
           if (s[need.key] <= before) break;
         }
         // Still badly off, or help is far and it did not work: the job is left for later.
-        if (need.fail && s[need.key] < (early ? need.below.find : LOW) && !stopped && !s.over) { say(false, need.fail); stopped = "needs"; }
+        if (need.fail && s[need.key] < giveUp && !stopped && !s.over) { say(false, need.fail); stopped = "needs"; }
       }
       return !stopped && !s.over;
     }

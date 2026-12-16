@@ -559,7 +559,7 @@ function openChar(create, legacy) {
   pts.className = "pts";
   const boxes = Object.entries(Character.TRAITS).map(([k, t]) => {
     const l = document.createElement("label"), b = input("checkbox", { value: k }), s = document.createElement("span"), d = document.createElement("small");
-    l.className = "trait"; s.textContent = t.name + " (" + (t.cost > 0 ? t.cost + " points" : "gives " + -t.cost) + ")"; d.textContent = t.up ? "+ " + t.up + " / \u2212 " + t.down : "\u2212 " + t.down; s.append(d); l.append(b, s); return l
+    l.className = "trait"; s.textContent = t.name + " (" + (t.cost > 0 ? t.cost + " points" : t.cost < 0 ? "gives " + -t.cost : "free") + ")"; d.textContent = t.up ? "+ " + t.up + " / \u2212 " + t.down : "\u2212 " + t.down; s.append(d); l.append(b, s); return l
   });
   const read = () => ({ name: name.value, age: +age.value, int: +int.value, bg: bg.value, traits: boxes.map(l => l.firstChild).filter(b => b.checked).map(b => b.value) });
   const sync = () => {

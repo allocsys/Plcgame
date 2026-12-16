@@ -82,3 +82,24 @@ test("work that gets food is not interrupted to get food", () => {
   const s = game({ hunger: 45 }), r = run(s, [{ act: "forage" }]);
   assert.ok(!msgs(r).some(m => m.startsWith("I'm getting hungry")), msgs(r).join("\n"));
 });
+
+test("who he is decides how early he acts", () => {
+  const Pl = createRequire(import.meta.url)("../planner.js"), Ch = createRequire(import.meta.url)("../character.js");
+  const hunger = Pl.NEEDS.find(n => n.key === "hunger");
+  const at = (char, over = {}, level = "find") => Pl.limit(Object.assign(Sv.newGame(world, char), over), hunger, level);
+  const base = at({});
+  assert.equal(base, 50);
+  assert.equal(at({ traits: ["cautious"] }), 60);
+  assert.equal(at({ traits: ["reckless"] }), 40);
+  assert.ok(at({ bg: "survivalist" }) !== base && at({ bg: "office" }) < base);
+  assert.ok(at({ bg: "fisher" }) < base, "skill lets him cut it finer");
+  assert.ok(at({}, { time: 24 * 30 }) > base, "seasoned");
+  assert.ok(at({}, { lessons: Ch.cleanLessons({ hunger: 1 }) }) > base, "learned the hard way");
+  assert.ok(at({ traits: ["reckless"], bg: "fisher" }, {}, "ready") >= 22);
+  assert.deepEqual(Ch.clean({ traits: ["cautious", "reckless"] }).traits, []);
+});
+
+test("going badly hungry teaches him", () => {
+  const s = game({ hunger: 10.5 }), notes = Sv.tick(s, "work", () => 0.9);
+  assert.ok(s.lessons.hunger === 1 && notes.some(n => n.startsWith("Lesson learned")), notes.join(" "));
+});
