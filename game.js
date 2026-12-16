@@ -8,6 +8,9 @@ const newSeed = () => Math.floor(Math.random() * 2147483646) + 1;
 
 let cfg = load("pclCfg"), busy = false, S = Turn.cleanSave(load("pclSurv")) || Turn.fresh(newSeed());
 if (!cfg || typeof cfg != "object" || !DEF[cfg.prov]) cfg = { prov: "anthropic" };
+// Animations: "auto" follows the phone for decoration (fades, weather overlay); "on" keeps them even when the phone asks to reduce motion. Walking and work always play.
+const applyMotion = () => document.body.classList.toggle("motion-on", cfg.motion == "on");
+applyMotion();
 const persist = () => { try { LS.pclSurv = JSON.stringify(S) } catch { } };
 
 // Named games. The running game autosaves in pclSurv; a named one is also copied to its slot when saved or set aside.
@@ -201,7 +204,7 @@ function drawMap() {
 // Play a plan back: walks along the trail, work with a progress bubble, the clock and needs moving, log lines as they happen.
 // Purely visual: the engine has already run the plan. A tap on the world or Escape skips to the end; ?fast and reduced motion skip it all.
 let skip = null; // set while a playback runs
-const instant = () => /[?&]fast\b/.test(location.search) || typeof requestAnimationFrame != "function" || document.hidden || (typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+const instant = () => Turn.instantPlayback({ fast: /[?&]fast\b/.test(location.search), frames: typeof requestAnimationFrame == "function", hidden: document.hidden });
 function bubble(step, p, pos) {
   const b = $("#work");
   b.hidden = !step;
@@ -225,7 +228,7 @@ async function playback(steps, before) {
     const frame = now => {
       const p = Math.max(0, Math.min(1, (now - t0) / step.ms)), t = Math.floor(step.t0 + (step.t1 - step.t0) * p), v = {};
       for (const k in step.v1) v[k] = Math.round(step.v0[k] + (step.v1[k] - step.v0[k]) * p);
-      if (step.kind == "walk") sc.player = Iso.along(step.trail, p * (step.trail.length - 1));
+      if (step.kind == "walk") sc.player = Iso.along(step.trail, Turn.ease(p) * (step.trail.length - 1));
       const ft = step.t0 + (step.t1 - step.t0) * p; // fractional, so the light fades smoothly
       anim = { ...sc, dark: 1 - Survival.daylight(ft) }; drawMap(); paintSky(ft);
       paintClock(t); paintMeters(v);
@@ -341,7 +344,7 @@ function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
 const OPEN = "[OPENING] I wake up on the shore.";
 const OFFLINE = "You wake up on the shore of an unknown island. Type a command like fish or chop wood, or tap the map to walk. Add an AI key in settings (the gear) for the full story.";
 function start() { if (S.log.length) return; if (ready() && storyMode() != "off") send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
-function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#dlg").showModal() }
+function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#motion").value = cfg.motion == "on" ? "on" : "auto"; $("#dlg").showModal() }
 
 // Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping an item opens its menu (openItemMenu).
 const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"], ["leaves", "leaf", "Leaves"], ["hides", "hide", "Hides"]];
@@ -516,7 +519,7 @@ $("#x").onclick = () => $("#dlg").close();
 $("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
 const showUrl = () => { $("#url-row").hidden = $("#prov").value != "local" };
 $("#prov").onchange = e => { $("#model").value = DEF[e.target.value]; showUrl() };
-$("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), url: Router.localBase($("#url").value), story: $("#story-mode").value }; try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
+$("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), url: Router.localBase($("#url").value), story: $("#story-mode").value, motion: $("#motion").value == "on" ? "on" : "auto" }; applyMotion(); try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
 function newGame() { openChar(true) }
 // Character dialog: creation for a new game, a read-only sheet for the running one.
 function charSheet(c) {

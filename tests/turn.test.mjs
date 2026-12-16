@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const T = require("../turn.js"), Sv = require("../survival.js"), Mem = require("../memory.js");
@@ -326,4 +327,36 @@ test("item menu: every item offers a way to get more, even with an empty pack", 
   }
   for (const item of Object.keys(T.ITEM_NAMES))
     for (const a of T.itemMenu(item, g, world).actions) if (a.cmd.act === "eat" || a.cmd === "treat" || a.cmd === "cook") assert.ok(a.why);
+});
+
+test("pacing: a walk takes real time, a campfire about three seconds, a long plan stays under the cap", () => {
+  const v = n => ({ hp: 10, hunger: n, thirst: n, warmth: n, energy: n });
+  const trail = Array.from({ length: 6 }, (_, i) => [i, 0]);
+  const walk = T.timeline([{ act: "goto", ok: true, msg: "", notes: [], t: 5, at: 5, v: v(90) }], trail, { t: 0, v: v(100) })[0];
+  assert.equal(walk.kind, "walk");
+  assert.ok(walk.ms >= 1500, "5 tiles must not flash by: " + walk.ms);
+  const fire = T.timeline([{ act: "fire", ok: true, msg: "", notes: [], t: 3, at: 0, v: v(90) }], [[0, 0]], { t: 0, v: v(100) })[0];
+  assert.ok(fire.kind == "work" && fire.ms >= 3000 && fire.ms <= 4000, "fire " + fire.ms);
+  const sleep = T.timeline([{ act: "sleep", ok: true, msg: "", notes: [], t: 8, at: 0, v: v(90) }], [[0, 0]], { t: 0, v: v(100) })[0];
+  assert.ok(sleep.ms > fire.ms && sleep.ms <= 7000);
+  assert.ok(T.PLAY_MAX_MS >= 25000);
+});
+
+test("pacing: easing is monotonic from 0 to 1, and reduce-motion no longer skips playback", () => {
+  assert.equal(T.ease(0), 0); assert.equal(T.ease(1), 1);
+  let last = -1;
+  for (let i = 0; i <= 20; i++) { const e = T.ease(i / 20); assert.ok(e >= last); last = e; }
+  assert.ok(T.ease(0.1) < 0.1 && T.ease(0.9) > 0.9, "slow at both ends");
+  assert.equal(T.instantPlayback({ frames: true, hidden: false }), false, "plays by default");
+  assert.equal(T.instantPlayback({ fast: true, frames: true }), true);
+  assert.equal(T.instantPlayback({ frames: false }), true);
+  assert.equal(T.instantPlayback({ frames: true, hidden: true }), true);
+});
+
+test("animations setting: reduce-motion rules only apply without motion-on, and the setting is wired", () => {
+  const rd = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), css = rd("style.css"), js = rd("game.js"), html = rd("index.html");
+  assert.ok(!/prefers-reduced-motion/.test(js), "game.js must not read the reduce-motion setting");
+  for (const m of css.matchAll(/@media \(prefers-reduced-motion:reduce\)\{([^}]*)/g)) assert.match(m[1], /body:not\(\.motion-on\)/);
+  assert.match(html, /id="motion"/);
+  assert.match(js, /classList\.toggle\("motion-on"/);
 });
