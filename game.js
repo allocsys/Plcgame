@@ -6,7 +6,7 @@ const DEF = { anthropic: "auto", openai: "auto", gemini: "auto", local: "auto" }
 const load = k => { try { return JSON.parse(LS[k]) } catch { return null } };
 const newSeed = () => Math.floor(Math.random() * 2147483646) + 1;
 
-let cfg = load("pclCfg"), busy = false, S = Turn.cleanSave(load("pclSurv")) || Turn.fresh(newSeed());
+let cfg = load("pclCfg"), busy = false, thinking = "", S = Turn.cleanSave(load("pclSurv")) || Turn.fresh(newSeed());
 if (!cfg || typeof cfg != "object" || !DEF[cfg.prov]) cfg = { prov: "anthropic" };
 // Animations: "auto" follows the phone for decoration (fades, weather overlay); "on" keeps them even when the phone asks to reduce motion. Walking and work always play.
 const applyMotion = () => document.body.classList.toggle("motion-on", cfg.motion == "on");
@@ -120,6 +120,7 @@ function mark(before, res) {
 async function story(list, res) {
   const sumReq = S.h.length >= 20;
   if (ready() && storyMode() != "off" && (list.length || sumReq || storyMode() == "always")) {
+    thinking = Turn.thinkingLine({ kind: "story", list }, S.g, S.world);
     ui();
     try {
       const user = Turn.storyMessage(S.g, S.world, list, sumReq);
@@ -135,7 +136,7 @@ async function story(list, res) {
   add("n", Turn.narrate(res.events, S.g, S.world));
 }
 async function run(plan, label) {
-  closeItemMenu(false); busy = true; ui(); add("you", "> " + label);
+  thinking = ""; closeItemMenu(false); busy = true; ui(); add("you", "> " + label);
   try {
     const before = { injury: S.g.injury, illness: S.g.illness };
     const res = await play(plan);
@@ -146,7 +147,7 @@ async function run(plan, label) {
     if (S.g.over) S.choices = [];
     if (S.g.over) finish();
   } catch (e) { add("err", "Error: " + e.message) }
-  busy = false; ui()
+  busy = false; thinking = ""; ui()
 }
 
 // One player command: build the prompt, get the plan, let the engine run it, show what happened.
@@ -155,6 +156,7 @@ async function send(t, shown) {
   const plain = Intent.parse(t); // plain commands run in the engine alone, no AI call
   if (plain) return run(plain, t);
   if (!ready()) return openCfg();
+  thinking = Turn.thinkingLine({ kind: t === OPEN ? "open" : "plan" }, S.g, S.world);
   closeItemMenu(false); busy = true; ui(); add("you", "> " + (shown || t));
   const sumReq = S.h.length >= 20, user = Turn.userMessage(S.g, S.world, t, sumReq);
   try {
@@ -173,7 +175,7 @@ async function send(t, shown) {
     S.choices = S.choices.length ? S.choices : [shown || t];
     add("err", "Error: " + e.message + ". Check your key, model and connection, then try again.")
   }
-  busy = false; ui()
+  busy = false; thinking = ""; ui()
 }
 function finish() {
   const g = S.g, text = Turn.endText(g, S.mode);
@@ -340,14 +342,14 @@ function ui() {
   closeItemMenu(false); drawHotbar(g);
   drawMap();
   const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
-  $("#peek").textContent = last ? last[1] : "";
+  $("#peek").textContent = busy && thinking ? thinking + "\u2026" : last ? last[1] : "";
   $("#choices").replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }),
     ...(Turn.isLocked(S) && !busy ? [Object.assign(document.createElement("button"), { textContent: "A new castaway", onclick: () => openChar(true, true) })] : []));
   dock();
   toEnd();
   document.querySelectorAll("#f input,#f button").forEach(b => b.disabled = busy || g.over);
   giveFocus();
-  $("#st").textContent = busy ? "\u2726 The island stirs" : Turn.isLocked(S) ? "Permadeath: this castaway is gone for good. Begin again as a new castaway." : g.over ? "Game over. Open settings to start a new game." : (S.mode == "permadeath" ? "Permadeath" + (R.via ? " \u00b7 via " + R.via : "") : R.via ? "via " + R.via : "");
+  $("#st").textContent = busy ? "\u2726 " + (thinking || "The island stirs") : Turn.isLocked(S) ? "Permadeath: this castaway is gone for good. Begin again as a new castaway." : g.over ? "Game over. Open settings to start a new game." : (S.mode == "permadeath" ? "Permadeath" + (R.via ? " \u00b7 via " + R.via : "") : R.via ? "via " + R.via : "");
   persist()
 }
 function paint() { $("#log").replaceChildren(...S.log.map(mk)); toEnd() }
