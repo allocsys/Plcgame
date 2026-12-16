@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const Journal = require("../engine/journal.js");
 const Turn = require("../engine/turn.js");
 
-const texts = list => list.flatMap(b => b.items || [b.text]);
+const texts = list => list.flatMap(b => b.rows ? b.rows.flat() : b.items || [b.text]);
 
 test("an empty journal shows the goal and a nudge", () => {
   const out = Journal.journal(Turn.fresh(7));
@@ -24,7 +24,8 @@ test("story memory and the ending appear", () => {
 });
 
 test("the sheet covers skills, clothing, condition and knowledge", () => {
-  const S = Turn.fresh(7), all = texts(Journal.sheet(S));
+  const S = Turn.fresh(7), pages = Journal.sheet(S), all = texts(pages.flatMap(x => x.blocks));
+  assert.deepEqual(pages.map(x => x.title), ["About", "Abilities", "Condition", "Knows"]);
   for (const t of ["Skills", "Clothing", "Condition", "Knows"]) assert.ok(all.includes(t), t);
   assert.ok(all.every(t => typeof t === "string" && !t.includes("undefined")));
 });

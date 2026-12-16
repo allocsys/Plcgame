@@ -360,13 +360,34 @@ body{--ambient:1}
 .slot.empty:not(:disabled)>b{opacity:.38}
 
 /* Character creation and sheet */
-#chbody{display:grid;gap:10px}
-#chbody label{display:grid;gap:4px}
-#chbody input,#chbody select{width:100%}
-#chbody .pts{font-weight:600}
-#chbody label small{text-transform:none;letter-spacing:normal;opacity:.75}
-#chbody .trait{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.1)}
-#chbody .trait input{width:auto;margin-top:4px}
-#chbody .trait small{display:block;opacity:.75}
-#chgo:disabled{opacity:.4}
-#chbody .trait,#chbody .trait span,#chbody .trait small{text-transform:none;letter-spacing:normal}
+/* The character dialog: fixed head, tabs and footer; only the open page scrolls. */
+#char .sheet{display:flex;flex-direction:column;gap:10px;height:min(620px,86dvh)}
+#chbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#chbody .page{display:grid;gap:8px;align-content:start}
+#chbody .page[hidden]{display:none}
+#chtabs .tabs{display:flex;gap:6px}
+#chtabs button{flex:1;min-height:40px;padding:6px 4px;border-radius:99px;font-size:14px}
+#chtabs button[aria-selected="true"]{border-color:var(--lamp);color:var(--lamp);font-weight:700}
+#chbody label{display:grid;gap:4px;margin:4px 0}
+#chbody input,#chbody select{width:100%;min-height:44px}
+#chbody label small,#chbody .stat small{display:block;text-transform:none;letter-spacing:normal;opacity:.75}
+#chbody .stat{display:grid;grid-template-columns:1fr 44px 24px 44px;gap:6px;align-items:center}
+#chbody .stat small{font-size:12px;line-height:1.3}
+#chbody .stat b{text-align:center;font-size:18px}
+#chbody .stat button{min-height:44px;padding:0;font-size:20px}
+#chbody .traits{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#chbody .trait{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;align-content:start;margin:0;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.1);font:14px system-ui;text-transform:none;letter-spacing:normal;color:var(--ink)}
+#chbody .trait:has(input:checked){border-color:var(--lamp);background:#e8b04a14}
+#chbody .trait input{width:auto;min-height:0}
+#chbody .trait i{font-style:normal;font-size:12px;color:var(--mute)}
+#chbody .trait small{grid-column:1/-1;font-size:12px;line-height:1.3}
+#chbody h3{margin:6px 0 0}
+#chbody p{margin:0}
+#chbody dl{margin:0;display:grid;gap:4px}
+#chbody dl div{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+#chbody dd{margin:0;text-align:right}
+#chbody dl small{grid-column:1/-1;font-size:12px;opacity:.7}
+#chfoot{align-items:center;margin-top:0}
+#chfoot[hidden]{display:none}
+#chpts{margin:0;flex:1;font-weight:600}
+#chpts.over{color:var(--c-hp)}

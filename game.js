@@ -302,7 +302,7 @@ function newGame() { openChar(true) }
 // Character dialog (view/dialogs.js): creation for a new game, a read-only sheet for the running one.
 // legacy = the next castaway after a permadeath death: same island, some time later, a new person.
 function openChar(create, legacy) {
-  if (!create) return Dialogs.sheet(Panels.blocks(Journal.sheet(S)));
+  if (!create) return Dialogs.sheet(Journal.sheet(S).map(p => [p.title, Panels.blocks(p.blocks)]));
   const c = Character.clean(null), d = Survival.dayNum(S.g.time);
   Dialogs.create({
     legacy, defaults: c, age: Character.AGE, stat: Character.STAT, stats: Character.STATS, backgrounds: Character.BACKGROUNDS, traits: Character.TRAITS, points: Character.POINTS, spent: Character.spent, gaps: Turn.GAPS,
