@@ -58,3 +58,10 @@ test("a new item is one entry: pack, typing, gathering and the menu pick it up",
   const out = JSON.parse(execFileSync(process.execPath, ["-e", code], { cwd: new URL("..", import.meta.url) }));
   assert.deepEqual(out, [true, "forage", ["Eat", "Gather coconuts"]]);
 });
+
+test("tiredness: rest before work starts to suffer, or stop when there is no time to sleep", () => {
+  const s = game({ energy: 18 }), acts = run(s, [{ act: "chop" }]).events.map(e => e.act);
+  assert.ok(acts.indexOf("sleep") >= 0 && acts.indexOf("sleep") < acts.indexOf("chop"));
+  const t = game({ energy: 40 }), r = run(t, [{ act: "chop", want: { item: "wood", n: 30 } }]);
+  assert.ok(r.events.some(e => e.act === "sleep") || r.stopped === "needs");
+});
