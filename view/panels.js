@@ -23,11 +23,15 @@
     if (n) e.append(make("i", n));
     return e
   }
-  // items: [{ key, icon, name, n, warn? }]. One slot each, then the craft slot and the say slot.
+  // items: [{ key, icon, name, n, warn? }]. One slot each (empty ones too: their menu offers
+  // gathering), in a sideways-scrolling strip, then the craft slot and the say slot, which the
+  // stylesheet sticks to the right edge so they are never buried at the end of the scroll. The
+  // spacer lets the last item scroll clear of those two stuck slots.
   function hotbar(items, { off, onItem, onCraft, onSay }) {
     const say = slot("chat", "Say something", null, off, onSay); say.classList.add("say");
+    const craft = slot("tools", "Make and use", null, off, onCraft); craft.classList.add("craft");
     $("#inv").replaceChildren(...items.map(it => slot(it.icon, it.name, it.n, off, e => menuSlot == e.currentTarget ? closeMenu(true) : onItem(e.currentTarget, it.key), true, it.warn)),
-      slot("tools", "Make and use", null, off, onCraft), say);
+      make("span", null, "hotbar-gap"), craft, say);
   }
 
   // Item menu: a bubble above the tapped slot with what you can do, instead of acting at once.

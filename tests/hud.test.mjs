@@ -23,15 +23,47 @@ test("clock and sky follow the time of day and weather", () => {
   assert.ok(Hud.sky(g, 3).dark > Hud.sky(g, 12).dark || Sv.daylight(3) == Sv.daylight(12), "darker at night");
 });
 
-test("badges list what is true of the castaway, in a stable order", () => {
+test("badges list what is true of the castaway, danger first", () => {
   const [g] = fresh();
   assert.deepEqual(Hud.badges({ ...g, tools: { spear: null }, wet: 0, injury: 0, illness: 0, signalDays: [], worn: {} }).filter(b => b.icon == "bandage" || b.icon == "tools"), []);
-  const b = Hud.badges({ ...g, tools: { spear: 20 }, injury: 2, illness: 1, wet: 80, signalDays: [1] });
+  const b = Hud.badges({ ...g, tools: { spear: 20 }, injury: 2, illness: 1, wet: 80, signalDays: [1], worn: {} });
   const texts = b.map(x => x.text);
-  assert.ok(texts.includes("spear 20") && texts.includes("injury: bad") && texts.includes("ill: mild"));
-  assert.ok(b.find(x => x.text == "injury: bad").cls == "bad" && !("cls" in b.find(x => x.text == "spear 20")));
-  assert.ok(texts.indexOf("spear 20") < texts.indexOf("injury: bad"));
+  assert.ok(texts.includes("1 tool") && texts.includes("injury: bad") && texts.includes("ill: mild"));
+  assert.ok(b.find(x => x.text == "injury: bad").cls == "bad" && !("cls" in b.find(x => x.text == "1 tool")));
+  assert.ok(texts.indexOf("injury: bad") < texts.indexOf("1 tool"), "danger ahead of gear");
   assert.ok(texts.some(t => t.startsWith("1/")), "escape signals show as n/total");
+});
+
+test("badges stay capped and grouped in a rich late-game camp", () => {
+  const [g, w] = fresh();
+  const tools = Object.fromEntries(Object.keys(Sv.TOOLS).map(k => [k, Sv.TOOLS[k].uses]));
+  const rich = { ...g, tools, raft: { x: g.x, y: g.y, hull: 85 }, mood: 68,
+    effects: ["wellFed", "rested", "hopeful"].map(kind => ({ kind, until: g.time + 14 })),
+    fires: [{ x: g.x, y: g.y, until: g.time + 18 }], gardens: [{ x: g.x, y: g.y, planted: g.time - 80, done: g.time - 4 }],
+    stores: [{ x: g.x, y: g.y, food: { berries: [[4, g.time - 30, g.time - 20]] } }],
+    traps: [{ x: g.x, y: g.y, kind: "snare" }, { x: g.x, y: g.y, kind: "fishtrap" }],
+    water: { clean: 3, dirty: 2, risk: 2 } };
+  const b = Hud.badges(rich, w), texts = b.map(x => x.text);
+  assert.ok(b.length <= Hud.MAX_BADGES, "capped: " + texts.join(" | "));
+  assert.equal(b.filter(x => x.icon == "tools").length, 1, "one gear badge, not one per tool");
+  assert.ok(texts.some(t => t.startsWith(Object.keys(tools).length + " tools")), "gear badge counts the kit: " + texts.join(" | "));
+  assert.ok(!texts.some(t => /spear \d|stone axe/.test(t)), "no individual tool badges");
+  assert.ok(texts.includes("hopeful 14") && !texts.includes("mood: hopeful"), "same-name effect replaces the mood band");
+  assert.ok(texts.includes("raft 85/100") && !b.find(x => x.text == "raft 85/100").cls, "a scratched raft is not an alarm");
+  assert.ok(texts.some(t => t.includes("fire") && t.includes("garden ripe")), "camp state grouped");
+  assert.ok(texts.some(t => t.includes("4 stored") && t.includes("2 traps set")), "stores and traps grouped");
+  const battered = Hud.badges({ ...rich, raft: { x: g.x, y: g.y, hull: 30 } }, w);
+  assert.equal(battered.find(x => x.text == "raft 30/100").cls, "bad", "a hull under 40 warns");
+  assert.ok(battered.findIndex(x => x.text == "raft 30/100") < battered.findIndex(x => x.text == "hopeful 14"), "danger ahead of effects");
+  const worn = Hud.badges({ ...rich, tools: { ...tools, line: 3 } }, w);
+  const gear = worn.find(x => x.icon == "tools");
+  assert.equal(gear.cls, "bad"); assert.match(gear.text, /fishing line 3$/, "the tool nearest breaking is named");
+  const broken = Hud.badges({ ...rich, tools: { ...tools, spear: 0 } }, w).find(x => x.icon == "tools");
+  assert.equal(broken.cls, "bad"); assert.match(broken.text, /^spear broken/);
+  const everything = Hud.badges({ ...rich, injury: 2, illness: 2, wet: 80, signalDays: [1, 2],
+    effects: ["wellFed", "rested", "hopeful", "inspired", "warmed", "lonely"].map(kind => ({ kind, until: g.time + 9 })) }, w);
+  assert.equal(everything.length, Hud.MAX_BADGES);
+  assert.match(everything.at(-1).text, /^\+\d+ more$/, "overflow is counted, not silently dropped");
 });
 
 test("location, peek and status lines", () => {

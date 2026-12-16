@@ -262,7 +262,7 @@ test("surfaces: intent, craft, tiles, journal, HUD scene and badges, goto kinds,
   assert.deepEqual(scene.benches, [[GRASS[0][0], GRASS[0][1]]]);
   assert.equal(Hud.after(scene, { act: "bench", ok: true }).benches.length, 2, "playback scene picks up the new bench");
   assert.ok(Hud.badges(s, world).some(b => /workbench/.test(b.text)));
-  assert.ok(Hud.badges(s, world).some(b => b.text === "bow 9"), "tool badge");
+  assert.ok(Hud.badges(s, world).some(b => b.icon === "tools" && /^1 tool\b/.test(b.text)), "grouped gear badge");
   assert.match(S.statusText(s, world), /Workbenches at/);
   for (const k of ["planks", "clay", "bricks", "arrows", "medicine"]) {
     const menu = Turn.itemMenu(k, s, world);

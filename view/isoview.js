@@ -803,9 +803,11 @@
     const vis = (cx, cy, r) => cx + r >= view.x && cx - r <= view.x + view.width && cy + r >= view.y && cy - r <= view.y + view.height;
     x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = tint;
     x.fillRect(view.x - 2, view.y - 2, view.width + 4, view.height + 4); x.restore();
-    if (code === "fog") for (let n = 0; n < 5; n++) { // veils drifting across, deeper at night
+    if (code === "fog") for (let n = 0; n < 5; n++) { // veils drifting across, deeper at night; nested
+      // ellipses so the edge fades instead of seaming as one flat oval
       const cx = ((jitter(n, 61) * W + (animated ? t * (5 + n * 2) : 0)) % (W * 1.4)) - W * .2, cy = H * (.16 + n * .19);
-      if (vis(cx, cy, W * .3)) ell(x, cx, cy, W * .3, H * .07, "rgba(228,238,246," + (.16 + .1 * dark).toFixed(3) + ")");
+      if (vis(cx, cy, W * .3)) for (const [r, a] of [[1, .05], [.78, .06], [.55, .07]])
+        ell(x, cx, cy, W * .3 * r, H * .07 * r, "rgba(228,238,246," + ((a + .04 * dark)).toFixed(3) + ")");
     }
     if (code === "heat") { // a warm glow high up and faint shimmer lines rising
       if (vis(W / 2, H * .2, W * .4)) ell(x, W / 2, H * .2, W * .4, H * .16, "rgba(255,200,110," + (.14 * (1 - dark)).toFixed(3) + ")");
