@@ -185,7 +185,7 @@ test("save and old-save: mirror day, gift and grave fields are additive and repa
   assert.equal(back.g.legacyGift.who, "Mara"); assert.equal(back.g.camps.at(-1).respectsDay, 2);
   assert.equal(back.g.camps.at(-1).skill, "hunting");
   const old = JSON.parse(JSON.stringify(n));
-  delete old.g.mirrorDay; delete old.g.legacyGift; delete old.g.inv.mirror;
+  delete old.g.mirrorDay; delete old.g.legacyGift; delete old.g.actors[0].inv.mirror;
   delete old.g.camps.at(-1).skill; delete old.g.camps.at(-1).respectsDay;
   const cleaned = T.cleanSave(old);
   assert.equal(cleaned.g.mirrorDay, 0); assert.equal(cleaned.g.legacyGift, null); assert.equal(cleaned.g.inv.mirror, 0);

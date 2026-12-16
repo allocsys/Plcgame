@@ -1,5 +1,6 @@
 // Time: advancing one tick (needs, weather, fire, wetness, illness, predators,
 // the dog, milestones and omens) and advancing several, collapse included.
+import { actorName, actorView, actorsOf, heroOf, isAlive, promoteNext } from "../actors/actor.js";
 import { dogTick } from "../actors/dog.js";
 import { predatorTick } from "../actors/predators.js";
 import Cd from "../character/conditions.js";
@@ -25,24 +26,34 @@ const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
 
 // Advance one tick. mode is "move", "work" or "sleep". Returns notes about what just happened (low needs, damage).
 // world is only for what stands on a tile (a rack in the sun); without it drying still works, just never faster.
+// Party (Companion C1): the hero's tick advances the shared clock and world once, then each living companion gets a
+// personal-only tick (their needs, pack, clothes, illness, mood) in fixed actor order, same mode, rolls from the same
+// rng in that order — stances (C4) will give companions their own mode. A lone hero is exactly the old tick.
 export function tick(s, mode, rng = Math.random, world) {
+  const notes = tickOne(s, mode, rng, world, false, heroOf(s));
+  for (const a of actorsOf(s).slice(1)) if (isAlive(a) && !s.over)
+    notes.push(...tickOne(actorView(s, a), mode, rng, world, true, a).map(n => actorName(a) + ": " + n));
+  return notes;
+}
+
+function tickOne(s, mode, rng, world, personalOnly, actor) {
   const notes = [], before = { hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy }, wasHot = overheating(s, world);
   const sky = weatherOf(s);
-  s.time++;
-  const w = wx(s), turn = turnNote(sky, weatherOf(s));
+  if (!personalOnly) s.time++;
+  const w = wx(s), turn = personalOnly ? null : turnNote(sky, weatherOf(s));
   if (turn) notes.push(turn);
-  if (s.time % DAY_LEN === 0 && shipToday(s)) notes.push(SAIL_NOTE);
-  if (s.time % DAY_LEN === 0 && seasonOfDay(dayNum(s.time)) !== seasonOfDay(dayNum(s.time) - 1)) notes.push(SEASONS[seasonOf(s)].turn);
+  if (!personalOnly && s.time % DAY_LEN === 0 && shipToday(s)) notes.push(SAIL_NOTE);
+  if (!personalOnly && s.time % DAY_LEN === 0 && seasonOfDay(dayNum(s.time)) !== seasonOfDay(dayNum(s.time) - 1)) notes.push(SEASONS[seasonOf(s)].turn);
   // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
-  if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= Math.floor((w.drain - 1) * FIRE_LEVELS[fireLevelAt(s, f.x, f.y)].drainShare); // walls blunt wind and rain; a chimney shrugs both off
-  s.fires = (s.fires || []).filter(f => f.until > s.time);
+  if (!personalOnly && w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= Math.floor((w.drain - 1) * FIRE_LEVELS[fireLevelAt(s, f.x, f.y)].drainShare); // walls blunt wind and rain; a chimney shrugs both off
+  if (!personalOnly) s.fires = (s.fires || []).filter(f => f.until > s.time);
   // A carried torch burns down, and rain, storm or sleep put it out (a shelter keeps the rain off it).
   if (s.torchUntil > 0) {
     if (mode === "sleep") { s.torchUntil = 0; notes.push("Your torch goes out as you settle to sleep."); }
     else if (["rain", "storm", "thunder"].includes(weatherOf(s)) && !sheltered(s, world)) { s.torchUntil = 0; notes.push("The rain kills your torch."); }
     else if (s.torchUntil <= s.time) { s.torchUntil = 0; notes.push("Your torch burns out."); }
   }
-  if (mode !== "sleep" && stokeFire(s, true)) notes.push("The fire is burning low, so you add a log.");
+  if (!personalOnly && mode !== "sleep" && stokeFire(s, true)) notes.push("The fire is burning low, so you add a log."); // companions stoke on their own orders (C4), not silently
   // Worn clothes wear out: a tick of wear awake, more at work and out in rain or a storm. At a quarter left they keep only
   // half the cold and rain out (clothes()), but they never fall apart to nothing; repair brings them back.
   if (mode !== "sleep") {
@@ -67,7 +78,7 @@ export function tick(s, mode, rng = Math.random, world) {
   if (rotted.length) notes.push("Some of your " + rotted.map(k => k === "cooked" ? "cooked food" : k === "dried" ? "dried food" : k).join(" and ") + (rotted.length > 1 || rotted[0] === "berries" ? " have" : " has") + " rotted.");
   // Stored food ages at STORE_RATE: a batch's effective age is what it had when put in, plus half the
   // time since. Past its life (weather still counts) it rots in the pit, one note however much goes.
-  if (s.stores?.length) {
+  if (!personalOnly && s.stores?.length) {
     let lost = false;
     for (const t of s.stores) for (const k of Object.keys(t.food || {})) {
       const keep = t.food[k].filter(b => (b[2] - b[1]) + (s.time - b[2]) * STORE_RATE < Items[k].life.gone / w.spoil);
@@ -78,7 +89,7 @@ export function tick(s, mode, rng = Math.random, world) {
   }
   // Garden growth: rain and summer hurry it, a calm clear spell helps, cold, fog, storm and winter slow it. Ripe is
   // announced once; left OVERRIPE ticks past ripe the crop rots where it grew.
-  if (s.gardens?.length) {
+  if (!personalOnly && s.gardens?.length) {
     const rate = ({ rain: 1.5, drizzle: 1.4, clear: 1.15, calm: 1.25, heat: 0.8, overcast: 1, fog: 0.75, cold: 0.5, storm: 0.5, thunder: 0.5 }[weatherOf(s)] ?? 1) * SEASONS[seasonOf(s)].garden;
     for (const t of s.gardens) {
       if (t.planted == null) continue;
@@ -92,7 +103,7 @@ export function tick(s, mode, rng = Math.random, world) {
   // pause it, heat and a calm spell hurry it, fog and cold slow it), sun on sand doubles the pace, and a fire beside the rack
   // smokes it three times as fast, rain or not.
   // Once ready it keeps for dried food's life, then rots on the rack.
-  if (s.drying?.length) {
+  if (!personalOnly && s.drying?.length) {
     const sunny = ["clear", "calm", "heat"].includes(weatherOf(s));
     s.drying = s.drying.filter(d => {
       if (s.time >= d.done + Items.dried.life.gone / w.spoil) { notes.push("The dried " + d.kind + " on the rack has rotted."); return false; }
@@ -160,8 +171,8 @@ export function tick(s, mode, rng = Math.random, world) {
     }
   }
   if (s.injury === 1 && s.energy >= 50 && s.hunger >= REGEN_AT && rng() < 0.04) level2(s, "injury", -1);
-  predatorTick(s, mode, rng, world, notes); // after the tick's own damage: a wound from tonight bleeds from the next tick
-  dogTick(s, mode, rng, world, notes); // the dog arrives, hungers, heals, leaves, or trots after you
+  if (!personalOnly) predatorTick(s, mode, rng, world, notes); // after the tick's own damage: a wound from tonight bleeds from the next tick; companions face predators in C6
+  if (!personalOnly) dogTick(s, mode, rng, world, notes); // the dog arrives, hungers, heals, leaves, or trots after you
   // Lightning in a thunderstorm: a small chance a tick in the open, twice on high ground; cover is safe. Injury, never death outright.
   if (w.bolt > 0 && !cover && s.hp > 0 && !s.over && rng() < w.bolt * (world && ["R", "H"].includes(tile(world, s.x, s.y)) ? 2 : 1)) {
     if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1);
@@ -175,12 +186,21 @@ export function tick(s, mode, rng = Math.random, world) {
     if (sleeping && !cover && isNight(s.time) && ["storm", "thunder"].includes(weatherOf(s))) notes.push(...Mood.grant(s, "homesick"), ...Mood.grant(s, "chilled"));
     notes.push(...Mood.age(s, moodContext(s, world)));
     notes.push(...omenNotes(s, mode, world)); // a rare sign while awake (dreams.js), seeded, days apart
-    notes.push(...milestoneNotes(s, thresholdKinds(s))); // day thresholds and the first winter day land here, mid-plan if need be
+    if (!personalOnly) notes.push(...milestoneNotes(s, thresholdKinds(s))); // milestones are the party's; day thresholds land here, mid-plan if need be
   }
   for (const [k, label] of [["hunger", "You are starving."], ["thirst", "You are parched."], ["warmth", "You are freezing."], ["energy", "You can barely stay awake."]])
     if (before[k] >= LOW && s[k] < LOW) notes.push(label);
   for (const k of ["hunger", "thirst"]) if (before[k] >= LOW / 2 && s[k] < LOW / 2) { const l = learn(s, k); if (l) notes.push(l); }
-  if (s.hp <= 0) { s.over = true; s.cause = s.thirst <= 0 ? "died of thirst" : s.warmth <= 0 ? "froze to death" : s.hunger <= 0 ? "starved" : s.injury >= 2 ? "bled out" : "died of illness"; notes.push("You die: " + s.cause + "."); }
+  if (s.hp <= 0) {
+    const cause = s.thirst <= 0 ? "died of thirst" : s.warmth <= 0 ? "froze to death" : s.hunger <= 0 ? "starved" : s.injury >= 2 ? "bled out" : "died of illness";
+    if (actor && actor !== s) actor.deathCause = cause; // root cause stays the game-over cause
+    if (personalOnly) { // a companion dies and stays dead; the game goes on while anyone lives
+      notes.push("dies: " + cause + ".");
+      if (!actorsOf(s).some(isAlive)) { s.over = true; s.cause = cause; }
+    } else if (promoteNext(s)) { // hero dead, companion alive: control passes to them (plan.md Death)
+      notes.push("You die: " + cause + ".", actorName(heroOf(s)) + " carries on in your place.");
+    } else { s.over = true; s.cause = cause; notes.push("You die: " + cause + "."); }
+  }
   return notes;
 }
 

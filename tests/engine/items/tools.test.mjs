@@ -147,12 +147,14 @@ test("planner: a nearly broken line is mended before fishing; a broken spear is 
 });
 
 test("saves: v6 spear:true migrates to full uses; tools and wear are validated", () => {
-  const save = T.fresh(7); save.v = 6; save.g.spear = true; delete save.g.tools; delete save.g.wear;
+  const save = T.fresh(7); save.v = 6; save.g.spear = true;
+  save.g = { ...JSON.parse(JSON.stringify(save.g)), ...JSON.parse(JSON.stringify(save.g)).actors[0], spear: true }; delete save.g.actors; delete save.g.tools; delete save.g.wear; // a real v6 save is flat
   const c = T.cleanSave(JSON.parse(JSON.stringify(save)));
-  assert.equal(c.v, 7); assert.deepEqual(c.g.tools, { ...S.emptyTools(), spear: 20 });
+  assert.equal(c.v, 8); assert.deepEqual(c.g.tools, { ...S.emptyTools(), spear: 20 });
   assert.equal(c.g.spear, undefined);
   assert.equal(c.g.wear[c.g.worn.body], S.GARMENTS[c.g.worn.body].life, "old clothes start unworn");
-  const noSpear = T.fresh(7); noSpear.v = 6; noSpear.g.spear = false; delete noSpear.g.tools;
+  const noSpear = T.fresh(7); noSpear.v = 6;
+  noSpear.g = { ...JSON.parse(JSON.stringify(noSpear.g)), ...JSON.parse(JSON.stringify(noSpear.g)).actors[0], spear: false }; delete noSpear.g.actors; delete noSpear.g.tools;
   assert.equal(T.cleanSave(JSON.parse(JSON.stringify(noSpear))).g.tools.spear, null);
   const bad = S.cleanState({ x: fx, y: fy, tools: { spear: 999, axe: -1, knife: "x", line: 3 }, worn: { body: "jacket", head: null }, wear: { jacket: 99999, crown: 5 } }, world);
   assert.deepEqual(bad.tools, { ...S.emptyTools(), spear: 20, axe: 0, line: 3 });

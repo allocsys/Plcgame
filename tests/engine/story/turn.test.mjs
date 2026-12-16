@@ -106,7 +106,7 @@ test("fresh: a new save is valid and reproducible from the seed", () => {
 test("cleanSave: rejects junk, repairs fields", () => {
   for (const v of [null, 5, "x", {}, { v: 1 }, { v: T.SAVE_V }, { v: T.SAVE_V, world: { rows: ["ZZ"] } }]) assert.equal(T.cleanSave(v), null);
   const s = JSON.parse(JSON.stringify(T.fresh(5)));
-  s.g.hp = 9999; s.g.hunger = "a lot"; s.g.inv.wood = -4;
+  s.g.actors[0].hp = 9999; s.g.actors[0].hunger = "a lot"; s.g.actors[0].inv.wood = -4;
   s.log = [["n", "ok"], ["n"], "x", [1, 2], ["dice ok", "y".repeat(5000)]];
   s.h = [{ role: "user", content: "hi" }, { role: "system", content: "no" }, { role: "assistant" }, null];
   s.choices = ["go", "", 3, "a", "b", "c"];
