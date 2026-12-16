@@ -19,7 +19,7 @@ let __api;
       ...NEEDS.map(([k, icon, name]) => { const n = Math.round(v[k]); return { icon, name, pct: n, text: Survival.needLabel(n), low: n < Survival.LOW } })];
   }
   const clock = t => ({ night: Survival.isNight(t), icon: Survival.isNight(t) ? "moon" : "sun",
-    text: "Day " + Survival.dayNum(t) + " \u00B7 " + String((t || 0) % Survival.DAY_LEN).padStart(2, "0") + ":00 \u00B7 " + Survival.SEASONS[Survival.seasonAt(Math.floor(t || 0))].name });
+    text: "Day " + Survival.dayNum(t) + " \u00B7 " + String(Survival.clockHour(t)).padStart(2, "0") + ":00 \u00B7 " + Survival.SEASONS[Survival.seasonAt(Math.floor(t || 0))].name });
   // How dark it is (0..1 as a string, for a CSS variable) and the weather at time t; icon and name are null when the sky is clear.
   // forecast is the castaway's guess at tomorrow (Survival.forecast), for the badge and the journal.
   function sky(g, t) {

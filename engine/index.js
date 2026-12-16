@@ -23,7 +23,7 @@ import { sicken, vitals, weak } from "./character/health.js";
 import Mood from "./character/mood.js";
 import { moodContext } from "./character/omens.js";
 import { knows, learn, skill, train } from "./character/skills.js";
-import { DAY_LEN, NIGHT_FROM, SEASONS, SEASON_LEN, SEASON_ORDER, YEAR_LEN, dayNum, daylight, isNight, seasonAt, seasonDay, seasonOf, seasonOfDay } from "./core/clock.js";
+import { DAWN_HOUR, DAY_LEN, NIGHT_FROM, SEASONS, SEASON_LEN, SEASON_ORDER, YEAR_LEN, dayNum, daylight, isNight, seasonAt, seasonDay, seasonOf, seasonOfDay, clockHour } from "./core/clock.js";
 import { COLLAPSE_TICKS, DMG, HP_MAX, LOW, MAX_LEVEL, MAX_NEED, RATE, WARM } from "./core/needs.js";
 import { seeded } from "./core/util.js";
 import { TURN, WEATHER, WEATHER_DAILY, WEATHER_ODDS, forecast, raining, turnNote, weatherAt, weatherOf, weatherOfDay, windfall, wx } from "./core/weather.js";
@@ -69,7 +69,7 @@ const api = {
   CONDUCT_EVENTS, RATIONS, conductOf, perceivedConduct, conductLabel, conductRisk, crisisLoyalty, justified, grievanceFactor, recordConduct, exposureCheck, setRation, shareOut, applyRation,
   PARTY_LOG_MAX, cleanPartyLog, recordParty, memoryLine, partyLogLines, conductLine, reactionLine, handleDeath, heroCausedDeath,
   RESCUE, RAFT_GATHER, cleanRescue, openRescue, rescueCandidates, boardRescue, dismissRescue, expireRescue, raftBoarding, raftCandidates, finishRaftEscape, endingFacts, boardingConsent, planRaftLaunch, raftLoad, takeRaftSupplies, resolveRaftVoyage, EXTREMES, CRISIS_KINDS, cleanCrisis, activeCrisis, extremeRisk, extremeKind, dailyExtremes, expireCrisis, resolveCrisis,
-  DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
+  DAWN_HOUR, clockHour, DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
   ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, nextShipIn, shipHint, mirrorOdds, mirrorSky, inheritedSkills, INHERIT_SHARE, INHERIT_CAP, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
   SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,
   STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, ANIMALS, animalAt, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,

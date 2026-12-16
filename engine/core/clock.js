@@ -14,6 +14,12 @@ export const DAY_LEN = 24, NIGHT_FROM = 16, SEASON_LEN = 30, YEAR_LEN = SEASON_L
 
 export const dayNum = t => Math.floor((t || 0) / DAY_LEN) + 1;
 
+// The wall clock the player sees. Tick 0 of a day is when the dawn ramp has just finished (daylight() is 1 from
+// there until dusk), so it reads 06:00; night runs from nightFrom to the next 06:00. Display only: every rule
+// still works on ticks, so no balance moves.
+export const DAWN_HOUR = 6;
+export const clockHour = t => (Math.floor(t || 0) % DAY_LEN + DAY_LEN + DAWN_HOUR) % DAY_LEN;
+
 export const SEASON_ORDER = ["spring", "summer", "autumn", "winter"];
 
 export const SEASONS = {

@@ -10,7 +10,17 @@ let __api;
     let anim = null; // while the walk plays: the scene as it was before the plan, with the player between tiles
     let skip = null, nextStage = null; // set while a playback runs / while a work step shows
 
-    async function play(steps, before) {
+    // Where each companion stood at fractional game time t, from the engine's per-tick record
+    // (moves: [[time, [[id, x, y], ...]], ...]), moving smoothly between one tick and the next.
+    function spotsAt(moves, t) {
+      let i = 0;
+      while (i + 1 < moves.length && moves[i + 1][0] <= t) i++;
+      const a = moves[i], b = moves[i + 1], k = b && b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0;
+      const next = new Map(((b || a)[1] || []).map(([id, x, y]) => [id, [x, y]]));
+      return new Map((a[1] || []).map(([id, x, y]) => { const [nx, ny] = next.get(id) || [x, y]; return [id, { x: x + (nx - x) * k, y: y + (ny - y) * k }]; }));
+    }
+
+    async function play(steps, before, moves) {
       let quick = hooks.instant(), end = null;
       let sc = { ...before };
       skip = () => { quick = true; end && end() };
@@ -31,6 +41,7 @@ let __api;
             if (sc.dog?.following) { const dp = Iso.along(step.trail, Math.max(0, at - 1)); sc.dog = { ...sc.dog, x: dp.x, y: dp.y }; } // trotting a tile behind
           }
           const ft = step.t0 + (step.t1 - step.t0) * p; // fractional, so the light fades smoothly
+          if (moves?.length && sc.actors?.length) { const at = spotsAt(moves, ft); sc.actors = sc.actors.map(a => at.has(a.id) ? { ...a, ...at.get(a.id) } : a); } // companions walk too
           anim = { ...sc, dark: 1 - hooks.light(ft), act: step.kind == "work" ? step.act : null, walking: step.kind == "walk" }; hooks.frame(anim, ft, t, v);
           hooks.bubble(step.kind == "work" ? step : null, p, sc.player);
           if (p < 1) id = requestAnimationFrame(frame); else end()

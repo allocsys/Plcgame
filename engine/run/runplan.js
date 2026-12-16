@@ -17,6 +17,7 @@ import Pl from "../planning/planner.js";
 import { campDuplicate, isBuildAct, learnCamp, noteSiting, placementWalk } from "../planning/camp-sense.js";
 import { recordParty } from "../actors/party-log.js";
 import { actorName, heroOf } from "../actors/actor.js";
+import { companionSpots, setTraceSink } from "./tick.js";
 import "./party.js"; // registers the companion runner with tick (C4)
 import { ACTS } from "./acts.js";
 import { approach } from "./approach.js";
@@ -33,7 +34,16 @@ import { atKind, findDist, findNear, homeShelter, nearKind } from "../world/targ
 // it happened, so the UI can play the plan back over time. Mutates state. Returns { events, ticks, stopped, trail } where each event is { act, ok, msg, notes } and trail is the tiles walked, [[x, y], ...] from the start.
 // A failed walk ends the plan (the rest assumed you got there). A failed act only costs time. Plans also end on death, rescue,
 // low health or when the per-command time budget is used up.
+// Wraps the run to record where the companions stand at every tick (res.moves,
+// [[time, [[id, x, y], ...]], ...] from the start), so playback can walk them
+// instead of teleporting them to where they ended up.
 export function runPlan(s, world, plan, rng = Math.random) {
+  const moves = [[s.time, companionSpots(s)]];
+  setTraceSink(moves);
+  try { return { ...runPlanCore(s, world, plan, rng), moves }; } finally { setTraceSink(null); }
+}
+
+function runPlanCore(s, world, plan, rng) {
   const events = [], start = s.time, ctx = { budget: MAX_TICKS, trail: [[s.x, s.y]] };
   let stopped = null;
   Object.defineProperty(events, "push", { value: ev => Array.prototype.push.call(events, Object.assign(ev, { t: s.time, at: ctx.trail.length - 1, v: vitals(s) })) });
