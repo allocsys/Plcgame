@@ -13,7 +13,7 @@ import { recordParty } from "../actors/party-log.js";
 import Items from "../items/items.js";
 import { waterCap } from "../items/water.js";
 import { campDuplicate, isBuildAct, learnCamp, noteSiting, noteTrek } from "../planning/camp-sense.js";
-import { chooseAssignments, moveItem, orderFeasible, pullMaterials, taskLabel } from "../planning/party.js";
+import { FOLLOW_SLACK, LENDING, chooseAssignments, moveItem, orderFeasible, pullMaterials, taskLabel } from "../planning/party.js";
 import { TERRAIN, findPath, tile } from "../world/gen.js";
 import { discover } from "../world/discovery.js";
 import { fireNear } from "../world/camp.js";
@@ -38,10 +38,13 @@ function urgentInterrupt(s, actor) {
 
 // Before the shared tick: interrupts drop labour for pressing needs, then
 // idle companions are assigned in one coordination pass (claims, roles).
-function beforeTick(s, world, rng, notes) {
+function beforeTick(s, world, rng, notes, mode) {
   if (!world || s.over || aliveActors(s).length < 2) return;
   const companions = aliveActors(s).slice(1);
   for (const a of companions) if (urgentInterrupt(s, a) || a.task?.act === "wait") a.task = null; // waiting re-evaluates every tick
+  // The hero is on the move: followers leave their odd jobs and keep up.
+  const heroMoving = mode === "move";
+  if (heroMoving) for (const a of companions) if (a.task?.reason === LENDING && !a.task.ordered) a.task = null;
   // An order that cannot be taken up is dropped with a note, not left to
   // fire much later (#183): no reachable target, or untaken for two days
   // (urgent needs kept outranking it) and gone stale.
@@ -67,7 +70,7 @@ function beforeTick(s, world, rng, notes) {
   }
   const idle = companions.filter(a => !a.task);
   if (!idle.length) return;
-  const assigned = chooseAssignments(s, world, idle);
+  const assigned = chooseAssignments(s, world, idle, { heroMoving });
   for (const a of idle) {
     let job = assigned.get(a.id) || { act: "wait", reason: "nothing pressing", claim: null };
     // A camp build is paid from the companions' pooled packs: take the shortfall from the others, or hold off
@@ -183,7 +186,7 @@ function afterTick(s, world, rng, notes) {
     if (!t || !isAlive(actor)) continue;
     if (t.act === "goto" && t.reason.startsWith("following")) {
       const hero = heroOf(s); t.x = hero.x; t.y = hero.y;
-      if (Math.abs(actor.x - hero.x) + Math.abs(actor.y - hero.y) <= 2) { actor.task = null; continue; }
+      if (Math.abs(actor.x - hero.x) + Math.abs(actor.y - hero.y) <= FOLLOW_SLACK) { actor.task = null; continue; }
     }
     if ((t.act === "help" || t.act === "share")) {
       const target = aliveActors(s).find(a => a.id === t.helpId) || heroOf(s);

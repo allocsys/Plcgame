@@ -25,6 +25,11 @@ import { atKind, findNear, findWhere, homeShelter } from "../world/targets.js";
 import { QUEUE_KINDS, QUEUE_MAX } from "../actors/queue.js";
 import { campCentre, campDuplicate, campPlacement, structuresOf } from "./camp-sense.js";
 
+// Followers (todo #7): how close they keep, how far from the hero they will go
+// for an odd job while the hero stays put, and how that job reads.
+export const FOLLOW_SLACK = 1;
+export const HELP_RANGE = 3;
+export const LENDING = "lending a hand";
 export const CLAIM_TTL = 24; // a claim older than a turn (one command's budget) is ignored
 export const ACT_SKILL = { fish: "fishing", hunt: "hunting", forage: "foraging", chop: "building",
   gather: "foraging", dig: "foraging", fire: "firemaking", stoke: "firemaking", shelter: "building",
@@ -159,7 +164,7 @@ export function buildNeeds(s, act, at) {
 }
 
 // Ranked candidate jobs for one actor. Pure reading of state + world.
-export function candidatesFor(s, actor, world) {
+export function candidatesFor(s, actor, world, { heroMoving = false } = {}) {
   const view = actorView(s, actor), hero = heroOf(s), party = aliveActors(s);
   const stance = actor.stance || "follow", inv = actor.inv || {};
   const cautious = actor.char?.traits?.includes("cautious"), reckless = actor.char?.traits?.includes("reckless");
@@ -267,8 +272,25 @@ export function candidatesFor(s, actor, world) {
     else if (worst.hunger < 40) foodJob(88, "food for " + actorName(worst), worst.hunger);
   }
 
+  // Odd jobs for an idle follower: only what the party is short of, and only
+  // where it can be done without straying from the hero.
+  function lendAHand() {
+    const before = out.length;
+    const nearby = (act, score) => {
+      const t = target(act, takenTiles);
+      const stripped = t && GATHER.includes(act) && usedAt(s, act, t.x, t.y) >= stockCap(s, act) * 0.75;
+      if (t && !stripped && dist(hero, t) <= HELP_RANGE) job(act, score, LENDING);
+    };
+    if (rawFood.length && fireNear(view)) nearby("cook", 62);
+    if (waterCap(view) > carried(view).clean + carried(view).dirty) nearby("fill", 58);
+    if (partyFood < party.length * 2) nearby("forage", 56);
+    if (partyWood < party.length * 4) nearby("chop", 54);
+    return out.length > before;
+  }
+
   if (stance === "follow") {
-    if (dist(actor, hero) > 2) add("goto", 84, "following " + actorName(hero), { x: hero.x, y: hero.y });
+    const follow = () => add("goto", 84, "following " + actorName(hero), { x: hero.x, y: hero.y });
+    if (dist(actor, hero) > (heroMoving ? FOLLOW_SLACK : HELP_RANGE)) follow();
     else {
       const heroAct = hero.task?.act;
       if (heroAct && GATHER.includes(heroAct)) job(heroAct, 70, "helping " + actorName(hero));
@@ -276,6 +298,8 @@ export function candidatesFor(s, actor, world) {
         job("chop", 68, "gathering for " + actorName(hero) + "'s building");
       else if (heroAct === "fire" || heroAct === "stoke") job("chop", 66, "firewood for the camp fire");
       else if (actor.energy < 45 || night) sleepJob(60, "resting beside " + actorName(hero));
+      else if (!heroMoving && lendAHand()) { /* an odd job close by */ }
+      else if (dist(actor, hero) > FOLLOW_SLACK) follow();
       else add("wait", 30, "with " + actorName(hero));
     }
   } else if (stance === "guard") {
@@ -435,7 +459,7 @@ export function pullMaterials(s, actor, act, at) {
 
 // Assign jobs to the idle companions given, honouring fresh claims held by
 // everyone else (the hero's current step included). Returns Map id -> job.
-export function chooseAssignments(s, world, idle) {
-  const entries = idle.filter(a => isAlive(a)).map(actor => ({ actor, candidates: candidatesFor(s, actor, world) }));
+export function chooseAssignments(s, world, idle, opts) {
+  const entries = idle.filter(a => isAlive(a)).map(actor => ({ actor, candidates: candidatesFor(s, actor, world, opts) }));
   return resolveClaims(entries, freshClaims(s));
 }
