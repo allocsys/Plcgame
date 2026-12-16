@@ -274,7 +274,7 @@ test("itemMenu: raw food warns about illness; cooking needs a burning fire", () 
 
 test("itemMenu: wood explains what is missing for each build", () => {
   const { world, g } = T.fresh(3);
-  const why = () => T.itemMenu("wood", g, world).actions.filter(a => a.cmd !== "chop").map(a => a.why);
+  const why = () => T.itemMenu("wood", g, world).actions.filter(a => a.cmd !== "chop" && a.cmd !== "stoke").map(a => a.why);
   g.inv.wood = 1;
   assert.deepEqual(why().map(w => /^Needs \d wood \(you have 1\)$/.test(w)), [true, true, true]);
   g.inv.wood = 9;

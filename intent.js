@@ -26,6 +26,7 @@
     ["spear", `(?:make|craft|carve|build|sharpen)${some}(?: wooden)? spear|spear|bhala banao`],
     ["bed", `(?:make|build|lay(?: out| down)?|prepare)${some}(?: leaf)? bed(?: of leaves)?|bistar (?:banao|lagao)`],
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
+    ["stoke", `(?:stoke|feed|tend|refuel|restoke|top up)${some} (?:camp ?)?fire|(?:add|put)${some} (?:wood|logs?|firewood) (?:on|onto|to|in)${some} (?:camp ?)?fire|keep the fire (?:going|burning|alive)|aag (?:mein|me) lakdi (?:dalo|daalo)`],
     ["fire", `(?:light|make|build|start|kindle)${some} (?:camp ?)?fire|(?:camp ?)?fire|aag (?:jalao|lagao)`],
     ["shelter", `(?:build|make|put up|set up)${some} (?:shelter|hut|lean-to)|build|shelter|(?:ghar|jhopdi) banao`],
     ["sleep", `(?:go to )?(?:sleep|rest|bed)(?: (?:a while|a bit|for the night))?|take a (?:nap|rest)|lie down|nap|get some (?:sleep|rest)|turn in|so ?jao|aaram karo`],
