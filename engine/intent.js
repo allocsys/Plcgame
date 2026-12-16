@@ -173,7 +173,7 @@
     const out = [], add = c => { if (c && !out.includes(c)) out.push(c) };
     const food = Sv.FOOD.some(f => g.inv[f] > 0), raw = Sv.raw(g) > 0, fire = Sv.fireNear(g), night = Sv.isNight(g.time);
     // A storm stops fires being lit in the open, so then a shelter comes first.
-    const stormy = Sv.weatherOf(g) === "storm" && !Sv.sheltered(g, world), foul = !["clear", "overcast"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g, world);
+    const stormy = ["storm", "thunder"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g, world), foul = !["clear", "calm", "overcast", "heat"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g, world);
     // A shelter you already have close by is walked back to, not built again.
     const home = !Sv.sheltered(g, world) && !!Sv.homeShelter(g, world), goHome = "go to my shelter";
     const canFire = !fire && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g, world) && !home && g.inv.wood >= Sv.WOOD.shelter;
@@ -202,6 +202,7 @@
     if (g.inv.bamboo && !g.inv.flask) add("make a flask");
     for (const k of Object.keys(Sv.TOOLS)) if (Sv.toolUses(g, k) === 0) add("make a " + Sv.TOOLS[k].name); // a broken tool he knows
     for (const k of Object.keys(Sv.TOOLS)) if (Sv.toolNearly(g, k)) add("mend my " + Sv.TOOLS[k].name);
+    if (Sv.weatherOf(g) === "heat" && Sv.waterCap(g) > Sv.waterCarried(g) && Sv.waterAt(g, world, g.x, g.y)) add("fill up");
     if (g.thirst < 60) add("drink");
     if (g.hunger < 60) add(food ? "eat" : "forage");
     if (g.inv.wood < Sv.WOOD.shelter) add("chop wood"); else if (canShelter) add("build a shelter");

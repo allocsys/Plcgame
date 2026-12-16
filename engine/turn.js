@@ -37,7 +37,7 @@ Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":
 - The narration describes the attempt and the mood, written BEFORE the dice are rolled: never say whether something worked, never write numbers, items found, HP or damage. The engine shows the results itself.
 - Only if the player's message starts with [OPENING]: route [] and steps [], narrate the arrival on the shore, and add "bible" (2 sentences: who the castaway is, how they were wrecked, the tone). Do not invent places that are not on the MAP.
 - If the player's message starts with [STORY]: nothing to plan (route [] steps []). The engine has already shown what happened; write 1-2 sentences of mood for the listed moment, without stating outcomes or numbers.\n- Optional memory fields to keep the tale consistent: "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new story facts, max 3; nothing about the map), and if the user message contains [SUMMARIZE] also "summary": at most 110 words that replace EARLIER EVENTS.
-- STATE names the weather now (clear, overcast, drizzle, rain, cold snap or storm; it changes over a few hours). Let it colour the narration and, when it is bad, favour a shelter and a fire. The engine decides what it does: rain and storms burn open fires down faster, cold chills you, and a storm stops you lighting a fire in the open until you have a shelter. Never change the weather.
+- STATE names the weather now (clear, calm clear, overcast, fog, drizzle, rain, heatwave, cold snap, storm or thunderstorm; it changes over a few hours) and the sky signs for tomorrow, which are the castaway's guess and can be wrong. Let it colour the narration and, when it is bad or coming, favour a shelter, a fire, wood or filled containers. The engine decides what it does: rain and storms burn open fires down faster, cold chills you, heat makes you thirsty and food turn faster, fog hides what is around you, lightning can hurt you in the open, and a storm stops you lighting a fire in the open until you have a shelter. Never change the weather.
 - Escape is optional: a signal fire on the rocks, seen by passing ships on 3 different days, brings rescue. Never mention it unless the player asks about rescue.
 ACTIONS:
 ${Sv.menuText()}
@@ -145,7 +145,7 @@ ${m || "(no memory yet)"}`;
     let info = "";
     if (item === "wood") {
       add("Light a campfire", "fire", W.fire + " wood, burns " + Sv.FIRE_TICKS + " hours",
-        lack(W.fire) || (code === "W" ? "You cannot light a fire on water" : Sv.fireNear(g) ? "A fire is already burning here" : Sv.weatherOf(g) === "storm" && !Sv.sheltered(g, world) ? "The storm snuffs out an open fire: shelter first" : ""));
+        lack(W.fire) || (code === "W" ? "You cannot light a fire on water" : Sv.fireNear(g) ? "A fire is already burning here" : ["storm", "thunder"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g, world) ? "The storm snuffs out an open fire: shelter first" : ""));
       add("Stoke the fire", "stoke", W.stoke + " wood, " + Sv.STOKE_TICKS + " hours more (done by itself when a fire next to you runs low)",
         lack(W.stoke) || (burning(g) ? "" : "No fire is burning"));
       add("Build a shelter", "shelter", W.shelter + " wood, on this tile",
@@ -153,7 +153,7 @@ ${m || "(no memory yet)"}`;
       add("Build a drying rack", "rack", W.rack + " wood, on this tile; dried food keeps about ten days",
         lack(W.rack) || (Sv.rackAt(g, g.x, g.y) ? "You already have a rack here" : (g.racks || []).length >= Sv.MAX_RACKS ? "You cannot keep up more than " + Sv.MAX_RACKS + " racks" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
-        lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ["rain", "storm"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : ""));
+        lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ["rain", "storm", "thunder"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : ""));
       for (const k of ["snare", "fishtrap"]) { const d = Sv.TRAPS[k];
         add("Set a " + d.name, { act: "set", item: k }, Object.entries(d.make).map(([m, c]) => c + " " + m).join(", ") + "; " + d.info + " (" + d.uses + " checks)",
           Object.entries(d.make).some(([m, c]) => g.inv[m] < c) ? "Needs " + Object.entries(d.make).map(([m, c]) => c + " " + m).join(" and ") : Sv.trapAt(g, g.x, g.y) ? "You already have a trap here" : (g.traps || []).length >= Sv.MAX_TRAPS ? "You cannot keep up more than " + Sv.MAX_TRAPS + " traps" : "", "set a " + d.name); }

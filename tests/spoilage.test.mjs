@@ -30,18 +30,21 @@ test("fresh stock on old stock keeps separate ages: the old rots, the fresh stay
 });
 
 test("eating takes the oldest portion first", () => {
-  const g = man({ hunger: 40, time: 60 }); g.inv.fish = 2; g.batches.fish = [[1, 0], [1, 50]];
+  let d = 4; while (S.weatherOfDay(world.seed, d) !== "clear") d++; // in a heatwave the old portion would rot first (weather.test.mjs)
+  const t = (d - 1) * 24 + 12, g = man({ hunger: 40, time: t }); g.inv.fish = 2; g.batches.fish = [[1, t - 60], [1, t - 10]];
   const e = S.doAct(g, world, "eat", NEVER, { item: "fish" });
-  assert.equal(e.ok, true); assert.deepEqual(g.batches.fish, [[1, 50]]); assert.equal(g.inv.fish, 1);
+  assert.equal(e.ok, true); assert.deepEqual(g.batches.fish, [[1, t - 10]]); assert.equal(g.inv.fish, 1);
 });
 
 test("rot times: raw and berries three days, cooked risky at two and gone at four, dried ten", () => {
-  const rot = (k, at) => { const g = man({ time: at - 1 }); g.inv[k] = 1; g.batches[k] = [[1, 0]]; S.tick(g, "work", NEVER, world); return g.inv[k]; };
+  // Ages in clear weather (spoil 1): heat and cold move these times, covered in weather.test.mjs.
+  const rot = (k, age) => { let d = 12; while (S.weatherOfDay(world.seed, d) !== "clear") d++; const at = (d - 1) * 24 + 12, g = man({ time: at - 1 }); g.inv[k] = 1; g.batches[k] = [[1, at - age]]; S.tick(g, "work", NEVER, world); return g.inv[k]; };
   assert.equal(rot("fish", 71), 1); assert.equal(rot("fish", 72), 0);
   assert.equal(rot("meat", 72), 0); assert.equal(rot("berries", 72), 0);
   assert.equal(rot("cooked", 95), 1); assert.equal(rot("cooked", 96), 0);
   assert.equal(rot("dried", 239), 1); assert.equal(rot("dried", 240), 0);
-  const g = man({ time: 48 }); S.stock(g, "cooked", 1); g.batches.cooked = [[1, 0]];
+  let cd = 4; while (S.weatherOfDay(world.seed, cd) !== "clear") cd++;
+  const g = man({ time: (cd - 1) * 24 + 12 }); S.stock(g, "cooked", 1); g.batches.cooked = [[1, g.time - 48]];
   assert.ok(S.spoiled(g, "cooked") && S.foodRisk(g, "cooked") > 0, "old cooked food turns risky");
   assert.equal(S.foodRisk(man(), "dried"), 0, "dried food is safe");
 });

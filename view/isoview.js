@@ -7,7 +7,7 @@
 // Performance: repainting every tile each ambient frame is tens of thousands of canvas ops, so drawScene can cache
 // the static picture (terrain, tile detail, shelters, racks, traps, graves, found places, fire bases) in offscreen layers, one per
 // diagonal band (i+j), and blit them back in painter order with only the dynamic bits repainted between bands:
-// water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life and the night tint.
+// water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life, the weather and the night tint.
 // Bands (not one flat layer) keep the occlusion exact: a tree in front of the player still covers him. Sway is the
 // one animation frozen into the static layers, at its t=0 pose (the same picture reduced motion shows); it leans
 // crowns and tufts by under a world pixel, while sparkle, fire, animals and ambient life keep moving.
@@ -578,6 +578,48 @@
     for (const dx of [-1.7, 1.7]) ell(x, p.x + dx * s, p.y, 1.15 * s, 1.5 * s, "rgba(255,214,90," + a + ")");
   }
 
+  // Weather over the island, painted per frame in finish() (never into the static layers, so a change of sky rebuilds nothing):
+  // fog veils, heat tint and shimmer, a calm golden wash, cold pale tint with frost at the edges, storm/thunder darkening with
+  // rain streaks and, only while animating (o.time given: the --ambient / reduced-motion decision), an occasional lightning flash.
+  // Deterministic in t: the same weather and time always paint the same ops.
+  const WX_TINT = { overcast: "rgba(90,100,112,.13)", drizzle: "rgba(72,90,112,.14)", rain: "rgba(60,80,110,.15)", storm: "rgba(20,28,50,.3)", thunder: "rgba(14,20,42,.36)", cold: "rgba(140,180,240,.12)", heat: "rgba(255,160,70,.13)", calm: "rgba(255,214,130,.12)", fog: "rgba(205,218,228,.2)" };
+  function weatherFx(x, v, t, dark, vp, code, animated) {
+    const tint = WX_TINT[code];
+    if (!tint) return;
+    const W = v.width, H = v.height, view = vp || { x: 0, y: 0, width: W, height: H };
+    const vis = (cx, cy, r) => cx + r >= view.x && cx - r <= view.x + view.width && cy + r >= view.y && cy - r <= view.y + view.height;
+    x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = tint;
+    x.fillRect(view.x - 2, view.y - 2, view.width + 4, view.height + 4); x.restore();
+    if (code === "fog") for (let n = 0; n < 5; n++) { // veils drifting across, deeper at night
+      const cx = ((jitter(n, 61) * W + (animated ? t * (5 + n * 2) : 0)) % (W * 1.4)) - W * .2, cy = H * (.16 + n * .19);
+      if (vis(cx, cy, W * .3)) ell(x, cx, cy, W * .3, H * .07, "rgba(228,238,246," + (.16 + .1 * dark).toFixed(3) + ")");
+    }
+    if (code === "heat") { // a warm glow high up and faint shimmer lines rising
+      if (vis(W / 2, H * .2, W * .4)) ell(x, W / 2, H * .2, W * .4, H * .16, "rgba(255,200,110," + (.14 * (1 - dark)).toFixed(3) + ")");
+      for (let n = 0; n < 8; n++) {
+        const sx = jitter(n, 71) * W + (animated ? Math.sin(t * 2.2 + n * 1.9) * 5 : 0), sy = H * (.3 + jitter(n, 73) * .55);
+        if (vis(sx, sy, 16)) line(x, { x: sx, y: sy }, { x: sx + 3, y: sy - 14 }, "rgba(255,230,180," + (.2 * (1 - dark)).toFixed(3) + ")", 1.6);
+      }
+    }
+    if (code === "calm" && vis(W / 2, H * .3, W * .42)) ell(x, W / 2, H * .3, W * .42, H * .2, "rgba(255,226,150," + (.13 * (1 - dark)).toFixed(3) + ")");
+    if (code === "cold") for (let n = 0; n < 4; n++) { // frost creeping in from the corners
+      const cx = n % 2 ? view.x + view.width : view.x, cy = n < 2 ? view.y : view.y + view.height;
+      ell(x, cx, cy, view.width * .34, view.height * .2, "rgba(205,232,255,.2)");
+    }
+    if (["drizzle", "rain", "storm", "thunder"].includes(code)) { // falling streaks, denser and faster the worse it is
+      const n = code === "drizzle" ? 14 : code === "rain" ? 30 : 44, fall = animated ? t * (code === "drizzle" ? 90 : 190) : 0;
+      for (let i = 0; i < n; i++) {
+        const sx = jitter(i, 83) * W, sy = (jitter(i, 89) * H + fall + i * 37) % H, len = code === "drizzle" ? 6 : 11;
+        if (vis(sx, sy, len)) line(x, { x: sx, y: sy }, { x: sx - 2.5, y: sy + len }, "rgba(200,220,255,.34)", 1.3);
+      }
+    }
+    if (animated && (code === "thunder" || code === "storm")) { // lightning: a brief double flash every few seconds
+      const ph = t % (code === "thunder" ? 7 : 11);
+      const a = ph < .09 ? .22 : ph > .16 && ph < .24 ? .14 : 0;
+      if (a) { x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(225,235,255," + a + ")"; x.fillRect(view.x - 2, view.y - 2, view.width + 4, view.height + 4); x.restore(); }
+    }
+  }
+
   // Offscreen canvases for the static layers, where the platform has them. Tests inject o.makeCanvas instead.
   const defaultMake = typeof document !== "undefined" && document.createElement
     ? (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c } : null;
@@ -673,6 +715,7 @@
     const vp = o.viewport && [o.viewport.x, o.viewport.y, o.viewport.width, o.viewport.height].every(Number.isFinite) && o.viewport.width > 0 && o.viewport.height > 0 ? o.viewport : null;
     const finish = () => {
       if (o.time != null) ambient(x, v, t, dark, vp); // ambient life only when the caller is animating
+      weatherFx(x, v, t, dark, vp, o.weather, o.time != null); // dynamic tint/veils/streaks; the static cache never sees the sky
       if (dark > 0) {
         x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40," + +(.38 * dark).toFixed(3) + ")";
         if (vp) x.fillRect(vp.x - 2, vp.y - 2, vp.width + 4, vp.height + 4); else x.fillRect(0, 0, v.width, v.height);
@@ -723,7 +766,7 @@
     finish();
   }
 
-  const api = { LOOK, shade, drawTerrain, drawScene };
+  const api = { LOOK, shade, drawTerrain, drawScene, weatherFx, WX_TINT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.IsoView = api;
 })();

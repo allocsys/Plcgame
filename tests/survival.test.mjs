@@ -113,8 +113,8 @@ test("chance: base, terrain bonus, injury and unlit night penalties, always with
   assert.equal(S.chance(at(2, 2), "fish", W).toFixed(2), "0.50");
   assert.equal(S.chance(at(3, 1), "forage", W).toFixed(2), "0.75");
   assert.equal(S.chance(at(2, 2, { injury: 2 }), "fish", W).toFixed(2), "0.30");
-  assert.equal(S.chance(at(2, 2, { time: 20 }), "fish", W).toFixed(2), "0.35");
-  assert.equal(S.chance(at(2, 2, { time: 20, fires: [{ x: 2, y: 2, until: 99 }] }), "fish", W).toFixed(2), "0.50");
+  assert.equal(S.chance(at(2, 2, { time: 20 }), "fish", W).toFixed(2), "0.30", "unlit night, and the sky already turning to rain");
+  assert.equal(S.chance(at(2, 2, { time: 20, fires: [{ x: 2, y: 2, until: 99 }] }), "fish", W).toFixed(2), "0.45", "a fire lifts the dark, not the turning weather");
   assert.equal(S.chance(at(2, 2, { injury: 3, illness: 3, time: 20 }), "hunt", W), 0.05);
   assert.equal(S.chance(at(2, 2), "chop", W), 0.9);
   assert.equal(S.chance(at(2, 2), "drink", W), 1);
@@ -462,17 +462,15 @@ const hour = (d, h) => (d - 1) * S.DAY_LEN + h; // the tick at hour h of day d
 
 test("weather is seeded per day: deterministic, day 1 clear, every kind occurs, odds roughly as designed", () => {
   assert.equal(S.weatherOfDay(7, 1), "clear"); assert.equal(S.weatherOfDay(7, 0), "clear"); assert.equal(S.weatherOfDay(7, "x"), "clear");
-  const n = { clear: 0, rain: 0, cold: 0, storm: 0 };
+  const n = Object.fromEntries(S.WEATHER_DAILY.map(k => [k, 0]));
   let total = 0;
   for (let seed = 1; seed <= 20; seed++) for (let d = 2; d <= 201; d++) {
     const k = S.weatherOfDay(seed, d);
     assert.equal(k, S.weatherOfDay(seed, d), "same seed and day, same weather");
     assert.ok(S.WEATHER[k], k); n[k]++; total++;
   }
-  assert.ok(n.clear / total > 0.55 && n.clear / total < 0.7, "clear " + n.clear / total);
-  assert.ok(n.rain / total > 0.15 && n.rain / total < 0.26, "rain " + n.rain / total);
-  assert.ok(n.cold / total > 0.06 && n.cold / total < 0.14, "cold " + n.cold / total);
-  assert.ok(n.storm / total > 0.04 && n.storm / total < 0.12, "storm " + n.storm / total);
+  for (const [k, share] of S.WEATHER_ODDS)
+    assert.ok(Math.abs(n[k] / total - share) < 0.035, k + " " + n[k] / total + " vs " + share);
   assert.notDeepEqual([2, 3, 4, 5, 6, 7, 8, 9].map(d => S.weatherOfDay(1, d)), [2, 3, 4, 5, 6, 7, 8, 9].map(d => S.weatherOfDay(2, d)));
 });
 
@@ -528,8 +526,8 @@ test("outdoor work is harder in bad weather unless you are under a shelter", () 
   const p = (kind, o = {}) => { const g = at(2, 2, { time: hour(dayOf(kind), 4), ...o }); return S.chance(g, "fish", W) - S.FORTUNE * S.fortune(g); };
   const clear = S.chance(at(2, 2, { time: hour(1, 4) }), "fish", W);
   assert.equal(clear, S.ACTS.fish.base);
-  assert.ok(Math.abs(p("rain") - (clear - S.WEATHER.rain.work)) < 1e-9);
-  assert.ok(Math.abs(p("storm") - (clear - S.WEATHER.storm.work)) < 1e-9);
+  assert.ok(Math.abs(p("rain") - (clear - S.WEATHER.rain.work - S.WEATHER.rain.sight)) < 1e-9, "work and sight both count");
+  assert.ok(Math.abs(p("storm") - (clear - S.WEATHER.storm.work - S.WEATHER.storm.sight)) < 1e-9);
   assert.equal(p("cold"), clear);
   assert.equal(p("storm", { shelters: ["2,2"] }), clear);
   assert.equal(S.chance(at(2, 2, { time: hour(dayOf("storm"), 4) }), "drink", W), 1, "acts without a roll are untouched");

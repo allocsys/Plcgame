@@ -268,19 +268,29 @@ body.hurt .view::after{animation:hurt .7s ease-out}
 /* weather over the world: a tint per kind, falling streaks for rain and storm, lightning in a storm, frost at the edges in a cold snap */
 .wx{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden;opacity:0;transition:opacity 1.2s,background-color 1.2s}
 .wx::before,.wx::after{content:"";position:absolute;inset:0}
-body.wx-overcast .wx,body.wx-drizzle .wx,body.wx-rain .wx,body.wx-storm .wx,body.wx-cold .wx{opacity:1}
+body.wx-overcast .wx,body.wx-drizzle .wx,body.wx-rain .wx,body.wx-storm .wx,body.wx-cold .wx,body.wx-fog .wx,body.wx-heat .wx,body.wx-calm .wx,body.wx-thunder .wx{opacity:1}
 body.wx-overcast .wx{background:rgba(90,100,112,.14)}
 body.wx-drizzle .wx{background:rgba(72,90,112,.15)}
 body.wx-rain .wx{background:rgba(60,80,110,.16)}
 body.wx-storm .wx{background:rgba(20,28,50,.34)}
 body.wx-cold .wx{background:radial-gradient(ellipse at 50% 45%,transparent 40%,rgba(170,210,255,.3)),rgba(120,160,230,.1)}
-body.wx-rain .wx::before,body.wx-storm .wx::before{background:repeating-linear-gradient(100deg,transparent 0 11px,rgba(200,220,255,.3) 11px 12px);background-size:120px 120px;animation:rain .6s linear infinite}
-body.wx-storm .wx::before{background-image:repeating-linear-gradient(100deg,transparent 0 7px,rgba(200,220,255,.4) 7px 8px);animation-duration:.4s}
+body.wx-fog .wx{background:linear-gradient(180deg,rgba(210,220,228,.34),rgba(190,205,215,.22) 55%,rgba(210,220,228,.3))}
+body.wx-heat .wx{background:radial-gradient(ellipse at 50% 30%,rgba(255,190,90,.22),transparent 60%),rgba(255,150,60,.1)}
+body.wx-calm .wx{background:radial-gradient(ellipse at 50% 35%,rgba(255,220,140,.16),transparent 65%)}
+body.wx-thunder .wx{background:rgba(16,22,44,.4)}
+body.wx-fog .wx::before{background:repeating-linear-gradient(178deg,transparent 0 46px,rgba(235,242,248,.28) 46px 62px,transparent 62px 110px);background-size:100% 110px;animation:fogdrift 9s linear infinite}
+@keyframes fogdrift{to{background-position:0 110px}}
+body.wx-heat .wx::before{background:repeating-linear-gradient(88deg,transparent 0 34px,rgba(255,225,170,.13) 34px 36px);background-size:120px 120px;animation:shimmer 2.6s linear infinite}
+@keyframes shimmer{to{background-position:36px 0}}
+body.wx-rain .wx::before,body.wx-storm .wx::before,body.wx-thunder .wx::before{background:repeating-linear-gradient(100deg,transparent 0 11px,rgba(200,220,255,.3) 11px 12px);background-size:120px 120px;animation:rain .6s linear infinite}
+body.wx-storm .wx::before,body.wx-thunder .wx::before{background-image:repeating-linear-gradient(100deg,transparent 0 7px,rgba(200,220,255,.4) 7px 8px);animation-duration:.4s}
 body.wx-drizzle .wx::before{background:repeating-linear-gradient(100deg,transparent 0 23px,rgba(200,220,255,.22) 23px 24px);background-size:120px 120px;animation:rain 1.1s linear infinite}
 @keyframes rain{to{background-position:0 120px}}
-body.wx-storm .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infinite}
+body.wx-storm .wx::after,body.wx-thunder .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infinite}
+body.wx-thunder .wx::after{animation-duration:7s}
 @keyframes flash{0%,93%,100%{opacity:0}94%{opacity:.2}95%{opacity:0}96%{opacity:.14}97.5%{opacity:0}}
 @media (prefers-reduced-motion:reduce){body:not(.motion-on) .wx::before{display:none}}
+@media (prefers-reduced-motion:reduce){body:not(.motion-on) .wx::after{animation:none}}
 body{--ambient:1}
 @media (prefers-reduced-motion:reduce){body:not(.motion-on){--ambient:0}}
 @keyframes hurt{0%{box-shadow:inset 0 0 90px 24px rgba(224,112,95,.8)}100%{box-shadow:inset 0 0 0 0 rgba(224,112,95,0)}}
@@ -315,7 +325,7 @@ body{--ambient:1}
 .ic-heart{color:var(--c-hp)}.ic-food{color:var(--c-food)}.ic-drop{color:var(--c-water)}.ic-flame{color:var(--c-fire)}.ic-bolt{color:var(--c-energy)}
 .ic-wood{color:var(--c-wood)}.ic-berries{color:var(--c-berry)}.ic-fish{color:var(--c-fish)}.ic-meat{color:var(--c-meat)}.ic-pot{color:var(--c-cook)}.ic-herb{color:var(--c-herb)}
 .ic-tent{color:var(--c-camp)}.ic-signal{color:var(--c-signal)}.ic-bandage,.ic-sick{color:var(--c-hp)}.ic-sun{color:var(--lamp)}.ic-moon{color:var(--night)}.ic-boat{color:var(--lamp)}
-.ic-rain{color:var(--c-water)}.ic-storm{color:var(--c-energy)}.ic-snow{color:var(--c-signal)}
+.ic-rain{color:var(--c-water)}.ic-storm{color:var(--c-energy)}.ic-snow{color:var(--c-signal)}.ic-fog{color:#b9c9d4}.ic-heat{color:#f08a3c}.ic-calm{color:var(--lamp)}.ic-thunder{color:var(--c-energy)}
 .crown .ic{filter:drop-shadow(0 0 6px #e8b04a88)}
 .crown.huge .ic{width:1em;height:1em}
 #menu{display:grid;place-items:center}

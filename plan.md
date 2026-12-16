@@ -9,6 +9,7 @@ Update (2026-12-16): Phase 4 (#9) is implemented on `feat/traps-nets` off `6792b
 Update (2026-12-16): Phase 5 (#11) is implemented on `feat/exploration-sites` off `a00427a` (#124), 454/454 tests pass; #12 remains.
 Update (2026-12-16): Phase 6 (#12) is implemented on `feat/night-predators` off `8fec034` (#125), 462/462 tests pass. All six phases are done; #4-#12 are complete.
 Update (2026-12-16): expansion chunk A (zoom/pan) is implemented on `feat/zoom-pan` off `3f817f2` (#126); chunks B-G below remain.
+Update (2026-12-16): expansion chunk B (weather) is implemented on `feat/weather` off `f35e45b` (#127); chunks C-G below remain.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -99,7 +100,7 @@ Ambient repaint used to repaint the whole island every frame (about 41,800 canva
 ## Expansion
 Joe's next round, one branch and PR per chunk, under the same rules as the phases above.
 - [x] A. Zoom and pan — done (`feat/zoom-pan`): drag pans, pinch and wheel zoom toward the pointer (0.5x-3x of the follow zoom, never out past fit), camera centre clamped inside the island plus a margin, tap-versus-pan threshold so a pan never walks or skips playback, a tap while manual held a beat so double-tap means follow again, Follow button / double-tap / 0 / arrow keys glide back to follow, +/- zoom from the keyboard. Manual view stays manual through playback and walking; the Follow button is the way back. Pure math in `view/iso.js` with unit tests; static layers re-render at the new scale only once a gesture settles.
-- [ ] B. Weather
+- [x] B. Weather — done (`feat/weather`): fog, heatwave, thunderstorm and calm clear join clear/rain/cold snap/storm (overcast/drizzle stay transitional). Days come in seeded spells (35% keep yesterday, else draw from the odds table; chain restarted every 30 days so a day costs at most 30 rolls), nothing saved. One `WEATHER` effects table (chill, fire drain, work/sight, wetness, thirst/dry/spoil/rest/predator multipliers, fire-lighting, lightning) blended over the evening turn and threaded through tick, chance, drying, spoilage, discovery, predators and rest; windfall chopping the day after a storm. Forecast is the castaway's seeded guess at tomorrow (intuition/background set accuracy), shown in HUD badge, journal and status line; planner fills before heat, gathers wood before cold/storm, roofs before thunder, and sleep never stays exposed under lightning. Painter weather (fog veils, heat shimmer, golden calm, frost edges, storm darkening, streaks, lightning) is dynamic-only in `finish()`, so static layers never rebuild for sky; CSS overlay matches and reduced motion drops streaks and flash.
 - [ ] C. Moods, buffs and debuffs
 - [ ] D. Animals
 - [ ] E. Buildings

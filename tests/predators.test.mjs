@@ -33,7 +33,8 @@ test("risk: forest and swamp 4% a night tick, open ground 1%, shelter cuts three
   assert.equal(risk({ fires: [{ x: fx, y: fy, until: hour(5, 15) }] }), 0.04, "a dead fire does not");
   assert.equal(risk({ time: hour(2, 20) }), 0, "none on day 2");
   assert.equal(risk({ time: hour(1, 20) }), 0, "none on day 1");
-  assert.equal(risk({ time: hour(3, 20) }), 0.04, "from day 3");
+  let clearDay = 3; while (S.weatherOfDay(world.seed, clearDay) !== "clear") clearDay++; // weather moves predator risk too (fog up, storm down)
+  assert.equal(risk({ time: hour(clearDay, 20) }), 0.04, "from day 3");
 });
 
 test("the first two nights are safe, then the sign comes once and that night nothing closes in", () => {
