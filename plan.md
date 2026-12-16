@@ -1,6 +1,6 @@
 # Plan
 
-State (2026-12-16): main at `0698020` (#151, restructure R0+R1 merged) plus R2+R3 on `refactor/folders-survival` (folders, then `survival.js` split behind the `engine/index.js` facade). All planned work (phases 1-6, expansion A-H, brainstorm 1-6, HUD density) is done. Details are in the README and git history.
+State (2026-12-16): main at `b2260e7` (#152, restructure R0-R3 merged) plus R4+R5 on `refactor/split-big-app` (big files split, `game.js` into `app/`). All planned work (phases 1-6, expansion A-H, brainstorm 1-6, HUD density) is done. Details are in the README and git history.
 
 ## Rules
 - One branch and PR per chunk; merge when CI is green.
@@ -40,7 +40,7 @@ Why: the code is flat and monolithic. `engine/survival.js` is 2,216 lines (196 K
 Each chunk: branch `refactor/<name>`, one PR, CI green, merge, then tick it here and update the checkpoint. A step is ticked only after its work is pushed. If a step turns out wrong or too big, stop and change this plan first; do not improvise.
 
 Gate: Companion C1 may start once R3 is merged; R4 to R6 can run alongside only on files C1 does not touch. Until then no companion code.
-Status: [x] R0  [x] R1  [x] R2  [x] R3  [ ] R4  [ ] R5  [ ] R6   (next: R4)
+Status: [x] R0  [x] R1  [x] R2  [x] R3  [x] R4  [x] R5  [ ] R6   (next: R6)
 Folding (Joe, 2026-12-16): related chunks share a branch — R0+R1 `refactor/golden-esm`, R2+R3 `refactor/folders-survival`, R4+R5 `refactor/split-big-app`, R6 `refactor/tests-docs`. Order and merge gates unchanged.
 
 #### R0 safety net (branch `refactor/golden`)
@@ -85,16 +85,16 @@ Done when: `survival.js` is gone, `engine/index.js` re-exports the same API, not
 
 #### R4 split the other big files (branch `refactor/split-big`; one PR per file)
 Done when: no source file over about 400 lines, tables live in `engine/data/`.
-- [ ] R4.1 `actions.js`: tables to `engine/data/`, logic to `engine/run/`.
-- [ ] R4.2 `turn.js`: prompt, reply, item menu, narration policy, saves, legacy, named games each get a file.
-- [ ] R4.3 `planner.js` and `intent.js` into `engine/planning/` by topic.
-- [ ] R4.4 `isoview.js` into `view/iso/` (terrain, objects, overlays, weather, water, footprints); smoke script checks the picture still draws.
+- [x] R4.1 `actions.js`: tables to `engine/data/acts-*.js`, logic to `engine/run/acts-*.js` by group (gather, food, camp, rescue, stores, craft, build, escape), helpers in `acts-helpers.js`; `actions.js` keeps `create(deps)` and merges in registry order.
+- [x] R4.2 `turn.js`: prompt, reply, events, item menu, narration policy in `engine/story/`; save format/migrations, saves and named games, permadeath and legacy in `engine/save/`; `turn.js` assembles the same API.
+- [x] R4.3 `planner.js` and `intent.js` into `engine/planning/` by topic (planner: materials, needs, due-camp/stores/home; intent: patterns, parse, suggest); facades keep the same APIs.
+- [x] R4.4 `isoview.js` into `view/iso/` (paint, terrain, objects, overlays, weather, water, footprints, figures, animals, scene with the static-layer cache); smoke script checks the picture still draws.
 
 #### R5 split `game.js` (branch `refactor/app`)
 Done when: `app/` holds bootstrap, input, render loop, settings and storage; entry file is under 100 lines.
-- [ ] R5.1 Map the sections of `game.js` and what state each shares.
-- [ ] R5.2 Extract settings and storage, then input, then render loop, then bootstrap.
-- [ ] R5.3 smoke script, check, tests; PR, merge, tick.
+- [x] R5.1 Map the sections of `game.js` and what state each shares (S, cfg, busy, thinking in bootstrap, read through getters on the shared context A; cursor the keyboard tile; hooks assigned as render/input/settings wire up).
+- [x] R5.2 Extract settings and storage, then input, then render loop, then bootstrap (`app/settings.js`, `app/storage.js`, `app/input.js`, `app/render.js`, `app/bootstrap.js`; `game.js` a 3-line entry).
+- [x] R5.3 smoke script, check, tests (603 pass, golden identical, smoke pass); PR, merge, tick.
 
 #### R6 tests, CI, docs (branch `refactor/tests-docs`)
 Done when: tests mirror the folders, CI finds them all, docs match the code.
@@ -192,6 +192,6 @@ Leadership has a cost and a payoff. Selfish play pays early and erodes the party
 - No new LLM calls; all chance rolls are seeded.
 
 ## Open
-- Restructure: R0-R3 done (golden net, ES modules, folders, `survival.js` split behind `engine/index.js`). Next is R4.
+- Restructure: R0-R5 done (golden net, ES modules, folders, `survival.js` split behind `engine/index.js`, big files split, `game.js` into `app/`). Next is R6 (tests mirror folders, CI, docs).
 - Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned.
 - Playtest and tune: all numbers are starting values.
