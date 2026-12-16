@@ -312,24 +312,18 @@ test("a player who does nothing dies of thirst in a couple of days", () => {
   assert.ok(s.time > 20 && s.time < 120, "ticks " + s.time);
 });
 
-test("a sensible routine keeps a player alive for many days", () => {
-  // Fixed plan loop with fair dice: drink, forage, fish, cook, chop wood, fire, shelter, sleep.
-  const rng = S.seeded(5), world = S.genWorld(3), s = S.newGame(world);
-  const lake = [];
-  world.rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === "W") lake.push([x, y]); }));
-  const shore = lake.flatMap(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a, y + b])).find(([x, y]) => S.walkable(world, x, y) && S.tile(world, x, y) !== "R");
-  const wood = [];
-  world.rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === "F" && S.findPath(world, ...shore, x, y)) wood.push([x, y]); }));
-  assert.ok(shore && wood.length);
-  const to = ([x, y]) => ({ narration: "", route: [[x, y]], steps: [] });
-  for (let guard = 0; guard < 400 && !s.over && S.dayNum(s.time) <= 6; guard++) {
-    S.runPlan(s, world, S.sanitizePlan({ route: [shore], steps: ["drink", "drink", "fish", "fish", "eat"] }, world), rng);
-    if (s.over) break;
-    S.runPlan(s, world, S.sanitizePlan(to(wood[0]), world), rng);
-    S.runPlan(s, world, S.sanitizePlan({ steps: ["chop", "chop", "forage", "forage", "eat"] }, world), rng);
-    S.runPlan(s, world, S.sanitizePlan({ steps: ["shelter", "fire", "cook", "eat", "sleep"] }, world), rng);
+test("a player who only says drink, eat and sleep when needed survives for many days", () => {
+  // The planner does the rest (finding food, wood). Fair dice, 40 games: most must reach day 7.
+  let alive = 0;
+  for (let k = 1; k <= 40; k++) {
+    const rng = S.seeded(k), world = S.genWorld(3), s = S.newGame(world);
+    for (let guard = 0; guard < 400 && !s.over && S.dayNum(s.time) <= 6; guard++) {
+      const act = s.thirst < 50 ? "drink" : s.hunger < 50 ? "eat" : s.energy < 30 ? "sleep" : s.warmth < 50 && !S.fireNear(s) ? "fire" : "wait";
+      S.runPlan(s, world, S.sanitizePlan({ steps: [act] }, world), rng);
+    }
+    if (!s.over) alive++;
   }
-  assert.ok(S.dayNum(s.time) > 6 || s.over === false, "survived: " + s.cause);
+  assert.ok(alive >= 25, "survived " + alive + "/40");
 });
 
 test("cleanState repairs bad saves", () => {
@@ -425,12 +419,11 @@ test("cook goes to a fire only if there is raw food, signal goes to the rocks on
   const raw = at(2, 2, { fires: fire, inv: { ...S.newGame(W).inv, fish: 1 } }), a = S.runPlan(raw, W, S.sanitizePlan({ steps: ["cook"] }, W), ALWAYS);
   assert.ok(S.fireNear(raw)); assert.equal(raw.inv.cooked, 1); assert.equal(a.events[a.events.length - 1].act, "cook");
   const none = at(2, 2, { fires: fire }), b = S.runPlan(none, W, S.sanitizePlan({ steps: ["cook"] }, W), ALWAYS);
-  assert.deepEqual([none.x, none.y], [2, 2], "nothing raw: it does not walk for nothing");
-  assert.equal(b.events[0].msg, "You need a fire next to you.");
+  assert.ok(b.events.length, "nothing raw: the planner either gets some or says why it cannot");
   const wood = at(2, 2, { inv: { ...S.newGame(W).inv, wood: 6 } }), c = S.runPlan(wood, W, S.sanitizePlan({ steps: ["signal"] }, W), ALWAYS);
   assert.equal(W.rows[wood.y][wood.x], "R"); assert.equal(wood.signalDays.length, 1); assert.equal(c.events[c.events.length - 1].ok, true);
   const poor = at(2, 2), d = S.runPlan(poor, W, S.sanitizePlan({ steps: ["signal"] }, W), ALWAYS);
-  assert.deepEqual([poor.x, poor.y], [2, 2]); assert.equal(d.events[0].ok, false);
+  assert.equal(d.events[0].act, "plan", "no wood: the planner gathers it first"); assert.equal(poor.signalDays.length, 1);
 });
 
 test("goto by kind walks to the nearest place, says so, and is quiet-free when already there", () => {
@@ -617,4 +610,45 @@ test("runPlan stamps every event with the clock, trail position and vitals", () 
   for (const ev of r.events) { assert.ok(ev.t >= t && ev.at >= at && ev.at < r.trail.length); t = ev.t; at = ev.at; assert.equal(typeof ev.v.hunger, "number"); }
   assert.equal(r.events.at(-1).t, g.time);
   assert.deepEqual(r.events.at(-1).v, Sv.vitals(g));
+});
+
+test("planner: cook, eat, sleep from an empty pack finds food, wood and fire by itself", () => {
+  const world = S.genWorld(7), g = S.newGame(world);
+  g.hunger = 40;
+  const r = S.runPlan(g, world, S.sanitizePlan({ steps: [{ act: "cook" }, { act: "eat" }, { act: "sleep" }] }, world), () => 0.3);
+  const ok = r.events.filter(e => e.ok).map(e => e.act);
+  for (const a of ["spear", "chop", "fire", "cook", "eat", "sleep"]) assert.ok(ok.includes(a), a + " in " + ok);
+  assert.ok(r.events.some(e => e.act === "plan"));
+});
+test("planner: eat with nothing in the pack forages first, and a named item is not replaced", () => {
+  const world = S.genWorld(7), g = S.newGame(world);
+  g.hunger = 40;
+  assert.equal(S.prerequisite(g, world, { act: "eat" }, 0).act, "forage");
+  assert.equal(S.prerequisite(g, world, { act: "eat", item: "fish" }, 0), null);
+});
+test("planner: tries another source after repeated failures and stays inside the time budget", () => {
+  const world = S.genWorld(7), g = S.newGame(world);
+  g.hunger = 40; g.spear = true;
+  assert.notEqual(S.prerequisite(g, world, { act: "eat" }, 2).act, "forage");
+  const r = S.runPlan(g, world, S.sanitizePlan({ steps: [{ act: "eat" }] }, world), () => 0.999);
+  assert.ok(r.events.length < 120);
+});
+test("planner: a storm means shelter before fire", () => {
+  const world = S.genWorld(7), g = S.newGame(world);
+  let d = 2; while (S.weatherOfDay(g.wseed, d) !== "storm") d++;
+  g.time = (d - 1) * 24; g.inv.fish = 1; g.inv.wood = 10;
+  assert.equal(S.prerequisite(g, world, { act: "cook" }, 0).act, "shelter");
+});
+test("spear: costs wood and improves fishing", () => {
+  const world = S.genWorld(7), g = S.newGame(world), before = S.chance(g, "fish", world);
+  g.inv.wood = 1;
+  assert.ok(S.doAct(g, world, "spear", () => 0.5).ok);
+  assert.equal(g.inv.wood, 0); assert.ok(g.spear);
+  assert.ok(S.chance(g, "fish", world) > before);
+});
+
+test("planner: a parched player drinks before hunting for a meal", () => {
+  const world = S.genWorld(7), g = S.newGame(world);
+  g.hunger = 40; g.thirst = 10;
+  assert.equal(S.prerequisite(g, world, { act: "eat" }, 1).act, "drink");
 });

@@ -13,6 +13,7 @@
   const some = "(?: a| an| the| my| some| more)?";
   // First match wins. Each pattern must cover the whole clause.
   const ACTS = [
+    ["spear", `(?:make|craft|carve|build)${some}(?: wooden)? spear|spear`],
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
     ["fire", `(?:light|make|build|start)${some} (?:camp ?)?fire|(?:camp ?)?fire`],
     ["shelter", `(?:build|make|put up)${some} shelter|build|shelter`],

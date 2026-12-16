@@ -92,6 +92,8 @@ try {
   ok(!(await bubble.isVisible()), "Escape puts the menu away");
   await slotBerries.click(); await page.touchscreen.tap(200, 300);
   ok(!(await bubble.isVisible()), "tapping outside puts the menu away");
+  await page.waitForTimeout(400); await settle(); // that tap also lands on the island, and may walk or open the craft panel
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); S.g.inv.berries = 2; S.g.hunger = 40; ui() });
   await slotBerries.click(); await bubble.locator("button", { hasText: "Eat" }).first().click(); await settle();
   ok(await page.evaluate(() => S.g.inv.berries) == 1, "choosing Eat eats that item");
 

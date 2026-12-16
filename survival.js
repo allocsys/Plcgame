@@ -227,7 +227,7 @@
     return {
       v: 1, x, y, time: 0, hp: HP_MAX, max: HP_MAX, wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), fires: [], shelters: [], signalDays: [],
+      inv: emptyInv(), spear: false, fires: [], shelters: [], signalDays: [],
       over: false, escaped: false, cause: null
     };
   }
@@ -249,6 +249,7 @@
     out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => ({ x: f.x, y: f.y, until: f.until })).slice(-6);
     out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
+    out.spear = s.spear === true;
     out.escaped = s.escaped === true;
     out.over = s.over === true || out.hp <= 0 || out.escaped;
     out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : out.hp <= 0 ? "died" : null;
@@ -258,7 +259,7 @@
   // ---- Actions the AI may pick from ----
   // `ticks` is the time the step costs, `base` its base chance (null = always works). The engine checks the requirement first.
   const ESCAPE_SIGNALS = 3; // signal fires lit on three different days bring a rescue (the optional ending)
-  const WOOD = { fire: 2, shelter: 4, signal: 6 };
+  const WOOD = { fire: 2, shelter: 4, signal: 6, spear: 1 };
   const FIRE_TICKS = 20, SIGNAL_TICKS = 30, DRINK = 60;
   // What one portion of each food gives, and the chance that eating it raw makes you ill.
   const EAT = { cooked: { gain: 40, risk: 0 }, berries: { gain: 10, risk: 0 }, fish: { gain: 30, risk: 0.4 }, meat: { gain: 35, risk: 0.4 } };
@@ -275,6 +276,7 @@
     shelter: { ticks: 6, base: null, needs: WOOD.shelter + " wood", info: "build a shelter on this tile" },
     sleep:   { ticks: 8, base: null, needs: "nothing (a shelter and fire make it safe)", info: "sleep 8 ticks" },
     treat:   { ticks: 2, base: null, needs: "herbs and an injury or illness", info: "use a herb to treat" },
+    spear:   { ticks: 2, base: null, needs: WOOD.spear + " wood", info: "carve a spear (better fishing and hunting)" },
     signal:  { ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue" },
     wait:    { ticks: 1, base: null, needs: "nothing", info: "pass a tick" }
   };
@@ -288,7 +290,8 @@
     if (!a || a.base == null) return 1;
     const code = tile(world, s.x, s.y);
     const bonus = (act === "forage" && code === "F" ? 0.15 : 0) + (act === "hunt" && gameAt(world, s.x, s.y) === "deer" ? 0.2 : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
-    let p = a.base + bonus - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
+    const spear = s.spear ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0;
+    let p = a.base + bonus + spear - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
   }
 
@@ -446,6 +449,14 @@
         s[what]--;
         return r(true, "You treat your " + what + ".", notes);
       }
+      case "spear": {
+        if (s.spear) return r(false, "You already have a spear.");
+        if (inv.wood < WOOD.spear) return r(false, "You need " + WOOD.spear + " wood.");
+        inv.wood -= WOOD.spear;
+        const notes = spend();
+        s.spear = true;
+        return r(true, "You carve a wooden spear.", notes);
+      }
       case "signal": {
         if (code !== "R") return r(false, "A signal fire needs high ground: go to the rocks.");
         if (s.signalDays.includes(dayNum(s.time))) return r(false, "You already lit a signal today.");
@@ -514,6 +525,49 @@
     return walkTo(s, world, t[0], t[1], ctx, events, rng, KIND_TEXT[kind]);
   }
 
+  // ---- Prerequisites ----
+  // What has to happen before `act` can work: the next { act, why } to do first, or null when nothing is missing (or nothing can be done
+  // about it). Called again after every step, so a failed catch or a burnt-out fire is simply planned for again.
+  const nearKind = (s, w, kind) => !!findNear(w, s, kind);
+  // Where the next meal should come from. After two empty tries at one source, the other is tried.
+  function foodSource(s, w, tries, needRaw) {
+    const opts = [];
+    if (nearKind(s, w, "water")) opts.push("fish");
+    if (nearKind(s, w, "game")) opts.push("hunt");
+    if (!needRaw && nearKind(s, w, "forage")) {
+      // Berries are the quick answer in daylight; in the dark or foul weather a fish is no worse a bet.
+      if (!isNight(s.time) || !opts.length) opts.unshift("forage"); else opts.push("forage");
+    }
+    if (!opts.length) return null;
+    return opts[Math.floor(tries / 2) % opts.length];
+  }
+  function prerequisite(s, w, step, tries) {
+    const act = step.act, inv = s.inv;
+    const wood = (n, what) => inv.wood < n && nearKind(s, w, "forest") ? { act: "chop", why: "You need " + n + " wood for " + what + ", so you gather some first." } : null;
+    const food = needRaw => {
+      if (s.thirst < 35 && nearKind(s, w, "water")) return { act: "drink", why: "You are parched, so you drink before going on." };
+      const src = foodSource(s, w, tries, needRaw), lead = needRaw ? "You have nothing to cook" : "You have nothing to eat";
+      if (!src) return null;
+      if (src === "forage") return { act: "forage", why: lead + ", so you look for berries." };
+      if (!s.spear && (inv.wood >= WOOD.spear || nearKind(s, w, "forest"))) return wood(WOOD.spear, "a spear") || { act: "spear", why: lead + ". A spear will help, so you carve one." };
+      return { act: src, why: lead + ", so you " + (src === "fish" ? "try to catch a fish." : "go hunting.") };
+    };
+    switch (act) {
+      case "eat": return !step.item && !bestFood(s) && s.hunger < MAX_NEED - 5 ? food(false) : null;
+      case "cook":
+        if (!raw(s)) return inv.cooked ? null : food(true);
+        if (nearKind(s, w, "fire")) return null;
+        if (weatherOf(s) === "storm" && !sheltered(s)) return wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
+        return wood(WOOD.fire, "a fire") || (inv.wood >= WOOD.fire ? { act: "fire", why: "You need a fire to cook on." } : null);
+      case "fire": return fireNear(s) ? null : wood(WOOD.fire, "a fire");
+      case "shelter": return sheltered(s) ? null : wood(WOOD.shelter, "a shelter");
+      case "spear": return s.spear ? null : wood(WOOD.spear, "a spear");
+      case "signal": return s.signalDays.includes(dayNum(s.time)) ? null : wood(WOOD.signal, "a signal fire");
+      default: return null;
+    }
+  }
+  const MAX_PREP = 10, PREP_TICKS = 18; // at most this much time is spent getting ready for one step
+
   const vitals = s => ({ hp: s.hp, hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy });
   // Execute a sanitized plan. Each event is stamped with t (the clock), at (index in the trail) and v (health and needs) as of the moment
   // it happened, so the UI can play the plan back over time. Mutates state. Returns { events, ticks, stopped, trail } where each event is { act, ok, msg, notes } and trail is the tiles walked, [[x, y], ...] from the start.
@@ -531,14 +585,25 @@
         if (!ok) { stopped = s.over ? null : "walk"; break; }
         continue;
       }
-      // Not at the right place for this act (the plan's route was off or missing): walk to the nearest right place first.
-      const kind = approach(s, world, st.act);
-      if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? null : "walk"; break; }
-      if (ctx.budget < ACTS[st.act].ticks) { stopped = "time"; break; }
-      const hp0 = s.hp, ev = doAct(s, world, st.act, rng, st);
-      ctx.budget -= ACTS[st.act].ticks;
-      events.push(ev);
-      if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
+      // Do whatever the act needs first (find food, gather wood, light a fire), one engine-chosen step at a time.
+      let said = null;
+      const t0 = s.time;
+      for (let tries = 0; !stopped && !s.over; tries++) {
+        const pre = tries < MAX_PREP && s.time - t0 < PREP_TICKS ? prerequisite(s, world, st, tries) : null;
+        const cur = pre ? { act: pre.act } : st;
+        if (pre && pre.why !== said) { said = pre.why; events.push({ act: "plan", ok: true, msg: pre.why, notes: [] }); }
+        // Not at the right place for this act (the plan's route was off or missing): walk to the nearest right place first.
+        const kind = approach(s, world, cur.act);
+        if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? "over" : "walk"; break; }
+        if (ctx.budget < ACTS[cur.act].ticks) { stopped = "time"; break; }
+        const hp0 = s.hp, ev = doAct(s, world, cur.act, rng, cur);
+        ctx.budget -= ACTS[cur.act].ticks;
+        events.push(ev);
+        if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
+        if (!pre) break;
+      }
+      if (stopped === "over") stopped = null;
+      if (stopped) break;
     }
     return { events, ticks: s.time - start, stopped, trail: ctx.trail };
   }
@@ -569,7 +634,7 @@
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
-    vitals, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+    vitals, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Survival = api;
