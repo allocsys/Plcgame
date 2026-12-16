@@ -71,12 +71,22 @@
     if (typeof requestAnimationFrame == "function") requestAnimationFrame(ambientLoop);
 
     // The canvas is sized to the free space on screen (the element minus its padding), zoomed in, and stops at the map edges.
-    // Backing resolution is capped at 2x: past that the island gains nothing and every frame costs quadratically more.
+    // Backing resolution is capped at 1.75x: past that the island gains nothing and every frame costs quadratically more.
+    // Canvas geometry is cached: getComputedStyle + clientWidth every frame forces layout on
+    // phones. A resize (or a slow re-check) refreshes it.
+    let geomCache = null, geomAt = 0;
+    if (typeof addEventListener == "function") addEventListener("resize", () => { geomCache = null });
     function draw(rows, scene, cursor, animals) {
       last = [rows, scene, cursor, animals];
-      const v = iso(rows), cs = getComputedStyle(c), dpr = Math.min(2, typeof devicePixelRatio == "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
-      padL = parseFloat(cs.paddingLeft) || 0; padT = parseFloat(cs.paddingTop) || 0;
-      const cw = c.clientWidth - pads(cs, "paddingLeft", "paddingRight"), ch = c.clientHeight - pads(cs, "paddingTop", "paddingBottom");
+      const v = iso(rows), dpr = Math.min(1.75, typeof devicePixelRatio == "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
+      if (!geomCache || performance.now() - geomAt > 1000) {
+        const cs = getComputedStyle(c);
+        geomCache = { padL: parseFloat(cs.paddingLeft) || 0, padT: parseFloat(cs.paddingTop) || 0,
+          cw: c.clientWidth - pads(cs, "paddingLeft", "paddingRight"), ch: c.clientHeight - pads(cs, "paddingTop", "paddingBottom") };
+        geomAt = performance.now();
+      }
+      padL = geomCache.padL; padT = geomCache.padT;
+      const cw = geomCache.cw, ch = geomCache.ch;
       contentW = cw;
       const live = cw > 0 && ch > 0; // no layout yet (hidden or headless): draw the whole map instead
       const bw = live ? Math.round(cw * dpr) : v.width, bh = live ? Math.round(ch * dpr) : v.height;
