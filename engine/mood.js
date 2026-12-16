@@ -52,6 +52,8 @@
       why: "illness burning: it weighs on his spirits and he will not choose a hunt (the body's toll is in the illness stage)", gain: "You feel feverish.", end: "The fever breaks." },
     sore: { label: "sore", icon: "bandage", good: false, dur: 24, opposite: "rested", mood: -3, avoid: ["hunt"], fx: { odds: -0.02, pace: 1.07, drain: 1.03, rest: 0.95, wake: -0.03 },
       why: "hurt or a night on bare ground: worse odds, slower work, will not choose a hunt", gain: "You are sore all over.", end: "The soreness eases." },
+    remembered: { label: "remembered", icon: "spark", good: true, dur: 48, opposite: "lonely", mood: 4, fx: { odds: 0.02, xp: 1.1 },
+      why: "respects paid at a predecessor's grave: better odds, learns faster, and the loneliness lifts", gain: "You carry their lesson with you: remembered.", end: "The remembered lesson settles into habit." },
     lonely: { label: "lonely", icon: "person", good: false, dur: 24, opposite: "hopeful", mood: -5, fx: { odds: -0.01, pace: 1.04, rest: 0.9, xp: 0.9 },
       why: "days alone with nothing to hope for: slower work, poor rest, learns slower", gain: "The loneliness of the island weighs on you.", end: "The loneliness eases for now." }
   };
@@ -75,7 +77,7 @@
     const d = EFFECTS[kind];
     if (!d) return [];
     const until = (s.time || 0) + (dur || d.dur), had = has(s, kind);
-    let list = active(s).filter(e => e.kind !== kind && e.kind !== d.opposite);
+    let list = active(s).filter(e => e.kind !== kind && e.kind !== d.opposite && EFFECTS[e.kind].opposite !== kind); // opposites never sit together, whichever was granted last
     if (list.length >= MAX_ACTIVE) list = list.sort((a, b) => b.until - a.until).slice(0, MAX_ACTIVE - 1);
     s.effects = [...list, { kind, until }].sort((a, b) => a.until - b.until);
     return had ? [] : [d.gain];

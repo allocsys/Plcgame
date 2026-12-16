@@ -603,7 +603,7 @@
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0, sick: Cd.emptySick(),
-      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], camps: [], used: {}, torchUntil: 0, raft: null, dog: emptyDog(world.seed),
+      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], mirrorDay: 0, legacyGift: null, camps: [], used: {}, torchUntil: 0, raft: null, dog: emptyDog(world.seed),
       debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null, milestones: [], omens: Dreams.emptyOmens(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
@@ -627,12 +627,34 @@
       gear, wear: cleanWear(v?.wear, gear), tools: cleanTools(v)
     };
   };
+  // A predecessor's strongest skill (their journal's lesson at the grave), and what a new castaway
+  // inherits of it: a quarter of the top two skills' xp, capped at level 3, never below the new
+  // background's own start. Bounded on purpose: a head start, not a second life at full strength.
+  const bestSkill = xp => Ch.SKILLS.map(k => [k, Number.isFinite(xp?.[k]) ? xp[k] : 0]).sort((a, b) => b[1] - a[1])[0][0];
+  const INHERIT_SHARE = 0.25, INHERIT_CAP = 90; // xpFor(3)
+  function inheritedSkills(prev) {
+    return Ch.SKILLS.map(k => [k, Math.min(INHERIT_CAP, Math.floor((Number.isFinite(prev?.xp?.[k]) ? prev.xp[k] : 0) * INHERIT_SHARE))])
+      .filter(([, xp]) => xp >= 10).sort((a, b) => b[1] - a[1]).slice(0, 2)
+      .map(([skill, xp]) => ({ skill, xp, level: Ch.levelOf(xp) }));
+  }
+  const cleanLegacyGift = v => {
+    if (!v || typeof v !== "object") return null;
+    const skills = Object.fromEntries(Object.entries(v.skills && typeof v.skills === "object" ? v.skills : {})
+      .filter(([k, xp]) => Ch.SKILLS.includes(k) && Number.isFinite(xp)).slice(0, 2).map(([k, xp]) => [k, clamp(Math.floor(xp), 0, INHERIT_CAP)]));
+    const camp = Object.fromEntries(["shelters", "huts", "lookouts", "benches", "firepits", "stores", "gardens", "racks", "traps"]
+      .map(k => [k, isInt(v.camp?.[k]) ? clamp(v.camp[k], 0, 12) : 0]));
+    camp.raftHull = isInt(v.camp?.raftHull) ? clamp(v.camp.raftHull, 0, 100) : 0;
+    camp.dog = v.camp?.dog === true;
+    return { who: typeof v.who === "string" ? v.who.trim().slice(0, 30) || "A castaway" : "A castaway", skills, camp };
+  };
   function cleanCamps(v, world) {
     const text = (t, n) => typeof t === "string" ? t.trim().slice(0, n) : "";
     return (Array.isArray(v) ? v : []).filter(c => c && typeof c === "object" && inside(world, c.x, c.y) && walkable(world, c.x, c.y)).slice(-MAX_CAMPS).map(c => ({
       x: c.x, y: c.y, who: text(c.who, 30) || "A castaway", bg: Object.hasOwn(Ch.BACKGROUNDS, c.bg) ? c.bg : "castaway", days: isInt(c.days) && c.days > 0 ? Math.min(c.days, 99999) : 1,
       cause: text(c.cause, 60) || "died", died: isInt(c.died) && c.died >= 0 ? c.died : 0, journal: (Array.isArray(c.journal) ? c.journal : []).map(l => text(l, 160)).filter(Boolean).slice(0, 6),
-      found: c.found === true, loot: c.found === true ? cleanLoot(null) : cleanLoot(c.loot), spoiled: c.found === true ? 0 : isInt(c.spoiled) ? clamp(c.spoiled, 0, 999) : 0
+      found: c.found === true, loot: c.found === true ? cleanLoot(null) : cleanLoot(c.loot), spoiled: c.found === true ? 0 : isInt(c.spoiled) ? clamp(c.spoiled, 0, 999) : 0,
+      skill: Ch.SKILLS.includes(c.skill) ? c.skill : bestSkill(Ch.startXp({ bg: Object.hasOwn(Ch.BACKGROUNDS, c.bg) ? c.bg : "castaway" })),
+      respectsDay: isInt(c.respectsDay) && c.respectsDay > 0 ? c.respectsDay : 0
     }));
   }
   // The camp a dead castaway leaves: where they fell, what they carried and wore, and the journal.
@@ -640,7 +662,7 @@
     const gear = [...new Set([...(s.gear || []), ...SLOTS.map(k => s.worn?.[k]).filter(Boolean)])].slice(0, 8);
     return {
       x: s.x, y: s.y, who: s.char?.name || "A castaway", bg: s.char?.bg || "castaway", days: dayNum(s.time), cause: s.cause || "died", died: s.time,
-      journal: (journal || []).slice(0, 6), found: false, loot: cleanLoot({ inv: s.inv, gear, wear: s.wear, tools: s.tools, spear: s.spear }), spoiled: 0
+      journal: (journal || []).slice(0, 6), found: false, skill: bestSkill(s.xp), respectsDay: 0, loot: cleanLoot({ inv: s.inv, gear, wear: s.wear, tools: s.tools, spear: s.spear }), spoiled: 0
     };
   }
   // Time passes over a camp that has not been found: food rots, dry wood slowly goes, hides keep.
@@ -709,6 +731,14 @@
     const fell = old.length - g.shelters.length;
     if (fell) camp.loot.inv.wood = Math.min(99, (camp.loot.inv.wood || 0) + fell);
     g.camps = [...(prev.camps || []).map(c => ageCamp(c, gap)), ageCamp(camp, gap)].slice(-MAX_CAMPS);
+    // Inherited skills: a quarter of the predecessor's top two, capped (inheritedSkills), on top of
+    // whatever the new background already knows. The gift is recorded so the journal can name it.
+    const gift = inheritedSkills(prev);
+    for (const { skill, xp } of gift) g.xp[skill] = Math.max(g.xp[skill] || 0, xp);
+    g.legacyGift = { who: prev.char?.name || "A castaway", skills: Object.fromEntries(gift.map(({ skill, xp }) => [skill, xp])),
+      camp: { shelters: g.shelters.length, huts: g.huts.length, lookouts: g.lookouts.length, benches: g.benches.length,
+        firepits: g.firepits.length, stores: g.stores.length, gardens: g.gardens.length, racks: g.racks.length,
+        traps: g.traps.length, raftHull: g.raft?.hull || 0, dog: dogOf(g).state === "taming" } };
     return g;
   }
   const foundCamps = s => (s.camps || []).filter(c => c.found);
@@ -739,7 +769,7 @@
       c.found = true; c.loot = cleanLoot(null);
       const lost = c.spoiled; c.spoiled = 0;
       const inspired = Mood.grant(s, "inspired");
-      events.push({ act: "find", ok: true, camp: { who: c.who, days: c.days, cause }, notes: inspired, msg: "You find the ruins of an old camp. " + c.who + " " + cause + " here after " + c.days + " day" + (c.days > 1 ? "s" : "") + ".", gains: [] });
+      events.push({ act: "find", ok: true, camp: { who: c.who, days: c.days, cause }, notes: inspired, msg: "You find the ruins of an old camp. " + c.who + " " + cause + " here after " + c.days + " day" + (c.days > 1 ? "s" : "") + ". A cairn marks the grave, its cross carved: \"" + c.who + " — " + c.days + " day" + (c.days > 1 ? "s" : "") + ", " + cause + ".\" Pay respects here and their " + (c.skill || "foraging") + " lesson is yours for the day.", gains: [] });
       for (const l of c.journal) events.push({ act: "journal", ok: true, msg: "Journal: " + l, notes: [], gains: [] });
       events.push({ act: "find", ok: true, msg: (got.length ? "You take " + listOf(got) + " from what is left." : "Nothing useful is left.") + (lost ? " The food has long since rotted." : ""), notes: [], gains: [] });
     }
@@ -856,6 +886,8 @@
     out.fires = (Array.isArray(s.fires) ? s.fires : []).filter(f => f && inside(world, f.x, f.y) && isInt(f.until)).map(f => ({ x: f.x, y: f.y, until: f.until })).slice(-6);
     out.shelters = (Array.isArray(s.shelters) ? s.shelters : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
     out.signalDays = (Array.isArray(s.signalDays) ? s.signalDays : []).filter(isInt).slice(-ESCAPE_SIGNALS);
+    out.mirrorDay = isInt(s.mirrorDay) && s.mirrorDay > 0 ? s.mirrorDay : 0; // additive: an old save has flashed no mirror
+    out.legacyGift = cleanLegacyGift(s.legacyGift); // additive: an old save inherited nothing recorded
     out.tools = cleanTools(s); // a pre-tools save's spear: true becomes full uses; no tools at all is none had
     out.beds = (Array.isArray(s.beds) ? s.beds : []).filter(p => typeof p === "string" && /^\d+,\d+$/.test(p)).slice(-6);
     out.campTry = isInt(s.campTry) && s.campTry > 0 ? s.campTry : 0; out.dressTry = isInt(s.dressTry) && s.dressTry > 0 ? s.dressTry : 0; out.healTry = isInt(s.healTry) && s.healTry > 0 ? s.healTry : 0; out.debt = Cd.cleanDebt(s.debt); out.wet = num(s.wet, 0); out.stiff = isInt(s.stiff) && s.stiff > 0 ? s.stiff : 0;
@@ -903,6 +935,27 @@
   const SHIP_ODDS = 0.35, SAIL_NOTE = "A sail shows far out on the horizon.";
   const shipDay = (seed, day) => day > 2 && seeded((isInt(seed) ? seed : 1) * 3571 + day * 92821 + 5)() < SHIP_ODDS;
   const shipToday = s => shipDay(s.wseed, dayNum(s.time));
+  // The passing-ship schedule, legible: the true next ship day is seeded (shipDay), and the castaway's
+  // reading of it is only as good as his intuition (a lookout platform sharpens it to exact). The
+  // estimate is rolled once from the seed and the day, so it holds still all day, like the forecast.
+  const nextShipIn = (seed, day, within = 21) => { for (let d = 0; d <= within; d++) if (shipDay(seed, day + d)) return d; return null; };
+  function shipHint(s) {
+    const day = dayNum(s.time), truth = nextShipIn(s.wseed, day);
+    if (truth === 0) return { today: true, inDays: 0, sure: true, text: "A sail is in sight today: a ship is passing." };
+    const sharp = (s.char?.intuition ?? 3) >= 5 || lookoutHere(s), spread = sharp ? 0 : (s.char?.intuition ?? 3) >= 3 ? 1 : 2;
+    const err = spread ? Math.floor(seeded((isInt(s.wseed) ? s.wseed : 1) * 7919 + day * 104729 + 3)() * (2 * spread + 1)) - spread : 0;
+    const inDays = truth == null ? null : Math.max(1, truth + err);
+    return { today: false, inDays, sure: sharp, truth,
+      text: inDays == null ? "No sail is expected for a good while."
+        : "A ship is expected in ~" + inDays + " day" + (inDays > 1 ? "s" : "") + (sharp ? " (read from the horizon signs)." : ", give or take " + spread + ".") };
+  }
+  // The signal mirror: sun flashed at a passing ship from high ground. Clear daytime only, one
+  // attempt a day, and a seen flash counts like a seen signal fire (the same signalDays). The odds
+  // are its own: weather first, a lookout and a craftsman's polish help; bounded well under certain.
+  const MIRROR_SKY = { heat: 0.6, clear: 0.55, calm: 0.5 };
+  const mirrorSky = s => Object.hasOwn(MIRROR_SKY, weatherOf(s)) && !isNight(s.time);
+  const mirrorOdds = s => mirrorSky(s)
+    ? clamp(MIRROR_SKY[weatherOf(s)] + (lookoutHere(s) ? 0.15 : 0) + 0.02 * Ch.levelOf(s.xp?.crafting), 0.1, 0.85) : 0;
   const FIRE_TICKS = 20, FIRE_TICKS_PIT = 30, SIGNAL_TICKS = 30, DRINK = 60; // a fire in a stone pit holds half again as much
   // Stoking: one wood on a fire adds STOKE_TICKS of burning (a fire never holds more than FIRE_TICKS). A fire next to you with FIRE_LOW ticks or
   // fewer left is stoked by the engine on its own when you carry wood and are awake, with no command and no AI call.
@@ -1359,6 +1412,9 @@
       return dogPresent(s) && dogDist(s) > 1 ? "dog" : null; // walk to the dog first; an unseen or gone dog is refused in place
     if (act === "cook" && (RECIPES[step?.item] ? RECIPES[step.item].fire : raw(s) > 0)) kind = "fire";
     if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time)) && !raining(s)) kind = "rocks";
+    if (act === "flash") return !s.inv.mirror || !mirrorSky(s) || s.mirrorDay === dayNum(s.time) || s.signalDays.includes(dayNum(s.time)) ? null // refused in place, not after a walk
+      : lookoutHere(s) || atKind(s, world, "rocks", s.x, s.y) ? null : "rocks"; // high ground: the rocks, or his own platform
+    if (act === "respects") return atKind(s, world, "remains", s.x, s.y) ? null : foundCamps(s).some(c => c.respectsDay !== dayNum(s.time)) ? "remains" : null;
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
   }
 
@@ -1431,7 +1487,7 @@
       const tomorrow = weatherOfDay(s.wseed, day + 1);
       line = Dreams.prophecy({ intuition: s.char?.intuition, weatherCode: tomorrow, weatherName: WEATHER[tomorrow].name,
         foul: ["rain", "storm", "thunder", "cold", "fog", "heat"].includes(tomorrow),
-        shipIn: shipDay(s.wseed, day + 1) ? 1 : shipDay(s.wseed, day + 2) ? 2 : null,
+        shipIn: (() => { const n = nextShipIn(s.wseed, day + 1, 1); return n == null ? null : n + 1; })(),
         predator: day >= PREDATORS.fromDay - 1 && predatorRisk({ ...s, fires: [], torchUntil: 0 }, world) > 0,
         weatherNames: WEATHER_DAILY.map(k => WEATHER[k].name) }, rng).text;
     }
@@ -1450,7 +1506,7 @@
     const code = world ? tile(world, s.x, s.y) : null, tomorrow = weatherOfDay(s.wseed, day + 1);
     const omen = Dreams.pickOmen({ hour: s.time % DAY_LEN, weather: weatherOf(s), code,
       nearWater: code === "S" || (world ? nearTile(world, s.x, s.y, "W") : false),
-      signKnown: predatorsKnown(s), shipSoon: shipToday(s) || shipDay(s.wseed, day + 1),
+      signKnown: predatorsKnown(s), shipSoon: (nextShipIn(s.wseed, day, 1) ?? 99) <= 1,
       tomorrowFoul: ["rain", "storm", "thunder", "cold", "fog", "heat"].includes(tomorrow) },
       seeded((isInt(s.wseed) ? s.wseed : 1) * 271 + s.time * 17 + 3));
     if (!omen) return [];
@@ -1650,7 +1706,7 @@
   }
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k, Items[k]?.eat?.wellFed), RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, cleanSick: Cd.cleanSick, emptySick: Cd.emptySick, moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS, DOG, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, foodName, walkable });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, shipHint, mirrorOdds, mirrorSky, foundCamps, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k, Items[k]?.eat?.wellFed), RECIPES, recipeNeeds, recipeMissing, canRecipe, sicken, illnessStage: Cd.illnessStage, illnessLabel: Cd.illnessLabel, cleanSick: Cd.cleanSick, emptySick: Cd.emptySick, moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS, DOG, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, foodName, walkable });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -1702,7 +1758,7 @@
     // Tick already marked the day thresholds; a place found marked itself in discover().
     if (ev.ok) ev.notes.push(...milestoneNotes(s, [
       ...(act === "fire" ? ["fire"] : []), ...(act === "shelter" ? ["shelter"] : []), ...(act === "hut" ? ["hut"] : []),
-      ...(act === "signal" ? ["signal"] : []), ...(act === "make" && opts.item === "raftpart" ? ["raftpart"] : []),
+      ...(act === "signal" || act === "flash" ? ["signal"] : []), ...(act === "make" && opts.item === "raftpart" ? ["raftpart"] : []),
       ...(act === "raft" && !was.raft && s.raft ? ["raft"] : []), ...(!was.dog && dogTamed(s) ? ["dog"] : []),
       ...(!was.site && Sites.KINDS.some(k => seenSite(s, k)) ? ["site"] : []) // spotted from a lookout (climb); walking finds mark themselves in discover()
     ]));
@@ -2099,7 +2155,7 @@
       + (Sites.KINDS.some(k => seenSite(s, k)) ? "Places found (goto wreck|cave|spring, search to look through one): " + Sites.KINDS.filter(k => seenSite(s, k)).map(k => { const p = Sites.siteOf(world, k); return Sites.SITES[k].name + " at " + p.x + "," + p.y + (k === "wreck" && siteState(s, k).looted ? " (searched)" : ""); }).join("; ") + ". " : "")
       + (weatherOf(s) === "fog" ? "Fog hides tracks and shoals. " : (animalAt(world, s.x, s.y) ? "Sign here: " + ANIMALS[animalAt(world, s.x, s.y)].sign + ". " : "") + (shoalNear(world, s.x, s.y) && animalAt(world, s.x, s.y) !== "fish" ? "Fish shoal in the water here. " : ""))
       + (windfall(s) ? "Fallen branches litter the ground after the storm. " : "")
-      + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (shipToday(s) ? "A ship is passing today. " : "") + (fireNear(s) ? "A fire burns here. " : "") + (caveHere(s, world) ? "The cave shelters you here. " : hutHere(s) ? "You are in your hut. " : sheltered(s) ? "You are in your shelter. " : "")
+      + (foundCamps(s).length ? "Old camps found (goto remains; respects at a grave once a day teaches its lesson): " + foundCamps(s).map(c => c.who + "'s grave at " + c.x + "," + c.y + " (lasted " + c.days + " days, " + c.cause + ")").join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (shipHint(s).text + " ") + (fireNear(s) ? "A fire burns here. " : "") + (caveHere(s, world) ? "The cave shelters you here. " : hutHere(s) ? "You are in your hut. " : sheltered(s) ? "You are in your shelter. " : "")
       + (waterCap(s) ? "Carried water: " + carried(s).clean + " clean, " + carried(s).dirty + " dirty" + (carried(s).dirty ? " (unboiled)" : "") + " of " + waterCap(s) + " drinks. " : "")
       + ((s.racks || []).length ? "Drying racks at " + s.racks.map(([x, y]) => x + "," + y).join("; ") + ". " : "")
       + ((s.traps || []).length ? "Traps set (check to collect): " + s.traps.map(t => TRAPS[t.kind].name + " at " + t.x + "," + t.y + " (set " + (s.time - t.set) + " ticks ago, " + t.uses + " uses left)").join("; ") + ". " : "")
@@ -2120,7 +2176,8 @@
       + (Dreams.milestoneList(s).length ? "Milestones marked: " + Dreams.milestoneList(s).map(m => m.label.toLowerCase() + " (day " + m.day + ")").join(", ") + ". " : "")
       + (Dreams.DREAMS[s.omens?.dreamKind] && dayNum(s.time) - s.omens.dreamDay <= 1 ? "Last night: " + Dreams.DREAMS[s.omens.dreamKind].label + ". " : "")
       + (Dreams.OMENS[s.omens?.omenKind] && dayNum(s.time) - s.omens.omenDay <= 1 ? "Recent omen: " + Dreams.OMENS[s.omens.omenKind].label + ". " : "")
-      + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
+      + (s.legacyGift ? "Inherited from " + s.legacyGift.who + ": " + (Object.keys(s.legacyGift.skills).length ? Object.entries(s.legacyGift.skills).map(([k, xp]) => k + " level " + Ch.levelOf(xp)).join(", ") : "no skills") + ". " : "")
+      + "Signals seen: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + (s.inv.mirror ? " (a signal mirror in the pack: flash it on a clear ship day)" : "") + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
   function mapText(world) {
@@ -2134,7 +2191,7 @@
 
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, SEASONS, SEASON_ORDER, SEASON_LEN, YEAR_LEN, seasonOfDay, seasonDay, seasonAt, seasonOf, WEATHER, WEATHER_DAILY, WEATHER_ODDS, weatherOfDay, weatherAt, weatherOf, wx, forecast, windfall, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
-    ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
+    ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, nextShipIn, shipHint, mirrorOdds, mirrorSky, inheritedSkills, INHERIT_SHARE, INHERIT_CAP, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     SITES: Sites.SITES, sites: Sites.sites, siteAt: Sites.siteAt, siteOf: Sites.siteOf, seenSite, siteState, caveHere,
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, ANIMALS, animalAt, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,

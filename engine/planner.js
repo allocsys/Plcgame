@@ -178,7 +178,7 @@
   // with that risk at 1% a tick or more he lights a fire before carrying on with hard work, gathering the wood first.
   // Urgent goals go first, a storm in the open makes it futile, and sleep has its own prep for this. Once a command
   // (survival.js keeps the flag), so a fire that will not catch is not retried all evening.
-  const PRED_SKIP = ["fire", "stoke", "sleep", "shelter", "bed", "eat", "cook", "drink", "boil", "fill", "treat", "wait", "goto", "light", "raft", "launch"];
+  const PRED_SKIP = ["fire", "stoke", "sleep", "shelter", "bed", "eat", "cook", "drink", "boil", "fill", "treat", "wait", "goto", "light", "raft", "launch", "flash", "respects"];
   function predatorDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || PRED_SKIP.includes(goal)) return null;
     if (!q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return null; // only as dusk draws in, or after dark
@@ -267,7 +267,7 @@
   // a fire already burning, else a fire lit for the purpose when the wood is in hand. Pressing needs,
   // urgent goals and a mood already comforted all skip it; the signal fire is left to the player (10 wood
   // is too dear to spend unasked).
-  const COMFORT_SKIP = ["eat", "cook", "fire", "stoke", "wait", "sleep", "signal", "treat", "drink", "boil", "fill", "goto", "shelter", "bed", "raft", "launch"];
+  const COMFORT_SKIP = ["eat", "cook", "fire", "stoke", "wait", "sleep", "signal", "treat", "drink", "boil", "fill", "goto", "shelter", "bed", "raft", "launch", "flash", "respects"];
   function comfortDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || COMFORT_SKIP.includes(goal) || Mood.moodOf(s) >= 40) return null;
     if (["hunger", "thirst", "warmth", "energy"].some(k => s[k] < 35)) return null; // a pressing need comes first
@@ -288,7 +288,7 @@
   // hungry with nothing ready to eat, he fetches stored food or harvests a ripe plot before looking
   // elsewhere; with a surplus in the pack and a pit near, he stashes it to age slowly; an empty plot
   // and berries to spare, he plants. Building one unasked is never done: that is ordered.
-  const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill", "raft", "launch", "light", "salt", "cure"];
+  const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill", "raft", "launch", "flash", "respects", "light", "salt", "cure"];
   const BUILD_RANGE = 6;
   function buildingDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || BUILD_SKIP.includes(goal)) return null;
@@ -353,7 +353,7 @@
   // surplus (four or more portions, so the recipe never takes his last meal), a recipe's ingredients
   // are in hand, and a fire burns or wood for one is carried (trail mix needs neither). The meal is
   // cooked and eaten before hard work; pressing needs still interrupt everything else as usual.
-  const RECIPE_SKIP = ["cook", "eat", "treat", "sleep", "goto", "drink", "boil", "fill", "wait", "raft", "launch"];
+  const RECIPE_SKIP = ["cook", "eat", "treat", "sleep", "goto", "drink", "boil", "fill", "wait", "raft", "launch", "flash", "respects"];
   // Ingredient sets mirrored from survival.js RECIPES (the planner cannot require survival.js: it requires the planner).
   const RECIPE_NEEDS = { stew: [{ meat: 1, berries: 1 }], soup: [{ fish: 1, herbs: 1 }, { crab: 1, herbs: 1 }],
     trailmix: [{ dried: 1, berries: 1 }], tea: [{ herbs: 1 }] };

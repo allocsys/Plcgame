@@ -56,6 +56,8 @@
     feed: { stages: [S(["Holding out the food", "Crouching down slowly"]), S(["Watching him edge closer", "Keeping still and quiet"], true)], win: ["He takes it from your hand", "He eats, tail wagging"], fail: ["He turns away", "He will not come closer"] },
     call: { stages: [S(["Whistling for him", "Calling across the camp"]), S(["Listening for his paws", "Watching the trees"], true)], win: ["He comes trotting in", "He bounds up to you"], fail: ["No answer comes", "The trees stay quiet"] },
     stay: { stages: [S(["Raising a hand", "Speaking firmly, kindly"]), S(["Watching him settle", "Backing away slowly"], true)], win: ["He sits and waits", "He settles where he is"], fail: ["He follows anyway", "He will not settle"] },
+    respects: { stages: [S(["Kneeling at the cairn", "Reading the carving"]), S(["Sitting a while with the dead", "Remembering what they knew"], true)], win: ["Their lesson stays with you", "You rise steadier"], fail: ["Only stones and wind"] },
+    flash: { stages: [S(["Climbing to high ground", "Catching the sun"]), S(["Flashing the mirror seaward", "Angling the polished shell"], true), S(["Watching the sail"])], win: ["The sail answers", "A glint crosses the water"], fail: ["No answer comes", "The horizon stays empty"] },
     wait: { stages: [S(["Watching the sky", "Listening to the island", "Keeping still"]), S(["Letting time pass", "Resting your eyes", "Waiting it out"], true), S(["Watching the light shift", "Counting the breeze", "Marking the hour"])], win: ["Time passes", "The moment passes"], fail: ["Time drags", "It drags on"] }
   };
 

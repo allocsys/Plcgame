@@ -653,7 +653,7 @@
         }
       },
       signal: {
-        ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue: only counts on a day a ship passes, and cannot be lit in rain, storm or thunderstorm",
+        ticks: 4, base: null, needs: "rocks, " + WOOD.signal + " wood, a new day each time", info: "light a signal fire for rescue: only counts on a day a ship passes, and cannot be lit in rain, storm or thunderstorm (a signal mirror flashed in clear daylight is the other way to be seen)",
         skill: "firemaking",
         trains: ["firemaking"],
         worky: true, labour: true,
@@ -679,6 +679,43 @@
           s.signalDays = [...s.signalDays, day].slice(-ESCAPE_SIGNALS);
           if (s.signalDays.length >= ESCAPE_SIGNALS) { s.escaped = s.over = true; s.cause = "rescued"; return r(true, "The third ship to see your smoke turns for shore. You are rescued!", notes); }
           return r(true, "A ship dips its flag at your smoke (" + s.signalDays.length + "/" + ESCAPE_SIGNALS + ").", notes);
+        }
+      },
+      respects: {
+        ticks: 2, base: null, needs: "a found predecessor's grave (goto remains), once a day at each grave", info: "pay respects at a predecessor's grave: remembered and inspired for two days, and a small lesson in the skill they were best at. Once a day at each grave",
+        at: "remains",
+        run(c, E) {
+          const { s, r, spend } = c;
+          const camp = E.foundCamps(s).find(k => k.x === s.x && k.y === s.y);
+          if (!camp) return r(false, "There is no grave here. Find an old camp first; its cairn is the grave.");
+          const day = E.dayNum(s.time);
+          if (camp.respectsDay === day) return r(false, "You have already paid your respects at " + camp.who + "'s grave today. The lesson keeps until tomorrow.");
+          camp.respectsDay = day;
+          const notes = spend(), skill = camp.skill || "foraging";
+          s.xp = { ...s.xp, [skill]: Math.min(1000, (s.xp?.[skill] || 0) + 5) }; // a small lesson, bounded by the day and the grave
+          notes.push(...E.moodGrant(s, "remembered"), ...E.moodGrant(s, "inspired"));
+          return r(true, "You kneel at " + camp.who + "'s cairn and read the carving: \"" + camp.who + " — " + camp.days + " day" + (camp.days > 1 ? "s" : "") + ", " + camp.cause + ".\" Their " + skill + " lesson settles in (+5 " + skill + " xp).", notes);
+        }
+      },
+      flash: {
+        ticks: 2, base: null, needs: "a signal mirror, high ground (rocks or a lookout), clear daytime, once a day", info: "flash a signal mirror at a passing ship: only counts on a ship day in clear daylight, with its own odds (a lookout helps); a seen flash counts like a seen signal fire. Never done unasked",
+        skill: "crafting", trains: ["crafting"], at: "rocks",
+        run(c, E) {
+          const { s, code, r, inv, rng, spend } = c;
+          const { ESCAPE_SIGNALS, dayNum, moodGrant } = E;
+          if (!inv.mirror) return r(false, "You have no signal mirror. Polish a shell with stones at a workbench.");
+          if (s.signalDays.includes(dayNum(s.time))) return r(false, "A ship has already seen your signal today.");
+          if (s.mirrorDay === dayNum(s.time)) return r(false, "You have already flashed the mirror today; the sun will not wait for a second try.");
+          if (!E.mirrorSky(s)) return r(false, "No sun to flash: the mirror needs clear daylight (calm, clear or heat, and not night).");
+          if (code !== "R" && !E.lookoutHere(s)) return r(false, "A mirror flash needs high ground: go to the rocks, or climb a lookout.");
+          s.mirrorDay = dayNum(s.time);
+          const notes = spend();
+          notes.push(...moodGrant(s, "hopeful")); // flashing at the horizon is hope, seen or not
+          if (!E.shipToday(s)) return r(true, "You flash the mirror at an empty horizon. No ship passes to see it. (" + E.shipHint(s).text + ")", notes);
+          if (rng() >= E.mirrorOdds(s)) return r(true, "You flash the mirror at the passing sail, again and again. It does not turn. Perhaps tomorrow, or smoke would carry further.", notes);
+          s.signalDays = [...s.signalDays, dayNum(s.time)].slice(-ESCAPE_SIGNALS);
+          if (s.signalDays.length >= ESCAPE_SIGNALS) { s.escaped = s.over = true; s.cause = "rescued"; return r(true, "The third ship to catch your flash turns for shore. You are rescued!", notes); }
+          return r(true, "Far out, the sail dips in answer to your flash (" + s.signalDays.length + "/" + ESCAPE_SIGNALS + ").", notes);
         }
       },
       bed: {
@@ -890,7 +927,7 @@
       },
       make: {
         ticks: 3, base: null, needs: "materials: " + [...Object.entries(GARMENTS).filter(([, g]) => g.make), ...Object.entries(Items).filter(([, it]) => it.make), ...Object.entries(TOOLS)].map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ") + (g.bench ? " (at a workbench)" : "") + (g.mortar ? " (needs a mortar)" : "")).join("; "),
-        info: "sew a garment (leafcloak, feathercloak, hidecoat, hidecap; a sewing kit halves the cost) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), worked goods (arrows and raft parts at a workbench, medicine ground in a mortar, clay bricks, rope twisted from leaves, a torch), or make a tool (axe, knife and line by hand anywhere; hammer, saw, shovel, fishing rod, bow and mortar are bench work and need a workbench to stand at; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
+        info: "sew a garment (leafcloak, feathercloak, hidecoat, hidecap; a sewing kit halves the cost) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), worked goods (arrows, raft parts and a signal mirror at a workbench, medicine ground in a mortar, clay bricks, rope twisted from leaves, a torch), or make a tool (axe, knife and line by hand anywhere; hammer, saw, shovel, fishing rod, bow and mortar are bench work and need a workbench to stand at; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
         skill: "crafting",
         trains: ["crafting"],
         worky: true, labour: true,
@@ -1111,7 +1148,7 @@
           const bits = [];
           if (scan.found.length) bits.push("you spot " + scan.found.map(k => E.SITES[k].title).join(" and "));
           if (scan.sign.length) bits.push("sign nearby: " + scan.sign.join(", "));
-          return r(true, "You climb the lookout and look around" + (bits.length ? ": " + bits.join("; ") + "." : ".") + " " + E.forecast(s).text, notes);
+          return r(true, "You climb the lookout and look around" + (bits.length ? ": " + bits.join("; ") + "." : ".") + " " + E.forecast(s).text + " " + E.shipHint(s).text, notes);
         }
       },
       garden: building("garden", 5, {

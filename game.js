@@ -318,7 +318,8 @@ function openChar(create, legacy) {
   const c = Character.clean(null), d = Survival.dayNum(S.g.time);
   Dialogs.create({
     legacy, defaults: c, age: Character.AGE, stat: Character.STAT, stats: Character.STATS, backgrounds: Character.BACKGROUNDS, traits: Character.TRAITS, points: Character.POINTS, spent: Character.spent, gaps: Turn.GAPS,
-    past: legacy ? "The island remembers " + (S.g.char.name || "the last castaway") + ", who lasted " + d + " day" + (d > 1 ? "s" : "") + " and " + (S.g.cause || "died") + ". Their camp is still out there." : ""
+    past: legacy ? "The island remembers " + (S.g.char.name || "the last castaway") + ", who lasted " + d + " day" + (d > 1 ? "s" : "") + " and " + (S.g.cause || "died") + ". Their camp is still out there."
+      + (Survival.inheritedSkills(S.g).length ? " A quarter of their best know-how comes down to the next castaway: " + Survival.inheritedSkills(S.g).map(g => g.skill + " level " + g.level).join(", ") + " (capped, on top of the new background)." : "") : ""
   }, ({ who, permadeath, gap }) => {
     if (!legacy) { $("#char").close(); swap(Turn.fresh(newSeed(), who, { mode: permadeath ? "permadeath" : "normal" }), false); return false }
     const nxt = Turn.continueLegacy(S, who, Turn.rollGap(gap, S.world, S.g));

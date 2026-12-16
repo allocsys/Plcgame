@@ -271,6 +271,15 @@
     ell(x, p.x - 4.6 * s, p.y + 1.6 * s, 1.8 * s, .9 * s, "rgba(90,130,80,.7)");
     poly(x, [pt(p, s, -1.2, -1), pt(p, s, 1.2, -1), pt(p, s, 1.2, -13), pt(p, s, -1.2, -13)], "#d9c9a3");
     poly(x, [pt(p, s, -5, -8), pt(p, s, 5, -8), pt(p, s, 5, -10), pt(p, s, -5, -10)], "#d9c9a3");
+    line(x, pt(p, s, -3.6, -9), pt(p, s, 3.6, -9), "rgba(90,70,40,.75)", .7 * s); // the carved inscription
+    line(x, pt(p, s, -1, -11.6), pt(p, s, 1, -11.6), "rgba(90,70,40,.6)", .6 * s);
+  }
+  // The signal mirror's glint: a pulsing four-point star at the castaway's hand (dynamic only).
+  function drawGlint(x, p, s, t) {
+    const r = (5 + Math.sin(t * 6) * 1.6) * s, a = .55 + .35 * Math.sin(t * 6);
+    line(x, { x: p.x - r, y: p.y }, { x: p.x + r, y: p.y }, "rgba(255,244,190," + a.toFixed(2) + ")", 1.1 * s);
+    line(x, { x: p.x, y: p.y - r }, { x: p.x, y: p.y + r }, "rgba(255,244,190," + a.toFixed(2) + ")", 1.1 * s);
+    ell(x, p.x, p.y, 2 * s, 2 * s, "rgba(255,250,220,.9)");
   }
   // A drying rack: two posts and a crossbar, with strips hanging when food is on it (pale while drying, dark once ready).
   // part: "base" is the static frame, "strips" the swaying food repainted per frame; no part paints both.
@@ -1089,6 +1098,10 @@
       if (o.time != null) ambient(x, v, t, dark, vp); // ambient life only when the caller is animating
       seasonFx(x, v, t, dark, vp, o.season, o.time != null); // dynamic seasonal tint/speckle; the static cache never sees the season
       weatherFx(x, v, t, dark, vp, o.weather, o.time != null); // dynamic tint/veils/streaks; the static cache never sees the sky
+      if (o.glint && o.player && Number.isFinite(o.player.x) && inside(Math.round(o.player.x), Math.round(o.player.y))) {
+        const q = Iso.toScreen(v, o.player.x + .5, o.player.y + .5);
+        drawGlint(x, { x: q.x + 7 * s, y: q.y - up(rows, Math.round(o.player.x), Math.round(o.player.y)) - 13 * s }, s, t);
+      }
       if (dark > 0) {
         x.save(); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(5,10,40," + +(.38 * dark).toFixed(3) + ")";
         if (vp) x.fillRect(vp.x - 2, vp.y - 2, vp.width + 4, vp.height + 4); else x.fillRect(0, 0, v.width, v.height);

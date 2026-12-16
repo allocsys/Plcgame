@@ -36,6 +36,8 @@
     { act: "cure", icon: "salted", name: "Salt raw food", cost: "1 salt cures 3 portions; salted food keeps about twenty days", ok: g => Survival.raw(g) > 0 && g.inv.salt >= Math.ceil(Survival.raw(g) / 3) },
     { act: "light", icon: "torch", name: "Light a torch", cost: "a torch from the pack; carried flame for about 10 ticks, rain puts it out", ok: g => g.inv.torch > 0 && !Survival.torchLit(g) },
     { act: "raft", icon: "raft", name: "Assemble / mend the raft", cost: "3 raft parts on the shore; mending a battered raft takes 1 part and 1 rope", ok: g => g.raft ? g.raft.hull < 100 && g.inv.raftpart >= 1 && g.inv.rope >= 1 : g.inv.raftpart >= Survival.RAFT_PARTS },
+    { act: "flash", icon: "mirror", name: "Flash the signal mirror", cost: "clear daylight on a ship day, from the rocks or a lookout; once a day, a seen flash counts like a signal fire", ok: g => g.inv.mirror > 0 && Survival.mirrorSky(g) && g.mirrorDay !== Survival.dayNum(g.time) && !g.signalDays.includes(Survival.dayNum(g.time)) },
+    { act: "respects", icon: "spark", name: "Pay respects at the grave", cost: "at a predecessor's grave, once a day each: remembered, inspired, and their lesson", ok: g => (g.camps || []).some(c => c.found && c.respectsDay !== Survival.dayNum(g.time)) },
     { act: "launch", icon: "boat", name: "Launch the raft", cost: "sail for rescue; odds ride on weather, hull and supplies aboard, and the sea can take you", ok: g => !!g.raft }
   ];
 
