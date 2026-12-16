@@ -351,3 +351,13 @@ body.wx-storm .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infini
 .work u{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden;text-decoration:none}
 .work b{display:block;height:100%;width:0;background:#e8b04a}
 .slot.empty:not(:disabled)>b{opacity:.38}
+
+/* Character creation and sheet */
+#chbody{display:grid;gap:10px}
+#chbody label{display:grid;gap:4px}
+#chbody input,#chbody select{width:100%}
+#chbody .pts{font-weight:600}
+#chbody .trait{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.1)}
+#chbody .trait input{width:auto;margin-top:4px}
+#chbody .trait small{display:block;opacity:.75}
+#chgo:disabled{opacity:.4}

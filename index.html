@@ -44,6 +44,7 @@
 <div class="sheethead"><div><h2 id="menut">Menu</h2></div><button id="mx" type="button" aria-label="Close menu">&times;</button></div>
 <button id="qbtn" type="button" aria-haspopup="dialog"><span data-icon="book" aria-hidden="true"></span> Journal</button>
 <button id="gbtn" type="button" aria-haspopup="dialog"><span data-icon="boat" aria-hidden="true"></span> Saved games</button>
+<button id="chbtn" type="button" aria-haspopup="dialog"><span data-icon="heart" aria-hidden="true"></span> Character</button>
 <button id="snd" type="button" aria-pressed="true"><span data-icon="note" aria-hidden="true"></span> Sound</button>
 <button id="cfg" type="button" aria-haspopup="dialog"><span data-icon="gear" aria-hidden="true"></span> Settings</button>
 </div>
@@ -85,6 +86,13 @@
 <small id="gmsg" role="status"></small>
 </div>
 </dialog>
+<dialog id="char" aria-labelledby="chart">
+<div class="sheet">
+<div class="sheethead"><div><h2 id="chart">Your castaway</h2></div><button id="chx" type="button" aria-label="Close character">&times;</button></div>
+<div id="chbody"></div>
+<div class="row"><button id="chgo" type="button" class="primary">Start</button></div>
+</div>
+</dialog>
 <dialog id="end" aria-labelledby="endt">
 <div class="sheet winbox">
 <span class="crown huge" aria-hidden="true" data-icon="boat"></span>
@@ -97,6 +105,7 @@
 <script src="sfx.js"></script>
 <script src="icons.js"></script>
 <script src="memory.js"></script>
+<script src="character.js"></script>
 <script src="survival.js"></script>
 <script src="iso.js"></script>
 <script src="isoview.js"></script>

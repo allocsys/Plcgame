@@ -499,12 +499,47 @@ $("#dlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.c
 const showUrl = () => { $("#url-row").hidden = $("#prov").value != "local" };
 $("#prov").onchange = e => { $("#model").value = DEF[e.target.value]; showUrl() };
 $("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), url: Router.localBase($("#url").value), story: $("#story-mode").value }; try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
-function newGame() { swap(Turn.fresh(newSeed()), false) }
+function newGame() { openChar(true) }
+// Character dialog: creation for a new game, a read-only sheet for the running one.
+function charSheet(c) {
+  const B = Character.BACKGROUNDS[c.bg], el = (t, x) => { const e = document.createElement(t); e.textContent = x; return e };
+  return [el("h3", (c.name || "The castaway") + ", " + c.age), el("p", B.name + ". " + B.info), el("p", "Intelligence " + c.int + "/5"),
+    ...c.traits.map(k => { const t = Character.TRAITS[k]; return el("p", t.name + ": " + [t.up, t.down].filter(Boolean).join("; ")) })];
+}
+function openChar(create) {
+  const body = $("#chbody"), go = $("#chgo");
+  $("#chart").textContent = create ? "Your castaway" : "Character";
+  go.hidden = !create;
+  if (!create) { body.replaceChildren(...charSheet(S.g.char)); return $("#char").showModal() }
+  const c = Character.clean(null), field = (label, e) => { const l = document.createElement("label"); l.append(label, e); return l };
+  const input = (type, props) => Object.assign(document.createElement("input"), { type }, props);
+  const name = input("text", { maxLength: 30, placeholder: "Name" }), age = input("number", { min: Character.AGE.min, max: Character.AGE.max, value: c.age }), int = input("range", { min: Character.INT.min, max: Character.INT.max, value: c.int });
+  const bg = document.createElement("select"), info = document.createElement("small"), pts = document.createElement("p"), il = document.createElement("span");
+  bg.append(...Object.entries(Character.BACKGROUNDS).map(([k, b]) => new Option(b.name, k)));
+  pts.className = "pts";
+  const boxes = Object.entries(Character.TRAITS).map(([k, t]) => {
+    const l = document.createElement("label"), b = input("checkbox", { value: k }), s = document.createElement("span"), d = document.createElement("small");
+    l.className = "trait"; s.textContent = t.name + " (" + (t.cost > 0 ? t.cost + " points" : "gives " + -t.cost) + ")"; d.textContent = t.up ? "+ " + t.up + " / \u2212 " + t.down : "\u2212 " + t.down; s.append(d); l.append(b, s); return l
+  });
+  const read = () => ({ name: name.value, age: +age.value, int: +int.value, bg: bg.value, traits: boxes.map(l => l.firstChild).filter(b => b.checked).map(b => b.value) });
+  const sync = () => {
+    const r = read(), left = Character.POINTS - Character.spent(r);
+    pts.textContent = "Points left: " + left; go.disabled = left < 0; il.textContent = "Intelligence " + r.int + "/5 (smarter learns faster)"; info.textContent = Character.BACKGROUNDS[r.bg].info
+  };
+  body.replaceChildren(field("Name", name), field("Age", age), field("Background", bg), info, field(il, int), pts, ...boxes);
+  body.oninput = body.onchange = sync; sync();
+  go.onclick = () => { $("#char").close(); swap(Turn.fresh(newSeed(), read()), false) };
+  $("#char").showModal()
+}
+$("#chbtn").onclick = () => openChar(false);
+$("#chx").onclick = () => $("#char").close();
 $("#new").onclick = () => { if (confirm(S.name ? "Start a new game? " + S.name + " stays in your saved games." : "Start a new game? Current progress will be lost.")) newGame() };
 $("#again").onclick = newGame;
 $("#endx").onclick = () => $("#end").close();
 $("#f").onsubmit = e => { e.preventDefault(); const v = $("#in").value.trim(); if (v) { $("#in").value = ""; document.body.classList.remove("say"); send(v) } };
 Sfx.setEnabled(LS.pclSnd !== "0");
 Icons.mount(document);
+const firstRun = !load("pclSurv");
 paint(); ui(); start();
+if (firstRun && !instant()) openChar(true);
 { const b = $("#snd"), sync = () => { b.setAttribute("aria-pressed", String(Sfx.enabled())); b.classList.toggle("off", !Sfx.enabled()); b.replaceChildren(Icons.el("note"), " Sound " + (Sfx.enabled() ? "on" : "off")) }; sync(); b.onclick = () => { Sfx.setEnabled(!Sfx.enabled()); try { LS.pclSnd = Sfx.enabled() ? "1" : "0" } catch { } sync(); Sfx.play("good") } }
