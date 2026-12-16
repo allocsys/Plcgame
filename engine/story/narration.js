@@ -32,6 +32,8 @@ export function moments(before, g, world, trail, marks) {
       if (!is) continue;
       if (was.hp > 0 && is.hp <= 0) list.push(was.name + " dies");
       else if (was.fate !== "rescued" && is.fate === "rescued") list.push(was.name + " is taken off the island");
+      else if (was.fate !== "deserted" && is.fate === "deserted") list.push(was.name + " deserts the party");
+      else if (was.fate === "deserted" && !is.fate) list.push(was.name + " returns to the party");
       else if (is.injury > was.injury && was.id !== before.heroId) list.push(was.name + " is hurt");
     }
     for (const is of now.party) if (!before.party.some(a => a.id === is.id)) list.push(is.name + " joins the party");

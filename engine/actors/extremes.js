@@ -288,7 +288,8 @@ export function resolveCrisis(s, choice, rng) {
       + (rel.bond - 45) * 0.004 - rel.grievance * 0.004 + (conductOf(s) - 30) * 0.004
       - (hasTrait(a, "proud") ? 0.12 : 0) - (hasTrait(a, "stubborn") ? 0.1 : 0)
       + (hasTrait(a, "loyal") ? 0.12 : 0), 0.05, 0.95);
-    const roll = typeof rng === "function" ? rng() : 0.5;
+    const roll = typeof rng === "function" ? rng()
+      : ((Math.imul((s.time + 1) ^ (a.id * 2654435761), 2246822519) >>> 0) % 10000) / 10000;
     if (c.kind === "theft" && c.stage === "done") {
       if (roll < p) {
         let returned = 0;

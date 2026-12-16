@@ -1,5 +1,5 @@
 import Icons from "../icons.js";
-import { PROPOSALS, RATIONS, boardLabel, cardBlurb, chips, colourFor, defaultBoard, initialOf, needRows, pickFull, pickLabel, proposalLabel, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
+import { CRISIS_WORDS, PROPOSALS, RATIONS, SUPPLY_CHOICES, boardLabel, cardBlurb, chips, colourFor, crisisChoices, defaultBoard, defaultRaftBoard, initialOf, needRows, pickFull, pickLabel, proposalLabel, raftLaunchLabel, raftRows, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
 let __api;
 // The party UI (plan.md Companion C5): candidate picker, arrival prompt,
 // party strip, actor sheet with switcher, and the dialogue panel. Plain data
@@ -88,8 +88,8 @@ let __api;
     stripKey = key;
     box.hidden = !list.length;
     box.replaceChildren(...list.map(c => {
-      const b = btn(null, "pchip" + (c.newcomer || c.rescue ? " newcomer" : ""),
-        () => c.rescue ? hooks.onRescue() : c.newcomer ? hooks.onNewcomer() : hooks.onActor(c.id));
+      const b = btn(null, "pchip" + (c.newcomer || c.rescue || c.crisis ? " newcomer" : ""),
+        () => c.crisis ? hooks.onCrisis() : c.rescue ? hooks.onRescue() : c.newcomer ? hooks.onNewcomer() : hooks.onActor(c.id));
       b.setAttribute("aria-label", c.rescue ? c.name + ", " + c.taskText
         : c.newcomer ? "Meet " + c.name + ", waiting" : c.name + ", " + c.taskText + ", mood " + c.moodBand);
       const t = el("span", null, "pchip-t");
@@ -128,7 +128,7 @@ let __api;
       const b = btn(null, "ptab" + (a.id === actor.id ? " on" : "") + (a.alive ? "" : " dead"), () => hooks.onSwitch(a.id));
       b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(a.id === actor.id));
       b.append(avatar(a.name, colourFor(a.id)), el("span", a.hero ? a.name + " (you)"
-        : a.name + (a.fate === "rescued" ? " — rescued" : a.alive ? "" : " — dead")));
+        : a.name + (a.fate === "rescued" ? " — rescued" : a.fate === "deserted" ? " — deserted" : a.alive ? "" : " — dead")));
       tabs.append(b);
     }
     const kids = [tabs];
@@ -210,6 +210,60 @@ let __api;
     open("The rescue boat", note, list, go, row);
   }
 
-  __api = { picker, arrival, strip, sheet, dialogue, rescue, close };
+  // Raft departure (M2): capacity, who is at the raft, supplies taken, and
+  // the sea's odds — the deliberate choice, reusing the boarding cards.
+  function raft(party, hooks) {
+    const r = party.raft;
+    if (!r) return close();
+    let selected = defaultRaftBoard(party), supplies = 4;
+    const note = el("p", null, "pnote"), list = el("div", null, "pgrid"),
+      seg = el("div", null, "pseg"), go = btn(null, "primary pgo", () => hooks.onLaunch(selected, supplies));
+    seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Supplies taken");
+    const draw = () => {
+      note.textContent = "The raft has room for " + r.capacity + " (hull " + r.hull + "/100). "
+        + "In this " + r.weather + " weather the odds are about " + Math.round(r.odds * 100)
+        + "% with your supplies; failure can lose people at sea. Companions may refuse a foul sea. Who boards?";
+      list.replaceChildren(...raftRows(party, selected).map(c => {
+        const on = c.selected, b = btn(null, "pcard" + (on ? " on" : ""),
+          () => { selected = toggleBoard(selected, c.id, r.capacity); draw() });
+        b.setAttribute("aria-pressed", String(on));
+        if (!c.here || (!on && selected.length >= r.capacity)) b.disabled = true;
+        const head = el("div", null, "pcard-head");
+        head.append(avatar(c.name, colourFor(c.id), "big"),
+          (() => { const t = el("div"); t.append(el("b", c.name + (c.hero ? " (you)" : "")), el("small", c.note)); return t })());
+        b.append(head, el("span", on ? "Boarding" : c.here ? "Tap to board" : "Not here yet", "ppick"));
+        return b;
+      }));
+      seg.replaceChildren(...SUPPLY_CHOICES.map(c => {
+        const b = btn(c.label, supplies === c.value ? "on" : "", () => { supplies = c.value; draw() });
+        b.setAttribute("aria-pressed", String(supplies === c.value));
+        return b;
+      }));
+      go.textContent = raftLaunchLabel(party, selected);
+      go.disabled = !selected.length;
+    };
+    draw();
+    const row = el("div", null, "row");
+    row.append(btn("Not yet", "", close));
+    open("Launch the raft", note, list, seg, go, row);
+  }
+
+  // Conduct crisis (L3): the warning, the deadline, and the choice.
+  function crisis(party, hooks) {
+    const c = party.crisis;
+    if (!c) return close();
+    const words = CRISIS_WORDS[c.kind];
+    const kids = [el("p", (c.stage === "done"
+      ? c.name + " stole supplies from the party and does not deny it."
+      : words.text(c.name))
+      + " About " + c.ticksLeft + " hours remain before it is settled without you.", "pnote")];
+    const grid = el("div", null, "pprops");
+    for (const choice of crisisChoices(party))
+      grid.append(btn(choice.label, "pprop", () => choice.id === "later" ? close() : hooks.onCrisisChoice(choice.id)));
+    kids.push(grid);
+    open(c.stage === "done" ? "The theft" : words.title, ...kids);
+  }
+
+  __api = { picker, arrival, strip, sheet, dialogue, rescue, raft, crisis, close };
 })();
 export default __api;

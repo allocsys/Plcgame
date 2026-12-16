@@ -108,3 +108,21 @@ test("rescue boarding model: default boards who is here up to room, leaving is d
   assert.match(outcomeLine("Mara", { outcome: "refuse", reasons: [], reaction: 'Mara: "Equal shares."' }),
     /refuses.*Equal shares/, "dialogue outcome carries the reaction line");
 });
+
+test("raft departure and crisis model: capacity, supplies, choices, chip", async () => {
+  const { crisisChoices, defaultRaftBoard, raftLaunchLabel, raftRows, SUPPLY_CHOICES } =
+    await import("../../view/ui/party-model.js");
+  const party = { raft: { capacity: 2, hull: 90, odds: 0.6, weather: "calm", candidates: [
+      { id: 0, name: "Hero", hero: true, here: true, dist: 0, food: 4, water: 4, bondLabel: null },
+      { id: 1, name: "Mara", hero: false, here: true, dist: 1, food: 2, water: 1, bondLabel: "close" },
+      { id: 2, name: "Ivo", hero: false, here: false, dist: 6, food: 0, water: 0, bondLabel: "wary" } ] },
+    crisis: { kind: "desertion", stage: "warning", actorId: 1, name: "Mara", ticksLeft: 40 },
+    actors: [], newcomer: null, rescue: null };
+  assert.deepEqual(defaultRaftBoard(party), [0, 1], "hero first, room for two");
+  assert.match(raftRows(party, [0, 1])[2].note, /6 tiles from the raft/);
+  assert.match(raftLaunchLabel(party, [0, 1]), /Launch: Hero & Mara — leave Ivo/);
+  assert.deepEqual(SUPPLY_CHOICES.map(c => c.value), [0, 2, 4]);
+  assert.deepEqual(crisisChoices(party).map(c => c.id), ["confront", "share", "letGo", "later"]);
+  const chip = chips(party)[0];
+  assert.ok(chip.crisis && /may desert · 40h/.test(chip.taskText), "crisis is a strip chip");
+});

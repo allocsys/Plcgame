@@ -68,7 +68,13 @@ let __api;
     // A raft is only alarming when the hull is actually going: under 40, not merely scratched.
     const raft = g.raft ? b("raft", "raft " + g.raft.hull + "/100 · room " + Survival.raftCapacity(g), g.raft.hull < 40 ? "bad" : undefined) : null;
     const water = Survival.waterCap(g) ? b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined) : null;
-    const danger = [...(g.rescue && !g.over ? [b("signal", "boat: room " + g.rescue.room + ", " + Math.max(0, g.rescue.until - g.time) + "h")] : []),
+    const crisis = Survival.activeCrisis(g);
+    const danger = [...(crisis && !g.over ? [b("signal",
+      (Survival.actorsOf(g).find(a => a.id === crisis.actorId)?.char?.name || "A companion")
+      + (crisis.stage === "done" ? " stole supplies" : crisis.kind === "mutiny" ? " may mutiny"
+        : crisis.kind === "desertion" ? " may desert" : " may steal")
+      + " · " + Math.max(0, crisis.until - g.time) + "h", "bad")] : []),
+      ...(g.rescue && !g.over ? [b("signal", "boat: room " + g.rescue.room + ", " + Math.max(0, g.rescue.until - g.time) + "h")] : []),
       ...(hunted ? [b("moon", "predators tonight", "bad")] : []),
       ...(g.injury ? [b("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [b("sick", "ill: " + (Survival.illnessLabel(g) || LEVELS[g.illness]), "bad")] : []),
       ...(() => { const ls = Conditions.labels(g), needs = ls.filter(l => ["starving", "underfed", "hungry", "thirsty", "parched"].includes(l));
@@ -173,6 +179,18 @@ let __api;
     conduct: Survival.conductLabel(g), conductLine: conductLine(g), ration: g.ration || "equal",
     rescue: g.rescue && !g.over ? { room: g.rescue.room, x: g.rescue.x, y: g.rescue.y, via: g.rescue.via,
       ticksLeft: Math.max(0, g.rescue.until - g.time), candidates: rescueCandidates(g) } : null,
+    raft: g.raft && !g.over ? { x: g.raft.x, y: g.raft.y, hull: g.raft.hull,
+      size: Survival.raftSize(g), capacity: Survival.raftCapacity(g),
+      odds: Survival.raftOdds(g), lostOdds: Survival.raftLostOdds(g), weather: Survival.weatherOf(g),
+      candidates: Survival.raftCandidates(g).map(c => { const a = Survival.actorsOf(g).find(x => x.id === c.id);
+        const p = Survival.packSupplies(a?.inv, a?.water);
+        return { ...c, food: p.food, water: p.water,
+          bondLabel: c.hero ? null : Survival.bondLabel(a) }; }) } : null,
+    crisis: (() => { const c = Survival.activeCrisis(g); if (!c || g.over) return null;
+      const a = Survival.actorsOf(g).find(x => x.id === c.actorId);
+      return { kind: c.kind, stage: c.stage, actorId: c.actorId,
+        name: a ? Survival.actorName(a) : "A companion",
+        ticksLeft: Math.max(0, c.until - g.time), stolen: c.stolen || null }; })(),
     newcomer: g.newcomer ? { name: g.newcomer.char?.name || "A stranger", kind: g.newcomer.kind,
       x: g.newcomer.x, y: g.newcomer.y, arrivedAt: g.newcomer.arrivedAt, leavesAt: g.newcomer.leavesAt,
       char: sheetOf(g.newcomer.char) } : null,

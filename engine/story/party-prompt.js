@@ -23,6 +23,7 @@ function actorLine(s, a) {
   let head;
   if (a.hp <= 0) head = name + " (dead, " + (a.deathCause || "died") + ")";
   else if (a.fate === "rescued") head = name + " (rescued, gone from the island)";
+  else if (a.fate === "deserted") head = name + " (deserted the party)";
   else head = name + " (" + (hero ? "hero, you plan for them" : "companion, " + (a.stance || "follow"))
     + ", hp " + a.hp + "/" + a.max
     + ", hunger " + need(a.hunger) + ", thirst " + need(a.thirst)
@@ -42,10 +43,12 @@ function actorLine(s, a) {
 export function partySummary(s) {
   const actors = actorsOf(s);
   if (!Array.isArray(s?.actors) || actors.length < 2) return "";
-  const ordered = [...actors.filter(a => a.hp > 0 && a.fate !== "rescued"),
-    ...actors.filter(a => a.hp <= 0 || a.fate === "rescued")];
+  const ordered = [...actors.filter(a => a.hp > 0 && !a.fate),
+    ...actors.filter(a => a.hp <= 0 || a.fate)];
   const rescue = s.rescue ? " A rescue boat waits at " + s.rescue.x + "," + s.rescue.y
     + " with room for " + s.rescue.room + " until tick " + s.rescue.until + " (now " + s.time + ")." : "";
-  const body = ordered.map(a => actorLine(s, a)).join(" | ") + rescue;
+  const crisis = s.crisis && ["theft", "desertion", "mutiny"].includes(s.crisis.kind)
+    ? " A conduct crisis is open (" + s.crisis.kind + ", " + s.crisis.stage + ")." : "";
+  const body = ordered.map(a => actorLine(s, a)).join(" | ") + rescue + crisis;
   return clip("PARTY: " + body, PARTY_PROMPT.total);
 }

@@ -282,6 +282,38 @@ try {
   ok(await page.evaluate(() => PlcGame.state.g.actors.length) == 3, "the new game starts with the picked party");
   ok(await page.locator("#party .pchip").count() == 2, "the strip shows the new companions");
 
+  // Raft departure (M2): a party launch opens the choice, never sails blind.
+  await page.evaluate(() => {
+    const g = PlcGame.state.g;
+    for (const a of g.actors) { a.x = g.x; a.y = g.y; }
+    g.raft = { x: g.x, y: g.y, hull: 100, size: 1 };
+    PlcGame.ui();
+    PlcGame.local("launch");
+  });
+  await settle();
+  ok(await page.locator("#party-dlg").evaluate(d => d.open), "party launch opens the departure choice");
+  ok(await page.locator("#party-body .pcard").count() == 3, "departure choice covers the party");
+  ok(/room for 2/.test(await page.locator("#party-body .pnote").textContent()), "the raft's room is stated");
+  ok(await page.locator("#party-body .pseg button").count() == 3, "supplies choice offers three loads");
+  await shot("8f-raft");
+  await page.locator("#party-body .row button", { hasText: "Not yet" }).click();
+  ok(!(await page.locator("#party-dlg").evaluate(d => d.open)), "Not yet keeps the raft ashore");
+  ok(await page.evaluate(() => !!PlcGame.state.g.raft && !PlcGame.state.g.over), "nobody sailed by accident");
+
+  // Conduct crisis (L3): the warning opens once, sharing answers it.
+  await page.evaluate(() => {
+    const g = PlcGame.state.g;
+    g.inv.salted = 3;
+    g.crisis = { kind: "desertion", stage: "warning", actorId: g.actors[1].id,
+      since: g.time, until: g.time + 48, stolen: null };
+    PlcGame.ui();
+  });
+  ok(await page.locator("#party-dlg").evaluate(d => d.open), "crisis warning opens");
+  ok(await page.locator("#party-body .pprop").count() == 4, "crisis offers confront/share/let go/not yet");
+  await shot("8g-crisis");
+  await page.locator("#party-body .pprop", { hasText: "Share your own supplies" }).click();
+  ok(await page.evaluate(() => PlcGame.state.g.crisis.kind) == "cooldown", "sharing answers the crisis");
+
   // Rescue boarding (C6): the boat dialog opens once, the chip reopens it,
   // and boarding the hero ends the game with the ending dialog.
   await page.evaluate(() => {
@@ -292,7 +324,7 @@ try {
   ok(await page.locator("#party-dlg").evaluate(d => d.open), "rescue boat dialog opens");
   ok(await page.locator("#party-body .pcard").count() == 3, "boarding choice covers the party");
   ok(/room for 2/.test(await page.locator("#party-body .pnote").textContent()), "the boat's room is stated");
-  await shot("8f-rescue");
+  await shot("8h-rescue");
   await page.locator("#party-body .row button", { hasText: "Gather first" }).click();
   ok(await page.locator("#party .pchip.newcomer").count() == 1, "the boat waits as a strip chip");
   await page.locator("#party .pchip.newcomer").click();
