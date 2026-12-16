@@ -5,6 +5,7 @@ Update (2026-12-16): Phase 1 (#4, #8) is implemented on `feat/spoilage-drying` o
 Update (2026-12-16): rendering performance pass on `perf/static-layer` (below); phases 2-6 unchanged.
 Update (2026-12-16): Phase 2 (#6, #7) is implemented on `feat/carried-water` off `d0ad43d` (#121), 421/421 tests pass; #5 and #9-#12 remain.
 Update (2026-12-16): Phase 3 (#5, #10) is implemented on `feat/gear-wear-tools` off `8cc7850` (#122), 432/432 tests pass; #9 and #11-#12 remain.
+Update (2026-12-16): Phase 4 (#9) is implemented on `feat/traps-nets` off `6792b92` (#123), 444/444 tests pass; #11-#12 remain.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -21,7 +22,7 @@ All numbers are starting values, to be tuned by play.
 | 1 | #4 spoilage, #8 drying and smoking | Done. Fixes a real bug; food batches are used later by traps |
 | 2 | #6 carried water, #7 containers | Done. Frees camps from the shore |
 | 3 | #5 gear wear, #10 stone tools and line | Done. Tool model is needed by traps and predators |
-| 4 | #9 traps and nets | Needs batches and durability |
+| 4 | #9 traps and nets | Done. Needs batches and durability |
 | 5 | #11 exploration sites | Can give loot from all of the above |
 | 6 | #12 night predators | Balance last, against the final gear |
 
@@ -61,7 +62,8 @@ As built: `tools[k]` is uses left, `null` for never had and `0` for broken, so t
 
 **Tests:** wear per use, break, repair, planner remake, save migration.
 
-## Phase 4: traps and nets (#9)
+## Phase 4: traps and nets (#9) — done
+As built: `set` builds the trap on the tile from its recipe (no pack item, like a rack), walking to a suitable tile and gathering first; unnamed, the place decides. Each of the first 24 ticks after setting rolls its own small chance from seed, tile and set time (snare 3% a tick, fish trap 3.5%, lifted by cover, tracks or a shoal, thinned by depletion), so about half of day-old traps have caught and the chance stops growing after a day. A catch left past a day is robbed with growing chance, certain after three. Checking resets the trap and spends one of its 6 uses, the last still counting, then it breaks. `stock()` gained a catch-time stamp so the catch ages in the trap. The planner checks a trap set 12+ ticks within 6 tiles when hungry with nothing ready to eat, before other food work. No save bump: `traps` defaults empty in `cleanState`, like carried water.
 1. Recipes: `snare` (2 wood, 2 leaves; forest or grass), `fishtrap` (3 wood, 3 leaves; beside water).
 2. State `traps: [{x,y,kind,set,checked,uses}]`, at most 4. Actions `set` and `check`.
 3. Outcome is rolled on `check` from seed, position and set time: caught (more with elapsed time, capped at 24 ticks), empty, robbed (catch left too long) or broken. Catch goes through `stock()` with the time it was caught.

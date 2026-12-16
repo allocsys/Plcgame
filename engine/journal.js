@@ -17,6 +17,7 @@
     const m = Mem.cleanMemory(S.mem), g = S.g;
     const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days when a ship is passing, in dry weather (" + g.signalDays.length + " seen so far).")];
     if (g.over) out.push(p(Turn.endText(g), g.escaped ? "qdone" : "qfail"));
+    if ((g.traps || []).length) out.push(h("Traps"), ul(g.traps.map(t => Survival.TRAPS[t.kind].name + " at " + t.x + "," + t.y + ", set " + (g.time - t.set) + " ticks ago, " + t.uses + " checks left")));
     if (m.bible) out.push(h("The tale"), p(m.bible));
     if (m.npcs.length) out.push(h("People"), ul(m.npcs.map(n => n.name + (n.note ? ": " + n.note : ""))));
     if (m.facts.length) out.push(h("Leads"), ul(m.facts));

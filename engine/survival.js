@@ -232,10 +232,11 @@
     water: "You make your way to the water's edge.", forest: "You head into the trees.", rocks: "You climb up to the rocks.",
     sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.", remains: "You make your way to the old camp.", rack: "You go to the drying rack.",
     swamp: "You wade into the swamp.", hills: "You climb into the hills.",
-    fishing: "You look for a place to fish.", forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge.", bed: "You go back to your bed of leaves.", stones: "You look for loose stones."
+    fishing: "You look for a place to fish.", forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge.", bed: "You go back to your bed of leaves.", stones: "You look for loose stones.",
+    trap: "You go to check your trap.", snare: "You look for a good place for a snare.", fishtrap: "You look for a good place for a fish trap."
   };
-  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains", "rack"]; // what a plan may ask for (forage and game are internal)
-  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills", "drying rack": "rack" };
+  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains", "rack", "trap"]; // what a plan may ask for (forage, game and the trap spots are internal)
+  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills", "drying rack": "rack", traps: "trap", snare: "trap", fishtrap: "trap", "fish trap": "trap" };
   const kindOf = v => { const k = String(v || "").trim().toLowerCase(); return KINDS.includes(k) ? k : KIND_ALIAS[k] || null; };
   // Does tile (x, y) meet the kind, for state s?
   function atKind(s, w, kind, x, y) {
@@ -258,6 +259,10 @@
       case "bed": return (s.beds || []).includes(x + "," + y);
       case "remains": return foundCamps(s).some(c => c.x === x && c.y === y);
       case "rack": return (s.racks || []).some(([a, b]) => a === x && b === y);
+      case "trap": return (s.traps || []).some(t => t.x === x && t.y === y);
+      // Where a trap can be set: a snare on forest or grass with game still about, a fish trap beside water that is not fished out, one trap to a tile.
+      case "snare": return (c === "F" || c === "G") && !spent(s, "hunt", x, y) && !(s.traps || []).some(t => t.x === x && t.y === y);
+      case "fishtrap": return walkable(w, x, y) && nearTile(w, x, y, "W") && !spent(s, "fish", x, y) && !(s.traps || []).some(t => t.x === x && t.y === y);
       default: return false;
     }
   }
@@ -369,7 +374,7 @@
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: { spear: null, axe: null, knife: null, line: null }, fires: [], shelters: [], beds: [], racks: [], drying: [], signalDays: [], camps: [], used: {},
+      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: { spear: null, axe: null, knife: null, line: null }, fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], signalDays: [], camps: [], used: {},
       debt: Cd.emptyDebt(), wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
@@ -432,6 +437,9 @@
     g.racks = (prev.racks || []).filter(() => rng() < keep).slice(-MAX_RACKS);
     g.drying = (prev.drying || []).filter(d => g.racks.some(([x, y]) => x === d.x && y === d.y) && d.done + Items.dried.life.gone > g.time);
     camp.spoiled = Math.min(999, camp.spoiled + (prev.drying || []).filter(d => !g.drying.includes(d)).reduce((n, d) => n + d.n, 0));
+    // Traps weather like racks, and lose a use for every month left out; what is left stands sprung and empty, set afresh from the day he lands.
+    g.traps = (prev.traps || []).filter(() => rng() < keep)
+      .map(t => ({ ...t, set: g.time, checked: g.time, uses: t.uses - Math.floor(days / 30) })).filter(t => t.uses > 0).slice(-MAX_TRAPS);
     const fell = old.length - g.shelters.length;
     if (fell) camp.loot.inv.wood = Math.min(99, (camp.loot.inv.wood || 0) + fell);
     g.camps = [...(prev.camps || []).map(c => ageCamp(c, gap)), ageCamp(camp, gap)].slice(-MAX_CAMPS);
@@ -503,6 +511,11 @@
   const cleanDrying = (v, racks, time) => (Array.isArray(v) ? v : [])
     .filter(d => d && RAW.includes(d.kind) && isInt(d.n) && d.n > 0 && isInt(d.done) && racks.some(([x, y]) => x === d.x && y === d.y))
     .map(d => ({ x: d.x, y: d.y, kind: d.kind, n: Math.min(d.n, 99), done: Math.min(d.done, time + DRY_TICKS) })).slice(-12);
+  // Traps from a save: a known kind on a tile it could be set on, one to a tile, at most MAX_TRAPS. A save from before traps has none.
+  const cleanTraps = (v, world, time) => [...new Map((Array.isArray(v) ? v : [])
+    .filter(t => t && TRAPS[t.kind] && inside(world, t.x, t.y) && isInt(t.set) && isInt(t.uses) && t.uses > 0
+      && (t.kind === "snare" ? ["F", "G"].includes(tile(world, t.x, t.y)) : walkable(world, t.x, t.y) && nearTile(world, t.x, t.y, "W")))
+    .map(t => { const set = clamp(t.set, 0, time); return [t.x + "," + t.y, { x: t.x, y: t.y, kind: t.kind, set, checked: isInt(t.checked) ? clamp(t.checked, 0, set) : set, uses: clamp(t.uses, 1, TRAPS[t.kind].uses) }]; })).values()].slice(-MAX_TRAPS);
   // Validate stored state against the world (also used when loading a save).
   function cleanState(v, world) {
     const s = v && typeof v === "object" ? v : {};
@@ -526,6 +539,7 @@
     out.water = cleanWater(s.water, waterCap(out));
     out.racks = cleanRacks(s.racks, world);
     out.drying = cleanDrying(s.drying, out.racks, out.time);
+    out.traps = cleanTraps(s.traps, world, out.time);
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
     out.camps = cleanCamps(s.camps, world);
     out.used = cleanUsed(s.used, out.time);
@@ -596,14 +610,15 @@
     const base = (RAW.includes(k) ? RAW_RISK : 0) + (spoiled(s, k) ? SPOIL_RISK : 0);
     return base ? sickRisk(s, base * Math.max(0.4, 1 - 0.06 * Ch.levelOf(s.xp?.cooking))) : 0;
   };
-  // Add portions to the pack, stamped now as their own batch (perishables only; the rest is just a count). Portions past the 99 cap are lost.
-  function stock(s, k, n) {
+  // Add portions to the pack, stamped as their own batch (perishables only; the rest is just a count). Portions past the 99 cap are lost.
+  // `at` is when the food was got, when that is not now: a trap's catch is stamped when it was caught, so it ages in the trap, not from the check.
+  function stock(s, k, n, at = s.time) {
     const add = Math.max(0, Math.min(n, 99 - s.inv[k]));
     s.inv[k] += add;
     if (!add || !PERISH.includes(k)) return;
     if (!s.batches) s.batches = emptyBatches();
-    const list = s.batches[k] = (s.batches[k] || []).map(b => [...b]);
-    if (list.length && list.at(-1)[1] === s.time) list.at(-1)[0] += add; else list.push([add, s.time]);
+    const list = s.batches[k] = (s.batches[k] || []).map(b => [...b]), same = list.find(b => b[1] === at);
+    if (same) same[0] += add; else { list.push([add, at]); list.sort((a, b) => a[1] - b[1]); } // oldest first, even when the catch is older than the pack
     while (list.length > MAX_BATCHES) { list[0][0] += list[1][0]; list.splice(1, 1); }
   }
   // Take portions out, oldest first. Returns how many were taken (fewer only when the pack holds fewer).
@@ -618,8 +633,36 @@
   const rackAt = (s, x, y) => (s.racks || []).some(([a, b]) => a === x && b === y);
   // A burning fire beside a rack smokes what hangs on it, rain or not.
   const smoking = s => (s.racks || []).some(([x, y]) => (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1));
+  // ---- Traps ----
+  // A trap is set on a tile and left: s.traps = [{ x, y, kind, set, checked, uses }], at most MAX_TRAPS, one to a tile. `set` is when it was
+  // last set (checking resets it), `checked` when it was last checked, `uses` how many more checks it will stand, like a tool's uses: the
+  // last check still counts, then it breaks. A catch is rolled on check from the world seed, the tile and the set time alone, so the same
+  // trap checked at the same moment always gives the same result and no roll is drawn from the turn's rng. Each of the first TRAP_CAP ticks
+  // after setting has its own small chance (`rate`, lifted by cover, tracks or a shoal, thinned as the tile is hunted or fished out), so the
+  // chance grows with time left and stops growing after a day. A catch left in the trap is robbed: likelier the longer past a day it sits,
+  // certain after three. A catch (or a robbed one) takes a unit from the tile's stock, like a hunt or a catch by hand.
+  const TRAPS = {
+    snare: { name: "snare", icon: "snare", make: { wood: 2, leaves: 2 }, uses: 6, rate: 0.03, food: "meat", stock: "hunt", info: "set in forest or grass; catches meat while you are away" },
+    fishtrap: { name: "fish trap", icon: "fishtrap", make: { wood: 3, leaves: 3 }, uses: 6, rate: 0.035, food: "fish", stock: "fish", info: "set beside water; catches fish while you are away" }
+  };
+  const MAX_TRAPS = 4, TRAP_CAP = 24, ROBBED_FROM = 24, ROBBED_BY = 72;
+  const trapAt = (s, x, y) => (s.traps || []).find(t => t.x === x && t.y === y) || null;
+  // What a trap holds at time `at`: { kind: "caught", catchAt } | { kind: "robbed", catchAt } | { kind: "empty" }, with the elapsed ticks.
+  function trapOutcome(s, world, trap, at = s.time) {
+    const d = TRAPS[trap.kind], elapsed = Math.max(0, at - trap.set);
+    const place = trap.kind === "snare" ? (tile(world, trap.x, trap.y) === "F" ? 1.25 : 1) * (gameAt(world, trap.x, trap.y) ? 1.4 : 1)
+      : shoalNear(world, trap.x, trap.y) ? 1.4 : 1;
+    const p = d.rate * place * (1 - 0.6 * thinned(s, d.stock, trap.x, trap.y));
+    const base = ((isInt(s.wseed) ? s.wseed : 1) * 1000003 ^ trap.x * 73856093 ^ trap.y * 19349663 ^ trap.set * 83492791 ^ (trap.kind === "snare" ? 97 : 193)) >>> 0;
+    let catchAt = null;
+    for (let i = 1; i <= Math.min(elapsed, TRAP_CAP); i++) if (seeded((base + i * 40503) >>> 0)() < p) { catchAt = trap.set + i; break; }
+    if (catchAt === null) return { kind: "empty", elapsed };
+    const age = at - catchAt;
+    if (age > ROBBED_FROM && seeded((base ^ 0x9e3779b9) >>> 0)() < Math.min(1, (age - ROBBED_FROM) / (ROBBED_BY - ROBBED_FROM))) return { kind: "robbed", catchAt, elapsed };
+    return { kind: "caught", catchAt, elapsed };
+  }
   // The registry of actions lives in actions.js.
-  const ACTS = Act.create({ WOOD, BED, GARMENTS, TOOLS, repairCost, FIRE_TICKS, KINDS, Items });
+  const ACTS = Act.create({ WOOD, BED, GARMENTS, TOOLS, TRAPS, repairCost, FIRE_TICKS, KINDS, Items });
   const ACT_NAMES = Object.keys(ACTS);
   // Menu text for the prompt: what the AI may choose from.
   const menuText = () => ACT_NAMES.map(a => a + " - " + ACTS[a].info + " [needs " + ACTS[a].needs + "]").join("\n");
@@ -706,6 +749,12 @@
       if (boil && w.clean && !waterAt(s, world, s.x, s.y)) return null; // already boiled: nothing to fetch
       if (waterAt(s, world, s.x, s.y)) return null; // already at a source (a swamp underfoot counts)
       if (!boil && w.dirty && !findNear(world, s, "drink")) return null; // no source in reach: the dirty water is the last resort
+    }
+    if (act === "set") { // a snare wants forest or grass, a fish trap the water's edge; unnamed, whichever this tile suits
+      if ((s.traps || []).length >= MAX_TRAPS) return null; // refused in place, not after a walk
+      const want = step?.item === "fishtrap" ? "fishtrap" : step?.item === "snare" ? "snare" : null;
+      if (want) return atKind(s, world, want, s.x, s.y) ? null : want;
+      return atKind(s, world, "snare", s.x, s.y) || atKind(s, world, "fishtrap", s.x, s.y) ? null : "snare";
     }
     if (act === "cook" && raw(s) > 0) kind = "fire";
     if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time)) && !raining(s)) kind = "rocks";
@@ -822,7 +871,7 @@
 
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -921,6 +970,7 @@
       }
       else if (act === "eat" && s && typeof s === "object" && FOOD.includes(s.item)) steps.push({ act, item: s.item });
       else if (act === "make" || act === "wear") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; if ((GARMENTS[item] && (act === "wear" || GARMENTS[item].make)) || (act === "make" && (Items[item]?.make || TOOLS[item]))) steps.push({ act, item }); }
+      else if (act === "set") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(TRAPS[item] ? { act, item } : { act }); }
       else if (act === "repair") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(TOOLS[item] || GARMENTS[item] || SLOTS.includes(item) ? { act, item } : { act }); }
       else if (act === "strip") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(SLOTS.includes(item) || GARMENTS[item] ? { act, item } : { act }); }
       else if (act === "boil" || (act === "drink" && s && typeof s === "object" && s.boil === true)) steps.push({ act: "drink", boil: true }); // one meaning: boil, then drink
@@ -1037,6 +1087,7 @@
       trip: (s, st) => st.act === "goto" ? (st.to ? findDist(world, s, st.to) : findDist(world, s, null, st.x, st.y)) ?? 0
         : approach(s, world, st.act, st) ? findDist(world, s, approach(s, world, st.act, st)) ?? 0 : 0,
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
+      dueTrapWithin: (s, steps, due) => (s.traps || []).some(t => s.time - t.set >= due && (findDist(world, s, null, t.x, t.y) ?? 99) <= steps),
       isNight, weather: weatherOf, FIRE_LOW, WOOD, LOW, BED, GARMENTS, HEAVY, overheating, knows, bedHere, builder, dayNum,
       home: s => !!homeShelter(s, world),
       fit: s => !s.injury && !s.illness && s.energy >= 35 && !Cd.shuns(s, "hunt"),
@@ -1110,6 +1161,9 @@
       }
       const dry = !ctx.dried && Pl.dryDue(s, act, goal, q);
       if (dry && !stopped && !s.over) dryOff(dry);
+      // Hungry, with a trap set a while ago a short walk away, he checks it before looking for food some other way. Once a command.
+      const trap = !ctx.trapped && !stopped && !s.over && Pl.trapDue(s, act, goal, q);
+      if (trap) { ctx.trapped = true; say(true, trap.say); achieve(trap.steps[0], false); }
       for (const { need, below, giveUp, say: line } of Pl.pressing(s, act, goal, q)) {
         if (stopped || s.over) continue;
         const fits = !need.takes || ctx.budget >= ACTS[need.takes].ticks; // no time left to deal with it: only the fail check below applies
@@ -1201,6 +1255,7 @@
       + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (Object.keys(STOCKS).some(a => spent(s, a, s.x, s.y)) ? "This spot is running out (" + Object.keys(STOCKS).filter(a => spent(s, a, s.x, s.y)).join(", ") + "). " : "") + (shipToday(s) ? "A ship is passing today. " : "") + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "")
       + (waterCap(s) ? "Carried water: " + carried(s).clean + " clean, " + carried(s).dirty + " dirty" + (carried(s).dirty ? " (unboiled)" : "") + " of " + waterCap(s) + " drinks. " : "")
       + ((s.racks || []).length ? "Drying racks at " + s.racks.map(([x, y]) => x + "," + y).join("; ") + ". " : "")
+      + ((s.traps || []).length ? "Traps set (check to collect): " + s.traps.map(t => TRAPS[t.kind].name + " at " + t.x + "," + t.y + " (set " + (s.time - t.set) + " ticks ago, " + t.uses + " uses left)").join("; ") + ". " : "")
       + ((s.drying || []).length ? "On the rack: " + s.drying.map(d => d.n + " " + d.kind + (s.time >= d.done ? " (dried, ready to collect)" : " (drying)")).join(", ") + ". " : "")
       + (PERISH.some(k => goingOff(s, k)) ? "Some food in the pack is going off. " : "")
       + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
@@ -1219,7 +1274,7 @@
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ITEMS: Items, raw, YIELDS, MAX_WANT, ESCAPE_SIGNALS, shipDay, shipToday, WOOD, FIRE_TICKS, SIGNAL_TICKS, STOKE_TICKS, FIRE_LOW, stokeFire, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
-    GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, raining, waterCap, waterCarried, canBoil, carried,
+    GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,
     vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

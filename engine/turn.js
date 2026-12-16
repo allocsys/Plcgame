@@ -77,7 +77,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
@@ -95,7 +95,7 @@ ${m || "(no memory yet)"}`;
     for (const [n, ev] of (events || []).entries()) {
       const end = { t1: ev.t ?? t, v1: ev.v || v }, to = ev.at ?? at;
       if (to > at) out.push({ kind: "walk", trail: trail.slice(at, to + 1), t0: t, v0: v, ...end, ms: Math.round(k * Math.min(WALK_MAX_MS, (to - at) * STEP_MS)) });
-      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, ms: Math.round(k * Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS)), ok: !!ev.ok, stages: Steps.stagesFor(ev.act, { seed: seed * 31 + t * 7 + n, ticks: end.t1 - t, ok: !!ev.ok, label: WORK[ev.act] }) });
+      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, ...(ev.item ? { item: ev.item } : {}), label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, ms: Math.round(k * Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS)), ok: !!ev.ok, stages: Steps.stagesFor(ev.act, { seed: seed * 31 + t * 7 + n, ticks: end.t1 - t, ok: !!ev.ok, label: WORK[ev.act] }) });
       at = to; t = end.t1; v = end.v1;
       const lines = logLines([ev]);
       if (lines.length) out.push({ kind: "say", lines });
@@ -154,9 +154,13 @@ ${m || "(no memory yet)"}`;
         lack(W.rack) || (Sv.rackAt(g, g.x, g.y) ? "You already have a rack here" : (g.racks || []).length >= Sv.MAX_RACKS ? "You cannot keep up more than " + Sv.MAX_RACKS + " racks" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
         lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ["rain", "storm"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : ""));
+      for (const k of ["snare", "fishtrap"]) { const d = Sv.TRAPS[k];
+        add("Set a " + d.name, { act: "set", item: k }, Object.entries(d.make).map(([m, c]) => c + " " + m).join(", ") + "; " + d.info + " (" + d.uses + " checks)",
+          Object.entries(d.make).some(([m, c]) => g.inv[m] < c) ? "Needs " + Object.entries(d.make).map(([m, c]) => c + " " + m).join(" and ") : Sv.trapAt(g, g.x, g.y) ? "You already have a trap here" : (g.traps || []).length >= Sv.MAX_TRAPS ? "You cannot keep up more than " + Sv.MAX_TRAPS + " traps" : "", "set a " + d.name); }
+      if ((g.traps || []).length) add("Check traps", "check", "take any catch and reset; a catch left too long may be robbed", "", "check the traps");
       add("Carve a spear", "spear", W.spear + " wood, better fishing and hunting (" + Sv.TOOLS.spear.uses + " uses)",
         lack(W.spear) || (Sv.hasTool(g, "spear") ? "You already have a spear (" + Sv.toolUses(g, "spear") + " uses left)" : ""));
-      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + ", a drying rack " + W.rack + ", a spear " + W.spear + " and a signal fire " + W.signal + ".";
+      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + ", a drying rack " + W.rack + ", a spear " + W.spear + " and a signal fire " + W.signal + ". With leaves it also makes traps: a snare in forest or grass, a fish trap beside water, catching food while you are away.";
     } else if (Sv.ITEMS[item].eat && !Sv.ITEMS[item].eat.cooksTo) {
       if (item === "cooked") add("Cook all raw food", "cook", "turns raw fish and meat into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       if (item === "dried") add("Collect dried food", "collect", "take what has dried on the rack", (g.drying || []).some(d => g.time >= d.done) ? "" : (g.drying || []).length ? "Nothing on the rack is ready yet" : "Nothing is drying on a rack");
@@ -294,6 +298,8 @@ ${m || "(no memory yet)"}`;
     rack: ["Poles and lashings, squared against the sky.", "The frame creaks, then holds."],
     dry: ["Strips sway in the breeze.", "Salt air and patience do the work."],
     collect: ["Dry, light, and keeping well.", "The rack gives up its store."],
+    set: ["Cord, sticks and patience.", "The trap waits so he does not have to."],
+    check: ["Quiet steps, held breath.", "He goes to see what the island left him."],
     make: ["You work the material with a sharp stone.", "Stitch by stitch it holds together."],
     repair: ["You bind and patch it back together.", "A little care buys it more life."],
     wear: ["You pull it on and shrug it into place."],
