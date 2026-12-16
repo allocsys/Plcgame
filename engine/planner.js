@@ -167,7 +167,17 @@
     return !live.some(f => gap(f) <= 1) && live.some(f => gap(f) <= FEED_RANGE && f.until - s.time <= q.FIRE_LOW + gap(f));
   }
 
-  const api = { fireDue, healthDue, DRY, coolDue, dryDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // A surplus of raw food near a rack. Three or more raw portions, a rack a short walk away and no pressing hunger: he hangs the lot
+  // to dry before it turns, rather than carrying it until it rots. Once a command (survival.js keeps the flag).
+  const HANG_SKIP = ["dry", "collect", "rack", "eat", "cook", "sleep", "goto"], HANG_AT = 3, HANG_RANGE = 6;
+  function hangDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || HANG_SKIP.includes(goal) || s.hunger < 40) return null;
+    const raw = Object.keys(Items).filter(k => Items[k].eat?.cooksTo).reduce((n, k) => n + (s.inv[k] || 0), 0);
+    if (raw < HANG_AT || !q.within(s, "rack", HANG_RANGE)) return null;
+    return { say: temper(s) + "I have more raw food than I need, so I hang it on the rack to dry.", steps: [{ act: "dry" }] };
+  }
+
+  const api = { fireDue, healthDue, DRY, coolDue, dryDue, hangDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

@@ -21,14 +21,14 @@
         worky: true, labour: true,
         at: "forage",
         run(c, E) {
-          const { s, world, rng, code, r, forest, inv, roll, spend, fate, f, bonus } = c;
-          const { atKind, haul, skill } = E;
+          const { s, world, rng, code, r, forest, roll, spend, fate, f, bonus } = c;
+          const { atKind, haul, skill, stock } = E;
           if (!atKind(s, world, "forage", s.x, s.y)) return r(false, "Nothing to forage here.");
           const ok = roll(), notes = spend();
           if (!ok) return r(false, "You find nothing edible." + fate(false), notes);
           const n = haul(1 + Math.floor(rng() * 3) + (skill(s, "foraging") >= 4 ? 1 : 0), f) + bonus(), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
           const leaves = code === "F" ? 2 : code === "M" ? 0 : 1; // no dice: foraging among trees turns up more leaves
-          inv.berries = Math.min(99, inv.berries + n); if (herb) inv.herbs = Math.min(99, inv.herbs + 1); inv.leaves = Math.min(99, inv.leaves + leaves);
+          stock(s, "berries", n); if (herb) stock(s, "herbs", 1); stock(s, "leaves", leaves);
           return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + (leaves ? ", plus " + leaves + " leaves" : "") + "." + fate(true), notes);
         }
       },
@@ -163,21 +163,22 @@
         },
         run(c, E) {
           const { s, rng, opts, r, inv, spend } = c;
-          const { EAT, FOOD, LOW, MAX_LEVEL, MAX_NEED, RAW, bestFood, foodRisk, knows, learn, recalls, spoiled } = E;
+          const { EAT, FOOD, LOW, MAX_LEVEL, MAX_NEED, RAW, bestFood, foodRisk, knows, learn, recalls, spoiled, unstock } = E;
           const want = FOOD.includes(opts?.item) ? opts.item : null, f = want || bestFood(s);
           if (!f) return r(false, "You have nothing to eat.");
-          if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f) + ".");
+          if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f === "dried" ? "dried food" : f) + ".");
           if (s.hunger >= MAX_NEED - 5) return r(false, "You are not hungry.");
-          const risk = foodRisk(s, f), old = RAW.includes(f) && spoiled(s, f), notes = spend(), gain = EAT[f].gain;
+          const risk = foodRisk(s, f), old = spoiled(s, f), notes = spend(), gain = EAT[f].gain;
           // He would normally cook it first: starvation or a foggy head is why he does not.
           if (RAW.includes(f) && !opts?.item && knows(s, "cook")) {
             if (s.hunger < LOW - 5) notes.push("You are too hungry to wait for a fire, so you eat it raw.");
             else if (!recalls(s, "cook")) notes.push("Your head is too foggy to think of cooking it first.");
           }
-          inv[f]--; s.hunger = Math.min(MAX_NEED, s.hunger + gain);
+          if (!unstock(s, f, 1)) return r(false, "It has rotted before you could eat it.", notes); // the oldest portion went while you sat down
+          s.hunger = Math.min(MAX_NEED, s.hunger + gain);
           const sick = rng() < risk && s.illness < MAX_LEVEL;
           if (sick) { s.illness++; const l = learn(s, "cook"); if (l) notes.push(l); }
-          return r(true, "You eat " + (f === "cooked" ? "cooked food" : f === "berries" ? "berries" : (old ? "old raw " : "raw ") + f) + " (+" + gain + " hunger)." + (sick ? (old ? " It had turned and makes you ill." : " The raw food makes you ill.") : ""), notes);
+          return r(true, "You eat " + (f === "cooked" ? (old ? "old " : "") + "cooked food" : f === "dried" ? "dried food" : f === "berries" ? "berries" : (old ? "old raw " : "raw ") + f) + " (+" + gain + " hunger)." + (sick ? (old ? " It had turned and makes you ill." : " The raw food makes you ill.") : ""), notes);
         }
       },
       cook: {
@@ -196,11 +197,12 @@
         },
         run(c, E) {
           const { s, r, inv, spend } = c;
-          const { Items, RAW, fireNear, raw } = E;
+          const { Items, RAW, fireNear, raw, stock, unstock } = E;
           if (!fireNear(s)) return r(false, "You need a fire next to you.");
           if (!raw(s)) return r(false, "You have nothing raw to cook.");
-          const n = raw(s), notes = spend();
-          for (const k of RAW) { const to = Items[k].eat.cooksTo; inv[to] = Math.min(99, inv[to] + inv[k]); inv[k] = 0; }
+          const notes = spend(), n = raw(s); // counted after the ticks: some may have rotted over the fire
+          if (!n) return r(false, "The raw food has rotted before it could cook.", notes);
+          for (const k of RAW) stock(s, Items[k].eat.cooksTo, unstock(s, k, inv[k]));
           return r(true, "You cook " + n + " portion" + (n > 1 ? "s" : "") + ".", notes);
         }
       },
@@ -281,9 +283,9 @@
           return sheltered(s) && !fireNear(s) && cold && !stormy(s) && inv.wood >= WOOD.fire ? { act: "fire", why: "It is cold out, so you light a fire before sleeping." } : null;
         },
         run(c, E) {
-          const { s, rng, a, r } = c;
+          const { s, world, rng, a, r } = c;
           const { STIFF_TICKS, advance, bedHere, sheltered } = E;
-          const bare = !sheltered(s) && !bedHere(s), notes = advance(s, a.ticks, "sleep", rng);
+          const bare = !sheltered(s) && !bedHere(s), notes = advance(s, a.ticks, "sleep", rng, world);
           if (bare && !s.over) { s.stiff = s.time + STIFF_TICKS; notes.push("You wake stiff and sore from the bare ground."); }
           return r(true, sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
         }
@@ -398,6 +400,81 @@
           const notes = spend();
           s.beds = [...(s.beds || []), here(s)].slice(-6);
           return r(true, sheltered(s) ? "You lay a bed of leaves inside your shelter." : "You make a bed of leaves.", notes);
+        }
+      },
+      rack: {
+        ticks: 4, base: null, needs: WOOD.rack + " wood, dry ground to build on", info: "build a drying rack on this tile (at most 3): raw fish and meat hung on it keeps far longer dried; sun on sand dries faster, a fire beside it smokes",
+        skill: "building",
+        trains: ["building"],
+        worky: true, labour: true,
+        bill: (s, st, away, q) => ({ wood: WOOD.rack }),
+        prep(c, E) {
+          const { s, wood } = c;
+          const { MAX_RACKS, WOOD, rackAt } = E;
+          return rackAt(s, s.x, s.y) || (s.racks || []).length >= MAX_RACKS ? null : wood(WOOD.rack, "a drying rack");
+        },
+        run(c, E) {
+          const { s, code, r, inv, spend } = c;
+          const { MAX_RACKS, WOOD, rackAt } = E;
+          if (rackAt(s, s.x, s.y)) return r(false, "You already have a drying rack here.");
+          if ((s.racks || []).length >= MAX_RACKS) return r(false, "You cannot keep up more than " + MAX_RACKS + " racks.");
+          if (code === "R") return r(false, "The rocks are too hard to build on.");
+          if (code === "M") return r(false, "The swamp is too wet to build on.");
+          if (code === "W") return r(false, "You cannot build a rack on water.");
+          if (inv.wood < WOOD.rack) return r(false, "You need " + WOOD.rack + " wood.");
+          inv.wood -= WOOD.rack;
+          const notes = spend();
+          s.racks = [...(s.racks || []), [s.x, s.y]].slice(-MAX_RACKS);
+          return r(true, "You build a drying rack.", notes);
+        }
+      },
+      dry: {
+        ticks: 2, base: null, needs: "a drying rack and raw fish or meat", info: "hang all your raw fish and meat on the nearest rack to dry (about a day of dry weather; rain pauses it, sun on sand is faster, a fire beside the rack smokes it in about 8 ticks)",
+        skill: "cooking",
+        trains: ["cooking"],
+        worky: true,
+        at: "rack",
+        // Smoking keeps a fire going, so a plan that dries beside a burning fire gathers a log for it first.
+        bill: (s, st, away, q) => q.smoking(s) ? { wood: WOOD.stoke } : {},
+        prep(c, E) {
+          const { s, w, inv, wood } = c;
+          const { WOOD, nearKind, raw } = E;
+          if (!raw(s) || nearKind(s, w, "rack")) return null;
+          return wood(WOOD.rack, "a drying rack") || (inv.wood >= WOOD.rack ? { act: "rack", why: "You need a rack to dry food on, so you build one first." } : null);
+        },
+        run(c, E) {
+          const { s, r, inv, spend } = c;
+          const { DRY_TICKS, RAW, rackAt, raw, unstock } = E;
+          if (!rackAt(s, s.x, s.y)) return r(false, "There is no drying rack here.");
+          if (!raw(s)) return r(false, "You have nothing raw to dry.");
+          if ((s.drying || []).filter(d => d.x === s.x && d.y === s.y).length >= 4) return r(false, "The rack is full.");
+          const notes = spend(), hung = [];
+          for (const k of RAW) { const n = unstock(s, k, inv[k]); if (n) { s.drying = [...(s.drying || []), { x: s.x, y: s.y, kind: k, n, done: s.time + DRY_TICKS }]; hung.push(n + " " + k); } }
+          if (!hung.length) return r(false, "The raw food has rotted before you could hang it.", notes);
+          return r(true, "You hang " + hung.join(" and ") + " on the rack to dry.", notes);
+        }
+      },
+      collect: {
+        ticks: 1, base: null, needs: "dried food ready on a rack", info: "take the dried food off the rack (dried food keeps for about ten days)",
+        worky: true,
+        at: "rack",
+        prep(c, E) {
+          const { s } = c;
+          const ready = (s.drying || []).find(d => s.time >= d.done && !(d.x === s.x && d.y === s.y));
+          return ready ? { act: "goto", x: ready.x, y: ready.y, why: "The dried food is ready, so you go to collect it." } : null;
+        },
+        run(c, E) {
+          const { s, r, spend } = c;
+          const { rackAt, stock } = E;
+          if (!rackAt(s, s.x, s.y)) return r(false, "There is no drying rack here.");
+          const here = (s.drying || []).filter(d => d.x === s.x && d.y === s.y), ready = here.filter(d => s.time >= d.done);
+          if (!here.length) return r(false, "There is nothing on the rack.");
+          if (!ready.length) return r(false, "Nothing on the rack is ready yet.");
+          const notes = spend();
+          s.drying = s.drying.filter(d => !ready.includes(d));
+          let n = 0;
+          for (const d of ready) { stock(s, "dried", d.n); n += d.n; }
+          return r(true, "You collect " + n + " portion" + (n > 1 ? "s" : "") + " of dried food.", notes);
         }
       },
       make: {

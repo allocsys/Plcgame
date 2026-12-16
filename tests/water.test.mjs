@@ -93,48 +93,54 @@ test("a swamp underfoot is drunk from where you stand, without walking off to th
 });
 
 test("raw food: base risk, spoilage after a day, cooking skill and stomach", () => {
-  const g = at(...shore); g.inv.fish = 2;
+  const g = at(...shore); S.stock(g, "fish", 2);
   assert.equal(S.foodRisk(g, "fish"), 0.4); assert.equal(S.foodRisk(g, "berries"), 0); assert.equal(S.foodRisk(g, "cooked"), 0);
   g.time = S.SPOIL_AFTER; assert.ok(S.spoiled(g, "fish")); assert.equal(Math.round(S.foodRisk(g, "fish") * 100), 65);
   g.xp.cooking = require("../engine/character.js").xpFor(5); assert.ok(S.foodRisk(g, "fish") < 0.65 && S.foodRisk(g, "fish") >= 0.65 * 0.4 - 1e-9, "a cook is safer");
-  const gut = at(...shore, {}, { traits: ["ironGut"] }); gut.inv.meat = 1; assert.ok(S.foodRisk(gut, "meat") < 0.4);
-  const weak = at(...shore, {}, { traits: ["weakStomach"] }); weak.inv.meat = 1; assert.ok(S.foodRisk(weak, "meat") > 0.4);
+  const gut = at(...shore, {}, { traits: ["ironGut"] }); S.stock(gut, "meat", 1); assert.ok(S.foodRisk(gut, "meat") < 0.4);
+  const weak = at(...shore, {}, { traits: ["weakStomach"] }); S.stock(weak, "meat", 1); assert.ok(S.foodRisk(weak, "meat") > 0.4);
 });
 
-test("a fresh catch starts the clock; topping up a stock does not reset it", () => {
+test("a fresh catch is its own batch; topping up old stock does not age it or freshen the old", () => {
   const g = at(...shore, { time: 30 });
-  S.stock(g, "fish", 1); assert.equal(g.fresh.fish, 30);
-  g.time = 50; S.stock(g, "fish", 1); assert.equal(g.fresh.fish, 30, "the stock is as old as its oldest portion"); assert.equal(S.stockAge(g, "fish"), 20);
-  g.inv.fish = 0; S.stock(g, "fish", 1); assert.equal(g.fresh.fish, 50, "an empty pack starts again");
-  const f = at(...shore, { time: 8 }); const r = S.doAct(f, world, "fish", () => 0); assert.equal(r.ok, true); assert.equal(f.fresh.fish, f.time, "a catch is stamped when it is landed");
+  S.stock(g, "fish", 1); assert.deepEqual(g.batches.fish, [[1, 30]]);
+  g.time = 50; S.stock(g, "fish", 1);
+  assert.deepEqual(g.batches.fish, [[1, 30], [1, 50]], "separate ages"); assert.equal(S.stockAge(g, "fish"), 20, "the oldest portion sets the age");
+  assert.equal(S.unstock(g, "fish", 1), 1); assert.deepEqual(g.batches.fish, [[1, 50]], "eating takes the oldest first");
+  assert.equal(g.inv.fish, 1);
+  const f = at(...shore, { time: 8 }); const r = S.doAct(f, world, "fish", () => 0); assert.equal(r.ok, true); assert.deepEqual(f.batches.fish, [[f.inv.fish, f.time]], "a catch is stamped when it is landed");
 });
 
 test("eating old raw fish is worse, and says so", () => {
-  const g = man({ hunger: 40, time: 40 }); g.inv.fish = 1; g.fresh.fish = 0;
+  const g = man({ hunger: 40, time: 40 }); g.inv.fish = 1; g.batches.fish = [[1, 0]];
   const e = S.doAct(g, world, "eat", () => 0.6); // 0.65 risk: 0.6 is a bad roll
   assert.equal(g.illness, 1); assert.match(e.msg, /old raw fish.*turned/);
-  const h = man({ hunger: 40, time: 5 }); h.inv.fish = 1; h.fresh.fish = 0;
+  const h = man({ hunger: 40, time: 5 }); h.inv.fish = 1; h.batches.fish = [[1, 0]];
   assert.equal(S.doAct(h, world, "eat", () => 0.6).msg.includes("turned"), false); assert.equal(h.illness, 0, "fresh fish at 40% survives a 0.6 roll");
 });
 
-test("saves: stamps are kept, bad ones fixed, old saves treat the stock as fresh", () => {
-  const g = man({ time: 60 }); g.fresh = { fish: 12, meat: 99999 };
+test("saves: batches are kept, bad ones fixed, an old fresh stamp becomes one batch", () => {
+  const g = man({ time: 60 }); g.inv.fish = 2; g.inv.meat = 1; g.batches = { fish: [[2, 12]], meat: [[1, 99999]] };
   const c = S.cleanState(JSON.parse(JSON.stringify(g)), world);
-  assert.equal(c.fresh.fish, 12); assert.equal(c.fresh.meat, 60, "cannot be from the future");
-  const old = JSON.parse(JSON.stringify(g)); delete old.fresh;
-  const o = S.cleanState(old, world); assert.deepEqual(o.fresh, { fish: 60, meat: 60 });
-  assert.deepEqual(S.newGame(world).fresh, { fish: 0, meat: 0 });
+  assert.deepEqual(c.batches.fish, [[2, 12]]); assert.deepEqual(c.batches.meat, [[1, 60]], "cannot be from the future");
+  const old = JSON.parse(JSON.stringify(g)); delete old.batches; old.fresh = { fish: 12, meat: 99999 };
+  const o = S.cleanState(old, world);
+  assert.deepEqual(o.batches.fish, [[2, 12]], "fresh stamp plus stock is one batch"); assert.deepEqual(o.batches.meat, [[1, 60]]);
+  const older = JSON.parse(JSON.stringify(old)); delete older.fresh;
+  assert.deepEqual(S.cleanState(older, world).batches.fish, [[2, 60]], "no stamp at all counts as fresh");
+  assert.deepEqual(S.newGame(world).batches, { berries: [], fish: [], meat: [], cooked: [], dried: [] });
+  assert.deepEqual(S.newGame(world).racks, []); assert.deepEqual(S.newGame(world).drying, []);
 });
 
 test("Check text: the character only quotes odds he knows, but anyone notices old stock", () => {
   const { world: w, g } = T.fresh(3);
-  g.inv.meat = 1;
+  g.inv.meat = 1; g.batches.meat = [[1, 0]];
   const blind = T.itemMenu("meat", g, w);
   assert.doesNotMatch(blind.info, /in 10/); assert.match(blind.info, /cannot say whether it is safe/); assert.match(blind.actions[0].hint, /not sure it is safe/);
   g.lessons.cook = 1;
   const wise = T.itemMenu("meat", g, w);
   assert.match(wise.info, /you know it can make you ill, about 4 in 10/);
-  g.time = 30; g.fresh.meat = 0;
+  g.time = 30;
   const stale = T.itemMenu("meat", g, w);
   assert.match(stale.info, /smells off/); assert.match(stale.actions[0].hint, /6 in 10|7 in 10/);
   g.lessons.cook = 0; assert.match(T.itemMenu("meat", g, w).info, /smells off/, "a castaway still notices the smell");

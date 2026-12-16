@@ -8,7 +8,7 @@
 
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
-    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter",
+    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack",
     // Hinglish and a few more names
     jungle: "forest", van: "forest", pani: "water", paani: "water", nadi: "water", jheel: "water", talab: "water", samundar: "water", kinara: "water", kinaare: "water",
     pahad: "hills", pahadi: "hills", ret: "sand", chattan: "rocks", chattaan: "rocks", daldal: "swamp", ghas: "grass", aag: "fire", ghar: "shelter"
@@ -24,6 +24,9 @@
   // First match wins. Each pattern must cover the whole clause. Hinglish phrases sit next to their English ones.
   const ACTS = [
     ["spear", `(?:make|craft|carve|build|sharpen)${some}(?: wooden)? spear|spear|bhala banao`],
+    ["rack", `(?:build|make|put up|set up)${some}(?: drying)? rack|drying rack`],
+    ["collect", `(?:collect|take|gather|get)${some} dried(?: food| fish| meat)?|(?:collect|take)${some}(?: food)? (?:from|off)${some} rack`],
+    ["dry", `(?:dry|smoke|hang)${some} (?:fish|meat|food)(?: up| on${some} rack| to dry)?|hang${some} (?:fish|meat|food) up to dry`],
     ["bed", `(?:make|build|lay(?: out| down)?|prepare)${some}(?: leaf)? bed(?: of leaves)?|bistar (?:banao|lagao)`],
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
     ["stoke", `(?:stoke|feed|tend|refuel|restoke|top up)${some} (?:camp ?)?fire|(?:add|put)${some} (?:wood|logs?|firewood) (?:on|onto|to|in)${some} (?:camp ?)?fire|keep the fire (?:going|burning|alive)|aag (?:mein|me) lakdi (?:dalo|daalo)`],
@@ -38,7 +41,7 @@
     ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water|pani (?:ubalo|ubaalo)`, { boil: true }],
     ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river))?|(?:pani|paani) (?:piyo|pee ?lo)`],
     ["cook", `(?:cook|roast|grill|fry)(?:${some} (?:food|fish|meat))?|khana (?:pakao|banao)`],
-    ["eat", `eat(?:${some} (?:food|something|fish|meat|berries))?|have (?:a meal|something to eat)|(?:grab|have|get) a bite|khana khao|khao`],
+    ["eat", `eat(?:${some} (?:food|something|fish|meat|berries|dried(?: food)?))?|have (?:a meal|something to eat)|(?:grab|have|get) a bite|khana khao|khao`],
     ["chop", `(?:go )?(?:chop|(?:chop|cut|gather|collect|get|find|pick up|fetch)(?: down)?${some} (?:wood|firewood|trees?|sticks|logs))|(?:lakdi|lakri) (?:kato|lao|ikattha karo|ikatha karo)`],
     ["forage", `(?:go )?(?:forage|foraging|scavenge(?: for food)?|gather|(?:forage|look|search) for${some} (?:food|berries|herbs|leaves)|(?:gather|pick|collect|find|get)${some} (?:food|berries|herbs|leaves))`],
     ["treat", `treat(?: (?:myself|(?:my |the )?(?:wounds?|injury|illness)))?|use${some} herbs?|(?:bandage|heal|patch up)(?: myself| my wounds?)?`]
@@ -169,7 +172,9 @@
     if ((night || foul) && canShelter) add("build a shelter");
     if (foul && !canShelter && !home && !Sv.sheltered(g)) add("chop wood");
     // Useful next steps.
+    if ((g.drying || []).some(d => g.time >= d.done)) add("collect the dried food");
     if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood");
+    if (Sv.raw(g) >= 3 && Sv.findNear(world, g, "rack", 6)) add("hang the food to dry");
     if (g.thirst < 60) add("drink");
     if (g.hunger < 60) add(food ? "eat" : "forage");
     if (g.inv.wood < Sv.WOOD.shelter) add("chop wood"); else if (canShelter) add("build a shelter");

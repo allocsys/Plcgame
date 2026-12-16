@@ -247,6 +247,8 @@ body.open #toasts{display:none}
 .slot{position:relative;flex:1;min-width:0;max-width:58px;height:46px;min-height:46px;padding:0;border-radius:12px;background:linear-gradient(180deg,var(--raise),var(--panel));border-color:#ffffff22}
 .slot b{display:block;font-size:22px;line-height:1}
 .slot i{position:absolute;right:4px;bottom:1px;font:700 11.5px system-ui;color:var(--lamp);text-shadow:0 1px 3px #000}
+.slot.warn{border-color:var(--bad)}
+.slot.warn::after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 1px 3px #000}
 #recipes{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .rcp{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 13px;border-radius:var(--r);text-align:left;background:linear-gradient(180deg,var(--raise),var(--panel))}
 .rcp b{flex:none;font-size:24px;line-height:1}

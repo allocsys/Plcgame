@@ -9,9 +9,10 @@
   const Mem = node ? require("./memory.js") : globalThis.Memory;
   const Steps = node ? require("./steps.js") : globalThis.Steps;
 
-  const SAVE_V = 5, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6, MAX_LEGACY = 5;
-  // One step per old save format. v3 added the game's name, v4 the character, v5 the mode (normal or permadeath) and the earlier castaways.
-  const MIGRATIONS = { 2: v => ({ ...v, v: 3, name: "" }), 3: v => ({ ...v, v: 4, g: { ...v.g, char: null } }), 4: v => ({ ...v, v: 5, mode: "normal", legacy: [], g: { ...v.g, camps: [] } }) };
+  const SAVE_V = 6, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6, MAX_LEGACY = 5;
+  // One step per old save format. v3 added the game's name, v4 the character, v5 the mode (normal or permadeath) and the earlier castaways,
+  // v6 food batches in place of the fresh stamps (cleanState turns fresh[k] plus inv[k] into one batch), with drying racks.
+  const MIGRATIONS = { 2: v => ({ ...v, v: 3, name: "" }), 3: v => ({ ...v, v: 4, g: { ...v.g, char: null } }), 4: v => ({ ...v, v: 5, mode: "normal", legacy: [], g: { ...v.g, camps: [] } }), 5: v => ({ ...v, v: 6, g: { ...v.g, racks: [], drying: [] } }) };
   function migrate(v) {
     while (v && typeof v === "object" && v.v !== SAVE_V && Object.hasOwn(MIGRATIONS, v.v)) v = MIGRATIONS[v.v](v);
     return v;
@@ -74,7 +75,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", make: "Sewing", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", make: "Sewing", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
@@ -147,21 +148,28 @@ ${m || "(no memory yet)"}`;
         lack(W.stoke) || (burning(g) ? "" : "No fire is burning"));
       add("Build a shelter", "shelter", W.shelter + " wood, on this tile",
         lack(W.shelter) || (Sv.sheltered(g) ? "You already have a shelter here" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
+      add("Build a drying rack", "rack", W.rack + " wood, on this tile; dried food keeps about ten days",
+        lack(W.rack) || (Sv.rackAt(g, g.x, g.y) ? "You already have a rack here" : (g.racks || []).length >= Sv.MAX_RACKS ? "You cannot keep up more than " + Sv.MAX_RACKS + " racks" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
         lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ["rain", "storm"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : ""));
-      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + " and a signal fire " + W.signal + ".";
+      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + ", a drying rack " + W.rack + " and a signal fire " + W.signal + ".";
     } else if (Sv.ITEMS[item].eat && !Sv.ITEMS[item].eat.cooksTo) {
-      if (!Sv.ITEMS[item].from) add("Cook all raw food", "cook", "turns raw fish and meat into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
+      if (item === "cooked") add("Cook all raw food", "cook", "turns raw fish and meat into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
+      if (item === "dried") add("Collect dried food", "collect", "take what has dried on the rack", (g.drying || []).some(d => g.time >= d.done) ? "" : (g.drying || []).length ? "Nothing on the rack is ready yet" : "Nothing is drying on a rack");
       add("Eat", { act: "eat", item }, "+" + E[item].gain + " hunger", none || notHungry, "eat " + ITEM_NAMES[item].toLowerCase());
-      info = "You carry " + n + (item === "cooked" ? " cooked portions. " : " " + ITEM_NAMES[item].toLowerCase() + ". ") + "Each one restores " + E[item].gain + " hunger and is safe to eat." + hungerNow;
+      info = "You carry " + n + (item === "cooked" ? " cooked portions. " : " " + ITEM_NAMES[item].toLowerCase() + ". ") + "Each one restores " + E[item].gain + " hunger"
+        + (Sv.spoiled(g, item) ? ", but the oldest has sat too long and smells off." : " and is safe to eat.")
+        + (item === "dried" ? " It keeps for about ten days." : item === "cooked" ? " Cooked food turns after a couple of days; dried food keeps far longer." : item === "berries" ? " Berries keep about three days." : "")
+        + hungerNow;
     } else if (Sv.ITEMS[item].eat) {
       // What the character knows about the risk: someone who knows raw food is dangerous gets the odds (and a warning about old stock);
       // anyone else can only judge by looks and smell.
       const know = Sv.knows(g, "cook"), risk = Sv.foodRisk(g, item), old = Sv.spoiled(g, item), turned = old ? " It has been in your pack for over a day and smells off." : "";
       add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + (know ? odds(risk) + " chance of illness" : "you are not sure it is safe"), none || notHungry, "eat raw " + item);
       add("Cook all raw food", "cook", "at a fire, then +" + E[Sv.ITEMS[item].eat.cooksTo].gain + " hunger each and safe", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
+      add("Hang to dry", "dry", "on a rack, about a day of dry weather; keeps about ten days dried", Sv.raw(g) < 1 ? "You have nothing raw to dry" : (g.racks || []).length ? "" : "You need a drying rack first");
       info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger, but " + (know ? "you know it can make you ill, about " + odds(risk) + " times." : "you cannot say whether it is safe.") + turned
-        + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + "." + hungerNow;
+        + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + ". Raw " + item + " rots after about three days; dried on a rack it keeps about ten." + hungerNow;
     } else if (item === "leaves" || item === "hides") {
       const garments = Object.entries(Sv.GARMENTS).filter(([, d]) => d.make && d.make[item]);
       if (item === "leaves") {
@@ -245,6 +253,9 @@ ${m || "(no memory yet)"}`;
     spear: ["You shave the point with a sharp stone."],
     signal: ["You look long at the empty horizon."],
     bed: ["You pile and flatten the leaves.", "Fern fronds make a soft layer."],
+    rack: ["Poles and lashings, squared against the sky.", "The frame creaks, then holds."],
+    dry: ["Strips sway in the breeze.", "Salt air and patience do the work."],
+    collect: ["Dry, light, and keeping well.", "The rack gives up its store."],
     make: ["You work the material with a sharp stone.", "Stitch by stitch it holds together."],
     wear: ["You pull it on and shrug it into place."],
     strip: ["You peel it off and fold it away."],

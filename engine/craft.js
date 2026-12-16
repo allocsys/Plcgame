@@ -10,6 +10,9 @@
     { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !["rain", "storm"].includes(Survival.weatherOf(g)) && !g.signalDays.includes(Survival.dayNum(g.time)) },
     { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => Survival.raw(g) > 0 },
     { act: "bed", icon: "bed", name: "Bed of leaves", cost: Survival.BED.leaves + " leaves, better rest on open ground", ok: g => g.inv.leaves >= Survival.BED.leaves && !Survival.sheltered(g) && !Survival.bedHere(g) },
+    { act: "rack", icon: "rack", name: "Drying rack", cost: WD.rack + " wood, built on this tile", ok: g => g.inv.wood >= WD.rack && !Survival.rackAt(g, g.x, g.y) && (g.racks || []).length < Survival.MAX_RACKS },
+    { act: "dry", icon: "dried", name: "Hang food to dry", cost: "raw fish or meat, at a rack", ok: g => Survival.raw(g) > 0 && (g.racks || []).length > 0 },
+    { act: "collect", icon: "dried", name: "Collect dried food", cost: "when the rack is ready", ok: g => (g.drying || []).some(d => g.time >= d.done) },
     ...Object.entries(Survival.GARMENTS).filter(([, d]) => d.make).map(([k, d]) => ({ act: { act: "make", item: k }, icon: "shirt", name: d.name.replace(/^./, c => c.toUpperCase()), cost: Object.entries(d.make).map(([m, n]) => n + " " + m).join(", "), ok: g => Object.entries(d.make).every(([m, n]) => g.inv[m] >= n) && g.worn[d.slot] != k && !(g.gear || []).includes(k) })),
     { act: "treat", icon: "herb", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
   ];
