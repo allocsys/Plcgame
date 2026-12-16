@@ -224,12 +224,20 @@ export function createParty(D) {
   // never a hero step. Returns true when handled.
   function handleText(text) {
     // A crisis answer typed plainly: "confront Mara", "share with Mara",
-    // "let Mara go" — only while a crisis is open.
-    if (Survival.activeCrisis(g())) {
-      const m = String(text).trim().toLowerCase().match(/^(confront|share(?: with)?|let(?: them| \w+)? go)\b/);
-      if (m) {
+    // "let Mara go" — only while a crisis is open, and only as the whole
+    // command, aimed at nobody in particular or at the one in crisis.
+    // Anything else ("share berries with Ivo") is a proposal, not an answer.
+    const crisis = Survival.activeCrisis(g());
+    if (crisis) {
+      const t = String(text).trim().toLowerCase().replace(/[.!]+$/, "");
+      let m, choice = null, target = "";
+      if ((m = t.match(/^confront(?: (.+))?$/))) { choice = "confront"; target = m[1] || ""; }
+      else if ((m = t.match(/^share(?: with (.+))?$/))) { choice = "share"; target = m[1] || ""; }
+      else if ((m = t.match(/^let (?:(.+) )?go$/))) { choice = "letGo"; target = m[1] || ""; }
+      const who = actorById(crisis.actorId), full = who ? Survival.actorName(who).toLowerCase() : "";
+      if (choice && (!target || ["them", "him", "her"].includes(target) || (full && (target === full || target === full.split(" ")[0])))) {
         D.add("you", "> " + text);
-        answerCrisis(m[1].startsWith("confront") ? "confront" : m[1].startsWith("share") ? "share" : "letGo");
+        answerCrisis(choice);
         return true;
       }
     }
