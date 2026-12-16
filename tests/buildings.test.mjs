@@ -307,3 +307,36 @@ test("painter: buildings draw, hut replaces the tent, cache rebuilds on building
   cached({ lookouts: [[0, 0]], gardens: [{ x: 1, y: 0, planted: true, ripe: true }] });
   assert.ok(made.length > third, "a garden ripening rebuilds");
 });
+
+test("fireplace upgrades: clay hearth then stone fireplace, longer fires, weather kept out", () => {
+  const [x, y] = GRASS[0];
+  const s = rich(man()); Object.assign(s.inv, { clay: 4, bricks: 6, planks: 2 });
+  assert.match(act(s, "hearth").msg, /no firepit here/);
+  assert.ok(act(s, "firepit").ok);
+  Object.assign(s.inv, { clay: 4, bricks: 6, planks: 2 }); // bricks pay the stone share first, so restock
+  assert.equal(S.fireLevelAt(s, x, y), 1);
+  assert.ok(act(s, "hearth").ok, "clay hearth");
+  assert.equal(S.fireLevelAt(s, x, y), 2); assert.equal(s.inv.clay, 0); assert.equal(s.inv.bricks, 4);
+  assert.ok(act(s, "hearth").ok, "stone fireplace");
+  assert.equal(S.fireLevelAt(s, x, y), 3);
+  assert.match(act(s, "hearth").msg, /as good as fire gets/);
+  // A lit fireplace fire holds 65 ticks; a stoked log adds 20.
+  const lit = rich(man({ firepits: [[x, y, 3]] })); assert.ok(act(lit, "fire").ok);
+  assert.equal(lit.fires[0].until - lit.time, 65);
+  const stoke = man({ firepits: [[x, y, 3]], fires: [{ x, y, until: 30 }] }); stoke.inv.wood = 5;
+  assert.ok(S.stokeFire(stoke)); assert.equal(stoke.fires[0].until, 50);
+  // Storm drain on top of the tick: bare fire loses 2, firepit 1, hearth and fireplace 0.
+  const storm = seedFor("storm", [2]);
+  const drain = lv => { const g = man({ time: 24, wseed: storm, fires: [{ x, y, until: 100 }], firepits: lv ? [[x, y, lv]] : [] });
+    S.tick(g, "work", () => 0.999, world); return 100 - g.fires[0].until; };
+  assert.equal(drain(0), 2); assert.equal(drain(1), 1); assert.equal(drain(2), 0); assert.equal(drain(3), 0);
+  // Levels survive a save round-trip; junk levels clamp.
+  const clean = S.cleanState({ ...man(), firepits: [[x, y, 3]] }, world);
+  assert.deepEqual(clean.firepits, [[x, y, 3]]);
+  assert.deepEqual(S.cleanState({ ...man(), firepits: [[x, y, 99]] }, world).firepits, [[x, y, 3]]);
+  assert.deepEqual(S.cleanState({ ...man(), firepits: [[x, y]] }, world).firepits, [[x, y]], "old saves stay level 1");
+  // Intent + craft panel know the upgrade.
+  assert.equal(I.parse("upgrade the fireplace").steps[0].act, "hearth");
+  const g = rich(man({ firepits: [[x, y]] })); g.inv.clay = 4; g.inv.bricks = 2;
+  assert.ok(Craft.options(g).find(o => o.act === "hearth").enabled);
+});

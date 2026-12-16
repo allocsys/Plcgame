@@ -36,7 +36,7 @@
     const buildings = [
       ...(g.huts || []).map(p => "hut at " + p + " (warm, safe, the best rest with a bed)"),
       ...(g.stores || []).map(t => "storage pit at " + t.x + "," + t.y + " holding " + Survival.storedCount(t) + "/" + Survival.STORE_CAP + " portions (ages at half rate)"),
-      ...(g.firepits || []).map(([x, y]) => "stone firepit at " + x + "," + y + " (longer, storm-proof fires)"),
+      ...(g.firepits || []).map(p => Survival.FIRE_LEVELS[Survival.fireLevelAt(g, p[0], p[1])].name + " at " + p[0] + "," + p[1] + " (longer, storm-proof fires)"),
       ...(g.lookouts || []).map(([x, y]) => "lookout platform at " + x + "," + y + " (climb to spot places and read the sky)"),
       ...(g.gardens || []).map(t => "garden plot at " + t.x + "," + t.y + (t.planted == null ? " (empty)" : Survival.gardenRipe(g, t) ? " (ripe: harvest)" : " (growing)")),
       ...(g.benches || []).map(([x, y]) => "workbench at " + x + "," + y + " (advanced tools and arrows are made and mended there)")

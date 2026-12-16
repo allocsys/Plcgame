@@ -54,6 +54,7 @@
     ["storage", `(?:build|make|dig|put up)${some} (?:storage pit|storage|storehouse|chest|pit)|storage pit`],
     ["stash", `(?:stash|store|put)${some} (?:food|berries|fish|meat|crab|eggs)(?: in| into)?${some} (?:storage pit|pit|chest|storehouse)|stash${some} food`],
     ["retrieve", `(?:retrieve|fetch|get|take)${some} (?:stored food|food)(?: from| out of)?${some} (?:storage pit|pit|chest|storehouse)|retrieve${some} food`],
+    ["hearth", `(?:upgrade|improve|build|make)${some} (?:clay )?(?:hearth|fireplace|chimney)|upgrade${some} fire ?pit`],
     ["firepit", `(?:build|make|ring|put up)${some} (?:stone )?(?:fire ?pit|hearth)|fire ?pit`],
     ["lookout", `(?:build|make|put up|raise)${some} (?:lookout(?: platform)?|platform|watchtower|tower)|lookout platform`],
     ["climb", `(?:climb|go up)${some} (?:lookout|platform|tower)|climb up and look(?: around)?|look around from${some} (?:lookout|platform)`],
