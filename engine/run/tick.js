@@ -58,7 +58,7 @@ export const companionSpots = s => actorsOf(s).slice(1).filter(isAlive).map(a =>
 export function tick(s, mode, rng = Math.random, world) {
   const root = Array.isArray(s.actors) && s.char === s.actors[0]?.char;
   const notes = [];
-  if (root && companionRunner) companionRunner.beforeTick(s, world, rng, notes);
+  if (root && companionRunner) companionRunner.beforeTick(s, world, rng, notes, mode);
   // Captured before the hero's tick (#179): if the hero dies on it, the
   // promoted companion is actors[0] by the time the loop runs, and slicing
   // then would skip their personal tick for that tick.
