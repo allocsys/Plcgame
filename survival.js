@@ -746,7 +746,7 @@
   function foodSource(s, w, tries, needRaw) {
     const opts = [];
     if (nearKind(s, w, "water")) opts.push("fish");
-    if (nearKind(s, w, "game") && !(s.energy < LOW)) opts.push("hunt"); // too worn out to choose a risky hunt himself
+    if (nearKind(s, w, "game") && !Cd.shuns(s, "hunt")) opts.push("hunt"); // too worn out to choose a risky hunt himself (a typed hunt still goes ahead)
     if (!needRaw && nearKind(s, w, "forage")) {
       // Berries are the quick answer in daylight; in the dark or foul weather a fish is no worse a bet.
       if (!isNight(s.time) || !opts.length) opts.unshift("forage"); else opts.push("forage");
@@ -765,7 +765,8 @@
     const wood = (n, what) => inv.wood < n && nearKind(s, w, "forest") ? { act: "chop", why: "You need " + n + " wood for " + what + ", so you gather some first." } : null;
     const food = needRaw => {
       if (s.thirst < 35 && nearKind(s, w, "water")) return { act: "drink", why: "You are parched, so you drink before going on." };
-      const src = foodSource(s, w, tries, needRaw), lead = needRaw ? "You have nothing to cook" : "You have nothing to eat";
+      const shy = nearKind(s, w, "game") && Cd.shuns(s, "hunt");
+      const src = foodSource(s, w, tries, needRaw), lead = shy ? "You are too worn out to risk a hunt" : needRaw ? "You have nothing to cook" : "You have nothing to eat";
       if (!src) return null;
       if (src === "forage") return { act: "forage", why: lead + ", so you look for berries." };
       if (!s.spear && (inv.wood >= WOOD.spear || nearKind(s, w, "forest"))) return wood(WOOD.spear, "a spear") || { act: "spear", why: lead + ". A spear will help, so you carve one." };

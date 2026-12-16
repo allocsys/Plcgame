@@ -151,12 +151,17 @@
         },
         run(c, E) {
           const { s, rng, opts, r, inv, spend } = c;
-          const { EAT, FOOD, MAX_LEVEL, MAX_NEED, RAW, bestFood, foodRisk, learn, spoiled } = E;
+          const { EAT, FOOD, LOW, MAX_LEVEL, MAX_NEED, RAW, bestFood, foodRisk, knows, learn, recalls, spoiled } = E;
           const want = FOOD.includes(opts?.item) ? opts.item : null, f = want || bestFood(s);
           if (!f) return r(false, "You have nothing to eat.");
           if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f) + ".");
           if (s.hunger >= MAX_NEED - 5) return r(false, "You are not hungry.");
           const risk = foodRisk(s, f), old = RAW.includes(f) && spoiled(s, f), notes = spend(), gain = EAT[f].gain;
+          // He would normally cook it first: starvation or a foggy head is why he does not.
+          if (RAW.includes(f) && !opts?.item && knows(s, "cook")) {
+            if (s.hunger < LOW - 5) notes.push("You are too hungry to wait for a fire, so you eat it raw.");
+            else if (!recalls(s, "cook")) notes.push("Your head is too foggy to think of cooking it first.");
+          }
           inv[f]--; s.hunger = Math.min(MAX_NEED, s.hunger + gain);
           const sick = rng() < risk && s.illness < MAX_LEVEL;
           if (sick) { s.illness++; const l = learn(s, "cook"); if (l) notes.push(l); }

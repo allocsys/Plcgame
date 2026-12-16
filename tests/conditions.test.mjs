@@ -46,3 +46,32 @@ test("the report names each stage, its debt and what it does", () => {
   assert.equal(r.food.now, null);
   assert.equal(r.water.debt, 0);
 });
+
+const w7 = Sv.genWorld(7), man7 = (o = {}) => Object.assign(Sv.newGame(w7, { bg: "hunter", int: 3 }), o);
+const wood7 = (n, extra = {}) => ({ ...Sv.newGame(w7).inv, wood: n, ...extra });
+const plan7 = (g, steps) => Sv.runPlan(g, w7, Sv.sanitizePlan({ steps }, w7), () => 0.3);
+const acts7 = r => r.events.filter(e => e.act !== "goto" && e.act !== "plan").map(e => e.act);
+
+test("desperate hunger eats raw food and says why; a foggy head forgets to cook", () => {
+  const starving = plan7(man7({ inv: wood7(2, { fish: 1 }), hunger: 8 }), [{ act: "eat" }]);
+  assert.deepEqual(acts7(starving), ["eat"]);
+  assert.ok(starving.events.at(-1).notes.includes("You are too hungry to wait for a fire, so you eat it raw."));
+  const foggy = plan7(man7({ inv: wood7(2, { fish: 1 }), hunger: 50, debt: { sleep: 80, food: 0, water: 0 } }), [{ act: "eat" }]);
+  assert.deepEqual(acts7(foggy), ["eat"]);
+  assert.ok(foggy.events.at(-1).notes.includes("Your head is too foggy to think of cooking it first."));
+  assert.deepEqual(acts7(plan7(man7({ inv: wood7(2, { fish: 1 }), hunger: 50 }), [{ act: "eat" }])), ["fire", "cook", "eat"], "a clear head still cooks");
+  const typed = plan7(man7({ inv: wood7(2, { fish: 1 }), hunger: 8 }), [{ act: "eat", item: "fish" }]);
+  assert.ok(!typed.events.at(-1).notes.some(n => /raw\.$|foggy/.test(n)), "a named item gets no second-guessing note");
+});
+
+test("exhaustion keeps him from choosing a risky hunt, but a typed hunt goes ahead", () => {
+  const at = o => { const g = man7({ hunger: 40, spear: true, x: 0, y: 0, ...o }); return [0, 1, 2, 3, 4, 5].map(t => Sv.prerequisite(g, w7, { act: "eat" }, t)?.act); };
+  assert.ok(at({ energy: 90 }).includes("hunt"));
+  const worn = at({ energy: 10 });
+  assert.ok(!worn.includes("hunt") && worn.length === 6);
+  assert.equal(Cd.shuns(man7({ energy: 10 }), "hunt"), true);
+  assert.equal(Cd.shuns(man7({ energy: 90 }), "hunt"), false);
+  const g = man7({ energy: 10, spear: true });
+  assert.ok(acts7(plan7(g, [{ act: "hunt" }])).includes("hunt"), "an explicit order is obeyed");
+  assert.match(Cd.report(man7({ energy: 10 })).find(x => x.key === "sleep").nowWhy, /risky hunt/);
+});
