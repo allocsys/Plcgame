@@ -22,7 +22,7 @@ import { buildActs } from "./acts-build.js";
 import { escapeActs } from "./acts-escape.js";
 import { createHelpers } from "./acts-helpers.js";
 
-const ORDER = ["goto", "forage", "fish", "hunt", "chop", "gather", "dig", "drink", "boil", "fill", "eat", "cook", "fire", "shelter", "sleep", "treat", "stoke", "spear", "signal", "respects", "flash", "bed", "rack", "dry", "collect", "set", "check", "search", "make", "repair", "wear", "strip", "hut", "storage", "stash", "retrieve", "firepit", "hearth", "lookout", "climb", "garden", "bench", "plant", "harvest", "salt", "cure", "light", "raft", "launch", "feed", "call", "stay", "wait"];
+const ORDER = ["goto", "forage", "fish", "hunt", "chop", "gather", "dig", "drink", "boil", "fill", "eat", "cook", "fire", "shelter", "sleep", "treat", "stoke", "spear", "signal", "respects", "flash", "bed", "rack", "dry", "collect", "set", "check", "search", "make", "repair", "wear", "strip", "hut", "storage", "stash", "retrieve", "firepit", "hearth", "lookout", "climb", "garden", "bench", "plant", "harvest", "salt", "cure", "light", "raft", "enlarge", "launch", "feed", "call", "stay", "wait"];
 
 function create(D) {
   const H = createHelpers(D);

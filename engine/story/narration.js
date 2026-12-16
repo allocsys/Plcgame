@@ -119,6 +119,7 @@ const FLAVOUR = {
   cure: ["Salt worked into every cut.", "Food put by for leaner days."],
   light: ["Flame in hand against the dark.", "The torch spits and steadies."],
   raft: ["Lashing by lashing, a way off.", "Timbers bound against the sea."],
+  enlarge: ["A second deck, lashed alongside.", "Room for everyone, now."],
   launch: ["Surf, spray and open water.", "The island falls behind."],
   feed: ["A tail thumps the ground.", "Eager eyes watch your hand."],
   call: ["Paws patter somewhere close.", "A bark answers."],

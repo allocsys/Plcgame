@@ -53,6 +53,8 @@ export function suggest(g, world) {
   if ((g.camps || []).some(c => c.found && c.respectsDay !== Sv.dayNum(g.time) && Math.abs(c.x - g.x) + Math.abs(c.y - g.y) <= 6)) add("pay respects");
   if (!g.raft && g.inv.raftpart >= Sv.RAFT_PARTS) add("build a raft");
   if (g.raft && g.raft.hull < 100 && g.inv.raftpart >= 1 && g.inv.rope >= 1) add("mend the raft");
+  if (g.raft && Sv.raftSize(g) === 1 && g.raft.hull >= 100 && Sv.aliveActors(g).length > Sv.raftCapacity(g)
+    && g.inv.raftpart >= 2 && g.inv.rope >= 1) add("enlarge the raft");
   // Carried water only boils in a pot or bamboo flask: a shell alone cannot, so point at making one instead of looping on a refusal.
   if (g.water?.dirty > 0 && fire) add(Sv.canBoil(g) ? "boil water" : g.inv.bamboo ? "make a flask" : "make a clay pot");
   if (Sv.waterCap(g) > Sv.waterCarried(g) && Sv.waterAt(g, world, g.x, g.y)) add("fill up");

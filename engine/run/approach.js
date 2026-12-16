@@ -54,6 +54,7 @@ export function approach(s, world, act, step) {
   if (act === "plant") return atKind(s, world, "gardenempty", s.x, s.y) ? null : findNear(world, s, "gardenempty") ? "gardenempty" : "garden";
   if (act === "harvest") return atKind(s, world, "gardenripe", s.x, s.y) ? null : findNear(world, s, "gardenripe") ? "gardenripe" : "garden";
   if (act === "raft" && s.raft) return raftHere(s) ? null : "raft"; // mending (or refusing) happens at the raft, not any shore
+  if (act === "enlarge") return s.raft && !raftHere(s) ? "raft" : null;
   if (act === "feed" || act === "stay" || (act === "treat" && step?.item === "dog"))
     return dogPresent(s) && dogDist(s) > 1 ? "dog" : null; // walk to the dog first; an unseen or gone dog is refused in place
   if (act === "cook" && (RECIPES[step?.item] ? RECIPES[step.item].fire : raw(s) > 0)) kind = "fire";

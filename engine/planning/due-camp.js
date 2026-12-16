@@ -85,7 +85,7 @@ export function fireDue(s, act, goal, q) {
 // with that risk at 1% a tick or more he lights a fire before carrying on with hard work, gathering the wood first.
 // Urgent goals go first, a storm in the open makes it futile, and sleep has its own prep for this. Once a command
 // (survival.js keeps the flag), so a fire that will not catch is not retried all evening.
-const PRED_SKIP = ["fire", "stoke", "sleep", "shelter", "bed", "eat", "cook", "drink", "boil", "fill", "treat", "wait", "goto", "light", "raft", "launch", "flash", "respects"];
+const PRED_SKIP = ["fire", "stoke", "sleep", "shelter", "bed", "eat", "cook", "drink", "boil", "fill", "treat", "wait", "goto", "light", "raft", "enlarge", "launch", "flash", "respects"];
 export function predatorDue(s, act, goal, q) {
   if (!q.acts[act]?.labour || PRED_SKIP.includes(goal)) return null;
   if (!q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return null; // only as dusk draws in, or after dark

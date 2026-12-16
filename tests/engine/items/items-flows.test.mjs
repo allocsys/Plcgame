@@ -119,7 +119,7 @@ test("raft parts are bench work; three assemble on the shore; a battered raft is
   assert.match(act(s, "raft").msg, /water/, "not assembled inland");
   const r = plan(s, [{ act: "raft" }]);
   assert.ok(acts(r).includes("raft"));
-  assert.deepEqual(s.raft, { x: shore[0], y: shore[1], hull: 100 });
+  assert.deepEqual(s.raft, { x: shore[0], y: shore[1], hull: 100, size: 1 });
   assert.match(act(s, "raft").msg, /sound/);
   s.raft.hull = 65; Object.assign(s.inv, { raftpart: 1, rope: 1 });
   assert.ok(act(s, "raft").ok);
@@ -198,7 +198,7 @@ test("old saves: no rope, salt, torch or raft; corrupt fields cleaned; a legacy 
 test("surfaces: intent, craft, tiles, journal, HUD, status, item menus, icons", () => {
   for (const [cmd, step] of [["make rope", { act: "make", item: "rope" }], ["light a torch", { act: "light" }],
     ["make salt", { act: "salt" }], ["salt the fish", { act: "cure" }], ["build a raft", { act: "raft" }],
-    ["launch the raft", { act: "launch" }], ["set sail", { act: "launch" }], ["go to my raft", { act: "goto", to: "raft" }]])
+    ["launch the raft", { act: "launch" }], ["enlarge the raft", { act: "enlarge" }], ["set sail", { act: "launch" }], ["go to my raft", { act: "goto", to: "raft" }]])
     assert.deepEqual(I.parse(cmd).steps, [step], cmd);
   const s = man({ x: shore[0], y: shore[1], raft: { x: shore[0], y: shore[1], hull: 65 }, torchUntil: 13 });
   Object.assign(s.inv, { pot: 1, fish: 3, salt: 1, torch: 1, raftpart: 1, rope: 1 });
@@ -212,10 +212,10 @@ test("surfaces: intent, craft, tiles, journal, HUD, status, item menus, icons", 
   const journal = Journal.journal({ g: s, world, mem: {} }).flatMap(b => [b.text || "", ...(b.items || [])]).join("\n");
   assert.match(journal, /Raft/); assert.match(journal, /hull 65\/100/); assert.match(journal, /torch burns/);
   const scene = Hud.scene(s, world);
-  assert.deepEqual(scene.raft, { x: shore[0], y: shore[1], hull: 65 }); assert.equal(scene.torch, true);
+  assert.deepEqual(scene.raft, { x: shore[0], y: shore[1], hull: 65, size: 1 }); assert.equal(scene.torch, true);
   assert.equal(Hud.after({ ...scene, raft: null }, { act: "raft", ok: true }).raft.hull, 100);
   assert.ok(Hud.badges(s, world).some(b => /torch/.test(b.text)));
-  assert.ok(Hud.badges(s, world).some(b => b.text === "raft 65/100"));
+  assert.ok(Hud.badges(s, world).some(b => b.text === "raft 65/100 · room 2"));
   assert.match(S.statusText(s, world), /lit torch/);
   assert.match(S.statusText(s, world), /raft waits/);
   for (const k of ["rope", "salt", "salted", "torch", "raftpart"]) {

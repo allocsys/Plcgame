@@ -172,6 +172,7 @@ export function itemMenu(item, g, world) {
   } else if (item === "rope") {
     add("Make raft parts", { act: "make", item: "raftpart" }, "2 planks, 1 rope and 2 wood at a workbench; 3 parts assemble a raft", n < 1 || g.inv.planks < 2 || g.inv.wood < 2 ? "Needs 2 planks, 1 rope and 2 wood" : Sv.benchHere(g) ? "" : "Needs a workbench: stand at one", "make raft parts");
     if (g.raft && g.raft.hull < 100) add("Mend the raft", "raft", "1 raft part and 1 rope at the raft", n < 1 || g.inv.raftpart < 1 ? "Needs 1 raft part and 1 rope" : "", "mend the raft");
+    if (g.raft && Sv.raftSize(g) === 1) add("Enlarge the raft", "enlarge", "2 raft parts and 1 rope at a sound raft; room for three", g.raft.hull < 100 ? "Mend her first" : n < 1 || g.inv.raftpart < 2 ? "Needs 2 raft parts and 1 rope" : "", "enlarge the raft");
     buildAdd("hut"); buildAdd("lookout"); buildAdd("garden");
     info = "You carry " + n + " rope, twisted from leaves. Rope lashes a building where leaves would bind (it pays the leaf share, spent first), and with planks and wood at a workbench it becomes raft parts.";
   } else if (item === "salt") {
@@ -187,9 +188,10 @@ export function itemMenu(item, g, world) {
       !Sv.mirrorSky(g) ? "Needs clear daylight (calm, clear or heat, not night)" : g.mirrorDay === Sv.dayNum(g.time) ? "Already flashed today" : g.signalDays.includes(Sv.dayNum(g.time)) ? "A ship already saw your signal today" : "", "flash the mirror");
     info = "You carry " + n + " signal mirror" + (n > 1 ? "s" : "") + ", a shell polished bright at a workbench. On a clear day when a ship passes, flash it from the rocks or a lookout: a seen flash counts like a seen signal fire, and three seen days bring rescue. " + Sv.shipHint(g).text;
   } else if (item === "raftpart") {
-    add("Assemble the raft", "raft", Sv.RAFT_PARTS + " parts lashed together on the shore", g.raft ? "You already have a raft" : n < Sv.RAFT_PARTS ? "Needs " + Sv.RAFT_PARTS + " raft parts (you have " + n + ")" : "", "build a raft");
-    if (g.raft) add("Launch the raft", "launch", "sail for rescue; odds about " + Math.round(Sv.raftOdds(g) * 100) + "% in this weather with what you carry", "", "launch the raft");
-    info = "You carry " + n + " raft part" + (n > 1 ? "s" : "") + ", made at a workbench from planks, rope and wood. " + Sv.RAFT_PARTS + " parts assemble a raft on the shore; launching sails for rescue at the sea's mercy, where signal fires are the safe road.";
+    add("Assemble the raft", "raft", Sv.RAFT_PARTS + " parts lashed together on the shore, room for two", g.raft ? "You already have a raft" : n < Sv.RAFT_PARTS ? "Needs " + Sv.RAFT_PARTS + " raft parts (you have " + n + ")" : "", "build a raft");
+    if (g.raft && Sv.raftSize(g) === 1) add("Enlarge the raft", "enlarge", "2 raft parts and 1 rope at a sound raft; room for three", g.raft.hull < 100 ? "Mend her first" : n < 2 || g.inv.rope < 1 ? "Needs 2 raft parts and 1 rope" : "", "enlarge the raft");
+    if (g.raft) add("Launch the raft", "launch", "sail for rescue, room for " + Sv.raftCapacity(g) + "; odds about " + Math.round(Sv.raftOdds(g) * 100) + "% in this weather with what you carry", "", "launch the raft");
+    info = "You carry " + n + " raft part" + (n > 1 ? "s" : "") + ", made at a workbench from planks, rope and wood. " + Sv.RAFT_PARTS + " parts assemble a raft on the shore with room for two; two more parts and rope enlarge her for three. Launching sails for rescue at the sea's mercy, where signal fires are the safe road.";
   } else info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + ".";
   const get = GATHER[item];
   if (get) add(get[0], get[1], get[2]);

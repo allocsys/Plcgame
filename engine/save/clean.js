@@ -25,6 +25,7 @@ import { TORCH_TICKS } from "../items/fire.js";
 import { DRY_TICKS, FOOD, MAX_BATCHES, MAX_RACKS, PERISH, RAW, emptyBatches } from "../items/food.js";
 import { cleanTools } from "../items/tools.js";
 import { MAX_TRAPS, TRAPS } from "../items/traps.js";
+import { cleanRaftSize } from "../items/raft.js";
 import { cleanWater, waterCap } from "../items/water.js";
 import { cleanCamps, cleanLegacyGift } from "./legacy.js";
 import { newGame } from "./state.js";
@@ -140,7 +141,8 @@ function cleanActor(raw, world, time, id, heroChar) {
   out.campSense = cleanCampSense(s.campSense); // additive (M7): no lessons learned yet
   out.task = cleanTask(s.task, time); out.order = cleanOrder(s.order, time); // additive (C4): idle, no orders
   out.deathCause = out.hp <= 0 && typeof s.deathCause === "string" ? s.deathCause.slice(0, 60) : null;
-  out.fate = s.fate === "rescued" && out.hp > 0 ? "rescued" : null; // additive (C6): boarded and gone
+  out.fate = ["rescued", "deserted"].includes(s.fate) && out.hp > 0 ? s.fate : null; // additive (C6/L3): boarded or gone
+  out.fateAt = out.fate && isInt(s.fateAt) ? clamp(s.fateAt, 0, time) : null;
   return out;
 }
 
@@ -178,7 +180,7 @@ export function cleanState(v, world) {
   out.gardens = cleanGardens(s.gardens, world, out.time);
   out.benches = cleanPairs(s.benches, world, BUILDINGS.bench.max, BUILDINGS.bench.ground); // a save from before workbenches has none
   out.raft = s.raft && inside(world, s.raft.x, s.raft.y) && walkable(world, s.raft.x, s.raft.y) && isInt(s.raft.hull) && s.raft.hull > 0
-    ? { x: s.raft.x, y: s.raft.y, hull: clamp(s.raft.hull, 1, 100) } : null; // additive: an old save has no raft
+    ? { x: s.raft.x, y: s.raft.y, hull: clamp(s.raft.hull, 1, 100), size: cleanRaftSize(s.raft.size) } : null; // additive: an old save has no raft, or the base size
   out.racks = cleanRacks(s.racks, world);
   out.drying = cleanDrying(s.drying, out.racks, out.time);
   out.traps = cleanTraps(s.traps, world, out.time);
@@ -193,7 +195,7 @@ export function cleanState(v, world) {
   out.camps = cleanCamps(s.camps, world);
   out.used = cleanUsed(s.used, out.time);
   out.escaped = s.escaped === true;
-  const anyAlive = out.actors.some(a => a.hp > 0 && a.fate !== "rescued");
+  const anyAlive = out.actors.some(a => a.hp > 0 && !a.fate);
   out.over = s.over === true || !anyAlive || out.escaped;
   if (out.over) out.rescue = null;
   if (!out.over) promoteNext(out); // a hero saved dead beside a living companion hands over control
