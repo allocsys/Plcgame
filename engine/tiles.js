@@ -17,9 +17,10 @@
     if (code == "F") return { kind: "plan", steps: [go(t.i, t.j), { act: "chop" }], label: "chop wood" }; // tap a tree: walk there and chop
     return { kind: "go", cmd: go(t.i, t.j) };
   }
+  const SPENT = { forage: "picked clean", chop: "no wood left", fish: "fished out", hunt: "no game" };
   function describe(g, world, { i, j }) {
     const here = i == g.x && j == g.y, a = Survival.animals(world).find(a => a.x == i && a.y == j);
-    return Survival.TERRAIN[Survival.tile(world, i, j)].name + (a ? ", " + a.kind : "") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
+    return Survival.TERRAIN[Survival.tile(world, i, j)].name + (a ? ", " + a.kind : "") + ["forage", "chop", "fish", "hunt"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
   }
 
   const api = { action, describe };

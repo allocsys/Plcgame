@@ -37,7 +37,7 @@
         skill: "fishing",
         trains: ["fishing"],
         worky: true, labour: true,
-        at: "water",
+        at: "fishing",
         tool: "spear", // carved first by someone who knows it helps (planner.js gathers its wood ahead)
         prep(c, E) {
           const { s, wood } = c;
