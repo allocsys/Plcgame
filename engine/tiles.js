@@ -1,0 +1,27 @@
+// What a tap (or Enter) on a map tile means, and how a tile is read out, as plain data: no DOM, no run. The app runs the result.
+// action(g, world, {i, j}) -> null | { kind: "craft" } | { kind: "plan", steps, label } | { kind: "go", cmd }
+// describe(g, world, {i, j}) -> the line read to screen readers when the keyboard cursor lands on a tile.
+(function () {
+  "use strict";
+  const node = typeof module !== "undefined" && module.exports;
+  const Survival = node ? require("./survival.js") : globalThis.Survival;
+
+  function action(g, world, t) {
+    if (t.i == g.x && t.j == g.y) return { kind: "craft" }; // tap yourself: make and use
+    const code = Survival.tile(world, t.i, t.j), go = (x, y) => ({ act: "goto", x, y });
+    if (code == "W") { // tap water: walk to the nearest shore tile beside it and drink
+      const d = ([a, b]) => Math.abs(a - g.x) + Math.abs(b - g.y), shore = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [t.i + a, t.j + b]).filter(([a, b]) => Survival.walkable(world, a, b)).sort((p, q) => d(p) - d(q))[0];
+      return shore ? { kind: "plan", steps: [go(shore[0], shore[1]), { act: "drink" }], label: "drink" } : null;
+    }
+    if (!Survival.walkable(world, t.i, t.j)) return null;
+    if (code == "F") return { kind: "plan", steps: [go(t.i, t.j), { act: "chop" }], label: "chop wood" }; // tap a tree: walk there and chop
+    return { kind: "go", cmd: go(t.i, t.j) };
+  }
+  function describe(g, world, { i, j }) {
+    const here = i == g.x && j == g.y, a = Survival.animals(world).find(a => a.x == i && a.y == j);
+    return Survival.TERRAIN[Survival.tile(world, i, j)].name + (a ? ", " + a.kind : "") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
+  }
+
+  const api = { action, describe };
+  if (node) module.exports = api; else globalThis.Tiles = api;
+})();
