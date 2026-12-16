@@ -129,3 +129,21 @@ test("#179 reopened: object 'you' becomes 'them', even before an adjective or no
     ["a fire next to you runs low", "Mara: a fire next to them runs low"]
   ]) assert.equal(S.companionNote(mara, input), want, input);
 });
+
+test("#193 companion notes: real engine strings survive thirdPerson", () => {
+  const mara = party().actors[1];
+  for (const [input, want] of [
+    ["Your arrow misses and the boar crashes off through the trees, too far to charge you.",
+     "Mara: Their arrow misses and the boar crashes off through the trees, too far to charge them."],
+    ["Milestone: a month cast away. The island is becoming a place you know.",
+     "Mara: Milestone: a month cast away. The island is becoming a place they know."],
+    ["They dream of faces at a table, laughing at something you cannot hear, and wake to the empty island.",
+     "Mara: They dream of faces at a table, laughing at something they cannot hear, and wake to the empty island."],
+    ["Strange tracks cross your path, too large for anything you hunt.",
+     "Mara: Strange tracks cross their path, too large for anything they hunt."],
+    ["Predators hunt after dark and no fire burns near you; a fire keeps you away.",
+     "Mara: Predators hunt after dark and no fire burns near them; a fire keeps them away."],
+    ["berries (you have 3)", "Mara: berries (they have 3)"],
+    ["He sits, watching you go.", "Mara: He sits, watching them go."]
+  ]) assert.equal(S.companionNote(mara, input), want, input);
+});
