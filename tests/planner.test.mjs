@@ -43,3 +43,7 @@ test("starving with nothing to be found stops the work", () => {
   assert.equal(r.stopped, "needs");
   assert.ok(msgs(r).at(-1).startsWith("I'm too hungry"), msgs(r).join("\n"));
 });
+
+test("every action in the registry can be run", () => {
+  for (const [name, a] of Object.entries(Sv.ACTS)) if (name !== "goto") assert.equal(typeof (a.run || Sv.ACTS[a.runAs]?.run), "function", name);
+});
