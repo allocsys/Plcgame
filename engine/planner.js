@@ -6,6 +6,7 @@
   "use strict";
   // Items gathered ahead (items.js `ahead`): the act that yields each and the kind of place it needs.
   const Items = typeof module !== "undefined" && module.exports ? require("./items.js") : globalThis.Items;
+  const Mood = typeof module !== "undefined" && module.exports ? require("./mood.js") : globalThis.Mood;
   const MATERIALS = Object.fromEntries(Object.entries(Items).filter(([, it]) => it.ahead).map(([k, it]) => [k, { act: it.from, kind: it.ahead, risky: it.risky }]));
   // Materials to collect before carrying out `todo`: [{ item, total, redundant: [steps the trip makes unnecessary] }].
   // Only worth doing ahead when the step that needs it is reached after travelling, or several steps draw on it.
@@ -254,7 +255,29 @@
     return { say: temper(s) + "I'm hungry, and a trap has been set a while, so I check it first.", steps: [{ act: "check" }] };
   }
 
-  const api = { weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // Low mood, every need met: a comfort before hard work, once a command (survival.js keeps the flag), so
+  // it can never loop or eat the day. A cooked meal first (variety well-feds him, mood.js), else a rest by
+  // a fire already burning, else a fire lit for the purpose when the wood is in hand. Pressing needs,
+  // urgent goals and a mood already comforted all skip it; the signal fire is left to the player (10 wood
+  // is too dear to spend unasked).
+  const COMFORT_SKIP = ["eat", "cook", "fire", "stoke", "wait", "sleep", "signal", "treat", "drink", "boil", "fill", "goto", "shelter", "bed"];
+  function comfortDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || COMFORT_SKIP.includes(goal) || Mood.moodOf(s) >= 40) return null;
+    if (["hunger", "thirst", "warmth", "energy"].some(k => s[k] < 35)) return null; // a pressing need comes first
+    const raw = Object.keys(Items).filter(k => Items[k].eat?.cooksTo).reduce((n, k) => n + (s.inv[k] || 0), 0);
+    const ready = Object.keys(Items).filter(k => Items[k].eat && !Items[k].eat.cooksTo && s.inv[k] > 0);
+    if (!Mood.has(s, "wellFed") && s.hunger < 85 && raw > 0 && (q.fireNear?.(s) || s.inv.wood >= q.WOOD.fire))
+      return { say: temper(s) + "My spirits are low, so I cook a proper meal first.", steps: [{ act: "cook" }, { act: "eat" }] };
+    if (!Mood.has(s, "wellFed") && s.hunger < 85 && ready.length >= 2)
+      return { say: temper(s) + "My spirits are low, so I eat properly first.", steps: [{ act: "eat" }] };
+    if (!Mood.has(s, "warmed") && q.fireNear?.(s))
+      return { say: temper(s) + "My spirits are low, so I rest by the fire a while first.", steps: [{ act: "wait" }] };
+    if (!Mood.has(s, "warmed") && s.inv.wood >= q.WOOD.fire && !["storm", "thunder"].includes(q.weather(s)))
+      return { say: temper(s) + "My spirits are low, so I light a fire and rest by it first.", steps: [{ act: "fire" }, { act: "wait" }] };
+    return null;
+  }
+
+  const api = { comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();

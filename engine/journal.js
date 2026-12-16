@@ -6,6 +6,7 @@
   const Survival = node ? require("./survival.js") : globalThis.Survival;
   const Ch = node ? require("./character.js") : globalThis.Character;
   const Cond = node ? require("./conditions.js") : globalThis.Conditions;
+  const Mood = node ? require("./mood.js") : globalThis.Mood;
   const Mem = node ? require("./memory.js") : globalThis.Memory;
   const Turn = node ? require("./turn.js") : globalThis.Turn;
 
@@ -18,6 +19,8 @@
     const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days when a ship is passing, in dry weather (" + g.signalDays.length + " seen so far).")];
     if (g.over) out.push(p(Turn.endText(g), g.escaped ? "qdone" : "qfail"));
     out.push(h("Sky"), p("Today: " + Survival.WEATHER[Survival.weatherOf(g)].name + ". " + Survival.forecast(g).text));
+    const moodLine = "Mood: " + Mood.band(g).kind + " (" + Math.round(Mood.moodOf(g)) + "/100)" + (Mood.report(g).length ? ", " + Mood.report(g).map(r => r.label + " for " + r.left + " more ticks").join(", ") : "") + ".";
+    out.push(h("Spirits"), p(moodLine));
     if ((g.traps || []).length) out.push(h("Traps"), ul(g.traps.map(t => Survival.TRAPS[t.kind].name + " at " + t.x + "," + t.y + ", set " + (g.time - t.set) + " ticks ago, " + t.uses + " checks left")));
     const places = S.world ? Survival.sites(S.world).filter(p => Survival.seenSite(g, p.kind)) : [];
     if (places.length) out.push(h("Places found"), ul(places.map(p => Survival.SITES[p.kind].name + " at " + p.x + "," + p.y + (p.kind === "wreck" ? Survival.siteState(g, p.kind).looted ? ", searched" : ", not searched yet" : p.kind === "cave" ? ", shelter and loose stones" : ", clean water"))));
@@ -50,7 +53,11 @@
       ...(found.length ? [h("Remains found"), ...found.map(k => p(k.who + "'s camp at " + k.x + "," + k.y))] : [])];
     const abilities = [h("Stats"), dl(Object.entries(Ch.STATS).map(([k, d]) => [d.name, c[k] + "/5", d.info])),
       h("Skills"), dl(Ch.SKILLS.map(k => [cap(k), skill(g, k)]))];
+    const moodTarget = Mood.target(g, Survival.moodContext(g, S.world)), drivers = moodTarget.drivers;
     const condition = [h("Condition"), dl(Cond.report(g).map(r => [cap(r.key), r.now ? r.now : "fine", (r.now ? r.nowWhy + ". " : "") + "Debt " + r.debt + "/100" + (r.long ? ", " + r.long + " (" + r.longWhy + ")" : "")])),
+      h("Mood"), p(cap(Mood.band(g).kind) + " (" + Math.round(Mood.moodOf(g)) + "/100), heading for " + Math.round(moodTarget.target) + "."),
+      ...(drivers.length ? [dl(drivers.slice(0, 6).map(d => [cap(d.label), (d.delta > 0 ? "+" : "") + d.delta]))] : []),
+      ...(Mood.report(g).length ? [h("Effects"), dl(Mood.report(g).map(r => [cap(r.label), r.left + " ticks left", r.why]))] : [p("No effects on him just now.")]),
       h("Clothing"), dl([...Survival.SLOTS.map(k => [k, g.worn[k]]), ...(g.gear || []).map(n => ["pack", n])].map(([k, n]) => [cap(k), garment(g, n)])), p("You are " + Survival.wetLabel(g.wet) + "."),
       ...(Object.keys(Survival.TOOLS).some(k => Survival.toolKnown(g, k)) ? [h("Tools"), dl(Object.keys(Survival.TOOLS).filter(k => Survival.toolKnown(g, k)).map(k => [cap(Survival.TOOLS[k].name), Survival.toolUses(g, k) === 0 ? "broken" : Survival.toolUses(g, k) + " of " + Survival.TOOLS[k].uses + " uses left", Survival.TOOLS[k].info]))] : [])];
     const knows = [h("Knows"), ...(known.length ? known.map(k => p(Ch.TOPICS[k])) : [p("Nothing in particular yet. Mistakes teach.")])];
