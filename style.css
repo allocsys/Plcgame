@@ -3,7 +3,7 @@
    action dock sit in thumb reach. Desktop splits island | sheet. */
 :root{
   --bg:#0a120e;--sheet:#101c15;--panel:#18271e;--raise:#213529;--line:#2c4234;
-  --ink:#f0e7d3;--mute:#9db3a4;--lamp:#e8b04a;--lamp2:#c98f2e;--ok:#7fc08a;--bad:#e0705f;
+  --ink:#f0e7d3;--mute:#9db3a4;--lamp:#e8b04a;--lamp2:#c98f2e;--ok:#7fc08a;--bad:#ec8272;
   --glass:rgba(10,18,14,.62);--r:16px;--panel-h:62dvh;--dock:240px;
   --serif:"Iowan Old Style",Palatino,Georgia,serif;
 }
@@ -326,3 +326,7 @@ body.wx-storm .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infini
 #glist li{display:flex;align-items:center;gap:8px}
 #glist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #gmsg{margin-top:10px;min-height:1.5em;text-align:center}
+
+/* screen readers only; keyboard focus on the map */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#map:focus-visible{outline-offset:-4px}

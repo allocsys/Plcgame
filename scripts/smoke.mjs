@@ -97,6 +97,14 @@ try {
   ok(dl.suggestedFilename() == "castaway-first.json", "the game downloads as a file");
   await page.locator("#gx").click();
 
+  // Keyboard: the map takes arrows and Enter, and a suggestion keeps focus after its turn.
+  await page.locator("#map").focus(); await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => /\d+,\d+/.test(document.querySelector("#sr").textContent));
+  ok(true, "arrow keys announce a tile");
+  await page.keyboard.press("Enter"); await settle();
+  await page.locator("#choices button").first().focus(); await page.keyboard.press("Enter"); await settle();
+  ok(await page.evaluate(() => !!document.activeElement.closest("#choices, #map")), "focus survives a turn");
+
   // Pull-up sheet.
   await page.locator("#grab").click();
   ok(await page.evaluate(() => document.body.classList.contains("open")), "the story sheet pulls up");

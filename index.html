@@ -16,7 +16,7 @@
 </header>
 <div id="vitals"><div id="meters" class="meters" aria-label="Vitals"></div><div id="badges" class="badges" aria-label="Status"></div></div>
 <section class="view" id="world" aria-label="Island">
-<canvas id="map" role="img" aria-label="Map of the island"></canvas>
+<canvas id="map" tabindex="0" role="application" aria-label="Map of the island. Arrow keys choose a tile, Enter acts on it."></canvas>
 <div class="shade" aria-hidden="true"></div>
 <div id="wx" class="wx" aria-hidden="true"></div>
 <div id="fx" aria-hidden="true"></div>
@@ -29,13 +29,14 @@
 <div id="inv" class="hotbar" role="toolbar" aria-label="Pack"></div>
 <div id="peek" aria-hidden="true"></div>
 <div id="story">
-<div id="log" role="log" aria-live="polite" aria-label="Story"></div>
+<div id="log" role="log" aria-live="off" aria-label="Story"></div>
 <div id="st" role="status" aria-live="polite"></div>
 </div>
 <div id="choices" aria-label="Suggested actions"></div>
 </main>
 <form id="f"><input id="in" aria-label="What do you do?" placeholder="What do you do?" autocomplete="off" enterkeyhint="send"><button aria-label="Act">Act</button></form>
 <div id="toasts" aria-hidden="true"></div>
+<div id="sr" class="sr" role="status" aria-live="polite"></div>
 <dialog id="menu-dlg" aria-labelledby="menut">
 <div class="sheet">
 <div class="sheethead"><div><h2 id="menut">Menu</h2></div><button id="mx" type="button" aria-label="Close menu">&times;</button></div>

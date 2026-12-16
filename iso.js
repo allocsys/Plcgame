@@ -67,7 +67,15 @@
   // Viewport pixel back to world pixel (for picking a tile under a tap).
   const toWorld = (fr, sx, sy) => ({ x: (sx - fr.tx) / fr.zoom, y: (sy - fr.ty) / fr.zoom });
 
-  const api = { TW, TH, project, unproject, diamond, center, view, toScreen, pick, order, along, zoomFor, frame, toWorld };
+  // Keyboard cursor: the tile one arrow press away from `t`, kept on the map; null for any other key.
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  function step(t, key, w, h) {
+    if (!Object.hasOwn(ARROWS, key)) return null;
+    const [a, b] = ARROWS[key], hold = (n, max) => Math.max(0, Math.min(max - 1, n));
+    return { i: hold(t.i + a, w), j: hold(t.j + b, h) };
+  }
+
+  const api = { step, TW, TH, project, unproject, diamond, center, view, toScreen, pick, order, along, zoomFor, frame, toWorld };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Iso = api;
 })();

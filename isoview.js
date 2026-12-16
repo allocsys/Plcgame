@@ -99,10 +99,10 @@
     else poly(x, [pt(p, s, 6.6, -3.5), pt(p, s, 9, -5), pt(p, s, 7.4, -2.6)], "#eee6d2");
   }
   // Outline of the tile the player stands on.
-  function ring(x, v, rows, i, j) {
+  function ring(x, v, rows, i, j, color = "#e8b04a") {
     const o = Iso.toScreen(v, 0, 0), u = up(rows, i, j), d = Iso.diamond(i, j, v.tw, v.th);
     x.beginPath(); d.forEach((q, k) => k ? x.lineTo(q.x + o.x, q.y + o.y - u) : x.moveTo(q.x + o.x, q.y + o.y - u)); x.closePath();
-    x.strokeStyle = "#e8b04a"; x.lineWidth = 2; x.stroke();
+    x.strokeStyle = color; x.lineWidth = 2; x.stroke();
   }
 
   // Terrain plus things. o = { player: {x, y} (may be fractional), shelters: [[i, j]], fires: [{x, y}], night: bool }.
@@ -117,6 +117,7 @@
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
     if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj)) put(pi, pj, "player");
     drawTerrain(x, v, rows, (i, j) => {
+      if (o.cursor && o.cursor.i === i && o.cursor.j === j) ring(x, v, rows, i, j, "#ffffff");
       const ks = at.get(i + "," + j); if (!ks) return;
       const p = spot(v, rows, i, j);
       for (const k of ks) {

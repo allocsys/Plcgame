@@ -66,11 +66,17 @@ function toast(c, t) {
   while (host.children.length > 3) host.firstChild.remove();
   setTimeout(() => e.remove(), Math.min(8000, 3200 + t.length * 25))
 }
+// Read a line out to screen readers. A burst of lines is kept together so none is cut off.
+let said = [], sayT = 0;
+function announce(t) {
+  said.push(t); clearTimeout(sayT);
+  sayT = setTimeout(() => { $("#sr").textContent = said.join(" "); said = [] }, 120)
+}
 function mk([c, t]) { const e = document.createElement("p"); e.className = c; e.textContent = t; return e }
 function add(c, t) {
   if (!t) return;
   S.log.push([c, t]); if (S.log.length > Turn.MAX_LOG) S.log.shift();
-  Sfx.play(Sfx.kindFor(c, t)); toast(c, t);
+  Sfx.play(Sfx.kindFor(c, t)); toast(c, t); if (c != "you") announce(t);
   const e = mk([c, t]); e.classList.add("fresh"); $("#log").append(e); toEnd(); persist(); return e
 }
 
@@ -170,7 +176,7 @@ let anim = null; // while the walk plays: the scene as it was before the plan, w
 const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), night: Survival.isNight(g.time) });
 // Camera: the canvas is sized to the free space on screen (the map element minus its padding), the picture is zoomed in and follows the player
 // (smoothly while walking), and stops at the map edges. `cam` is the last frame in canvas pixels; taps map back through it.
-let cam = null;
+let cam = null, cursor = null; // cursor: the tile picked with the arrow keys
 const pads = (cs, a, b) => (parseFloat(cs[a]) || 0) + (parseFloat(cs[b]) || 0);
 function drawMap() {
   const c = $("#map"), rows = S.world.rows, w = rows[0].length, h = rows.length, s = anim || scene(S.g);
@@ -179,11 +185,12 @@ function drawMap() {
   const live = cw > 0 && ch > 0; // no layout yet (hidden or headless): draw the whole map instead
   const bw = live ? Math.round(cw * dpr) : v.width, bh = live ? Math.round(ch * dpr) : v.height;
   const zoom = live ? Iso.zoomFor(cw, ch, v.width, v.height) * dpr : 1, f = Iso.toScreen(v, s.player.x + .5, s.player.y + .5);
-  cam = Iso.frame(v.width, v.height, bw, bh, zoom, { x: f.x, y: f.y - 8 });
+  const at = cursor ? Iso.toScreen(v, cursor.i + .5, cursor.j + .5) : f; // the camera follows the keyboard cursor while there is one
+  cam = Iso.frame(v.width, v.height, bw, bh, zoom, { x: at.x, y: at.y - 8 });
   c.width = bw; c.height = bh;
   const x = c.getContext("2d"); if (!x) return;
   x.setTransform(cam.zoom, 0, 0, cam.zoom, cam.tx, cam.ty);
-  IsoView.drawScene(x, v, rows, { ...s, animals: Survival.animals(S.world) });
+  IsoView.drawScene(x, v, rows, { ...s, cursor, animals: Survival.animals(S.world) });
 }
 // Walk the player along the trail the engine recorded. Purely visual: the engine has already run the plan.
 // Never blocks the game: skipped for reduced motion or a one-tile trail, and always ends within a hard time limit.
@@ -227,8 +234,22 @@ function meter(icon, name, pct, text, low) {
   e.className = "vm" + (low ? " low" : ""); e.title = name + ": " + text; e.setAttribute("role", "img"); e.setAttribute("aria-label", name + " " + text);
   u.style.width = Math.max(0, Math.min(100, pct)) + "%"; b.append(Icons.el(icon)); e.append(u, b); return e
 }
+// Redrawing replaces the hotbar and suggestion buttons: remember where keyboard focus was, and give it back once the turn is over.
+let keep = null;
+function holdFocus() {
+  for (const sel of ["#inv", "#choices"]) { const n = [...$(sel).children].indexOf(document.activeElement); if (n >= 0) keep = [sel, n] }
+  if (document.activeElement == $("#in")) keep = ["#in"];
+}
+function giveFocus() {
+  if (!keep || busy) return;
+  const [sel, n] = keep, a = document.activeElement; keep = null;
+  if (a && a != document.body && !$(sel).contains(a)) return; // the player has moved on
+  const all = n == null ? [$(sel)] : [...$(sel).children], e = all[Math.min(n || 0, all.length - 1)];
+  (e && !e.disabled && e.offsetParent ? e : $("#map")).focus({ preventScroll: true })
+}
 function ui() {
   const g = S.g, w = S.world;
+  holdFocus();
   document.body.classList.toggle("busy", busy);
   $("#loc").textContent = Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name.replace(/^./, c => c.toUpperCase()) + " (" + g.x + "," + g.y + ")";
   $("#meters").replaceChildren(meter("heart", "Health", g.hp / g.max * 100, g.hp + "/" + g.max, g.hp / g.max <= .3),
@@ -249,6 +270,7 @@ function ui() {
   dock();
   toEnd();
   document.querySelectorAll("#f input,#f button").forEach(b => b.disabled = busy || g.over);
+  giveFocus();
   $("#st").textContent = busy ? "\u2726 The island stirs" : g.over ? "Game over. Open settings to start a new game." : (R.via ? "via " + R.via : "");
   persist()
 }
@@ -340,7 +362,11 @@ $("#map").addEventListener("click", e => {
   const k = Math.min(cw / c.width, ch / c.height), ox = pl + (cw - c.width * k) / 2, oy = pt + (ch - c.height * k) / 2;
   const wp = Iso.toWorld(cam, (e.clientX - r.left - ox) / k, (e.clientY - r.top - oy) / k); // canvas pixel -> world pixel through the camera
   const rows = S.world.rows, t = Iso.pick(Iso.view(rows[0].length, rows.length, { lift: 34 }), rows[0].length, rows.length, wp.x, wp.y);
-  if (!t) return;
+  if (t) actTile(t);
+});
+// What tapping (or pressing Enter on) a tile does.
+function actTile(t) {
+  if (busy || S.g.over) return;
   if (t.i == S.g.x && t.j == S.g.y) return openCraft(); // tap yourself: make and use
   const code = Survival.tile(S.world, t.i, t.j), go = (x, y) => ({ act: "goto", x, y });
   if (code == "W") { // tap water: walk to the nearest shore tile beside it and drink
@@ -349,7 +375,25 @@ $("#map").addEventListener("click", e => {
   } else if (!Survival.walkable(S.world, t.i, t.j)) return;
   else if (code == "F") tapPlan([go(t.i, t.j), { act: "chop" }], "chop wood"); // tap a tree: walk there and chop
   else local(go(t.i, t.j));
+}
+// Keyboard play: arrows move a cursor over the island, Enter or space acts on that tile, Escape puts it away.
+function describe({ i, j }) {
+  const here = i == S.g.x && j == S.g.y, a = Survival.animals(S.world).find(a => a.x == i && a.y == j);
+  return Survival.TERRAIN[Survival.tile(S.world, i, j)].name + (a ? ", " + a.kind : "") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j
+}
+$("#map").addEventListener("keydown", e => {
+  const rows = S.world.rows, from = cursor || { i: S.g.x, j: S.g.y }, next = Iso.step(from, e.key, rows[0].length, rows.length);
+  if (next) { cursor = next; announce(describe(next)) }
+  else if (e.key == "Escape" && cursor) cursor = null;
+  else if (e.key == "Enter" || e.key == " ") actTile(from);
+  else return;
+  e.preventDefault(); drawMap()
 });
+$("#map").addEventListener("blur", () => { if (cursor) { cursor = null; drawMap() } });
+// Escape also closes the pulled-up story. Dialogs handle their own Escape.
+addEventListener("keydown", e => { if (e.key == "Escape" && isOpen() && !document.querySelector("dialog[open]")) { setOpen(false); $("#grab").focus() } });
+// Panels opened from the menu hand focus back to the menu button.
+for (const id of ["#qlog", "#dlg", "#games"]) $(id).addEventListener("close", () => setTimeout(() => { if (document.activeElement == document.body) $("#menu").focus() }));
 globalThis.PlcGame = { local, send };
 
 $("#cfg").onclick = openCfg;
