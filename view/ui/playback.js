@@ -41,7 +41,9 @@ let __api;
             if (sc.dog?.following) { const dp = Iso.along(step.trail, Math.max(0, at - 1)); sc.dog = { ...sc.dog, x: dp.x, y: dp.y }; } // trotting a tile behind
           }
           const ft = step.t0 + (step.t1 - step.t0) * p; // fractional, so the light fades smoothly
-          if (moves?.length && sc.actors?.length) { const at = spotsAt(moves, ft); sc.actors = sc.actors.map(a => at.has(a.id) ? { ...a, ...at.get(a.id) } : a); } // companions walk too
+          // A work step stretches game time (about 3 s a tick against 1.1 s a tile walked), which made companions crawl: they step at walking pace instead and hold their final tile for the rest of it.
+          const ct = step.kind == "work" && step.tickMs ? step.t0 + Math.min(step.t1 - step.t0, p * step.ms / Math.max(1, step.tickMs)) : ft;
+          if (moves?.length && sc.actors?.length) { const at = spotsAt(moves, ct); sc.actors = sc.actors.map(a => at.has(a.id) ? { ...a, ...at.get(a.id) } : a); } // companions walk too
           anim = { ...sc, dark: 1 - hooks.light(ft), act: step.kind == "work" ? step.act : null, walking: step.kind == "walk" }; hooks.frame(anim, ft, t, v);
           hooks.bubble(step.kind == "work" ? step : null, p, sc.player);
           if (p < 1) id = requestAnimationFrame(frame); else end()
