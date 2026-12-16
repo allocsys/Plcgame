@@ -37,7 +37,7 @@
   function sheet(S) {
     const g = S.g, c = g.char, B = Ch.BACKGROUNDS[c.bg];
     const found = (g.camps || []).filter(k => k.found), known = Object.keys(Ch.TOPICS).filter(k => Ch.knows(c, g.xp, g.lessons, k));
-    return [h((c.name || "The castaway") + ", " + c.age), p(B.name + ". " + B.info), p("Intelligence " + c.int + "/5"),
+    return [h((c.name || "The castaway") + ", " + c.age), p(B.name + ". " + B.info), h("Stats"), ...Object.entries(Ch.STATS).map(([k, d]) => p(d.name + " " + c[k] + "/5: " + d.info)),
       ...(S.mode === "permadeath" ? [p("Permadeath: one life. If he dies, he is gone for good.")] : []),
       ...(S.legacy.length ? [h("Before you"), ...S.legacy.map(r => p((r.name || "A castaway") + ", " + Ch.BACKGROUNDS[r.bg].name.toLowerCase() + ", lasted " + days(r.days) + " and " + r.cause + "."))] : []),
       ...(found.length ? [h("Remains found"), ...found.map(k => p(k.who + "'s camp at " + k.x + "," + k.y))] : []),

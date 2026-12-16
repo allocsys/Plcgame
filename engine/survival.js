@@ -474,7 +474,7 @@
     if (dayNum(s.time) <= 1) return 0;
     return seeded((isInt(s.wseed) ? s.wseed : 1) * 6007 + dayNum(s.time) * 7919 + 17)() * 2 - 1;
   }
-  const strain = s => 0.1 * s.injury + 0.1 * s.illness + Cd.effects(s).penalty + (stiff(s) ? WEAK_COST : 0) + (s.warmth < LOW ? WEAK_COST : 0);
+  const strain = s => (0.1 * s.injury + 0.1 * s.illness + Cd.effects(s).penalty + (stiff(s) ? WEAK_COST : 0) + (s.warmth < LOW ? WEAK_COST : 0)) * mods(s).grit;
   const gloom = s => fireNear(s) ? 0 : 1 - daylight(s.time); // working in the dark without a fire
   const WORKY = Object.keys(ACTS).filter(k => ACTS[k].worky);
   // How long an act drags on: 1 is the usual pace. Strain, dark and bad weather slow it; good hands speed it.
@@ -487,7 +487,7 @@
     if (!["forage", "fish", "hunt", "chop"].includes(act)) return 1;
     const place = act === "fish" ? (shoalNear(world, s.x, s.y) ? 0.25 : 0) : act === "hunt" ? (gameAt(world, s.x, s.y) ? 0.15 : 0) : act === "forage" ? (tile(world, s.x, s.y) === "F" ? 0.1 : 0) : 0;
     const tool = s.spear ? (act === "fish" ? 0.15 : act === "hunt" ? 0.1 : 0) : 0;
-    return clamp(1 + place + tool + 0.03 * skillOf(s, act) + 0.5 * mods(s).work - strain(s) - 0.2 * gloom(s) - (sheltered(s) ? 0 : 1.5 * wx(s).work) + 0.1 * fortune(s) + Cd.effects(s).haul, 0.5, 1.6);
+    return clamp(1 + place + tool + 0.03 * skillOf(s, act) + 0.5 * mods(s).work - strain(s) - 0.2 * gloom(s) - (sheltered(s) ? 0 : 1.5 * wx(s).work) + 0.1 * fortune(s) + Cd.effects(s).haul + (act === "chop" || act === "hunt" ? mods(s).haul : 0), 0.5, 1.6);
   }
   const haul = (base, f) => Math.max(1, Math.round(base * f));
   // Time an act takes for this character, as expected before any luck: skilled hands are quicker, strain and weather slow it.
@@ -514,7 +514,7 @@
     const bonus = (act === "forage" && code === "F" ? 0.15 : 0) + (act === "hunt" && gameAt(world, s.x, s.y) === "deer" ? 0.2 : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
     const spear = s.spear ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0;
     const m = mods(s), hurt = strain(s);
-    let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt + FORTUNE * fortune(s);
+    let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt + FORTUNE * fortune(s) + (["forage", "fish", "hunt"].includes(act) ? m.sense : 0);
     if (act === "fire") p += (dry(s) ? (weatherOf(s) === "drizzle" && !sheltered(s) ? -0.08 : 0) : -0.2) + (sheltered(s) ? 0.05 : 0);
     else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) + (opts?.sneak ? SNEAK_SHOT : 0) : 0) - (fireNear(s) ? 0 : 0.15 * (1 - daylight(s.time))) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
@@ -526,8 +526,8 @@
   function boarOdds(s) {
     const m = mods(s), fit = 0.1 * s.injury + Cd.effects(s).penalty, sneak = Ch.levelOf(s.xp?.sneaking), fight = Ch.levelOf(s.xp?.fighting);
     return {
-      fight: clamp(0.25 + 0.06 * fight + (s.spear ? 0.2 : 0) + m.work - fit, 0.05, 0.9),
-      flee: clamp(0.45 + 0.04 * sneak + m.sneak - fit, 0.1, 0.9)
+      fight: clamp(0.25 + 0.06 * fight + (s.spear ? 0.2 : 0) + m.work + m.fight - fit, 0.05, 0.9),
+      flee: clamp(0.45 + 0.04 * sneak + m.sneak + m.sense - fit, 0.1, 0.9)
     };
   }
 
@@ -644,7 +644,7 @@
   function doAct(s, world, act, rng = Math.random, opts = {}) {
     const t0 = s.time, ev = perform(s, world, act, rng, opts);
     const risk = WORKY.includes(act) && s.time > t0 && !s.over ? Cd.effects(s).accident : 0;
-    if (risk && rng() < risk && s.injury < MAX_LEVEL) { s.injury++; ev.notes.push("Your hands are clumsy with tiredness and you hurt yourself."); }
+    if (risk && rng() < risk - mods(s).sense && s.injury < MAX_LEVEL) { s.injury++; ev.notes.push("Your hands are clumsy with tiredness and you hurt yourself."); }
     if (s.time > t0 && !(s.over && !s.escaped)) { ev.gains = train(s, act, ev.ok); if (ev.enc) ev.gains.push(...train(s, ev.enc, ev.won)); }
     return ev;
   }

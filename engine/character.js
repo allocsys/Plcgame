@@ -1,8 +1,17 @@
-// The castaway: name, age, background, intelligence and traits bought with points. Every positive trait has a related downside.
+// The castaway: name, age, background, six stats and traits bought with points. Every positive trait has a related downside.
 // Loaded by index.html (global `Character`) before survival.js, and by the tests (CommonJS). No DOM.
 (function () {
   "use strict";
-  const POINTS = 4, AGE = { min: 16, max: 70, def: 30 }, INT = { min: 1, max: 5, def: 3, cost: 2 };
+  const POINTS = 4, AGE = { min: 16, max: 70, def: 30 }, STAT = { min: 1, max: 5, def: 3, cost: 2 };
+  // Stats run 1..5 and 3 is average (no effect). Each step above costs points from the same pool as traits; each step below gives them back.
+  const STATS = {
+    int: { name: "Intelligence", info: "learns faster, works more out unaided, thinks further ahead" },
+    intuition: { name: "Intuition", info: "finds food, senses danger, avoids mishaps" },
+    strength: { name: "Strength", info: "brings back more wood and meat and fights better, but eats more" },
+    endurance: { name: "Endurance", info: "more health, tires and chills slower" },
+    dex: { name: "Dexterity", info: "better and quicker work, quieter feet" },
+    will: { name: "Willpower", info: "hunger, pain and illness hamper him less" }
+  };
   const BACKGROUNDS = {
     castaway: { name: "Castaway", info: "Nobody in particular. No special training.", skills: {}, knows: [], wear: "shirt" },
     survivalist: { name: "Survivalist", info: "Knows to boil water, cook meat and keep off the bare ground.", skills: { firemaking: 3, foraging: 2, building: 2, crafting: 2 }, knows: ["boil", "cook", "bed", "storm", "treat"], wear: "jacket" },
@@ -29,30 +38,36 @@
     slowLearner: { name: "Slow learner", cost: -2, up: "", down: "skills grow slowly", fx: { learn: 0.7 } }
   };
   const clampInt = (v, lo, hi, d) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d;
-  const spent = c => c.traits.reduce((n, t) => n + TRAITS[t].cost, 0) + (c.int - INT.def) * INT.cost;
+  const spent = c => c.traits.reduce((n, t) => n + TRAITS[t].cost, 0) + Object.keys(STATS).reduce((s, k) => s + ((c[k] ?? STAT.def) - STAT.def) * STAT.cost, 0);
   function clean(v) {
     const o = v && typeof v === "object" ? v : {};
     const out = {
       name: typeof o.name === "string" ? o.name.trim().slice(0, 30) : "",
       age: clampInt(o.age, AGE.min, AGE.max, AGE.def),
-      int: clampInt(o.int, INT.min, INT.max, INT.def),
+      ...Object.fromEntries(Object.keys(STATS).map(k => [k, clampInt(o[k], STAT.min, STAT.max, STAT.def)])),
       bg: Object.hasOwn(BACKGROUNDS, o.bg) ? o.bg : "castaway",
       traits: [...new Set(Array.isArray(o.traits) ? o.traits : [])].filter(t => typeof t === "string" && Object.hasOwn(TRAITS, t)).sort()
     };
     if (out.traits.includes("cautious") && out.traits.includes("reckless")) out.traits = out.traits.filter(t => t !== "cautious" && t !== "reckless"); // one temperament at most
-    if (spent(out) > POINTS) { out.traits = out.traits.filter(t => TRAITS[t].cost < 0); out.int = Math.min(out.int, INT.def); }
+    if (spent(out) > POINTS) { out.traits = out.traits.filter(t => TRAITS[t].cost < 0); for (const k in STATS) out[k] = Math.min(out[k], STAT.def); }
     return out;
   }
-  const MUL = ["hunger", "thirst", "tire", "cold", "sick", "heal", "learn"];
-  // All effects of a character combined: traits, age and intelligence.
+  const MUL = ["hunger", "thirst", "tire", "cold", "sick", "heal", "learn", "grit"];
+  // All effects of a character combined: traits, age and stats. haul adds to yields, fight and sense to odds; grit multiplies what strain costs.
   function mods(c) {
-    const m = { caution: 0, hp: 0, sneak: 0, work: 0, hurt: 0, hunger: 1, thirst: 1, tire: 1, cold: 1, sick: 1, heal: 1, learn: 1 };
+    const m = { caution: 0, hp: 0, sneak: 0, work: 0, hurt: 0, hunger: 1, thirst: 1, tire: 1, cold: 1, sick: 1, heal: 1, learn: 1, grit: 1, haul: 0, fight: 0, sense: 0 };
     if (!c) return m;
     for (const t of c.traits || []) for (const [k, x] of Object.entries(TRAITS[t]?.fx || {})) m[k] = MUL.includes(k) ? m[k] * x : m[k] + x;
     const age = c.age ?? AGE.def;
     if (age < 22) { m.tire *= 0.9; m.hunger *= 1.1; }
     if (age > 50) { m.hp -= 3; m.tire *= 1.15; m.heal *= 1.5; }
-    m.learn *= [0.5, 0.75, 1, 1.25, 1.5][(c.int ?? INT.def) - 1];
+    const d = k => (c[k] ?? STAT.def) - STAT.def;
+    m.learn *= [0.5, 0.75, 1, 1.25, 1.5][d("int") + 2];
+    m.sense += 0.04 * d("intuition");
+    m.haul += 0.05 * d("strength"); m.fight += 0.05 * d("strength"); m.hunger *= 1 + 0.05 * d("strength");
+    m.hp += 2 * d("endurance"); m.tire *= 1 - 0.07 * d("endurance"); m.cold *= 1 - 0.07 * d("endurance");
+    m.work += 0.03 * d("dex"); m.sneak += 0.04 * d("dex");
+    m.grit *= 1 - 0.1 * d("will");
     return m;
   }
   // ---- Skills: xp per skill; level n starts at 10 * n^2 xp. ----
@@ -71,16 +86,16 @@
   };
   const KNOW_SKILL = { boil: ["medicine", 2], cook: ["cooking", 2], bed: ["building", 3], storm: ["building", 2], treat: ["medicine", 1] };
   const KNOW_INT = { 4: ["boil", "cook"], 5: ["boil", "cook", "bed", "storm"] };
-  const lessonsNeeded = c => (c?.int ?? INT.def) <= 2 ? 2 : 1;
+  const lessonsNeeded = c => (c?.int ?? STAT.def) <= 2 ? 2 : 1;
   function knows(c, xp, lessons, topic) {
     if (!Object.hasOwn(TOPICS, topic)) return false;
     if (BACKGROUNDS[c?.bg]?.knows.includes(topic)) return true;
     const [sk, lv] = KNOW_SKILL[topic] || []; // some things are only learned the hard way
     if (sk && levelOf(xp?.[sk]) >= lv) return true;
-    if (Object.entries(KNOW_INT).some(([n, list]) => (c?.int ?? INT.def) >= +n && list.includes(topic))) return true;
+    if (Object.entries(KNOW_INT).some(([n, list]) => (c?.int ?? STAT.def) >= +n && list.includes(topic))) return true;
     return (lessons?.[topic] || 0) >= lessonsNeeded(c);
   }
   const cleanLessons = v => Object.fromEntries(Object.keys(TOPICS).map(k => [k, Number.isFinite(v?.[k]) ? Math.max(0, Math.min(9, Math.floor(v[k]))) : 0]));
-  const api = { TOPICS, knows, cleanLessons, lessonsNeeded, SKILLS, MAX_LEVEL, xpFor, levelOf, startXp, cleanXp, POINTS, AGE, INT, BACKGROUNDS, TRAITS, clean, spent, mods };
+  const api = { TOPICS, knows, cleanLessons, lessonsNeeded, SKILLS, MAX_LEVEL, xpFor, levelOf, startXp, cleanXp, POINTS, AGE, STAT, STATS, BACKGROUNDS, TRAITS, clean, spent, mods };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else globalThis.Character = api;
 })();
