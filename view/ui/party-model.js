@@ -49,7 +49,7 @@ export function chips(party) {
   out.push(...(party?.actors || []).filter(a => !a.hero && a.alive).map(a => ({
     id: a.id, name: a.name, initial: initialOf(a.name), colour: colourFor(a.id),
     moodBand: a.moodBand, moodClass: ["low", "despairing"].includes(a.moodBand) ? "low" : ["hopeful", "elated"].includes(a.moodBand) ? "high" : "mid", stance: a.stance, stanceIcon: STANCE_ICON[a.stance] || "follow",
-    taskText: a.task ? taskText(a.task) : STANCE_LABEL[a.stance] || a.stance,
+    taskText: (a.task ? taskText(a.task) : STANCE_LABEL[a.stance] || a.stance) + (a.queue?.length ? " · " + a.queue.length + " queued" : ""),
     progress: Number.isFinite(a.task?.progress) ? a.task.progress : null,
     newcomer: false
   })));
@@ -93,6 +93,13 @@ export const WORK_ORDERS = [
     order("garden", "Plant a garden"), order("lookout", "Build a lookout")] }
 ];
 const WORK_WORDS = Object.fromEntries(WORK_ORDERS.flatMap(g => g.orders).map(o => [o.key, o.label.toLowerCase()]));
+// A lined-up job as a row label.
+export const jobLabel = e => {
+  const text = e.kind === "rest" ? "rest" : proposalLabel(e);
+  return text[0].toUpperCase() + text.slice(1);
+};
+// Only work and rest can wait in line; stances and sharing happen at once.
+export const queueable = p => ["do", "go", "rest"].includes(p.kind);
 // Sharing is one-to-one, so the whole-party panel leaves it out.
 export const GROUP_PROPOSALS = PROPOSALS.filter(p => p.proposal.kind !== "share");
 
@@ -115,7 +122,8 @@ export function outcomeLine(name, result, original) {
   if (!result) return "";
   const why = result.reasons?.length ? " (" + result.reasons.join("; ") + ")" : "";
   if (result.outcome === "wait") return name + " has just answered — give them a moment and ask again later.";
-  if (result.outcome === "accept") return name + " agrees." + why;
+  if (result.outcome === "queueFull") return name + "'s queue is full — clear a job first.";
+  if (result.outcome === "accept") return name + (original?.queue ? " agrees to do it after." : " agrees.") + why;
   if (result.outcome === "counter") return name + " counters: " + proposalLabel(result.counter) +
     (original && proposalLabel(result.counter) === proposalLabel(original) ? ", but on their terms" : "") + "." + why;
   if (result.reaction) return outcomeLine(name, { ...result, reaction: "" }, original) + " " + result.reaction;

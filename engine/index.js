@@ -6,6 +6,7 @@ import { REL_EVENTS, applyRelEvent, bondLabel, charisma, cleanRel, ensureRel, fi
 import { CONDUCT_EVENTS, RATIONS, applyRation, conductLabel, conductOf, conductRisk, crisisLoyalty, exposureCheck, grievanceFactor, justified, perceivedConduct, recordConduct, setRation, shareOut } from "./actors/conduct.js";
 import { ARRIVALS, PICK_CAP, POOL_SIZE, acceptJoinCounter, arrivalChance, candidatePool, dismissNewcomer, generateChar, offerJoin, pickCandidates, rollArrival } from "./actors/gen.js";
 import { PROPOSAL_KINDS, STANCES, applyProposal, makeProposal, needFit, needUrgency, persuade, persuasionTerms } from "./actors/talk.js";
+import { QUEUE_MAX, clearQueue, dequeue, enqueue, moveQueued } from "./actors/queue.js";
 import { PARTY_LOG_MAX, cleanPartyLog, memoryLine, partyLogLines, recordParty } from "./actors/party-log.js";
 import { conductLine, reactionLine } from "./actors/react.js";
 import { handleDeath, heroCausedDeath } from "./actors/death.js";
@@ -13,7 +14,7 @@ import { RAFT_GATHER, RESCUE, boardRescue, cleanRescue, dismissRescue, endingFac
 import { boardingConsent, planRaftLaunch, raftLoad, resolveRaftVoyage, takeRaftSupplies } from "./actors/voyage.js";
 import { CRISIS_KINDS, EXTREMES, activeCrisis, cleanCrisis, dailyExtremes, expireCrisis, extremeKind, extremeRisk, resolveCrisis } from "./actors/extremes.js";
 import { CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf } from "./planning/camp-sense.js";
-import { ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanOrder, cleanTask, freshClaims, moveItem, orderFeasible, resolveClaims, taskLabel, taskProgress } from "./planning/party.js";
+import { ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanOrder, cleanQueue, cleanTask, freshClaims, moveItem, orderFeasible, resolveClaims, taskLabel, taskProgress } from "./planning/party.js";
 import "./run/party.js"; // registers companion execution with tick (C4)
 import { DOG, DOG_FOOD, cleanDog, dogDist, dogFood, dogHurt, dogLabel, dogNear, dogOf, dogPos, dogPresent, dogTamed, dogWith, emptyDog, feedDog } from "./actors/dog.js";
 import { PREDATORS, boarOdds, emptyPredators, predatorRisk, predatorsKnown } from "./actors/predators.js";
@@ -64,7 +65,7 @@ const api = {
   REL_EVENTS, startRel, cleanRel, relOf, ensureRel, applyRelEvent, willingness, willShareLast, willHelp, refusesToLeave, fightChance, bondLabel, leading, charisma, hasTrait,
   PROPOSAL_KINDS, STANCES, makeProposal, needFit, needUrgency, persuasionTerms, persuade, applyProposal,
   CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf,
-  ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanTask, cleanOrder, freshClaims, moveItem, orderFeasible, resolveClaims, taskLabel, taskProgress,
+  ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanTask, cleanOrder, cleanQueue, QUEUE_MAX, enqueue, dequeue, moveQueued, clearQueue, freshClaims, moveItem, orderFeasible, resolveClaims, taskLabel, taskProgress,
   POOL_SIZE, PICK_CAP, ARRIVALS, generateChar, candidatePool, pickCandidates, arrivalChance, rollArrival, offerJoin, acceptJoinCounter, dismissNewcomer,
   CONDUCT_EVENTS, RATIONS, conductOf, perceivedConduct, conductLabel, conductRisk, crisisLoyalty, justified, grievanceFactor, recordConduct, exposureCheck, setRation, shareOut, applyRation,
   PARTY_LOG_MAX, cleanPartyLog, recordParty, memoryLine, partyLogLines, conductLine, reactionLine, handleDeath, heroCausedDeath,

@@ -26,7 +26,17 @@ const DO = { fish: "fish", hunt: "hunt", forage: "forage", chop: "chop", gather:
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // What was asked of a companion (or of everyone), as a proposal, or null when it is not plain.
-function parseRest(rest) {
+function parseRest(said) {
+  // "then chop wood", "after that, dig clay": the same job, lined up.
+  const later = said.match(/^(?:then|after that|later|next|queue)[, ]+(.+)$/);
+  if (later) {
+    const p = parseNow(later[1].trim());
+    return p && QUEUEABLE.includes(p.kind) ? { ...p, queue: true } : null;
+  }
+  return parseNow(said);
+}
+const QUEUEABLE = ["do", "go", "rest"];
+function parseNow(rest) {
   if (/^(?:rest|sleep|take a rest|lie down)$/.test(rest)) return { kind: "rest", risk: 0 };
   if (/^(?:follow me|stay with me|come with me)$/.test(rest)) return { kind: "stance", stance: "follow", risk: 0.1 };
   if (/^(?:guard(?: the)? camp|keep watch|stay here|watch the camp)$/.test(rest)) return { kind: "stance", stance: "guard", risk: 0.1 };

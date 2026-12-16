@@ -64,7 +64,7 @@ export function handleDeath(s, actor, cause, opts = {}) {
   const notes = [], heroBefore = heroOf(s), wasHero = actor === heroBefore;
   const party = Array.isArray(s.actors) && s.actors.length > 1;
   const ordered = !!actor.task?.ordered; // judged before the task is cleared
-  actor.hp = 0; actor.deathCause = cause; actor.task = null; actor.order = null;
+  actor.hp = 0; actor.deathCause = cause; actor.task = null; actor.order = null; actor.queue = [];
   recordParty(s, "death", actor, actorName(actor) + " " + cause + ".");
   notes.push(wasHero ? "You die: " + cause + "." : actorName(actor) + " dies: " + cause + ".");
   if (party && opts.grave !== false) {
