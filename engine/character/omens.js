@@ -1,6 +1,6 @@
 // Dreams, omens and milestones: the facts this engine feeds dreams.js/mood.js
 // (weather, cover, discoveries, predator sign, ship days) and applying their notes.
-import { dogDist, dogName, dogOf, dogTamed } from "../actors/dog.js";
+import { dogDist, dogOf, dogTamed } from "../actors/dog.js";
 import { PREDATORS, emptyPredators, predatorRisk, predatorsKnown } from "../actors/predators.js";
 import Dreams from "./dreams.js";
 import { mods } from "./health.js";

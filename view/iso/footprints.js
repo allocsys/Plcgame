@@ -1,6 +1,6 @@
 // Footprints (plan.md R4.4): the recent trail, scene-only — the view remembers where he
 // walked; nothing is saved. Grouped by alpha so a frame batches same-colour prints.
-import { ells, line, spot } from "./paint.js";
+import { ells, spot } from "./paint.js";
 
 // ---- Footprints (brainstorm 6): the recent trail, scene-only (the view remembers where he walked; nothing is
 // saved). o.prints is oldest-first [{ x, y, age (seconds), dog }], capped here at the last 18 however many are

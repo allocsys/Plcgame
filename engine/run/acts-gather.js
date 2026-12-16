@@ -2,7 +2,6 @@
 // bill/prep/run per act; tables in engine/data/acts-gather.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
 export const gatherActs = (D, H) => {
-  const { WOOD } = D;
   return {
     forage: {
       run(c, E) {

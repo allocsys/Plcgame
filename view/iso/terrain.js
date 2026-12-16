@@ -1,7 +1,7 @@
 // Terrain (plan.md R4.4): trees and tile detail, one tile (side faces, top diamond, detail)
 // and every tile back to front. Deterministic for a given time t (sway and shimmer).
 import Iso from "./iso.js";
-import { LOOK, UNKNOWN, ell, j2, jitter, line, poly, shade, up } from "./paint.js";
+import { LOOK, UNKNOWN, ell, j2, jitter, line, poly, shade } from "./paint.js";
 import { drawSparkle } from "./water.js";
 
 // A pine: trunk, three layered skirts, a lit edge. Sway leans the crown.

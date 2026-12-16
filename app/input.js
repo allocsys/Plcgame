@@ -29,7 +29,7 @@ export function wireInput(A) {
   }
   // The free-text box is tucked away on phones: the say slot shows it.
   function toggleSay() { const on = document.body.classList.toggle("say"); if (on) $("#in").focus(); A.dock() }
-    A.toggleSay = toggleSay;
+  A.toggleSay = toggleSay;
   $("#work").addEventListener("click", e => { e.stopPropagation(); A.player.nextStage() });
   $("#map").addEventListener("click", e => {
     if (A.map.consumeClick()) return; // a pan, pinch or held-back tap already dealt with this click

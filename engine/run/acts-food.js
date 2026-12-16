@@ -2,7 +2,7 @@
 // bill/prep/run per act; tables in engine/data/acts-food.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
 export const foodActs = (D, H) => {
-  const { WOOD, Items } = D;
+  const { WOOD } = D;
   const { gatherFor } = H;
   return {
     drink: {
@@ -134,7 +134,7 @@ export const foodActs = (D, H) => {
     bill: (s, st, away, q) => st?.item === "trailmix" || !away && q.hasNear(s, "fire") ? {} : { wood: WOOD.fire },
     prep(c, E) {
       const { s, w, step, inv, wood, food } = c;
-      const { WOOD, homeGo, nearKind, raw, sheltered, stormy } = E;
+      const { WOOD, homeGo, nearKind, raw, stormy } = E;
       const recipe = E.RECIPES[step?.item] ? step.item : null;
       if (recipe) {
         const d = E.RECIPES[recipe], missing = E.recipeMissing(s, recipe);

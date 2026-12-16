@@ -1,7 +1,7 @@
 // Things standing on tiles (plan.md R4.4): tent, grave, rack, trap, buildings, raft, found
 // places and fire. p is the middle of the tile top, s scales with the tile size. Still things
 // paint into the static layers; flames, smoke and pennants repaint per frame.
-import { ell, ells, line, poly, pt, up } from "./paint.js";
+import { ell, ells, line, poly, pt } from "./paint.js";
 
 // ---- Things standing on tiles: shelter, fire, player. p is the middle of the tile top, s scales with the tile size. ----
 
