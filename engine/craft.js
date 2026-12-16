@@ -62,7 +62,14 @@
     });
     const mendClothes = [...new Set([...Survival.SLOTS.map(k => g.worn[k]).filter(Boolean), ...(g.gear || [])])]
       .flatMap(k => { const mend = Survival.repairCost(g, k); return mend ? [{ act: { act: "repair", item: k }, icon: "shirt", name: "Mend your " + G[k].name, cost: costText(mend) + (Survival.wearFactor(g, k) < 1 ? "; worn thin, half protection" : ""), ok: () => canPay(g, mend) }] : []; });
-    return [...RECIPES, ...goods, ...garments, ...tools, ...mendClothes, ...dress].map(r => ({ act: r.act, icon: r.icon, name: r.name, cost: r.cost, enabled: !!r.ok(g) }));
+    // The dog, once he has come to camp: feed him, call him, tell him to stay, treat his wounds.
+    const d = Survival.dogOf(g), dog = !Survival.dogPresent(g) ? [] : [
+      { act: { act: "feed" }, icon: "dog", name: "Feed " + (d.state === "wild" ? "the wild dog" : d.name), cost: "one portion of food" + (d.state === "taming" ? "; trust " + Math.round(d.trust) + "/100" : ""), ok: () => !!Survival.dogFood(g) && d.hunger <= 85 },
+      ...(d.state === "tamed" ? [
+        { act: { act: "call" }, icon: "dog", name: "Call " + d.name, cost: d.following ? "already at your heels" : "he comes and follows", ok: () => !d.following || Survival.dogDist(g) > 1 },
+        { act: { act: "stay" }, icon: "dog", name: "Tell " + d.name + " to stay", cost: "he waits here until called", ok: () => d.following && Survival.dogDist(g) <= 1 }] : []),
+      ...(d.injury > 0 ? [{ act: { act: "treat", item: "dog" }, icon: "bandage", name: "Treat " + d.name, cost: "1 herbs or medicine", ok: () => g.inv.herbs > 0 || g.inv.medicine > 0 }] : [])];
+    return [...RECIPES, ...dog, ...goods, ...garments, ...tools, ...mendClothes, ...dress].map(r => ({ act: r.act, icon: r.icon, name: r.name, cost: r.cost, enabled: !!r.ok(g) }));
   }
 
   const api = { options };

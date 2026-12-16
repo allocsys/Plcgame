@@ -77,7 +77,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", hut: "Building a hut", storage: "Digging a storage pit", stash: "Stashing food", retrieve: "Fetching stored food", firepit: "Building a firepit", lookout: "Building a lookout", climb: "Climbing the lookout", garden: "Clearing a garden plot", plant: "Planting berries", harvest: "Harvesting berries", bench: "Building a workbench", dig: "Digging clay", salt: "Boiling seawater", cure: "Salting food", light: "Lighting a torch", raft: "Building the raft", launch: "Launching the raft", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", hut: "Building a hut", storage: "Digging a storage pit", stash: "Stashing food", retrieve: "Fetching stored food", firepit: "Building a firepit", lookout: "Building a lookout", climb: "Climbing the lookout", garden: "Clearing a garden plot", plant: "Planting berries", harvest: "Harvesting berries", bench: "Building a workbench", dig: "Digging clay", salt: "Boiling seawater", cure: "Salting food", light: "Lighting a torch", raft: "Building the raft", launch: "Launching the raft", feed: "Feeding the dog", call: "Calling the dog", stay: "Telling the dog to stay", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
@@ -184,6 +184,7 @@ ${m || "(no memory yet)"}`;
       if (item === "cooked") add("Cook all raw food", "cook", "turns raw food into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       if (item === "dried") add("Collect dried food", "collect", "take what has dried on the rack", (g.drying || []).some(d => g.time >= d.done) ? "" : (g.drying || []).length ? "Nothing on the rack is ready yet" : "Nothing is drying on a rack");
       add("Eat", { act: "eat", item }, "+" + E[item].gain + " hunger", none || notHungry, "eat " + ITEM_NAMES[item].toLowerCase());
+      if (Sv.dogPresent(g)) add("Feed the dog", { act: "feed", item }, "one portion; wins trust, keeps him fed", none || (Sv.dogOf(g).hunger > 85 ? "The dog is full" : ""), "feed the dog " + item);
       add("Stash food in the pit", "stash", "ages at half rate in a storage pit", (g.stores || []).length ? none : "You need a storage pit first", "stash food in the pit");
       if (Sv.storedFood(g)) add("Fetch stored food", "retrieve", Sv.storedFood(g) + " portions in the pit", "", "retrieve food from the pit");
       if (item === "berries") {
@@ -199,6 +200,7 @@ ${m || "(no memory yet)"}`;
       // anyone else can only judge by looks and smell.
       const know = Sv.knows(g, "cook"), risk = Sv.foodRisk(g, item), old = Sv.spoiled(g, item), turned = old ? " It has been in your pack for over a day and smells off." : "";
       add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + (know ? odds(risk) + " chance of illness" : "you are not sure it is safe"), none || notHungry, "eat raw " + item);
+      if (Sv.dogPresent(g)) add("Feed the dog", { act: "feed", item }, "one portion; wins trust, keeps him fed", none || (Sv.dogOf(g).hunger > 85 ? "The dog is full" : ""), "feed the dog " + item);
       add("Cook all raw food", "cook", "at a fire, then +" + E[Sv.ITEMS[item].eat.cooksTo].gain + " hunger each and safe", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       add("Hang to dry", "dry", "on a rack, about a day of dry weather; keeps about ten days dried", Sv.raw(g) < 1 ? "You have nothing raw to dry" : (g.racks || []).length ? "" : "You need a drying rack first");
       add("Salt it", "cure", "1 salt cures 3 portions; salted food keeps about twenty days", Sv.raw(g) < 1 ? "You have nothing raw to salt" : g.inv.salt >= Math.ceil(Sv.raw(g) / 3) ? "" : "Needs " + Math.ceil(Sv.raw(g) / 3) + " salt (you have " + g.inv.salt + "; boil seawater at the shore)", "salt the food");
@@ -252,6 +254,7 @@ ${m || "(no memory yet)"}`;
         + (held.length ? " You have a " + held.join(", a ") + "." : "");
     } else if (item === "herbs") {
       add("Treat wounds", "treat", "uses 1 medicine first, else 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
+      if (Sv.dogPresent(g) && Sv.dogOf(g).injury > 0) add("Treat the dog", { act: "treat", item: "dog" }, "binds his wound", none, "treat the dog");
       add("Make medicine", { act: "make", item: "medicine" }, "grind 2 herbs in a mortar; treats injury and illness together", n < 2 ? "Needs 2 herbs (you have " + n + ")" : Sv.hasTool(g, "mortar") ? "" : "Needs a mortar (made at a workbench)", "make medicine");
       info = "You carry " + n + " herbs. One treats an injury or an illness; two ground in a mortar make medicine that treats both together. Foraging finds them, most often in swamps.";
     } else if (item === "planks") {
@@ -306,6 +309,8 @@ ${m || "(no memory yet)"}`;
     }
     if (Sv.isNight(g.time) && nightDay !== Sv.dayNum(g.time)) { nightDay = Sv.dayNum(g.time); list.push("night falls"); }
     if (g.injury > before.injury) list.push("a new injury");
+    if (before.dog && before.dog !== "tamed" && g.dog?.state === "tamed") list.push("the dog is tamed at last");
+    if (before.dog && before.dog !== "dead" && g.dog?.state === "dead") list.push("the dog dies");
     if (g.illness > before.illness) list.push("falling ill");
     if (g.over) list.push(g.escaped ? "rescue at last" : "death");
     return { list, seen, nightDay };
@@ -383,6 +388,9 @@ ${m || "(no memory yet)"}`;
     light: ["Flame in hand against the dark.", "The torch spits and steadies."],
     raft: ["Lashing by lashing, a way off.", "Timbers bound against the sea."],
     launch: ["Surf, spray and open water.", "The island falls behind."],
+    feed: ["A tail thumps the ground.", "Eager eyes watch your hand."],
+    call: ["Paws patter somewhere close.", "A bark answers."],
+    stay: ["He watches you, ears up.", "The camp keeps its guard."],
     wait: ["The tide creeps along the shore.", "Clouds drift by."]
   };
   function narrate(events, g, world, rng = Sv.seeded(world.seed + g.time)) {

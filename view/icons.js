@@ -5,6 +5,7 @@
   "use strict";
   // Each icon is one string; every capital M starts a new sub-path.
   const P = {
+    dog: "M4 20v-6l-1-4 4-1 2-4 3 2 6 1 3 4-3 1-1 7 M9 20v-5 M16 20v-5 M6 8l-2-3 M19 11l2-2",
     heart: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z",
     food: "M7 3v18 M4 3v5a3 3 0 0 0 6 0V3 M17.5 21V3c-2.5 1.5-4 5-4 10h4",
     drop: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",

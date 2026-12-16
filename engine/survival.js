@@ -322,10 +322,10 @@
     trap: "You go to check your trap.", snare: "You look for a good place for a snare.", fishtrap: "You look for a good place for a fish trap.",
     wreck: "You make your way to the wreck.", cave: "You make your way to the cave.", spring: "You make your way to the spring.", site: "You make your way there.",
     hut: "You return to your hut.", storage: "You go to the storage pit.", firepit: "You go to the stone firepit.", lookout: "You go to the lookout platform.", garden: "You go to the garden plot.", bench: "You go to your workbench.", clay: "You look for clay to dig.",
-    upgradable: "You return to your shelter.", storageroom: "You go to the storage pit.", storagefull: "You go to the storage pit.", gardenempty: "You go to the garden plot.", gardenripe: "You go to the garden plot.", shore: "You make your way to the shore.", raft: "You go to your raft."
+    upgradable: "You return to your shelter.", storageroom: "You go to the storage pit.", storagefull: "You go to the storage pit.", gardenempty: "You go to the garden plot.", gardenripe: "You go to the garden plot.", shore: "You make your way to the shore.", raft: "You go to your raft.", dog: "You go to the dog."
   };
-  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains", "rack", "trap", "wreck", "cave", "spring", "hut", "storage", "firepit", "lookout", "garden", "bench", "raft"]; // what a plan may ask for (forage, game, the trap spots and any site are internal)
-  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills", "drying rack": "rack", traps: "trap", snare: "trap", fishtrap: "trap", "fish trap": "trap", shipwreck: "wreck", boat: "wreck", cavern: "cave", "storage pit": "storage", chest: "storage", storehouse: "storage", pit: "storage", "fire pit": "firepit", hearth: "firepit", platform: "lookout", tower: "lookout", plot: "garden", "garden plot": "garden", workbench: "bench", "work bench": "bench", "my raft": "raft" };
+  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains", "rack", "trap", "wreck", "cave", "spring", "hut", "storage", "firepit", "lookout", "garden", "bench", "raft", "dog"]; // what a plan may ask for (forage, game, the trap spots and any site are internal)
+  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills", "drying rack": "rack", traps: "trap", snare: "trap", fishtrap: "trap", "fish trap": "trap", shipwreck: "wreck", boat: "wreck", cavern: "cave", "storage pit": "storage", chest: "storage", storehouse: "storage", pit: "storage", "fire pit": "firepit", hearth: "firepit", platform: "lookout", tower: "lookout", plot: "garden", "garden plot": "garden", workbench: "bench", "work bench": "bench", "my raft": "raft", puppy: "dog", companion: "dog" };
   const kindOf = v => { const k = String(v || "").trim().toLowerCase(); return KINDS.includes(k) ? k : KIND_ALIAS[k] || null; };
   // Sites (sites.js) are placed by the seed; the state only remembers seen and looted. A site he has
   // not found yet is not a place he can be sent to, so the kinds below ask for seen first: nobody
@@ -366,6 +366,7 @@
       case "bench": return (s.benches || []).some(([a, b]) => a === x && b === y);
       case "shore": return c === "S" && nearTile(w, x, y, "W"); // sand beside the water: seawater to boil, a raft to launch
       case "raft": return !!s.raft && s.raft.x === x && s.raft.y === y;
+      case "dog": { const d = dogOf(s); return dogPresent(s) && d.x === x && d.y === y; }
       case "clay": return (c === "M" || (c === "S" && nearTile(w, x, y, "W"))) && !spent(s, "dig", x, y); // clay in the swamp mud and the wet shore sand
       case "upgradable": return (s.shelters || []).includes(x + "," + y) && !(s.huts || []).includes(x + "," + y);
       case "storageroom": { const t = (s.stores || []).find(t => t.x === x && t.y === y); return !!t && storedCount(t) < STORE_CAP; }
@@ -573,7 +574,7 @@
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], camps: [], used: {}, torchUntil: 0, raft: null,
+      inv: emptyInv(), batches: emptyBatches(), water: { clean: 0, dirty: 0, risk: 0 }, tools: emptyTools(), fires: [], shelters: [], beds: [], racks: [], drying: [], traps: [], huts: [], stores: [], firepits: [], lookouts: [], gardens: [], benches: [], sites: Sites.emptySites(), predators: emptyPredators(), signalDays: [], camps: [], used: {}, torchUntil: 0, raft: null, dog: emptyDog(world.seed),
       debt: Cd.emptyDebt(), mood: Mood.START, effects: [], meals: [], lastRest: null, wet: 0, worn, wear: { [worn.body]: GARMENTS[worn.body].life }, gear: [], stiff: 0, campTry: 0, dressTry: 0, healTry: 0,
       over: false, escaped: false, cause: null
     };
@@ -651,6 +652,13 @@
     g.benches = (prev.benches || []).filter(() => rng() < keep).slice(-BUILDINGS.bench.max); // a workbench weathers like a lookout
     // A raft left on the shore weathers over the gap: sound lashings slacken, a battered hull gives up.
     g.raft = prev.raft && prev.raft.hull - Math.floor(days / 2) > 0 ? { x: prev.raft.x, y: prev.raft.y, hull: prev.raft.hull - Math.floor(days / 2) } : null;
+    // A tamed dog outlives his castaway at the camp, if the gap is not too long: he waits there, wary
+    // of the stranger (trust reset, following off), and must be won over again with food. A gap over
+    // ninety days is too long: the old dog is gone, and a wild one may come to the new camp instead.
+    { const pd = dogOf(prev);
+      if (pd.state === "tamed" && pd.hp > 0 && days <= 90)
+        g.dog = { ...pd, state: "taming", trust: 25, hunger: 60, hp: Math.max(6, pd.hp), injury: 0, following: false, x: prev.x, y: prev.y, seen: true, fedDay: 0, feeds: 0, goneAt: null };
+    }
     g.stores = [];
     for (const t of prev.stores || []) {
       if (!(rng() < keep)) { camp.spoiled = Math.min(999, camp.spoiled + storedCount(t)); continue; }
@@ -832,6 +840,7 @@
     out.traps = cleanTraps(s.traps, world, out.time);
     out.sites = Sites.cleanSites(s.sites); // a save from before sites has found none of them
     out.predators = cleanPredators(s.predators, out.time); // a save from before predators has seen no sign of them
+    out.dog = cleanDog(s.dog, world, out.time, out.wseed); // additive: a save from before the dog has a wild one still to come
     out.mood = Mood.cleanMood(s.mood); out.effects = Mood.cleanEffects(s.effects, out.time); out.meals = Mood.cleanMeals(s.meals, out.time, FOOD); out.lastRest = Number.isFinite(s.lastRest) ? clamp(s.lastRest, 0, HUT_REST) : null; // additive: an old save starts steady, no effects, no meals remembered
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
     out.camps = cleanCamps(s.camps, world);
@@ -988,7 +997,7 @@
   // How much an act brings in: 1 is the usual haul. Place, tools and skill raise it; strain, dark and weather cut it; a good day lifts it a little.
   function plenty(s, act, world) {
     if (!["forage", "fish", "hunt", "chop", "gather"].includes(act)) return 1;
-    const place = act === "fish" ? (shoalNear(world, s.x, s.y) ? 0.25 : 0) : act === "hunt" ? (gameAt(world, s.x, s.y) ? 0.15 : 0) : act === "forage" ? (animalAt(world, s.x, s.y) === "crab" ? 0.15 : tile(world, s.x, s.y) === "F" ? 0.1 : 0) : 0;
+    const place = act === "fish" ? (shoalNear(world, s.x, s.y) ? 0.25 : 0) : act === "hunt" ? (gameAt(world, s.x, s.y) ? 0.15 : 0) + (dogWith(s) ? 0.05 : 0) : act === "forage" ? (animalAt(world, s.x, s.y) === "crab" ? 0.15 : tile(world, s.x, s.y) === "F" ? 0.1 : 0) : 0;
     const tool = (hasTool(s, "spear") ? (act === "fish" ? 0.15 : act === "hunt" ? 0.1 : 0) : 0) + (act === "fish" && hasTool(s, "rod") ? 0.1 : 0); // axe, knife and saw add flat amounts in their acts, line and bow help the chance
     const season = SEASONS[seasonOf(s)][act] ?? 1; // autumn berries, summer shoals, winter scarcity (SEASONS)
     return clamp(season + place + tool + (act === "chop" && windfall(s) ? 0.25 : 0) + 0.03 * skillOf(s, act) + 0.5 * mods(s).work - strain(s) - 0.2 * gloom(s) - (sheltered(s, world) ? 0 : 1.5 * wx(s).work) + 0.1 * fortune(s) + Cd.effects(s).haul + (act === "chop" || act === "hunt" ? mods(s).haul : 0) - 0.6 * thinned(s, act), 0.5, 1.6);
@@ -1021,7 +1030,7 @@
     if (!a || a.base == null) return 1;
     const code = tile(world, s.x, s.y);
     const prey = gameAt(world, s.x, s.y);
-    const bonus = (act === "forage" ? (animalAt(world, s.x, s.y) === "crab" ? 0.15 : code === "F" ? 0.15 : 0) : 0) + (act === "hunt" && prey ? ANIMALS[prey].hunt : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
+    const bonus = (act === "forage" ? (animalAt(world, s.x, s.y) === "crab" ? 0.15 : code === "F" ? 0.15 : 0) : 0) + (act === "hunt" && prey ? ANIMALS[prey].hunt : 0) + (act === "hunt" && dogWith(s) ? DOG.hunt : 0) // the dog finds the tracks and flushes game + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
     const tool = (hasTool(s, "spear") ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0)
       + (act === "fish" ? hasTool(s, "rod") ? 0.25 : hasTool(s, "line") ? 0.15 : 0 : 0) // a rod beats a line; the two do not stack
       + (act === "hunt" && hasTool(s, "bow") && s.inv?.arrows > 0 ? 0.15 : 0) + (act === "dig" && !hasTool(s, "shovel") ? -0.2 : 0);
@@ -1038,8 +1047,8 @@
   function boarOdds(s) {
     const m = mods(s), fit = 0.1 * s.injury + Cd.effects(s).penalty - Mood.modifiers(s).odds, sneak = Ch.levelOf(s.xp?.sneaking), fight = Ch.levelOf(s.xp?.fighting); // mood moves the fight and the flight alike
     return {
-      fight: clamp(0.25 + 0.06 * fight + (hasTool(s, "spear") ? 0.2 : 0) + (hasTool(s, "bow") && s.inv?.arrows > 0 ? 0.15 : 0) + m.work + m.fight - fit, 0.05, 0.9), // a bow keeps it at arrow's length
-      flee: clamp(0.45 + 0.04 * sneak + m.sneak + m.sense - fit, 0.1, 0.9)
+      fight: clamp(0.25 + 0.06 * fight + (dogWith(s) ? 0.05 : 0) + (hasTool(s, "spear") ? 0.2 : 0) + (hasTool(s, "bow") && s.inv?.arrows > 0 ? 0.15 : 0) + m.work + m.fight - fit, 0.05, 0.9), // a bow keeps it at arrow's length
+      flee: clamp(0.45 + 0.04 * sneak + (dogWith(s) ? 0.03 : 0) + m.sneak + m.sense - fit, 0.1, 0.9)
     };
   }
 
@@ -1060,6 +1069,7 @@
     if (torchLit(s)) p *= PREDATORS.shelter; // a carried flame is a small fire: it keeps them off, but not wholly
     if (lookoutHere(s)) p *= 0.5; // seen coming from the platform
     if (RAW.some(k => s.inv?.[k] > 0)) p *= PREDATORS.raw; // the smell of raw food carries
+    if (dogWith(s)) p *= DOG.pred; // a dog on watch makes it think twice
     return p * wx(s).pred; // fog hides it, a storm keeps it denned up
 
   }
@@ -1069,9 +1079,10 @@
   function predatorTick(s, mode, rng, world, notes) {
     if (!isNight(s.time) || s.hp <= 0 || s.over) return;
     // From a lookout the sign is spotted a night early: tracks seen on day 2, before anything hunts (day 3).
-    if (dayNum(s.time) === PREDATORS.fromDay - 1 && lookoutHere(s) && !s.predators?.sign && !s.predators?.met) {
+    if (dayNum(s.time) === PREDATORS.fromDay - 1 && (lookoutHere(s) || dogWith(s)) && !s.predators?.sign && !s.predators?.met) {
       s.predators = { ...emptyPredators(), ...s.predators, sign: dayNum(s.time) };
-      notes.push("From the lookout you spot fresh tracks circling close below. Whatever hunts here, a fire would keep it away.");
+      notes.push(lookoutHere(s) ? "From the lookout you spot fresh tracks circling close below. Whatever hunts here, a fire would keep it away."
+        : dogOf(s).name + " stiffens and growls at fresh tracks circling close. Whatever hunts here, a fire would keep it away.");
       return;
     }
     const p = predatorRisk(s, world);
@@ -1087,8 +1098,11 @@
     if (rng() >= p) return;
     s.predators.met = true; s.predators.last = s.time;
     const mauled = line => { if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt); notes.push(line); };
-    if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + mods(s).sense + Mood.modifiers(s).wake, 0.35, 0.85)) // rested and hopeful wake easier; feverish sleeps through it
-      return mauled("Something lunges out of the dark and mauls you before you can wake. You drive it off, hurt.");
+    if (mode === "sleep" && rng() >= clamp(PREDATORS.wake + mods(s).sense + Mood.modifiers(s).wake + (dogWith(s) ? DOG.wake : 0), 0.35, 0.9)) { // rested and hopeful wake easier; feverish sleeps through it; the dog barks you awake
+      mauled("Something lunges out of the dark and mauls you before you can wake. You drive it off, hurt.");
+      notes.push(...dogHurt(s, rng, 0.5, "throwing himself at the predator"));
+      return;
+    }
     const odds = boarOdds(s), enc = odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc];
     const woke = mode === "sleep" ? "You wake to eyes in the dark. " : "Eyes shine in the dark, close. ";
     if (enc === "fight") { // a bow and an arrow if he has them, else a spear spent on the fight, win or lose
@@ -1097,7 +1111,169 @@
     }
     if (won) notes.push(woke + (enc === "fight" ? "You stand your ground and drive the predator off." : "You slip away from the predator through the dark."));
     else mauled(woke + (enc === "fight" ? "You fight the predator off, but it hurts you first." : "You run from the predator, but it catches you and hurts you."));
+    notes.push(...dogHurt(s, rng, won ? 0.15 : 0.45, "in the fight with the predator"));
     notes.push(...train(s, enc, won)); // fighting and fleeing train, as with a boar
+  }
+
+  // ---- Companion dog (brainstorm 2) ----
+  // One wild dog per island. He is drawn to the camp from day 3 by firelight and the smell of food
+  // (by day 6 hunger brings him anyway), so arrival is deterministic and discoverable without a map
+  // hunt. Feeding wins trust — the first portion of a day counts most, so taming takes days, not a
+  // spam of portions — and at trust 90 he is tamed, named from the world seed, and follows unless
+  // told to stay. Saved additively as s.dog { state, trust, hunger, hp, injury, name, following,
+  // x, y, seen, fedDay, feeds, goneAt }; hunger is fullness like the castaway's (100 = full). An old
+  // save has a wild dog still to come; no SAVE_V bump. Benefits are bounded and only while he is
+  // with you, fed and not badly hurt (dogWith): hunt odds, a retrieved portion now and then,
+  // predator warning (earlier sign, easier waking, a little less risk), and company (mood.js: a
+  // companion driver, days alone and the lonely effect suppressed). He can be hurt in boar and
+  // predator fights and by storm exposure, treated with herbs or medicine, and can die; starved of
+  // food and trust he leaves, and may come back days later to a camp that smells of food again.
+  // A dog told to stay scavenges around the camp, so his hunger never falls below a floor while he
+  // waits there. All numbers are starting values.
+  const DOG = { fromDay: 3, byDay: 6, tameAt: 90, leaveAt: 30, hp: 10, hunt: 0.08, retrieve: 0.2, wake: 0.15, pred: 0.75, returnAfter: 72 };
+  const DOG_NAMES = ["Bracken", "Pip", "Sorrel", "Tarn", "Moss", "Juniper", "Flint", "Wren", "Alder", "Briar", "Clover", "Rowan"];
+  const dogName = seed => DOG_NAMES[Math.floor(seeded((isInt(seed) ? seed : 1) * 104729 + 977)() * DOG_NAMES.length) % DOG_NAMES.length];
+  const emptyDog = seed => ({ state: "wild", trust: 0, hunger: 55, hp: DOG.hp, injury: 0, name: dogName(seed), following: false, x: null, y: null, seen: false, fedDay: 0, feeds: 0, goneAt: null });
+  const DOG_STATES = ["wild", "taming", "tamed", "gone", "dead"];
+  function cleanDog(v, world, time, seed) {
+    const d = emptyDog(seed);
+    if (!v || typeof v !== "object") return d;
+    d.state = DOG_STATES.includes(v.state) ? v.state : "wild";
+    d.trust = Number.isFinite(v.trust) ? clamp(Math.round(v.trust), 0, 100) : 0;
+    d.hunger = Number.isFinite(v.hunger) ? clamp(Math.round(v.hunger), 0, 100) : 55;
+    d.hp = Number.isFinite(v.hp) ? clamp(Math.round(v.hp), 0, DOG.hp) : DOG.hp;
+    d.injury = level(v.injury);
+    d.name = typeof v.name === "string" && v.name.trim() ? v.name.trim().slice(0, 24) : d.name;
+    d.seen = v.seen === true || d.state !== "wild";
+    d.following = v.following === true && d.state === "tamed";
+    if (isInt(v.x) && isInt(v.y) && (!world || inside(world, v.x, v.y) && walkable(world, v.x, v.y))) { d.x = v.x; d.y = v.y; }
+    d.fedDay = isInt(v.fedDay) && v.fedDay > 0 ? Math.min(v.fedDay, dayNum(time)) : 0;
+    d.feeds = isInt(v.feeds) ? clamp(v.feeds, 0, 99) : 0;
+    d.goneAt = isInt(v.goneAt) && v.goneAt >= 0 ? Math.min(v.goneAt, time) : null;
+    if (d.hp <= 0 && d.state !== "wild") { d.state = "dead"; d.following = false; }
+    if (d.state === "dead" || d.state === "gone") d.following = false;
+    if (d.state === "tamed" && d.trust < DOG.leaveAt) d.trust = DOG.leaveAt; // a tamed dog in a save keeps the bond he had
+    return d;
+  }
+  // The dog as things stand, defaults filled, without mutating a hand-built state.
+  const dogOf = s => cleanDog(s?.dog, null, s?.time || 0, s?.wseed);
+  const dogPresent = s => { const d = dogOf(s); return d.seen && ["wild", "taming", "tamed"].includes(d.state) && d.hp > 0; };
+  const dogTamed = s => dogOf(s).state === "tamed" && dogOf(s).hp > 0;
+  const dogDist = s => { const d = dogOf(s); return d.x == null ? Infinity : Math.abs(d.x - s.x) + Math.abs(d.y - s.y); };
+  const dogNear = s => dogPresent(s) && dogDist(s) <= 1;
+  // With you and fit to help: the gate on every benefit, so a starved or badly hurt dog helps nobody.
+  const dogWith = s => { const d = dogOf(s); return d.state === "tamed" && d.hp > 0 && d.following && d.hunger >= 15 && d.injury < 2; };
+  const dogPos = s => { const d = dogOf(s); return dogPresent(s) && d.x != null ? { x: d.x, y: d.y } : null; };
+  const dogLabel = s => { const d = dogOf(s);
+    return d.state === "dead" ? d.name + " (dead)" : d.state === "gone" ? d.name + " (gone)"
+      : d.state === "wild" ? "a wild dog" : d.name + " (" + d.state + ", trust " + Math.round(d.trust) + ", " + (d.hunger < 20 ? "hungry" : d.hunger < 45 ? "peckish" : "fed") + (d.injury ? ", hurt" : "") + (d.state === "tamed" ? d.following ? ", following" : ", staying" : "") + ")"; };
+  // What a portion does for the dog: belly and trust. Scraps first (raw meat and fish are his
+  // favourites and the castaway's least safe food), berries last and least convincing.
+  const DOG_FOOD = { meat: { gain: 55, trust: 34 }, fish: { gain: 45, trust: 28 }, crab: { gain: 35, trust: 24 }, eggs: { gain: 35, trust: 22 }, cooked: { gain: 55, trust: 32 }, dried: { gain: 50, trust: 28 }, salted: { gain: 50, trust: 28 }, berries: { gain: 20, trust: 14 } };
+  const DOG_PREF = Object.keys(DOG_FOOD);
+  const dogFood = (s, want) => DOG_FOOD[want] && s.inv?.[want] > 0 ? want : DOG_PREF.find(k => s.inv?.[k] > 0) || null;
+  const foodName = k => k === "cooked" ? "cooked food" : k === "dried" ? "dried food" : k === "salted" ? "salted food" : k;
+  // Feed one portion (already chosen and in the pack). Mutates state; returns the log line.
+  function feedDog(s, item) {
+    const d = s.dog = dogOf(s), f = DOG_FOOD[item], day = dayNum(s.time);
+    const today = d.fedDay === day ? d.feeds : 0;
+    const gain = today === 0 ? f.trust : today === 1 ? Math.ceil(f.trust / 3) : 5; // the first portion of the day wins him; more mostly fills him
+    d.fedDay = day; d.feeds = today + 1;
+    d.hunger = clamp(d.hunger + f.gain, 0, 100);
+    d.trust = clamp(d.trust + gain, 0, 100);
+    if (d.state === "wild") d.state = "taming";
+    const who = d.state === "tamed" ? d.name : "The dog";
+    if (d.state === "taming" && d.trust >= DOG.tameAt) {
+      d.state = "tamed"; d.following = true;
+      return "You feed the dog " + foodName(item) + ". He eats from your hand, then presses against your leg and stays. He is yours now: you call him " + d.name + ".";
+    }
+    return "You feed " + who.toLowerCase() + " " + foodName(item) + ". " + (d.state === "tamed"
+      ? d.name + " wags his whole body and licks your hand clean."
+      : d.trust >= 60 ? "He takes it gently now, and does not back away."
+      : d.trust >= 30 ? "He snatches it and eats a few paces off, watching you."
+      : "He grabs it and bolts a little way off to eat, eyes on you.");
+  }
+  // The dog is hurt in a fight he threw himself into. Only a dog who is with you risks it.
+  function dogHurt(s, rng, p, cause) {
+    const d = dogOf(s);
+    if (!dogWith(s) || rng() >= p) return [];
+    s.dog = d;
+    d.injury = level(d.injury + 1); d.hp = Math.max(0, d.hp - 3);
+    if (d.hp <= 0) { d.state = "dead"; d.following = false; return [d.name + " is killed " + cause + ". You bury him where he fell."]; }
+    return [d.name + " is hurt " + cause + " (injury " + d.injury + "). Herbs or medicine would help him (treat the dog)."];
+  }
+  const dogBeside = (s, world) => { // a walkable tile beside the castaway, deterministic in the seed
+    const rot = Math.abs(isInt(s.wseed) ? s.wseed : 1) % 4;
+    for (let n = 0; n < 4; n++) { const [dx, dy] = DIRS[(n + rot) % 4]; if (walkable(world, s.x + dx, s.y + dy)) return [s.x + dx, s.y + dy]; }
+    return [s.x, s.y];
+  };
+  // One tick of the dog: arrival, hunger and trust, weather, wounds, and trotting after you.
+  // He never blocks a path and draws no rolls while wild, so early-game dice are untouched.
+  function dogTick(s, mode, rng, world, notes) {
+    if (!world || s.hp <= 0 || s.over) return;
+    const d = s.dog = dogOf(s), day = dayNum(s.time);
+    const drawn = fireNear(s) || FOOD.some(k => s.inv?.[k] > 0) || sheltered(s, world);
+    if (!d.seen && d.state === "wild" && day >= DOG.fromDay && (drawn || day >= DOG.byDay)) {
+      [d.x, d.y] = dogBeside(s, world); d.seen = true;
+      notes.push("A lean wild dog has come to the edge of your camp, drawn by " + (fireNear(s) ? "the firelight" : "the smell of food") + ". He watches you, hungry and wary. Feeding him might win him over (feed the dog).");
+      return;
+    }
+    if (d.state === "gone" && d.goneAt != null && s.time - d.goneAt >= DOG.returnAfter && drawn) {
+      [d.x, d.y] = dogBeside(s, world); d.seen = true; d.hunger = 45; d.trust = Math.min(d.trust, 45);
+      d.state = d.trust > 0 ? "taming" : "wild"; d.goneAt = null;
+      notes.push(d.name + " comes back to the edge of camp, thin and wary, drawn by the smell of food. Feeding him might win him over again.");
+      return;
+    }
+    if (!dogPresent(s)) return;
+    const before = d.hunger, dist = dogDist(s), waiting = d.state === "tamed" && !d.following && dist > 3;
+    const cover = (d.following || dist <= 1) && sheltered(s, world);
+    const foul = ["storm", "thunder", "cold", "rain"].includes(weatherOf(s));
+    let drain = mode === "sleep" ? 0.4 : d.following ? 0.8 : 0.55;
+    if (foul && !cover) drain += 0.4; // weather and season bite an unsheltered dog; sharing your cover spares him
+    if (seasonOf(s) === "winter" && isNight(s.time) && !cover) drain += 0.2;
+    d.hunger = clamp(d.hunger - drain, waiting ? 30 : d.state === "wild" ? 30 : 0, 100); // a waiting or wild dog scavenges; a fed bond must be kept up
+    if (d.state !== "wild") {
+      if (s.time % DAY_LEN === 0 && d.hunger >= 30) d.trust = clamp(d.trust + 2, 0, 100); // days together, fed, build trust too
+      if (d.hunger < 20 && !waiting) d.trust = clamp(d.trust - (d.hunger <= 0 ? 0.6 : 0.3), 0, 100);
+      for (const [at, line] of [[30, d.name + " is hungry. He needs feeding (feed the dog)."], [15, d.name + " is very hungry and whining at your heels."], [0, d.name + " is starving."]])
+        if (before > at && d.hunger <= at) notes.push(line);
+      if (d.state === "tamed" && d.trust < DOG.leaveAt && !waiting) {
+        d.state = "gone"; d.following = false; d.goneAt = s.time;
+        notes.push(d.name + " slips away in the night, too hungry and too little trusted to stay.");
+        notes.push(...Mood.grant(s, "homesick"));
+        return;
+      }
+      if (d.state === "taming" && d.trust <= 0 && d.hunger <= 0) {
+        d.state = "gone"; d.goneAt = s.time;
+        notes.push("The dog gives up on you and melts back into the trees.");
+        return;
+      }
+    }
+    // Wounds: a bad one bleeds, a mild one mends on a full belly; storm exposure can hurt him.
+    if (d.injury >= 2 && s.time % 6 === 0) d.hp = Math.max(0, d.hp - 1);
+    else if (d.injury === 1 && d.hunger > 50 && rng() < 0.03) { d.injury = 0; notes.push(d.name + "'s wound has healed over."); }
+    if (d.injury < 2 && d.hunger > 50 && d.hp < DOG.hp && s.time % 12 === 0) d.hp++;
+    if (foul && !cover && ["storm", "thunder"].includes(weatherOf(s)) && d.state !== "wild" && rng() < 0.01) {
+      d.injury = level(d.injury + 1); d.hp = Math.max(0, d.hp - 2);
+      notes.push(d.name + " is hurt out in the storm. Sharing shelter would spare him.");
+    }
+    if (d.hp <= 0) {
+      d.state = "dead"; d.following = false;
+      notes.push(d.name + " dies of his wounds. You bury him by the camp.");
+      notes.push(...Mood.grant(s, "homesick"));
+      return;
+    }
+    if (d.state === "tamed") s.effects = (s.effects || []).filter(e => e.kind !== "lonely"); // company, quietly
+    // Trotting after you: a tile a tick, two when left well behind. Greedy and deterministic;
+    // if no step closes the gap he waits where he is rather than blocking anything.
+    if (d.following && d.x != null) {
+      for (let step = 0, steps = dogDist(s) > 5 ? 2 : 1; step < steps && dogDist(s) > 1; step++) {
+        const here = dogDist(s), next = neighbours(world, d.x, d.y).filter(([a, b]) => walkable(world, a, b))
+          .sort((p, q) => Math.abs(p[0] - s.x) + Math.abs(p[1] - s.y) - (Math.abs(q[0] - s.x) + Math.abs(q[1] - s.y)))[0];
+        if (!next || Math.abs(next[0] - s.x) + Math.abs(next[1] - s.y) >= here) break;
+        [d.x, d.y] = next;
+      }
+    }
   }
 
   // The kind of place an act needs you to stand at, when you are not there yet and the act could otherwise work. null = nothing to do.
@@ -1135,6 +1311,8 @@
     if (act === "plant") return atKind(s, world, "gardenempty", s.x, s.y) ? null : findNear(world, s, "gardenempty") ? "gardenempty" : "garden";
     if (act === "harvest") return atKind(s, world, "gardenripe", s.x, s.y) ? null : findNear(world, s, "gardenripe") ? "gardenripe" : "garden";
     if (act === "raft" && s.raft) return raftHere(s) ? null : "raft"; // mending (or refusing) happens at the raft, not any shore
+    if (act === "feed" || act === "stay" || (act === "treat" && step?.item === "dog"))
+      return dogPresent(s) && dogDist(s) > 1 ? "dog" : null; // walk to the dog first; an unseen or gone dog is refused in place
     if (act === "cook" && raw(s) > 0) kind = "fire";
     if (act === "signal" && s.inv.wood >= WOOD.signal && !s.signalDays.includes(dayNum(s.time)) && !raining(s)) kind = "rocks";
     return kind && !atKind(s, world, kind, s.x, s.y) ? kind : null;
@@ -1150,6 +1328,7 @@
   const moodContext = (s, world) => ({ weather: weatherOf(s), sheltered: sheltered(s, world), hut: hutHere(s), bed: bedHere(s), fire: fireNear(s),
     discoveries: Sites.KINDS.filter(k => seenSite(s, k)).length + foundCamps(s).length, signals: (s.signalDays || []).length,
     raft: s.raft ? 1 : Math.min(1, (s.inv?.raftpart || 0) / RAFT_PARTS),
+    dog: dogTamed(s) && (dogOf(s).following || dogDist(s) <= 1), dogName: dogOf(s).name,
     restQ: Number.isFinite(s.lastRest) ? s.lastRest : undefined, grit: mods(s).grit });
   // ---- Time ----
   const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
@@ -1266,6 +1445,7 @@
     if (s.illness === 1 && sleeping && cover && s.warmth >= 50 && rng() < 0.1) level2(s, "illness", -1);
     if (s.injury === 1 && s.energy >= 50 && s.hunger >= REGEN_AT && rng() < 0.04) level2(s, "injury", -1);
     predatorTick(s, mode, rng, world, notes); // after the tick's own damage: a wound from tonight bleeds from the next tick
+    dogTick(s, mode, rng, world, notes); // the dog arrives, hungers, heals, leaves, or trots after you
     // Lightning in a thunderstorm: a small chance a tick in the open, twice on high ground; cover is safe. Injury, never death outright.
     if (w.bolt > 0 && !cover && s.hp > 0 && !s.over && rng() < w.bolt * (world && ["R", "H"].includes(tile(world, s.x, s.y)) ? 2 : 1)) {
       if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1);
@@ -1313,7 +1493,7 @@
   }
   // What an action may use of the engine. Built on demand, once, so the order of definitions above does not matter.
   let E = null;
-  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k), moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS });
+  const env = () => E || (E = { wantsSpear, recalls, Items, ACTS, BED, DRINK, DRY_TICKS, EAT, ESCAPE_SIGNALS, MAX_RACKS, raining, shipToday, FIRE_TICKS, FOOD, GARMENTS, TOOLS, hasTool, toolUses, toolKnown, useTool, repairCost, HOME_RANGE, LOW, MAX_LEVEL, MAX_NEED, RAW, SIGNAL_TICKS, SLOTS, STIFF_TICKS, WOOD, advance, atKind, bedHere, bestFood, builder, boarOdds, predatorRisk, predatorsKnown, dayNum, dry, findWhere, fireNear, foodRisk, gameAt, animalAt, ANIMALS, haul, here, homeGo, isNight, knows, learn, level, mods, nearKind, rackAt, SITES: Sites.SITES, siteAt: Sites.siteAt, siteState, caveHere, trapAt, trapOutcome, TRAPS, MAX_TRAPS, spent, take, raw, sheltered, skill, spoiled, stock, stokeFire, stormy, tile, unstock, waterAt, waterRisk, wearIt, weatherOf, waterCap, canBoil, carried, setWater, sickRisk, POLLUTION, moodAte: (s, k) => Mood.ate(s, k), moodGrant: (s, k) => Mood.grant(s, k), BUILDINGS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, FIRE_TICKS_PIT, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, storedCount, storedFood, scanLookout, forecast, SEASONS, seasonOf, torchLit, TORCH_TICKS, raftHere, raftOdds, raftLostOdds, raftSupplies, RAFT_PARTS, DOG, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, foodName, walkable });
 
   // ---- Executing one act ----
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
@@ -1421,6 +1601,8 @@
         if (kind) steps.push({ act, to: kind }); else if (p) steps.push({ act, x: p[0], y: p[1] });
       }
       else if (act === "eat" && s && typeof s === "object" && FOOD.includes(s.item)) steps.push({ act, item: s.item });
+      else if (act === "feed") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(FOOD.includes(item) ? { act, item } : { act }); }
+      else if (act === "treat" && s && typeof s === "object" && String(s.item || "").toLowerCase() === "dog") steps.push({ act, item: "dog" });
       else if (act === "make" || act === "wear") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; if ((GARMENTS[item] && (act === "wear" || GARMENTS[item].make)) || (act === "make" && (Items[item]?.make || TOOLS[item]))) steps.push({ act, item }); }
       else if (act === "set") { const item = s && typeof s === "object" ? String(s.item || "").toLowerCase() : ""; steps.push(TRAPS[item] ? { act, item } : { act }); }
       else if (act === "search") { const item = s && typeof s === "object" ? String(s.item || s.to || "").toLowerCase() : ""; const kind = Sites.KINDS.includes(item) ? item : kindOf(item); steps.push(Sites.KINDS.includes(kind) ? { act, item: kind } : { act }); }
@@ -1639,6 +1821,10 @@
       // Dusk with predators likely and no fire: light one before dark. Once a command, so a failed lighting is not retried.
       const guard = !ctx.guarded && !stopped && !s.over && Pl.predatorDue(s, act, goal, q);
       if (guard) { ctx.guarded = true; say(true, guard.say); achieve(guard.steps[0], false); }
+      // The dog is hungry and there is food to spare: he is fed from the surplus, once a command,
+      // never from the castaway's own next meal (planner.js dogDue keeps the bounds).
+      const dog = !ctx.dogFed && !stopped && !s.over && Pl.dogDue(s, act, goal, q);
+      if (dog) { ctx.dogFed = true; say(true, dog.say); achieve(dog.steps[0], false); }
       // Low mood with every need met: a comfort first (a cooked meal, a rest by the fire), once a command.
       const comfort = !ctx.comforted && !stopped && !s.over && Pl.comfortDue(s, act, goal, q);
       if (comfort) { ctx.comforted = true; say(true, comfort.say); for (const step of comfort.steps) { if (stopped || s.over || ctx.budget < ACTS[step.act].ticks) break; achieve(step, false); } }
@@ -1757,6 +1943,8 @@
       + (lookoutHere(s) && weatherOf(s) !== "fog" ? (() => { const near = [...new Set(animals(world).filter(a => Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2).map(a => ANIMALS[a.kind].sign))]; return near.length ? "From the lookout: " + near.join(", ") + " nearby. " : ""; })() : "")
       + (torchLit(s) ? "A lit torch burns in your hand (" + (s.torchUntil - s.time) + " ticks left). " : "")
       + (s.raft ? "Your raft waits at " + s.raft.x + "," + s.raft.y + " (hull " + s.raft.hull + "/100; launch to sail, odds about " + Math.round(raftOdds(s) * 100) + "% in this weather with what you carry). " : (s.inv.raftpart || 0) ? "Raft parts in the pack: " + s.inv.raftpart + "/" + RAFT_PARTS + " (raft assembles them on the shore). " : "")
+      + (dogPresent(s) || ["gone", "dead"].includes(dogOf(s).state) && dogOf(s).seen ? "Dog: " + dogLabel(s) + (dogOf(s).state === "wild" ? " at the edge of camp (feed the dog to win him over)" : dogOf(s).state === "taming" ? " (feed the dog to win him over)" : dogOf(s).state === "tamed" ? " (feed the dog, call the dog, tell the dog to stay)" : "") + ". " : "")
+      + (dogWith(s) && weatherOf(s) !== "fog" ? (() => { const near = [...new Set(animals(world).filter(a => Math.abs(a.x - s.x) + Math.abs(a.y - s.y) <= 2 && ANIMALS[a.kind].hunt != null).map(a => ANIMALS[a.kind].sign))]; return near.length ? dogOf(s).name + " scents " + near.join(", ") + " nearby. " : ""; })() : "")
       + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
@@ -1776,7 +1964,7 @@
     STOCKS, usedAt, spent, take, MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, ANIMALS, animalAt, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wearFactor, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, TOOLS, TOOL_FOR, toolUses, hasTool, toolKnown, toolNearly, useTool, repairCost, toolWork, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, goingOff, stock, unstock, PERISH, MAX_BATCHES, MAX_RACKS, DRY_TICKS, SMOKE_TICKS, rackAt, smoking, TRAPS, MAX_TRAPS, TRAP_CAP, trapAt, trapOutcome, raining, waterCap, waterCarried, canBoil, carried,
     TORCH_TICKS, torchLit, RAFT_PARTS, raftHere, raftOdds, raftLostOdds, raftSupplies, BUILDINGS, BUILD_ACTS, STORE_CAP, STORE_RATE, GROW_TICKS, GARDEN_YIELD, PLANT_BERRIES, OVERRIPE, FIRE_TICKS_PIT, HUT_REST, hutHere, storeAt, firepitAt, lookoutAt, lookoutHere, gardenAt, gardenRipe, gardenYield, benchAt, benchHere, buildHave, canPayBuild, payBuild, garmentMake, emptyTools, storedCount, storedFood, scanLookout,
-    vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+    DOG, DOG_FOOD, emptyDog, cleanDog, dogOf, dogPresent, dogTamed, dogWith, dogNear, dogDist, dogPos, dogLabel, dogFood, feedDog, dogHurt, vitals, moodContext, moodOf: Mood.moodOf, moodBand: Mood.band, moodModifiers: Mood.modifiers, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, PREDATORS, predatorRisk, predatorsKnown, emptyPredators, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Survival = api;

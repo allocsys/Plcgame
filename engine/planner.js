@@ -327,7 +327,26 @@
     return null;
   }
 
-  const api = { seasonDue, buildingDue, comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // The dog, kept fed from the surplus and treated when badly hurt. He is fed only when the pack
+  // holds at least four portions and the castaway himself is not hungry, so the planner never
+  // starves the man for the dog; a wild dog is never fed unasked (taming is the player's choice).
+  // Once a command (survival.js keeps the flag).
+  const DOG_SKIP = ["feed", "eat", "cook", "sleep", "goto", "call", "stay", "treat", "drink", "boil", "fill"];
+  function dogDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || DOG_SKIP.includes(goal)) return null;
+    const d = s.dog;
+    if (!d || !["taming", "tamed"].includes(d.state) || !(d.hp > 0)) return null;
+    const near = d.following || (q.within ? q.within(s, "dog", 6) : false);
+    if (!near) return null;
+    if (d.injury >= 2 && !s.injury && !s.illness && (s.inv.medicine > 0 || s.inv.herbs > 0))
+      return { say: temper(s) + (d.name || "The dog") + " is badly hurt, so I treat him first.", steps: [{ act: "treat", item: "dog" }] };
+    const portions = Object.keys(Items).filter(k => Items[k].eat).reduce((n, k) => n + (s.inv[k] || 0), 0);
+    if (d.hunger < 35 && portions >= 4 && s.hunger >= 40)
+      return { say: temper(s) + (d.name || "The dog") + " is hungry and I have food to spare, so I feed him.", steps: [{ act: "feed" }] };
+    return null;
+  }
+
+  const api = { dogDue, seasonDue, buildingDue, comfortDue, weatherDue, trapDue, predatorDue, fireDue, healthDue, DRY, coolDue, dryDue, hangDue, fillDue, refillDue, toolDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();
