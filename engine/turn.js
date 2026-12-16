@@ -14,7 +14,7 @@
   // v6 food batches in place of the fresh stamps (cleanState turns fresh[k] plus inv[k] into one batch), with drying racks,
   // v7 tools with uses in place of spear: true (a held spear migrates at full uses) and garment wear (cleanState fills both).
   const MIGRATIONS = { 2: v => ({ ...v, v: 3, name: "" }), 3: v => ({ ...v, v: 4, g: { ...v.g, char: null } }), 4: v => ({ ...v, v: 5, mode: "normal", legacy: [], g: { ...v.g, camps: [] } }), 5: v => ({ ...v, v: 6, g: { ...v.g, racks: [], drying: [] } }),
-    6: v => ({ ...v, v: 7, g: { ...v.g, tools: { spear: v.g?.spear === true ? Sv.TOOLS.spear.uses : null, axe: null, knife: null, line: null }, wear: {} } }) };
+    6: v => ({ ...v, v: 7, g: { ...v.g, tools: { ...Sv.emptyTools(), spear: v.g?.spear === true ? Sv.TOOLS.spear.uses : null }, wear: {} } }) };
   function migrate(v) {
     while (v && typeof v === "object" && v.v !== SAVE_V && Object.hasOwn(MIGRATIONS, v.v)) v = MIGRATIONS[v.v](v);
     return v;
@@ -77,7 +77,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", hut: "Building a hut", storage: "Digging a storage pit", stash: "Stashing food", retrieve: "Fetching stored food", firepit: "Building a firepit", lookout: "Building a lookout", climb: "Climbing the lookout", garden: "Clearing a garden plot", plant: "Planting berries", harvest: "Harvesting berries", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", hut: "Building a hut", storage: "Digging a storage pit", stash: "Stashing food", retrieve: "Fetching stored food", firepit: "Building a firepit", lookout: "Building a lookout", climb: "Climbing the lookout", garden: "Clearing a garden plot", plant: "Planting berries", harvest: "Harvesting berries", bench: "Building a workbench", dig: "Digging clay", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
@@ -142,13 +142,20 @@ ${m || "(no memory yet)"}`;
     const odds = r => Math.round(r * 10) + " in 10";
     const none = n < 1 ? "You have none" : "";
     const lack0 = need => n < need ? "Needs " + need + " (you have " + n + ")" : "";
-    const buildWhy = (kind, hereBad) => { const d = Sv.BUILDINGS[kind], lacking = Object.entries(d.make).find(([m, c]) => g.inv[m] < c);
-      return lacking ? "Needs " + lacking[1] + " " + lacking[0] + " (you have " + g.inv[lacking[0]] + ")" : hereBad || ""; };
+    const buildWhy = (kind, hereBad) => { const d = Sv.BUILDINGS[kind], lacking = Object.entries(d.make).find(([m, c]) => Sv.buildHave(g.inv, m) < c);
+      return lacking ? "Needs " + lacking[1] + " " + lacking[0] + " (you have " + Sv.buildHave(g.inv, lacking[0]) + (lacking[0] === "wood" ? ", planks count" : lacking[0] === "stones" ? ", bricks count" : "") + ")" : hereBad || ""; };
+    // A tool's menu entry: make it, remake it, or mend it, with the bench lock named when it applies.
+    const toolAdd = k => { const t = Sv.TOOLS[k], left = Sv.toolUses(g, k), mend = Sv.repairCost(g, k), benchWhy = t.bench && !Sv.benchHere(g) ? "Needs a workbench: stand at one" : "";
+      if (mend) add("Mend your " + t.name, { act: "repair", item: k }, Object.entries(mend).map(([m, c]) => c + " " + m).join(", ") + "; " + left + " of " + t.uses + " uses left",
+        Object.entries(mend).some(([m, c]) => g.inv[m] < c) ? "Needs " + Object.entries(mend).map(([m, c]) => c + " " + m).join(" and ") : benchWhy, "mend my " + t.name);
+      else add((left === 0 ? "Remake a " : "Make a ") + t.name, { act: "make", item: k }, Object.entries(t.make).map(([m, c]) => c + " " + m).join(", ") + "; " + t.info + " (" + t.uses + " uses)",
+        left > 0 ? "You already have one (" + left + " uses left)" : Object.entries(t.make).some(([m, c]) => g.inv[m] < c) ? "Needs " + Object.entries(t.make).map(([m, c]) => c + " " + m).join(" and ") : benchWhy, "make a " + t.name); };
     const buildAdd = kind => { const d = Sv.BUILDINGS[kind];
       const hereBad = kind === "hut" ? (Sv.hutHere(g) ? "You already have a hut here" : !Sv.sheltered(g) || Sv.caveHere(g, world) ? "Upgrade a shelter: build one here first" : "")
         : kind === "storage" ? (Sv.storeAt(g, g.x, g.y) ? "You already have a storage pit here" : (g.stores || []).length >= d.max ? "You cannot keep up more than " + d.max + " storage pits" : "")
         : kind === "firepit" ? (Sv.firepitAt(g, g.x, g.y) ? "You already have a firepit here" : (g.firepits || []).length >= d.max ? "You cannot keep up more than " + d.max + " firepits" : "")
         : kind === "lookout" ? (Sv.lookoutAt(g, g.x, g.y) ? "You already have a lookout here" : (g.lookouts || []).length >= d.max ? "You cannot keep up more than " + d.max + " lookouts" : "")
+        : kind === "bench" ? (Sv.benchAt(g, g.x, g.y) ? "You already have a workbench here" : (g.benches || []).length >= d.max ? "You cannot keep up more than " + d.max + " workbenches" : "")
         : (Sv.gardenAt(g, g.x, g.y) ? "You already have a garden plot here" : (g.gardens || []).length >= d.max ? "You cannot keep up more than " + d.max + " garden plots" : "");
       add(kind === "hut" ? "Upgrade shelter to a hut" : "Build a " + d.name, kind,
         Object.entries(d.make).map(([m, c]) => c + " " + m).join(", ") + "; " + d.info, buildWhy(kind, hereBad), kind === "hut" ? "upgrade my shelter to a hut" : "build a " + d.name); };
@@ -162,7 +169,7 @@ ${m || "(no memory yet)"}`;
         lack(W.shelter) || (Sv.caveHere(g, world) ? "The cave already shelters you here" : Sv.sheltered(g) ? "You already have a shelter here" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Build a drying rack", "rack", W.rack + " wood, on this tile; dried food keeps about ten days",
         lack(W.rack) || (Sv.rackAt(g, g.x, g.y) ? "You already have a rack here" : (g.racks || []).length >= Sv.MAX_RACKS ? "You cannot keep up more than " + Sv.MAX_RACKS + " racks" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
-      buildAdd("hut"); buildAdd("storage"); buildAdd("lookout"); buildAdd("garden");
+      buildAdd("hut"); buildAdd("storage"); buildAdd("lookout"); buildAdd("garden"); buildAdd("bench");
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
         lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ["rain", "storm", "thunder"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : ""));
       for (const k of ["snare", "fishtrap"]) { const d = Sv.TRAPS[k];
@@ -171,7 +178,7 @@ ${m || "(no memory yet)"}`;
       if ((g.traps || []).length) add("Check traps", "check", "take any catch and reset; a catch left too long may be robbed", "", "check the traps");
       add("Carve a spear", "spear", W.spear + " wood, better fishing and hunting (" + Sv.TOOLS.spear.uses + " uses)",
         lack(W.spear) || (Sv.hasTool(g, "spear") ? "You already have a spear (" + Sv.toolUses(g, "spear") + " uses left)" : ""));
-      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + ", a drying rack " + W.rack + ", a spear " + W.spear + " and a signal fire " + W.signal + ". With leaves it also makes traps, and buildings: a hut upgrades a shelter (6 wood, 4 leaves, 1 hide), a storage pit keeps food at half ageing, a lookout spots places and weather, and a garden plot grows berries.";
+      info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + ", a drying rack " + W.rack + ", a spear " + W.spear + " and a signal fire " + W.signal + ". With leaves it also makes traps, and buildings: a hut upgrades a shelter (6 wood, 4 leaves, 1 hide), a storage pit keeps food at half ageing, a lookout spots places and weather, a garden plot grows berries, and a workbench (4 wood, 2 stones) is where advanced tools and arrows are made. A saw turns chopping into planks, which pay a building's wood share.";
     } else if (Sv.ITEMS[item].eat && !Sv.ITEMS[item].eat.cooksTo) {
       if (item === "cooked") add("Cook all raw food", "cook", "turns raw food into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       if (item === "dried") add("Collect dried food", "collect", "take what has dried on the rack", (g.drying || []).some(d => g.time >= d.done) ? "" : (g.drying || []).length ? "Nothing on the rack is ready yet" : "Nothing is drying on a rack");
@@ -203,7 +210,7 @@ ${m || "(no memory yet)"}`;
           lack0(Sv.BED.leaves) || (Sv.bedHere(g) ? "You already have a bed here" : code === "R" ? "The rocks are too hard" : code === "M" ? "The swamp is too wet" : code === "W" ? "You cannot make a bed on water" : ""));
       }
       for (const [key, d] of garments) {
-        const recipe = Object.entries(d.make), lacking = recipe.find(([m, c]) => g.inv[m] < c);
+        const recipe = Object.entries(Sv.garmentMake(g, key)), lacking = recipe.find(([m, c]) => g.inv[m] < c);
         add("Make a " + d.name, { act: "make", item: key }, recipe.map(([m, c]) => c + " " + m).join(", ") + ", " + Math.round(d.warm * 100) + "% warmer, sheds " + Math.round(d.rain * 100) + "% of rain",
           (lacking ? "Needs " + lacking[1] + " " + lacking[0] + " (you have " + g.inv[lacking[0]] + ")" : "") || (g.worn[d.slot] === key || (g.gear || []).includes(key) ? "You already have a " + d.name : ""), "make a " + d.name);
       }
@@ -213,8 +220,10 @@ ${m || "(no memory yet)"}`;
         else add((left === 0 ? "Remake a " : "Make a ") + "fishing line", { act: "make", item: "line" }, "4 leaves, 1 wood; fishing is 15% likelier (" + t.uses + " uses)",
           left > 0 ? "You already have one (" + left + " uses left)" : lack0(4) || (g.inv.wood < 1 ? "Needs 1 wood (you have " + g.inv.wood + ")" : ""), "make a fishing line");
       }
+      if (item === "leaves") { toolAdd("rod"); toolAdd("bow"); }
+      if (item === "feathers") { toolAdd("needle"); add("Make arrows", { act: "make", item: "arrows" }, "1 wood and 1 feather make 3 arrows at a workbench", n < 1 || g.inv.wood < 1 ? "Needs 1 wood and 1 feather" : Sv.benchHere(g) ? "" : "Needs a workbench: stand at one", "make arrows"); }
       if (item === "leaves" || item === "hides") { buildAdd("hut"); if (item === "leaves") { buildAdd("lookout"); buildAdd("garden"); } }
-      info = "You carry " + n + " " + item + ". " + (item === "feathers" ? "Feathers come from birds' nests and hunted birds; six of them and two leaves sew a feather cloak, warm and rain-shedding. " : item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor), and twisted leaves make a fishing line. " : "Hides come from deer, boar and goats. ")
+      info = "You carry " + n + " " + item + ". " + (item === "feathers" ? "Feathers come from birds' nests and hunted birds; six of them and two leaves sew a feather cloak, warm and rain-shedding, one with leaves makes a sewing kit that halves garment costs, and one with wood fletches 3 arrows at a workbench. " : item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor), twisted leaves make a fishing line, and leaves string a fishing rod or a bow at a workbench. " : "Hides come from deer, boar and goats. ")
         + "Garments keep the cold out and the rain off, and wear thin with work and foul weather; heavy ones are hot at midday.";
     } else if (Sv.ITEMS[item].holds) {
       const cap = Sv.waterCap(g), w = Sv.carried(g), know = Sv.knows(g, "boil"), risk = Sv.sickRisk(g, w.risk);
@@ -231,21 +240,32 @@ ${m || "(no memory yet)"}`;
         g.inv.flask ? "You already have a bamboo flask" : lack0(1) || (g.inv.leaves < 1 ? "Needs 1 leaves (you have " + g.inv.leaves + ")" : ""), "make a flask");
       info = "You carry " + n + " bamboo. Foraging in the forest turns it up. A length of it, stopped with leaves, makes a flask that holds 2 drinks and can boil water over a fire.";
     } else if (item === "stones") {
-      for (const k of ["axe", "knife"]) {
-        const t = Sv.TOOLS[k], left = Sv.toolUses(g, k), mend = Sv.repairCost(g, k);
-        if (mend) add("Mend your " + t.name, { act: "repair", item: k }, Object.entries(mend).map(([m, c]) => c + " " + m).join(", ") + "; " + left + " of " + t.uses + " uses left",
-          Object.entries(mend).some(([m, c]) => g.inv[m] < c) ? "Needs " + Object.entries(mend).map(([m, c]) => c + " " + m).join(" and ") : "", "mend my " + t.name);
-        else add((left === 0 ? "Remake a " : "Make a ") + t.name, { act: "make", item: k }, Object.entries(t.make).map(([m, c]) => c + " " + m).join(", ") + "; " + t.info + " (" + t.uses + " uses)",
-          left > 0 ? "You already have one (" + left + " uses left)" : Object.entries(t.make).some(([m, c]) => g.inv[m] < c) ? "Needs " + Object.entries(t.make).map(([m, c]) => c + " " + m).join(" and ") : "", "make a " + t.name);
-      }
+      for (const k of ["axe", "knife", "hammer", "saw", "shovel", "mortar"]) toolAdd(k);
       add("Make a clay pot", { act: "make", item: "pot" }, "3 stones; holds 4 drinks", g.inv.pot ? "You already have a clay pot" : lack0(3), "make a clay pot");
-      buildAdd("firepit"); buildAdd("storage");
+      buildAdd("firepit"); buildAdd("storage"); buildAdd("bench");
       const held = Object.keys(Sv.TOOLS).filter(k => Sv.hasTool(g, k)).map(k => Sv.TOOLS[k].name + " (" + Sv.toolUses(g, k) + " uses left)");
-      info = "You carry " + n + " stones. Four stones ring a firepit whose fires burn longer and light in a storm, and stones line a storage pit. Knapped stone makes a stone axe (2 stones, 1 wood; chop brings in one more wood) and a stone knife (2 stones; a kill gives more meat and hides), and 3 stones make a clay pot. Tools wear out with use; mend one for about half its recipe before it breaks."
+      info = "You carry " + n + " stones. Four stones ring a firepit whose fires burn longer and light in a storm, stones line a storage pit, and 4 wood and 2 stones build a workbench. Knapped stone makes a stone axe (2 stones, 1 wood; chop brings in one more wood) and a stone knife (2 stones; a kill gives more meat and hides) by hand, and 3 stones make a clay pot. At a workbench, stone also makes a hammer (building two ticks faster), a saw (planks from chopping), a shovel (clay, faster digging) and a mortar (medicine from herbs). Tools wear out with use; mend one for about half its recipe before it breaks."
         + (held.length ? " You have a " + held.join(", a ") + "." : "");
     } else if (item === "herbs") {
-      add("Treat wounds", "treat", "uses 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
-      info = "You carry " + n + " herbs. One treats an injury or an illness. Foraging finds them, most often in swamps.";
+      add("Treat wounds", "treat", "uses 1 medicine first, else 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
+      add("Make medicine", { act: "make", item: "medicine" }, "grind 2 herbs in a mortar; treats injury and illness together", n < 2 ? "Needs 2 herbs (you have " + n + ")" : Sv.hasTool(g, "mortar") ? "" : "Needs a mortar (made at a workbench)", "make medicine");
+      info = "You carry " + n + " herbs. One treats an injury or an illness; two ground in a mortar make medicine that treats both together. Foraging finds them, most often in swamps.";
+    } else if (item === "planks") {
+      buildAdd("hut"); buildAdd("storage"); buildAdd("lookout"); buildAdd("garden"); buildAdd("bench");
+      info = "You carry " + n + " planks, sawn while chopping with a saw. Planks pay the wood share of any building, and are spent before logs.";
+    } else if (item === "clay") {
+      add("Make clay bricks", { act: "make", item: "bricks" }, "2 clay make 2 bricks; bricks pay the stone share of a building", n < 2 ? "Needs 2 clay (you have " + n + ")" : "", "make clay bricks");
+      info = "You carry " + n + " clay, dug from a swamp or wet shore sand (a shovel digs faster and deeper). Two lumps shape into 2 bricks.";
+    } else if (item === "bricks") {
+      buildAdd("firepit"); buildAdd("storage"); buildAdd("bench");
+      info = "You carry " + n + " clay bricks. Bricks pay the stone share of any building, and are spent before stones.";
+    } else if (item === "arrows") {
+      add("Make arrows", { act: "make", item: "arrows" }, "1 wood and 1 feather make 3 arrows at a workbench", g.inv.wood < 1 || g.inv.feathers < 1 ? "Needs 1 wood and 1 feather" : Sv.benchHere(g) ? "" : "Needs a workbench: stand at one", "make arrows");
+      info = "You carry " + n + " arrows. With a bow, a hunt is likelier and nothing charges or bites: the shot is taken from a distance, one arrow a hunt.";
+    } else if (item === "medicine") {
+      add("Treat wounds", "treat", "uses 1 medicine: injury and illness together", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
+      add("Make medicine", { act: "make", item: "medicine" }, "grind 2 herbs in a mortar", g.inv.herbs < 2 ? "Needs 2 herbs (you have " + g.inv.herbs + ")" : Sv.hasTool(g, "mortar") ? "" : "Needs a mortar (made at a workbench)", "make medicine");
+      info = "You carry " + n + " medicine, ground from herbs in a mortar. One dose eases an injury and an illness together, better than a raw herb.";
     } else info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + ".";
     const get = GATHER[item];
     if (get) add(get[0], get[1], get[2]);
@@ -333,6 +353,8 @@ ${m || "(no memory yet)"}`;
     lookout: ["Poles lashed against the sky.", "The island spreads out below."],
     climb: ["Wind in your face, the whole island below.", "You read the island from above."],
     garden: ["Turned soil and a stick fence.", "A little plot, waiting."],
+    bench: ["A flat top, squared and steady.", "Room to work, at last."],
+    dig: ["Wet earth under the nails.", "The clay comes up clean."],
     plant: ["Berries pressed into dark soil.", "Now rain and patience."],
     harvest: ["Ripe berries, warm from the sun.", "The plot pays back its planting."],
     wait: ["The tide creeps along the shore.", "Clouds drift by."]

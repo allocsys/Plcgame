@@ -10,7 +10,8 @@
 //  risky          gathering it can hurt, so it is only gathered ahead by someone fit
 //  ages           what happens in an abandoned camp: "keep", "decay" (slowly) or nothing (rots)
 //  holds, boils   a water container: drinks it carries, and whether carried water can be boiled in it
-//  make           materials the `make` action builds it from (containers; garments and tools live in survival.js)
+//  make           materials the `make` action builds it from (containers and worked goods; garments and tools live in survival.js)
+//  yields         how many one `make` gives (default 1)   bench  making it needs a workbench   mortar  making it needs a mortar tool
 (function () {
   "use strict";
   const ITEMS = {
@@ -30,7 +31,12 @@
     shell: { name: "Turtle shell", icon: "shell", words: ["shells", "shell", "turtle shell"], from: "hunt", get: ["Hunt for a shell", "turtles on the shore leave a shell"], holds: 1, ages: "keep" },
     bamboo: { name: "Bamboo", icon: "bamboo", words: ["bamboo"], from: "forage", get: ["Look for bamboo", "forage in the forest"], ahead: "forest", ages: "keep" },
     flask: { name: "Bamboo flask", icon: "flask", words: ["flask", "flasks", "bamboo flask"], from: "make", get: ["Make a flask", "1 bamboo and 1 leaves; holds 2 drinks"], holds: 2, boils: true, make: { bamboo: 1, leaves: 1 }, ages: "keep" },
-    pot: { name: "Clay pot", icon: "claypot", words: ["pot", "pots", "clay pot"], from: "make", get: ["Make a clay pot", "3 stones; holds 4 drinks"], holds: 4, boils: true, make: { stones: 3 }, ages: "keep" }
+    pot: { name: "Clay pot", icon: "claypot", words: ["pot", "pots", "clay pot"], from: "make", get: ["Make a clay pot", "3 stones; holds 4 drinks"], holds: 4, boils: true, make: { stones: 3 }, ages: "keep" },
+    planks: { name: "Planks", icon: "planks", words: ["planks", "plank"], from: "chop", get: ["Saw planks", "chop in the forest with a saw; planks pay the wood share of a building"], ahead: "forest", ages: "decay" },
+    clay: { name: "Clay", icon: "clay", words: ["clay"], from: "dig", get: ["Dig clay", "dig in a swamp or on the shore; a shovel digs faster and deeper"], ahead: "swamp", ages: "keep" },
+    bricks: { name: "Clay bricks", icon: "bricks", words: ["bricks", "brick", "clay bricks"], from: "make", get: ["Make clay bricks", "2 clay makes 2 bricks; bricks pay the stone share of a building"], ahead: "swamp", make: { clay: 2 }, yields: 2, ages: "keep" },
+    arrows: { name: "Arrows", icon: "arrows", words: ["arrows", "arrow"], from: "make", get: ["Make arrows", "1 wood and 1 feather make 3 arrows at a workbench"], ahead: "bench", make: { wood: 1, feathers: 1 }, yields: 3, bench: true, ages: "keep" },
+    medicine: { name: "Medicine", icon: "medicine", words: ["medicine"], from: "make", get: ["Make medicine", "grind 2 herbs in a mortar; treats injury and illness together"], ahead: "forage", make: { herbs: 2 }, mortar: true, ages: "keep" }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = ITEMS;
   else globalThis.Items = ITEMS;

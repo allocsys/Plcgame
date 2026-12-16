@@ -156,7 +156,7 @@
   function healthDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || HEALTH_SKIP.includes(goal) || !(s.injury || s.illness)) return null;
     const what = s.injury >= s.illness ? "injury" : "illness", severe = Math.max(s.injury, s.illness) >= SEVERE;
-    if (s.inv.herbs) return { say: temper(s) + "I treat my " + what + " before going on.", tries: 0 };
+    if (s.inv.herbs || s.inv.medicine) return { say: temper(s) + "I treat my " + what + " before going on.", tries: 0 };
     if (s.healTry === q.dayNum(s.time)) return null;
     const knows = q.knows(s, "treat"), tries = knows && q.hasNear(s, "forage") ? TRIES : 0;
     if (!knows || (!tries && !severe)) return null;
@@ -219,7 +219,7 @@
   // Tools kept in repair. Before a job that uses a known tool which is broken or nearly worn out, he gathers what it needs
   // and remakes or mends it first (the step's own prep does the gathering). Not when the job in hand is the making itself,
   // and not for a tool he has never had: that is ordered, or learned for the spear (wantsSpear in survival.js).
-  const TOOL_SKIP = ["make", "repair", "spear", "gather"];
+  const TOOL_SKIP = ["make", "repair", "spear", "gather", "bench"]; // building the bench itself never waits on a hammer mended at it
   function toolDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || TOOL_SKIP.includes(goal) || TOOL_SKIP.includes(act)) return null;
     const work = q.toolWork?.(s, act) || [];
@@ -281,7 +281,7 @@
   // hungry with nothing ready to eat, he fetches stored food or harvests a ripe plot before looking
   // elsewhere; with a surplus in the pack and a pit near, he stashes it to age slowly; an empty plot
   // and berries to spare, he plants. Building one unasked is never done: that is ordered.
-  const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "lookout", "garden", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill"];
+  const BUILD_SKIP = ["stash", "retrieve", "plant", "harvest", "hut", "storage", "firepit", "lookout", "garden", "bench", "dig", "climb", "eat", "cook", "sleep", "goto", "drink", "boil", "fill"];
   const BUILD_RANGE = 6;
   function buildingDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || BUILD_SKIP.includes(goal)) return null;

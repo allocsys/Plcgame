@@ -144,7 +144,7 @@ test("a whole turn: AI plan in, engine runs it, log and history out", () => {
 
 test("the prompt tells the AI to use goto kinds instead of guessing coordinates, and a goto kind survives readReply", () => {
   const { world } = T.fresh(3), p = T.system(world, Mem.emptyMem());
-  assert.ok(p.includes('"to":"water|forest|rocks|sand|grass|swamp|hills|fire|shelter|remains|rack|trap|wreck|cave|spring|hut|storage|firepit|lookout|garden"'));
+  assert.ok(p.includes('"to":"water|forest|rocks|sand|grass|swamp|hills|fire|shelter|remains|rack|trap|wreck|cave|spring|hut|storage|firepit|lookout|garden|bench"'));
   assert.ok(p.includes("Do NOT guess coordinates"));
   const r = T.readReply(JSON.stringify({ narration: "x", steps: [{ act: "goto", to: "lake" }, { act: "fish" }], choices: [] }), world);
   assert.deepEqual(r.plan.steps, [{ act: "goto", to: "water" }, { act: "fish" }]);
@@ -276,11 +276,11 @@ test("itemMenu: wood explains what is missing for each build", () => {
   const { world, g } = T.fresh(3);
   const why = () => T.itemMenu("wood", g, world).actions.filter(a => a.cmd !== "chop" && a.cmd !== "stoke").map(a => a.why);
   g.inv.wood = 1;
-  assert.deepEqual(why().map(w => /^Needs \d+ wood \(you have 1\)$/.test(w)), [true, true, true, true, true, true, true, true, false, false, false]); // fire, shelter, rack, hut, storage, lookout, garden, signal; the spear needs only the 1 wood he has; traps want leaves too
+  assert.deepEqual(why().map(w => /^Needs \d+ wood \(you have 1(, planks count)?\)$/.test(w)), [true, true, true, true, true, true, true, true, true, false, false, false]); // fire, shelter, rack, hut, storage, lookout, garden, workbench, signal; the spear needs only the 1 wood he has; traps want leaves too
   g.inv.wood = 10;
-  assert.deepEqual(why(), ["", "", "", "Needs 4 leaves (you have 0)", "Needs 2 stones (you have 0)", "Needs 2 leaves (you have 0)", "Needs 3 leaves (you have 0)", "", "Needs 2 wood and 2 leaves", "Needs 3 wood and 3 leaves", ""]); // hut, storage, lookout and garden also want leaves or stones
+  assert.deepEqual(why(), ["", "", "", "Needs 4 leaves (you have 0)", "Needs 2 stones (you have 0, bricks count)", "Needs 2 leaves (you have 0)", "Needs 3 leaves (you have 0)", "Needs 2 stones (you have 0, bricks count)", "", "Needs 2 wood and 2 leaves", "Needs 3 wood and 3 leaves", ""]); // hut, storage, lookout, garden and workbench also want leaves or stones
   g.signalDays = [Sv.dayNum(g.time)];
-  assert.match(why()[7], /already lit a signal today/);
+  assert.match(why()[8], /already lit a signal today/);
   g.fires = [{ x: g.x, y: g.y, until: g.time + 9 }];
   assert.match(why()[0], /already burning/);
   g.shelters = [g.x + "," + g.y];
