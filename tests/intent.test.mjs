@@ -118,7 +118,7 @@ test("plans with quantities and clothes survive the sanitizer unchanged", () => 
 });
 
 test("a quantity repeats the act until the pack holds enough, and says when it falls short", () => {
-  const world = Sv.genWorld(3), sure = () => 0.01, run = (t, inv = {}) => { const g = Sv.newGame(world); Object.assign(g.inv, inv); const r = Sv.runPlan(g, world, I.parse(t), sure); return { g, r }; };
+  const world = Sv.genWorld(3), sure = () => 0.2, run = (t, inv = {}) => { const g = Sv.newGame(world); Object.assign(g.inv, inv); const r = Sv.runPlan(g, world, I.parse(t), sure); return { g, r }; };
   assert.ok(run("gather 6 wood", { wood: 1 }).g.inv.wood >= 7);
   const until = run("chop wood until i have 8", { wood: 3 }).g.inv.wood;
   assert.ok(until >= 8 && until < 10, "wood " + until);

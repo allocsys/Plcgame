@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 const S = createRequire(import.meta.url)("../survival.js");
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 const ALWAYS = () => 0, NEVER = () => 0.999;
+// A roll that succeeds without being a stroke of luck (ALWAYS, at 0, is the luckiest roll there is: one extra in the haul).
+const SOLID = () => 0.2;
 
 // A tiny hand-made world: lake top-left, forest top-right, rocks bottom-right, grass elsewhere.
 //   x: 0 1 2 3 4 5
@@ -119,31 +121,31 @@ test("chance: base, terrain bonus, injury and unlit night penalties, always with
 });
 
 test("fish needs water next to you, and the roll decides", () => {
-  assert.equal(S.doAct(at(3, 3), W, "fish", ALWAYS).ok, false);
+  assert.equal(S.doAct(at(3, 3), W, "fish", SOLID).ok, false);
   const ok = at(1, 2); // (1,1) is sand, water is at (0,1)? (1,2) has sand above, not water
-  assert.equal(S.doAct(ok, W, "fish", ALWAYS).ok, false);
+  assert.equal(S.doAct(ok, W, "fish", SOLID).ok, false);
   const shore = at(1, 1);
-  assert.equal(S.doAct(shore, W, "fish", ALWAYS).ok, true);
+  assert.equal(S.doAct(shore, W, "fish", SOLID).ok, true);
   assert.equal(shore.inv.fish, 1);
   const miss = at(1, 1);
-  assert.equal(S.doAct(miss, W, "fish", NEVER).ok, false);
+  assert.equal(S.doAct(miss, W, "fish", () => 0.9).ok, false);
   assert.equal(miss.inv.fish, 0);
   assert.equal(miss.time, 3, "a failed attempt still costs time");
 });
 
 test("forage, chop and hunt need the right terrain", () => {
-  assert.equal(S.doAct(at(0, 3), W, "chop", ALWAYS).ok, false);
+  assert.equal(S.doAct(at(0, 3), W, "chop", SOLID).ok, false);
   const f = at(3, 0);
-  assert.equal(S.doAct(f, W, "chop", ALWAYS).ok, true);
+  assert.equal(S.doAct(f, W, "chop", SOLID).ok, true);
   assert.equal(f.inv.wood, 2);
-  assert.equal(S.doAct(at(5, 3), W, "forage", ALWAYS).ok, false, "rocks");
+  assert.equal(S.doAct(at(5, 3), W, "forage", SOLID).ok, false, "rocks");
   const g = at(2, 2);
   const r = S.doAct(g, W, "forage", seq(0, 0.5, 0.99));
   assert.equal(r.ok, true);
   assert.ok(g.inv.berries >= 1 && g.inv.berries <= 3);
   assert.equal(g.inv.herbs, 0, "herbs only in forest");
   const h = at(3, 1);
-  assert.equal(S.doAct(h, W, "hunt", ALWAYS).ok, true);
+  assert.equal(S.doAct(h, W, "hunt", SOLID).ok, true);
   assert.equal(h.inv.meat, 1);
 });
 
@@ -260,7 +262,7 @@ test("sanitizePlan keeps only menu acts, in-bounds points and caps lengths", () 
 test("runPlan walks the route then runs the steps, costing ticks", () => {
   const s = at(2, 2);
   const plan = S.sanitizePlan({ route: [[1, 1]], steps: ["fish", "fish"] }, W);
-  const r = S.runPlan(s, W, plan, ALWAYS);
+  const r = S.runPlan(s, W, plan, SOLID);
   assert.deepEqual([s.x, s.y], [1, 1]);
   assert.equal(s.inv.fish, 2);
   assert.equal(r.stopped, null);
@@ -394,15 +396,15 @@ test("a wrong or missing route does not matter: fish walks to the shore first, t
 });
 
 test("drink, chop, hunt and forage also walk to the right place by themselves", () => {
-  const run = (act, from) => { const s = at(...from), r = S.runPlan(s, W, S.sanitizePlan({ steps: [act] }, W), ALWAYS); return { s, r } };
+  const run = (act, from) => { const s = at(...from), r = S.runPlan(s, W, S.sanitizePlan({ steps: [act] }, W), SOLID); return { s, r } };
   assert.ok(S.atKind(run("drink", [4, 4]).s, W, "water", ...[run("drink", [4, 4]).s.x, run("drink", [4, 4]).s.y]));
   const chop = run("chop", [0, 3]);
   assert.equal(W.rows[chop.s.y][chop.s.x], "F"); assert.equal(chop.s.inv.wood, 2);
   assert.equal(W.rows[run("hunt", [0, 3]).s.y][run("hunt", [0, 3]).s.x], "F");
   const sand = { start: [0, 0], seed: 1, rows: ["SSGG", "SSGG"] }, s = S.newGame(sand);
-  S.runPlan(s, sand, S.sanitizePlan({ steps: ["forage"] }, sand), ALWAYS);
+  S.runPlan(s, sand, S.sanitizePlan({ steps: ["forage"] }, sand), SOLID);
   assert.equal(sand.rows[s.y][s.x], "G", "forage needs grass or forest: it left the sand");
-  const there = at(2, 2), r = S.runPlan(there, W, S.sanitizePlan({ steps: ["forage"] }, W), ALWAYS);
+  const there = at(2, 2), r = S.runPlan(there, W, S.sanitizePlan({ steps: ["forage"] }, W), SOLID);
   assert.deepEqual(r.events.map(e => e.act), ["forage"], "already on grass: no walk");
 });
 
@@ -514,7 +516,8 @@ test("a storm will not let you light a fire in the open (and costs no wood); rai
 });
 
 test("outdoor work is harder in bad weather unless you are under a shelter", () => {
-  const p = (kind, o = {}) => S.chance(at(2, 2, { time: hour(dayOf(kind), 4), ...o }), "fish", W);
+  // The luck of the day moves every chance a little; take it out to see the weather alone.
+  const p = (kind, o = {}) => { const g = at(2, 2, { time: hour(dayOf(kind), 4), ...o }); return S.chance(g, "fish", W) - S.FORTUNE * S.fortune(g); };
   const clear = S.chance(at(2, 2, { time: hour(1, 4) }), "fish", W);
   assert.equal(clear, S.ACTS.fish.base);
   assert.ok(Math.abs(p("rain") - (clear - S.WEATHER.rain.work)) < 1e-9);
@@ -557,7 +560,7 @@ test("swamp and hills appear, and a deer spot can be hunted outside the forest",
   assert.ok(all.includes("M") && all.includes("H"));
   const w = { rows: Array(24).fill("G".repeat(24)), start: [0, 0], seed: 3 }, deer = S.animals(w).find(a => a.kind === "deer");
   const g = S.newGame(w); g.x = deer.x; g.y = deer.y;
-  assert.ok(S.doAct(g, w, "hunt", () => 0).ok);
+  assert.ok(S.doAct(g, w, "hunt", SOLID).ok);
   assert.equal(g.inv.meat, 2);
 });
 
@@ -597,7 +600,7 @@ test("a plan may name the food to eat; anything else is dropped", () => {
   assert.deepEqual(p.steps, [{ act: "eat", item: "berries" }, { act: "eat" }, { act: "eat" }, { act: "fish" }]);
   const s = at(2, 2, { hunger: 40 });
   s.inv.cooked = 1; s.inv.berries = 1;
-  S.runPlan(s, W, p, ALWAYS);
+  S.runPlan(s, W, p, SOLID);
   assert.deepEqual([s.inv.berries, s.inv.cooked], [0, 0], "the named berries went first, then the best food");
 });
 
