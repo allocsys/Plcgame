@@ -153,6 +153,7 @@ export function cleanNewcomer(v, time, heroChar) {
 function newcomerActor(s) {
   const n = s.newcomer, hero = heroOf(s), def = ARRIVALS[n.kind];
   const actor = makeActor(n.char, n.x, n.y);
+  actor.stance = "work"; // recruits help with camp work by default (#10); a guard counter overrides it
   actor.rel = cleanRel(n.rel, n.char, hero.char);
   actor.hunger = def.hunger; actor.thirst = def.thirst; actor.energy = def.energy;
   actor.askWaitAt = Number.isInteger(n.askWaitAt) ? n.askWaitAt : null;
