@@ -245,6 +245,13 @@ export function createParty(D) {
     const parsed = Intent.parseProposal(text, names);
     if (!parsed) return false;
     if (parsed.ration) { D.add("you", "> " + text); setRationFromText(parsed.ration); return true; }
+    // "everyone gather stones": the same proposal to each living companion, each answering for themselves.
+    if (parsed.all && parsed.proposal) {
+      const crew = companions();
+      if (!crew.length) return false;
+      for (const a of crew) propose(a, parsed.proposal, text.replace(/^(?:(?:ask|tell|get) )?(?:everyone|everybody|all of you|all)(?: to)?[, ]*/i, ""), false);
+      return true;
+    }
     const actor = companions().find(a => Survival.actorName(a) === parsed.who) || companions()[0];
     if (!actor || !parsed.proposal) return false;
     propose(actor, parsed.proposal, text.replace(/^[^,]+,\s*/, ""), false);
