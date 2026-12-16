@@ -275,7 +275,7 @@
     drink:   { ticks: 1, base: null, needs: "water next to you", info: "drink (risky unless a fire boils it)" },
     eat:     { ticks: 1, base: null, needs: "food in the pack", info: "eat the best food you carry" },
     cook:    { ticks: 2, base: null, needs: "a fire next to you and raw fish or meat", info: "cook all raw food" },
-    fire:    { ticks: 3, base: null, needs: WOOD.fire + " wood", info: "light a campfire (burns " + FIRE_TICKS + " ticks)" },
+    fire:    { ticks: 3, base: 0.8,  needs: WOOD.fire + " wood", info: "light a campfire (burns " + FIRE_TICKS + " ticks; wet wood and a poor hand may fail)" },
     shelter: { ticks: 6, base: null, needs: WOOD.shelter + " wood", info: "build a shelter on this tile" },
     sleep:   { ticks: 8, base: null, needs: "nothing (a shelter and fire make it safe)", info: "sleep 8 ticks" },
     treat:   { ticks: 2, base: null, needs: "herbs and an injury or illness", info: "use a herb to treat" },
@@ -287,16 +287,41 @@
   // Menu text for the prompt: what the AI may choose from.
   const menuText = () => ACT_NAMES.map(a => a + " - " + ACTS[a].info + " [needs " + ACTS[a].needs + "]").join("\n");
 
-  // Chance of an act working right now: base, minus injury, illness and unlit night work, kept within 5%..95%.
+  // Which skill each act draws on. Each level adds SKILL_STEP to the chance and takes SKILL_FAST off the time (never below half).
+  const ACT_SKILL = { forage: "foraging", fish: "fishing", hunt: "hunting", chop: "building", shelter: "building", fire: "firemaking", signal: "firemaking", spear: "crafting", cook: "cooking", treat: "medicine" };
+  const SKILL_STEP = 0.04, SKILL_FAST = 0.05, WEAK_COST = 0.05;
+  const skillOf = (s, act) => ACT_SKILL[act] ? Ch.levelOf(s.xp?.[ACT_SKILL[act]]) : 0;
+  // Time an act takes for this character: skilled hands are quicker.
+  const ticksFor = (s, act) => { const t = ACTS[act].ticks; return t < 2 ? t : Math.max(Math.ceil(t / 2), Math.round(t * (1 - SKILL_FAST * skillOf(s, act)))); };
+  // Tired, hungry or thirsty (each below LOW) all make work harder.
+  const weak = s => (s.energy < LOW) + (s.hunger < LOW) + (s.thirst < LOW);
+  // Wood stays dry under cover or in dry weather; rain and storm soak it.
+  const dry = s => sheltered(s) || !["rain", "storm"].includes(weatherOf(s));
+
+  // Chance of an act working right now: base, plus terrain, spear, skill and traits, minus injury, illness, weakness, unlit night work
+  // and bad weather (a shelter keeps weather out), kept within 5%..95%. Fire is about dry tinder, not light or sky: it ignores night and weather
+  // work penalties and loses 20% on wet wood instead.
   function chance(s, act, world) {
     const a = ACTS[act];
     if (!a || a.base == null) return 1;
     const code = tile(world, s.x, s.y);
     const bonus = (act === "forage" && code === "F" ? 0.15 : 0) + (act === "hunt" && gameAt(world, s.x, s.y) === "deer" ? 0.2 : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
     const spear = s.spear ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0;
-    const m = mods(s);
-    let p = a.base + bonus + spear + m.work + (act === "hunt" ? m.sneak : 0) - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
+    const m = mods(s), hurt = 0.1 * s.injury + 0.1 * s.illness + WEAK_COST * weak(s);
+    let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt;
+    if (act === "fire") p += (dry(s) ? 0 : -0.2) + (sheltered(s) ? 0.05 : 0);
+    else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) : 0) - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
+  }
+
+  // A boar that has noticed you charges. You fight if that is the better bet, otherwise you run. Odds come from fighting, a spear, sneaking
+  // (quiet feet get you away), build and condition.
+  function boarOdds(s) {
+    const m = mods(s), fit = 0.1 * s.injury + WEAK_COST * weak(s), sneak = Ch.levelOf(s.xp?.sneaking), fight = Ch.levelOf(s.xp?.fighting);
+    return {
+      fight: clamp(0.25 + 0.06 * fight + (s.spear ? 0.2 : 0) + m.work - fit, 0.05, 0.9),
+      flee: clamp(0.45 + 0.04 * sneak + m.sneak - fit, 0.1, 0.9)
+    };
   }
 
   // The kind of place an act needs you to stand at, when you are not there yet and the act could otherwise work. null = nothing to do.
@@ -359,7 +384,7 @@
   const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
   const raw = s => s.inv.fish + s.inv.meat;
   // Which skills an act trains. A success teaches more than a failure; intelligence and traits set the speed.
-  const TRAINS = { forage: ["foraging"], fish: ["fishing"], hunt: ["hunting", "sneaking"], chop: ["building"], shelter: ["building"], fire: ["firemaking"], signal: ["firemaking"], spear: ["crafting"], cook: ["cooking"], treat: ["medicine"] };
+  const TRAINS = { fight: ["fighting"], flee: ["sneaking"], forage: ["foraging"], fish: ["fishing"], hunt: ["hunting", "sneaking"], chop: ["building"], shelter: ["building"], fire: ["firemaking"], signal: ["firemaking"], spear: ["crafting"], cook: ["cooking"], treat: ["medicine"] };
   const skill = (s, k) => Ch.levelOf(s.xp?.[k]);
   function train(s, act, ok) {
     const notes = [];
@@ -372,7 +397,7 @@
   }
   function doAct(s, world, act, rng = Math.random, opts = {}) {
     const t0 = s.time, ev = perform(s, world, act, rng, opts);
-    if (s.time > t0 && !(s.over && !s.escaped)) ev.gains = train(s, act, ev.ok);
+    if (s.time > t0 && !(s.over && !s.escaped)) { ev.gains = train(s, act, ev.ok); if (ev.enc) ev.gains.push(...train(s, ev.enc, ev.won)); }
     return ev;
   }
   // Do one non-walking act. Mutates state, rolls with rng. Returns { act, ok, msg, notes }.
@@ -382,14 +407,14 @@
     if (!a || act === "goto") return r(false, "Unknown action.");
     if (s.over) return r(false, "");
     const forest = code === "F", water = nearTile(world, s.x, s.y, "W"), inv = s.inv;
-    const spend = () => advance(s, a.ticks, "work", rng);
+    const spend = () => advance(s, ticksFor(s, act), "work", rng);
     const roll = () => rng() < chance(s, act, world);
     switch (act) {
       case "forage": {
         if (!atKind(s, world, "forage", s.x, s.y)) return r(false, "Nothing to forage here.");
         const ok = roll(), notes = spend();
         if (!ok) return r(false, "You find nothing edible.", notes);
-        const n = 1 + Math.floor(rng() * 3), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
+        const n = 1 + Math.floor(rng() * 3) + (skill(s, "foraging") >= 4 ? 1 : 0), herb = rng() < (code === "M" ? 0.4 : forest ? 0.2 : 0);
         inv.berries = Math.min(99, inv.berries + n); if (herb) inv.herbs = Math.min(99, inv.herbs + 1);
         return r(true, "You gather " + n + " berries" + (herb ? " and a herb" : "") + ".", notes);
       }
@@ -404,14 +429,26 @@
         if (!forest && !prey) return r(false, "There is nothing to hunt here.");
         const ok = roll(), notes = spend();
         if (ok) { inv.meat = Math.min(99, inv.meat + (prey ? 2 : 1)); return r(true, "You bring down " + (prey ? "a " + prey : "small game") + ".", notes); }
-        if (rng() < (prey === "boar" ? 0.4 : 0.2) && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
+        if (prey === "boar") {
+          if (rng() >= 0.6) return r(false, "The boar catches your scent and trots off.", notes);
+          // It charges: fight if that is the better bet, otherwise run.
+          const odds = boarOdds(s), enc = odds.fight > odds.flee ? "fight" : "flee", won = rng() < odds[enc], out = r(false, "", notes);
+          Object.assign(out, { enc, won });
+          if (won && enc === "fight") { inv.meat = Math.min(99, inv.meat + 3); out.ok = true; out.msg = "The boar charges. You stand your ground, drive it off and butcher it."; return out; }
+          if (won) { out.msg = "The boar charges. You slip away through the trees."; return out; }
+          if (s.injury < MAX_LEVEL) s.injury = level(s.injury + 1 + mods(s).hurt);
+          out.msg = enc === "fight" ? "The boar charges. You lose the fight and are hurt." : "The boar charges. You cannot outrun it and are hurt.";
+          return out;
+        }
+        if (rng() < 0.2 && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
         return r(false, "The game escapes.", notes);
       }
       case "chop": {
         if (!forest) return r(false, "You need a forest to gather wood.");
         const ok = roll(), notes = spend();
-        if (ok) inv.wood = Math.min(99, inv.wood + 2);
-        return r(ok, ok ? "You gather 2 wood." : "You find no usable wood.", notes);
+        const n = 2 + (skill(s, "building") >= 4 ? 1 : 0);
+        if (ok) inv.wood = Math.min(99, inv.wood + n);
+        return r(ok, ok ? "You gather " + n + " wood." : "You find no usable wood.", notes);
       }
       case "drink": {
         if (!water) return r(false, "There is no water next to you.");
@@ -445,7 +482,8 @@
         if (weatherOf(s) === "storm" && !sheltered(s)) return r(false, "The storm snuffs out your tinder. Build a shelter first.");
         if (inv.wood < WOOD.fire) return r(false, "You need " + WOOD.fire + " wood.");
         inv.wood -= WOOD.fire;
-        const notes = spend();
+        const ok = roll(), notes = spend();
+        if (!ok) { inv.wood += 1; return r(false, dry(s) ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.", notes); }
         s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + FIRE_TICKS }].slice(-6);
         return r(true, "You light a campfire.", notes);
       }
@@ -617,9 +655,9 @@
         // Not at the right place for this act (the plan's route was off or missing): walk to the nearest right place first.
         const kind = approach(s, world, cur.act);
         if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? "over" : "walk"; break; }
-        if (ctx.budget < ACTS[cur.act].ticks) { stopped = "time"; break; }
-        const hp0 = s.hp, ev = doAct(s, world, cur.act, rng, cur);
-        ctx.budget -= ACTS[cur.act].ticks;
+        if (ctx.budget < ticksFor(s, cur.act)) { stopped = "time"; break; }
+        const hp0 = s.hp, tm0 = s.time, ev = doAct(s, world, cur.act, rng, cur);
+        ctx.budget -= s.time - tm0;
         events.push(ev);
         if (!s.over && s.hp < hp0 && s.hp <= s.max * STOP_HP) { stopped = "hurt"; break; }
         if (!pre) break;
@@ -656,7 +694,7 @@
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
-    vitals, skill, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
+    vitals, skill, skillOf, ticksFor, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Survival = api;
