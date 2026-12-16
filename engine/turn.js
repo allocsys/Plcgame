@@ -172,7 +172,7 @@ ${m || "(no memory yet)"}`;
         lack(W.rack) || (Sv.rackAt(g, g.x, g.y) ? "You already have a rack here" : (g.racks || []).length >= Sv.MAX_RACKS ? "You cannot keep up more than " + Sv.MAX_RACKS + " racks" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       buildAdd("hut"); buildAdd("storage"); buildAdd("lookout"); buildAdd("garden"); buildAdd("bench");
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
-        lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ["rain", "storm", "thunder"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : ""));
+        ["rain", "storm", "thunder"].includes(Sv.weatherOf(g)) ? "The rain would drown it" : g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : lack(W.signal));
       for (const k of ["snare", "fishtrap"]) { const d = Sv.TRAPS[k];
         add("Set a " + d.name, { act: "set", item: k }, Object.entries(d.make).map(([m, c]) => c + " " + m).join(", ") + "; " + d.info + " (" + d.uses + " checks)",
           Object.entries(d.make).some(([m, c]) => g.inv[m] < c) ? "Needs " + Object.entries(d.make).map(([m, c]) => c + " " + m).join(" and ") : Sv.trapAt(g, g.x, g.y) ? "You already have a trap here" : (g.traps || []).length >= Sv.MAX_TRAPS ? "You cannot keep up more than " + Sv.MAX_TRAPS + " traps" : "", "set a " + d.name); }
@@ -233,7 +233,7 @@ ${m || "(no memory yet)"}`;
       const cap = Sv.waterCap(g), w = Sv.carried(g), know = Sv.knows(g, "boil"), risk = Sv.sickRisk(g, w.risk);
       add("Fill containers", "fill", "at the shore, the spring, in a swamp, or in rain", none || (cap > w.clean + w.dirty ? "" : "Your containers are already full"));
       add("Drink", "drink", "clean water first, then a source, then dirty", "");
-      add("Boil carried water", { act: "drink", boil: true }, "at a fire; dirty water becomes clean", w.dirty ? "" : "You carry no dirty water", "boil water");
+      add("Boil carried water", { act: "drink", boil: true }, "at a fire; dirty water becomes clean", !w.dirty ? "You carry no dirty water" : Sv.canBoil(g) ? "" : "Needs a pot or bamboo flask: a shell cannot boil it", "boil water");
       info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + (n > 1 ? "s" : "") + ". It holds " + Sv.ITEMS[item].holds + " drink" + (Sv.ITEMS[item].holds > 1 ? "s" : "") + (Sv.ITEMS[item].boils ? " and can boil water over a fire. " : "; a shell carries water but cannot boil it. ")
         + "Right now you carry " + w.clean + " clean and " + w.dirty + " dirty of " + cap + " drinks. "
         + (w.dirty ? know ? "The dirty water can make you ill, about " + odds(risk) + " times, unless you boil it first." : "You cannot say whether the dirty water is safe; boiling it would settle it."

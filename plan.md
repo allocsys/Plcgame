@@ -15,6 +15,7 @@ Update (2026-12-16): expansion chunk D (animals) is implemented on `feat/animals
 Update (2026-12-16): expansion chunk E (buildings) is implemented on `feat/buildings` off `1a3616f` (#130); chunks F-G below remain.
 Update (2026-12-16): expansion chunks F+G (workbenches, tools, items and flows) are implemented together on `feat/workbench-tools` off `2e4717f` (#131), since the items are the tools' flows; no expansion chunks remain.
 Update (2026-12-16): expansion chunk H (rope, salt, torch, raft — a second items-and-flows round, since F/G were already taken by workbenches and their goods) is implemented on `feat/items-flows` off `58f15f2` (#132); no expansion chunks remain.
+Update (2026-12-16): verification fixes (shell-only boil loop, signal refusal order, stale docs) are implemented on `fix/boil-shell-docs` off `df95b04` (#133), 541/541 tests pass.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase

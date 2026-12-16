@@ -593,9 +593,10 @@
         run(c, E) {
           const { s, code, r, inv, spend } = c;
           const { ESCAPE_SIGNALS, SIGNAL_TICKS, WOOD, dayNum, moodGrant } = E;
-          if (code !== "R") return r(false, "A signal fire needs high ground: go to the rocks.");
-          if (s.signalDays.includes(dayNum(s.time))) return r(false, "You already lit a signal today.");
+          // Rain and an already-lit signal refuse wherever he stands (prep does not walk him to the rocks then), so they come before the tile.
           if (E.raining(s)) return r(false, "The rain drowns the signal before it can smoke.");
+          if (s.signalDays.includes(dayNum(s.time))) return r(false, "You already lit a signal today.");
+          if (code !== "R") return r(false, "A signal fire needs high ground: go to the rocks.");
           if (inv.wood < WOOD.signal) return r(false, "You need " + WOOD.signal + " wood.");
           inv.wood -= WOOD.signal;
           const seen = E.shipToday(s), day = dayNum(s.time), notes = spend();
