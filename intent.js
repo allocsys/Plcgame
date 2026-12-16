@@ -8,7 +8,10 @@
 
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
-    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter"
+    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter",
+    // Hinglish and a few more names
+    jungle: "forest", van: "forest", pani: "water", paani: "water", nadi: "water", jheel: "water", talab: "water", samundar: "water", kinara: "water", kinaare: "water",
+    pahad: "hills", pahadi: "hills", ret: "sand", chattan: "rocks", chattaan: "rocks", daldal: "swamp", ghas: "grass", aag: "fire", ghar: "shelter"
   };
   const some = "(?: a| an| the| my| some| more)?";
   // Clothes by the names a player might type. "coat" alone is left to the AI: it could mean either coat.
@@ -25,20 +28,22 @@
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
     ["fire", `(?:light|make|build|start|kindle)${some} (?:camp ?)?fire|(?:camp ?)?fire|aag (?:jalao|lagao)`],
     ["shelter", `(?:build|make|put up|set up)${some} (?:shelter|hut|lean-to)|build|shelter|(?:ghar|jhopdi) banao`],
-    ["sleep", `(?:go to )?(?:sleep|rest|bed)(?: (?:a while|a bit|for the night))?|take a (?:nap|rest)|lie down|nap|so ?jao|aaram karo`],
-    ["wait", `wait(?: a (?:while|bit|moment))?|ruko`],
+    ["sleep", `(?:go to )?(?:sleep|rest|bed)(?: (?:a while|a bit|for the night))?|take a (?:nap|rest)|lie down|nap|get some (?:sleep|rest)|turn in|so ?jao|aaram karo`],
+    ["wait", `wait(?: a (?:while|bit|moment))?|stay put|hang around|hold on|ruko`],
     ["hunt", `(?:fight|attack|kill|spear)${boar}`, { fight: true }],
-    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar))?(?: (?:quietly|sneakily|carefully))?|(?:sneak up on|stalk|track)(?: a| the)? (?:deer|boar|animal|game|prey)|shikar karo`],
-    ["fish", `(?:go )?(?:fish|fishing|catch${some} fish)(?: (?:in|at) the (?:water|lake|river))?|(?:machli|machhli) (?:pakdo|pakadna)`],
+    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar))? (?:quietly|sneakily|carefully|stealthily|silently)|(?:sneak up on|stalk)(?: a| the)? (?:deer|boar|animal|game|prey)|sneak(?: up)?(?: and)? hunt(?:ing)?|(?:chupke|chupchap) shikar karo`, { sneak: true }],
+    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar))?|track(?: a| the)? (?:deer|boar|animal|game|prey)|shikar karo`],
+    ["fish", `(?:go )?(?:fish|fishing|catch${some} fish|cast a line)(?: (?:in|at) the (?:water|lake|river))?|(?:machli|machhli) (?:pakdo|pakadna)`],
     ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water|pani (?:ubalo|ubaalo)`, { boil: true }],
     ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river))?|(?:pani|paani) (?:piyo|pee ?lo)`],
     ["cook", `(?:cook|roast|grill|fry)(?:${some} (?:food|fish|meat))?|khana (?:pakao|banao)`],
-    ["eat", `eat(?:${some} (?:food|something|fish|meat|berries))?|have (?:a meal|something to eat)|khana khao|khao`],
+    ["eat", `eat(?:${some} (?:food|something|fish|meat|berries))?|have (?:a meal|something to eat)|(?:grab|have|get) a bite|khana khao|khao`],
     ["chop", `(?:go )?(?:chop|(?:chop|cut|gather|collect|get|find|pick up|fetch)(?: down)?${some} (?:wood|firewood|trees?|sticks|logs))|(?:lakdi|lakri) (?:kato|lao|ikattha karo|ikatha karo)`],
-    ["forage", `(?:go )?(?:forage|foraging|gather|(?:forage|look|search) for${some} (?:food|berries|herbs|leaves)|(?:gather|pick|collect|find|get)${some} (?:food|berries|herbs|leaves))`],
+    ["forage", `(?:go )?(?:forage|foraging|scavenge(?: for food)?|gather|(?:forage|look|search) for${some} (?:food|berries|herbs|leaves)|(?:gather|pick|collect|find|get)${some} (?:food|berries|herbs|leaves))`],
     ["treat", `treat(?: (?:myself|(?:my |the )?(?:wounds?|injury|illness)))?|use${some} herbs?|(?:bandage|heal|patch up)(?: myself| my wounds?)?`]
   ].map(([act, p, extra]) => [act, new RegExp("^(?:" + p + ")$"), extra]);
   const GOTO = new RegExp("^(?:go|head|walk|return|run|sneak|hurry)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");
+  const GOTO_HI = new RegExp("^(?:(?:the |my )?(" + Object.keys(PLACES).join("|") + ") (?:ko )?(?:jao|chalo|ja)|(?:chalo|jao) (" + Object.keys(PLACES).join("|") + ") (?:ko|tak))$");
   const MAKE = new RegExp("^(?:make|sew|craft|stitch)" + some + " " + garment + "$");
   const WEAR = new RegExp("^(?:wear|put on|don)" + some + " " + garment + "$|^put" + some + " " + garment + " on$");
   const STRIP = new RegExp("^(?:take off|remove)" + some + " (?:" + garment + "|(clothes|headgear))$|^take" + some + " " + garment + " off$");
@@ -68,6 +73,7 @@
     const hit = ACTS.find(([, re]) => re.test(c));
     if (hit) return { act: hit[0], ...hit[2] };
     if ((m = c.match(GOTO))) return { act: "goto", to: PLACES[m[1]] };
+    if ((m = c.match(GOTO_HI))) return { act: "goto", to: PLACES[m[1] || m[2]] };
     if ((m = c.match(MAKE))) { const k = CLOTHES[m[1]]; return Sv.GARMENTS[k].make ? { act: "make", item: k } : null; }
     if ((m = c.match(WEAR))) return { act: "wear", item: CLOTHES[m[1] || m[2]] };
     if ((m = c.match(STRIP))) return { act: "strip", item: m[2] ? (m[2] === "headgear" ? "head" : "body") : CLOTHES[m[1] || m[3]] };
@@ -109,6 +115,11 @@
   }
   const fix = c => c.split(" ").map(mend).join(" ");
 
+  // "hunt, run if it charges": a clause that only says what to do when a boar charges sets the stance of the hunt before it.
+  const STANCES = [["fight", "fight|attack|stand (?:my|your) ground|(?:fight|hit) (?:it|back)"], ["flee", "run(?: away)?|flee|escape|back off|run for it|bhaag(?:o| jao| jana)"]]
+    .map(([k, p]) => [k, new RegExp("^(?:" + p + ")(?: from it)? (?:if|when|in case|agar) (?:it|the boar|that|a boar|the pig|wo|woh) (?:charges|attacks|chases me|comes at me|notices me|sees me)$")]);
+  const stanceOf = c => (STANCES.find(([, re]) => re.test(c)) || [])[0] || null;
+
   function step(clause) {
     const c = clause.replace(LEAD, "").replace(/(?: (?:please|now))+$/, "");
     return exact(c) || exact(fix(c));
@@ -120,7 +131,15 @@
     if (!t || t.length > 120 || /[?"\[\]:]/.test(t)) return null;
     const clauses = t.split(/[,;.!]|\band\b|\bthen\b|\baur\b|\bphir\b/).map(c => c.trim()).filter(Boolean);
     if (!clauses.length || clauses.length > Sv.MAX_STEPS) return null;
-    const steps = clauses.map(step);
+    const steps = [];
+    for (const c of clauses) {
+      const k = stanceOf(c.replace(LEAD, ""));
+      if (!k) { steps.push(step(c)); continue; }
+      const last = steps[steps.length - 1];
+      // Only a hunt takes a stance, and it takes one: a second, different one is for the AI to sort out.
+      if (!last || last.act !== "hunt" || last.fight || last.flee) return null;
+      last[k] = true;
+    }
     return steps.includes(null) ? null : { narration: "", route: [], steps };
   }
 
