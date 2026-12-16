@@ -1,0 +1,86 @@
+# Implementation plan: remaining todos
+
+State at writing (2026-12-16): main at `df4ce6b` (#118), 389/389 tests pass. Todos #1-#3 are done; #4-#12 are below.
+All numbers are starting values, to be tuned by play.
+
+## Rules for every phase
+- One branch and PR per phase; merge when CI is green.
+- `engine/` stays DOM-free; chance rolls use the passed `rng` or the world seed. No new LLM calls.
+- New saved fields: default in `newGame`, validated in `cleanState`, covered by an old-save test. Bump `SAVE_V` and add a `MIGRATIONS` step in `turn.js` only if a field changes shape.
+- New item: entry in `items.js`, icon in `view/icons.js`. New action: entry in `actions.js`, a `WORK` label in `turn.js`, stages in `steps.js`, commands in `intent.js`, craft entry in `craft.js` if built by hand.
+- Keep `tests/coverage.test.mjs` passing with empty `GAPS`.
+- Update README, run `scripts/check.mjs`, the tests and, for UI changes, `scripts/smoke.mjs`.
+
+## Order
+| Phase | Todos | Why here |
+|---|---|---|
+| 1 | #4 spoilage, #8 drying and smoking | Fixes a real bug; food batches are used later by traps |
+| 2 | #6 carried water, #7 containers | Independent; frees camps from the shore |
+| 3 | #5 gear wear, #10 stone tools and line | Tool model is needed by traps and predators |
+| 4 | #9 traps and nets | Needs batches and durability |
+| 5 | #11 exploration sites | Can give loot from all of the above |
+| 6 | #12 night predators | Balance last, against the final gear |
+
+## Phase 1: spoilage and preservation (#4, #8)
+**Bug:** `stock()` stamps `fresh[k]` only when the stack is empty, so a new catch added to old raw stock counts as spoiled.
+
+1. Replace `fresh` with `batches: { item: [[count, time]] }` (at most 4 per item, merge the oldest). `inv[k]` stays the total.
+2. Add `stock(s, k, n)` and `unstock(s, k, n)` (oldest first) and use them everywhere food changes: `forage`, `fish`, `hunt`, `eat`, `cook`, `discover`, legacy loot.
+3. `items.js`: add `life` in ticks: fish and meat 24 (risky) / 72 (gone), berries 72, cooked 48 (risky) / 96. New item `dried`: gain 30, life 240.
+4. `tick()` removes rotten batches and adds one note ("Some of your fish has rotted.").
+5. Migration: old `fresh[k]` plus `inv[k]` becomes one batch.
+6. Drying rack: action `rack` (4 wood, on a tile, saved as `racks`, at most 3).
+7. Action `dry`: hang raw food on a rack; ready after 24 ticks of dry weather (rain pauses, sun on sand is faster). A burning fire beside the rack smokes it in 8 ticks. Saved as `drying: [{x,y,kind,n,done}]`; `collect` takes it.
+8. Planner: a surplus of 3+ raw near a rack is hung; `dry` bills wood when smoking. `rack` and `drying` age in abandoned camps.
+9. UI: oldest-batch warning in the pack, rack art in `isoview.js`, craft entry.
+
+**Tests:** fresh plus old stock keeps separate ages; eat takes oldest; rot times; rain pauses drying; smoking; old save migrates.
+
+## Phase 2: water (#6, #7)
+1. Items `flask` (coconut or bamboo: found by foraging in forest, then `make`), holding 2 drinks; `pot` (later: 3 stones from phase 3) holding 4 and able to boil.
+2. State `water: { clean: n, dirty: n, risk }`, capacity from containers owned. `risk` is the worst pollution collected.
+3. Actions: `fill` (shore, swamp, rain), `boil` extended to boil carried water at any fire (needs pot or bamboo flask). `drink` uses carried clean water, then a source, then carried dirty water.
+4. Planner: thirst `supply` is `ready` with water carried; fill before trips longer than 8 steps; refill in passing.
+5. HUD water count (clean and dirty), Check text for risk, container loot in camps.
+
+**Tests:** capacity, drink order, boil makes safe, planner fills before a trip, camp far from water survives longer in a seeded run.
+
+## Phase 3: durability and stone tools (#5, #10)
+1. Replace `spear: true` with `tools: { spear: uses }`, same for `axe`, `knife`, `line`; garments get `wear` in ticks. Migrate `spear` to full uses. Update `chance`, `plenty`, `boarOdds`, `hud`, `craft`, `campOf`, `cleanLoot`, `isoview`.
+2. Uses: spear 20, stone axe 30, knife 40, line 15; clothes lose wear faster in storm and work, and at 25% or less keep half the cold and rain out.
+3. Item `stones`, action `gather` on rocks or hills (depletes via `STOCKS`).
+4. Recipes: axe (2 stones, 1 wood: chop +1 haul), knife (2 stones: more hides and meat), line (4 leaves, 1 wood: fish +15%).
+5. `repair` action costing about half the recipe. A break is a note and removes the bonus.
+6. Planner: gather materials and remake before the next job that uses a broken or nearly broken tool.
+
+**Tests:** wear per use, break, repair, planner remake, save migration.
+
+## Phase 4: traps and nets (#9)
+1. Recipes: `snare` (2 wood, 2 leaves; forest or grass), `fishtrap` (3 wood, 3 leaves; beside water).
+2. State `traps: [{x,y,kind,set,checked,uses}]`, at most 4. Actions `set` and `check`.
+3. Outcome is rolled on `check` from seed, position and set time: caught (more with elapsed time, capped at 24 ticks), empty, robbed (catch left too long) or broken. Catch goes through `stock()` with the time it was caught.
+4. Traps respect tile depletion. Planner: check traps within 6 tiles when hungry. Map icon, journal line, camp aging.
+
+**Tests:** same seed gives same result, robbed after delay, breaks after uses, cap.
+
+## Phase 5: exploration sites (#11)
+1. New `engine/sites.js`: 1 wreck, 1 cave, 1 spring placed from the world seed, like `animals()`, away from the start. Only `looted` and `seen` are saved.
+2. Spring: clean unlimited water. Cave: natural shelter, stones, injury risk without a fire. Wreck: one-time loot (wood, container, knife, garment), injury risk, worse in storm.
+3. Action `search`; kinds added to `KINDS`, `atKind`, `goto` and `intent.js`. Discovered on approach, shown on the map.
+4. Journal entry and a lead in story memory, both without extra calls.
+
+**Tests:** deterministic placement on walkable tiles for many seeds, loot once, old save works.
+
+## Phase 6: night predators (#12)
+1. Engine roll each night tick away from safety. Base 4% in forest or swamp, 1% elsewhere; none on day 1 or 2.
+2. Fire nearby blocks it, shelter cuts 75%; carried raw food raises it.
+3. Resolve like `boarOdds`: fight (fighting, spear) or flee (sneaking); failure means injury. Sleepers get one chance to wake.
+4. Planner: light a fire before dark when predators are likely; HUD warning at dusk; log lines.
+5. Sign-of-danger line the night before first contact.
+
+**Tests:** seeded simulations for risk bands: with fire about zero deaths, exposed sleeper at real but survivable risk.
+
+## Open questions
+- Should rotten food vanish (planned) or stay in the pack as risky food?
+- Should breaking clothes ever leave the castaway with none?
+- Should predators be able to kill in one night, or only injure?
