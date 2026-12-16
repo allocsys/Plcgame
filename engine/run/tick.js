@@ -80,7 +80,7 @@ export function tick(s, mode, rng = Math.random, world) {
     if (!isAlive(a) || a === heroOf(s) || a.energy > 0 || a.task?.act === "sleep") continue;
     notes.push(actorName(a) + " collapses from exhaustion.");
     a.task = { act: "sleep", reason: "collapsed", claim: null, x: a.x, y: a.y, item: null,
-      phase: "work", left: COLLAPSE_TICKS + 1, wait: 0, trek: 0, at: s.time,
+      phase: "work", left: COLLAPSE_TICKS + 1, total: COLLAPSE_TICKS + 1, wait: 0, trek: 0, at: s.time,
       until: s.time + 24, ordered: false, helpId: null, receive: false };
   }
   if (root && companionRunner && !s.over) companionRunner.afterTick(s, world, rng, notes);

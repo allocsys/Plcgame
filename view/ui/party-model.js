@@ -50,6 +50,7 @@ export function chips(party) {
     id: a.id, name: a.name, initial: initialOf(a.name), colour: colourFor(a.id),
     moodBand: a.moodBand, moodClass: ["low", "despairing"].includes(a.moodBand) ? "low" : ["hopeful", "elated"].includes(a.moodBand) ? "high" : "mid", stance: a.stance, stanceIcon: STANCE_ICON[a.stance] || "follow",
     taskText: a.task ? taskText(a.task) : STANCE_LABEL[a.stance] || a.stance,
+    progress: Number.isFinite(a.task?.progress) ? a.task.progress : null,
     newcomer: false
   })));
   if (party?.newcomer) out.push({
