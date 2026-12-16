@@ -266,7 +266,9 @@ test("itemMenu: raw food warns about illness; cooking needs a burning fire", () 
   assert.equal(T.itemMenu("fish", g, world).actions[1].why, "");
   g.fires = [{ x: g.x, y: g.y, until: g.time }];
   assert.equal(T.itemMenu("fish", g, world).actions[1].why, "No fire is burning", "a burnt-out fire does not count");
-  assert.match(T.itemMenu("fish", g, world).info, /Cooked at a fire it is safe/);
+  assert.match(T.itemMenu("fish", g, world).info, /no idea whether it is safe/, "a castaway who does not know cannot tell");
+  g.lessons.cook = 1;
+  assert.match(T.itemMenu("fish", g, world).info, /You know raw fish can make you ill: about 4 in 10.*Cooked at a fire it is safe/);
 });
 
 test("itemMenu: wood explains what is missing for each build", () => {

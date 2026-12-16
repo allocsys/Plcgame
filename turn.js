@@ -127,6 +127,9 @@ ${m || "(no memory yet)"}`;
     const notHungry = g.hunger >= hungry ? "You are not hungry" : "";
     const hungerNow = " Right now your hunger is " + Sv.needLabel(Math.round(g.hunger)) + ".";
     const odds = r => Math.round(r * 10) + " in 10";
+    const days = grp => { const a = g.stale?.[grp] == null ? 0 : g.time - g.stale[grp]; return a >= Sv.DAY_LEN ? Math.floor(a / Sv.DAY_LEN) : 0; };
+    const dayText = n => n === 1 ? "a day" : n + " days";
+    const knowsCook = Sv.knows(g, "cook");
     const none = n < 1 ? "You have none" : "";
     let info = "";
     if (item === "wood") {
@@ -140,11 +143,15 @@ ${m || "(no memory yet)"}`;
     } else if (item === "berries" || item === "cooked") {
       if (item === "cooked") add("Cook all raw food", "cook", "turns raw fish and meat into cooked food", g.inv.fish + g.inv.meat < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       add("Eat", { act: "eat", item }, "+" + E[item].gain + " hunger", none || notHungry, "eat " + ITEM_NAMES[item].toLowerCase());
-      info = "You carry " + n + (item === "berries" ? " berries. " : " cooked portions. ") + "Each one restores " + E[item].gain + " hunger and is safe to eat." + hungerNow;
+      info = "You carry " + n + (item === "berries" ? " berries. " : " cooked portions. ") + "Each one restores " + E[item].gain + " hunger" + (Sv.foodRisk(g, item).spoil > 0 ? ", but the oldest has been in your pack for " + dayText(days(item === "cooked" ? "cooked" : "berries")) + " and may have turned." : " and is safe to eat.") + hungerNow;
     } else if (item === "fish" || item === "meat") {
-      add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + odds(E[item].risk) + " chance of illness", none || notHungry, "eat raw " + item);
+      add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + odds(Sv.foodRisk(g, item).p) + " chance of illness", none || notHungry, "eat raw " + item);
       add("Cook all raw food", "cook", "at a fire, then +" + E.cooked.gain + " hunger each and safe", g.inv.fish + g.inv.meat < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
-      info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger but it makes you ill about " + odds(E[item].risk) + " times. Cooked at a fire it is safe and restores " + E.cooked.gain + "." + hungerNow;
+      const fr = Sv.foodRisk(g, item), old = days("raw");
+      const age = fr.spoil > 0 ? " The oldest has been in your pack for " + dayText(old) + " and may have gone off." : old ? " The oldest is " + dayText(old) + " old." : "";
+      info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger. "
+        + (knowsCook ? "You know raw " + item + " can make you ill: about " + odds(fr.p) + " times for you right now." + age + " Cooked at a fire it is safe and restores " + E.cooked.gain + "."
+          : "You have no idea whether it is safe to eat raw." + age + " A fire might make it better.") + hungerNow;
     } else {
       add("Treat wounds", "treat", "uses 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
       info = "You carry " + n + " herbs. One treats an injury or an illness. Foraging finds them, most often in swamps.";
@@ -181,6 +188,7 @@ ${m || "(no memory yet)"}`;
     hunt: ["You move as softly as you can.", "A twig snaps somewhere ahead.", "You hold your breath and listen."],
     chop: ["The sound of work carries through the trees.", "Sap and salt hang in the air.", "Birds scatter at the noise."],
     drink: ["The water is cool on your lips.", "You kneel at the edge."],
+    boil: ["You wait for the water to bubble.", "You let it boil until it is safe."],
     eat: ["You make the moment last.", "You sit and take stock."],
     cook: ["Smoke curls into the air.", "The smell of cooking drifts off."],
     fire: ["Dry twigs, patient hands.", "You shield the tinder from the wind."],
