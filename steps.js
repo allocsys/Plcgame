@@ -1,0 +1,65 @@
+// What a piece of work is made of, for the progress bubble: one entry per action, no AI call, no state.
+// Each action is a list of stages in order. A stage is { v: [wordings], opt?: true }: one wording is picked per run, and when the work is short the
+// optional stages drop out first. `win` and `fail` are the closing stage when the act worked or did not. The pick is seeded, so a run always looks
+// the same when replayed, but two campfires rarely read alike. An action with no entry here shows its plain label as one stage.
+// stagesFor(act, { seed, ticks, ok }) -> [{ label, a, b }] with a..b the share of the bar each stage takes (0..1, in order, ending at 1).
+// stageAt(stages, p) -> the index of the stage at progress p.
+(function () {
+  "use strict";
+  const S = (v, opt) => opt ? { v, opt: true } : { v };
+  const TABLE = {
+    forage: { stages: [S(["Scanning the undergrowth", "Reading the ground", "Pushing through the brush"]), S(["Turning over the leaves", "Parting the branches", "Checking under the bushes"]), S(["Picking what is ripe", "Sorting the good from the bad", "Filling your hands"], true)], win: ["Bundling the haul", "Tucking it into the pack"], fail: ["Finding little worth taking", "Coming up nearly empty"] },
+    fish: { stages: [S(["Finding a still spot", "Reading the water", "Watching for ripples"]), S(["Baiting the line", "Setting the hook", "Readying the line"], true), S(["Casting out", "Dropping the line in", "Wading in quietly"]), S(["Waiting for a bite", "Holding perfectly still", "Feeling for a tug"])], win: ["Hauling it in", "Landing the catch"], fail: ["The line goes slack", "Watching it slip away"] },
+    hunt: { stages: [S(["Reading the tracks", "Checking the wind", "Looking for signs"]), S(["Creeping closer", "Moving without a sound", "Stalking through the trees"]), S(["Steadying your aim", "Waiting for the moment", "Crouching low"], true), S(["Closing in", "Making the move", "Taking the shot"])], win: ["Dressing the kill", "Cutting the meat"], fail: ["It bolts into the trees", "The trail goes cold"] },
+    chop: { stages: [S(["Picking the right tree", "Choosing a good trunk", "Sizing up the wood"]), S(["Swinging at the trunk", "Chopping steadily", "Hacking through the bark"]), S(["Splitting the logs", "Trimming off the branches", "Breaking it down"], true), S(["Stacking the wood", "Gathering the pieces", "Bundling the logs"])], win: ["Hefting the load", "Loading up the wood"], fail: ["The wood is too stubborn", "Little to show for it"] },
+    drink: { stages: [S(["Kneeling at the water", "Finding clear water", "Crouching down"]), S(["Cupping your hands", "Scooping up water", "Drinking deeply"]) ], win: ["Wiping your mouth", "Catching your breath"], fail: ["Spitting it out", "It tastes wrong"] },
+    boil: { stages: [S(["Filling the pot", "Scooping the water", "Fetching water"]), S(["Setting it over the flames", "Balancing the pot", "Hanging it over the fire"]), S(["Waiting for the boil", "Watching the surface", "Letting it roll"]), S(["Letting it cool a little", "Blowing on it", "Skimming the top"], true)], win: ["Drinking it safe", "Sipping the clean water"], fail: ["The fire is too weak", "It never quite boils"] },
+    eat: { stages: [S(["Unwrapping the food", "Choosing a bite", "Sitting down"]), S(["Eating slowly", "Taking a bite", "Chewing it over"])], win: ["Feeling stronger", "Settling your stomach"], fail: ["It sits badly", "Pushing it down"] },
+    cook: { stages: [S(["Cleaning the catch", "Skewering the meat", "Preparing the food"]), S(["Holding it to the flames", "Turning it over the coals", "Setting it on the embers"]), S(["Letting it sizzle", "Watching it brown", "Waiting for the smell"]) ], win: ["Testing it is done", "Pulling it off the fire"], fail: ["Burning a little", "Scorching the edges"] },
+    fire: { stages: [S(["Drying the twigs", "Sorting the driest tinder", "Shaving curls of dry bark"]), S(["Digging out the fire base", "Scraping a fire pit", "Clearing a ring of ground"]), S(["Stacking the kindling", "Building a tinder nest", "Leaning twigs into a tent"], true), S(["Rubbing life into a spark", "Coaxing a spark", "Working the fire stick"])], win: ["Blowing the flame up", "Feeding the first flames"], fail: ["The tinder will not catch", "The spark dies away"] },
+    stoke: { stages: [S(["Parting the embers", "Raking the coals", "Checking the fire"]), S(["Laying on a log", "Setting the wood on", "Feeding the fire"])], win: ["Watching it flare up", "Standing back as it grows"], fail: ["The wood smokes and sulks", "The fire stays low"] },
+    shelter: { stages: [S(["Choosing the ground", "Clearing the spot", "Marking out a place"]), S(["Setting the frame", "Driving in the posts", "Lashing the poles"]), S(["Weaving in the boughs", "Laying the branches", "Binding the roof"]), S(["Packing the gaps", "Making the floor", "Sealing the walls"], true)], win: ["Testing the roof", "Crawling in to check"], fail: ["It leans and gives way", "The frame will not hold"] },
+    sleep: { stages: [S(["Settling down", "Finding a comfortable spot", "Lying back"]), S(["Drifting off", "Closing your eyes", "Slowing your breathing"]), S(["Sleeping deeply", "Dreaming of home", "Resting soundly"]), S(["Stirring awake", "Waking with the light", "Stretching stiffly"], true)], win: ["Rested", "Feeling restored"], fail: ["A restless night", "Tossing and turning"] },
+    treat: { stages: [S(["Crushing the herbs", "Mashing the leaves", "Preparing the herbs"]), S(["Cleaning the wound", "Washing it clean", "Tending the sore"])], win: ["Binding it up", "Wrapping it snugly"], fail: ["It does little good", "The herbs are too weak"] },
+    signal: { stages: [S(["Climbing the rocks", "Heading up high", "Choosing the high ground"]), S(["Piling the wood", "Building the stack", "Stacking dry wood"]), S(["Dropping in green boughs", "Adding wet leaves for smoke", "Banking it for smoke"], true), S(["Striking the spark", "Lighting the pile", "Putting a flame to it"])], win: ["Watching the smoke climb", "A thick column rises"], fail: ["The flame will not take", "Only a thin wisp"] },
+    spear: { stages: [S(["Choosing a straight branch", "Picking a sturdy pole", "Testing the wood"]), S(["Stripping the bark", "Smoothing the shaft", "Trimming the knots"]), S(["Sharpening the point", "Whittling a tip", "Fire-hardening the end"])], win: ["Testing the balance", "Weighing it in your hand"], fail: ["It splits along the grain", "The point snaps off"] },
+    bed: { stages: [S(["Clearing the ground", "Raking away the stones", "Smoothing a patch"]), S(["Laying the leaves", "Spreading the leaves", "Piling the soft leaves"]), S(["Tamping it down", "Fluffing it up", "Testing the softness"], true)], win: ["Lying down to try it", "A fair bed"], fail: ["The leaves blow away", "It is lumpy and thin"] },
+    make: { stages: [S(["Laying out the pieces", "Sorting the material", "Cutting to size"]), S(["Piercing the edges", "Making holes with a thorn", "Working the needle"]), S(["Stitching it together", "Binding the seams", "Lashing with fibre"]), S(["Trying it on", "Tugging it into shape"], true)], win: ["Pulling it on", "A decent fit"], fail: ["The seams come apart", "It falls to pieces"] },
+    wear: { stages: [S(["Shaking it out", "Picking it up", "Checking it over"]), S(["Pulling it on", "Slipping it on", "Settling it on you"])], win: ["Straightening it", "Fastening it"], fail: ["It will not sit right", "A poor fit"] },
+    strip: { stages: [S(["Loosening it", "Unfastening it", "Working it free"]), S(["Taking it off", "Pulling it off", "Setting it down"])], win: ["Folding it away", "Stowing it"], fail: ["It sticks to you", "Stuck fast"] },
+    wait: { stages: [S(["Watching the sky", "Listening to the island", "Keeping still"]), S(["Letting time pass", "Resting your eyes", "Waiting it out"], true), S(["Watching the light shift", "Counting the breeze", "Marking the hour"])], win: ["Time passes", "The moment passes"], fail: ["Time drags", "It drags on"] }
+  };
+
+  // A small seeded generator (the same one as the world's, kept local so this file stands alone).
+  const rngOf = seed => { let a = (Math.floor(Number(seed) || 1) >>> 0) || 1; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } };
+  const pick = (list, rng) => list[Math.floor(rng() * list.length)];
+
+  // How many stages a job shows: a short job shows few, a long one more, never more than the table has.
+  const MIN = 2, MAX = 5;
+  function stagesFor(act, { seed = 1, ticks = 1, ok = true, label = "" } = {}) {
+    const row = Object.hasOwn(TABLE, act) ? TABLE[act] : null;
+    if (!row) return [{ label: label || "Working", a: 0, b: 1 }];
+    const rng = rngOf(seed), want = Math.max(MIN, Math.min(MAX, Math.round(ticks) + 1));
+    let keep = row.stages.map((s, i) => i);
+    // The closing stage counts as one of the wanted number; drop optional stages first, then the stages in the middle.
+    const room = want - 1;
+    while (keep.length > room) {
+      const opt = keep.filter(i => row.stages[i].opt);
+      keep.splice(keep.indexOf(opt.length ? opt[Math.floor(rng() * opt.length)] : keep[Math.floor(keep.length / 2)]), 1);
+    }
+    const labels = keep.map(i => pick(row.stages[i].v, rng));
+    labels.push(pick(ok ? row.win : row.fail, rng));
+    // Stages are not all the same length: a little give either way, never lopsided.
+    const w = labels.map(() => 0.75 + rng() * 0.5), sum = w.reduce((n, x) => n + x, 0);
+    let at = 0;
+    return labels.map((l, i) => { const a = at; at += w[i] / sum; return { label: l, a, b: i == labels.length - 1 ? 1 : at } });
+  }
+  function stageAt(stages, p) {
+    if (!stages || !stages.length) return 0;
+    for (let i = 0; i < stages.length; i++) if (p < stages[i].b) return i;
+    return stages.length - 1;
+  }
+  const api = { stagesFor, stageAt, ACTS: Object.keys(TABLE), MIN, MAX };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else globalThis.Steps = api;
+})();

@@ -7,6 +7,7 @@
   const Sv = node ? require("./survival.js") : globalThis.Survival;
   const Ch = node ? require("./character.js") : globalThis.Character;
   const Mem = node ? require("./memory.js") : globalThis.Memory;
+  const Steps = node ? require("./steps.js") : globalThis.Steps;
 
   const SAVE_V = 5, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6, MAX_LEGACY = 5;
   // One step per old save format. v3 added the game's name, v4 the character, v5 the mode (normal or permadeath) and the earlier castaways.
@@ -82,13 +83,13 @@ ${m || "(no memory yet)"}`;
   // Whether playback is skipped. The phone's reduce-motion setting is NOT a reason: walking and work are the game, not decoration (that setting only
   // drops the fades and the weather overlay, in the stylesheet). Skipped for ?fast, a hidden page, or no animation frames.
   const instantPlayback = ({ fast, frames, hidden } = {}) => !!fast || !frames || !!hidden;
-  function timeline(events, trail, start) {
+  function timeline(events, trail, start, seed = 1) {
     const out = [];
     let at = 0, t = start.t, v = start.v;
-    for (const ev of events || []) {
+    for (const [n, ev] of (events || []).entries()) {
       const end = { t1: ev.t ?? t, v1: ev.v || v }, to = ev.at ?? at;
       if (to > at) out.push({ kind: "walk", trail: trail.slice(at, to + 1), t0: t, v0: v, ...end, ms: Math.min(WALK_MAX_MS, (to - at) * STEP_MS) });
-      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, ms: Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS), ok: !!ev.ok });
+      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, ms: Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS), ok: !!ev.ok, stages: Steps.stagesFor(ev.act, { seed: seed * 31 + t * 7 + n, ticks: end.t1 - t, ok: !!ev.ok, label: WORK[ev.act] }) });
       at = to; t = end.t1; v = end.v1;
       const lines = logLines([ev]);
       if (lines.length) out.push({ kind: "say", lines });
@@ -332,6 +333,6 @@ ${m || "(no memory yet)"}`;
     return save;
   }
 
-  const api = { ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, MAX_LEGACY };
+  const api = { stageAt: Steps.stageAt, ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, MAX_LEGACY };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();

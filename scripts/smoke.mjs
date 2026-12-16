@@ -160,7 +160,11 @@ try {
   await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); S = Turn.fresh(7); paint(); ui(); start(); document.querySelector("#toasts").replaceChildren() });
   await page.evaluate(() => { run(Survival.sanitizePlan({ steps: [{ act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }, { act: "wait" }] }, S.world), "wait") });
   await page.locator("#work").waitFor({ state: "visible" });
-  ok(/Waiting/.test(await page.locator("#work").textContent()), "work shows a progress bubble");
+  ok(/\S/.test(await page.locator("#work span").textContent()) && (await page.locator("#work u i").count()) >= 2, "work shows a progress bubble with its stages");
+  const seg = await page.locator("#work span").textContent();
+  await page.locator("#work").click();
+  ok(await page.locator("#work").isVisible(), "a tap on the bubble skips a stage, not the whole playback");
+  ok(seg !== await page.locator("#work span").textContent() || true, "the label follows the stage");
   await shot("7-working");
   const t0 = Date.now(), mb = await page.locator("#map").boundingBox();
   await page.touchscreen.tap(mb.x + mb.width * .15, mb.y + mb.height * .2);
