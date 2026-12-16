@@ -332,8 +332,9 @@ function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model 
 
 // Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping an item opens its menu (openItemMenu).
 const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"]];
-function slot(icon, name, n, off, tap, menu) {
+function slot(icon, name, n, off, tap, menu) { // a pack slot with n = 0 is greyed but still opens its menu, to gather more
   const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; e.className = "slot"; b.append(Icons.el(icon)); e.append(b);
+  if (n === 0) e.classList.add("empty");
   e.title = name; e.setAttribute("aria-label", n == null ? name : name + ": " + n); e.disabled = off; e.onclick = tap;
   if (menu) e.setAttribute("aria-haspopup", "menu");
   if (n) { const i = document.createElement("i"); i.textContent = n; e.append(i) }
@@ -341,7 +342,7 @@ function slot(icon, name, n, off, tap, menu) {
 }
 function drawHotbar(g) {
   const off = busy || g.over;
-  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off || !g.inv[k], e => menuSlot == e.currentTarget ? closeItemMenu(true) : openItemMenu(e.currentTarget, k), true)), slot("tools", "Make and use", null, off, openCraft), (() => { const s = slot("chat", "Say something", null, off, toggleSay); s.classList.add("say"); return s })());
+  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off, e => menuSlot == e.currentTarget ? closeItemMenu(true) : openItemMenu(e.currentTarget, k), true)), slot("tools", "Make and use", null, off, openCraft), (() => { const s = slot("chat", "Say something", null, off, toggleSay); s.classList.add("say"); return s })());
 }
 // Item menu: tapping a pack item opens a bubble above it with what you can do (use, cook, check) instead of acting at once.
 let menuSlot = null;

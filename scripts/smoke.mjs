@@ -73,6 +73,7 @@ try {
   await page.touchscreen.tap(box.x + box.width * .5, box.y + box.height * .35);
   await settle();
   ok(await logCount() >= n3, "tapping the world does not break the game");
+  await page.waitForTimeout(400); await settle(); // the click from a tap can land late
   await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close() }); // a tap on the player opens the craft panel
   await shot("3-after-tap");
 
@@ -93,6 +94,12 @@ try {
   ok(!(await bubble.isVisible()), "tapping outside puts the menu away");
   await slotBerries.click(); await bubble.locator("button", { hasText: "Eat" }).first().click(); await settle();
   ok(await page.evaluate(() => S.g.inv.berries) == 1, "choosing Eat eats that item");
+
+  // An empty slot still opens its menu, with a gather action.
+  await page.evaluate(() => { S.g.inv.wood = 0; ui() });
+  await page.locator("#inv button[aria-label^='Wood']").click();
+  ok(await bubble.locator("button", { hasText: "Gather wood" }).isEnabled(), "an empty slot offers gathering");
+  await page.keyboard.press("Escape");
 
   // Panels.
   await page.locator("#menu").click();
