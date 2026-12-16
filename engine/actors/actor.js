@@ -88,7 +88,19 @@ export const actorName = a => a?.char?.name || "Your companion";
 // verb, or after a conjunction), object you -> them, your/yours/yourself
 // -> their/theirs/themselves. Fragments already in third person
 // ("drops the old order") pass through untouched.
-const OBJECT_AFTER = "before|after|and|but|or|so|to|for|with|in|on|at|by|from|into|through|over|under|again|now|then|there|here|back|out|off|up|down|away|home|first|too|as|like|than|when|while|if|until|because";
+// Subject vs object "you" (#179 reopened): the word after does not decide
+// it — "keeps you warm" / "makes you ill" / "gives you strength" are
+// objects before an adjective or noun, while "so you gather" is a subject
+// before a verb. The word before decides most cases: a preposition or a
+// verb ("mauls you", "can make you ill") makes it an object; a conjunction
+// or relative ("so you…", "what you do", "before you can wake") or the
+// start of a clause makes it a subject. A past-tense verb after it
+// ("knows you chose…") is a subject clause despite the verb before.
+const YOU_PREP = new Set("to for with in on at by from into through over under beside behind without of upon against toward towards".split(" "));
+const YOU_CONJ = new Set("so and but or when while as if unless until whenever where what who that because then otherwise before after than".split(" "));
+const YOU_VERB = new Set("make cover shelter follow hurt throw take trap lose keep give leave wake bite warm cut settle watch read feed help tell find need stop spare soak steady chill place maul lunge see let get bring send hold carry".split(" "));
+const YOU_OBJECT_NEXT = new Set("ill well-fed thirsty inspired warm early strength back down out off up away home first too again now there here".split(" "));
+const YOU_PAST_NEXT = new Set("chose left sat slept found got went came took made did was were had".split(" "));
 export function thirdPerson(text) {
   const cap = (m, word) => /^[A-Z]/.test(m) ? word[0].toUpperCase() + word.slice(1) : word;
   return String(text)
@@ -99,8 +111,17 @@ export function thirdPerson(text) {
     .replace(/\byourself\b/gi, m => cap(m, "themselves"))
     .replace(/\byours\b/gi, m => cap(m, "theirs"))
     .replace(/\byour\b/gi, m => cap(m, "their"))
-    .replace(new RegExp("\\byou\\b(?=\\s+(?!" + OBJECT_AFTER + "\\b)[a-z])", "gi"), m => cap(m, "they"))
-    .replace(/\byou\b/gi, m => cap(m, "them"));
+    .replace(/\byou\b/gi, (m, offset, whole) => {
+      const prev = (whole.slice(0, offset).match(/([A-Za-z-]+)[^A-Za-z-]*$/) || [])[1]?.toLowerCase();
+      const clauseStart = !prev || /[.!?;:—–-]\s*$/.test(whole.slice(0, offset));
+      const next = (whole.slice(offset + m.length).match(/^\s+([A-Za-z-]+)/) || [])[1]?.toLowerCase();
+      if (next && YOU_PAST_NEXT.has(next)) return cap(m, "they");
+      if (prev && YOU_PREP.has(prev)) return cap(m, "them");
+      if (clauseStart || (prev && YOU_CONJ.has(prev))) return cap(m, "they");
+      if (next && YOU_OBJECT_NEXT.has(next)) return cap(m, "them");
+      if (prev && (YOU_VERB.has(prev) || /s$/.test(prev) || /(ing|ed)$/.test(prev))) return cap(m, "them");
+      return cap(m, "they");
+    });
 }
 export const companionNote = (actor, text) => actorName(actor) + ": " + thirdPerson(text);
 

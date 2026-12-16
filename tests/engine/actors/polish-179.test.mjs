@@ -113,3 +113,19 @@ test("#179 campDuplicate fire threshold matches the planner: FIRE_LOW + distance
   g.fires = [{ x: 2, y: 2, until: g.time + 7 }];
   assert.equal(S.campDuplicate(g, g.actors[0], "fire")?.act, "goto");
 });
+
+test("#179 reopened: object 'you' becomes 'them', even before an adjective or noun", () => {
+  const mara = party().actors[1];
+  for (const [input, want] of [
+    ["The fire keeps you warm.", "Mara: The fire keeps them warm."],
+    ["It gives you strength.", "Mara: It gives them strength."],
+    ["The cold wakes you early.", "Mara: The cold wakes them early."],
+    ["A proper meal leaves you well-fed.", "Mara: A proper meal leaves them well-fed."],
+    ["It makes you ill.", "Mara: It makes them ill."],
+    ["The find leaves you inspired.", "Mara: The find leaves them inspired."],
+    ["can make you ill, so you gather it first", "Mara: can make them ill, so they gather it first"],
+    ["unless you boil it first", "Mara: unless they boil it first"],
+    ["knows you chose not to fight", "Mara: knows they chose not to fight"],
+    ["a fire next to you runs low", "Mara: a fire next to them runs low"]
+  ]) assert.equal(S.companionNote(mara, input), want, input);
+});

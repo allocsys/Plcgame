@@ -266,3 +266,36 @@ test("conduct: the charisma mask shields grievance and bond; exposure removes th
     "post-exposure bond hit is full too");
   assert.equal(masked.conduct.masked, 0, "fine words no longer rebuild the mask");
 });
+
+test("rationing: toggle + one shared meal, repeated, farms no more than one bonus a day (#176 reopened)", () => {
+  const run = toggles => {
+    const g = party();
+    g.actors[1].rel.bond = 40; g.actors[1].rel.grievance = 40;
+    for (let i = 0; i < 20; i++) {
+      if (toggles) S.setRation(g, i % 2 ? "equal" : "need");
+      S.applyRation(g, 4, "hunger", () => 1);
+    }
+    return g;
+  };
+  const farmed = run(true), control = run(false);
+  assert.ok(farmed.conduct.score <= control.conduct.score + 2,
+    "one day's bonus at most: " + farmed.conduct.score + " vs control " + control.conduct.score);
+  assert.ok(farmed.actors[1].rel.grievance >= control.actors[1].rel.grievance - 3,
+    "grievance not farmed away: " + farmed.actors[1].rel.grievance + " vs " + control.actors[1].rel.grievance);
+  assert.ok(farmed.actors[1].rel.bond <= control.actors[1].rel.bond + 1,
+    "bond not farmed: " + farmed.actors[1].rel.bond + " vs " + control.actors[1].rel.bond);
+  // A new day earns the bonus again — the cooldown is daily, not permanent.
+  const before = farmed.conduct.score;
+  farmed.time += 48; // DAY_LEN ticks
+  S.setRation(farmed, farmed.ration === "need" ? "equal" : "need");
+  S.applyRation(farmed, 4, "hunger", () => 1);
+  assert.ok(farmed.conduct.score > before, "next day's fair policy is judged again");
+  // The heroFirst penalty is never dodged by the cooldown.
+  const selfish = party();
+  selfish.hunger = 85; selfish.actors[1].hunger = 20;
+  for (let i = 0; i < 3; i++) {
+    S.setRation(selfish, "equal"); S.applyRation(selfish, 4, "hunger", () => 1);
+    S.setRation(selfish, "heroFirst"); S.applyRation(selfish, 4, "hunger", () => 1);
+  }
+  assert.ok(selfish.conduct.score < 50, "hero-first judged every time: " + selfish.conduct.score);
+});
