@@ -1,0 +1,45 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const Sv = createRequire(import.meta.url)("../survival.js");
+
+// Forest on the left, lake on the right, grass between.
+const world = { rows: Array(5).fill("FFGGGGGGGGSW"), start: [3, 2], seed: 1 };
+const game = over => Object.assign(Sv.newGame(world), over);
+const run = (s, steps) => Sv.runPlan(s, world, Sv.sanitizePlan({ steps }, world), () => 0.3);
+const msgs = r => r.events.map(e => e.msg);
+
+test("wood for a camp by the water is gathered before walking there", () => {
+  const s = game(), r = run(s, [{ act: "goto", to: "water" }, { act: "shelter" }, { act: "fire" }]);
+  const lastChop = r.events.map(e => e.act).lastIndexOf("chop"), arrive = msgs(r).indexOf("You make your way to the water's edge.");
+  assert.ok(lastChop >= 0 && arrive > lastChop, msgs(r).join("\n"));
+  assert.ok(Sv.sheltered(s) && Sv.fireNear(s));
+});
+
+test("a chop listed after the walk is done before it, not twice", () => {
+  const r = run(game(), [{ act: "goto", to: "water" }, { act: "chop" }, { act: "fire" }]);
+  const arrive = msgs(r).indexOf("You make your way to the water's edge.");
+  assert.equal(r.events.slice(arrive).filter(e => e.act === "chop").length, 0, msgs(r).join("\n"));
+});
+
+test("enough wood in the pack means no detour", () => {
+  const s = game(); s.inv.wood = 6;
+  assert.equal(run(s, [{ act: "goto", to: "water" }, { act: "shelter" }, { act: "fire" }]).events.filter(e => e.act === "chop").length, 0);
+});
+
+test("hunger interrupts wood chopping: eat from the pack, or go and forage", () => {
+  for (const berries of [3, 0]) {
+    const s = game({ hunger: 30 }); s.inv.berries = berries;
+    const r = run(s, [{ act: "chop", want: { item: "wood", n: 6 } }]), acts = r.events.map(e => e.act);
+    assert.ok(msgs(r).some(m => m.startsWith("I'm getting hungry")));
+    assert.ok(acts.indexOf("eat") >= 0 && acts.indexOf("eat") < acts.indexOf("chop"), msgs(r).join("\n"));
+    if (!berries) assert.ok(acts.includes("forage"));
+    assert.ok(s.hunger >= 35);
+  }
+});
+
+test("starving with nothing to be found stops the work", () => {
+  const s = game({ hunger: 10 }), r = Sv.runPlan(s, world, Sv.sanitizePlan({ steps: [{ act: "chop" }] }, world), () => 0.99);
+  assert.equal(r.stopped, "needs");
+  assert.ok(msgs(r).at(-1).startsWith("I'm too hungry"), msgs(r).join("\n"));
+});
