@@ -46,7 +46,7 @@
   }
 
   // The world as the map draws it: the player, shelters, found camps, burning fires and how dark it is.
-  const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), dark: 1 - Survival.daylight(g.time) });
+  const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), dark: 1 - Survival.daylight(g.time), worn: g.worn || {}, days: Math.floor(g.time / 24) });
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
   function after(sc, step) {
     if (step.kind === "walk") { const [x, y] = step.trail.at(-1); return { ...sc, player: { x, y } } }

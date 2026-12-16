@@ -25,7 +25,7 @@
           for (const k in step.v1) v[k] = Math.round(step.v0[k] + (step.v1[k] - step.v0[k]) * p);
           if (step.kind == "walk") sc.player = Iso.along(step.trail, hooks.ease(p) * (step.trail.length - 1));
           const ft = step.t0 + (step.t1 - step.t0) * p; // fractional, so the light fades smoothly
-          anim = { ...sc, dark: 1 - hooks.light(ft) }; hooks.frame(anim, ft, t, v);
+          anim = { ...sc, dark: 1 - hooks.light(ft), act: step.kind == "work" ? step.act : null, walking: step.kind == "walk" }; hooks.frame(anim, ft, t, v);
           hooks.bubble(step.kind == "work" ? step : null, p, sc.player);
           if (p < 1) id = requestAnimationFrame(frame); else end()
         };

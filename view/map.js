@@ -6,21 +6,39 @@
   const iso = rows => Iso.view(rows[0].length, rows.length, { lift: 34 });
 
   function create(c, bubbleEl) {
-    let cam = null; // the last frame in canvas pixels; taps map back through it
+    let cam = null, last = null, actSeen = null, actFrom = null, actAt = 0; // the last frame in canvas pixels (taps map back through it) and the last scene drawn
+    // Ambient life: repaint about 30 times a second so trees sway, water sparkles and fires flicker.
+    // The stylesheet owns the reduce-motion decision (--ambient), ?fast and a hidden tab stop it here.
+    const ambientOn = () => !/[?&]fast\b/.test(location.search) && getComputedStyle(document.body).getPropertyValue("--ambient").trim() !== "0";
+    let ambientLast = 0;
+    const ambientLoop = now => {
+      requestAnimationFrame(ambientLoop);
+      if (!last || document.hidden || now - ambientLast < 16 || !ambientOn()) return;
+      ambientLast = now; draw(...last);
+    };
+    if (typeof requestAnimationFrame == "function") requestAnimationFrame(ambientLoop);
 
     // The canvas is sized to the free space on screen (the element minus its padding), zoomed in, and stops at the map edges.
     function draw(rows, scene, cursor, animals) {
+      last = [rows, scene, cursor, animals];
       const v = iso(rows), cs = getComputedStyle(c), dpr = Math.min(2, typeof devicePixelRatio == "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
       const cw = c.clientWidth - pads(cs, "paddingLeft", "paddingRight"), ch = c.clientHeight - pads(cs, "paddingTop", "paddingBottom");
       const live = cw > 0 && ch > 0; // no layout yet (hidden or headless): draw the whole map instead
       const bw = live ? Math.round(cw * dpr) : v.width, bh = live ? Math.round(ch * dpr) : v.height;
       const zoom = live ? Iso.zoomFor(cw, ch, v.width, v.height) * dpr : 1;
       const at = cursor ? Iso.toScreen(v, cursor.i + .5, cursor.j + .5) : Iso.toScreen(v, scene.player.x + .5, scene.player.y + .5); // the camera follows the keyboard cursor while there is one
-      cam = Iso.frame(v.width, v.height, bw, bh, zoom, { x: at.x, y: at.y - 8 });
+      const target = Iso.frame(v.width, v.height, bw, bh, zoom, { x: at.x, y: at.y - 8 });
+      // The camera glides to its frame instead of snapping (a big jump, like a resize, still snaps).
+      cam = cam && Math.abs(cam.tx - target.tx) < bw && Math.abs(cam.ty - target.ty) < bh
+        ? { zoom: cam.zoom + (target.zoom - cam.zoom) * .18, tx: cam.tx + (target.tx - cam.tx) * .18, ty: cam.ty + (target.ty - cam.ty) * .18 }
+        : target;
       c.width = bw; c.height = bh;
       const x = c.getContext("2d"); if (!x) return;
       x.setTransform(cam.zoom, 0, 0, cam.zoom, cam.tx, cam.ty);
-      IsoView.drawScene(x, v, rows, { ...scene, cursor, animals });
+      const now = performance.now() / 1000, act = scene.act || (scene.walking ? "walk" : null);
+      if (act !== actSeen) { actFrom = actSeen; actSeen = act; actAt = now }
+      const blend = Math.min(1, (now - actAt) / .28), ease = blend * blend * (3 - 2 * blend);
+      IsoView.drawScene(x, v, rows, { ...scene, cursor, animals, ...(ambientOn() ? { time: now, actFrom, actBlend: ease } : {}) });
     }
 
     // The progress bubble over the player: one segment per stage of the job; it names the one under way. null hides it.
