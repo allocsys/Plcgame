@@ -204,7 +204,7 @@
     water: "You make your way to the water's edge.", forest: "You head into the trees.", rocks: "You climb up to the rocks.",
     sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.", remains: "You make your way to the old camp.",
     swamp: "You wade into the swamp.", hills: "You climb into the hills.",
-    forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge."
+    forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge.", bed: "You go back to your bed of leaves."
   };
   const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains"]; // what a plan may ask for (forage and game are internal)
   const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills" };
@@ -225,17 +225,18 @@
       case "game": return c === "F" || (walkable(w, x, y) && !!gameAt(w, x, y));
       case "fire": return (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1);
       case "shelter": return (s.shelters || []).includes(x + "," + y);
+      case "bed": return (s.beds || []).includes(x + "," + y);
       case "remains": return foundCamps(s).some(c => c.x === x && c.y === y);
       default: return false;
     }
   }
-  // Nearest walkable tile that meets the kind (breadth first, within MAX_PATH steps). [x, y] (the player's own tile counts) or null.
-  function findNear(w, s, kind) {
-    if (!KIND_TEXT[kind] || !inside(w, s.x, s.y)) return null;
+  // Nearest walkable tile that passes test(x, y) (breadth first, within `limit` steps). [x, y] (the player's own tile counts) or null.
+  function findWhere(w, s, test, limit = MAX_PATH) {
+    if (!inside(w, s.x, s.y)) return null;
     const wd = w.rows[0].length, key = (x, y) => y * wd + x, seen = new Set([key(s.x, s.y)]);
     let frontier = [[s.x, s.y]];
-    for (let d = 0; d <= MAX_PATH && frontier.length; d++) {
-      for (const [x, y] of frontier) if (atKind(s, w, kind, x, y)) return [x, y];
+    for (let d = 0; d <= limit && frontier.length; d++) {
+      for (const [x, y] of frontier) if (test(x, y)) return [x, y];
       const next = [];
       for (const [x, y] of frontier) for (const [a, b] of neighbours(w, x, y)) {
         const k = key(a, b);
@@ -246,6 +247,13 @@
     }
     return null;
   }
+  // Nearest walkable tile that meets the kind. [x, y] (the player's own tile counts) or null.
+  const findNear = (w, s, kind, limit = MAX_PATH) => KIND_TEXT[kind] ? findWhere(w, s, (x, y) => atKind(s, w, kind, x, y), limit) : null;
+  // Cover you already own is used, not rebuilt: a shelter (or a bed) within HOME_RANGE steps is walked back to instead of making another.
+  // ok(x, y) narrows it (a shelter that also has water next to it, say). [x, y] or null.
+  const HOME_RANGE = 12;
+  const homeShelter = (s, w, ok) => findWhere(w, s, (x, y) => atKind(s, w, "shelter", x, y) && (!ok || ok(x, y)), HOME_RANGE);
+  const homeBed = (s, w) => findNear(w, s, "bed", HOME_RANGE);
 
   // ---- Clothing, wetness and beds ----
   // A garment fills one slot and has warm (the share of cold it keeps out) and rain (the share of rain it sheds). Heavy warm clothes
@@ -896,6 +904,11 @@
     return opts[Math.floor(tries / 2) % opts.length];
   }
   const stormy = s => weatherOf(s) === "storm" && !sheltered(s);
+  // Walk back to cover you already own: the next step { act: "goto", x, y, why } when a shelter (or, with a second text, a bed) is close, else null.
+  function homeGo(s, w, shelterWhy, bedWhy) {
+    const t = !sheltered(s) && homeShelter(s, w), b = !t && bedWhy && !bedHere(s) && !sheltered(s) && homeBed(s, w), at = t || b;
+    return at ? { act: "goto", x: at[0], y: at[1], why: t ? shelterWhy : bedWhy } : null;
+  }
   function prerequisite(s, w, step, tries) {
     const act = step.act, inv = s.inv;
     const wood = (n, what) => inv.wood < n && nearKind(s, w, "forest") ? { act: "chop", why: "You need " + n + " wood for " + what + ", so you gather some first." } : null;
@@ -926,22 +939,28 @@
         if (fireNear(s)) return null;
         const insist = step.boil === true;
         if (!insist && (s.thirst < LOW - 5 || !knows(s, "boil") || raining(s))) return null; // rainwater is clean enough: no kettle by habit
-        if (stormy(s)) return !insist ? null : wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
+        // A fire that already burns within reach, with water to boil beside it, is used rather than lighting another.
+        const lit = findWhere(w, s, (x, y) => atKind(s, w, "fire", x, y) && !!waterAt(s, w, x, y), HOME_RANGE);
+        if (lit) return { act: "goto", x: lit[0], y: lit[1], why: "A fire is already burning nearby, so you boil the water there." };
+        if (stormy(s)) return !insist ? null : homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
         return wood(WOOD.fire, "a fire to boil water") || (inv.wood >= WOOD.fire ? { act: "fire", why: insist ? "You boil the water first, so you light a fire." : "You know lake water can make you ill, so you light a fire to boil it." } : null);
       }
       case "sleep": {
+        // Anyone sleeps in the shelter (or on the bed) he already has when it is close, instead of lying down rough or building a second one.
+        const home = homeGo(s, w, "You have a shelter close by, so you go back to it to sleep.", "You have a bed close by, so you go back to it to sleep.");
+        if (home) return home;
         if (!knows(s, "bed")) return null;
         const code = tile(w, s.x, s.y);
-        if (!sheltered(s) && code !== "R" && code !== "M") return wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." } : inv.leaves >= BED.leaves && !bedHere(s) ? { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." } : null);
+        if (!sheltered(s) && !bedHere(s) && code !== "R" && code !== "M") return wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." } : inv.leaves >= BED.leaves && !bedHere(s) ? { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." } : null);
         const cold = isNight(s.time) || weatherOf(s) !== "clear";
         return sheltered(s) && !fireNear(s) && cold && !stormy(s) && inv.wood >= WOOD.fire ? { act: "fire", why: "It is cold out, so you light a fire before sleeping." } : null;
       }
-      case "wait": return stormy(s) && knows(s, "storm") ? wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know better than to wait out a storm in the open, so you build a shelter." } : null) : null;
+      case "wait": return stormy(s) && homeGo(s, w, "A storm is raging, so you go back to your shelter to wait it out.") || (stormy(s) && knows(s, "storm") ? wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know better than to wait out a storm in the open, so you build a shelter." } : null) : null);
       case "treat": return !inv.herbs && (s.injury || s.illness) && knows(s, "treat") && nearKind(s, w, "forage") ? { act: "forage", why: "You know the right herbs help, so you look for some first." } : null;
       case "cook":
         if (!raw(s)) return inv.cooked ? null : food(true);
         if (nearKind(s, w, "fire")) return null;
-        if (weatherOf(s) === "storm" && !sheltered(s)) return wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
+        if (weatherOf(s) === "storm" && !sheltered(s)) return homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
         return wood(WOOD.fire, "a fire") || (inv.wood >= WOOD.fire ? { act: "fire", why: "You need a fire to cook on." } : null);
       case "bed": return inv.leaves < BED.leaves && nearKind(s, w, "forage") ? { act: "forage", why: "You need " + BED.leaves + " leaves for a bed, so you gather some first." } : null;
       case "make": {
@@ -991,8 +1010,14 @@
         const tries = prep, pre = tries < MAX_PREP && s.time - t0 < PREP_TICKS ? prerequisite(s, world, st, tries) : null;
         const cur = pre ? { act: pre.act } : st;
         if (pre && pre.why !== said) { said = pre.why; events.push({ act: "plan", ok: true, msg: pre.why, notes: [] }); }
+        // The next thing to do is to walk to something you already have (your shelter, a burning fire): go, then look again.
+        if (pre && pre.act === "goto") {
+          if (!walkTo(s, world, pre.x, pre.y, ctx, events, rng, "You arrive at " + (atKind(s, world, "shelter", pre.x, pre.y) ? "your shelter." : atKind(s, world, "bed", pre.x, pre.y) ? "your bed." : "the fire."))) stopped = s.over ? "over" : "walk";
+          t0 = s.time; // the walk is not part of the time allowed for getting ready
+          continue;
+        }
         // Not at the right place for this act (the plan's route was off or missing): walk to the nearest right place first.
-        const hold = pre && (st.act === "drink" && cur.act === "fire" ? "water" : st.act === "treat" && cur.act === "forage" ? "forest" : null);
+        const hold = pre && (st.act === "drink" && cur.act === "fire" && !raining(s) ? "water" : st.act === "treat" && cur.act === "forage" ? "forest" : null);
         const kind = approach(s, world, cur.act) || (hold && !atKind(s, world, hold, s.x, s.y) ? hold : null);
         if (kind && !goKind(s, world, kind, ctx, events, rng, true)) { stopped = s.over ? "over" : "walk"; break; }
         if (ctx.budget < ticksFor(s, cur.act)) { stopped = "time"; break; }
@@ -1038,7 +1063,7 @@
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
-    MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
+    MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, findWhere, homeShelter, homeBed, HOME_RANGE, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, FORTUNE, fortune, pace, plenty, strain, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };
