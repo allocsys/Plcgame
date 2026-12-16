@@ -4,8 +4,9 @@
 // Pure logic, no DOM. survival.js hands in the few engine queries it uses (`q`).
 (function () {
   "use strict";
-  // How to get each material: the act that yields it and the kind of place that act needs.
-  const MATERIALS = { wood: { act: "chop", kind: "forest" }, leaves: { act: "forage", kind: "forage" } };
+  // Items gathered ahead (items.js `ahead`): the act that yields each and the kind of place it needs.
+  const Items = typeof module !== "undefined" && module.exports ? require("./items.js") : globalThis.Items;
+  const MATERIALS = Object.fromEntries(Object.entries(Items).filter(([, it]) => it.ahead).map(([k, it]) => [k, { act: it.from, kind: it.ahead }]));
   // Materials to collect before carrying out `todo`: [{ item, total, redundant: [steps the trip makes unnecessary] }].
   // Only worth doing ahead when the step that needs it is reached after travelling, or several steps draw on it.
   function shortfalls(s, todo, q) {

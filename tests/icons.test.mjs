@@ -37,6 +37,7 @@ test("every icon name the UI uses exists", () => {
   const html = read("index.html"), js = read("game.js"), used = new Set();
   for (const m of html.matchAll(/data-icon="([a-z]+)"/g)) used.add(m[1]);
   for (const m of js.matchAll(/Icons\.el\("([a-z]+)"/g)) used.add(m[1]);
+  for (const it of Object.values(createRequire(import.meta.url)("../items.js"))) used.add(it.icon);
   for (const t of js.matchAll(/const (?:NEEDS|ITEMS) = (\[[\s\S]*?\]\]);/g)) for (const m of t[1].matchAll(/\["[a-z]+", "([a-z]+)", "[^"]+"\]/g)) used.add(m[1]);
   for (const m of js.matchAll(/icon: "([a-z]+)"/g)) used.add(m[1]); // recipes
   for (const m of js.matchAll(/\b(?:meter|slot|badge)\("([a-z]+)"/g)) used.add(m[1]);

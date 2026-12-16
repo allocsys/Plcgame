@@ -121,11 +121,9 @@ ${m || "(no memory yet)"}`;
   // ---- Item menu ----
   // Tapping a pack item opens a small menu instead of acting at once: what you can do with it right now (and why not, when you cannot) and a
   // "Check" text about it. Each action's cmd goes straight to localPlan, so the menu can never offer something the engine would refuse to parse.
-  const ITEM_NAMES = { wood: "Wood", berries: "Berries", fish: "Fish", meat: "Meat", cooked: "Cooked food", herbs: "Herbs", leaves: "Leaves", hides: "Hides" };
+  const ITEM_NAMES = Object.fromEntries(Object.entries(Sv.ITEMS).map(([k, it]) => [k, it.name]));
   // How to get more of an item: [label, act, hint]. Always offered; the engine walks to the right place. Cooked food comes from cooking.
-  const GATHER = { wood: ["Gather wood", "chop", "walks to the nearest forest"], berries: ["Gather berries", "forage", "forage for food"], fish: ["Catch fish", "fish", "walks to the nearest water"],
-    meat: ["Hunt for meat", "hunt", "walks to the nearest forest or animal"], herbs: ["Gather herbs", "forage", "forage, most herbs are in swamps"],
-    leaves: ["Gather leaves", "forage", "forage, most leaves are under trees"], hides: ["Hunt for hides", "hunt", "deer and boar give a hide"] };
+  const GATHER = Object.fromEntries(Object.entries(Sv.ITEMS).filter(([, it]) => it.from).map(([k, it]) => [k, [it.get[0], it.from, it.get[1]]]));
   const burning = g => (g.fires || []).some(f => f.until > g.time);
   function itemMenu(item, g, world) {
     if (!Object.hasOwn(ITEM_NAMES, item) || !g || !world) return null;
@@ -148,18 +146,18 @@ ${m || "(no memory yet)"}`;
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
         lack(W.signal) || (g.signalDays.includes(Sv.dayNum(g.time)) ? "You already lit a signal today" : ""));
       info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + " and a signal fire " + W.signal + ".";
-    } else if (item === "berries" || item === "cooked") {
-      if (item === "cooked") add("Cook all raw food", "cook", "turns raw fish and meat into cooked food", g.inv.fish + g.inv.meat < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
+    } else if (Sv.ITEMS[item].eat && !Sv.ITEMS[item].eat.cooksTo) {
+      if (!Sv.ITEMS[item].from) add("Cook all raw food", "cook", "turns raw fish and meat into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       add("Eat", { act: "eat", item }, "+" + E[item].gain + " hunger", none || notHungry, "eat " + ITEM_NAMES[item].toLowerCase());
-      info = "You carry " + n + (item === "berries" ? " berries. " : " cooked portions. ") + "Each one restores " + E[item].gain + " hunger and is safe to eat." + hungerNow;
-    } else if (item === "fish" || item === "meat") {
+      info = "You carry " + n + (item === "cooked" ? " cooked portions. " : " " + ITEM_NAMES[item].toLowerCase() + ". ") + "Each one restores " + E[item].gain + " hunger and is safe to eat." + hungerNow;
+    } else if (Sv.ITEMS[item].eat) {
       // What the character knows about the risk: someone who knows raw food is dangerous gets the odds (and a warning about old stock);
       // anyone else can only judge by looks and smell.
       const know = Sv.knows(g, "cook"), risk = Sv.foodRisk(g, item), old = Sv.spoiled(g, item), turned = old ? " It has been in your pack for over a day and smells off." : "";
       add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + (know ? odds(risk) + " chance of illness" : "you are not sure it is safe"), none || notHungry, "eat raw " + item);
-      add("Cook all raw food", "cook", "at a fire, then +" + E.cooked.gain + " hunger each and safe", g.inv.fish + g.inv.meat < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
+      add("Cook all raw food", "cook", "at a fire, then +" + E[Sv.ITEMS[item].eat.cooksTo].gain + " hunger each and safe", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger, but " + (know ? "you know it can make you ill, about " + odds(risk) + " times." : "you cannot say whether it is safe.") + turned
-        + " Cooked at a fire it is safe and restores " + E.cooked.gain + "." + hungerNow;
+        + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + "." + hungerNow;
     } else if (item === "leaves" || item === "hides") {
       const garments = Object.entries(Sv.GARMENTS).filter(([, d]) => d.make && d.make[item]);
       if (item === "leaves") {
@@ -173,10 +171,10 @@ ${m || "(no memory yet)"}`;
       }
       info = "You carry " + n + " " + item + ". " + (item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor). " : "Hides come from deer and boar. ")
         + "Garments keep the cold out and the rain off; heavy ones are hot at midday.";
-    } else {
+    } else if (item === "herbs") {
       add("Treat wounds", "treat", "uses 1 herb", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
       info = "You carry " + n + " herbs. One treats an injury or an illness. Foraging finds them, most often in swamps.";
-    }
+    } else info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + ".";
     const get = GATHER[item];
     if (get) add(get[0], get[1], get[2]);
     return { item, title: ITEM_NAMES[item], count: n, info, actions: acts };

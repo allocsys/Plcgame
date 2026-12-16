@@ -47,3 +47,14 @@ test("starving with nothing to be found stops the work", () => {
 test("every action in the registry can be run", () => {
   for (const [name, a] of Object.entries(Sv.ACTS)) if (name !== "goto") assert.equal(typeof (a.run || Sv.ACTS[a.runAs]?.run), "function", name);
 });
+
+test("a new item is one entry: pack, typing, gathering and the menu pick it up", () => {
+  const { execFileSync } = process.getBuiltinModule("node:child_process");
+  const code = `const Items = require("./items.js");
+    Items.coconut = { name: "Coconut", icon: "berries", words: ["coconuts"], from: "forage", get: ["Gather coconuts", "look under palms"], eat: { gain: 15, order: 5 } };
+    const Sv = require("./survival.js"), I = require("./intent.js"), T = require("./turn.js"), w = Sv.genWorld(1), g = Sv.newGame(w);
+    g.inv.coconut = 2;
+    console.log(JSON.stringify([Sv.FOOD.includes("coconut"), I.parse("gather 3 coconuts").steps[0].act, T.itemMenu("coconut", g, w).actions.map(a => a.label)]));`;
+  const out = JSON.parse(execFileSync(process.execPath, ["-e", code], { cwd: new URL("..", import.meta.url) }));
+  assert.deepEqual(out, [true, "forage", ["Eat", "Gather coconuts"]]);
+});
