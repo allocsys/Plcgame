@@ -15,15 +15,26 @@
   const isNight = t => (t || 0) % DAY_LEN >= NIGHT_FROM;
   const dayNum = t => Math.floor((t || 0) / DAY_LEN) + 1;
 
+  // Daylight 0 (dark) .. 1 (full day): dusk and dawn each fade over a few hours around the night boundaries.
+  const DUSK = [14, 17], DAWN = [21.5, 24];
+  const ramp = (x, [a, b]) => clamp((x - a) / (b - a), 0, 1);
+  function daylight(t) {
+    const h = (((t || 0) % DAY_LEN) + DAY_LEN) % DAY_LEN;
+    return h < 12 ? ramp(h + DAY_LEN, DAWN) : h < DAWN[0] ? 1 - ramp(h, DUSK) : ramp(h, DAWN);
+  }
+
   // ---- Weather ----
   // One weather per day, rolled from the world seed and the day number (day 1 is always clear), so it needs no stored state and the same
   // world always has the same weather. chill = warmth lost per tick on top of day or night (a shelter keeps most of it out), drain = how many
   // ticks an open fire burns down per tick (a fire on a sheltered tile is safe), work = chance lost on outdoor jobs (unless sheltered).
+  // level places a kind on the clear -> storm ladder that weather climbs and descends; wet = wetness per tick in the open.
   const WEATHER = {
-    clear: { name: "clear", icon: "sun", chill: 0, drain: 1, work: 0, start: "The sky clears." },
-    rain: { name: "rain", icon: "rain", chill: -1, drain: 2, work: 0.1, start: "Rain sets in." },
-    cold: { name: "cold snap", icon: "snow", chill: -2, drain: 1, work: 0, start: "A bitter cold settles over the island." },
-    storm: { name: "storm", icon: "storm", chill: -2, drain: 3, work: 0.2, start: "A storm breaks over the island." }
+    clear: { name: "clear", icon: "sun", level: 0, chill: 0, drain: 1, work: 0, wet: 0, start: "The sky clears." },
+    overcast: { name: "overcast", icon: "cloud", level: 1, chill: 0, drain: 1, work: 0, wet: 0, start: "Clouds gather.", ease: "The rain stops, but the sky stays grey." },
+    drizzle: { name: "drizzle", icon: "drizzle", level: 2, chill: -0.5, drain: 1, work: 0.05, wet: 3, start: "A light drizzle begins.", ease: "The rain thins to a drizzle." },
+    rain: { name: "rain", icon: "rain", level: 3, chill: -1, drain: 2, work: 0.1, wet: 8, start: "Rain sets in.", ease: "The storm eases to steady rain." },
+    cold: { name: "cold snap", icon: "snow", level: 0, wet: 0, chill: -2, drain: 1, work: 0, start: "A bitter cold settles over the island." },
+    storm: { name: "storm", icon: "storm", level: 4, chill: -2, drain: 3, work: 0.2, wet: 14, start: "A storm breaks over the island." }
   };
   const WEATHER_ODDS = [["clear", 0.62], ["rain", 0.2], ["cold", 0.1], ["storm", 0.08]];
   function weatherOfDay(seed, day) {
@@ -33,9 +44,22 @@
     for (const [k, p] of WEATHER_ODDS) { sum += p; if (r < sum) return k; }
     return "clear";
   }
-  // The weather code now ("clear", "rain", "cold" or "storm") and its row in WEATHER, for a state s.
-  const weatherOf = s => weatherOfDay(s.wseed, dayNum(s.time));
-  const wx = s => WEATHER[weatherOf(s)];
+  // Weather turns gradually: over the last TURN ticks of a day the sky moves toward tomorrow's weather, one step of the ladder at a time.
+  // Returns { code, chill }: chill is blended, everything else comes from the code's row.
+  const TURN = 5, LADDER = ["clear", "overcast", "drizzle", "rain", "storm"];
+  function weatherAt(seed, t) {
+    const day = dayNum(t), a = weatherOfDay(seed, day), b = weatherOfDay(seed, day + 1);
+    const p = clamp((((t || 0) % DAY_LEN) - (DAY_LEN - TURN - 1)) / (TURN + 1), 0, 1);
+    if (p === 0 || a === b) return { code: a, chill: WEATHER[a].chill };
+    const mix = (x, y) => x + (y - x) * p, level = Math.round(mix(WEATHER[a].level, WEATHER[b].level));
+    const cold = mix(a === "cold" ? 1 : 0, b === "cold" ? 1 : 0);
+    return { code: level === 0 && cold >= 0.5 ? "cold" : LADDER[level], chill: mix(WEATHER[a].chill, WEATHER[b].chill) };
+  }
+  // The weather code now and its row in WEATHER, for a state s.
+  const weatherOf = s => weatherAt(s.wseed, s.time).code;
+  const wx = s => ({ ...WEATHER[weatherOf(s)], chill: weatherAt(s.wseed, s.time).chill });
+  // What to say when the sky changes from one code to the next.
+  const turnNote = (from, to) => from === to ? null : WEATHER[to].level < WEATHER[from].level && WEATHER[to].ease ? WEATHER[to].ease : WEATHER[to].start;
 
   // ---- Needs (0 = empty, 100 = full) ----
   const MAX_NEED = 100, HP_MAX = 20, LOW = 20;
@@ -237,7 +261,7 @@
   };
   const SLOTS = ["body", "head"], MAX_WARM = 0.6, MAX_RAIN = 0.8, HEAVY = 0.3;
   const BED = { leaves: 4 }, STIFF_TICKS = 12;
-  const WET = { rain: 8, storm: 14, dryFire: 12, dryCover: 5, dryClear: 5, dryDamp: 2, chill: 100, sick: 0.04 }; // wetness per tick; WET.chill = wetness per point of chill
+  const WET = { dryFire: 12, dryCover: 5, dryClear: 5, dryDamp: 2, chill: 100, sick: 0.04 }; // wetness per tick; WET.chill = wetness per point of chill
   const clothes = s => {
     let warm = 0, rain = 0;
     for (const slot of SLOTS) { const g = GARMENTS[s.worn?.[slot]]; if (g) { warm += g.warm; rain += g.rain; } }
@@ -377,8 +401,8 @@
     const spear = s.spear ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0;
     const m = mods(s), hurt = 0.1 * s.injury + 0.1 * s.illness + WEAK_COST * weak(s) + (stiff(s) ? WEAK_COST : 0);
     let p = a.base + bonus + spear + m.work + SKILL_STEP * skillOf(s, act) - hurt;
-    if (act === "fire") p += (dry(s) ? 0 : -0.2) + (sheltered(s) ? 0.05 : 0);
-    else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) : 0) - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
+    if (act === "fire") p += (dry(s) ? (weatherOf(s) === "drizzle" && !sheltered(s) ? -0.08 : 0) : -0.2) + (sheltered(s) ? 0.05 : 0);
+    else p += (act === "hunt" ? m.sneak + SKILL_STEP * 0.75 * Ch.levelOf(s.xp?.sneaking) : 0) - (fireNear(s) ? 0 : 0.15 * (1 - daylight(s.time))) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
   }
 
@@ -411,9 +435,10 @@
   // Advance one tick. mode is "move", "work" or "sleep". Returns notes about what just happened (low needs, damage).
   function tick(s, mode, rng = Math.random) {
     const notes = [], before = { hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy }, wasHot = overheating(s);
+    const sky = weatherOf(s);
     s.time++;
-    const w = wx(s);
-    if (s.time % DAY_LEN === 0 && weatherOfDay(s.wseed, dayNum(s.time - 1)) !== weatherOf(s)) notes.push(w.start);
+    const w = wx(s), turn = turnNote(sky, weatherOf(s));
+    if (turn) notes.push(turn);
     // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
     if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= w.drain - 1;
     s.fires = (s.fires || []).filter(f => f.until > s.time);
@@ -421,13 +446,13 @@
     s.hunger -= RATE.hunger * m.hunger * (sleeping ? 0.5 : 1) * sick;
     s.thirst -= RATE.thirst * m.thirst * (sleeping ? 0.5 : 1) * sick * (hot ? 1.25 : 1);
     s.energy += sleeping ? RATE.sleepEnergy * restQuality(s) : -RATE.energy * m.tire * (mode === "move" ? 1.2 : 1) * (hot ? 1.2 : 1);
-    let cold = (isNight(s.time) ? WARM.night : WARM.day) + w.chill;
+    let cold = WARM.night + (WARM.day - WARM.night) * daylight(s.time) + w.chill;
     if (cold < 0 && cover) cold *= WARM.shelterKeeps;
     if (cold < 0) cold *= m.cold * (1 - dress.warm); // clothes keep part of the cold out
     // Wet clothes pull heat away (a shelter keeps most of that off too); rain soaks you unless you are under cover or your clothes shed it, and fire, cover and clear air dry you.
     cold -= s.wet / WET.chill * (cover ? 0.5 : 1);
     s.warmth += cold + (warm ? WARM.fire : 0);
-    if ((w.name === "rain" || w.name === "storm") && !cover) s.wet += WET[w.name] * (1 - dress.rain);
+    if (w.wet && !cover) s.wet += w.wet * (1 - dress.rain);
     else s.wet -= warm ? WET.dryFire : cover ? WET.dryCover : w.name === "clear" ? WET.dryClear : WET.dryDamp;
     s.wet = clamp(s.wet, 0, MAX_NEED);
     for (const k of ["hunger", "thirst", "warmth", "energy"]) s[k] = clamp(s[k], 0, MAX_NEED);
@@ -879,7 +904,7 @@
   }
 
   const api = {
-    DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherOf, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
+    DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
     seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,

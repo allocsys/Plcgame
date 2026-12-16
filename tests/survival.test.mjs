@@ -481,7 +481,7 @@ test("bad weather chills you on top of day or night, and a shelter keeps most of
   assert.equal(warmth("storm"), 80 + S.WARM.day + S.WEATHER.storm.chill);
   assert.ok(warmth("storm") < warmth("rain") && warmth("rain") < 81);
   // Night in a storm: much colder in the open, and a shelter keeps 40% of it.
-  const night = o => { const s = at(2, 2, { time: hour(dayOf("storm"), 18), warmth: 80, worn: {}, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
+  const night = o => { const s = at(2, 2, { time: hour(dayOf("storm"), 17), warmth: 80, worn: {}, ...o }); S.tick(s, "work", NEVER); return s.warmth; };
   const open = night({}), cover = night({ shelters: ["2,2"] });
   assert.ok(Math.abs(open - (80 + S.WARM.night + S.WEATHER.storm.chill)) < 1e-9);
   assert.ok(Math.abs(cover - (80 + (S.WARM.night + S.WEATHER.storm.chill) * S.WARM.shelterKeeps)) < 1e-9);
@@ -524,12 +524,11 @@ test("outdoor work is harder in bad weather unless you are under a shelter", () 
   assert.equal(S.chance(at(2, 2, { time: hour(dayOf("storm"), 4) }), "drink", W), 1, "acts without a roll are untouched");
 });
 
-test("a new day announces a change of weather once, and the status line tells the AI", () => {
-  let d = 3; while (S.weatherOfDay(W.seed, d) === S.weatherOfDay(W.seed, d - 1)) d++;
-  const kind = S.weatherOfDay(W.seed, d), s = at(2, 2, { time: hour(d, 0) - 1 });
-  const notes = S.tick(s, "work", NEVER);
-  assert.ok(notes.includes(S.WEATHER[kind].start), notes.join("|"));
-  assert.equal(S.tick(s, "work", NEVER).includes(S.WEATHER[kind].start), false, "not again on the next tick");
+test("a change of weather is announced once as it turns, and the status line tells the AI", () => {
+  let d = 2; while (S.weatherOfDay(W.seed, d) !== "clear" || S.weatherOfDay(W.seed, d + 1) !== "rain") d++;
+  const s = at(2, 2, { time: hour(d, 0) + 12 }), notes = [];
+  while (s.time < hour(d + 1, 4)) notes.push(...S.tick(s, "work", NEVER));
+  for (const k of ["overcast", "drizzle", "rain"]) assert.equal(notes.filter(n => n === S.WEATHER[k].start).length, 1, k + ": " + notes.join("|"));
   let same = 3; while (S.weatherOfDay(W.seed, same) !== S.weatherOfDay(W.seed, same - 1)) same++;
   assert.equal(S.tick(at(2, 2, { time: hour(same, 0) - 1 }), "work", NEVER).length, 0, "no note when the weather stays");
   assert.match(S.statusText(at(1, 1, { time: hour(dayOf("storm"), 3) }), W), /weather: storm/);
