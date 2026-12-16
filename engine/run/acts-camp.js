@@ -1,3 +1,4 @@
+import { FIRE_RANGE } from "../planning/camp-sense.js";
 // Action logic (plan.md R4.1): Camp and care: fire, shelter, sleep, treat, stoke, spear.
 // bill/prep/run per act; tables in engine/data/acts-camp.js. c is the situation, E the engine;
 // run returns c.r(ok, message, notes). D is the create() deps, H the shared helpers (acts-helpers.js).
@@ -20,7 +21,14 @@ export const campActs = (D, H) => {
         if (stormy(s, world) && !pit) return r(false, weatherOf(s) === "thunder" ? "The thunderstorm snuffs out your tinder. Build a shelter first." : "The storm snuffs out your tinder. Build a shelter first.", [learn(s, "storm")].filter(Boolean));
         if (inv.wood < WOOD.fire) return r(false, "You need " + WOOD.fire + " wood.");
         inv.wood -= WOOD.fire;
+        const before = new Set(s.fires || []);
         const ok = roll(), notes = spend();
+        // Someone may have lit the camp fire while these ticks passed: feed that one, never burn a second beside it.
+        const other = (s.fires || []).find(f => !before.has(f) && !f.signal && f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= FIRE_RANGE);
+        if (other) {
+          other.until = Math.max(other.until, s.time + FIRE_LEVELS[pit].ticks);
+          return r(true, "A fire is already going by the time you are ready, so you add your wood to it.", notes);
+        }
         if (!ok) { inv.wood += 1; return r(false, (dry(s, world) || pit ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.") + fate(false), notes); }
         s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + FIRE_LEVELS[pit].ticks }].slice(-6);
         return r(true, pit ? "You light a fire in the " + FIRE_LEVELS[pit].name + "." + fate(true) : "You light a campfire." + fate(true), notes);
