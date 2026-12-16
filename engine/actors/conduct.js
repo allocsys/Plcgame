@@ -4,7 +4,10 @@
 // their own traits through a per-companion grievance (rel.grievance, bond.js).
 // Necessity is not selfishness: a justified choice (the hero is sickest, or
 // the only one who can do the job) costs nothing. Charisma can mask conduct
-// for a while; an exposure event then drops bond sharply. Extreme outcomes
+// for a while: companions react to the perceived conduct, so the grievance
+// and bond hit of a selfish act is scaled down by the mask (#178). Exposure
+// removes that shield going forward — it is not a second, retroactive
+// penalty for the acts the mask covered. Extreme outcomes
 // (desertion, theft, mutiny) are L3, after C6 — thresholds are exposed here.
 // All numbers are untuned starting values; rolls are seeded by the caller.
 import { clamp } from "../core/util.js";
@@ -30,11 +33,17 @@ export const cleanConduct = v => {
   const o = v && typeof v === "object" ? v : {};
   const num = (x, d, hi = 100) => Number.isFinite(x) ? clamp(Math.round(x * 10) / 10, 0, hi) : d;
   return { score: num(o.score, CONDUCT_START), masked: num(o.masked, 0, 40),
-    exposures: Number.isInteger(o.exposures) && o.exposures > 0 ? Math.min(o.exposures, 999) : 0 };
+    exposures: Number.isInteger(o.exposures) && o.exposures > 0 ? Math.min(o.exposures, 999) : 0,
+    // A ration policy changed but not yet judged at a shared meal (#176).
+    pending: RATIONS.includes(o.pending) ? o.pending : null };
 };
 export const cleanRation = v => RATIONS.includes(v) ? v : "equal";
 export function ensureConduct(s) {
   if (!s.conduct || typeof s.conduct !== "object") s.conduct = cleanConduct(null);
+  const clean = cleanConduct(s.conduct); // hand-built states may lack fields
+  for (const k of ["score", "masked", "exposures", "pending"])
+    if (s.conduct[k] === undefined || (k === "pending" && !RATIONS.includes(s.conduct.pending)))
+      s.conduct[k] = clean[k];
   if (!RATIONS.includes(s.ration)) s.ration = "equal";
   return s.conduct;
 }
@@ -88,12 +97,19 @@ export function grievanceFactor(companion, kind, ctx = {}) {
   return f;
 }
 
+// How much of a selfish act charisma hides from companions right now, 0..0.6.
+// Once the mask has been exposed it never shields again (#178): they have
+// seen through the fine words, so later acts are judged as they are.
+const maskShareOf = s => cleanConduct(s?.conduct).exposures > 0 ? 0
+  : clamp((charisma(heroOf(s)?.char) - 3) * 0.3, 0, 0.6);
+
 // Record one conduct event. Moves the score slowly (one event, capped),
 // raises or amends each affected companion's grievance (ctx.companion limits
 // it to one; default every living companion, fixed actor order), and drifts
-// bond a little. A justified selfish choice costs nothing at all. Negative
-// conduct is partly masked by a charismatic hero until exposure (below).
-// Returns { delta, justified, grievance: [{id, delta}] }.
+// bond a little. A justified selfish choice costs nothing at all. The score
+// is the truth and always moves in full; companions react to perceived
+// conduct, so a selfish act's grievance/bond hit is scaled by (1 - mask)
+// while the mask lasts (#178). Returns { delta, justified, grievance }.
 export function recordConduct(s, kind, ctx = {}) {
   const def = CONDUCT_EVENTS[kind];
   if (!s || !def) return { delta: 0, justified: false, grievance: [] };
@@ -102,23 +118,24 @@ export function recordConduct(s, kind, ctx = {}) {
   const labelBefore = conductLabel(s);
   const delta = clamp(def.d, -12, 6);
   conduct.score = clamp(conduct.score + delta, 0, 100);
-  if (delta < 0) { // good words hide some of it, for a while
-    const maskShare = clamp((charisma(heroOf(s)?.char) - 3) * 0.3, 0, 0.6);
+  const maskShare = delta < 0 ? maskShareOf(s) : 0;
+  if (delta < 0) // good words hide some of it, for a while
     conduct.masked = clamp(conduct.masked - delta * maskShare, 0, 40);
-  } else conduct.masked = clamp(conduct.masked - delta * 0.5, 0, 40); // honest dealing burns the mask off
+  else conduct.masked = clamp(conduct.masked - delta * 0.5, 0, 40); // honest dealing burns the mask off
+  const felt = delta * (1 - maskShare); // what companions actually feel of it
   const targets = ctx.targets ? ctx.targets : ctx.companion ? [ctx.companion] : aliveActors(s).slice(1);
   const grievance = [];
   for (const c of targets) {
     if (!isAlive(c) || c === heroOf(s)) continue;
     const rel = ensureRel(c, heroOf(s)?.char), before = rel.grievance;
-    if (delta < 0) rel.grievance = clamp(rel.grievance - delta * 1.4 * grievanceFactor(c, kind, ctx), 0, 100);
+    if (delta < 0) rel.grievance = clamp(rel.grievance - felt * 1.4 * grievanceFactor(c, kind, ctx), 0, 100);
     else rel.grievance = clamp(rel.grievance - delta * (hasTrait(c, "loyal") ? 2.2 : 1.4), 0, 100);
-    rel.bond = clamp(rel.bond + delta * 0.35, 0, 100); // the lagging drift, a little at a time
+    rel.bond = clamp(rel.bond + felt * 0.35, 0, 100); // the lagging drift, a little at a time
     grievance.push({ id: c.id, delta: rel.grievance - before });
   }
   if (kind === "promiseKept") for (const c of targets) if (isAlive(c)) applyRelEvent(c, "promiseKept", 0.5);
-  if (kind === "promiseBroken") for (const c of targets) if (isAlive(c)) applyRelEvent(c, "brokenPromise", 0.5);
-  if (kind === "leftBehind") for (const c of targets) if (isAlive(c)) applyRelEvent(c, "leftBehind", 0.5);
+  if (kind === "promiseBroken") for (const c of targets) if (isAlive(c)) applyRelEvent(c, "brokenPromise", 0.5 * (1 - maskShare));
+  if (kind === "leftBehind") for (const c of targets) if (isAlive(c)) applyRelEvent(c, "leftBehind", 0.5 * (1 - maskShare));
   // Turning points are party memory (L2): the read crossing a band, and the
   // big single acts, are journalled; routine drift is not.
   const labelAfter = conductLabel(s);
@@ -141,33 +158,38 @@ export function decayGrievance(s) {
 
 // Exposure: a logic check or an event sees through the mask. Chance rises
 // with how much is masked and the sharpest companion's intelligence; on
-// exposure the mask goes and bond drops sharply. Seeded by the caller.
+// exposure the mask goes and never shields again (maskShareOf). Exposure
+// itself moves no bond or grievance: the masked acts were already felt at
+// their perceived weight, and re-penalizing them would charge twice (#178).
+// Seeded by the caller.
 export function exposureCheck(s, rng) {
   const conduct = ensureConduct(s);
   if (!conduct.masked || typeof rng !== "function") return { exposed: false, drop: 0 };
   const sharpest = Math.max(3, ...aliveActors(s).slice(1).map(c => c.char?.int ?? 3));
   const p = clamp(conduct.masked / 60 + (sharpest - 3) * 0.03, 0, 0.8);
   if (rng() >= p) return { exposed: false, drop: 0, p };
-  const drop = Math.round(conduct.masked);
+  const drop = Math.round(conduct.masked); // how much cover was lost, not a bond hit
   conduct.masked = 0; conduct.exposures++;
-  for (const c of aliveActors(s).slice(1)) applyRelEvent(c, "exposure", drop / 8);
-  recordParty(s, "conduct", null, "Fine words stopped covering selfish shares; trust dropped.");
+  recordParty(s, "conduct", null, "Fine words stopped covering selfish shares; from now on they judge what they see.");
   return { exposed: true, drop, p };
 }
 
 // ---- M5 rationing ----
 // Set the sharing policy. Companions may object (returned, by bond and
-// grievance); the policy itself is the hero's to set. Feeds conduct once.
+// grievance); the policy itself is the hero's to set. Declaring a policy is
+// words, not conduct: it is only remembered as pending and judged once, at
+// the next meal actually shared under it (applyRation). Toggling policies
+// with no meal in between therefore farms nothing — only the policy in
+// force at the meal counts (#176).
 export function setRation(s, policy) {
   if (!s || !RATIONS.includes(policy)) return null;
-  ensureConduct(s);
+  const conduct = ensureConduct(s);
   const changed = s.ration !== policy;
   s.ration = policy;
   const objectors = aliveActors(s).slice(1)
     .filter(c => policy === "heroFirst" && (relOf(c).bond < 55 || relOf(c).grievance > 20 || hasTrait(c, "fairMinded")))
     .map(c => c.id);
-  if (changed && aliveActors(s).length > 1)
-    recordConduct(s, policy === "heroFirst" ? "rationHeroFirst" : policy === "need" ? "rationNeed" : "rationEqual");
+  if (changed && aliveActors(s).length > 1) conduct.pending = policy;
   return { policy, objectors };
 }
 
@@ -198,18 +220,44 @@ export function shareOut(s, total, needKind = "hunger") {
 // is worse off); a fair share at a shared meal warms bond. Companions may
 // ignore the policy (take more) when bond is low and grievance high —
 // rolled per companion in fixed order with the caller's rng.
+//
+// Conduct is judged per meal, not per companion (#177): the score moves
+// once, while grievance and bond land on each companion who was shorted.
+// Justification uses the needs as they were when the meal began —
+// opts.heroNeed / opts.compNeeds (by actor id), captured by doAct before
+// the hero ate or drank (#175); direct callers omit them and current needs
+// are read. A pending policy change (setRation) is judged here, once, at
+// this first shared meal under it (#176).
 export function applyRation(s, total, needKind = "hunger", rng, opts = {}) {
   const shares = shareOut(s, total, needKind), party = aliveActors(s), hero = heroOf(s);
+  const heroNeed = Number.isFinite(opts.heroNeed) ? opts.heroNeed : hero?.[needKind];
+  const needOf = c => Number.isFinite(opts.compNeeds?.[c.id]) ? opts.compNeeds[c.id]
+    : Number.isFinite(c[needKind]) ? c[needKind] : 80;
+  const shareOf = c => shares.find(x => x.id === c.id)?.share || 0;
+  const companions = party.slice(1);
+  // The pending policy is spent at this meal if food/water actually went
+  // out: a companion got a share, or the hero took under heroFirst (the
+  // selfish case is judged even when nobody else got anything).
+  const conduct = ensureConduct(s);
+  if (conduct.pending && conduct.pending !== s.ration) conduct.pending = null; // superseded
+  if (conduct.pending && total > 0 && companions.length
+      && (conduct.pending === "heroFirst" || companions.some(c => shareOf(c) > 0))) {
+    const pending = conduct.pending;
+    conduct.pending = null;
+    recordConduct(s, pending === "heroFirst" ? "rationHeroFirst" : pending === "need" ? "rationNeed" : "rationEqual",
+      { heroNeed, compNeed: Math.min(...companions.map(needOf)) });
+  }
+  // opts.ateFirst: the hero ate before the shares went out, which is
+  // judged even when rounding makes the shares look equal.
+  const shorted = s.ration === "heroFirst"
+    ? companions.filter(c => needOf(c) < 40 && (shareOf(c) < (shares[0]?.share || 0) || opts.ateFirst))
+    : [];
+  const unjustified = shorted.filter(c => !justified("feedSelfFirst", { heroNeed, compNeed: needOf(c) }));
+  if (unjustified.length)
+    recordConduct(s, "feedSelfFirst", { targets: unjustified, heroNeed, compNeed: Math.min(...unjustified.map(needOf)) });
   const ignored = [];
-  for (const c of party.slice(1)) {
-    const mine = shares.find(x => x.id === c.id)?.share || 0;
-    const heroShare = shares[0]?.share || 0;
-    const hungry = (Number.isFinite(c[needKind]) ? c[needKind] : 80) < 40;
-    // opts.ateFirst: the hero ate before the shares went out, which is
-    // judged even when rounding makes the shares look equal.
-    if (s.ration === "heroFirst" && hungry && (mine < heroShare || opts.ateFirst))
-      recordConduct(s, "feedSelfFirst", { companion: c, heroNeed: hero?.[needKind], compNeed: c[needKind] });
-    else if (mine > 0) applyRelEvent(c, "sharedMeal", 0.5);
+  for (const c of companions) {
+    if (!unjustified.includes(c) && shareOf(c) > 0) applyRelEvent(c, "sharedMeal", 0.5);
     const rel = relOf(c);
     const pIgnore = clamp((45 - rel.bond) / 150 + rel.grievance / 200 - (hasTrait(c, "loyal") ? 0.1 : 0), 0, 0.6);
     if (typeof rng === "function" && pIgnore > 0 && rng() < pIgnore) ignored.push(c.id);

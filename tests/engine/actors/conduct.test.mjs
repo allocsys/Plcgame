@@ -51,17 +51,18 @@ test("conduct: necessity is not selfishness — justified vs unjustified, same a
     "leaving someone behind is never justified by need alone");
 });
 
-test("conduct: charisma masks selfishness until exposure drops bond sharply", () => {
+test("conduct: charisma masks selfishness until exposure removes the shield", () => {
   const g = party({ intuition: 5 });
   for (let i = 0; i < 4; i++) S.recordConduct(g, "hoardLoot");
   assert.ok(g.conduct.masked > 0, "good words hide some of it");
   assert.ok(S.perceivedConduct(g) > S.conductOf(g), "companions believe better than the truth");
-  const bond0 = g.actors[1].rel.bond;
+  const bond0 = g.actors[1].rel.bond, griev0 = g.actors[1].rel.grievance;
   const seen = S.exposureCheck(g, () => 0);
   assert.equal(seen.exposed, true);
   assert.equal(g.conduct.masked, 0);
   assert.equal(g.conduct.exposures, 1);
-  assert.ok(g.actors[1].rel.bond < bond0 - 3, "exposure drops bond sharply");
+  assert.equal(g.actors[1].rel.bond, bond0, "exposure is not a second penalty (#178)");
+  assert.equal(g.actors[1].rel.grievance, griev0, "nor does it raise grievance again");
   assert.equal(S.exposureCheck(g, () => 0).exposed, false, "nothing left to expose");
   const plain = party({ intuition: 1, will: 1 });
   S.recordConduct(plain, "hoardLoot");
@@ -82,7 +83,9 @@ test("rationing: policies share out food and water, sums exact", () => {
   assert.ok(heroFirst[0] > heroFirst[1], "hero takes the larger share");
   assert.equal(heroFirst.reduce((a, b) => a + b, 0), 8);
   assert.equal(S.setRation(g, "nonsense"), null);
-  assert.ok(g.conduct.score < 50, "hero-first rationing feeds conduct");
+  assert.equal(g.conduct.score, 50, "declaring hero-first is words until a meal is shared (#176)");
+  S.applyRation(g, 8, "hunger", () => 0.99);
+  assert.ok(g.conduct.score < 50, "hero-first rationing at a shared meal feeds conduct");
 });
 
 test("rationing: applied sharing warms or wounds relation; low bond may ignore it", () => {
@@ -172,4 +175,94 @@ test("L2 reactions: grievance speaks by trait, trust praises, quiet when content
   assert.match(S.conductLine(g), /They read you as/);
   const res = S.persuade(g, g.actors[1], S.makeProposal("stance", { stance: "work" }), () => 0.999);
   assert.ok("reaction" in res, "dialogue result carries the reaction");
+});
+
+test("rationing: justification is judged on pre-meal needs, not after the hero ate (#175)", () => {
+  const g = party();
+  g.inv.cooked = 2; g.hunger = 20; // hungrier than her 30 before the meal...
+  g.actors[1].hunger = 30;
+  S.setRation(g, "heroFirst");
+  const score0 = g.conduct.score, griev0 = g.actors[1].rel.grievance;
+  assert.ok(S.doAct(g, world, "eat", () => 0.5, { item: "cooked" }).ok);
+  assert.ok(g.hunger > 30, "the meal itself lifts him past her need: " + g.hunger);
+  assert.equal(g.conduct.score, score0, "judged before the meal, eating first was necessity");
+  assert.ok(g.actors[1].rel.grievance <= griev0, "no grievance for a justified meal");
+  // Same for drink.
+  const h = party();
+  h.water = { clean: 1, dirty: 0, risk: 0 }; h.thirst = 20;
+  h.actors[1].thirst = 30;
+  S.setRation(h, "heroFirst");
+  const hs = h.conduct.score, hg = h.actors[1].rel.grievance;
+  assert.ok(S.doAct(h, world, "drink", () => 0.5).ok);
+  assert.ok(h.thirst > 30, "the drink lifts him past her need: " + h.thirst);
+  assert.equal(h.conduct.score, hs, "judged before the drink, drinking first was necessity");
+  assert.ok(h.actors[1].rel.grievance <= hg, "no grievance for a justified drink");
+});
+
+test("rationing: toggling the policy farms nothing; conduct lands at the shared meal (#176)", () => {
+  const g = party();
+  g.actors[1].rel.grievance = 40;
+  const bond0 = g.actors[1].rel.bond;
+  for (let i = 0; i < 20; i++) { S.setRation(g, "need"); S.setRation(g, "equal"); }
+  assert.equal(g.conduct.score, 50, "no food shared, no conduct farmed");
+  assert.equal(g.actors[1].rel.grievance, 40, "grievance untouched by toggling");
+  assert.equal(g.actors[1].rel.bond, bond0, "bond untouched by toggling");
+  // The policy in force at an actual shared meal is judged once, then spent.
+  S.setRation(g, "need");
+  assert.equal(g.conduct.score, 50, "declaring need-based sharing is still just words");
+  S.applyRation(g, 4, "hunger", () => 0.99);
+  assert.equal(g.conduct.score, 52, "sharing by need at a real meal credits conduct once");
+  assert.ok(g.actors[1].rel.grievance < 40, "the shared meal amends grievance");
+  S.applyRation(g, 4, "hunger", () => 0.99);
+  assert.equal(g.conduct.score, 52, "later meals under the same policy do not re-credit it");
+  // Old saves: no pending policy; junk pending is dropped, a real one survives.
+  const raw = JSON.parse(JSON.stringify(g)); delete raw.conduct.pending;
+  assert.equal(S.cleanState(raw, world).conduct.pending, null, "old save defaults to no pending ration");
+  const junk = JSON.parse(JSON.stringify(g)); junk.conduct.pending = "mine";
+  assert.equal(S.cleanState(junk, world).conduct.pending, null, "junk pending ration is validated away");
+  const kept = JSON.parse(JSON.stringify(g)); kept.conduct.pending = "need";
+  assert.equal(S.cleanState(kept, world).conduct.pending, "need", "a pending ration survives a save round-trip");
+});
+
+test("rationing: one meal moves the conduct score once, grievance per companion (#177)", () => {
+  const one = party();
+  one.ration = "heroFirst"; one.hunger = 85; one.actors[1].hunger = 20;
+  S.applyRation(one, 3, "hunger", () => 0.99);
+  assert.equal(one.conduct.score, 48, "one hungry companion short-changed: -2");
+  assert.ok(one.actors[1].rel.grievance > 0);
+  const two = party({}, [{ name: "A" }, { name: "B" }]);
+  two.ration = "heroFirst"; two.hunger = 85;
+  two.actors[1].hunger = 20; two.actors[2].hunger = 20;
+  S.applyRation(two, 6, "hunger", () => 0.99);
+  assert.equal(two.conduct.score, 48, "two hungry companions short-changed: still -2 for the one meal");
+  assert.ok(two.actors[1].rel.grievance > 0 && two.actors[2].rel.grievance > 0,
+    "but each companion's grievance rises");
+});
+
+test("conduct: the charisma mask shields grievance and bond; exposure removes the shield only (#178)", () => {
+  const masked = party({ intuition: 5 });
+  const plain = party({ intuition: 1, will: 1 });
+  const maskedBond0 = masked.actors[1].rel.bond, plainBond0 = plain.actors[1].rel.bond;
+  S.recordConduct(masked, "hoardLoot");
+  S.recordConduct(plain, "hoardLoot");
+  assert.equal(masked.conduct.score, plain.conduct.score, "the true score moves the same either way");
+  assert.ok(masked.conduct.masked > 0, "charisma builds the mask");
+  assert.ok(masked.actors[1].rel.grievance < plain.actors[1].rel.grievance,
+    `perceived conduct is what she reacts to (${masked.actors[1].rel.grievance} vs ${plain.actors[1].rel.grievance})`);
+  assert.ok(maskedBond0 - masked.actors[1].rel.bond < plainBond0 - plain.actors[1].rel.bond,
+    "the bond hit is shielded too");
+  // Exposure itself is not a second, retroactive penalty for the masked act.
+  const bondBefore = masked.actors[1].rel.bond, grievBefore = masked.actors[1].rel.grievance;
+  assert.equal(S.exposureCheck(masked, () => 0).exposed, true);
+  assert.equal(masked.conduct.masked, 0);
+  assert.equal(masked.actors[1].rel.bond, bondBefore, "exposure does not re-penalize bond");
+  assert.equal(masked.actors[1].rel.grievance, grievBefore, "exposure does not re-penalize grievance");
+  // Going forward the shield is gone: the next selfish act hits in full.
+  S.recordConduct(masked, "hoardLoot");
+  const grievHit = masked.actors[1].rel.grievance - grievBefore;
+  assert.ok(Math.abs(grievHit - plain.actors[1].rel.grievance) < 1e-9,
+    `post-exposure act hits full (${grievHit} vs unmasked ${plain.actors[1].rel.grievance})`);
+  assert.ok(Math.abs((bondBefore - masked.actors[1].rel.bond) - (plainBond0 - plain.actors[1].rel.bond)) < 1e-9,
+    "post-exposure bond hit is full too");
+  assert.equal(masked.conduct.masked, 0, "fine words no longer rebuild the mask");
 });

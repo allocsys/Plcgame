@@ -38,6 +38,14 @@ export function doAct(s, world, act, rng = Math.random, opts = {}) {
       at: s.time, until: s.time + 24, ordered: false, helpId: null };
   const pool = act === "eat" ? Object.keys(Items).filter(k => Items[k].eat && !Items[k].eat.cooksTo)
     .reduce((n, k) => n + (s.inv?.[k] || 0), 0) : 0; // ready portions before the meal, for rationing
+  // Needs as they stand before the meal (#175): rationing justification is
+  // judged on who was worst off when the hero ate or drank, not on the
+  // hero's refilled need afterwards.
+  const preNeed = (act === "eat" || act === "drink") && hero
+    ? { heroNeed: hero[act === "eat" ? "hunger" : "thirst"],
+        compNeeds: Object.fromEntries(aliveActors(s).slice(1)
+          .map(c => [c.id, c[act === "eat" ? "hunger" : "thirst"]])) }
+    : null;
   const ev = perform(s, world, act, rng, opts);
   if (actor && actor === hero && actor.task && !opts.noAdvance) { actor.task.claim = null; actor.task.left = 0; }
   const risk = WORKY.includes(act) && (s.time > t0 || opts.noAdvance) && !s.over ? Cd.effects(s).accident : 0;
@@ -61,7 +69,7 @@ export function doAct(s, world, act, rng = Math.random, opts = {}) {
     const need = act === "eat" ? "hunger" : "thirst";
     const near = aliveActors(s).filter(c => c !== actor && Math.abs(c.x - actor.x) + Math.abs(c.y - actor.y) <= 2);
     if (near.length && actor === hero) {
-      const { shares, ignored } = applyRation(s, Math.max(pool, near.length + 1), need, rng, { ateFirst: true });
+      const { shares, ignored } = applyRation(s, Math.max(pool, near.length + 1), need, rng, { ateFirst: true, ...preNeed });
       if (act === "eat") for (const c of near) {
         let share = shares.find(x => x.id === c.id)?.share || 0;
         if (ignored.includes(c.id)) share++; // they take more than their share

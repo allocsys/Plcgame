@@ -159,7 +159,7 @@ function doMutiny(s, leader, rng) {
   s.actors = [leader, ...rest];
   leader.rel = startRel(leader.char, null); leader.task = null; leader.order = null;
   const conduct = ensureConduct(s);
-  conduct.score = 50; conduct.masked = 0; s.ration = "equal";
+  conduct.score = 50; conduct.masked = 0; conduct.exposures = 0; conduct.pending = null; s.ration = "equal"; // a new leader, a fresh read
   const notes = [actorName(leader) + " takes over the party. " + actorName(hero)
     + " is leader no longer; you carry on as " + actorName(leader) + "."];
   recordParty(s, "takeover", leader, actorName(leader) + " took over in a mutiny.");
