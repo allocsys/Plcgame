@@ -14,12 +14,14 @@
     for (const item of Object.keys(MATERIALS)) {
       if (MATERIALS[item].risky && !q.fit(s)) continue; // no hunting ahead for someone hurt or worn out; the step itself can still try
       let total = 0, away = false, users = 0, far = false;
+      let tooled = false;
       const redundant = [];
       for (const st of todo) {
         if (st.act === MATERIALS[item].act && (!away || st.want)) break; // the plan already gathers it from here
         if (st.act === MATERIALS[item].act) { redundant.push(st); continue; }
         if (st.act === "goto" || q.travels(s, st.act)) away = true;
-        const n = q.acts[st.act]?.bill?.(s, st, away, q)[item] || 0;
+        let n = q.acts[st.act]?.bill?.(s, st, away, q)[item] || 0;
+        if (item === "wood" && q.acts[st.act]?.tool === "spear" && !tooled && q.wantsSpear?.(s)) { n += q.WOOD.spear; tooled = true; } // one spear serves every hunt
         if (n) { total += n; users++; far = far || away; }
       }
       if (total > s.inv[item] && (far || users > 1) && q.hasNear(s, MATERIALS[item].kind)) out.push({ item, total, redundant });
