@@ -1,0 +1,26 @@
+// What the craft panel offers right now, as plain data: no DOM, icons are only names. The view draws one button per entry.
+// options(g) -> [{ act, icon, name, cost, enabled }]; `act` is an act name or an act object ready for the engine to run.
+(function () {
+  "use strict";
+  const node = typeof module !== "undefined" && module.exports;
+  const Survival = node ? require("./survival.js") : globalThis.Survival;
+  const WD = Survival.WOOD, RECIPES = [
+    { act: "fire", icon: "flame", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
+    { act: "shelter", icon: "tent", name: "Shelter", cost: WD.shelter + " wood, built on this tile", ok: g => g.inv.wood >= WD.shelter },
+    { act: "signal", icon: "signal", name: "Signal fire", cost: WD.signal + " wood, at the rocks, once a day", ok: g => g.inv.wood >= WD.signal && !g.signalDays.includes(Survival.dayNum(g.time)) },
+    { act: "cook", icon: "pot", name: "Cook", cost: "raw fish or meat, at a fire", ok: g => Survival.raw(g) > 0 },
+    { act: "bed", icon: "bed", name: "Bed of leaves", cost: Survival.BED.leaves + " leaves, better rest on open ground", ok: g => g.inv.leaves >= Survival.BED.leaves && !Survival.sheltered(g) && !Survival.bedHere(g) },
+    ...Object.entries(Survival.GARMENTS).filter(([, d]) => d.make).map(([k, d]) => ({ act: { act: "make", item: k }, icon: "shirt", name: d.name.replace(/^./, c => c.toUpperCase()), cost: Object.entries(d.make).map(([m, n]) => n + " " + m).join(", "), ok: g => Object.entries(d.make).every(([m, n]) => g.inv[m] >= n) && g.worn[d.slot] != k && !(g.gear || []).includes(k) })),
+    { act: "treat", icon: "herb", name: "Treat wounds", cost: "1 herb, when injured or ill", ok: g => g.inv.herbs > 0 && (g.injury > 0 || g.illness > 0) }
+  ];
+
+  function options(g) {
+    // Clothes you carry can be put on and worn ones taken off, so these entries depend on the pack.
+    const G = Survival.GARMENTS, dress = [...(g.gear || []).map(k => ({ act: { act: "wear", item: k }, icon: "shirt", name: "Wear " + G[k].name, cost: "in your pack", ok: () => true })),
+      ...Survival.SLOTS.filter(k => g.worn[k]).map(k => ({ act: { act: "strip", item: k }, icon: "shirt", name: "Take off " + G[g.worn[k]].name, cost: "it goes into your pack", ok: () => true }))];
+    return [...RECIPES, ...dress].map(r => ({ act: r.act, icon: r.icon, name: r.name, cost: r.cost, enabled: !!r.ok(g) }));
+  }
+
+  const api = { options };
+  if (node) module.exports = api; else globalThis.Craft = api;
+})();
