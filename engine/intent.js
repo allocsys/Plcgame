@@ -18,7 +18,7 @@
   // Clothes by the names a player might type. "coat" alone is left to the AI: it could mean either coat.
   const CLOTHES = {
     "shirt": "shirt", "suit": "suit", "office suit": "suit", "scrubs": "scrubs", "jacket": "jacket", "oilskin": "oilskin", "oilskin coat": "oilskin",
-    "leaf cloak": "leafcloak", "cloak": "leafcloak", "hide coat": "hidecoat", "hide cap": "hidecap", "cap": "hidecap", "hat": "hidecap"
+    "leaf cloak": "leafcloak", "cloak": "leafcloak", "feather cloak": "feathercloak", "hide coat": "hidecoat", "hide cap": "hidecap", "cap": "hidecap", "hat": "hidecap"
   };
   const garment = "(" + Object.keys(CLOTHES).sort((a, b) => b.length - a.length).join("|") + ")";
   const boar = "(?: the| a| that)? (?:wild )?(?:boar|pig)";
@@ -32,7 +32,7 @@
     ["set", `(?:set|make|build|lay|put up)${some}(?: fish ?trap| fishtrap| net)|fish ?trap`, { item: "fishtrap" }],
     ["set", `(?:set|lay)${some} trap`],
     ["check", `(?:check|inspect|look at)${some}(?: traps?|snare|fish ?trap)`],
-    ["dry", `(?:dry|smoke|hang)${some} (?:fish|meat|food)(?: up| on${some} rack| to dry)?|hang${some} (?:fish|meat|food) up to dry`],
+    ["dry", `(?:dry|smoke|hang)${some} (?:fish|meat|crab|eggs|food)(?: up| on${some} rack| to dry)?|hang${some} (?:fish|meat|crab|eggs|food) up to dry`],
     ["bed", `(?:make|build|lay(?: out| down)?|prepare)${some}(?: leaf)? bed(?: of leaves)?|bistar (?:banao|lagao)`],
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
     ["stoke", `(?:stoke|feed|tend|refuel|restoke|top up)${some} (?:camp ?)?fire|(?:add|put)${some} (?:wood|logs?|firewood) (?:on|onto|to|in)${some} (?:camp ?)?fire|keep the fire (?:going|burning|alive)|aag (?:mein|me) lakdi (?:dalo|daalo)`],
@@ -41,20 +41,21 @@
     ["sleep", `(?:go to )?(?:sleep|rest|bed)(?: (?:a while|a bit|for the night))?|take a (?:nap|rest)|lie down|nap|get some (?:sleep|rest)|turn in|so ?jao|aaram karo`],
     ["wait", `wait(?: a (?:while|bit|moment))?|stay put|hang around|hold on|ruko`],
     ["hunt", `(?:fight|attack|kill|spear)${boar}`, { fight: true }],
-    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar))? (?:quietly|sneakily|carefully|stealthily|silently)|(?:sneak up on|stalk)(?: a| the)? (?:deer|boar|animal|game|prey)|sneak(?: up)?(?: and)? hunt(?:ing)?|(?:chupke|chupchap) shikar karo`, { sneak: true }],
-    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar))?|track(?: a| the)? (?:deer|boar|animal|game|prey)|shikar karo`],
+    ["hunt", `(?:fight|attack|kill|spear)(?: the| a| that)? (?:goat|snake|turtle|bird|deer)`],
+    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar|goat|snake|turtle|bird))? (?:quietly|sneakily|carefully|stealthily|silently)|(?:sneak up on|stalk)(?: a| the)? (?:deer|boar|goat|snake|turtle|bird|animal|game|prey)|sneak(?: up)?(?: and)? hunt(?:ing)?|(?:chupke|chupchap) shikar karo`, { sneak: true }],
+    ["hunt", `(?:go )?(?:hunt|hunting)(?:(?: for)?${some}(?: small)? (?:game|food|meat|deer|boar|goat|snake|turtle|bird))?|track(?: a| the)? (?:deer|boar|goat|snake|turtle|bird|animal|game|prey)|shikar karo`],
     ["fish", `(?:go )?(?:fish|fishing|catch${some} fish|cast a line)(?: (?:in|at) the (?:water|lake|river))?|(?:machli|machhli) (?:pakdo|pakadna)`],
     ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water|pani (?:ubalo|ubaalo)`, { boil: true }],
     ["fill", `(?:fill|refill)${some}(?: (?:bamboo )?(?:flask|pot|bottle|container|water))?(?: with water)?|fill up(?: with water)?|collect${some} water|pani bharo`],
     ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river|spring)| from${some} (?:flask|pot))?|(?:pani|paani) (?:piyo|pee ?lo)`],
-    ["cook", `(?:cook|roast|grill|fry)(?:${some} (?:food|fish|meat))?|khana (?:pakao|banao)`],
-    ["eat", `eat(?:${some} (?:food|something|fish|meat|berries|dried(?: food)?))?|have (?:a meal|something to eat)|(?:grab|have|get) a bite|khana khao|khao`],
+    ["cook", `(?:cook|roast|grill|fry)(?:${some} (?:food|fish|meat|crab|eggs))?|khana (?:pakao|banao)`],
+    ["eat", `eat(?:${some} (?:food|something|fish|meat|crab|eggs|egg|berries|dried(?: food)?))?|have (?:a meal|something to eat)|(?:grab|have|get) a bite|khana khao|khao`],
     ["chop", `(?:go )?(?:chop|(?:chop|cut|gather|collect|get|find|pick up|fetch)(?: down)?${some} (?:wood|firewood|trees?|sticks|logs))|(?:lakdi|lakri) (?:kato|lao|ikattha karo|ikatha karo)`],
     ["search", `(?:search|loot|look through|explore|check)${some} (?:wreck|shipwreck|boat)`, { item: "wreck" }],
     ["search", `(?:search|explore|look through|check)${some} (?:cave|cavern)`, { item: "cave" }],
     ["search", `(?:search|explore|look at|check)${some} spring`, { item: "spring" }],
     ["search", `search(?: around| the place| here)?|look around`],
-    ["forage", `(?:go )?(?:forage|foraging|scavenge(?: for food)?|gather|(?:forage|look|search) for${some} (?:food|berries|herbs|leaves)|(?:gather|pick|collect|find|get)${some} (?:food|berries|herbs|leaves))`],
+    ["forage", `(?:go )?(?:forage|foraging|scavenge(?: for food)?|gather|(?:forage|look|search) for${some} (?:food|berries|herbs|leaves|eggs|feathers|crabs)|(?:gather|pick|collect|find|get)${some} (?:food|berries|herbs|leaves|eggs|feathers|crabs))`],
     ["treat", `treat(?: (?:myself|(?:my |the )?(?:wounds?|injury|illness)))?|use${some} herbs?|(?:bandage|heal|patch up)(?: myself| my wounds?)?`]
   ].map(([act, p, extra]) => [act, new RegExp("^(?:" + p + ")$"), extra]);
   const GOTO = new RegExp("^(?:go|head|walk|return|run|sneak|hurry)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");

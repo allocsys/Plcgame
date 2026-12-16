@@ -335,7 +335,7 @@ body{--ambient:1}
 .vm b{display:flex;align-items:center;justify-content:center;height:100%;line-height:1}
 .vm .ic{width:17px;height:17px;vertical-align:baseline}
 .slot b{display:grid;place-items:center;height:100%}
-.slot b .ic{width:24px;height:24px;vertical-align:baseline}
+.slot b .ic{width:min(24px,88%);height:auto;aspect-ratio:1;vertical-align:baseline}
 .rcp b{display:grid;place-items:center;width:28px}
 .rcp b .ic{width:26px;height:26px;vertical-align:baseline}
 .badge .ic,.chip .ic,.clock .ic{width:1.1em;height:1.1em;margin-right:2px}

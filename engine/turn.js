@@ -162,7 +162,7 @@ ${m || "(no memory yet)"}`;
         lack(W.spear) || (Sv.hasTool(g, "spear") ? "You already have a spear (" + Sv.toolUses(g, "spear") + " uses left)" : ""));
       info = "You carry " + n + " wood. A campfire takes " + W.fire + ", a shelter " + W.shelter + ", a drying rack " + W.rack + ", a spear " + W.spear + " and a signal fire " + W.signal + ". With leaves it also makes traps: a snare in forest or grass, a fish trap beside water, catching food while you are away.";
     } else if (Sv.ITEMS[item].eat && !Sv.ITEMS[item].eat.cooksTo) {
-      if (item === "cooked") add("Cook all raw food", "cook", "turns raw fish and meat into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
+      if (item === "cooked") add("Cook all raw food", "cook", "turns raw food into cooked food", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       if (item === "dried") add("Collect dried food", "collect", "take what has dried on the rack", (g.drying || []).some(d => g.time >= d.done) ? "" : (g.drying || []).length ? "Nothing on the rack is ready yet" : "Nothing is drying on a rack");
       add("Eat", { act: "eat", item }, "+" + E[item].gain + " hunger", none || notHungry, "eat " + ITEM_NAMES[item].toLowerCase());
       info = "You carry " + n + (item === "cooked" ? " cooked portions. " : " " + ITEM_NAMES[item].toLowerCase() + ". ") + "Each one restores " + E[item].gain + " hunger"
@@ -177,17 +177,17 @@ ${m || "(no memory yet)"}`;
       add("Cook all raw food", "cook", "at a fire, then +" + E[Sv.ITEMS[item].eat.cooksTo].gain + " hunger each and safe", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       add("Hang to dry", "dry", "on a rack, about a day of dry weather; keeps about ten days dried", Sv.raw(g) < 1 ? "You have nothing raw to dry" : (g.racks || []).length ? "" : "You need a drying rack first");
       info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger, but " + (know ? "you know it can make you ill, about " + odds(risk) + " times." : "you cannot say whether it is safe.") + turned
-        + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + ". Raw " + item + " rots after about three days; dried on a rack it keeps about ten." + hungerNow;
-    } else if (item === "leaves" || item === "hides") {
+        + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + ". Raw " + item + " rots after about " + Math.round(Sv.ITEMS[item].life.gone / 24) + " days; dried on a rack it keeps about ten." + hungerNow;
+    } else if (item === "leaves" || item === "hides" || item === "feathers") {
       const garments = Object.entries(Sv.GARMENTS).filter(([, d]) => d.make && d.make[item]);
       if (item === "leaves") {
         add("Make a bed", "bed", Sv.BED.leaves + " leaves, rest better on open ground",
           lack0(Sv.BED.leaves) || (Sv.bedHere(g) ? "You already have a bed here" : code === "R" ? "The rocks are too hard" : code === "M" ? "The swamp is too wet" : code === "W" ? "You cannot make a bed on water" : ""));
       }
       for (const [key, d] of garments) {
-        const cost = d.make[item];
-        add("Make a " + d.name, { act: "make", item: key }, cost + " " + item + ", " + Math.round(d.warm * 100) + "% warmer, sheds " + Math.round(d.rain * 100) + "% of rain",
-          lack0(cost) || (g.worn[d.slot] === key || (g.gear || []).includes(key) ? "You already have a " + d.name : ""), "make a " + d.name);
+        const recipe = Object.entries(d.make), lacking = recipe.find(([m, c]) => g.inv[m] < c);
+        add("Make a " + d.name, { act: "make", item: key }, recipe.map(([m, c]) => c + " " + m).join(", ") + ", " + Math.round(d.warm * 100) + "% warmer, sheds " + Math.round(d.rain * 100) + "% of rain",
+          (lacking ? "Needs " + lacking[1] + " " + lacking[0] + " (you have " + g.inv[lacking[0]] + ")" : "") || (g.worn[d.slot] === key || (g.gear || []).includes(key) ? "You already have a " + d.name : ""), "make a " + d.name);
       }
       if (item === "leaves") {
         const t = Sv.TOOLS.line, left = Sv.toolUses(g, "line"), mend = Sv.repairCost(g, "line");
@@ -195,14 +195,14 @@ ${m || "(no memory yet)"}`;
         else add((left === 0 ? "Remake a " : "Make a ") + "fishing line", { act: "make", item: "line" }, "4 leaves, 1 wood; fishing is 15% likelier (" + t.uses + " uses)",
           left > 0 ? "You already have one (" + left + " uses left)" : lack0(4) || (g.inv.wood < 1 ? "Needs 1 wood (you have " + g.inv.wood + ")" : ""), "make a fishing line");
       }
-      info = "You carry " + n + " " + item + ". " + (item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor), and twisted leaves make a fishing line. " : "Hides come from deer and boar. ")
+      info = "You carry " + n + " " + item + ". " + (item === "feathers" ? "Feathers come from birds' nests and hunted birds; six of them and two leaves sew a feather cloak, warm and rain-shedding. " : item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor), and twisted leaves make a fishing line. " : "Hides come from deer, boar and goats. ")
         + "Garments keep the cold out and the rain off, and wear thin with work and foul weather; heavy ones are hot at midday.";
     } else if (Sv.ITEMS[item].holds) {
       const cap = Sv.waterCap(g), w = Sv.carried(g), know = Sv.knows(g, "boil"), risk = Sv.sickRisk(g, w.risk);
       add("Fill containers", "fill", "at the shore, the spring, in a swamp, or in rain", none || (cap > w.clean + w.dirty ? "" : "Your containers are already full"));
       add("Drink", "drink", "clean water first, then a source, then dirty", "");
       add("Boil carried water", { act: "drink", boil: true }, "at a fire; dirty water becomes clean", w.dirty ? "" : "You carry no dirty water", "boil water");
-      info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + (n > 1 ? "s" : "") + ". It holds " + Sv.ITEMS[item].holds + " drinks and can boil water over a fire. "
+      info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + (n > 1 ? "s" : "") + ". It holds " + Sv.ITEMS[item].holds + " drink" + (Sv.ITEMS[item].holds > 1 ? "s" : "") + (Sv.ITEMS[item].boils ? " and can boil water over a fire. " : "; a shell carries water but cannot boil it. ")
         + "Right now you carry " + w.clean + " clean and " + w.dirty + " dirty of " + cap + " drinks. "
         + (w.dirty ? know ? "The dirty water can make you ill, about " + odds(risk) + " times, unless you boil it first." : "You cannot say whether the dirty water is safe; boiling it would settle it."
           : "Fill it at the shore or in a swamp and the water stays dirty until boiled; spring water and rain caught in it count clean.")

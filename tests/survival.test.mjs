@@ -556,7 +556,7 @@ test("a plan that works in clear weather still runs in a storm without errors, a
 test("animals are deterministic and live on fitting terrain", () => {
   const w = S.genWorld(5), a = S.animals(w);
   assert.deepEqual(a, S.animals(S.genWorld(5)));
-  const home = { deer: "GH", boar: "FM", fish: "W" };
+  const home = { deer: "GH", boar: "FM", fish: "W", goat: "HR", crab: "S", snake: "MF", turtle: "S", bird: "FG" };
   assert.ok(a.length > 0);
   for (const s of a) assert.ok(home[s.kind].includes(S.tile(w, s.x, s.y)), s.kind);
 });

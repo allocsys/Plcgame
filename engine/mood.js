@@ -94,7 +94,7 @@
     // A varied table, or cooked/dried food after something else, is a proper meal.
     if (kinds.size >= 3 || (["cooked", "dried"].includes(kind) && kinds.size >= 2)) notes.push(...grant(s, "wellFed"));
     // A long stretch of nothing but raw food (or one food) is monotony enough to make him homesick.
-    const rawOnly = recent.length >= 4 && recent.every(m => ["fish", "meat"].includes(m.kind));
+    const rawOnly = recent.length >= 4 && recent.every(m => ["fish", "meat", "crab", "eggs"].includes(m.kind));
     const sameOnly = recent.length >= 5 && kinds.size === 1;
     if (rawOnly || sameOnly) notes.push(...grant(s, "homesick"));
     return notes;
@@ -111,7 +111,7 @@
       add(kinds.size >= 4 ? "varied food" : kinds.size === 3 ? "some variety in food" : kinds.size === 2 ? "a little variety in food" : "the same food over and over",
         kinds.size >= 4 ? 9 : kinds.size === 3 ? 6 : kinds.size === 2 ? 2 : -6);
       if (recent.some(m => ["cooked", "dried"].includes(m.kind))) add("cooked or dried food", 3);
-      else if (recent.every(m => ["fish", "meat"].includes(m.kind))) add("nothing but raw food", -4);
+      else if (recent.every(m => ["fish", "meat", "crab", "eggs"].includes(m.kind))) add("nothing but raw food", -4);
     }
     add(ctx.sheltered ? "a roof over his head" : ctx.bed ? "a bed of leaves" : "no cover", ctx.sheltered ? 6 : ctx.bed ? 4 : -3);
     if (ctx.bed && ctx.sheltered) add("a bed under cover", 3);
