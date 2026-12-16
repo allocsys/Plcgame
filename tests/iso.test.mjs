@@ -114,3 +114,10 @@ test("toWorld inverts the camera, so a tap picks the tile that was drawn there",
         assert.deepEqual(Iso.pick(v, w, h, wp.x, wp.y), { i, j });
       }
 });
+
+test("step: arrows move the keyboard cursor one tile and stay on the map", () => {
+  assert.deepEqual(Iso.step({ i: 2, j: 2 }, "ArrowUp", 5, 5), { i: 2, j: 1 });
+  assert.deepEqual(Iso.step({ i: 0, j: 0 }, "ArrowLeft", 5, 5), { i: 0, j: 0 });
+  assert.deepEqual(Iso.step({ i: 4, j: 4 }, "ArrowDown", 5, 5), { i: 4, j: 4 });
+  assert.equal(Iso.step({ i: 1, j: 1 }, "a", 5, 5), null);
+});

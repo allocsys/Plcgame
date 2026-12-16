@@ -20,6 +20,7 @@ Open `index.html` (or the deployed site), pick a provider, paste your key, and g
 - **Smart model router** (`router.js`): with the model set to `auto`, one shared router picks the cheapest available model for the chosen provider, rotates between models, and cools down ones that are rate limited or unavailable. Providers are small data definitions in that file.
 - **Local models**: pick "Local server" in Settings and give an OpenAI-compatible address (default `http://localhost:11434/v1` for Ollama; LM Studio uses `http://localhost:1234/v1`). No key is needed. The server must allow this page's origin (Ollama: `OLLAMA_ORIGINS`, LM Studio: enable CORS), and the browser may ask to let the site reach your local network.
 - **Saved games**: the running game autosaves; from the menu you can keep up to 8 named games, download one as a JSON file and open it again (also on another device). Save files carry a format version, and older ones are migrated on load (`turn.js`).
+- **Keyboard and screen readers**: focus the map, move with the arrow keys and press Enter to act on a tile; new log lines are read out; focus stays put between turns. `tests/contrast.test.mjs` keeps the palette readable.
 - No backend. Autosaves in the browser.
 
 ## Visuals
