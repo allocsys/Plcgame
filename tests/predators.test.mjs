@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
+import S from "../engine/index.js";
 import P from "../engine/planning/planner.js";
 import T from "../engine/story/turn.js";
 import Hud from "../engine/story/hud.js";

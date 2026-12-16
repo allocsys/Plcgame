@@ -2,7 +2,7 @@
 // all derived from the seed (nothing saved), with a sky-reading forecast the planner acts on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
+import S from "../engine/index.js";
 import Pl from "../engine/planning/planner.js";
 import Hud from "../engine/story/hud.js";
 import Journal from "../engine/story/journal.js";

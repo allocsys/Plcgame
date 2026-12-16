@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import C from "../engine/character/character.js";
-import S from "../engine/survival.js";
+import S from "../engine/index.js";
 import T from "../engine/story/turn.js";
 const world = S.genWorld(7), make = o => S.newGame(world, o);
 

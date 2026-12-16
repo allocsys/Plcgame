@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import T from "../engine/story/turn.js";
-import Sv from "../engine/survival.js";
+import Sv from "../engine/index.js";
 import Mem from "../engine/story/memory.js";
 
 

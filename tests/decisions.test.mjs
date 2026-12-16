@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
+import S from "../engine/index.js";
 import Ch from "../engine/character/character.js";
 import I from "../engine/planning/intent.js";
 

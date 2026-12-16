@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
+import S from "../engine/index.js";
 
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 const ALWAYS = () => 0, NEVER = () => 0.999;

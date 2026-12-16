@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
+import S from "../engine/index.js";
 import I from "../engine/planning/intent.js";
 
 // What you already own is used, not built again: a shelter, a bed or a fire within reach is walked back to.

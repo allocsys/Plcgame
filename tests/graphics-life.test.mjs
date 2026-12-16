@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import Iso from "../view/iso/iso.js";
 import V from "../view/iso/isoview.js";
-import Survival from "../engine/survival.js";
+import Survival from "../engine/index.js";
 import Hud from "../engine/story/hud.js";
 
 

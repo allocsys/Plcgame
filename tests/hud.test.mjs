@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Hud from "../engine/story/hud.js";
 import Craft from "../engine/items/craft.js";
-import Sv from "../engine/survival.js";
+import Sv from "../engine/index.js";
 import Turn from "../engine/story/turn.js";
 const fresh = () => { const w = Sv.genWorld(1); return [Sv.newGame(w), w] };
 

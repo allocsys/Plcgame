@@ -2,7 +2,7 @@ import Router from "./engine/planning/router.js";
 import Sfx from "./view/sfx.js";
 import Icons from "./view/icons.js";
 import Character from "./engine/character/character.js";
-import Survival from "./engine/survival.js";
+import Survival from "./engine/index.js";
 import Iso from "./view/iso/iso.js";
 import Turn from "./engine/story/turn.js";
 import Journal from "./engine/story/journal.js";

@@ -1,4 +1,4 @@
-import Sv from "../survival.js";
+import Sv from "../index.js";
 import Ch from "../character/character.js";
 import Mem from "./memory.js";
 import Steps from "../planning/steps.js";

@@ -1,4 +1,4 @@
-import Survival from "../survival.js";
+import Survival from "../index.js";
 import Ch from "../character/character.js";
 import Cond from "../character/conditions.js";
 import Mood from "../character/mood.js";

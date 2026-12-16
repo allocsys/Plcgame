@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import St from "../engine/planning/steps.js";
 import Turn from "../engine/story/turn.js";
-import Sv from "../engine/survival.js";
+import Sv from "../engine/index.js";
 
 const ok = (st) => st.every((s, i) => s.b > s.a && (i == 0 ? s.a === 0 : Math.abs(s.a - st[i - 1].b) < 1e-9)) && st.at(-1).b === 1;
 

@@ -2,7 +2,7 @@
 // bounded mood/effect results, once-only milestones, additive saves. No LLM call anywhere.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import S from "../engine/survival.js";
+import S from "../engine/index.js";
 import D from "../engine/character/dreams.js";
 import Mood from "../engine/character/mood.js";
 import Journal from "../engine/story/journal.js";

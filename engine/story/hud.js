@@ -1,4 +1,4 @@
-import Survival from "../survival.js";
+import Survival from "../index.js";
 import Conditions from "../character/conditions.js";
 import Mood from "../character/mood.js";
 let __api;
