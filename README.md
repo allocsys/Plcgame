@@ -65,7 +65,8 @@ Three layers, kept apart by `tests/boundary.test.mjs`:
 - `app/` is the app, entered from the 3-line `game.js`: `bootstrap.js` holds the game session and wires engine and view, `input.js` tap/keyboard/form, `render.js` map, playback and painting, `settings.js` the settings dialog, `storage.js` localStorage, autosave and named slots. `index.html` loads the entry as one ES module; imports pull in app, engine and view.
 
 ## Develop
-`node scripts/check.mjs` (syntax, import graph and cycle check) and `node --test tests/*.test.mjs` (unit tests, including the golden-hash safety net in `tests/golden.test.mjs`). The game is plain ES modules: `index.html` loads one `<script type="module" src="game.js">` and imports do the rest, so serve the folder over http (module scripts do not load from `file://`). Both run in GitHub Actions on every PR. Work on branches and merge through PRs; documentation-only changes skip CI.
+Tests mirror the source folders (`tests/engine/…`, `tests/view/…`); golden, boundary, coverage and reuse tests sit at `tests/` root.
+`node scripts/check.mjs` (syntax, import graph and cycle check) and `node --test "tests/**/*.test.mjs"` (unit tests, including the golden-hash safety net in `tests/golden.test.mjs`). The game is plain ES modules: `index.html` loads one `<script type="module" src="game.js">` and imports do the rest, so serve the folder over http (module scripts do not load from `file://`). Both run in GitHub Actions on every PR. Work on branches and merge through PRs; documentation-only changes skip CI.
 
 **Flow coverage** (`tests/coverage.test.mjs`): every item and action must be part of a flow the planner knows (gathered ahead, billed by an act, answering a need, or prepared by the act that uses it). Known gaps are listed in `GAPS` in that test; closing one means removing it from the list, and the test fails if a listed gap is already closed.
 

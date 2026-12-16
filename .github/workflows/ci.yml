@@ -40,4 +40,4 @@ jobs:
       - name: Syntax check scripts
         run: node scripts/check.mjs
       - name: Unit tests
-        run: node --test tests/*.test.mjs
+        run: node --test "tests/**/*.test.mjs"

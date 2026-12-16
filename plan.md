@@ -1,12 +1,12 @@
 # Plan
 
-State (2026-12-16): main at `b2260e7` (#152, restructure R0-R3 merged) plus R4+R5 on `refactor/split-big-app` (big files split, `game.js` into `app/`). All planned work (phases 1-6, expansion A-H, brainstorm 1-6, HUD density) is done. Details are in the README and git history.
+State (2026-12-16): restructure R0-R6 complete; engine/index.js facade, domain folders, app/ entry, tests mirror source. Companion not started.
 
 ## Rules
 - One branch and PR per chunk; merge when CI is green.
 - `engine/` stays DOM-free; chance rolls use the passed `rng` or the world seed. No new LLM calls.
 - New saved fields: default in `newGame`, validated in `cleanState`, covered by an old-save test. Bump `SAVE_V` and add a `MIGRATIONS` step in `turn.js` only if a field changes shape.
-- New item: entry in `items.js`, icon in `view/icons.js`. New action: entry in `actions.js`, a `WORK` label in `turn.js`, stages in `steps.js`, commands in `intent.js`, craft entry in `craft.js` if built by hand.
+- New item: entry in `engine/items/items.js`, icon in `view/icons.js`. New action: entry in `engine/data/acts-*.js` + logic in `engine/run/acts-*.js`, a `WORK` label in `engine/story/events.js`, stages in `engine/planning/steps.js`, commands in `engine/planning/intent-*.js`, craft entry in `engine/items/craft.js` if built by hand.
 - Keep `tests/coverage.test.mjs` passing with empty `GAPS`.
 - Update README, run `scripts/check.mjs`, the tests and, for UI changes, `scripts/smoke.mjs`.
 
@@ -40,7 +40,7 @@ Why: the code is flat and monolithic. `engine/survival.js` is 2,216 lines (196 K
 Each chunk: branch `refactor/<name>`, one PR, CI green, merge, then tick it here and update the checkpoint. A step is ticked only after its work is pushed. If a step turns out wrong or too big, stop and change this plan first; do not improvise.
 
 Gate: Companion C1 may start once R3 is merged; R4 to R6 can run alongside only on files C1 does not touch. Until then no companion code.
-Status: [x] R0  [x] R1  [x] R2  [x] R3  [x] R4  [x] R5  [ ] R6   (next: R6)
+Status: [x] R0  [x] R1  [x] R2  [x] R3  [x] R4  [x] R5  [x] R6   (restructure done; Companion C1 may start)
 Folding (Joe, 2026-12-16): related chunks share a branch — R0+R1 `refactor/golden-esm`, R2+R3 `refactor/folders-survival`, R4+R5 `refactor/split-big-app`, R6 `refactor/tests-docs`. Order and merge gates unchanged.
 
 #### R0 safety net (branch `refactor/golden`)
@@ -98,10 +98,10 @@ Done when: `app/` holds bootstrap, input, render loop, settings and storage; ent
 
 #### R6 tests, CI, docs (branch `refactor/tests-docs`)
 Done when: tests mirror the folders, CI finds them all, docs match the code.
-- [ ] R6.1 Move tests into folders mirroring the source; no assertion edits.
-- [ ] R6.2 CI: `node --test "tests/**/*.test.mjs"`; confirm the test count equals the count before R6.
-- [ ] R6.3 README: new layout section and file references; plan.md rules updated for the new paths.
-- [ ] R6.4 Update the checkpoint.
+- [x] R6.1 Move tests into folders mirroring the source; no assertion edits.
+- [x] R6.2 CI: `node --test "tests/**/*.test.mjs"`; confirm the test count equals the count before R6.
+- [x] R6.3 README: new layout section and file references; plan.md rules updated for the new paths.
+- [x] R6.4 Update the checkpoint.
 
 ### Risks
 - A silent behavior change in a move: the golden test and the existing seeded balance tests (`odds`, `variance`, `predators`) are the guard; do not weaken them.
@@ -196,7 +196,7 @@ Leadership has a cost and a payoff. Selfish play pays early and erodes the party
 - No new LLM calls; all chance rolls are seeded.
 
 ## Open
-- Restructure: R0-R5 done (golden net, ES modules, folders, `survival.js` split behind `engine/index.js`, big files split, `game.js` into `app/`). Next is R6 (tests mirror folders, CI, docs).
+- Restructure: R0-R6 done 2026-12-16 (#151 golden+ESM, #152 folders+survival split, #153 big-file split+app, R6 tests/docs). Golden hashes never changed; 603 tests throughout.
 - Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk, conduct weights, grievance decay, desertion and mutiny thresholds) are untuned.
 - Playtest and tune: all numbers are starting values.
 - Camp sense (M7): duplicate-fire bug noted 2026-12-16; intelligence/experience-scaled camp organization and learning from mistakes planned, not built.
