@@ -95,7 +95,7 @@ async function play(plan) {
   // The engine is done: save the outcome now (a reload mid-playback loses nothing), then play it back.
   for (const [c, x] of Turn.logLines(res.events)) record(c, x);
   persist();
-  await playback(Turn.timeline(res.events, res.trail, start), before);
+  await playback(Turn.timeline(res.events, res.trail, start, S.world.seed), before);
   effects(snap);
   if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
   else if (res.stopped == "time") add("dice", "That is enough for now.");
@@ -216,11 +216,17 @@ function drawMap() {
 // Purely visual: the engine has already run the plan. A tap on the world or Escape skips to the end; ?fast and reduced motion skip it all.
 let skip = null; // set while a playback runs
 const instant = () => Turn.instantPlayback({ fast: /[?&]fast\b/.test(location.search), frames: typeof requestAnimationFrame == "function", hidden: document.hidden });
+let nextStage = null; // set while a work step shows: jumps the bubble to its next stage
 function bubble(step, p, pos) {
   const b = $("#work");
   b.hidden = !step;
   if (!step) return;
-  b.firstElementChild.textContent = step.label; b.lastElementChild.firstElementChild.style.width = Math.round(p * 100) + "%";
+  // One segment per stage of the job (steps.js); the bubble says which one is under way and each segment fills as it goes.
+  const st = step.stages || [{ label: step.label, a: 0, b: 1 }], bar = b.lastElementChild;
+  if (b._step !== step) { b._step = step; bar.replaceChildren(...st.map(g => { const i = document.createElement("i"), f = document.createElement("b"); i.style.flexGrow = Math.round((g.b - g.a) * 100); i.append(f); return i })) }
+  const at = Turn.stageAt(st, p);
+  if (b._at !== at || b._step !== b._shown) { b._at = at; b._shown = step; b.firstElementChild.textContent = st[at].label; b.setAttribute("aria-label", st[at].label + (st.length > 1 ? ". Tap for the next step" : "")) }
+  st.forEach((g, i) => { bar.children[i].firstElementChild.style.width = Math.round(Math.max(0, Math.min(1, (p - g.a) / (g.b - g.a || 1))) * 100) + "%" });
   if (!cam) return;
   const c = $("#map"), cs = getComputedStyle(c), rows = S.world.rows, q = Iso.toScreen(Iso.view(rows[0].length, rows.length, { lift: 34 }), pos.x + .5, pos.y + .5), k = (c.clientWidth - pads(cs, "paddingLeft", "paddingRight")) / c.width || 1;
   b.style.left = (parseFloat(cs.paddingLeft) || 0) + (q.x * cam.zoom + cam.tx) * k + "px";
@@ -234,10 +240,12 @@ async function playback(steps, before) {
   const run = step => new Promise(done => {
     if (quick) return done();
     const t0 = performance.now(), cap = setTimeout(() => end(), step.ms + 1500);
-    let id = 0;
-    end = () => { clearTimeout(cap); cancelAnimationFrame(id); end = null; done() };
+    let id = 0, offset = 0, last = 0;
+    end = () => { clearTimeout(cap); cancelAnimationFrame(id); end = null; nextStage = null; done() };
+    // A tap on the bubble skips the rest of this stage: the bar jumps to where the next one starts.
+    if (step.kind == "work" && step.stages) nextStage = () => { const g = step.stages[Turn.stageAt(step.stages, last)]; offset += (g.b - last) * step.ms + 2 };
     const frame = now => {
-      const p = Math.max(0, Math.min(1, (now - t0) / step.ms)), t = Math.floor(step.t0 + (step.t1 - step.t0) * p), v = {};
+      const p = last = Math.max(0, Math.min(1, (now - t0 + offset) / step.ms)), t = Math.floor(step.t0 + (step.t1 - step.t0) * p), v = {};
       for (const k in step.v1) v[k] = Math.round(step.v0[k] + (step.v1[k] - step.v0[k]) * p);
       if (step.kind == "walk") sc.player = Iso.along(step.trail, Turn.ease(p) * (step.trail.length - 1));
       const ft = step.t0 + (step.t1 - step.t0) * p; // fractional, so the light fades smoothly
@@ -481,6 +489,7 @@ function tapPlan(steps, label) {
 }
 // The free-text box is tucked away on phones: the say slot shows it.
 function toggleSay() { const on = document.body.classList.toggle("say"); if (on) $("#in").focus(); dock() }
+$("#work").addEventListener("click", e => { e.stopPropagation(); if (nextStage) nextStage() });
 $("#map").addEventListener("click", e => {
   if (isOpen()) return setOpen(false); // a tap on the world first closes the story
   if (skip) return skip();

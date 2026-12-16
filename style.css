@@ -348,9 +348,12 @@ body.wx-storm .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infini
 .itemmenu p{margin:4px 4px 2px;font:14px/1.45 var(--serif);color:var(--ink)}
 
 /* Progress bubble over the player while a plan plays back */
-.work{position:absolute;z-index:3;transform:translate(-50%,-100%);pointer-events:none;display:grid;gap:5px;min-width:96px;padding:6px 10px;border-radius:12px;background:rgba(10,18,14,.88);border:1px solid rgba(232,176,74,.45);color:#f2ead8;font-size:12px;text-align:center;white-space:nowrap}
+.work{position:absolute;z-index:3;transform:translate(-50%,-100%);display:grid;gap:6px;min-width:112px;max-width:min(88vw,300px);padding:8px 12px 9px;border-radius:12px;background:rgba(10,18,14,.88);border:1px solid rgba(232,176,74,.45);color:#f2ead8;font:inherit;font-size:12px;text-align:center;white-space:nowrap;cursor:pointer}
+.work span{overflow:hidden;text-overflow:ellipsis}
+.work:focus-visible{outline:2px solid var(--lamp,#e8b04a);outline-offset:2px}
 .work[hidden]{display:none}
-.work u{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden;text-decoration:none}
+.work u{display:flex;gap:3px;height:5px;text-decoration:none}
+.work i{display:block;flex:1 1 0;min-width:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
 .work b{display:block;height:100%;width:0;background:#e8b04a}
 .slot.empty:not(:disabled)>b{opacity:.38}
 
