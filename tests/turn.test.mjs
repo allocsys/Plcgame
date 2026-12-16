@@ -224,3 +224,70 @@ test("export and import round trip; junk is refused; slots are capped", () => {
   assert.equal(T.putSlot(slots, { ...s, name: "g0" }).length, T.MAX_SLOTS);
   assert.equal(T.cleanSlots([s, null, { ...s, name: "" }]).length, 1);
 });
+
+test("itemMenu: only pack items have a menu", () => {
+  const { world, g } = T.fresh(3);
+  for (const bad of ["sword", "", null, undefined, "toString", "__proto__"]) assert.equal(T.itemMenu(bad, g, world), null, String(bad));
+  assert.equal(T.itemMenu("wood", null, world), null);
+  assert.deepEqual(Object.keys(T.ITEM_NAMES), Object.keys(g.inv), "one menu per pack item");
+});
+
+test("itemMenu: every action it offers is something the engine can plan", () => {
+  const { world, g } = T.fresh(3);
+  Object.assign(g.inv, { wood: 9, berries: 1, fish: 1, meat: 1, cooked: 1, herbs: 1 });
+  for (const item of Object.keys(g.inv)) {
+    const m = T.itemMenu(item, g, world);
+    assert.equal(m.count, g.inv[item]);
+    assert.ok(m.title && m.info.includes(String(m.count)) && m.actions.length, item);
+    for (const a of m.actions) { assert.ok(a.label && a.hint, a.label); assert.ok(T.localPlan(a.cmd, world), item + ": " + a.label); }
+  }
+});
+
+test("itemMenu: food eats that very item, and says why it cannot when you are full", () => {
+  const { world, g } = T.fresh(3);
+  g.inv.berries = 3; g.inv.cooked = 1; g.hunger = 50;
+  const eat = T.itemMenu("berries", g, world).actions[0];
+  assert.deepEqual(eat.cmd, { act: "eat", item: "berries" });
+  assert.equal(eat.why, "");
+  const res = Sv.runPlan(g, world, T.localPlan(eat.cmd, world), () => 0);
+  assert.deepEqual([g.inv.berries, g.inv.cooked], [2, 1], "the tapped berries were eaten, not the cooked food");
+  assert.ok(res.events.at(-1).ok);
+  g.hunger = 100;
+  assert.match(T.itemMenu("berries", g, world).actions[0].why, /not hungry/);
+});
+
+test("itemMenu: raw food warns about illness; cooking needs a burning fire", () => {
+  const { world, g } = T.fresh(3);
+  g.inv.fish = 2;
+  const [raw, cook] = T.itemMenu("fish", g, world).actions;
+  assert.match(raw.hint, /4 in 10/);
+  assert.equal(cook.why, "No fire is burning");
+  g.fires = [{ x: g.x, y: g.y, until: g.time + 5 }];
+  assert.equal(T.itemMenu("fish", g, world).actions[1].why, "");
+  g.fires = [{ x: g.x, y: g.y, until: g.time }];
+  assert.equal(T.itemMenu("fish", g, world).actions[1].why, "No fire is burning", "a burnt-out fire does not count");
+  assert.match(T.itemMenu("fish", g, world).info, /Cooked at a fire it is safe/);
+});
+
+test("itemMenu: wood explains what is missing for each build", () => {
+  const { world, g } = T.fresh(3);
+  const why = () => T.itemMenu("wood", g, world).actions.map(a => a.why);
+  g.inv.wood = 1;
+  assert.deepEqual(why().map(w => /^Needs \d wood \(you have 1\)$/.test(w)), [true, true, true]);
+  g.inv.wood = 9;
+  assert.deepEqual(why(), ["", "", ""]);
+  g.signalDays = [Sv.dayNum(g.time)];
+  assert.match(why()[2], /already lit a signal today/);
+  g.fires = [{ x: g.x, y: g.y, until: g.time + 9 }];
+  assert.match(why()[0], /already burning/);
+  g.shelters = [g.x + "," + g.y];
+  assert.match(why()[1], /already have a shelter/);
+});
+
+test("itemMenu: herbs need an injury or illness", () => {
+  const { world, g } = T.fresh(3);
+  g.inv.herbs = 2;
+  assert.match(T.itemMenu("herbs", g, world).actions[0].why, /not hurt or ill/);
+  g.illness = 1;
+  assert.equal(T.itemMenu("herbs", g, world).actions[0].why, "");
+});

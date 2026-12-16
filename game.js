@@ -123,7 +123,7 @@ async function story(list, res) {
   add("n", Turn.narrate(res.events, S.g, S.world));
 }
 async function run(plan, label) {
-  busy = true; ui(); add("you", "> " + label);
+  closeItemMenu(false); busy = true; ui(); add("you", "> " + label);
   try {
     const before = { injury: S.g.injury, illness: S.g.illness };
     const res = await play(plan);
@@ -143,7 +143,7 @@ async function send(t, shown) {
   const plain = Intent.parse(t); // plain commands run in the engine alone, no AI call
   if (plain) return run(plain, t);
   if (!ready()) return openCfg();
-  busy = true; ui(); add("you", "> " + (shown || t));
+  closeItemMenu(false); busy = true; ui(); add("you", "> " + (shown || t));
   const sumReq = S.h.length >= 20, user = Turn.userMessage(S.g, S.world, t, sumReq);
   try {
     const raw = await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]);
@@ -262,7 +262,7 @@ function ui() {
   $("#badges").replaceChildren(...(wk != "clear" ? [badge(wd.icon, wd.name)] : []), ...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []),
     ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
     ...(g.signalDays.length ? [badge("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
-  drawHotbar(g);
+  closeItemMenu(false); drawHotbar(g);
   drawMap();
   const last = [...S.log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
   $("#peek").textContent = last ? last[1] : "";
@@ -280,18 +280,62 @@ const OFFLINE = "You wake up on the shore of an unknown island. Type a command l
 function start() { if (S.log.length) return; if (ready() && storyMode() != "off") send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
 function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#dlg").showModal() }
 
-// Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping food eats, herbs treat, wood opens the craft panel.
+// Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping an item opens its menu (openItemMenu).
 const ITEMS = [["wood", "wood", "Wood"], ["berries", "berries", "Berries"], ["fish", "fish", "Fish"], ["meat", "meat", "Meat"], ["cooked", "pot", "Cooked food"], ["herbs", "herb", "Herbs"]];
-function slot(icon, name, n, off, tap) {
+function slot(icon, name, n, off, tap, menu) {
   const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; e.className = "slot"; b.append(Icons.el(icon)); e.append(b);
   e.title = name; e.setAttribute("aria-label", n == null ? name : name + ": " + n); e.disabled = off; e.onclick = tap;
+  if (menu) e.setAttribute("aria-haspopup", "menu");
   if (n) { const i = document.createElement("i"); i.textContent = n; e.append(i) }
   return e
 }
 function drawHotbar(g) {
-  const off = busy || g.over, tap = { wood: openCraft, herbs: () => local("treat", "treat") };
-  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off || !g.inv[k], tap[k] || (() => local("eat", "eat")))), slot("tools", "Make and use", null, off, openCraft), (() => { const s = slot("chat", "Say something", null, off, toggleSay); s.classList.add("say"); return s })());
+  const off = busy || g.over;
+  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off || !g.inv[k], e => menuSlot == e.currentTarget ? closeItemMenu(true) : openItemMenu(e.currentTarget, k), true)), slot("tools", "Make and use", null, off, openCraft), (() => { const s = slot("chat", "Say something", null, off, toggleSay); s.classList.add("say"); return s })());
 }
+// Item menu: tapping a pack item opens a bubble above it with what you can do (use, cook, check) instead of acting at once.
+let menuSlot = null;
+function closeItemMenu(refocus) {
+  const m = $("#itemmenu"), s = menuSlot; menuSlot = null;
+  if (m.hidden) return;
+  m.hidden = true; m.replaceChildren();
+  if (s) { s.setAttribute("aria-expanded", "false"); if (refocus && s.isConnected && !s.disabled) s.focus({ preventScroll: true }) }
+}
+function openItemMenu(from, item) {
+  closeItemMenu(false);
+  const g = S.g, m = Turn.itemMenu(item, g, S.world), pop = $("#itemmenu");
+  if (!m || busy || g.over) return;
+  const h = document.createElement("h4"), cnt = document.createElement("span"), info = document.createElement("p"), btn = (cls, ...kids) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); if (cls) b.className = cls; b.append(...kids); return b };
+  cnt.textContent = "\u00D7" + m.count; h.append(Icons.el(ITEMS.find(i => i[0] == item)[1]), m.title, cnt);
+  info.textContent = m.info; info.hidden = true; info.setAttribute("role", "note");
+  const acts = m.actions.map(a => {
+    const hint = document.createElement("small"), b = btn("", a.label, document.createElement("br"), hint);
+    hint.textContent = a.why || a.hint; if (a.why) hint.className = "why";
+    b.disabled = !!a.why;
+    b.onclick = () => { closeItemMenu(false); local(a.cmd, a.log) };
+    return b
+  });
+  const chk = btn("chk", "Check"); chk.setAttribute("aria-expanded", "false");
+  chk.onclick = () => { info.hidden = !info.hidden; chk.setAttribute("aria-expanded", String(!info.hidden)); chk.textContent = info.hidden ? "Check" : "Hide details"; place() };
+  pop.replaceChildren(h, info, ...acts, chk); pop.hidden = false; menuSlot = from; from.setAttribute("aria-expanded", "true");
+  // Sit above the slot, kept on screen, with the tail pointing at it.
+  function place() {
+    const r = from.getBoundingClientRect(), w = pop.offsetWidth, left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    pop.style.left = left + "px"; pop.style.bottom = Math.max(8, innerHeight - r.top + 10) + "px"; pop.style.setProperty("--ax", Math.round(r.left + r.width / 2 - left) + "px")
+  }
+  place();
+  (acts.find(b => !b.disabled) || chk).focus({ preventScroll: true })
+}
+// Any tap outside the menu, Escape, or a resize puts it away.
+document.addEventListener("pointerdown", e => { if (menuSlot && !e.target.closest("#itemmenu") && !menuSlot.contains(e.target)) closeItemMenu(false) }, true);
+$("#itemmenu").addEventListener("keydown", e => {
+  if (e.key == "Escape") { e.preventDefault(); e.stopPropagation(); closeItemMenu(true) }
+  else if (e.key == "ArrowDown" || e.key == "ArrowUp") {
+    const all = [...$("#itemmenu").querySelectorAll("button:not(:disabled)")], i = all.indexOf(document.activeElement);
+    if (all.length) { e.preventDefault(); all[(i + (e.key == "ArrowDown" ? 1 : -1) + all.length) % all.length].focus() }
+  }
+});
+addEventListener("resize", () => closeItemMenu(false));
 // Craft panel: what the pack can make or do right now. Walking to the rocks or a fire is the engine's job.
 const WD = Survival.WOOD, RECIPES = [
   { act: "fire", icon: "flame", name: "Campfire", cost: WD.fire + " wood", ok: g => g.inv.wood >= WD.fire },
