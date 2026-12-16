@@ -101,7 +101,26 @@
     return { say: temper(s) + "Night is coming, so I put up a camp before it is dark.", steps };
   }
 
-  const api = { MATERIALS, NEEDS, caution, limit, shortfalls, pressing, campDue };
+  // Dressing for cold and wet. What he owns goes on when it beats what he wears; in foul weather or once chilled he also makes a garment,
+  // once a day, if the materials are in the pack or (leaves) near. Returns { say, steps, made } or null.
+  const FOUL = ["drizzle", "rain", "storm", "cold"], CHILLED = 40, DRESS_SKIP = ["make", "wear", "strip", "sleep"];
+  const DRESS_ACTS = ["wear", "make"], URGENT = ["drink", "boil", "eat", "cook", "fire", "shelter"];
+  function dressDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal)) return null;
+    const chilled = s.warmth < CHILLED, foul = FOUL.includes(q.weather(s)) && !q.sheltered(s);
+    if (!chilled && !foul && !q.isNight(s.time) && !q.isNight(s.time + foresight(s))) return null;
+    const G = q.GARMENTS, worth = k => G[k] ? G[k].warm + G[k].rain : 0, gain = k => worth(k) - worth(s.worn?.[G[k].slot]);
+    const best = list => list.filter(k => gain(k) > 1e-9).sort((a, b) => gain(b) - gain(a))[0];
+    const own = best(s.gear || []);
+    if (own) return { say: temper(s) + "I put on the " + G[own].name + " against the chill.", steps: [{ act: "wear", item: own }] };
+    if ((!chilled && !foul) || s.dressTry === q.dayNum(s.time) || URGENT.includes(goal)) return null; // sewing waits while he is after water, food or cover
+    const ready = k => Object.entries(G[k].make).every(([m, n]) => s.inv[m] >= n);
+    const near = k => Object.entries(G[k].make).every(([m, n]) => s.inv[m] >= n || (m === "leaves" && q.hasNear(s, "forage")));
+    const item = best(Object.keys(G).filter(k => G[k].make && !(s.gear || []).includes(k) && near(k) && (ready(k) || !G[k].make.hides)));
+    return item ? { say: temper(s) + "I need better cover, so I make a " + G[item].name + ".", steps: [{ act: "make", item }], made: true } : null;
+  }
+
+  const api = { MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();
