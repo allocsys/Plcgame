@@ -350,3 +350,4 @@ body.wx-storm .wx::after{background:#dfe8ff;opacity:0;animation:flash 11s infini
 .work[hidden]{display:none}
 .work u{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden;text-decoration:none}
 .work b{display:block;height:100%;width:0;background:#e8b04a}
+.slot.empty:not(:disabled)>b{opacity:.38}

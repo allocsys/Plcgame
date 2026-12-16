@@ -271,7 +271,7 @@ test("itemMenu: raw food warns about illness; cooking needs a burning fire", () 
 
 test("itemMenu: wood explains what is missing for each build", () => {
   const { world, g } = T.fresh(3);
-  const why = () => T.itemMenu("wood", g, world).actions.map(a => a.why);
+  const why = () => T.itemMenu("wood", g, world).actions.filter(a => a.cmd !== "chop").map(a => a.why);
   g.inv.wood = 1;
   assert.deepEqual(why().map(w => /^Needs \d wood \(you have 1\)$/.test(w)), [true, true, true]);
   g.inv.wood = 9;
@@ -310,4 +310,18 @@ test("timeline: a long plan is squeezed under the time cap", () => {
   const events = Array.from({ length: 6 }, (_, i) => ({ act: "sleep", ok: true, msg: "z", notes: [], t: (i + 1) * 8, at: 0 }));
   const total = T.timeline(events, [[0, 0]], { t: 0, v: {} }).reduce((n, s) => n + (s.ms || 0), 0);
   assert.ok(total > 0 && total <= T.PLAY_MAX_MS + 6);
+});
+
+test("item menu: every item offers a way to get more, even with an empty pack", () => {
+  const { world, g } = T.fresh(7);
+  for (const k of Object.keys(g.inv)) g.inv[k] = 0;
+  const want = { wood: "chop", berries: "forage", fish: "fish", meat: "hunt", herbs: "forage" };
+  for (const [item, act] of Object.entries(want)) {
+    const a = T.itemMenu(item, g, world).actions.at(-1);
+    assert.equal(a.cmd, act);
+    assert.equal(a.why, "");
+    assert.ok(T.localPlan(a.cmd, world));
+  }
+  for (const item of Object.keys(T.ITEM_NAMES))
+    for (const a of T.itemMenu(item, g, world).actions) if (a.cmd.act === "eat" || a.cmd === "treat" || a.cmd === "cook") assert.ok(a.why);
 });
