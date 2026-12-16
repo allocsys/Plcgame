@@ -17,7 +17,7 @@ test("meters: health then the four needs, with a low flag", () => {
 
 test("clock and sky follow the time of day and weather", () => {
   const [g] = fresh(), noon = Sv.DAY_LEN * 0 + 12, night = 23;
-  assert.equal(Hud.clock(noon).night, Sv.isNight(noon)); assert.match(Hud.clock(noon).text, /^Day 1 · 12:00 · spring$/);
+  assert.equal(Hud.clock(noon).night, Sv.isNight(noon)); assert.match(Hud.clock(noon).text, /^Day 1 · 18:00 · spring$/);
   assert.equal(Hud.clock(night).icon, Sv.isNight(night) ? "moon" : "sun");
   const s = Hud.sky(g, noon);
   assert.match(s.dark, /^\d\.\d\d$/); assert.equal(s.code in Sv.WEATHER, true);

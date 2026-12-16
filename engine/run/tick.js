@@ -39,6 +39,13 @@ const level2 = (s, k, d) => { s[k] = level(s[k] + d); };
 let companionRunner = null;
 export const registerCompanionRunner = runner => { companionRunner = runner; };
 
+// Where the companions stood after each shared tick, for the view to play back
+// (runPlan installs a sink for the length of a plan; null the rest of the time,
+// so nothing is recorded or saved). Entry: [time, [[id, x, y], ...]].
+let traceSink = null;
+export const setTraceSink = sink => { traceSink = sink; };
+export const companionSpots = s => actorsOf(s).slice(1).filter(isAlive).map(a => [a.id, a.x, a.y]);
+
 // Advance one tick. mode is the hero's "move", "work" or "sleep". Returns
 // notes about what just happened (low needs, damage, companion reports).
 // Party (Companion C4): fixed actor order every tick — idle companions are
@@ -113,6 +120,7 @@ export function tick(s, mode, rng = Math.random, world) {
   const boatGone = expireRescue(s); // C6: the rescue window is real time
   if (boatGone) notes.push(boatGone);
   if (root && !s.over) notes.push(...expireCrisis(s, rng)); // L3: an ignored warning lands
+  if (root && traceSink) traceSink.push([s.time, companionSpots(s)]);
   return notes;
 }
 

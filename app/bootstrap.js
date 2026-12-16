@@ -90,7 +90,7 @@ async function play(plan) {
   // The engine is done: save the outcome now (a reload mid-playback loses nothing), then play it back.
   for (const [c, x] of Turn.logLines(res.events)) record(c, x);
   persist(S);
-  await player.play(Turn.timeline(res.events, res.trail, start, S.world.seed, cfg.pace), before);
+  await player.play(Turn.timeline(res.events, res.trail, start, S.world.seed, cfg.pace), before, res.moves);
   Feed.pops(Hud.changes(S.g, snap), S.g.hp < snap.hp);
   if (res.stopped == "hurt") add("dice no", "You stop: you are hurt.");
   else if (res.stopped == "time") add("dice", "That is enough for now.");
