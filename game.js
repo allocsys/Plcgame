@@ -26,14 +26,10 @@ function swap(next, ask) {
 }
 const note = t => { $("#gmsg").textContent = t };
 function drawGames() {
-  const btn = (t, f, label) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = f; if (label) b.setAttribute("aria-label", label); return b };
-  $("#gname").value = S.name;
-  $("#glist").replaceChildren(...slots().map(s => {
-    const li = document.createElement("li"), t = document.createElement("span");
-    t.textContent = s.name + " (day " + Survival.dayNum(s.g.time) + (s.g.over ? ", over" : "") + ")";
-    li.append(t, btn("Load", () => swap(s, true), "Load " + s.name), btn("Delete", () => { if (confirm("Delete " + s.name + "?")) { writeSlots(slots().filter(x => x.name != s.name)); if (S.name == s.name) S.name = ""; persist(); drawGames() } }, "Delete " + s.name));
-    return li
-  }))
+  Dialogs.games(S.name, slots().map(s => ({ name: s.name, label: s.name + " (day " + Survival.dayNum(s.g.time) + (s.g.over ? ", over" : "") + ")" })), {
+    onLoad: name => { const s = slots().find(x => x.name == name); if (s) swap(s, true) },
+    onDelete: name => { if (confirm("Delete " + name + "?")) { writeSlots(slots().filter(x => x.name != name)); if (S.name == name) S.name = ""; persist(); drawGames() } }
+  })
 }
 $("#gbtn").onclick = () => { note(""); drawGames(); $("#games").showModal() };
 $("#gx").onclick = () => $("#games").close();
@@ -112,7 +108,7 @@ async function story(list, res) {
   add("n", Turn.narrate(res.events, S.g, S.world));
 }
 async function run(plan, label) {
-  thinking = ""; closeItemMenu(false); busy = true; ui(); add("you", "> " + label);
+  thinking = ""; Panels.closeMenu(false); busy = true; ui(); add("you", "> " + label);
   try {
     const before = { injury: S.g.injury, illness: S.g.illness };
     const res = await play(plan);
@@ -131,7 +127,7 @@ async function send(t, shown) {
   if (plain) return run(plain, t);
   if (!ready()) return openCfg();
   thinking = Turn.thinkingLine({ kind: t === OPEN ? "open" : "plan" }, S.g, S.world);
-  closeItemMenu(false); busy = true; ui(); add("you", "> " + (shown || t));
+  Panels.closeMenu(false); busy = true; ui(); add("you", "> " + (shown || t));
   const sumReq = Story.summaryDue(S), user = Turn.userMessage(S.g, S.world, t, sumReq);
   try {
     const raw = await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]);
@@ -176,40 +172,9 @@ const player = Playback.create({
   done: () => { paintClock(S.g.time); paintSky(S.g.time); paintMeters(Survival.vitals(S.g)); toEnd(); drawMap() }
 });
 
-function chip(text, cls) { const e = document.createElement("span"); e.className = "chip" + (cls ? " " + cls : ""); e.textContent = text; return e }
-function badge(icon, text, cls) { const e = document.createElement("span"); e.className = "badge" + (cls ? " " + cls : ""); e.append(Icons.el(icon), " " + text); return e }
-// One HUD meter: an icon over a fill; red and pulsing while low.
-function meter(icon, name, pct, text, low) {
-  const e = document.createElement("span"), u = document.createElement("u"), b = document.createElement("b");
-  e.className = "vm" + (low ? " low" : ""); e.title = name + ": " + text; e.setAttribute("role", "img"); e.setAttribute("aria-label", name + " " + text);
-  u.style.width = Math.max(0, Math.min(100, pct)) + "%"; b.append(Icons.el(icon)); e.append(u, b); return e
-}
-// Meters and clock are redrawn only when what they show has changed (playback calls these every frame).
-let shownMeters = "", shownClock = null;
-function paintMeters(v) {
-  const key = JSON.stringify([v, S.g.max]);
-  if (key == shownMeters) return;
-  shownMeters = key;
-  $("#meters").replaceChildren(...Hud.meters(S.g, v).map(m => meter(m.icon, m.name, m.pct, m.text, m.low)));
-}
-function paintClock(t) {
-  if (t === shownClock) return;
-  shownClock = t;
-  const c = Hud.clock(t), clock = $("#clock");
-  clock.replaceChildren(Icons.el(c.icon), " " + c.text); clock.classList.toggle("night", c.night);
-  document.body.classList.toggle("night", c.night);
-}
-// The sky over the world: how dark it is (a CSS variable, so it fades) and the weather overlay and badge at time t.
-let shownSky = "";
-function paintSky(t) {
-  const k = Hud.sky(S.g, t);
-  document.body.style.setProperty("--dark", k.dark);
-  if (k.code === shownSky) return;
-  shownSky = k.code;
-  for (const c of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + c, c == k.code);
-  const old = $("#badges .sky"), next = k.icon ? badge(k.icon, k.name, "sky") : null;
-  if (old) next ? old.replaceWith(next) : old.remove(); else if (next) $("#badges").prepend(next);
-}
+const paintMeters = v => HudView.meters(Hud.meters(S.g, v));
+const paintClock = t => HudView.clock(Hud.clock(t));
+const paintSky = t => HudView.sky(Hud.sky(S.g, t), Object.keys(Survival.WEATHER));
 // Redrawing replaces the hotbar and suggestion buttons: remember where keyboard focus was, and give it back once the turn is over.
 let keep = null;
 function holdFocus() {
@@ -230,9 +195,8 @@ function ui() {
   $("#loc").textContent = Hud.location(g, w);
   paintMeters(Survival.vitals(g)); paintClock(g.time);
   document.body.classList.toggle("fire", Survival.fireNear(g));
-  $("#badges").replaceChildren(...Hud.badges(g).map(b => badge(b.icon, b.text, b.cls)));
-  shownSky = ""; paintSky(g.time);
-  closeItemMenu(false); drawHotbar(g);
+  HudView.badges(Hud.badges(g)); paintSky(g.time);
+  Panels.closeMenu(false); drawHotbar(g);
   drawMap();
   $("#peek").textContent = Hud.peek(S.log, busy, thinking);
   $("#choices").replaceChildren(...((busy || g.over) ? [] : Intent.choices(Intent.suggest(g, w), S.choices)).map(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => send(c); return b }),
@@ -250,90 +214,24 @@ const OFFLINE = "You wake up on the shore of an unknown island. Type a command l
 function start() { if (S.log.length) return; if (ready() && storyMode() != "off") send(OPEN, "You wake up on the shore."); else { add("n", OFFLINE); ui() } }
 function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model || DEF[cfg.prov]; $("#key").value = cfg.key || ""; $("#url").value = cfg.url || Router.LOCAL_URL; showUrl(); $("#story-mode").value = storyMode(); $("#motion").value = cfg.motion == "on" ? "on" : "auto"; $("#pace").value = Turn.PACE[cfg.pace] ? cfg.pace : "normal"; $("#dlg").showModal() }
 
-// Hotbar: one slot per pack item (count badge, greyed when empty) plus a craft slot. Tapping an item opens its menu (openItemMenu).
-const ITEMS = Object.entries(Survival.ITEMS).map(([k, it]) => [k, it.icon, it.name]);
-function slot(icon, name, n, off, tap, menu) { // a pack slot with n = 0 is greyed but still opens its menu, to gather more
-  const e = document.createElement("button"), b = document.createElement("b"); e.type = "button"; e.className = "slot"; b.append(Icons.el(icon)); e.append(b);
-  if (n === 0) e.classList.add("empty");
-  e.title = name; e.setAttribute("aria-label", n == null ? name : name + ": " + n); e.disabled = off; e.onclick = tap;
-  if (menu) e.setAttribute("aria-haspopup", "menu");
-  if (n) { const i = document.createElement("i"); i.textContent = n; e.append(i) }
-  return e
-}
+// Pack and craft panels (view/panels.js).
 function drawHotbar(g) {
-  const off = busy || g.over;
-  $("#inv").replaceChildren(...ITEMS.map(([k, icon, name]) => slot(icon, name, g.inv[k], off, e => menuSlot == e.currentTarget ? closeItemMenu(true) : openItemMenu(e.currentTarget, k), true)), slot("tools", "Make and use", null, off, openCraft), (() => { const s = slot("chat", "Say something", null, off, toggleSay); s.classList.add("say"); return s })());
-}
-// Item menu: tapping a pack item opens a bubble above it with what you can do (use, cook, check) instead of acting at once.
-let menuSlot = null;
-function closeItemMenu(refocus) {
-  const m = $("#itemmenu"), s = menuSlot; menuSlot = null;
-  if (m.hidden) return;
-  m.hidden = true; m.replaceChildren();
-  if (s) { s.setAttribute("aria-expanded", "false"); if (refocus && s.isConnected && !s.disabled) s.focus({ preventScroll: true }) }
+  Panels.hotbar(Object.entries(Survival.ITEMS).map(([key, it]) => ({ key, icon: it.icon, name: it.name, n: g.inv[key] })), { off: busy || g.over, onItem: openItemMenu, onCraft: openCraft, onSay: toggleSay });
 }
 function openItemMenu(from, item) {
-  closeItemMenu(false);
-  const g = S.g, m = Turn.itemMenu(item, g, S.world), pop = $("#itemmenu");
-  if (!m || busy || g.over) return;
-  const h = document.createElement("h4"), cnt = document.createElement("span"), info = document.createElement("p"), btn = (cls, ...kids) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); if (cls) b.className = cls; b.append(...kids); return b };
-  cnt.textContent = "\u00D7" + m.count; h.append(Icons.el(ITEMS.find(i => i[0] == item)[1]), m.title, cnt);
-  info.textContent = m.info; info.hidden = true; info.setAttribute("role", "note");
-  const acts = m.actions.map(a => {
-    const hint = document.createElement("small"), b = btn("", a.label, document.createElement("br"), hint);
-    hint.textContent = a.why || a.hint; if (a.why) hint.className = "why";
-    b.disabled = !!a.why;
-    b.onclick = () => { closeItemMenu(false); local(a.cmd, a.log) };
-    return b
-  });
-  const chk = btn("chk", "Check"); chk.setAttribute("aria-expanded", "false");
-  chk.onclick = () => { info.hidden = !info.hidden; chk.setAttribute("aria-expanded", String(!info.hidden)); chk.textContent = info.hidden ? "Check" : "Hide details"; place() };
-  pop.replaceChildren(h, info, ...acts, chk); pop.hidden = false; menuSlot = from; from.setAttribute("aria-expanded", "true");
-  // Sit above the slot, kept on screen, with the tail pointing at it.
-  function place() {
-    const r = from.getBoundingClientRect(), w = pop.offsetWidth, left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
-    pop.style.left = left + "px"; pop.style.bottom = Math.max(8, innerHeight - r.top + 10) + "px"; pop.style.setProperty("--ax", Math.round(r.left + r.width / 2 - left) + "px")
-  }
-  place();
-  (acts.find(b => !b.disabled) || chk).focus({ preventScroll: true })
+  Panels.closeMenu(false);
+  const m = Turn.itemMenu(item, S.g, S.world);
+  if (m && !busy && !S.g.over) Panels.openMenu(from, Survival.ITEMS[item].icon, m, a => local(a.cmd, a.log));
 }
-// Any tap outside the menu, Escape, or a resize puts it away.
-document.addEventListener("pointerdown", e => { if (menuSlot && !e.target.closest("#itemmenu") && !menuSlot.contains(e.target)) closeItemMenu(false) }, true);
-$("#itemmenu").addEventListener("keydown", e => {
-  if (e.key == "Escape") { e.preventDefault(); e.stopPropagation(); closeItemMenu(true) }
-  else if (e.key == "ArrowDown" || e.key == "ArrowUp") {
-    const all = [...$("#itemmenu").querySelectorAll("button:not(:disabled)")], i = all.indexOf(document.activeElement);
-    if (all.length) { e.preventDefault(); all[(i + (e.key == "ArrowDown" ? 1 : -1) + all.length) % all.length].focus() }
-  }
-});
-addEventListener("resize", () => closeItemMenu(false));
-// Craft panel: what the pack can make or do right now. Walking to the rocks or a fire is the engine's job.
 function openCraft() {
   if (busy || S.g.over) return;
-  $("#recipes").replaceChildren(...Craft.options(S.g).map(r => {
-    const e = document.createElement("button"), i = document.createElement("b"), t = document.createElement("span"), c = document.createElement("small");
-    e.type = "button"; e.className = "rcp"; e.disabled = !r.enabled; i.append(Icons.el(r.icon)); t.textContent = r.name; c.textContent = r.cost; c.style.display = "block"; t.append(c); e.append(i, t);
-    e.onclick = () => { $("#craft").close(); local(r.act, r.name.toLowerCase()) };
-    return e
-  }));
-  $("#craft").showModal()
+  Panels.craft(Craft.options(S.g), r => local(r.act, r.name.toLowerCase()));
 }
-$("#cx").onclick = () => $("#craft").close();
-$("#craft").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close() });
 
-// Journal: the goal plus the story memory (tale, people, leads, summary). Text only (textContent), no extra LLM call.
+// Journal: the goal plus the story memory, then the log. Text only, no extra LLM call.
 function openJournal() {
-  const m = Memory.cleanMemory(S.mem), out = [], el = (t, x, c) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; return e },
-    ul = a => { const e = document.createElement("ul"); e.append(...a.map(t => el("li", t))); return e };
-  out.push(el("h3", "Goal"), el("p", "Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days (" + S.g.signalDays.length + " so far)."));
-  if (S.g.over) out.push(el("p", Turn.endText(S.g), S.g.escaped ? "qdone" : "qfail"));
-  if (m.bible) out.push(el("h3", "The tale"), el("p", m.bible));
-  if (m.npcs.length) out.push(el("h3", "People"), ul(m.npcs.map(n => n.name + (n.note ? ": " + n.note : ""))));
-  if (m.facts.length) out.push(el("h3", "Leads"), ul(m.facts));
-  if (m.summary) out.push(el("h3", "So far"), el("p", m.summary));
-  if (!m.bible && !m.npcs.length && !m.facts.length && !m.summary) out.push(el("p", "Nothing noted yet. Play on and the story will fill this in.", "qempty"));
-  if (S.log.length) out.push(el("h3", "Log"), ...S.log.map(mk));
-  $("#qbody").replaceChildren(...out); $("#qlog").showModal()
+  $("#qbody").replaceChildren(...Panels.blocks(Journal.journal(S)), ...(S.log.length ? [Object.assign(document.createElement("h3"), { textContent: "Log" }), ...S.log.map(mk)] : []));
+  $("#qlog").showModal()
 }
 $("#qbtn").onclick = openJournal;
 // One menu: journal, sound, settings. Any choice closes it.
@@ -401,60 +299,22 @@ const showUrl = () => { $("#url-row").hidden = $("#prov").value != "local" };
 $("#prov").onchange = e => { $("#model").value = DEF[e.target.value]; showUrl() };
 $("#save").onclick = () => { cfg = { prov: $("#prov").value, model: $("#model").value.trim() || DEF[$("#prov").value], key: $("#key").value.trim(), url: Router.localBase($("#url").value), story: $("#story-mode").value, motion: $("#motion").value == "on" ? "on" : "auto", pace: $("#pace").value }; applyMotion(); try { LS.pclCfg = JSON.stringify(cfg) } catch { } R.reset(); $("#dlg").close(); start() };
 function newGame() { openChar(true) }
-// Character dialog: creation for a new game, a read-only sheet for the running one.
-function charSheet(c) {
-  const B = Character.BACKGROUNDS[c.bg], el = (t, x) => { const e = document.createElement(t); e.textContent = x; return e };
-  const found = (S.g.camps || []).filter(k => k.found);
-  return [el("h3", (c.name || "The castaway") + ", " + c.age), el("p", B.name + ". " + B.info), el("p", "Intelligence " + c.int + "/5"),
-    ...(S.mode == "permadeath" ? [el("p", "Permadeath: one life. If he dies, he is gone for good.")] : []),
-    ...(S.legacy.length ? [el("h3", "Before you"), ...S.legacy.map(r => el("p", (r.name || "A castaway") + ", " + Character.BACKGROUNDS[r.bg].name.toLowerCase() + ", lasted " + r.days + " day" + (r.days > 1 ? "s" : "") + " and " + r.cause + "."))] : []),
-    ...(found.length ? [el("h3", "Remains found"), ...found.map(k => el("p", k.who + "'s camp at " + k.x + "," + k.y))] : []),
-    ...c.traits.map(k => { const t = Character.TRAITS[k]; return el("p", t.name + ": " + [t.up, t.down].filter(Boolean).join("; ")) }),
-    el("h3", "Skills"), ...Character.SKILLS.map(k => { const xp = S.g.xp[k], n = Character.levelOf(xp); return el("p", k[0].toUpperCase() + k.slice(1) + " " + n + (n < Character.MAX_LEVEL ? " (" + Math.floor((xp - Character.xpFor(n)) / (Character.xpFor(n + 1) - Character.xpFor(n)) * 100) + "% to " + (n + 1) + ")" : "")) }),
-    el("h3", "Clothing"), ...[...Survival.SLOTS.map(k => [k, S.g.worn[k]]), ...(S.g.gear || []).map(n => ["pack", n])].map(([k, n]) => el("p", k[0].toUpperCase() + k.slice(1) + ": " + (n ? Survival.GARMENTS[n].name + " (" + Math.round(Survival.GARMENTS[n].warm * 100) + "% warmer, sheds " + Math.round(Survival.GARMENTS[n].rain * 100) + "% of rain)" : "nothing"))), el("p", "You are " + Survival.wetLabel(S.g.wet) + "."),
-    el("h3", "Condition"), ...Conditions.report(S.g).map(r => el("p", r.key[0].toUpperCase() + r.key.slice(1) + ": " + (r.now ? r.now + " (" + r.nowWhy + ")" : "fine") + ". Debt " + r.debt + "/100" + (r.long ? ", " + r.long + " (" + r.longWhy + ")" : "") + ".")),
-    el("h3", "Knows"), ...Object.keys(Character.TOPICS).filter(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)).map(k => el("p", Character.TOPICS[k])),
-    ...(Object.keys(Character.TOPICS).some(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)) ? [] : [el("p", "Nothing in particular yet. Mistakes teach.")])];
-}
+// Character dialog (view/dialogs.js): creation for a new game, a read-only sheet for the running one.
 // legacy = the next castaway after a permadeath death: same island, some time later, a new person.
 function openChar(create, legacy) {
-  const body = $("#chbody"), go = $("#chgo");
-  $("#chart").textContent = legacy ? "A new castaway" : create ? "Your castaway" : "Character";
-  go.hidden = !create; go.textContent = legacy ? "Wash ashore" : "Start";
-  if (!create) { body.replaceChildren(...charSheet(S.g.char)); return $("#char").showModal() }
-  const c = Character.clean(null), field = (label, e) => { const l = document.createElement("label"); l.append(label, e); return l };
-  const input = (type, props) => Object.assign(document.createElement("input"), { type }, props);
-  const name = input("text", { maxLength: 30, placeholder: "Name" }), age = input("number", { min: Character.AGE.min, max: Character.AGE.max, value: c.age }), int = input("range", { min: Character.INT.min, max: Character.INT.max, value: c.int });
-  const bg = document.createElement("select"), info = document.createElement("small"), pts = document.createElement("p"), il = document.createElement("span");
-  bg.append(...Object.entries(Character.BACKGROUNDS).map(([k, b]) => new Option(b.name, k)));
-  pts.className = "pts";
-  const boxes = Object.entries(Character.TRAITS).map(([k, t]) => {
-    const l = document.createElement("label"), b = input("checkbox", { value: k }), s = document.createElement("span"), d = document.createElement("small");
-    l.className = "trait"; s.textContent = t.name + " (" + (t.cost > 0 ? t.cost + " points" : t.cost < 0 ? "gives " + -t.cost : "free") + ")"; d.textContent = t.up ? "+ " + t.up + " / \u2212 " + t.down : "\u2212 " + t.down; s.append(d); l.append(b, s); return l
-  });
-  const read = () => ({ name: name.value, age: +age.value, int: +int.value, bg: bg.value, traits: boxes.map(l => l.firstChild).filter(b => b.checked).map(b => b.value) });
-  const sync = () => {
-    const r = read(), left = Character.POINTS - Character.spent(r);
-    pts.textContent = "Points left: " + left; go.disabled = left < 0; il.textContent = "Intelligence " + r.int + "/5 (smarter learns faster)"; info.textContent = Character.BACKGROUNDS[r.bg].info
-  };
-  // Permadeath is chosen only when a game starts. A next castaway is always permadeath, and picks how long the island waited.
-  const perm = input("checkbox", {}), permLabel = document.createElement("label"), permText = document.createElement("span"), permNote = document.createElement("small");
-  permLabel.className = "trait"; permText.textContent = "Permadeath"; permNote.textContent = "One life: if he dies, he is gone for good (no reload, no named saves). A new castaway can wash up on the same island later and may find his camp.";
-  permText.append(permNote); permLabel.append(perm, permText);
-  const gap = document.createElement("select"), past = document.createElement("p");
-  gap.append(...Object.entries(Turn.GAPS).map(([k, g]) => new Option(g[2].replace(" later", ""), k))); gap.value = "weeks";
-  past.textContent = "The island remembers " + (S.g.char.name || "the last castaway") + ", who lasted " + Survival.dayNum(S.g.time) + " day" + (Survival.dayNum(S.g.time) > 1 ? "s" : "") + " and " + (S.g.cause || "died") + ". Their camp is still out there.";
-  body.replaceChildren(...(legacy ? [past] : []), field("Name", name), field("Age", age), field("Background", bg), info, field(il, int), pts, ...boxes, ...(legacy ? [field("Time has passed", gap)] : [permLabel]));
-  body.oninput = body.onchange = sync; sync();
-  go.onclick = () => {
-    if (!legacy) { $("#char").close(); return swap(Turn.fresh(newSeed(), read(), { mode: perm.checked ? "permadeath" : "normal" }), false) }
-    const nxt = Turn.continueLegacy(S, read(), Turn.rollGap(gap.value, S.world, S.g));
+  if (!create) return Dialogs.sheet(Panels.blocks(Journal.sheet(S)));
+  const c = Character.clean(null), d = Survival.dayNum(S.g.time);
+  Dialogs.create({
+    legacy, defaults: c, age: Character.AGE, int: Character.INT, backgrounds: Character.BACKGROUNDS, traits: Character.TRAITS, points: Character.POINTS, spent: Character.spent, gaps: Turn.GAPS,
+    past: legacy ? "The island remembers " + (S.g.char.name || "the last castaway") + ", who lasted " + d + " day" + (d > 1 ? "s" : "") + " and " + (S.g.cause || "died") + ". Their camp is still out there." : ""
+  }, ({ who, permadeath, gap }) => {
+    if (!legacy) { $("#char").close(); swap(Turn.fresh(newSeed(), who, { mode: permadeath ? "permadeath" : "normal" }), false); return false }
+    const nxt = Turn.continueLegacy(S, who, Turn.rollGap(gap, S.world, S.g));
     if (nxt) { $("#char").close(); swap(nxt, false) }
-  };
-  $("#char").showModal()
+    return false
+  });
 }
 $("#chbtn").onclick = () => openChar(false);
-$("#chx").onclick = () => $("#char").close();
 $("#new").onclick = () => { if (confirm(S.name ? "Start a new game? " + S.name + " stays in your saved games." : S.mode == "permadeath" && !S.g.over ? "Start a new game? This permadeath castaway will be lost for good." : "Start a new game? Current progress will be lost.")) newGame() };
 $("#again").onclick = newGame;
 $("#next").onclick = () => { $("#end").close(); openChar(true, true) };
