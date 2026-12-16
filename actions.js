@@ -243,15 +243,25 @@
       },
       sleep: {
         ticks: 8, base: null, needs: "nothing (a shelter and fire make it safe)", info: "sleep 8 ticks",
+        // Someone who knows to keep off the bare ground sleeps under cover: for a sleep after a journey the wood (or, with no forest near, the leaves) is gathered before setting out.
+        bill: (s, st, away, q) => !away || !q.knows(s, "bed") ? {} : q.hasNear(s, "forest") ? { wood: WOOD.shelter } : q.hasNear(s, "forage") ? { leaves: BED.leaves } : {},
         prep(c, E) {
           const { s, w, inv, wood } = c;
-          const { ACTS, BED, WOOD, bedHere, fireNear, homeGo, isNight, recalls, sheltered, stormy, tile, weatherOf } = E;
+          const { ACTS, BED, WOOD, bedHere, builder, fireNear, homeGo, isNight, recalls, sheltered, stormy, tile, weatherOf } = E;
           // Anyone sleeps in the shelter (or on the bed) he already has when it is close, instead of lying down rough or building a second one.
           const home = homeGo(s, w, "You have a shelter close by, so you go back to it to sleep.", "You have a bed close by, so you go back to it to sleep.");
           if (home) return home;
           if (!recalls(s, "bed")) return null;
-          const code = tile(w, s.x, s.y);
-          if (!sheltered(s) && !bedHere(s) && code !== "R" && code !== "M") return wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." } : inv.leaves >= BED.leaves && !bedHere(s) ? { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." } : null);
+          const code = tile(w, s.x, s.y), rough = code !== "R" && code !== "M" && code !== "W";
+          // A camp for the night: a shelter, and a bed of leaves inside it when the leaves are already in the pack (the dusk camp and the planner gather them in daylight, not now); with no wood, a bed alone.
+          if (rough && !sheltered(s) && !bedHere(s)) {
+            const roof = wood(WOOD.shelter, "a shelter");
+            if (roof) return roof;
+            if (inv.wood >= WOOD.shelter) return { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." };
+            if (inv.leaves >= BED.leaves) return { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." };
+          } else if (rough && sheltered(s) && !bedHere(s) && builder(s)) {
+            if (inv.leaves >= BED.leaves) return { act: "bed", why: "You lay a bed of leaves in the shelter before lying down." };
+          }
           const cold = isNight(s.time) || weatherOf(s) !== "clear";
           // A fire that will not last the sleep is fed first (a sleeper cannot stoke it).
           if (cold && inv.wood >= WOOD.stoke && (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1 && f.until - s.time <= ACTS.sleep.ticks)) return { act: "stoke", why: "The fire will not last the night, so you feed it before sleeping." };
@@ -262,7 +272,7 @@
           const { STIFF_TICKS, advance, bedHere, sheltered } = E;
           const bare = !sheltered(s) && !bedHere(s), notes = advance(s, a.ticks, "sleep", rng);
           if (bare && !s.over) { s.stiff = s.time + STIFF_TICKS; notes.push("You wake stiff and sore from the bare ground."); }
-          return r(true, sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
+          return r(true, sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
         }
       },
       treat: {
@@ -350,7 +360,7 @@
         }
       },
       bed: {
-        ticks: 4, base: null, needs: BED.leaves + " leaves, dry ground to build on", info: "make a bed of leaves on this tile (better rest on open ground, no stiffness)",
+        ticks: 4, base: null, needs: BED.leaves + " leaves, dry ground to build on", info: "make a bed of leaves on this tile; inside a shelter it is the best rest, on open ground it is better than bare earth and spares you the stiffness",
         skill: "building",
         trains: ["building"],
         worky: true, labour: true,
@@ -363,7 +373,7 @@
         run(c, E) {
           const { s, code, r, inv, spend } = c;
           const { BED, bedHere, here, sheltered } = E;
-          if (bedHere(s) || sheltered(s)) return r(false, sheltered(s) ? "Your shelter already has a floor of boughs." : "You already have a bed here.");
+          if (bedHere(s)) return r(false, "You already have a bed here.");
           if (code === "R") return r(false, "The rocks are too hard to make a bed on.");
           if (code === "M") return r(false, "The swamp is too wet for a bed.");
           if (code === "W") return r(false, "You cannot make a bed on water.");
@@ -371,7 +381,7 @@
           inv.leaves -= BED.leaves;
           const notes = spend();
           s.beds = [...(s.beds || []), here(s)].slice(-6);
-          return r(true, "You make a bed of leaves.", notes);
+          return r(true, sheltered(s) ? "You lay a bed of leaves inside your shelter." : "You make a bed of leaves.", notes);
         }
       },
       make: {

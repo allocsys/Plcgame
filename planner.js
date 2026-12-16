@@ -68,6 +68,7 @@
   // wood for them.
   function essential(s, act, goal, q) {
     if (["eat", "cook", "drink", "boil"].includes(goal)) return true;
+    if (goal === "sleep" && ["shelter", "bed", "chop", "forage", "fire"].includes(act)) return true; // the camp for the night cannot wait
     if (goal === "shelter" && harsh(s, q)) return true;
     if (goal === "fire" && (harsh(s, q) || s.warmth < 50)) return true;
     return act === "chop" && harsh(s, q) && !q.fireNear(s) && s.inv.wood < q.WOOD.fire + q.WOOD.shelter;
@@ -86,7 +87,21 @@
     return out;
   }
 
-  const api = { MATERIALS, NEEDS, caution, limit, shortfalls, pressing };
+  // A camp before dark. A character who knows how (`q.builder`) puts up a shelter, lays a bed in it and lights a fire when night is coming and
+  // he has none nearby, once a day, before carrying on with hard work. Returns { say, steps } or null. The steps are plain acts: whatever each needs
+  // first (wood, leaves) is fetched by the act itself, and tiredness or hunger only make them slower and rougher, they do not stop it.
+  const CAMP_SKIP = ["shelter", "bed", "sleep", "fire", "stoke", "eat", "cook", "drink", "boil", "treat", "wait", "goto"];
+  function campDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || CAMP_SKIP.includes(goal) || !q.builder(s) || s.campTry === q.dayNum(s.time) || q.home(s)) return null;
+    if (q.isNight(s.time) || !q.isNight(s.time + foresight(s))) return null; // only as dusk draws in
+    if (s.inv.wood < q.WOOD.shelter && !q.hasNear(s, "forest")) return null;
+    const steps = [{ act: "shelter" }];
+    if (q.knows(s, "bed") && (s.inv.leaves >= q.BED.leaves || q.hasNear(s, "forage"))) steps.push({ act: "bed" });
+    steps.push({ act: "fire" });
+    return { say: temper(s) + "Night is coming, so I put up a camp before it is dark.", steps };
+  }
+
+  const api = { MATERIALS, NEEDS, caution, limit, shortfalls, pressing, campDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();
