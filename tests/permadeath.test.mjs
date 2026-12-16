@@ -130,7 +130,7 @@ test("walking up to a camp finds it once: the journal, the remains and what is l
   const ev1 = S.runPlan(g, n.world, { narration: "", route: [[c.x, c.y]], steps: [] }, rng).events;
   const finds = ev1.filter(e => e.act === "find" && !e.site), jr = ev1.filter(e => e.act === "journal"); // a site found on the way is its own find
   assert.equal(finds.length, 2); assert.equal(jr.length, T.deathRecord(dead()).journal.length);
-  assert.match(finds[0].msg, /^You find the ruins of an old camp\. Mara starved here after 6 days\.$/);
+  assert.match(finds[0].msg, /^You find the ruins of an old camp\. Mara starved here after 6 days\. A cairn marks the grave, its cross carved: "Mara — 6 days, starved\." Pay respects here/);
   assert.match(finds[1].msg, /You take .*wood.*2 hides.*jacket.*spear.* from what is left\. The food has long since rotted\./);
   assert.deepEqual(finds[0].camp, { who: "Mara", days: 6, cause: "starved" });
   assert.equal(c.found, true); assert.deepEqual(c.loot, { inv: {}, gear: [], wear: {}, tools: S.emptyTools() });
@@ -160,7 +160,7 @@ test("the status line tells the AI about found camps", () => {
   const n = next(dead(), 14), c = n.g.camps[0];
   assert.doesNotMatch(S.statusText(n.g, n.world), /Old camps/);
   c.found = true;
-  assert.match(S.statusText(n.g, n.world), new RegExp("Old camps found \\(goto remains\\): Mara's at " + c.x + "," + c.y));
+  assert.match(S.statusText(n.g, n.world), new RegExp("Old camps found \\(goto remains; respects at a grave once a day teaches its lesson\\): Mara's grave at " + c.x + "," + c.y));
 });
 test("camp finds become log lines, story moments' facts and nothing else", () => {
   const n = next(dead(), 14), c = n.g.camps[0], ev = S.runPlan(n.g, n.world, { narration: "", route: [[c.x, c.y]], steps: [] }, rng).events;

@@ -8,7 +8,7 @@
 
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
-    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap", hut: "hut", "storage pit": "storage", chest: "storage", storehouse: "storage", "fire pit": "firepit", firepit: "firepit", hearth: "firepit", lookout: "lookout", platform: "lookout", garden: "garden", plot: "garden", "garden plot": "garden", bench: "bench", workbench: "bench", "work bench": "bench", raft: "raft", "my raft": "raft", dog: "dog", puppy: "dog",
+    rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap", hut: "hut", "storage pit": "storage", chest: "storage", storehouse: "storage", "fire pit": "firepit", firepit: "firepit", hearth: "firepit", lookout: "lookout", platform: "lookout", garden: "garden", plot: "garden", "garden plot": "garden", bench: "bench", workbench: "bench", "work bench": "bench", raft: "raft", "my raft": "raft", dog: "dog", puppy: "dog", grave: "remains", remains: "remains", "old camp": "remains", cairn: "remains",
     wreck: "wreck", shipwreck: "wreck", boat: "wreck", cave: "cave", cavern: "cave", spring: "spring",
     // Hinglish and a few more names
     jungle: "forest", van: "forest", pani: "water", paani: "water", nadi: "water", jheel: "water", talab: "water", samundar: "water", kinara: "water", kinaare: "water",
@@ -41,6 +41,8 @@
     ["dry", `(?:dry|smoke|hang)${some} (?:fish|meat|crab|eggs|food)(?: up| on${some} rack| to dry)?|hang${some} (?:fish|meat|crab|eggs|food) up to dry`],
     ["bed", `(?:make|build|lay(?: out| down)?|prepare)${some}(?: leaf)? bed(?: of leaves)?|bistar (?:banao|lagao)`],
     ["signal", `(?:light|make|build|start)${some} signal(?: fire)?|signal(?: for (?:help|rescue))?`],
+    ["flash", `(?:flash|signal with|use)${some}(?: signal)? mirror|flash${some} (?:at${some} )?(?:ship|sail|horizon)|mirror flash`],
+    ["respects", `(?:pay|paying)${some} respects(?: at${some} (?:grave|cairn|remains|old camp))?|visit${some} (?:grave|cairn|remains)|mourn(?: at${some} (?:grave|cairn))?|remember${some} (?:dead|predecessor)`],
     ["launch", `(?:launch|push out|set sail(?: on)?|sail away(?: on)?|leave|escape)(?: on)?${some} raft|launch${some} raft|set sail|sail away`],
     ["raft", `(?:build|assemble|make|lash together|mend|repair)${some} raft|raft`],
     ["light", `(?:light|kindle)${some} torch|torch`],
@@ -88,8 +90,8 @@
   const GOTO = new RegExp("^(?:go|head|walk|return|run|sneak|hurry)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");
   const GOTO_HI = new RegExp("^(?:(?:the |my )?(" + Object.keys(PLACES).join("|") + ") (?:ko )?(?:jao|chalo|ja)|(?:chalo|jao) (" + Object.keys(PLACES).join("|") + ") (?:ko|tak))$");
   const MAKE = new RegExp("^(?:make|sew|craft|stitch)" + some + " " + garment + "$");
-  const MAKE_BOX = new RegExp("^(?:make|craft|build|twist)" + some + " (bamboo flask|flask|clay pot|pot|stone axe|axe|stone knife|knife|fishing line|line|hammer|saw|shovel|fishing rod|rod|bow|sewing kit|needle|mortar|arrows|arrow|medicine|clay bricks|bricks|brick|rope|torch|raft parts|raft part)$");
-  const BOX_ITEM = { flask: "flask", pot: "pot", axe: "axe", knife: "knife", line: "line", hammer: "hammer", saw: "saw", shovel: "shovel", rod: "rod", bow: "bow", needle: "needle", kit: "needle", mortar: "mortar", arrows: "arrows", arrow: "arrows", medicine: "medicine", bricks: "bricks", brick: "bricks", rope: "rope", torch: "torch", parts: "raftpart", part: "raftpart" };
+  const MAKE_BOX = new RegExp("^(?:make|craft|build|twist)" + some + " (bamboo flask|flask|clay pot|pot|stone axe|axe|stone knife|knife|fishing line|line|hammer|saw|shovel|fishing rod|rod|bow|sewing kit|needle|mortar|arrows|arrow|medicine|clay bricks|bricks|brick|rope|torch|raft parts|raft part|signal mirror|mirror)$");
+  const BOX_ITEM = { flask: "flask", pot: "pot", axe: "axe", knife: "knife", line: "line", hammer: "hammer", saw: "saw", shovel: "shovel", rod: "rod", bow: "bow", needle: "needle", kit: "needle", mortar: "mortar", arrows: "arrows", arrow: "arrows", medicine: "medicine", bricks: "bricks", brick: "bricks", rope: "rope", torch: "torch", parts: "raftpart", part: "raftpart", mirror: "mirror" };
   const REPAIR = new RegExp("^(?:repair|mend|fix)" + some + " (spear|stone axe|axe|stone knife|knife|fishing line|line|hammer|saw|shovel|fishing rod|rod|bow|sewing kit|needle|mortar|" + garment.slice(1, -1) + "|clothes)$|^(?:repair|mend|fix)(?: my)? (?:tools|gear)$");
   const WEAR = new RegExp("^(?:wear|put on|don)" + some + " " + garment + "$|^put" + some + " " + garment + " on$");
   const STRIP = new RegExp("^(?:take off|remove)" + some + " (?:" + garment + "|(clothes|headgear))$|^take" + some + " " + garment + " off$");
@@ -244,6 +246,8 @@
     if (Sv.raw(g) >= 3 && g.inv.salt >= Math.ceil(Sv.raw(g) / 3)) add("salt the food");
     else if (Sv.raw(g) >= 3 && Sv.findNear(world, g, "rack", 6)) add("hang the food to dry");
     if (night && !fire && g.inv.torch > 0 && !Sv.torchLit(g)) add("light a torch");
+    if (Sv.shipToday(g) && g.inv.mirror > 0 && Sv.mirrorSky(g) && g.mirrorDay !== Sv.dayNum(g.time) && !g.signalDays.includes(Sv.dayNum(g.time))) add("flash the mirror");
+    if ((g.camps || []).some(c => c.found && c.respectsDay !== Sv.dayNum(g.time) && Math.abs(c.x - g.x) + Math.abs(c.y - g.y) <= 6)) add("pay respects");
     if (!g.raft && g.inv.raftpart >= Sv.RAFT_PARTS) add("build a raft");
     if (g.raft && g.raft.hull < 100 && g.inv.raftpart >= 1 && g.inv.rope >= 1) add("mend the raft");
     // Carried water only boils in a pot or bamboo flask: a shell alone cannot, so point at making one instead of looping on a refusal.

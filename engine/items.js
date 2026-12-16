@@ -48,6 +48,7 @@
     trailmix: { name: "Trail mix", icon: "trailmix", words: ["trail mix"], from: "cook", get: ["Mix trail mix", "1 dried food and 1 berries, no fire needed; keeps about ten days"], eat: { gain: 46, order: 1, wellFed: 24 }, life: { gone: 240 } },
     tea: { name: "Herb tea", icon: "tea", words: ["herb tea", "tea"], from: "cook", get: ["Brew herb tea", "1 herbs and water, in a pot or flask at a fire; a remedy for illness"], eat: { gain: 4, order: 8, thirst: 30, warmth: 10, care: 24 }, life: { risky: 12, gone: 36 } },
     torch: { name: "Torch", icon: "torch", words: ["torch", "torches"], from: "make", get: ["Make a torch", "1 wood and 2 leaves; light it to carry fire through the dark"], ahead: "forest", make: { wood: 1, leaves: 2 }, ages: "decay" },
+    mirror: { name: "Signal mirror", icon: "mirror", words: ["signal mirror", "mirror"], from: "make", get: ["Make a signal mirror", "1 shell polished with 2 stones at a workbench; flash it at a passing ship on a clear day"], ahead: "bench", make: { shell: 1, stones: 2 }, bench: true, ages: "keep" },
     raftpart: { name: "Raft parts", icon: "raftpart", words: ["raft parts", "raft part"], from: "make", get: ["Make raft parts", "2 planks, 1 rope and 2 wood at a workbench; three parts assemble a raft"], ahead: "bench", make: { planks: 2, rope: 1, wood: 2 }, bench: true, ages: "decay" }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = ITEMS;

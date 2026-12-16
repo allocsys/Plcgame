@@ -17,7 +17,7 @@
 
   function journal(S) {
     const m = Mem.cleanMemory(S.mem), g = S.g;
-    const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days when a ship is passing, in dry weather (" + g.signalDays.length + " seen so far) — the safe road. Or build a raft (parts at a workbench, assembled on the shore) and launch: quicker, but the sea decides, and foul weather can lose you.")];
+    const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days when a ship is passing, in dry weather (" + g.signalDays.length + " seen so far) — the safe road; a signal mirror (a shell polished at a workbench) flashed from high ground in clear daylight counts the same when a ship sees it, at its own odds. " + Survival.shipHint(g).text + " Or build a raft (parts at a workbench, assembled on the shore) and launch: quicker, but the sea decides, and foul weather can lose you.")];
     if (g.over) out.push(p(Turn.endText(g), g.escaped ? "qdone" : "qfail"));
     out.push(h("Sky"), p("It is " + Survival.seasonOf(g) + ", day " + Survival.seasonDay(Survival.dayNum(g.time)) + " of " + Survival.SEASON_LEN + ". Today: " + Survival.WEATHER[Survival.weatherOf(g)].name + ". " + Survival.forecast(g).text));
     const moodLine = "Mood: " + Mood.band(g).kind + " (" + Math.round(Mood.moodOf(g)) + "/100)" + (Mood.report(g).length ? ", " + Mood.report(g).map(r => r.label + " for " + r.left + " more ticks").join(", ") : "") + ".";
@@ -53,6 +53,16 @@
           (d.state === "tamed" ? "With you he finds tracks, warns of predators, and keeps the loneliness off. Keep him fed, shelter him in storms, and treat his wounds."
             : "The first portion of each day wins the most trust.")));
     }
+    { const gift = g.legacyGift;
+      if (gift) { const skills = Object.entries(gift.skills || {}), c = gift.camp || {};
+        const standing = [[c.shelters, "shelter"], [c.huts, "hut"], [c.lookouts, "lookout platform"], [c.benches, "workbench"], [c.firepits, "stone firepit"], [c.stores, "storage pit"], [c.gardens, "garden plot"], [c.racks, "drying rack"], [c.traps, "trap"]]
+          .filter(([n]) => n > 0).map(([n, k]) => n + " " + k + (n > 1 ? "s" : ""));
+        out.push(h("What " + gift.who + " left"), p((skills.length ? "Their know-how came with the island: " + skills.map(([k, xp]) => k + " level " + Ch.levelOf(xp)).join(", ") + " inherited. " : "No skills came down to you. ")
+          + (standing.length ? "Still standing from their camp: " + standing.join(", ") + ". " : "Nothing of their camp still stands. ")
+          + (c.raftHull ? "Their raft waits on the shore, hull " + c.raftHull + "/100. " : "") + (c.dog ? "Their dog waits at the old camp, wary: win him over with food. " : "")
+          + "What fell or rotted is gone; what stands is yours to use.")); } }
+    { const graves = (g.camps || []).filter(k => k.found);
+      if (graves.length) out.push(h("Graves"), ul(graves.map(k => k.who + "'s grave at " + k.x + "," + k.y + " — carved \"" + k.who + " — " + days(k.days) + ", " + k.cause + "\". Pay respects there once a day for their " + (k.skill || "foraging") + " lesson (remembered and inspired)." + (k.respectsDay === Survival.dayNum(g.time) ? " Respects paid today." : "")))); }
     if ((g.traps || []).length) out.push(h("Traps"), ul(g.traps.map(t => Survival.TRAPS[t.kind].name + " at " + t.x + "," + t.y + ", set " + (g.time - t.set) + " ticks ago, " + t.uses + " checks left")));
     if (S.world) { // the island's wildlife, as drawn on the map: kinds and how to use them, no coordinates to beeline to
       const counts = {};
@@ -88,7 +98,8 @@
       ...(S.mode === "permadeath" ? [p("Permadeath: one life. If he dies, he is gone for good.")] : []),
       ...(c.traits.length ? [h("Traits"), dl(c.traits.map(k => { const t = Ch.TRAITS[k]; return [t.name, "", [t.up, t.down].filter(Boolean).join("; ")] }))] : []),
       ...(S.legacy.length ? [h("Before you"), ...S.legacy.map(r => p((r.name || "A castaway") + ", " + Ch.BACKGROUNDS[r.bg].name.toLowerCase() + ", lasted " + days(r.days) + " and " + r.cause + "."))] : []),
-      ...(found.length ? [h("Remains found"), ...found.map(k => p(k.who + "'s camp at " + k.x + "," + k.y))] : []),
+      ...(g.legacyGift && Object.keys(g.legacyGift.skills || {}).length ? [p("Inherited from " + g.legacyGift.who + ": " + Object.entries(g.legacyGift.skills).map(([k, xp]) => k + " level " + Ch.levelOf(xp)).join(", ") + ".")] : []),
+      ...(found.length ? [h("Remains found"), ...found.map(k => p(k.who + "'s grave at " + k.x + "," + k.y + " — lasted " + days(k.days) + ", " + k.cause + ". Their " + (k.skill || "foraging") + " lesson waits at the cairn (pay respects, once a day)."))] : []),
       h("Milestones"),
       ...(Dreams.milestoneList(g).length ? [dl(Dreams.milestoneList(g).map(m => [m.label, "day " + m.day]))] : [p("None marked yet.")]),
       ...(Dreams.nextMilestones(g).length ? [p("Still ahead: " + Dreams.nextMilestones(g).map(m => m.hint.charAt(0).toLowerCase() + m.hint.slice(1)).join("; ") + ".")] : [])];

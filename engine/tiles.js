@@ -35,6 +35,10 @@
       const burning = (g.fires || []).some(f => f.until > g.time && Math.abs(f.x - t.i) + Math.abs(f.y - t.j) <= 1);
       return { kind: "plan", steps: [go(t.i, t.j), { act: burning ? "stoke" : "fire" }], label: burning ? "stoke the fire" : "light a fire in the pit" };
     }
+    { const grave = (g.camps || []).find(c => c.found && c.x === t.i && c.y === t.j); // tap a grave: walk there and pay respects
+      if (grave) return grave.respectsDay === Survival.dayNum(g.time)
+        ? { kind: "go", cmd: go(t.i, t.j), label: "go to " + grave.who + "'s grave" }
+        : { kind: "plan", steps: [go(t.i, t.j), { act: "respects" }], label: "pay respects at " + grave.who + "'s grave" }; }
     if (Survival.lookoutAt(g, t.i, t.j)) return { kind: "plan", steps: [go(t.i, t.j), { act: "climb" }], label: "climb the lookout" };
     if (Survival.benchAt(g, t.i, t.j)) return { kind: "go", cmd: go(t.i, t.j), label: "go to the workbench" }; // tap a bench: walk there, then craft standing at it
     if (g.raft && g.raft.x == t.i && g.raft.y == t.j) return { kind: "go", cmd: go(t.i, t.j), label: "go to the raft" }; // tap the raft: walk there; launching is never a tap
@@ -66,10 +70,12 @@
     const firepit = Survival.firepitAt(g, i, j) ? ", stone firepit" : "", lookout = Survival.lookoutAt(g, i, j) ? ", lookout platform" : "";
     const plot = Survival.gardenAt(g, i, j), garden = plot ? ", garden plot" + (plot.planted == null ? ", empty" : Survival.gardenRipe(g, plot) ? " with ripe berries" : " with berries growing") : "";
     const bench = Survival.benchAt(g, i, j) ? ", workbench" : "";
+    const graveC = (g.camps || []).find(c => c.found && c.x == i && c.y == j);
+    const grave = graveC ? ", " + graveC.who + "'s grave, carved \"" + graveC.who + " — " + graveC.days + " day" + (graveC.days > 1 ? "s" : "") + ", " + graveC.cause + "\"" : "";
     const dg = Survival.dogOf(g), dog = Survival.dogPresent(g) && dg.x == i && dg.y == j ? ", " + (dg.state === "wild" ? "a wild dog" : dg.name + " the dog") : "";
     const raft = g.raft && g.raft.x == i && g.raft.y == j ? ", your raft, hull " + g.raft.hull + " of 100" : "";
     const rack = Survival.rackAt(g, i, j) ? ", drying rack" + ((g.drying || []).some(d => d.x == i && d.y == j && g.time >= d.done) ? " with dried food ready" : (g.drying || []).some(d => d.x == i && d.y == j) ? " with food drying" : "") : "";
-    return Survival.TERRAIN[Survival.tile(world, i, j)].name + place + (a ? ", " + (a.kind === "bird" ? "bird's nest" : a.kind === "crab" ? "crabs" : a.kind) : "") + (trap ? ", " + Survival.TRAPS[trap.kind].name + " set" : "") + hut + store + firepit + lookout + garden + bench + raft + rack + dog + ["forage", "chop", "fish", "hunt", "gather", "dig"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
+    return Survival.TERRAIN[Survival.tile(world, i, j)].name + place + (a ? ", " + (a.kind === "bird" ? "bird's nest" : a.kind === "crab" ? "crabs" : a.kind) : "") + (trap ? ", " + Survival.TRAPS[trap.kind].name + " set" : "") + hut + store + firepit + lookout + garden + bench + raft + rack + grave + dog + ["forage", "chop", "fish", "hunt", "gather", "dig"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
   }
 
   const api = { action, describe };
