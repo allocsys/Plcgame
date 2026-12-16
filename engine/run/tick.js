@@ -1,6 +1,6 @@
 // Time: advancing one tick (needs, weather, fire, wetness, illness, predators,
 // the dog, milestones and omens) and advancing several, collapse included.
-import { actorName, actorView, actorsOf, aliveActors, heroOf, isAlive } from "../actors/actor.js";
+import { actorName, actorView, actorsOf, aliveActors, companionNote, heroOf, isAlive } from "../actors/actor.js";
 import { handleDeath } from "../actors/death.js";
 import { recordParty } from "../actors/party-log.js";
 import { expireRescue } from "../actors/rescue.js";
@@ -24,6 +24,7 @@ import { GARMENTS, SLOTS, WET, bedHere, clothes, overheating, restQuality } from
 import { torchLit } from "../items/fire.js";
 import { DRY_TICKS, PERISH, SMOKE_TICKS } from "../items/food.js";
 import Items from "../items/items.js";
+import { CAMP_RANGE } from "../planning/camp-sense.js";
 import { fireNear, sheltered, stokeFire } from "../world/camp.js";
 import { tile } from "../world/gen.js";
 import { SAIL_NOTE, shipToday } from "../world/ship.js";
@@ -51,20 +52,40 @@ export function tick(s, mode, rng = Math.random, world) {
   const root = Array.isArray(s.actors) && s.char === s.actors[0]?.char;
   const notes = [];
   if (root && companionRunner) companionRunner.beforeTick(s, world, rng, notes);
+  // Captured before the hero's tick (#179): if the hero dies on it, the
+  // promoted companion is actors[0] by the time the loop runs, and slicing
+  // then would skip their personal tick for that tick.
+  const companions = actorsOf(s).slice(1);
   notes.push(...tickOne(s, mode, rng, world, false, heroOf(s)));
-  for (const a of actorsOf(s).slice(1)) if (isAlive(a) && !s.over) {
-    const own = root && companionRunner ? companionRunner.modeFor(a, mode) : mode;
+  for (const a of companions) if (isAlive(a) && !s.over) {
+    const own = a.task?.act === "sleep" ? "sleep"
+      : root && companionRunner ? companionRunner.modeFor(a, mode) : mode;
     // Death/aftermath notes arrive fully attributed in raw and skip the
     // per-companion prefix (#185); they were the tick's last notes anyway.
     const raw = [];
-    notes.push(...tickOne(actorView(s, a), own, rng, world, true, a, raw).map(n => actorName(a) + ": " + n), ...raw);
+    notes.push(...tickOne(actorView(s, a), own, rng, world, true, a, raw).map(n => companionNote(a, n)), ...raw);
+  }
+  // Collapse (#179): advance() only watches the hero's energy, and the
+  // planner's sleep thresholds cannot rescue an ordered job or a guard
+  // stoking through the night. A companion who hits zero drops what they
+  // were doing and sleeps it off where they stand, like the hero does.
+  if (!s.over) for (const a of companions) {
+    if (!isAlive(a) || a === heroOf(s) || a.energy > 0 || a.task?.act === "sleep") continue;
+    notes.push(actorName(a) + " collapses from exhaustion.");
+    a.task = { act: "sleep", reason: "collapsed", claim: null, x: a.x, y: a.y, item: null,
+      phase: "work", left: COLLAPSE_TICKS + 1, wait: 0, trek: 0, at: s.time,
+      until: s.time + 24, ordered: false, helpId: null, receive: false };
   }
   if (root && companionRunner && !s.over) companionRunner.afterTick(s, world, rng, notes);
   // Party upkeep (C3/L1): time together warms bond a little each day and
   // grievances cool slowly. Fixed actor order, no rolls.
   if (!s.over && aliveActors(s).length > 1) {
+    const hero = heroOf(s);
     for (const a of aliveActors(s).slice(1)) {
-      const rel = ensureRel(a, heroOf(s)?.char);
+      // Time together is time near the hero (#179): a tick spent across
+      // the island is not a day beside the party, however the bond warms.
+      if (Math.abs(a.x - hero.x) + Math.abs(a.y - hero.y) > CAMP_RANGE) continue;
+      const rel = ensureRel(a, hero?.char);
       if (++rel.together % 24 === 0) applyRelEvent(a, "timeTogether");
     }
     decayGrievance(s);

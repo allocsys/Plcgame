@@ -36,8 +36,10 @@ export function doAct(s, world, act, rng = Math.random, opts = {}) {
         ? "build:" + act : null,
       x: s.x, y: s.y, item: opts.item || null, phase: "work", left: 1, wait: 0,
       at: s.time, until: s.time + 24, ordered: false, helpId: null };
-  const pool = act === "eat" ? Object.keys(Items).filter(k => Items[k].eat && !Items[k].eat.cooksTo)
-    .reduce((n, k) => n + (s.inv?.[k] || 0), 0) : 0; // ready portions before the meal, for rationing
+  const ready = Object.keys(Items).filter(k => Items[k].eat && !Items[k].eat.cooksTo);
+  const pool = act === "eat" ? ready.reduce((n, k) => n + (s.inv?.[k] || 0), 0) : 0; // ready portions before the meal, for rationing
+  const packBefore = act === "eat" && actor
+    ? Object.fromEntries(ready.map(k => [k, actor.inv?.[k] || 0])) : null;
   // Needs as they stand before the meal (#175): rationing justification is
   // judged on who was worst off when the hero ate or drank, not on the
   // hero's refilled need afterwards.
@@ -67,20 +69,30 @@ export function doAct(s, world, act, rng = Math.random, opts = {}) {
   // rationing, is conduct they judge (necessity costs nothing, conduct.js).
   if (ev.ok && (act === "eat" || act === "drink") && actor && aliveActors(s).length > 1) {
     const need = act === "eat" ? "hunger" : "thirst";
+    // The share that moves is the food that was eaten (#179), not the first
+    // edible in Items order; only when none of it is left does another
+    // ready portion stand in, so a share never vanishes over variety.
+    const eaten = packBefore ? ready.find(k => (actor.inv?.[k] || 0) < packBefore[k]) : null;
+    const shareFood = () => eaten && actor.inv[eaten] > 0 ? eaten
+      : ready.find(k => actor.inv[k] > 0);
     const near = aliveActors(s).filter(c => c !== actor && Math.abs(c.x - actor.x) + Math.abs(c.y - actor.y) <= 2);
     if (near.length && actor === hero) {
-      const { shares, ignored } = applyRation(s, Math.max(pool, near.length + 1), need, rng, { ateFirst: true, ...preNeed });
+      // The pool is what exists to share (#179): inflating it to cover
+      // everyone applied relation/conduct effects for food that was never
+      // there to move. A drink is shared from the source, so it still
+      // counts a portion each.
+      const { shares, ignored } = applyRation(s, act === "eat" ? pool : near.length + 1, need, rng, { ateFirst: true, ...preNeed });
       if (act === "eat") for (const c of near) {
         let share = shares.find(x => x.id === c.id)?.share || 0;
         if (ignored.includes(c.id)) share++; // they take more than their share
-        const food = Object.keys(Items).find(k => Items[k].eat && !Items[k].eat.cooksTo && actor.inv[k] > 0);
+        const food = shareFood();
         if (share > 0 && food && moveItem(actor, c, food, share))
           ev.notes.push(actorName(c) + " takes their share (" + share + " " + food + ").");
       }
     } else if (near.length) {
       applyRelEvent(actor, "sharedMeal", 0.5);
       if (act === "eat" && pool > near.length) for (const c of near) {
-        const food = Object.keys(Items).find(k => Items[k].eat && !Items[k].eat.cooksTo && actor.inv[k] > 0);
+        const food = shareFood();
         if (food && moveItem(actor, c, food, 1)) ev.notes.push(actorName(actor) + " shares " + food + " with " + actorName(c) + ".");
       }
     }

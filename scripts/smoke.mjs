@@ -34,6 +34,16 @@ try {
   const shot = async n => { if (shots) await page.screenshot({ path: join(shots, n + ".png") }) };
   const logCount = () => page.locator("#log p").count();
   const settle = () => page.waitForFunction(() => !document.body.classList.contains("busy"), null, { timeout: 15000 });
+  // A newcomer can wash ashore mid-play and the arrival prompt (#173) opens
+  // over the game, blocking the next click. Answer it the way a player
+  // would — Later, leaving them waiting as a chip — instead of closing the
+  // dialog under the UI, which would just reopen it on the next paint.
+  const dismissArrival = async () => {
+    if (!(await page.locator("#party-dlg").evaluate(d => d.open).catch(() => false))) return;
+    const later = page.locator("#party-body .row button", { hasText: "Later" });
+    if (await later.count()) await later.first().click();
+    else await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) if (d.id !== "end") d.close() });
+  };
 
   await page.goto(url + "?fast");
   await page.waitForSelector("#log p", { state: "attached" });
@@ -198,11 +208,13 @@ try {
 
   // Play a stretch: keep taking the first suggestion; the game must stay alive and error free.
   for (let i = 0; i < 12; i++) {
+    await dismissArrival(); // an arrival this stretch must not block the click (#173)
     if (await page.locator("#end").evaluate(d => d.open)) break;
     const b = page.locator("#choices button").first();
     if (!(await b.count())) break;
     await b.click(); await settle();
   }
+  await dismissArrival();
   ok(true, "played 12 suggested turns");
 
   // Natural pacing (without ?fast): work plays with a progress bubble and a tap on the world skips it.

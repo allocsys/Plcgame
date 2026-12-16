@@ -1,7 +1,7 @@
 // Engine facade: the old Survival API, unchanged, assembled from the domain
 // modules (plan.md R3). Callers and tests import this; the rules live in
 // core/, world/, character/, items/, actors/, planning/, run/, story/ and save/.
-import { PARTY_CAP, PERSONAL as PERSONAL_FIELDS, actorName, actorView, actorsOf, addActor, aliveActors, heroOf, isAlive as actorAlive, makeActor, partySize, promoteNext } from "./actors/actor.js";
+import { PARTY_CAP, PERSONAL as PERSONAL_FIELDS, actorName, actorView, companionNote, actorsOf, addActor, aliveActors, heroOf, isAlive as actorAlive, makeActor, partySize, promoteNext } from "./actors/actor.js";
 import { REL_EVENTS, applyRelEvent, bondLabel, charisma, cleanRel, ensureRel, fightChance, hasTrait, leading, relOf, refusesToLeave, startRel, willHelp, willShareLast, willingness } from "./actors/bond.js";
 import { CONDUCT_EVENTS, RATIONS, applyRation, conductLabel, conductOf, conductRisk, crisisLoyalty, exposureCheck, grievanceFactor, justified, perceivedConduct, recordConduct, setRation, shareOut } from "./actors/conduct.js";
 import { ARRIVALS, PICK_CAP, POOL_SIZE, acceptJoinCounter, arrivalChance, candidatePool, dismissNewcomer, generateChar, offerJoin, pickCandidates, rollArrival } from "./actors/gen.js";
@@ -60,7 +60,7 @@ import Sites from "./world/sites.js";
 import { HOME_RANGE, atKind, findNear, findWhere, homeBed, homeShelter, scanLookout } from "./world/targets.js";
 
 const api = {
-  PARTY_CAP, PERSONAL_FIELDS, makeActor, actorView, actorsOf, heroOf, aliveActors, actorAlive, actorName, partySize, addActor, promoteNext, stockCap, stockBack, REGROWTH_PER_EXTRA,
+  PARTY_CAP, PERSONAL_FIELDS, makeActor, actorView, actorsOf, heroOf, aliveActors, actorAlive, actorName, companionNote, partySize, addActor, promoteNext, stockCap, stockBack, REGROWTH_PER_EXTRA,
   REL_EVENTS, startRel, cleanRel, relOf, ensureRel, applyRelEvent, willingness, willShareLast, willHelp, refusesToLeave, fightChance, bondLabel, leading, charisma, hasTrait,
   PROPOSAL_KINDS, STANCES, makeProposal, needFit, needUrgency, persuasionTerms, persuade, applyProposal,
   CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf,

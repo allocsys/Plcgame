@@ -12,6 +12,7 @@
 import Ch from "../character/character.js";
 import { clamp } from "../core/util.js";
 import { BUILDINGS, FIRE_LEVELS, STORE_CAP, canPayBuild, fireLevelAt, storedCount } from "../items/buildings.js";
+import { FIRE_LOW } from "../items/fire.js";
 import { tile, walkable } from "../world/gen.js";
 
 export const CAMP_RANGE = 8; // a structure this close (Manhattan) is "the camp's"
@@ -95,7 +96,9 @@ export function campDuplicate(s, actor, act) {
   if (act === "fire") {
     const f = structuresOf(s, "fire", actor)[0];
     if (!f || f.d > FIRE_RANGE) return null;
-    const low = f.until - s.time <= 8;
+    // Low means the same here as in the planner (#179): FIRE_LOW ticks
+    // left once the walk to the fire is paid for, not a flat threshold.
+    const low = f.until - s.time <= FIRE_LOW + f.d;
     return { act: low && inv.wood >= 1 ? "stoke" : "goto", x: f.x, y: f.y,
       why: "No sense in two fires — the camp fire is still burning, so " +
         (low && inv.wood >= 1 ? "you feed that one instead." : "you go to that one instead.") };

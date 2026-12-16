@@ -230,6 +230,9 @@ export function shareOut(s, total, needKind = "hunger") {
 // this first shared meal under it (#176).
 export function applyRation(s, total, needKind = "hunger", rng, opts = {}) {
   const shares = shareOut(s, total, needKind), party = aliveActors(s), hero = heroOf(s);
+  // Nothing to share is not a shared meal (#179): no pending-policy
+  // judgement, no relation or conduct effects, no ignore roll.
+  if (!(total > 0)) return { shares, ignored: [] };
   const heroNeed = Number.isFinite(opts.heroNeed) ? opts.heroNeed : hero?.[needKind];
   const needOf = c => Number.isFinite(opts.compNeeds?.[c.id]) ? opts.compNeeds[c.id]
     : Number.isFinite(c[needKind]) ? c[needKind] : 80;
