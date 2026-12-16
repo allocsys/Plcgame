@@ -259,7 +259,7 @@
         },
         run(c, E) {
           const { s, rng, opts, r, inv, spend } = c;
-          const { EAT, FOOD, LOW, MAX_LEVEL, MAX_NEED, RAW, bestFood, foodRisk, knows, learn, recalls, spoiled, unstock } = E;
+          const { EAT, FOOD, LOW, MAX_LEVEL, MAX_NEED, RAW, bestFood, foodRisk, knows, learn, moodAte, recalls, spoiled, unstock } = E;
           const want = FOOD.includes(opts?.item) ? opts.item : null, f = want || bestFood(s);
           if (!f) return r(false, "You have nothing to eat.");
           if (inv[f] < 1) return r(false, "You have no " + (f === "cooked" ? "cooked food" : f === "dried" ? "dried food" : f) + ".");
@@ -272,6 +272,7 @@
           }
           if (!unstock(s, f, 1)) return r(false, "It has rotted before you could eat it.", notes); // the oldest portion went while you sat down
           s.hunger = Math.min(MAX_NEED, s.hunger + gain);
+          notes.push(...moodAte(s, f)); // the meal is remembered: variety well-feds him, raw monotony makes him homesick (mood.js)
           const sick = rng() < risk && s.illness < MAX_LEVEL;
           if (sick) { s.illness++; const l = learn(s, "cook"); if (l) notes.push(l); }
           return r(true, "You eat " + (f === "cooked" ? (old ? "old " : "") + "cooked food" : f === "dried" ? "dried food" : f === "berries" ? "berries" : (old ? "old raw " : "raw ") + f) + " (+" + gain + " hunger)." + (sick ? (old ? " It had turned and makes you ill." : " The raw food makes you ill.") : ""), notes);
@@ -474,7 +475,7 @@
         },
         run(c, E) {
           const { s, code, r, inv, spend } = c;
-          const { ESCAPE_SIGNALS, SIGNAL_TICKS, WOOD, dayNum } = E;
+          const { ESCAPE_SIGNALS, SIGNAL_TICKS, WOOD, dayNum, moodGrant } = E;
           if (code !== "R") return r(false, "A signal fire needs high ground: go to the rocks.");
           if (s.signalDays.includes(dayNum(s.time))) return r(false, "You already lit a signal today.");
           if (E.raining(s)) return r(false, "The rain drowns the signal before it can smoke.");
@@ -482,6 +483,7 @@
           inv.wood -= WOOD.signal;
           const seen = E.shipToday(s), day = dayNum(s.time), notes = spend();
           s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + SIGNAL_TICKS }].slice(-6);
+          notes.push(...moodGrant(s, "hopeful")); // lighting a signal is hope, seen or not; a seen one also lifts the mood target (mood.js)
           if (!seen) return r(true, "Your signal fire burns, but no ship passes to see it.", notes);
           s.signalDays = [...s.signalDays, day].slice(-ESCAPE_SIGNALS);
           if (s.signalDays.length >= ESCAPE_SIGNALS) { s.escaped = s.over = true; s.cause = "rescued"; return r(true, "The third ship to see your smoke turns for shore. You are rescued!", notes); }

@@ -5,6 +5,7 @@
   const node = typeof module !== "undefined" && module.exports;
   const Survival = node ? require("./survival.js") : globalThis.Survival;
   const Conditions = node ? require("./conditions.js") : globalThis.Conditions;
+  const Mood = node ? require("./mood.js") : globalThis.Mood;
 
   const NEEDS = [["hunger", "food", "Hunger"], ["thirst", "drop", "Thirst"], ["warmth", "flame", "Warmth"], ["energy", "bolt", "Energy"]];
   const LEVELS = ["", "mild", "bad", "severe"];
@@ -30,7 +31,10 @@
     const shortFire = (g.fires || []).some(f => f.until > g.time && Math.abs(f.x - g.x) + Math.abs(f.y - g.y) <= 1 && f.until - g.time <= 8);
     const hunted = world && g.time % Survival.DAY_LEN >= 12 && Survival.predatorRisk(shortFire ? { ...g, fires: [] } : g, world) >= 0.01;
     const fc = Survival.forecast(g), notable = ["fog", "heat", "cold", "rain", "storm", "thunder"].includes(fc.code) && g.time % Survival.DAY_LEN >= 8;
-    return [...(notable ? [b(fc.icon, "tomorrow: " + fc.name + (fc.sure ? "" : "?"), ["heat", "cold", "storm", "thunder"].includes(fc.code) ? "bad" : undefined)] : []),
+    const mood = Mood.band(g);
+    return [b(mood.icon, "mood: " + mood.kind, mood.kind === "low" || mood.kind === "despairing" ? "bad" : undefined),
+      ...Mood.report(g).map(r => b(r.icon, r.label + " " + r.left, r.good ? undefined : "bad")),
+      ...(notable ? [b(fc.icon, "tomorrow: " + fc.name + (fc.sure ? "" : "?"), ["heat", "cold", "storm", "thunder"].includes(fc.code) ? "bad" : undefined)] : []),
       ...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(hunted ? [b("moon", "predators tonight", "bad")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
       ...Object.keys(Survival.TOOLS).filter(k => Survival.hasTool(g, k)).map(k => b(Survival.TOOLS[k].icon, Survival.TOOLS[k].name + " " + Survival.toolUses(g, k), Survival.toolNearly(g, k) ? "bad" : undefined)),
       ...(Survival.waterCap(g) ? [b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined)] : []),
