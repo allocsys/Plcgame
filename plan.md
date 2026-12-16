@@ -4,6 +4,7 @@ State at writing (2026-12-16): main at `df4ce6b` (#118), 389/389 tests pass. Tod
 Update (2026-12-16): Phase 1 (#4, #8) is implemented on `feat/spoilage-drying` off `cfa8185` (#119), 408/408 tests pass; #5-#7 and #9-#12 remain.
 Update (2026-12-16): rendering performance pass on `perf/static-layer` (below); phases 2-6 unchanged.
 Update (2026-12-16): Phase 2 (#6, #7) is implemented on `feat/carried-water` off `d0ad43d` (#121), 421/421 tests pass; #5 and #9-#12 remain.
+Update (2026-12-16): Phase 3 (#5, #10) is implemented on `feat/gear-wear-tools` off `8cc7850` (#122), 432/432 tests pass; #9 and #11-#12 remain.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -19,7 +20,7 @@ All numbers are starting values, to be tuned by play.
 |---|---|---|
 | 1 | #4 spoilage, #8 drying and smoking | Done. Fixes a real bug; food batches are used later by traps |
 | 2 | #6 carried water, #7 containers | Done. Frees camps from the shore |
-| 3 | #5 gear wear, #10 stone tools and line | Tool model is needed by traps and predators |
+| 3 | #5 gear wear, #10 stone tools and line | Done. Tool model is needed by traps and predators |
 | 4 | #9 traps and nets | Needs batches and durability |
 | 5 | #11 exploration sites | Can give loot from all of the above |
 | 6 | #12 night predators | Balance last, against the final gear |
@@ -40,7 +41,7 @@ All numbers are starting values, to be tuned by play.
 **Tests:** fresh plus old stock keeps separate ages; eat takes oldest; rot times; rain pauses drying; smoking; old save migrates.
 
 ## Phase 2: water (#6, #7) — done
-1. Items `flask` (coconut or bamboo: found by foraging in forest, then `make`), holding 2 drinks; `pot` (later: 3 stones from phase 3) holding 4 and able to boil. As built: bamboo is its own item, foraged in the forest until a flask is made (1 bamboo, 1 leaves); the pot is clay dug and lined with what is at hand (3 wood, 2 leaves) until phase 3 stones replace the recipe. One flask and one pot can be made; loot may add more. Rain caught in a container counts clean; `boil` converts all carried dirty water and drinks one, or stores it when he is not thirsty.
+1. Items `flask` (coconut or bamboo: found by foraging in forest, then `make`), holding 2 drinks; `pot` (later: 3 stones from phase 3) holding 4 and able to boil. As built: bamboo is its own item, foraged in the forest until a flask is made (1 bamboo, 1 leaves); the pot was clay dug and lined with what is at hand (3 wood, 2 leaves) until phase 3 swapped it to 3 stones. One flask and one pot can be made; loot may add more. Rain caught in a container counts clean; `boil` converts all carried dirty water and drinks one, or stores it when he is not thirsty.
 2. State `water: { clean: n, dirty: n, risk }`, capacity from containers owned. `risk` is the worst pollution collected.
 3. Actions: `fill` (shore, swamp, rain), `boil` extended to boil carried water at any fire (needs pot or bamboo flask). `drink` uses carried clean water, then a source, then carried dirty water.
 4. Planner: thirst `supply` is `ready` with water carried; fill before trips longer than 8 steps; refill in passing.
@@ -48,13 +49,15 @@ All numbers are starting values, to be tuned by play.
 
 **Tests:** capacity, drink order, boil makes safe, planner fills before a trip, camp far from water survives longer in a seeded run.
 
-## Phase 3: durability and stone tools (#5, #10)
+## Phase 3: durability and stone tools (#5, #10) — done
 1. Replace `spear: true` with `tools: { spear: uses }`, same for `axe`, `knife`, `line`; garments get `wear` in ticks. Migrate `spear` to full uses. Update `chance`, `plenty`, `boarOdds`, `hud`, `craft`, `campOf`, `cleanLoot`, `isoview`.
 2. Uses: spear 20, stone axe 30, knife 40, line 15; clothes lose wear faster in storm and work, and at 25% or less keep half the cold and rain out.
 3. Item `stones`, action `gather` on rocks or hills (depletes via `STOCKS`).
 4. Recipes: axe (2 stones, 1 wood: chop +1 haul), knife (2 stones: more hides and meat), line (4 leaves, 1 wood: fish +15%).
 5. `repair` action costing about half the recipe. A break is a note and removes the bonus.
 6. Planner: gather materials and remake before the next job that uses a broken or nearly broken tool.
+
+As built: `tools[k]` is uses left, `null` for never had and `0` for broken, so the planner only remakes tools he has had (the spear keeps its learning rule for the first one). A use is one attempt at the job, win or lose; the knife wears on the hunt and pays out on the kill. Repair restores full uses/wear for about half the recipe and only before a break; a broken tool is remade. Clothes floor at half protection and never vanish (open question below). Garment lives are 336-960 ticks of wear; wear counts down awake, faster at work and in rain/storm, not in sleep. The phase 2 pot recipe swapped to 3 stones. Saves are version 7.
 
 **Tests:** wear per use, break, repair, planner remake, save migration.
 
@@ -88,5 +91,5 @@ Ambient repaint used to repaint the whole island every frame (about 41,800 canva
 
 ## Open questions
 - Should rotten food vanish (planned) or stay in the pack as risky food? Answered in Phase 1: it vanishes.
-- Should breaking clothes ever leave the castaway with none?
+- Should breaking clothes ever leave the castaway with none? Answered in Phase 3: no, they floor at worn-out half protection and can be repaired.
 - Should predators be able to kill in one night, or only injure?

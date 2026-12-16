@@ -24,6 +24,7 @@
   // First match wins. Each pattern must cover the whole clause. Hinglish phrases sit next to their English ones.
   const ACTS = [
     ["spear", `(?:make|craft|carve|build|sharpen)${some}(?: wooden)? spear|spear|bhala banao`],
+    ["gather", `(?:gather|collect|pick up|find|get|look for)${some} (?:stones|stone|rocks)|gather stones`],
     ["rack", `(?:build|make|put up|set up)${some}(?: drying)? rack|drying rack`],
     ["collect", `(?:collect|take|gather|get)${some} dried(?: food| fish| meat)?|(?:collect|take)${some}(?: food)? (?:from|off)${some} rack`],
     ["dry", `(?:dry|smoke|hang)${some} (?:fish|meat|food)(?: up| on${some} rack| to dry)?|hang${some} (?:fish|meat|food) up to dry`],
@@ -50,7 +51,8 @@
   const GOTO = new RegExp("^(?:go|head|walk|return|run|sneak|hurry)(?: back)?(?: to)?(?: the| my| a)? (" + Object.keys(PLACES).join("|") + ")$");
   const GOTO_HI = new RegExp("^(?:(?:the |my )?(" + Object.keys(PLACES).join("|") + ") (?:ko )?(?:jao|chalo|ja)|(?:chalo|jao) (" + Object.keys(PLACES).join("|") + ") (?:ko|tak))$");
   const MAKE = new RegExp("^(?:make|sew|craft|stitch)" + some + " " + garment + "$");
-  const MAKE_BOX = new RegExp("^(?:make|craft|build)" + some + " (bamboo flask|flask|clay pot|pot)$");
+  const MAKE_BOX = new RegExp("^(?:make|craft|build)" + some + " (bamboo flask|flask|clay pot|pot|stone axe|axe|stone knife|knife|fishing line|line)$");
+  const REPAIR = new RegExp("^(?:repair|mend|fix)" + some + " (spear|stone axe|axe|stone knife|knife|fishing line|line|" + garment.slice(1, -1) + "|clothes)$|^(?:repair|mend|fix)(?: my)? (?:tools|gear)$");
   const WEAR = new RegExp("^(?:wear|put on|don)" + some + " " + garment + "$|^put" + some + " " + garment + " on$");
   const STRIP = new RegExp("^(?:take off|remove)" + some + " (?:" + garment + "|(clothes|headgear))$|^take" + some + " " + garment + " off$");
   const LEAD = /^(?:(?:ok|okay|please|now|lets|let's|i'll|i will|i want to|i wanna|i'd like to|i|try to|go and) )+/;
@@ -80,7 +82,13 @@
     if (hit) return { act: hit[0], ...hit[2] };
     if ((m = c.match(GOTO))) return { act: "goto", to: PLACES[m[1]] };
     if ((m = c.match(GOTO_HI))) return { act: "goto", to: PLACES[m[1] || m[2]] };
-    if ((m = c.match(MAKE_BOX))) return { act: "make", item: m[1].includes("flask") ? "flask" : "pot" };
+    if ((m = c.match(MAKE_BOX))) return { act: "make", item: m[1].includes("flask") ? "flask" : m[1].includes("pot") ? "pot" : m[1].includes("axe") ? "axe" : m[1].includes("knife") ? "knife" : "line" };
+    if ((m = c.match(REPAIR))) {
+      if (!m[1]) return { act: "repair" };
+      if (m[1] === "clothes") return { act: "repair", item: "body" };
+      const tool = ["spear", "axe", "knife", "line"].find(k => m[1].includes(k));
+      return { act: "repair", item: tool || CLOTHES[m[1]] };
+    }
     if ((m = c.match(MAKE))) { const k = CLOTHES[m[1]]; return Sv.GARMENTS[k].make ? { act: "make", item: k } : null; }
     if ((m = c.match(WEAR))) return { act: "wear", item: CLOTHES[m[1] || m[2]] };
     if ((m = c.match(STRIP))) return { act: "strip", item: m[2] ? (m[2] === "headgear" ? "head" : "body") : CLOTHES[m[1] || m[3]] };
@@ -93,7 +101,7 @@
   // A word equally close to two known words is left alone. Only the whole clause matching a pattern counts in the end, so this cannot
   // turn chatter into a command on its own.
   const VOCAB = new Set([PLACES, CLOTHES, ITEM, NUMBERS].flatMap(o => Object.keys(o).join(" ").match(/[a-z]{4,}/g) || [])
-    .concat([...ACTS.map(a => a[1]), GOTO, MAKE, MAKE_BOX, WEAR, STRIP, COUNT, UNTIL].flatMap(re => re.source.match(/[a-z]{4,}/g) || [])));
+    .concat([...ACTS.map(a => a[1]), GOTO, MAKE, MAKE_BOX, REPAIR, WEAR, STRIP, COUNT, UNTIL].flatMap(re => re.source.match(/[a-z]{4,}/g) || [])));
   // Damerau-Levenshtein (adjacent swaps count as one slip), stopping early once every cell is past the limit.
   function slips(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -181,6 +189,8 @@
     if (g.water?.dirty > 0 && fire) add("boil water");
     if (Sv.waterCap(g) > Sv.waterCarried(g) && Sv.waterAt(g, world, g.x, g.y)) add("fill up");
     if (g.inv.bamboo && !g.inv.flask) add("make a flask");
+    for (const k of Object.keys(Sv.TOOLS)) if (Sv.toolUses(g, k) === 0) add("make a " + Sv.TOOLS[k].name); // a broken tool he knows
+    for (const k of Object.keys(Sv.TOOLS)) if (Sv.toolNearly(g, k)) add("mend my " + Sv.TOOLS[k].name);
     if (g.thirst < 60) add("drink");
     if (g.hunger < 60) add(food ? "eat" : "forage");
     if (g.inv.wood < Sv.WOOD.shelter) add("chop wood"); else if (canShelter) add("build a shelter");

@@ -20,7 +20,7 @@ test("skill adds to the chance of its own act, and only that act", () => {
   const base = S.chance(at(2, 2), "fish", W);
   assert.ok(Math.abs(S.chance(withSkill(at(2, 2), "fishing", 5), "fish", W) - (base + 0.2)) < 1e-9);
   assert.equal(S.chance(withSkill(at(2, 2), "hunting", 5), "fish", W), base);
-  assert.equal(S.chance(withSkill(at(2, 2, { spear: true }), "fishing", 10), "fish", W), 0.95, "capped");
+  assert.equal(S.chance(withSkill(at(2, 2, { tools: { spear: 20 } }), "fishing", 10), "fish", W), 0.95, "capped");
 });
 test("hunting also leans on sneaking, and a quiet build helps", () => {
   const forest = (o = {}) => at(3, 1, o), base = S.chance(forest(), "hunt", W);
@@ -84,7 +84,7 @@ const boarWorld = S.genWorld(7), boar = S.animals(boarWorld).find(a => a.kind ==
 const onBoar = (o = {}) => Object.assign(S.newGame(boarWorld), { x: boar.x, y: boar.y, time: hour(1, 4) }, o);
 test("boar: a fighter fights, a nervous office worker runs, and odds follow skill, spear and condition", () => {
   assert.ok(boar, "the test world has a boar");
-  const office = onBoar(), fighter = withSkill(onBoar({ spear: true }), "fighting", 4);
+  const office = onBoar(), fighter = withSkill(onBoar({ tools: { spear: 20 } }), "fighting", 4);
   const o = S.boarOdds(office), f = S.boarOdds(fighter);
   assert.ok(o.flee > o.fight, "untrained: running is the better bet");
   assert.ok(f.fight > f.flee, "trained with a spear: fight");
@@ -94,10 +94,10 @@ test("boar: a fighter fights, a nervous office worker runs, and odds follow skil
 });
 // Rolls for a boar hunt: the hunt roll, whether the boar charges, the outcome roll.
 test("boar: a fight can be won (3 meat) or lost (hurt); training follows the choice", () => {
-  const won = withSkill(onBoar({ spear: true }), "fighting", 4), a = S.doAct(won, boarWorld, "hunt", seq(0.99, 0.1, 0.0));
+  const won = withSkill(onBoar({ tools: { spear: 20 } }), "fighting", 4), a = S.doAct(won, boarWorld, "hunt", seq(0.99, 0.1, 0.0));
   assert.equal(a.ok, true); assert.equal(a.enc, "fight"); assert.equal(won.inv.meat, 4, "3 meat, one more for the spear and the boar's ground"); assert.equal(won.injury, 0);
   assert.ok(won.xp.fighting > Ch.xpFor(4), "fighting trained");
-  const lost = withSkill(onBoar({ spear: true }), "fighting", 4), b = S.doAct(lost, boarWorld, "hunt", seq(0.99, 0.1, 0.99));
+  const lost = withSkill(onBoar({ tools: { spear: 20 } }), "fighting", 4), b = S.doAct(lost, boarWorld, "hunt", seq(0.99, 0.1, 0.99));
   assert.equal(b.ok, false); assert.equal(lost.inv.meat, 0); assert.equal(lost.injury, 1); assert.match(b.msg, /lose the fight/);
 });
 test("boar: fleeing works or fails, trains sneaking, and a boar may also just wander off", () => {
@@ -124,7 +124,7 @@ test("hunt stances: sneak adds 10 points to the shot, fight or flee forces the a
   // The untrained office worker would run; told to fight, he fights. The trained spear fighter would fight; told to flee, he runs.
   const forced = S.doAct(onBoar(), boarWorld, "hunt", seq(0.99, 0.1, 0.99), { fight: true });
   assert.equal(forced.enc, "fight"); assert.match(forced.msg, /lose the fight/);
-  const ran = S.doAct(withSkill(onBoar({ spear: true }), "fighting", 4), boarWorld, "hunt", seq(0.99, 0.1, 0.0), { flee: true });
+  const ran = S.doAct(withSkill(onBoar({ tools: { spear: 20 } }), "fighting", 4), boarWorld, "hunt", seq(0.99, 0.1, 0.0), { flee: true });
   assert.equal(ran.enc, "flee"); assert.equal(ran.won, true); assert.match(ran.msg, /slip away/);
   assert.equal(S.doAct(onBoar(), boarWorld, "hunt", seq(0.99, 0.1, 0.0), { fight: true, flee: true }).enc, "fight", "fight wins if both are given");
 });
@@ -146,7 +146,7 @@ test("balance: fire odds across skill and weather stay in sensible bands (seeded
 });
 test("balance: a boar is dangerous for the untrained and a fair fight for a trained hunter (seeded)", () => {
   const run = make => { const rng = S.seeded(777); let meat = 0, hurt = 0; const n = 2000; for (let i = 0; i < n; i++) { const s = make(); S.doAct(s, boarWorld, "hunt", rng); if (s.inv.meat) meat++; if (s.injury) hurt++; } return { meat: meat / n, hurt: hurt / n }; };
-  const green = run(() => onBoar()), hunter = run(() => withSkill(withSkill(withSkill(onBoar({ spear: true }), "hunting", 3), "sneaking", 3), "fighting", 3));
+  const green = run(() => onBoar()), hunter = run(() => withSkill(withSkill(withSkill(onBoar({ tools: { spear: 20 } }), "hunting", 3), "sneaking", 3), "fighting", 3));
   assert.ok(hunter.meat > green.meat + 0.15, "hunter feeds more often: " + JSON.stringify([green, hunter]));
   assert.ok(green.hurt > hunter.hurt && green.hurt < 0.4, "injuries stay survivable: " + JSON.stringify([green, hunter]));
   assert.ok(hunter.hurt < 0.25);

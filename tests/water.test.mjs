@@ -163,8 +163,8 @@ test("containers: bamboo is foraged in the forest, then made into a flask; a pot
   assert.equal(g.inv.flask, 1); assert.equal(g.inv.bamboo, 0); assert.equal(S.waterCap(g), 2);
   g.inv.bamboo = 1; g.inv.leaves = 2;
   assert.equal(S.doAct(g, world, "make", OK, { item: "flask" }).ok, false, "one flask is what he can carry");
-  g.inv.wood = 3;
-  assert.equal(S.doAct(g, world, "make", OK, { item: "pot" }).ok, true);
+  g.inv.stones = 3;
+  assert.equal(S.doAct(g, world, "make", OK, { item: "pot" }).ok, true); assert.equal(g.inv.stones, 0, "a pot is 3 stones now");
   assert.equal(S.waterCap(g), 6, "flask 2 + pot 4");
   assert.deepEqual(S.sanitizePlan({ steps: [{ act: "make", item: "flask" }, { act: "make", item: "pot" }, { act: "fill" }] }, world).steps,
     [{ act: "make", item: "flask" }, { act: "make", item: "pot" }, { act: "fill" }]);
@@ -310,7 +310,7 @@ test("HUD badge, Check text, craft panel and plain commands cover containers", (
   assert.equal(opts.find(o => o.name === "Boil carried water").enabled, true);
   assert.equal(opts.find(o => o.name === "Fill containers").enabled, false, "already full");
   assert.equal(opts.find(o => o.name === "Make a clay pot").enabled, false);
-  g.inv.wood = 3; g.inv.leaves = 2;
+  g.inv.stones = 3;
   assert.equal(Craft.options(g).find(o => o.name === "Make a clay pot").enabled, true);
   assert.deepEqual(I.parse("fill the flask").steps, [{ act: "fill" }]);
   assert.deepEqual(I.parse("refill my pot").steps, [{ act: "fill" }]);

@@ -19,13 +19,14 @@
       if (Survival.raw(g) > 0) return { kind: "plan", steps: [go(t.i, t.j), { act: "dry" }], label: "hang food to dry" };
     }
     if (code == "F") return { kind: "plan", steps: [go(t.i, t.j), { act: "chop" }], label: "chop wood" }; // tap a tree: walk there and chop
+    if (code == "R" || code == "H") return { kind: "plan", steps: [go(t.i, t.j), { act: "gather" }], label: "gather stones" }; // tap rocks or hills: walk there and gather stones
     return { kind: "go", cmd: go(t.i, t.j) };
   }
-  const SPENT = { forage: "picked clean", chop: "no wood left", fish: "fished out", hunt: "no game" };
+  const SPENT = { forage: "picked clean", chop: "no wood left", fish: "fished out", hunt: "no game", gather: "no loose stones" };
   function describe(g, world, { i, j }) {
     const here = i == g.x && j == g.y, a = Survival.animals(world).find(a => a.x == i && a.y == j);
     const rack = Survival.rackAt(g, i, j) ? ", drying rack" + ((g.drying || []).some(d => d.x == i && d.y == j && g.time >= d.done) ? " with dried food ready" : (g.drying || []).some(d => d.x == i && d.y == j) ? " with food drying" : "") : "";
-    return Survival.TERRAIN[Survival.tile(world, i, j)].name + (a ? ", " + a.kind : "") + rack + ["forage", "chop", "fish", "hunt"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
+    return Survival.TERRAIN[Survival.tile(world, i, j)].name + (a ? ", " + a.kind : "") + rack + ["forage", "chop", "fish", "hunt", "gather"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
   }
 
   const api = { action, describe };
