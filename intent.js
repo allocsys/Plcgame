@@ -75,18 +75,39 @@
   }
 
   // ---- Typos ----
-  // A word of 4+ letters that is one slip away from a command word (and starts the same) is read as that word. Only the whole clause
-  // matching a pattern counts in the end, so this cannot turn chatter into a command on its own.
-  const VOCAB = ("fish fishing catch drink water boil boiled cook roast gather collect chop wood firewood berries forage hunt hunting light make build start fire campfire " +
-    "shelter sleep rest wait treat herbs leaves hides meat signal rescue spear craft carve wear remove take jacket cloak scrubs shirt oilskin forest woods rocks swamp hills beach lake river " +
-    "shore until have more quietly sneak stalk fight attack boar walk head return camp food").split(" ");
-  function slip(a, b) { // one insert, delete, swap of neighbours or changed letter
-    if (Math.abs(a.length - b.length) > 1) return false;
-    let i = 0; while (i < a.length && a[i] === b[i]) i++;
-    const x = a.slice(i), y = b.slice(i);
-    return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+  // The vocabulary is read from the command patterns themselves, so a new synonym is typo-tolerant the day it is added. A word of 4+
+  // letters that is not a known word, starts like one, and is one slip (two for words of 8+ letters) from exactly one is read as it.
+  // A word equally close to two known words is left alone. Only the whole clause matching a pattern counts in the end, so this cannot
+  // turn chatter into a command on its own.
+  const VOCAB = new Set([PLACES, CLOTHES, ITEM, NUMBERS].flatMap(o => Object.keys(o).join(" ").match(/[a-z]{4,}/g) || [])
+    .concat([...ACTS.map(a => a[1]), GOTO, MAKE, WEAR, STRIP, COUNT, UNTIL].flatMap(re => re.source.match(/[a-z]{4,}/g) || [])));
+  // Damerau-Levenshtein (adjacent swaps count as one slip), stopping early once every cell is past the limit.
+  function slips(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let p2 = null, p1 = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      for (let j = 1; j <= b.length; j++) {
+        row[j] = Math.min(p1[j] + 1, row[j - 1] + 1, p1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], p2[j - 2] + 1);
+      }
+      if (Math.min(...row) > max) return max + 1;
+      p2 = p1; p1 = row;
+    }
+    return p1[b.length];
   }
-  const fix = c => c.split(" ").map(w => w.length < 4 || VOCAB.includes(w) ? w : VOCAB.find(v => v[0] === w[0] && slip(w, v)) || w).join(" ");
+  function mend(w) {
+    if (w.length < 4 || VOCAB.has(w) || !/^[a-z]+$/.test(w)) return w;
+    const max = w.length >= 8 ? 2 : 1;
+    let best = max + 1, hits = [];
+    for (const v of VOCAB) {
+      if (v[0] !== w[0]) continue;
+      const d = slips(w, v, max);
+      if (d < best) { best = d; hits = [v]; } else if (d === best && d <= max) hits.push(v);
+    }
+    return hits.length === 1 ? hits[0] : w;
+  }
+  const fix = c => c.split(" ").map(mend).join(" ");
 
   function step(clause) {
     const c = clause.replace(LEAD, "").replace(/(?: (?:please|now))+$/, "");

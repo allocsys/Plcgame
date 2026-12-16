@@ -95,6 +95,9 @@ test("phrase table: new actions, synonyms, typos, quantities, conditions and Hin
     "fsh": null, "fihs": "fish", "chpo wood": "chop", "biuld a shelter": "shelter", "drnik water": "drink",
     "gather 6 wood": "chop:wood+6", "catch three more fish": "fish:fish+3", "collect 8 leaves": "forage:leaves+8", "get 2 hides": "hunt:hides+2",
     "fish until i have 3": "fish:fish=3", "chop wood till i have 10 wood": "chop:wood=10", "forage until i have 4 herbs": "forage:herbs=4",
+    "gahter 6 wood": "chop:wood+6", "colect berries": "forage", "catch some fsih": "fish", "gather firewod": "chop", "go to the forset": "goto:forest",
+    "fish untill i have 3": "fish:fish=3", "hunt quietyl": "hunt", "sleeep": "sleep", "wear the jakcet": "wear:jacket", "light a campfrie": "fire",
+    "tish": null, "good wood": null, "make fine": null, "gather fod": null,
     "machli pakdo aur khana pakao": "fish cook", "aag jalao phir so jao": "fire sleep", "pani ubalo": "drink:boil"
   };
   for (const [text, want] of Object.entries(table)) assert.equal(full(text), want, text);
