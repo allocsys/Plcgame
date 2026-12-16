@@ -2,6 +2,10 @@
 
 A browser survival game where **you bring your own API key** (Claude, OpenAI or Gemini). You wake up on a shore and type what you want to do ("let's fish", "find shelter before dark"). The AI turns that into a short plan and tells the story; the game code rolls every chance and keeps every number. Survive as long as you can, or light signal fires to be rescued.
 
+## Stats
+
+Six stats from 1 to 5 (3 is average): intelligence, intuition, strength, endurance, dexterity and willpower (`character.js`: `STATS`, `mods`). They spend the same points as traits.
+
 ## Play
 Open `index.html` (or the deployed site), pick a provider, paste your key, and go. The key is stored only in your browser (localStorage) and sent only to the provider you choose.
 

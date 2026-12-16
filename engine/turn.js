@@ -42,7 +42,7 @@ MAP (x across, y down; G grass, F forest, S sand, R rocks, M swamp, H hills, W w
 ${mapRows(world)}
 ${m || "(no memory yet)"}`;
   }
-  const who = c => c ? " CHARACTER: " + (c.name ? c.name + ", " : "") + c.age + ", " + Ch.BACKGROUNDS[c.bg].name.toLowerCase() + ", intelligence " + c.int + "/5" + (c.traits.length ? ", " + c.traits.map(k => Ch.TRAITS[k].name.toLowerCase()).join(", ") : "") + "." : "";
+  const who = c => c ? " CHARACTER: " + (c.name ? c.name + ", " : "") + c.age + ", " + Ch.BACKGROUNDS[c.bg].name.toLowerCase() + Object.entries(Ch.STATS).filter(([k]) => k === "int" || c[k] !== Ch.STAT.def).map(([k, d]) => ", " + d.name.toLowerCase() + " " + c[k] + "/5").join("") + (c.traits.length ? ", " + c.traits.map(k => Ch.TRAITS[k].name.toLowerCase()).join(", ") : "") + "." : "";
   const userMessage = (g, world, text, summarize) => "[STATE " + Sv.statusText(g, world) + who(g.char) + "]\nPLAYER: " + text + (summarize ? "\n[SUMMARIZE]" : "");
 
   // ---- Reading the reply ----

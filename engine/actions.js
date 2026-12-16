@@ -84,7 +84,7 @@
             out.msg = enc === "fight" ? "The boar charges. You lose the fight and are hurt." : "The boar charges. You cannot outrun it and are hurt.";
             return out;
           }
-          if (rng() < 0.2 && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
+          if (rng() < 0.2 - mods(s).sense && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
           return r(false, "The game escapes." + fate(false), notes);
         }
       },

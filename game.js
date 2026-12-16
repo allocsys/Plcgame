@@ -305,7 +305,7 @@ function openChar(create, legacy) {
   if (!create) return Dialogs.sheet(Panels.blocks(Journal.sheet(S)));
   const c = Character.clean(null), d = Survival.dayNum(S.g.time);
   Dialogs.create({
-    legacy, defaults: c, age: Character.AGE, int: Character.INT, backgrounds: Character.BACKGROUNDS, traits: Character.TRAITS, points: Character.POINTS, spent: Character.spent, gaps: Turn.GAPS,
+    legacy, defaults: c, age: Character.AGE, stat: Character.STAT, stats: Character.STATS, backgrounds: Character.BACKGROUNDS, traits: Character.TRAITS, points: Character.POINTS, spent: Character.spent, gaps: Turn.GAPS,
     past: legacy ? "The island remembers " + (S.g.char.name || "the last castaway") + ", who lasted " + d + " day" + (d > 1 ? "s" : "") + " and " + (S.g.cause || "died") + ". Their camp is still out there." : ""
   }, ({ who, permadeath, gap }) => {
     if (!legacy) { $("#char").close(); swap(Turn.fresh(newSeed(), who, { mode: permadeath ? "permadeath" : "normal" }), false); return false }

@@ -37,7 +37,7 @@
   const MAX_SEASONED = 5, LESSON = 8, PER_LEVEL = 1.5;
   const FLOOR = 22, CEILING = 80; // never so reckless that he waits for the penalties (under 20), never so careful that he does nothing
   const SKILL_FOR = { hunger: ["fishing", "hunting", "foraging"], warmth: ["firemaking"] }; // skills that make the need easier to meet
-  const foresight = s => DUSK_AHEAD + ((s.char?.int ?? 3) - 3); // hours ahead he thinks about the dark
+  const foresight = s => DUSK_AHEAD + ((s.char?.int ?? 3) - 3) + Math.max(0, (s.char?.intuition ?? 3) - 3); // hours ahead he thinks about the dark
   function caution(s, key, level) {
     const m = Ch.mods(s.char), seasoned = Math.min(MAX_SEASONED, Math.floor(s.time / (24 * 3)));
     const lesson = (s.lessons?.[key] || 0) >= Ch.lessonsNeeded(s.char) ? LESSON : 0;
