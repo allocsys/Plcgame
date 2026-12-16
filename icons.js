@@ -6,7 +6,7 @@
   // Each icon is one string; every capital M starts a new sub-path.
   const P = {
     heart: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z",
-    food: "M14.5 3.5a5 5 0 0 1 4 7.5l-2.5 2.5-6-6L12.5 5a5 5 0 0 1 2-1.5z M10 14l-5.5 5.5 M4 17l3 3",
+    food: "M7 3v18 M4 3v5a3 3 0 0 0 6 0V3 M17.5 21V3c-2.5 1.5-4 5-4 10h4",
     drop: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
     flame: "M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.5 1 2 2 2 0-3-1-5 1-8z",
     bolt: "M13 2L5 14h6l-1 8 8-12h-6z",
