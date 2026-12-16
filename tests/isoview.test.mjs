@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const Iso = require("../iso.js"), V = require("../isoview.js"), Survival = require("../survival.js");
+const Iso = require("../view/iso.js"), V = require("../view/isoview.js"), Survival = require("../engine/survival.js");
 
 // A recording stand-in for a canvas 2D context.
 function rec() {

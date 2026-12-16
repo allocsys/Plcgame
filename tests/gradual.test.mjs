@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const S = require("../survival.js");
+const S = require("../engine/survival.js");
 
 // The first day of a seed whose weather is `a` and whose next day is `b`.
 const turning = (a, b, seed = 1) => { for (let d = 1; d < 3000; d++) if (S.weatherOfDay(seed, d) === a && S.weatherOfDay(seed, d + 1) === b) return d; assert.fail(a + " -> " + b); };

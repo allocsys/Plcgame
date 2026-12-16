@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 // Time, chance and yield all move with place, character and luck (the conditions model in survival.js).
-const require = createRequire(import.meta.url), S = require("../survival.js"), Ch = require("../character.js");
+const require = createRequire(import.meta.url), S = require("../engine/survival.js"), Ch = require("../engine/character.js");
 const SOLID = () => 0.2; // succeeds, no stroke of luck
 const W = { start: [2, 2], seed: 1, rows: ["WWGFFF", "WSGFFF", "GGGGGG", "GGGGGR", "GGGGRR"] };
 const at = (x, y, o = {}) => Object.assign(S.newGame(W), { x, y }, o);

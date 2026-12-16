@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 // Stoking: wood on a fire next to you, by order or by the engine itself when the fire runs low (no AI call either way).
-const require = createRequire(import.meta.url), S = require("../survival.js"), I = require("../intent.js"), T = require("../turn.js");
+const require = createRequire(import.meta.url), S = require("../engine/survival.js"), I = require("../engine/intent.js"), T = require("../engine/turn.js");
 const world = S.genWorld(3), OK = () => 0.3;
 const man = (o = {}) => { const g = S.newGame(world); Object.assign(g, o); g.inv = { ...g.inv, ...(o.inv || {}) }; return g; };
 const fireAt = (g, left) => { g.fires = [{ x: g.x, y: g.y, until: g.time + left }]; return g; };

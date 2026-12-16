@@ -44,7 +44,11 @@ Open `index.html` (or the deployed site), pick a provider, paste your key, and g
 The island is drawn on a 2D canvas as an isometric view (`iso.js` for the math, `isoview.js` for the painter): grass, forest with trees, sand, raised rocks, swamps, hills and water, with deer, boar and fish shoals, with the player, shelters and fires drawn in the right order, a blue tint at night and a glow around fires. A camera zooms in and follows the player (smoothly while walking, stopping at the map edges, in `iso.js`: `zoomFor`, `frame`, `toWorld`), so the island stays readable on a phone; taps are mapped back through the camera to the tile you meant. When you give a command the player walks the route the engine recorded. Animations respect `prefers-reduced-motion`. The interface uses one palette (the `--c-*` tokens in `style.css`) and one set of line icons (`icons.js`) instead of emoji, so it looks the same on every device. No external assets.
 
 ## Files
-`index.html`, `style.css`, `game.js` (UI), `turn.js` (prompt, reply reading, saves), `intent.js` (plain commands without the AI), `survival.js` (rules), `actions.js` (one entry per action), `steps.js` (the stages of each job), `items.js` (one entry per item), `planner.js` (looking ahead and needs), `conditions.js` (deprivation), `memory.js` (story memory), `router.js` (AI providers), `iso.js` and `isoview.js` (view), `icons.js` (UI icons), `sfx.js` (sounds).
+Three layers, kept apart by `tests/boundary.test.mjs`:
+
+- `engine/` is rules and logic, with no screen, sound or storage: `survival.js` (rules), `actions.js` (one entry per action), `items.js` (one entry per item), `planner.js` (looking ahead and needs), `conditions.js` (deprivation), `steps.js` (the stages of each job), `character.js`, `intent.js` (plain commands without the AI), `turn.js` (prompt, reply reading, saves), `memory.js` (story memory), `router.js` (AI providers). It runs the same in the browser and in Node, and never loads view code.
+- `view/` draws and plays: `iso.js` (isometric math), `isoview.js` (canvas painter), `icons.js` (UI icons), `sfx.js` (sounds), `style.css`. It receives plain data and never reaches into the engine.
+- `game.js` is the app: it wires the two (input, AI calls, saving, playback). `index.html` loads engine, then view, then the app.
 
 ## Develop
 `node scripts/check.mjs` (syntax) and `node --test tests/*.test.mjs` (unit tests). Both run in GitHub Actions on every PR. Work on branches and merge through PRs; documentation-only changes skip CI.

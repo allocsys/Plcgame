@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const I = require("../intent.js"), Sv = require("../survival.js");
+const I = require("../engine/intent.js"), Sv = require("../engine/survival.js");
 const short = p => p && p.steps.map(s => s.to ? "goto:" + s.to : s.act).join(" ");
 
 test("plain commands become plans", () => {

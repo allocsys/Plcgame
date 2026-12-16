@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../view/style.css", import.meta.url), "utf8");
 const token = n => { const m = css.match(new RegExp("--" + n + ":\\s*(#[0-9a-f]{6})\\b", "i")); assert.ok(m, "token --" + n); return m[1]; };
 const lum = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0);
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };

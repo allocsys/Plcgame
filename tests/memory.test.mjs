@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const M = createRequire(import.meta.url)("../memory.js");
+const M = createRequire(import.meta.url)("../engine/memory.js");
 
 test("memory: merge sets the bible once, upserts NPCs, dedups and caps", () => {
   const m = M.emptyMem();

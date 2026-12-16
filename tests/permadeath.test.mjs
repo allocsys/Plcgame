@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const req = createRequire(import.meta.url);
-const S = req("../survival.js"), T = req("../turn.js"), M = req("../memory.js");
+const S = req("../engine/survival.js"), T = req("../engine/turn.js"), M = req("../engine/memory.js");
 
 const SEED = 7, rng = () => 0.5;
 // A walkable tile that is `n` or more steps from the start (so a walk to it takes a while).

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const require = createRequire(import.meta.url), S = require("../survival.js"), T = require("../turn.js"), Ch = require("../character.js");
+const require = createRequire(import.meta.url), S = require("../engine/survival.js"), T = require("../engine/turn.js"), Ch = require("../engine/character.js");
 const world = S.genWorld(7), OK = () => 0.3, NEVER = () => 0.999, SICK = () => 0;
 const man = (o = {}, char = {}) => Object.assign(S.newGame(world, { bg: "office", ...char }), o);
 const dayOf = kind => { let d = 2; while (S.weatherOfDay(world.seed, d) !== kind) d++; return d; };

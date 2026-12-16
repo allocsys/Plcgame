@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
-const T = require("../turn.js"), Sv = require("../survival.js"), Mem = require("../memory.js");
+const T = require("../engine/turn.js"), Sv = require("../engine/survival.js"), Mem = require("../engine/memory.js");
 
 test("system prompt: carries the action menu, the map and the memory", () => {
   const { world, mem } = T.fresh(3);
@@ -362,7 +362,7 @@ test("pacing: easing is monotonic from 0 to 1, and reduce-motion no longer skips
 });
 
 test("animations setting: reduce-motion rules only apply without motion-on, and the setting is wired", () => {
-  const rd = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), css = rd("style.css"), js = rd("game.js"), html = rd("index.html");
+  const rd = f => readFileSync(new URL("../" + f, import.meta.url), "utf8"), css = rd("view/style.css"), js = rd("game.js"), html = rd("index.html");
   assert.ok(!/prefers-reduced-motion/.test(js), "game.js must not read the reduce-motion setting");
   for (const m of css.matchAll(/@media \(prefers-reduced-motion:reduce\)\{([^}]*)/g)) assert.match(m[1], /body:not\(\.motion-on\)/);
   assert.match(html, /id="motion"/);

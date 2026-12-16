@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const require = createRequire(import.meta.url), S = require("../survival.js");
+const require = createRequire(import.meta.url), S = require("../engine/survival.js");
 const world = S.genWorld(7), OK = () => 0.3;
 const man = (bg, o = {}, char = {}) => Object.assign(S.newGame(world, { bg, ...char }), o);
 const inv = (o = {}) => ({ ...S.newGame(world).inv, ...o });
