@@ -4,7 +4,7 @@ import Sv from "../../engine/index.js";
 import Turn from "../../engine/story/turn.js";
 import Hud from "../../engine/story/hud.js";
 import Icons from "../../view/icons.js";
-import { PROPOSALS, RATIONS, arrivalLine, chips, colourFor, hasPartyChrome, needRows, outcomeLine, pickLabel, proposalLabel, relationRows, togglePick } from "../../view/ui/party-model.js";
+import { PROPOSALS, RATIONS, arrivalLine, boardLabel, chips, colourFor, defaultBoard, hasPartyChrome, needRows, outcomeLine, pickLabel, proposalLabel, relationRows, rescueRows, toggleBoard, togglePick } from "../../view/ui/party-model.js";
 
 // Companion C5 UI-adjacent logic: picker limits, party view-model, dialogue
 // wording, and the engine data the UI draws (Hud.party / Hud.scene / fresh).
@@ -90,4 +90,21 @@ test("dialogue wording: proposals, counters and outcomes read plainly", () => {
     /counters: share food first.*wary/);
   assert.match(outcomeLine("Mara", { outcome: "refuse", reasons: [] }), /refuses/);
   assert.match(outcomeLine("Mara", { outcome: "full" }), /party is full/);
+});
+
+test("rescue boarding model: default boards who is here up to room, leaving is deliberate", () => {
+  const party = { rescue: { room: 2, ticksLeft: 9, candidates: [
+    { id: 0, name: "Hero", hero: true, here: true, dist: 0 },
+    { id: 1, name: "Mara", hero: false, here: true, dist: 1 },
+    { id: 2, name: "Ivo", hero: false, here: false, dist: 7 } ] },
+    actors: [], newcomer: null };
+  assert.deepEqual(defaultBoard(party), [0, 1]);
+  assert.deepEqual(toggleBoard([0, 1], 2, 2), [0, 1], "room caps the selection");
+  assert.deepEqual(toggleBoard([0, 1], 1, 2), [0], "tap again to leave them");
+  assert.match(boardLabel(party, [0, 1]), /Board: Hero & Mara — leave Ivo/);
+  assert.match(rescueRows(party, [0])[2].note, /7 tiles away/);
+  const chip = chips(party)[0];
+  assert.ok(chip.rescue && /room for 2/.test(chip.taskText), "the boat is a strip chip");
+  assert.match(outcomeLine("Mara", { outcome: "refuse", reasons: [], reaction: 'Mara: "Equal shares."' }),
+    /refuses.*Equal shares/, "dialogue outcome carries the reaction line");
 });

@@ -112,7 +112,7 @@ async function story(list, res) {
     ui();
     try {
       const user = Turn.storyMessage(S.g, S.world, list, sumReq);
-      const a = Turn.readReply(await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]), S.world);
+      const a = Turn.readReply(await ai(Turn.system(S.world, S.mem, S.g), [...S.h.slice(-10), { role: "user", content: user }]), S.world);
       add("n", a.plan.narration);
       Story.remember(S, user, a, sumReq);
       return;
@@ -123,7 +123,7 @@ async function story(list, res) {
 async function run(plan, label) {
   thinking = ""; Panels.closeMenu(false); busy = true; ui(); add("you", "> " + label);
   try {
-    const before = { injury: S.g.injury, illness: S.g.illness, dog: S.g.dog?.state };
+    const before = { injury: S.g.injury, illness: S.g.illness, dog: S.g.dog?.state, ...Turn.partySnapshot(S.g) };
     const res = await play(plan);
     Story.noteLocal(S, label, res.events);
     await story(Story.mark(S, before, res), res);
@@ -144,10 +144,10 @@ async function send(t, shown) {
   Panels.closeMenu(false); busy = true; ui(); add("you", "> " + (shown || t));
   const sumReq = Story.summaryDue(S), user = Turn.userMessage(S.g, S.world, t, sumReq);
   try {
-    const raw = await ai(Turn.system(S.world, S.mem), [...S.h.slice(-10), { role: "user", content: user }]);
+    const raw = await ai(Turn.system(S.world, S.mem, S.g), [...S.h.slice(-10), { role: "user", content: user }]);
     const a = Turn.readReply(raw, S.world);
     add("n", a.plan.narration);
-    const before = { injury: S.g.injury, illness: S.g.illness, dog: S.g.dog?.state };
+    const before = { injury: S.g.injury, illness: S.g.illness, dog: S.g.dog?.state, ...Turn.partySnapshot(S.g) };
     const res = await play(a.plan);
     Story.mark(S, before, res); // this turn already had its AI call
     Story.remember(S, user, a, sumReq, a.plan.narration + Turn.outcome(res.events, S.g, S.world));
@@ -233,7 +233,7 @@ Object.assign(A, render);
 wireInput(A);
 wireSettings(A);
 // Party UI (C5): strip, picker, arrival, sheet, dialogue — see app/party.js.
-const party = createParty({ $, get S() { return S }, get busy() { return busy }, add, ui, persist: () => persist(S) });
+const party = createParty({ $, get S() { return S }, get busy() { return busy }, add, ui, finish, persist: () => persist(S) });
 Object.assign(A, { drawParty: party.drawParty, openPicker: party.openPicker, openParty: party.openParty, handlePartyText: party.handleText });
 $("#pbtn").onclick = () => party.openParty();
 

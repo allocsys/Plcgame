@@ -37,12 +37,17 @@ export const STANCE_ICON = { follow: "follow", work: "hammer", guard: "guard" };
 export const taskText = task => !task ? "" : task.reason && !task.label.includes(task.reason)
   ? task.label + " — " + task.reason : task.label;
 export function chips(party) {
-  const out = (party?.actors || []).filter(a => !a.hero && a.alive).map(a => ({
+  const out = [];
+  if (party?.rescue) out.push({ id: null, name: "Rescue boat", initial: "!", colour: "#c9a83c",
+    moodBand: null, stance: null, stanceIcon: "signal", rescue: true,
+    taskText: "room for " + party.rescue.room + " · " + party.rescue.ticksLeft + "h left — choose who boards",
+    newcomer: false });
+  out.push(...(party?.actors || []).filter(a => !a.hero && a.alive).map(a => ({
     id: a.id, name: a.name, initial: initialOf(a.name), colour: colourFor(a.id),
     moodBand: a.moodBand, moodClass: ["low", "despairing"].includes(a.moodBand) ? "low" : ["hopeful", "elated"].includes(a.moodBand) ? "high" : "mid", stance: a.stance, stanceIcon: STANCE_ICON[a.stance] || "follow",
     taskText: a.task ? taskText(a.task) : STANCE_LABEL[a.stance] || a.stance,
     newcomer: false
-  }));
+  })));
   if (party?.newcomer) out.push({
     id: null, name: party.newcomer.name, initial: initialOf(party.newcomer.name), colour: "#9db3a4",
     moodBand: null, stance: null, stanceIcon: "person", taskText: "waiting — tap to meet them", newcomer: true
@@ -82,6 +87,7 @@ export function outcomeLine(name, result, original) {
   if (result.outcome === "accept") return name + " agrees." + why;
   if (result.outcome === "counter") return name + " counters: " + proposalLabel(result.counter) +
     (original && proposalLabel(result.counter) === proposalLabel(original) ? ", but on their terms" : "") + "." + why;
+  if (result.reaction) return outcomeLine(name, { ...result, reaction: "" }, original) + " " + result.reaction;
   if (result.outcome === "full") return "The party is full — there is no room for " + name + " just now.";
   if (result.outcome === "none") return "Nobody is waiting any more.";
   return name + " refuses." + why;
@@ -122,4 +128,30 @@ export function relationRows(actor) {
     { label: "Stance", text: STANCE_LABEL[actor.stance] || actor.stance },
     { label: "Task", text: actor.task ? taskText(actor.task) : "nothing just now" }
   ];
+}
+
+// ---- Rescue boarding (C6): who boards the boat, within its room ----
+// Default selection: everyone already at the signal point, hero first, up
+// to the room — leaving someone is then a deliberate tap, not an accident.
+export function defaultBoard(party) {
+  const r = party?.rescue;
+  if (!r) return [];
+  return [...r.candidates].filter(c => c.here)
+    .sort((a, b) => (b.hero - a.hero) || a.id - b.id).slice(0, r.room).map(c => c.id);
+}
+export const toggleBoard = (selected, id, room) => {
+  const cur = Array.isArray(selected) ? selected : [];
+  return cur.includes(id) ? cur.filter(x => x !== id) : cur.length >= room ? cur : [...cur, id];
+};
+export function rescueRows(party, selected) {
+  const r = party?.rescue;
+  if (!r) return [];
+  return r.candidates.map(c => ({ ...c, selected: (selected || []).includes(c.id),
+    note: c.here ? "at the signal point" : c.dist + " tiles away — gather first" }));
+}
+export function boardLabel(party, selected) {
+  const names = rescueRows(party, selected).filter(c => c.selected).map(c => c.name);
+  if (!names.length) return "Choose who boards";
+  const left = rescueRows(party, selected).filter(c => !c.selected).map(c => c.name);
+  return "Board: " + names.join(" & ") + (left.length ? " — leave " + left.join(" & ") : "");
 }
