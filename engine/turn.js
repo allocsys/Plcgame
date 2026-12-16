@@ -32,7 +32,7 @@
     return `You narrate and plan a survival game: a castaway alone on a wild island. The game ENGINE owns the map, the clock, every number and every dice roll. You never invent results, never move the player yourself and never contradict the STATE line.
 The player only types what they want to do ("let's fish", "find shelter before dark"). You turn that intent into a short plan the engine can run, using only the ACTIONS below. The engine validates the plan, walks the route, rolls the chances and applies the results.
 Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":[[x,y],...],"steps":[{"act":"fish"},...],"choices":["up to 3 short next commands"]}
-- "route": up to ${Sv.MAX_ROUTE} waypoints (land tiles you pick from the MAP) the castaway walks through first; the engine finds the path between them. Use [] to stay where you are. Do NOT guess coordinates for water, forest or rocks: the engine itself walks to the nearest water before fish, drink and fill, to the nearest forest before chop (hunt goes to the nearest forest or animal), to a fire before cook and to the rocks before signal. To go somewhere on purpose use {"act":"goto","to":"${Sv.KINDS.join('|')}"}; use route waypoints only for a specific tile.
+- "route": up to ${Sv.MAX_ROUTE} waypoints (land tiles you pick from the MAP) the castaway walks through first; the engine finds the path between them. Use [] to stay where you are. Do NOT guess coordinates for water, forest or rocks: the engine itself walks to the nearest water before fish, drink and fill, to the nearest forest before chop (hunt goes to the nearest forest or animal), to a fire before cook, to the rocks before signal and to a found place (wreck, cave, spring) before search. To go somewhere on purpose use {"act":"goto","to":"${Sv.KINDS.join('|')}"}; use route waypoints only for a specific tile.
 - "steps": up to ${Sv.MAX_STEPS} actions done in order after the walk, each {"act": name}; a step may also be {"act":"goto","x":n,"y":n} to walk mid-plan. Plan only what the intent needs; do not pad it. Keep the player alive: if a need is low, say so in the narration and put it first.
 - The narration describes the attempt and the mood, written BEFORE the dice are rolled: never say whether something worked, never write numbers, items found, HP or damage. The engine shows the results itself.
 - Only if the player's message starts with [OPENING]: route [] and steps [], narrate the arrival on the shore, and add "bible" (2 sentences: who the castaway is, how they were wrecked, the tone). Do not invent places that are not on the MAP.
@@ -77,7 +77,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
@@ -145,11 +145,11 @@ ${m || "(no memory yet)"}`;
     let info = "";
     if (item === "wood") {
       add("Light a campfire", "fire", W.fire + " wood, burns " + Sv.FIRE_TICKS + " hours",
-        lack(W.fire) || (code === "W" ? "You cannot light a fire on water" : Sv.fireNear(g) ? "A fire is already burning here" : Sv.weatherOf(g) === "storm" && !Sv.sheltered(g) ? "The storm snuffs out an open fire: shelter first" : ""));
+        lack(W.fire) || (code === "W" ? "You cannot light a fire on water" : Sv.fireNear(g) ? "A fire is already burning here" : Sv.weatherOf(g) === "storm" && !Sv.sheltered(g, world) ? "The storm snuffs out an open fire: shelter first" : ""));
       add("Stoke the fire", "stoke", W.stoke + " wood, " + Sv.STOKE_TICKS + " hours more (done by itself when a fire next to you runs low)",
         lack(W.stoke) || (burning(g) ? "" : "No fire is burning"));
       add("Build a shelter", "shelter", W.shelter + " wood, on this tile",
-        lack(W.shelter) || (Sv.sheltered(g) ? "You already have a shelter here" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
+        lack(W.shelter) || (Sv.caveHere(g, world) ? "The cave already shelters you here" : Sv.sheltered(g) ? "You already have a shelter here" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Build a drying rack", "rack", W.rack + " wood, on this tile; dried food keeps about ten days",
         lack(W.rack) || (Sv.rackAt(g, g.x, g.y) ? "You already have a rack here" : (g.racks || []).length >= Sv.MAX_RACKS ? "You cannot keep up more than " + Sv.MAX_RACKS + " racks" : code === "R" ? "The rocks are too hard to build on" : code === "M" ? "The swamp is too wet to build on" : ""));
       add("Light a signal fire", "signal", W.signal + " wood, walks to the rocks first, once a day",
@@ -199,13 +199,13 @@ ${m || "(no memory yet)"}`;
         + "Garments keep the cold out and the rain off, and wear thin with work and foul weather; heavy ones are hot at midday.";
     } else if (Sv.ITEMS[item].holds) {
       const cap = Sv.waterCap(g), w = Sv.carried(g), know = Sv.knows(g, "boil"), risk = Sv.sickRisk(g, w.risk);
-      add("Fill containers", "fill", "at the shore, in a swamp, or in rain", none || (cap > w.clean + w.dirty ? "" : "Your containers are already full"));
+      add("Fill containers", "fill", "at the shore, the spring, in a swamp, or in rain", none || (cap > w.clean + w.dirty ? "" : "Your containers are already full"));
       add("Drink", "drink", "clean water first, then a source, then dirty", "");
       add("Boil carried water", { act: "drink", boil: true }, "at a fire; dirty water becomes clean", w.dirty ? "" : "You carry no dirty water", "boil water");
       info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + (n > 1 ? "s" : "") + ". It holds " + Sv.ITEMS[item].holds + " drinks and can boil water over a fire. "
         + "Right now you carry " + w.clean + " clean and " + w.dirty + " dirty of " + cap + " drinks. "
         + (w.dirty ? know ? "The dirty water can make you ill, about " + odds(risk) + " times, unless you boil it first." : "You cannot say whether the dirty water is safe; boiling it would settle it."
-          : "Fill it at the shore or in a swamp and the water stays dirty until boiled; rain caught in it counts clean.")
+          : "Fill it at the shore or in a swamp and the water stays dirty until boiled; spring water and rain caught in it count clean.")
         + " Right now your thirst is " + Sv.needLabel(Math.round(g.thirst)) + ".";
     } else if (item === "bamboo") {
       add("Make a bamboo flask", { act: "make", item: "flask" }, "1 bamboo and 1 leaves; holds 2 drinks",
@@ -300,6 +300,7 @@ ${m || "(no memory yet)"}`;
     collect: ["Dry, light, and keeping well.", "The rack gives up its store."],
     set: ["Cord, sticks and patience.", "The trap waits so he does not have to."],
     check: ["Quiet steps, held breath.", "He goes to see what the island left him."],
+    search: ["Dust and old timber under your hands.", "You work through what is left, piece by piece."],
     make: ["You work the material with a sharp stone.", "Stitch by stitch it holds together."],
     repair: ["You bind and patch it back together.", "A little care buys it more life."],
     wear: ["You pull it on and shrug it into place."],
@@ -353,8 +354,10 @@ ${m || "(no memory yet)"}`;
     };
   }
   // The finds in a turn's events (camps found), and the facts they add to the story memory.
-  const finds = events => (events || []).filter(e => e.act === "find" && e.camp);
-  const campFacts = list => list.map(e => ("Found the old camp of " + e.camp.who + ", who " + e.camp.cause + " on day " + e.camp.days + ".").slice(0, 120));
+  const finds = events => (events || []).filter(e => e.act === "find" && (e.camp || e.site));
+  const campFacts = list => list.filter(e => e.camp).map(e => ("Found the old camp of " + e.camp.who + ", who " + e.camp.cause + " on day " + e.camp.days + ".").slice(0, 120));
+  // The lead a find leaves in the story memory: a camp's story, or what a site is good for.
+  const findFacts = list => [...campFacts(list), ...list.filter(e => e.site && Sv.SITES[e.site]).map(e => Sv.SITES[e.site].lead.slice(0, 120))];
 
   // A fresh game from a seed: { v, world, g, log, h, mem, choices }.
   function fresh(seed, char, opts) {
@@ -392,6 +395,6 @@ ${m || "(no memory yet)"}`;
     return save;
   }
 
-  const api = { stageAt: Steps.stageAt, ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, PACE, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, MAX_LEGACY };
+  const api = { stageAt: Steps.stageAt, ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, PACE, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, findFacts, MAX_LEGACY };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();

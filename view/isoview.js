@@ -5,7 +5,7 @@
 // drawScene takes o.time in seconds (default 0) for sway, shimmer, flicker and ambient life; the same rows and time always paint the same picture.
 //
 // Performance: repainting every tile each ambient frame is tens of thousands of canvas ops, so drawScene can cache
-// the static picture (terrain, tile detail, shelters, racks, traps, graves, fire bases) in offscreen layers, one per
+// the static picture (terrain, tile detail, shelters, racks, traps, graves, found places, fire bases) in offscreen layers, one per
 // diagonal band (i+j), and blit them back in painter order with only the dynamic bits repainted between bands:
 // water sparkle, animals, the player, flames, pennants, drying strips, the cursor, ambient life and the night tint.
 // Bands (not one flat layer) keep the occlusion exact: a tree in front of the player still covers him. Sway is the
@@ -285,6 +285,37 @@
       poly(x, [pt(p, s, -2, .6), pt(p, s, 1.6, .6), pt(p, s, -.2, -2.6)], "#7d9b4a");
     }
   }
+  // A found place, still as a rack frame, so it paints into the static layers: the wreck's ribs and
+  // broken mast on the shore (sparser once searched), a cave mouth in the rock, a spring pool ringed
+  // with stones. Only found sites reach the painter (hud.js scene), so the map gives nothing away.
+  function drawSite(x, p, s, kind, looted) {
+    ell(x, p.x, p.y + 2.4 * s, 11 * s, 3.6 * s, "rgba(0,0,0,.3)");
+    if (kind === "wreck") {
+      poly(x, [pt(p, s, -11, 3), pt(p, s, 9, 3), pt(p, s, 6.4, -2.6), pt(p, s, -7.4, -3.4)], "#6e5136"); // hull, half-buried
+      poly(x, [pt(p, s, -11, 3), pt(p, s, 9, 3), pt(p, s, 7.6, .4), pt(p, s, -9.2, -.4)], "#83643f");
+      for (const dx of looted ? [-6, 1, 7] : [-8, -4, 0, 4, 7.6]) // ribs sticking up
+        line(x, pt(p, s, dx, -2.6), pt(p, s, dx + 1.6, -10.5 + Math.abs(dx) * .45), "#5d4028", 1.3 * s);
+      line(x, pt(p, s, -2, -3), pt(p, s, 2.6, -17), "#6b4a2e", 1.5 * s); // broken mast, leaning
+      line(x, pt(p, s, 2.6, -17), pt(p, s, 7.4, -12.4), "rgba(217,201,163,.8)", .7 * s); // a scrap of sail
+      poly(x, [pt(p, s, 2.6, -17), pt(p, s, 7.4, -12.4), pt(p, s, 3.4, -12.8)], "rgba(217,201,163,.55)");
+      if (!looted) ell(x, p.x + 4.6 * s, p.y - 1.2 * s, 2.2 * s, 1.6 * s, "#a9825a"); // a crate still in her
+    } else if (kind === "cave") {
+      poly(x, [pt(p, s, -10, 3), pt(p, s, 10, 3), pt(p, s, 7, -9), pt(p, s, 2, -14), pt(p, s, -5, -13), pt(p, s, -9, -6)], "#7d7f7a"); // the rock face
+      poly(x, [pt(p, s, 0, 3), pt(p, s, 10, 3), pt(p, s, 7, -9), pt(p, s, 2, -14), pt(p, s, 0, -12)], "#8a8f93");
+      poly(x, [pt(p, s, -4.6, 3), pt(p, s, 4.6, 3), pt(p, s, 3.4, -5.4), pt(p, s, 0, -9.6), pt(p, s, -3.4, -5.4)], "#241c14"); // the mouth
+      poly(x, [pt(p, s, -3, 3), pt(p, s, 3, 3), pt(p, s, 2, -4), pt(p, s, 0, -7.4), pt(p, s, -2, -4)], "#120d08");
+      for (const dx of [-7.6, 6.8, 8.8]) ell(x, p.x + dx * s, p.y + 2.2 * s, 1.7 * s, 1.1 * s, "#9aa0a4"); // fallen stones
+      ell(x, p.x - 6 * s, p.y - 8.6 * s, 2.4 * s, 1.1 * s, "rgba(90,130,80,.7)"); // moss
+    } else { // spring
+      ell(x, p.x, p.y + 1.6 * s, 9.6 * s, 3.8 * s, "#5d7a52"); // damp green ring
+      ell(x, p.x, p.y + 1.2 * s, 7.8 * s, 3 * s, "#3d7ea6"); // the pool
+      ell(x, p.x - 1.6 * s, p.y + .6 * s, 4.6 * s, 1.7 * s, "#5fa8c9");
+      ell(x, p.x - 2.6 * s, p.y + .2 * s, 2 * s, .8 * s, "rgba(220,245,255,.85)"); // light on the water
+      for (const [dx, dy] of [[-8.6, 1], [-5.4, -1.6], [0, -2.6], [5.6, -1.4], [8.6, 1.2], [4, 3.4], [-4.4, 3.6]])
+        ell(x, p.x + dx * s, p.y + dy * s, 1.6 * s, 1 * s, "#8a8f93"); // stones round the edge
+      line(x, pt(p, s, 0, -2.2), pt(p, s, .8, -5.4), "rgba(190,225,250,.8)", .9 * s); // where it bubbles up
+    }
+  }
   // part: "base" is the static stones and logs, "flames" the fire itself repainted per frame; no part paints both.
   function drawFire(x, p, s, t, part) {
     if (part !== "flames") {
@@ -321,7 +352,7 @@
       case "fish": crouch = .8; lean = .8; handL = [3.4, -6.4 + sin(t * 1.8) * .5]; handR = [5, -5.6 + sin(t * 1.8) * .5]; tool = "rod"; break;
       case "hunt": { const k = cyc(.7), th = k < .6 ? 0 : sin((k - .6) / .4 * P); // crouch, then thrust
         crouch = 2.4; lean = 1.4 + th * 2; handL = [2 + th * 3.4, -6.8]; handR = [4.6 + th * 3.4, -6]; tool = "spear"; break }
-      case "forage": case "bed": case "dry": case "collect": case "check": case "fill": case "gather": { const bend = (sin(t * 2.2) + 1) / 2;
+      case "forage": case "bed": case "dry": case "collect": case "check": case "fill": case "gather": case "search": { const bend = (sin(t * 2.2) + 1) / 2;
         crouch = bend * 2.6; lean = bend * 2.4; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8, -4.4 + bend * 3]; break }
       case "fire": case "stoke": case "cook": case "boil": crouch = 3; lean = 1.6;
         handL = [2.6 + sin(t * 7) * 1.1, -3.6]; handR = [4.4 - sin(t * 7) * 1.1, -3.2]; tool = "sparks"; break;
@@ -547,13 +578,14 @@
   // The cached frame: blit the static diagonal bands back to front, repainting only the dynamic bits of each band
   // (sparkle, then animals, pennants, strips, flames, cursor and player in painter order) before the next band
   // covers what stands behind it. Bands are rebuilt only when the key changes: rows, view, backing scale bucket,
-  // or where shelters, racks, traps, remains and fire bases stand. Time, dark, animals and the player never rebuild.
+  // or where shelters, racks, traps, remains, found places and fire bases stand. Time, dark, animals and the player never rebuild.
   function drawCached(x, v, rows, o, inside, s, t, vp, cache, make) {
     const w = rows[0].length, h = rows.length;
     const places = (list, xy) => (list || []).map(xy).filter(Boolean).sort().join(";");
     const pair = p => Array.isArray(p) && inside(p[0], p[1]) ? p[0] + "," + p[1] : null;
     const sig = "t" + places(o.shelters, pair) + "|r" + places(o.racks, pair) + "|g" + places(o.remains, pair)
       + "|x" + places(o.traps, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.kind === "fishtrap" ? "fishtrap" : "snare") : null)
+      + "|p" + places(o.sites, t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) ? t.x + "," + t.y + ":" + t.kind + (t.looted ? "!" : "") : null)
       + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y : null);
     // Render layers near backing resolution, bucketed so a gliding zoom does not rebuild them every frame.
     const want = Number.isFinite(o.scale) && o.scale > 0 ? o.scale : 1;
@@ -565,6 +597,7 @@
       (o.racks || []).forEach(p => pair(p) && putS(p[0], p[1], "rack"));
       (o.traps || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
       (o.remains || []).forEach(p => pair(p) && putS(p[0], p[1], "grave"));
+      (o.sites || []).forEach(t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) && putS(t.x, t.y, "site:" + t.kind + (t.looted ? "!" : "")));
       (o.fires || []).forEach(f => f && inside(f.x, f.y) && putS(f.x, f.y, "fire"));
       const bands = [];
       for (let band = 0; band <= w + h - 2; band++) {
@@ -585,6 +618,7 @@
           for (const k of ks) {
             if (k == "tent") drawTent(bx, p, s, 0, "base"); else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
             else if (k == "snare" || k == "fishtrap") drawTrap(bx, p, s, k);
+            else if (k.startsWith("site:")) drawSite(bx, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
             else if (k == "grave") drawGrave(bx, p, s); else drawFire(bx, p, s, 0, "base");
           }
         }
@@ -656,6 +690,7 @@
     (o.racks || []).forEach(([i, j]) => inside(i, j) && put(i, j, "rack"));
     (o.traps || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
     (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
+    (o.sites || []).forEach(t => t && inside(t.x, t.y) && ["wreck", "cave", "spring"].includes(t.kind) && put(t.x, t.y, "site:" + t.kind + (t.looted ? "!" : "")));
     (o.fires || []).forEach(f => f && inside(f.x, f.y) && put(f.x, f.y, "fire"));
     // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
@@ -668,6 +703,7 @@
         if (k == "tent") drawTent(x, p, s, t); else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
         else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
         else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);
+        else if (k.startsWith("site:")) drawSite(x, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
         else if (k != "player") { drawAnimal(x, p, s, k, t); if ((k == "deer" || k == "boar") && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, k, t) }
         else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0) }
       }
