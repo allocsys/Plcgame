@@ -334,7 +334,7 @@ function ui() {
   $("#badges").replaceChildren(...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []), ...(g.spear ? [badge("tools", "spear")] : []),
     ...(g.wet >= 25 ? [badge("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [badge("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [badge("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [badge("bed", "bed")] : []),
     ...Survival.SLOTS.filter(k => g.worn[k]).map(k => badge("shirt", Survival.GARMENTS[g.worn[k]].name)),
-    ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
+    ...Conditions.labels(g).map(l => badge("sick", l, "bad")), ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
     ...(g.signalDays.length ? [badge("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
   shownSky = ""; paintSky(g.time);
   closeItemMenu(false); drawHotbar(g);
@@ -542,7 +542,7 @@ function charSheet(c) {
     ...c.traits.map(k => { const t = Character.TRAITS[k]; return el("p", t.name + ": " + [t.up, t.down].filter(Boolean).join("; ")) }),
     el("h3", "Skills"), ...Character.SKILLS.map(k => { const xp = S.g.xp[k], n = Character.levelOf(xp); return el("p", k[0].toUpperCase() + k.slice(1) + " " + n + (n < Character.MAX_LEVEL ? " (" + Math.floor((xp - Character.xpFor(n)) / (Character.xpFor(n + 1) - Character.xpFor(n)) * 100) + "% to " + (n + 1) + ")" : "")) }),
     el("h3", "Clothing"), ...[...Survival.SLOTS.map(k => [k, S.g.worn[k]]), ...(S.g.gear || []).map(n => ["pack", n])].map(([k, n]) => el("p", k[0].toUpperCase() + k.slice(1) + ": " + (n ? Survival.GARMENTS[n].name + " (" + Math.round(Survival.GARMENTS[n].warm * 100) + "% warmer, sheds " + Math.round(Survival.GARMENTS[n].rain * 100) + "% of rain)" : "nothing"))), el("p", "You are " + Survival.wetLabel(S.g.wet) + "."),
-    el("h3", "Condition"), el("p", Conditions.labels(S.g).join(", ") || "Holding up well."),
+    el("h3", "Condition"), ...Conditions.report(S.g).map(r => el("p", r.key[0].toUpperCase() + r.key.slice(1) + ": " + (r.now ? r.now + " (" + r.nowWhy + ")" : "fine") + ". Debt " + r.debt + "/100" + (r.long ? ", " + r.long + " (" + r.longWhy + ")" : "") + ".")),
     el("h3", "Knows"), ...Object.keys(Character.TOPICS).filter(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)).map(k => el("p", Character.TOPICS[k])),
     ...(Object.keys(Character.TOPICS).some(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)) ? [] : [el("p", "Nothing in particular yet. Mistakes teach.")])];
 }

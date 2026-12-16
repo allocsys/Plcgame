@@ -70,7 +70,16 @@
     }
   }
 
-  const api = { CONDITIONS, effects, labels, foggy, emptyDebt, cleanDebt, age };
+  // What each effect means in words, so a stage never feels random.
+  const WORDS = { penalty: "worse odds and slower work", haul: "smaller hauls", maxHp: "lower top health", accident: "more accidents", fog: "clouded judgement", tire: "tires faster", cold: "feels the cold", sick: "more likely to fall ill", heal: "heals slower", learn: "learns slower" };
+  const why = x => x ? Object.keys(WORDS).filter(k => x[k]).map(k => WORDS[k]).join(", ") : "";
+  // One row per need for the character sheet: the stage now, the long-term stage, the debt and what each does.
+  const report = s => Object.entries(CONDITIONS).map(([key, c]) => {
+    const now = nowStage(c, s), long = longStage(c, s, key);
+    return { key, now: now?.label || null, nowWhy: why(now), long: long?.label || null, longWhy: why(long), debt: Math.round(s.debt?.[key] || 0) };
+  });
+
+  const api = { CONDITIONS, effects, labels, foggy, emptyDebt, cleanDebt, age, report };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Conditions = api;
 })();

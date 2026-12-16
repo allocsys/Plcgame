@@ -35,3 +35,14 @@ test("a clouded mind does not plan ahead; old saves start clear", () => {
   assert.ok(r.events.some(e => e.msg === "Your head is too foggy to think ahead."));
   assert.deepEqual(Sv.cleanState({}, world).debt, Cd.emptyDebt());
 });
+
+test("the report names each stage, its debt and what it does", () => {
+  const s = game({ energy: 5, debt: { sleep: 70, food: 0, water: 0 } }), r = Object.fromEntries(Cd.report(s).map(x => [x.key, x]));
+  assert.equal(r.sleep.now, "dead on your feet");
+  assert.equal(r.sleep.long, "badly sleep-deprived");
+  assert.equal(r.sleep.debt, 70);
+  assert.match(r.sleep.nowWhy, /more accidents/);
+  assert.match(r.sleep.longWhy, /learns slower/);
+  assert.equal(r.food.now, null);
+  assert.equal(r.water.debt, 0);
+});
