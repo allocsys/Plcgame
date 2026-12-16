@@ -374,6 +374,24 @@
     ell(x, p.x + 8.6 * s, p.y + 2.8 * s, 2.4 * s, 1.1 * s, "#c9a86a"); // offcuts underneath
     ell(x, p.x - 8.8 * s, p.y + 3 * s, 1.8 * s, .9 * s, "#a9825a");
   }
+  // A raft on the shore, still as a rack frame so it paints into the static layers: lashed logs, a mast and
+  // a leaf sail, torn when the hull is battered.
+  function drawRaft(x, p, s, hull = 100) {
+    ell(x, p.x, p.y + 2.2 * s, 11 * s, 3 * s, "rgba(0,0,0,.3)");
+    for (let n = -2; n <= 2; n++) {
+      const dx = n * 3.6, dy = Math.abs(n) * .7;
+      poly(x, [pt(p, s, dx - 1.6, 1.6 + dy), pt(p, s, dx + 1.6, 1.6 + dy), pt(p, s, dx + 1.2, -3.4 + dy), pt(p, s, dx - 1.2, -3.4 + dy)], n % 2 ? "#8a6238" : "#75522e");
+      ell(x, p.x + dx * s, p.y + (1.8 + dy) * s, 1.5 * s, .8 * s, "#c9a86a");
+    }
+    line(x, pt(p, s, -8.6, -.6), pt(p, s, 8.6, -.6), "#5a4630", 1.1 * s); // lashings
+    line(x, pt(p, s, -8.6, -2.6), pt(p, s, 8.6, -2.6), "#5a4630", 1.1 * s);
+    line(x, pt(p, s, 0, -2), pt(p, s, 0, -17), "#6b4a2e", 1.6 * s); // mast
+    if (hull >= 60) poly(x, [pt(p, s, .8, -16.4), pt(p, s, 8.6, -4.4), pt(p, s, .8, -4.4)], "#e8dcc0");
+    else poly(x, [pt(p, s, .8, -16.4), pt(p, s, 5.4, -9), pt(p, s, 2.6, -10.4), pt(p, s, 6.8, -4.4), pt(p, s, .8, -4.4)], "#d9c9a8"); // torn sail
+    poly(x, [pt(p, s, -.8, -15), pt(p, s, -6.4, -6), pt(p, s, -.8, -6)], "#d9c9a8");
+    line(x, pt(p, s, 0, -17), pt(p, s, 8.6, -3), "rgba(90,70,48,.8)", .8 * s);
+    line(x, pt(p, s, 0, -17), pt(p, s, -8.6, -3), "rgba(90,70,48,.8)", .8 * s);
+  }
   // A found place, still as a rack frame, so it paints into the static layers: the wreck's ribs and
   // broken mast on the shore (sparser once searched), a cave mouth in the rock, a spring pool ringed
   // with stones. Only found sites reach the painter (hud.js scene), so the map gives nothing away.
@@ -464,7 +482,7 @@
     return { bob, lean, crouch, swing, handL, handR, tool, lying, sitting };
   }
   // Blend two poses so changing work flows instead of snapping (lying down switches halfway).
-  function drawPlayer(x, p, s, t, pose, from, blend = 1, worn = {}, days = 0) {
+  function drawPlayer(x, p, s, t, pose, from, blend = 1, worn = {}, days = 0, torch = false) {
     const sin = Math.sin;
     let { bob, lean, crouch, swing, handL, handR, tool, lying, sitting } = poseOf(pose, t);
     if (from !== undefined && from !== pose && blend < 1) {
@@ -491,6 +509,7 @@
       }
       return;
     }
+    if (torch && !tool) handR = [5.6, -9.2 + sin(t * 2.2) * .4]; // a lit torch is held high, clear of the work
     const hipY = sitting ? -2.2 : -4.6 - bob + crouch;
     for (const side of [-1, 1]) { // legs and feet (crossed when sitting)
       if (sitting) {
@@ -554,6 +573,14 @@
       }
     } else if (tool == "food") ell(x, p.x + hx * s, p.y + hy * s, 1.7 * s, 1.3 * s, "#c98a4a");
     else if (tool == "cup") poly(x, [pt(p, s, hx - 1.3, hy - 1.4), pt(p, s, hx + 1.3, hy - 1.4), pt(p, s, hx + .9, hy + 1), pt(p, s, hx - .9, hy + 1)], "#7a9ab0");
+    if (torch) { // the carried flame, in the right hand, flickering with t alone
+      const fl = sin(t * 11) * .5 + sin(t * 23) * .3;
+      line(x, pt(p, s, hx - .8, hy + 2.6), pt(p, s, hx + .6, hy - 3.4), "#6b4a2e", 1.5 * s);
+      ell(x, p.x + (hx + .8 + fl * .4) * s, p.y + (hy - 5.2) * s, 2 * s, 3 * s, "rgba(255,150,50,.9)");
+      ell(x, p.x + (hx + .8 + fl * .3) * s, p.y + (hy - 4.6) * s, 1.1 * s, 1.9 * s, "rgba(255,210,110,.95)");
+      for (let n = 0; n < 3; n++) { const ph = cyc(1.9, n / 3);
+        ell(x, p.x + (hx + 1 + sin(ph * 9 + n) * 1.4) * s, p.y + (hy - 7 - ph * 4) * s, .55 * s, .55 * s, "rgba(255,190,90," + (.85 * (1 - ph)).toFixed(3) + ")") }
+    }
   }
   // Animals: deer, boar and goats stand on their tile (grazing, ears and tails), crabs scuttle sideways, a snake
   // slithers in place, a turtle plods, a bird hops and flaps by its nest, a fish shoal is fins and ripples.
@@ -824,7 +851,8 @@
       + "|f" + places(o.fires, f => f && inside(f.x, f.y) ? f.x + "," + f.y : null)
       + "|h" + places(o.huts, pair) + "|s" + places(o.stores, pair) + "|i" + places(o.firepits, pair) + "|l" + places(o.lookouts, pair)
       + "|d" + places(o.gardens, t => t && inside(t.x, t.y) ? t.x + "," + t.y + ":" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty") : null)
-      + "|b" + places(o.benches, pair);
+      + "|b" + places(o.benches, pair)
+      + "|a" + (o.raft && inside(o.raft.x, o.raft.y) ? o.raft.x + "," + o.raft.y + ":" + (o.raft.hull < 60 ? "torn" : "sound") : "");
     // Render layers near backing resolution, bucketed so a gliding zoom does not rebuild them every frame.
     const want = Number.isFinite(o.scale) && o.scale > 0 ? o.scale : 1;
     const scale = Math.min(4, Math.max(.25, Math.pow(2, Math.round(Math.log2(want) * 8) / 8)));
@@ -839,6 +867,7 @@
       (o.lookouts || []).forEach(p => pair(p) && putS(p[0], p[1], "lookout"));
       (o.gardens || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
       (o.benches || []).forEach(p => pair(p) && putS(p[0], p[1], "bench"));
+      if (o.raft && inside(o.raft.x, o.raft.y)) putS(o.raft.x, o.raft.y, "raft:" + (o.raft.hull < 60 ? "torn" : "sound"));
       (o.racks || []).forEach(p => pair(p) && putS(p[0], p[1], "rack"));
       (o.traps || []).forEach(t => t && inside(t.x, t.y) && putS(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
       (o.remains || []).forEach(p => pair(p) && putS(p[0], p[1], "grave"));
@@ -866,6 +895,7 @@
             else if (k == "lookout") drawLookout(bx, p, s);
             else if (k.startsWith("garden:")) drawGarden(bx, p, s, k !== "garden:empty", k === "garden:ripe");
             else if (k == "bench") drawBench(bx, p, s);
+            else if (k.startsWith("raft:")) drawRaft(bx, p, s, k === "raft:torn" ? 40 : 100);
             else if (k == "rack") drawRack(bx, p, s, 0, null, "base");
             else if (k == "snare" || k == "fishtrap") drawTrap(bx, p, s, k);
             else if (k.startsWith("site:")) drawSite(bx, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
@@ -886,7 +916,7 @@
     if (o.cursor && inside(o.cursor.i, o.cursor.j)) { const i = o.cursor.i, j = o.cursor.j; add(i, j, -1, () => ring(x, v, rows, i, j, "#ffffff", t)) }
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
     if (pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(pi, pj))
-      add(pi, pj, 4, () => { ring(x, v, rows, pi, pj, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, pi, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0) });
+      add(pi, pj, 4, () => { ring(x, v, rows, pi, pj, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, pi, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) });
     items.sort((a, b) => a.band - b.band || a.i - b.i || a.sub - b.sub);
     const view = vp || { x: 0, y: 0, width: v.width, height: v.height }, sc = cache.scale, margin = 46 * s + 6;
     let next = 0;
@@ -930,6 +960,14 @@
           ell(x, p.x, p.y, 15 * s * flick, 7.5 * s * flick, "rgba(255,190,80," + +(.22 * dark).toFixed(3) + ")");
         }
         const pl = o.player;
+        if (o.torch && pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(Math.round(pl.x), Math.round(pl.y))) {
+          const q = Iso.toScreen(v, pl.x + .5, pl.y + .5), p = { x: q.x, y: q.y - up(rows, Math.round(pl.x), Math.round(pl.y)) - 8 * s };
+          if (!vp || (p.x + 26 * s >= vp.x && p.x - 26 * s <= vp.x + vp.width && p.y + 26 * s >= vp.y && p.y - 26 * s <= vp.y + vp.height)) {
+            const flick = 1 + Math.sin(t * 9) * .1; // a small fire's glow, dynamic only
+            ell(x, p.x, p.y, 22 * s * flick, 11 * s * flick, "rgba(255,170,60," + +(.18 * dark).toFixed(3) + ")");
+            ell(x, p.x, p.y, 11 * s * flick, 5.5 * s * flick, "rgba(255,190,80," + +(.2 * dark).toFixed(3) + ")");
+          }
+        }
         if (o.predator && pl && Number.isFinite(pl.x) && Number.isFinite(pl.y) && inside(Math.round(pl.x), Math.round(pl.y))) {
           const q = Iso.toScreen(v, pl.x + .5, pl.y + .5), p = { x: q.x - 15 * s, y: q.y - up(rows, Math.round(pl.x), Math.round(pl.y)) - 7 * s };
           if (!vp || (p.x + 8 * s >= vp.x && p.x - 8 * s <= vp.x + vp.width && p.y + 8 * s >= vp.y && p.y - 8 * s <= vp.y + vp.height)) drawEyes(x, p, s, t, dark);
@@ -951,6 +989,7 @@
     (o.lookouts || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "lookout"));
     (o.gardens || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, "garden:" + (t.ripe ? "ripe" : t.planted ? "growing" : "empty")));
     (o.benches || []).forEach(p => Array.isArray(p) && inside(p[0], p[1]) && put(p[0], p[1], "bench"));
+    if (o.raft && inside(o.raft.x, o.raft.y)) put(o.raft.x, o.raft.y, "raft");
     (o.racks || []).forEach(([i, j]) => inside(i, j) && put(i, j, "rack"));
     (o.traps || []).forEach(t => t && inside(t.x, t.y) && put(t.x, t.y, t.kind === "fishtrap" ? "fishtrap" : "snare"));
     (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
@@ -969,12 +1008,13 @@
         else if (k == "lookout") drawLookout(x, p, s);
         else if (k.startsWith("garden:")) drawGarden(x, p, s, k !== "garden:empty", k === "garden:ripe");
         else if (k == "bench") drawBench(x, p, s);
+        else if (k == "raft") drawRaft(x, p, s, o.raft?.hull ?? 100);
         else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
         else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
         else if (k == "snare" || k == "fishtrap") drawTrap(x, p, s, k);
         else if (k.startsWith("site:")) drawSite(x, p, s, k.slice(5).replace("!", ""), k.endsWith("!"));
         else if (k != "player") { drawAnimal(x, p, s, k, t); if (["deer", "boar", "goat", "turtle", "bird"].includes(k) && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, k, t) }
-        else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0) }
+        else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, pj) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0, !!o.torch) }
       }
     }, t, vp);
     finish();

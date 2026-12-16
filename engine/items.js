@@ -36,7 +36,12 @@
     clay: { name: "Clay", icon: "clay", words: ["clay"], from: "dig", get: ["Dig clay", "dig in a swamp or on the shore; a shovel digs faster and deeper"], ahead: "swamp", ages: "keep" },
     bricks: { name: "Clay bricks", icon: "bricks", words: ["bricks", "brick", "clay bricks"], from: "make", get: ["Make clay bricks", "2 clay makes 2 bricks; bricks pay the stone share of a building"], ahead: "swamp", make: { clay: 2 }, yields: 2, ages: "keep" },
     arrows: { name: "Arrows", icon: "arrows", words: ["arrows", "arrow"], from: "make", get: ["Make arrows", "1 wood and 1 feather make 3 arrows at a workbench"], ahead: "bench", make: { wood: 1, feathers: 1 }, yields: 3, bench: true, ages: "keep" },
-    medicine: { name: "Medicine", icon: "medicine", words: ["medicine"], from: "make", get: ["Make medicine", "grind 2 herbs in a mortar; treats injury and illness together"], ahead: "forage", make: { herbs: 2 }, mortar: true, ages: "keep" }
+    medicine: { name: "Medicine", icon: "medicine", words: ["medicine"], from: "make", get: ["Make medicine", "grind 2 herbs in a mortar; treats injury and illness together"], ahead: "forage", make: { herbs: 2 }, mortar: true, ages: "keep" },
+    rope: { name: "Rope", icon: "rope", words: ["rope", "ropes"], from: "make", get: ["Make rope", "twist 4 leaves into rope; lashes buildings and a raft together"], ahead: "forage", make: { leaves: 4 }, ages: "keep" },
+    salt: { name: "Salt", icon: "salt", words: ["salt"], from: "salt", get: ["Make salt", "boil seawater in a pot over a fire at the shore"], ahead: "water", ages: "keep" },
+    salted: { name: "Salted food", icon: "salted", words: ["salted food", "salted"], eat: { gain: 32, order: 3 }, life: { gone: 480 } },
+    torch: { name: "Torch", icon: "torch", words: ["torch", "torches"], from: "make", get: ["Make a torch", "1 wood and 2 leaves; light it to carry fire through the dark"], ahead: "forest", make: { wood: 1, leaves: 2 }, ages: "decay" },
+    raftpart: { name: "Raft parts", icon: "raftpart", words: ["raft parts", "raft part"], from: "make", get: ["Make raft parts", "2 planks, 1 rope and 2 wood at a workbench; three parts assemble a raft"], ahead: "bench", make: { planks: 2, rope: 1, wood: 2 }, bench: true, ages: "decay" }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = ITEMS;
   else globalThis.Items = ITEMS;

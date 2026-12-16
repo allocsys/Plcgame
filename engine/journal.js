@@ -16,7 +16,7 @@
 
   function journal(S) {
     const m = Mem.cleanMemory(S.mem), g = S.g;
-    const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days when a ship is passing, in dry weather (" + g.signalDays.length + " seen so far).")];
+    const out = [h("Goal"), p("Survive as long as you can. If you want off the island, light a signal fire on the rocks on " + Survival.ESCAPE_SIGNALS + " different days when a ship is passing, in dry weather (" + g.signalDays.length + " seen so far) — the safe road. Or build a raft (parts at a workbench, assembled on the shore) and launch: quicker, but the sea decides, and foul weather can lose you.")];
     if (g.over) out.push(p(Turn.endText(g), g.escaped ? "qdone" : "qfail"));
     out.push(h("Sky"), p("Today: " + Survival.WEATHER[Survival.weatherOf(g)].name + ". " + Survival.forecast(g).text));
     const moodLine = "Mood: " + Mood.band(g).kind + " (" + Math.round(Mood.moodOf(g)) + "/100)" + (Mood.report(g).length ? ", " + Mood.report(g).map(r => r.label + " for " + r.left + " more ticks").join(", ") : "") + ".";
@@ -30,6 +30,9 @@
       ...(g.benches || []).map(([x, y]) => "workbench at " + x + "," + y + " (advanced tools and arrows are made and mended there)")
     ];
     if (buildings.length) out.push(h("Buildings"), ul(buildings));
+    if (g.raft) out.push(h("Raft"), p("Your raft waits at " + g.raft.x + "," + g.raft.y + ", hull " + g.raft.hull + "/100. Launch odds in this weather, with what you carry: about " + Math.round(Survival.raftOdds(g) * 100) + "%. Food and clean water aboard steady her; a calm day and a sound hull are worth waiting for."));
+    else if ((g.inv.raftpart || 0) > 0) out.push(h("Raft"), p("Raft parts in the pack: " + g.inv.raftpart + "/" + Survival.RAFT_PARTS + ". Three parts assemble a raft on the shore."));
+    if (Survival.torchLit(g)) out.push(p("A torch burns in your hand (" + (g.torchUntil - g.time) + " ticks left)."));
     if ((g.traps || []).length) out.push(h("Traps"), ul(g.traps.map(t => Survival.TRAPS[t.kind].name + " at " + t.x + "," + t.y + ", set " + (g.time - t.set) + " ticks ago, " + t.uses + " checks left")));
     if (S.world) { // the island's wildlife, as drawn on the map: kinds and how to use them, no coordinates to beeline to
       const counts = {};

@@ -81,7 +81,13 @@
     clay: "M5 18c-1-5 3-10 8-10 4 0 7 3 6 7-1 3-4 5-8 5-3 0-5-1-6-2z M9 12c2-2 5-2 7 0",
     bricks: "M3 8h18v5H3z M3 15h18v5H3z M9 8v5 M15 15v5 M15 8v5 M9 15v5",
     arrows: "M4 20L16 8 M13 4l7-1-1 7-4-2z M4 20l1-5 M4 20l5-1 M8 16l-3 1 M12 12l-3 1",
-    medicine: "M9 3h6v4h4v6h-4v8H9v-8H5V7h4z M12 9v6 M9 12h6"
+    medicine: "M9 3h6v4h4v6h-4v8H9v-8H5V7h4z M12 9v6 M9 12h6",
+    rope: "M4 16c4-8 12-8 16 0 M4 16c5 3 11 3 16 0 M7 12l3 5 M12 10v7 M17 12l-3 5 M4 16l-1 4 M20 16l1 4",
+    salt: "M7 21l3-12h4l3 12z M9 9c0-3 6-3 6 0 M7 21h10 M10 15h.01 M14 18h.01 M12 12h.01",
+    salted: "M6 10c0-4 5-6 9-4s5 7 1 10-10 2-10-6z M9 4l1 2 M14 3l1 2 M18 6l2 1 M10 11h.01 M13 13h.01",
+    torch: "M10 21l2-9 M14 21l-2-9 M9 12h6 M12 3c1 2.4 3.4 3.8 3.4 6.4a3.4 3.4 0 0 1-6.8 0c0-1.4.7-2 1.4-2.7.3 1 .7 1.3 1.4 1.3 0-2-.7-3.4.6-5z",
+    raftpart: "M3 15h18 M5 15v4 M10 15v4 M15 15v4 M20 15v4 M3 19h18 M12 15V4 M12 4c3 1.6 5 4.6 6 9h-6",
+    raft: "M2 17h20 M4 17v3 M9 17v3 M14 17v3 M19 17v3 M2 20h20 M12 17V3 M12 3c4 2 6.4 6 7.4 12H12 M12 6c-3 2-5 5.4-6 9h6"
   };
   const NS = "http://www.w3.org/2000/svg";
   const ATTRS = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" };

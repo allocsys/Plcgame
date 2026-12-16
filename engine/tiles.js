@@ -31,6 +31,7 @@
     }
     if (Survival.lookoutAt(g, t.i, t.j)) return { kind: "plan", steps: [go(t.i, t.j), { act: "climb" }], label: "climb the lookout" };
     if (Survival.benchAt(g, t.i, t.j)) return { kind: "go", cmd: go(t.i, t.j), label: "go to the workbench" }; // tap a bench: walk there, then craft standing at it
+    if (g.raft && g.raft.x == t.i && g.raft.y == t.j) return { kind: "go", cmd: go(t.i, t.j), label: "go to the raft" }; // tap the raft: walk there; launching is never a tap
     const plot = Survival.gardenAt(g, t.i, t.j);
     if (plot) {
       if (Survival.gardenRipe(g, plot)) return { kind: "plan", steps: [go(t.i, t.j), { act: "harvest" }], label: "harvest the garden" };
@@ -59,8 +60,9 @@
     const firepit = Survival.firepitAt(g, i, j) ? ", stone firepit" : "", lookout = Survival.lookoutAt(g, i, j) ? ", lookout platform" : "";
     const plot = Survival.gardenAt(g, i, j), garden = plot ? ", garden plot" + (plot.planted == null ? ", empty" : Survival.gardenRipe(g, plot) ? " with ripe berries" : " with berries growing") : "";
     const bench = Survival.benchAt(g, i, j) ? ", workbench" : "";
+    const raft = g.raft && g.raft.x == i && g.raft.y == j ? ", your raft, hull " + g.raft.hull + " of 100" : "";
     const rack = Survival.rackAt(g, i, j) ? ", drying rack" + ((g.drying || []).some(d => d.x == i && d.y == j && g.time >= d.done) ? " with dried food ready" : (g.drying || []).some(d => d.x == i && d.y == j) ? " with food drying" : "") : "";
-    return Survival.TERRAIN[Survival.tile(world, i, j)].name + place + (a ? ", " + (a.kind === "bird" ? "bird's nest" : a.kind === "crab" ? "crabs" : a.kind) : "") + (trap ? ", " + Survival.TRAPS[trap.kind].name + " set" : "") + hut + store + firepit + lookout + garden + bench + rack + ["forage", "chop", "fish", "hunt", "gather", "dig"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
+    return Survival.TERRAIN[Survival.tile(world, i, j)].name + place + (a ? ", " + (a.kind === "bird" ? "bird's nest" : a.kind === "crab" ? "crabs" : a.kind) : "") + (trap ? ", " + Survival.TRAPS[trap.kind].name + " set" : "") + hut + store + firepit + lookout + garden + bench + raft + rack + ["forage", "chop", "fish", "hunt", "gather", "dig"].filter(k => Survival.spent(g, k, i, j)).map(k => ", " + SPENT[k]).join("") + (here ? ", you are here. Enter to make and use" : "") + ", " + i + "," + j;
   }
 
   const api = { action, describe };

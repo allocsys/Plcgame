@@ -38,7 +38,7 @@ Reply with ONLY JSON: {"narration":"1-2 short paragraphs, max 90 words","route":
 - Only if the player's message starts with [OPENING]: route [] and steps [], narrate the arrival on the shore, and add "bible" (2 sentences: who the castaway is, how they were wrecked, the tone). Do not invent places that are not on the MAP.
 - If the player's message starts with [STORY]: nothing to plan (route [] steps []). The engine has already shown what happened; write 1-2 sentences of mood for the listed moment, without stating outcomes or numbers.\n- Optional memory fields to keep the tale consistent: "memory": {"npcs":[{"name","note"}],"facts":["short fact"]} (ONLY new story facts, max 3; nothing about the map), and if the user message contains [SUMMARIZE] also "summary": at most 110 words that replace EARLIER EVENTS.
 - STATE names the weather now (clear, calm clear, overcast, fog, drizzle, rain, heatwave, cold snap, storm or thunderstorm; it changes over a few hours) and the sky signs for tomorrow, which are the castaway's guess and can be wrong. Let it colour the narration and, when it is bad or coming, favour a shelter, a fire, wood or filled containers. The engine decides what it does: rain and storms burn open fires down faster, cold chills you, heat makes you thirsty and food turn faster, fog hides what is around you, lightning can hurt you in the open, and a storm stops you lighting a fire in the open until you have a shelter. Never change the weather.
-- Escape is optional: a signal fire on the rocks, seen by passing ships on 3 different days, brings rescue. Never mention it unless the player asks about rescue.
+- Escape is optional: a signal fire on the rocks, seen by passing ships on 3 different days, brings rescue; or a raft (parts at a workbench, assembled on the shore) can be launched to sail for rescue, at the sea's mercy. Never mention either unless the player asks about rescue, and never launch a raft unasked.
 ACTIONS:
 ${Sv.menuText()}
 MAP (x across, y down; G grass, F forest, S sand, R rocks, M swamp, H hills, W water; water cannot be walked on):
@@ -77,7 +77,7 @@ ${m || "(no memory yet)"}`;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", hut: "Building a hut", storage: "Digging a storage pit", stash: "Stashing food", retrieve: "Fetching stored food", firepit: "Building a firepit", lookout: "Building a lookout", climb: "Climbing the lookout", garden: "Clearing a garden plot", plant: "Planting berries", harvest: "Harvesting berries", bench: "Building a workbench", dig: "Digging clay", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", gather: "Gathering stones", drink: "Drinking", boil: "Boiling water", fill: "Filling containers", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", rack: "Building a rack", dry: "Hanging food to dry", collect: "Collecting dried food", set: "Setting a trap", check: "Checking traps", search: "Searching", make: "Making", repair: "Mending", wear: "Dressing", strip: "Undressing", hut: "Building a hut", storage: "Digging a storage pit", stash: "Stashing food", retrieve: "Fetching stored food", firepit: "Building a firepit", lookout: "Building a lookout", climb: "Climbing the lookout", garden: "Clearing a garden plot", plant: "Planting berries", harvest: "Harvesting berries", bench: "Building a workbench", dig: "Digging clay", salt: "Boiling seawater", cure: "Salting food", light: "Lighting a torch", raft: "Building the raft", launch: "Launching the raft", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
   const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
@@ -123,7 +123,8 @@ ${m || "(no memory yet)"}`;
     { role: "user", content: "PLAYER (tapped, no AI): " + str(label, 80) },
     { role: "assistant", content: outcome(events, g, world).trim() }
   ];
-  const endText = (g, mode) => g.escaped ? "A ship answers your signal fires. You are rescued!" : "You did not survive: you " + (g.cause || "died") + "." + (mode === "permadeath" ? " This castaway is gone for good." : "");
+  const endText = (g, mode) => g.escaped ? (g.cause === "rescued by raft" ? "You sail beyond the horizon and a ship finds you. You are rescued!" : "A ship answers your signal fires. You are rescued!")
+    : "You did not survive: you " + (g.cause || "died") + "." + (mode === "permadeath" ? " This castaway is gone for good." : "");
 
   // ---- Item menu ----
   // Tapping a pack item opens a small menu instead of acting at once: what you can do with it right now (and why not, when you cannot) and a
@@ -191,7 +192,7 @@ ${m || "(no memory yet)"}`;
       }
       info = "You carry " + n + (item === "cooked" ? " cooked portions. " : " " + ITEM_NAMES[item].toLowerCase() + ". ") + "Each one restores " + E[item].gain + " hunger"
         + (Sv.spoiled(g, item) ? ", but the oldest has sat too long and smells off." : " and is safe to eat.")
-        + (item === "dried" ? " It keeps for about ten days." : item === "cooked" ? " Cooked food turns after a couple of days; dried food keeps far longer." : item === "berries" ? " Berries keep about three days." : "")
+        + (item === "dried" ? " It keeps for about ten days." : item === "salted" ? " Salted, it keeps about twenty days: the longest store there is, and good raft provisions." : item === "cooked" ? " Cooked food turns after a couple of days; dried food keeps far longer." : item === "berries" ? " Berries keep about three days." : "")
         + hungerNow;
     } else if (Sv.ITEMS[item].eat) {
       // What the character knows about the risk: someone who knows raw food is dangerous gets the odds (and a warning about old stock);
@@ -200,9 +201,10 @@ ${m || "(no memory yet)"}`;
       add("Eat raw", { act: "eat", item }, "+" + E[item].gain + " hunger, " + (know ? odds(risk) + " chance of illness" : "you are not sure it is safe"), none || notHungry, "eat raw " + item);
       add("Cook all raw food", "cook", "at a fire, then +" + E[Sv.ITEMS[item].eat.cooksTo].gain + " hunger each and safe", Sv.raw(g) < 1 ? "You have nothing raw to cook" : burning(g) ? "" : "No fire is burning");
       add("Hang to dry", "dry", "on a rack, about a day of dry weather; keeps about ten days dried", Sv.raw(g) < 1 ? "You have nothing raw to dry" : (g.racks || []).length ? "" : "You need a drying rack first");
+      add("Salt it", "cure", "1 salt cures 3 portions; salted food keeps about twenty days", Sv.raw(g) < 1 ? "You have nothing raw to salt" : g.inv.salt >= Math.ceil(Sv.raw(g) / 3) ? "" : "Needs " + Math.ceil(Sv.raw(g) / 3) + " salt (you have " + g.inv.salt + "; boil seawater at the shore)", "salt the food");
       add("Stash food in the pit", "stash", "ages at half rate in a storage pit", (g.stores || []).length ? none : "You need a storage pit first", "stash food in the pit");
       info = "You carry " + n + " raw " + item + ". Eaten raw it restores " + E[item].gain + " hunger, but " + (know ? "you know it can make you ill, about " + odds(risk) + " times." : "you cannot say whether it is safe.") + turned
-        + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + ". Raw " + item + " rots after about " + Math.round(Sv.ITEMS[item].life.gone / 24) + " days; dried on a rack it keeps about ten." + hungerNow;
+        + " Cooked at a fire it is safe and restores " + E[Sv.ITEMS[item].eat.cooksTo].gain + ". Raw " + item + " rots after about " + Math.round(Sv.ITEMS[item].life.gone / 24) + " days; dried on a rack it keeps about ten, salted about twenty." + hungerNow;
     } else if (item === "leaves" || item === "hides" || item === "feathers") {
       const garments = Object.entries(Sv.GARMENTS).filter(([, d]) => d.make && d.make[item]);
       if (item === "leaves") {
@@ -220,7 +222,9 @@ ${m || "(no memory yet)"}`;
         else add((left === 0 ? "Remake a " : "Make a ") + "fishing line", { act: "make", item: "line" }, "4 leaves, 1 wood; fishing is 15% likelier (" + t.uses + " uses)",
           left > 0 ? "You already have one (" + left + " uses left)" : lack0(4) || (g.inv.wood < 1 ? "Needs 1 wood (you have " + g.inv.wood + ")" : ""), "make a fishing line");
       }
-      if (item === "leaves") { toolAdd("rod"); toolAdd("bow"); }
+      if (item === "leaves") { toolAdd("rod"); toolAdd("bow");
+        add("Make rope", { act: "make", item: "rope" }, "4 leaves; lashes buildings (pays their leaf share) and raft parts", lack0(4), "make rope");
+        add("Make a torch", { act: "make", item: "torch" }, "1 wood and 2 leaves; carried flame for the dark", lack0(2) || (g.inv.wood < 1 ? "Needs 1 wood (you have " + g.inv.wood + ")" : ""), "make a torch"); }
       if (item === "feathers") { toolAdd("needle"); add("Make arrows", { act: "make", item: "arrows" }, "1 wood and 1 feather make 3 arrows at a workbench", n < 1 || g.inv.wood < 1 ? "Needs 1 wood and 1 feather" : Sv.benchHere(g) ? "" : "Needs a workbench: stand at one", "make arrows"); }
       if (item === "leaves" || item === "hides") { buildAdd("hut"); if (item === "leaves") { buildAdd("lookout"); buildAdd("garden"); } }
       info = "You carry " + n + " " + item + ". " + (item === "feathers" ? "Feathers come from birds' nests and hunted birds; six of them and two leaves sew a feather cloak, warm and rain-shedding, one with leaves makes a sewing kit that halves garment costs, and one with wood fletches 3 arrows at a workbench. " : item === "leaves" ? "A bed of leaves makes sleeping on open ground bearable (a shelter already has a floor), twisted leaves make a fishing line, and leaves string a fishing rod or a bow at a workbench. " : "Hides come from deer, boar and goats. ")
@@ -252,7 +256,8 @@ ${m || "(no memory yet)"}`;
       info = "You carry " + n + " herbs. One treats an injury or an illness; two ground in a mortar make medicine that treats both together. Foraging finds them, most often in swamps.";
     } else if (item === "planks") {
       buildAdd("hut"); buildAdd("storage"); buildAdd("lookout"); buildAdd("garden"); buildAdd("bench");
-      info = "You carry " + n + " planks, sawn while chopping with a saw. Planks pay the wood share of any building, and are spent before logs.";
+      add("Make raft parts", { act: "make", item: "raftpart" }, "2 planks, 1 rope and 2 wood at a workbench; 3 parts assemble a raft", n < 2 || g.inv.rope < 1 || g.inv.wood < 2 ? "Needs 2 planks, 1 rope and 2 wood" : Sv.benchHere(g) ? "" : "Needs a workbench: stand at one", "make raft parts");
+      info = "You carry " + n + " planks, sawn while chopping with a saw. Planks pay the wood share of any building, and are spent before logs. With rope and wood at a workbench they also become raft parts.";
     } else if (item === "clay") {
       add("Make clay bricks", { act: "make", item: "bricks" }, "2 clay make 2 bricks; bricks pay the stone share of a building", n < 2 ? "Needs 2 clay (you have " + n + ")" : "", "make clay bricks");
       info = "You carry " + n + " clay, dug from a swamp or wet shore sand (a shovel digs faster and deeper). Two lumps shape into 2 bricks.";
@@ -266,6 +271,22 @@ ${m || "(no memory yet)"}`;
       add("Treat wounds", "treat", "uses 1 medicine: injury and illness together", none || (g.injury || g.illness ? "" : "You are not hurt or ill"));
       add("Make medicine", { act: "make", item: "medicine" }, "grind 2 herbs in a mortar", g.inv.herbs < 2 ? "Needs 2 herbs (you have " + g.inv.herbs + ")" : Sv.hasTool(g, "mortar") ? "" : "Needs a mortar (made at a workbench)", "make medicine");
       info = "You carry " + n + " medicine, ground from herbs in a mortar. One dose eases an injury and an illness together, better than a raw herb.";
+    } else if (item === "rope") {
+      add("Make raft parts", { act: "make", item: "raftpart" }, "2 planks, 1 rope and 2 wood at a workbench; 3 parts assemble a raft", n < 1 || g.inv.planks < 2 || g.inv.wood < 2 ? "Needs 2 planks, 1 rope and 2 wood" : Sv.benchHere(g) ? "" : "Needs a workbench: stand at one", "make raft parts");
+      if (g.raft && g.raft.hull < 100) add("Mend the raft", "raft", "1 raft part and 1 rope at the raft", n < 1 || g.inv.raftpart < 1 ? "Needs 1 raft part and 1 rope" : "", "mend the raft");
+      buildAdd("hut"); buildAdd("lookout"); buildAdd("garden");
+      info = "You carry " + n + " rope, twisted from leaves. Rope lashes a building where leaves would bind (it pays the leaf share, spent first), and with planks and wood at a workbench it becomes raft parts.";
+    } else if (item === "salt") {
+      add("Salt raw food", "cure", "1 salt cures 3 portions; salted food keeps about twenty days", Sv.raw(g) < 1 ? "You have nothing raw to salt" : n >= Math.ceil(Sv.raw(g) / 3) ? "" : "Needs " + Math.ceil(Sv.raw(g) / 3) + " salt (you have " + n + ")", "salt the food");
+      info = "You carry " + n + " salt, boiled down from seawater in a clay pot at the shore. Rubbed into raw food it keeps it about twenty days, far longer than drying, with no rack or fire needed.";
+    } else if (item === "torch") {
+      add("Light a torch", "light", "carried flame for about 10 ticks: lights the dark, keeps predators mostly off, makes the cave safe", none || (Sv.torchLit(g) ? "A torch is already burning" : ""), "light a torch");
+      add("Make a torch", { act: "make", item: "torch" }, "1 wood and 2 leaves", g.inv.wood < 1 || g.inv.leaves < 2 ? "Needs 1 wood and 2 leaves" : "", "make a torch");
+      info = "You carry " + n + " torch" + (n > 1 ? "es" : "") + ". Lit, a torch is a small fire in the hand for about 10 ticks: work in the dark goes as by a fire, night predators keep mostly off, and the cave is safe to search. Rain, storm and sleep put it out." + (Sv.torchLit(g) ? " One burns now (" + (g.torchUntil - g.time) + " ticks left)." : "");
+    } else if (item === "raftpart") {
+      add("Assemble the raft", "raft", Sv.RAFT_PARTS + " parts lashed together on the shore", g.raft ? "You already have a raft" : n < Sv.RAFT_PARTS ? "Needs " + Sv.RAFT_PARTS + " raft parts (you have " + n + ")" : "", "build a raft");
+      if (g.raft) add("Launch the raft", "launch", "sail for rescue; odds about " + Math.round(Sv.raftOdds(g) * 100) + "% in this weather with what you carry", "", "launch the raft");
+      info = "You carry " + n + " raft part" + (n > 1 ? "s" : "") + ", made at a workbench from planks, rope and wood. " + Sv.RAFT_PARTS + " parts assemble a raft on the shore; launching sails for rescue at the sea's mercy, where signal fires are the safe road.";
     } else info = "You carry " + n + " " + ITEM_NAMES[item].toLowerCase() + ".";
     const get = GATHER[item];
     if (get) add(get[0], get[1], get[2]);
@@ -357,6 +378,11 @@ ${m || "(no memory yet)"}`;
     dig: ["Wet earth under the nails.", "The clay comes up clean."],
     plant: ["Berries pressed into dark soil.", "Now rain and patience."],
     harvest: ["Ripe berries, warm from the sun.", "The plot pays back its planting."],
+    salt: ["Steam, brine and patience.", "The pot boils down to white crystals."],
+    cure: ["Salt worked into every cut.", "Food put by for leaner days."],
+    light: ["Flame in hand against the dark.", "The torch spits and steadies."],
+    raft: ["Lashing by lashing, a way off.", "Timbers bound against the sea."],
+    launch: ["Surf, spray and open water.", "The island falls behind."],
     wait: ["The tide creeps along the shore.", "Clouds drift by."]
   };
   function narrate(events, g, world, rng = Sv.seeded(world.seed + g.time)) {
