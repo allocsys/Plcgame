@@ -6,6 +6,7 @@
 //  get            [menu label, hint] for gathering more
 //  eat            { gain, order, cooksTo? } food: hunger restored, and which is eaten first (lowest). cooksTo = raw: spoils, can make you ill
 //  ahead          the kind of place where it is gathered, for items the planner collects before setting out
+//  risky          gathering it can hurt, so it is only gathered ahead by someone fit
 //  ages           what happens in an abandoned camp: "keep", "decay" (slowly) or nothing (rots)
 (function () {
   "use strict";
@@ -17,7 +18,7 @@
     cooked: { name: "Cooked food", icon: "pot", words: [], eat: { gain: 40, order: 1 } },
     herbs: { name: "Herbs", icon: "herb", words: ["herbs", "herb"], from: "forage", get: ["Gather herbs", "forage, most herbs are in swamps"] },
     leaves: { name: "Leaves", icon: "leaf", words: ["leaves"], from: "forage", get: ["Gather leaves", "forage, most leaves are under trees"], ahead: "forage" },
-    hides: { name: "Hides", icon: "hide", words: ["hides", "hide"], from: "hunt", get: ["Hunt for hides", "deer and boar give a hide"], ages: "keep" }
+    hides: { name: "Hides", icon: "hide", words: ["hides", "hide"], from: "hunt", get: ["Hunt for hides", "deer and boar give a hide"], ahead: "game", risky: true, ages: "keep" }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = ITEMS;
   else globalThis.Items = ITEMS;

@@ -6,12 +6,13 @@
   "use strict";
   // Items gathered ahead (items.js `ahead`): the act that yields each and the kind of place it needs.
   const Items = typeof module !== "undefined" && module.exports ? require("./items.js") : globalThis.Items;
-  const MATERIALS = Object.fromEntries(Object.entries(Items).filter(([, it]) => it.ahead).map(([k, it]) => [k, { act: it.from, kind: it.ahead }]));
+  const MATERIALS = Object.fromEntries(Object.entries(Items).filter(([, it]) => it.ahead).map(([k, it]) => [k, { act: it.from, kind: it.ahead, risky: it.risky }]));
   // Materials to collect before carrying out `todo`: [{ item, total, redundant: [steps the trip makes unnecessary] }].
   // Only worth doing ahead when the step that needs it is reached after travelling, or several steps draw on it.
   function shortfalls(s, todo, q) {
     const out = [];
     for (const item of Object.keys(MATERIALS)) {
+      if (MATERIALS[item].risky && !q.fit(s)) continue; // no hunting ahead for someone hurt or worn out; the step itself can still try
       let total = 0, away = false, users = 0, far = false;
       const redundant = [];
       for (const st of todo) {

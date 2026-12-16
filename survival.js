@@ -798,7 +798,8 @@
       travels: (s, act) => !!approach(s, world, act),
       within: (s, kind, steps) => !!findNear(world, s, kind, steps),
       isNight, weather: weatherOf, WOOD, LOW, BED, GARMENTS, HEAVY, overheating, knows, bedHere, builder, dayNum,
-      home: s => !!homeShelter(s, world)
+      home: s => !!homeShelter(s, world),
+      fit: s => !s.injury && !s.illness && s.energy >= 35 && !Cd.shuns(s, "hunt")
     };
     const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
     // Carry out one step, doing whatever it needs first. needs = interrupt the work for hunger, thirst, cold or exhaustion.
