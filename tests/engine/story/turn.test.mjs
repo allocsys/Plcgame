@@ -317,6 +317,19 @@ test("timeline: a long plan is squeezed under the time cap", () => {
   assert.ok(total > 0 && total <= T.PLAY_MAX_MS + 6);
 });
 
+test("pacing: a work step carries the walking pace per tick, so companions walk at walking pace while the hero works", () => {
+  const ev = [{ act: "sleep", ok: true, msg: "", notes: [], t: 8, at: 0, v: {} }];
+  const step = pace => T.timeline(ev, [[0, 0]], { t: 0, v: {} }, 1, pace)[0];
+  const n = step("normal");
+  assert.equal(n.kind, "work");
+  assert.equal(n.tickMs, T.STEP_MS, "one game tick per walked tile");
+  assert.ok(n.ms / n.tickMs >= n.t1 - n.t0, "companions finish their moves before the step ends");
+  assert.ok(step("slow").tickMs > n.tickMs && n.tickMs > step("fast").tickMs, "the Pace setting scales it");
+  // A long plan squeezed under the cap keeps the same ratio of tick pace to step length.
+  const long = T.timeline(Array.from({ length: 40 }, (_, i) => ({ act: "sleep", ok: true, msg: "", notes: [], t: (i + 1) * 8, at: 0, v: {} })), [[0, 0]], { t: 0, v: {} });
+  assert.ok(long[0].tickMs < n.tickMs && long[0].ms / long[0].tickMs >= 8, "squeezed: " + long[0].tickMs);
+});
+
 test("item menu: every item offers a way to get more, even with an empty pack", () => {
   const { world, g } = T.fresh(7);
   for (const k of Object.keys(g.inv)) g.inv[k] = 0;
