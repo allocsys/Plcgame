@@ -334,12 +334,20 @@ test("pacing: a walk takes real time, a campfire about three seconds, a long pla
   const trail = Array.from({ length: 6 }, (_, i) => [i, 0]);
   const walk = T.timeline([{ act: "goto", ok: true, msg: "", notes: [], t: 5, at: 5, v: v(90) }], trail, { t: 0, v: v(100) })[0];
   assert.equal(walk.kind, "walk");
-  assert.ok(walk.ms >= 1500, "5 tiles must not flash by: " + walk.ms);
+  assert.ok(walk.ms >= 2800, "5 tiles must not flash by: " + walk.ms);
   const fire = T.timeline([{ act: "fire", ok: true, msg: "", notes: [], t: 3, at: 0, v: v(90) }], [[0, 0]], { t: 0, v: v(100) })[0];
-  assert.ok(fire.kind == "work" && fire.ms >= 3000 && fire.ms <= 4000, "fire " + fire.ms);
+  assert.ok(fire.kind == "work" && fire.ms >= 6000 && fire.ms <= 9000, "fire " + fire.ms);
   const sleep = T.timeline([{ act: "sleep", ok: true, msg: "", notes: [], t: 8, at: 0, v: v(90) }], [[0, 0]], { t: 0, v: v(100) })[0];
-  assert.ok(sleep.ms > fire.ms && sleep.ms <= 7000);
-  assert.ok(T.PLAY_MAX_MS >= 25000);
+  assert.ok(sleep.ms > fire.ms && sleep.ms <= 14000);
+  assert.ok(T.PLAY_MAX_MS >= 120000);
+});
+
+test("pacing: ten ordinary jobs take well over a minute, and the Pace setting scales them", () => {
+  const ev = Array.from({ length: 10 }, (_, i) => ({ act: "chop", ok: true, msg: "", notes: [], t: (i + 1) * 3, at: 0, v: {} }));
+  const total = pace => T.timeline(ev, [[0, 0]], { t: 0, v: {} }, 1, pace).reduce((n, s) => n + (s.ms || 0), 0);
+  assert.ok(total("normal") >= 60000, "normal " + total("normal"));
+  assert.ok(total("slow") > total("normal") && total("normal") > total("fast"));
+  assert.equal(total("nonsense"), total("normal"));
 });
 
 test("pacing: easing is monotonic from 0 to 1, and reduce-motion no longer skips playback", () => {

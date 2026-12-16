@@ -77,19 +77,22 @@ ${m || "(no memory yet)"}`;
   const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", boil: "Boiling water", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", stoke: "Stoking the fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", bed: "Making a bed", make: "Sewing", wear: "Dressing", strip: "Undressing", wait: "Waiting" };
   // Pacing: about 0.4 s per tile walked; work takes 1 s plus 0.8 s per hour of game time (a campfire, 3 hours, is about 3.4 s). One step is capped, and the
   // whole playback is squeezed under PLAY_MAX_MS when a plan is long (a tap on the world skips it anyway).
-  const STEP_MS = 380, WALK_MAX_MS = 9000, WORK_BASE_MS = 1000, WORK_TICK_MS = 800, WORK_MAX_MS = 7000, PLAY_MAX_MS = 30000;
+  const STEP_MS = 600, WALK_MAX_MS = 14000, WORK_BASE_MS = 2200, WORK_TICK_MS = 1700, WORK_MAX_MS = 14000, PLAY_MAX_MS = 150000;
+  // The Pace setting scales every walk and job (Slow, Normal, Fast).
+  const PACE = { slow: 1.5, normal: 1, fast: 0.5 };
   // Gentle ease in and out for a walk (half way between linear and smoothstep), so the castaway sets off and arrives instead of gliding.
   const ease = p => { const q = Math.max(0, Math.min(1, p)); return q + (q * q * (3 - 2 * q) - q) * 0.5; };
   // Whether playback is skipped. The phone's reduce-motion setting is NOT a reason: walking and work are the game, not decoration (that setting only
   // drops the fades and the weather overlay, in the stylesheet). Skipped for ?fast, a hidden page, or no animation frames.
   const instantPlayback = ({ fast, frames, hidden } = {}) => !!fast || !frames || !!hidden;
-  function timeline(events, trail, start, seed = 1) {
+  function timeline(events, trail, start, seed = 1, pace = "normal") {
+    const k = PACE[pace] || 1;
     const out = [];
     let at = 0, t = start.t, v = start.v;
     for (const [n, ev] of (events || []).entries()) {
       const end = { t1: ev.t ?? t, v1: ev.v || v }, to = ev.at ?? at;
-      if (to > at) out.push({ kind: "walk", trail: trail.slice(at, to + 1), t0: t, v0: v, ...end, ms: Math.min(WALK_MAX_MS, (to - at) * STEP_MS) });
-      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, ms: Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS), ok: !!ev.ok, stages: Steps.stagesFor(ev.act, { seed: seed * 31 + t * 7 + n, ticks: end.t1 - t, ok: !!ev.ok, label: WORK[ev.act] }) });
+      if (to > at) out.push({ kind: "walk", trail: trail.slice(at, to + 1), t0: t, v0: v, ...end, ms: Math.round(k * Math.min(WALK_MAX_MS, (to - at) * STEP_MS)) });
+      else if (end.t1 > t) out.push({ kind: "work", act: ev.act, label: WORK[ev.act] || "Resting", t0: t, v0: v, ...end, ms: Math.round(k * Math.min(WORK_MAX_MS, WORK_BASE_MS + (end.t1 - t) * WORK_TICK_MS)), ok: !!ev.ok, stages: Steps.stagesFor(ev.act, { seed: seed * 31 + t * 7 + n, ticks: end.t1 - t, ok: !!ev.ok, label: WORK[ev.act] }) });
       at = to; t = end.t1; v = end.v1;
       const lines = logLines([ev]);
       if (lines.length) out.push({ kind: "say", lines });
@@ -333,6 +336,6 @@ ${m || "(no memory yet)"}`;
     return save;
   }
 
-  const api = { stageAt: Steps.stageAt, ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, MAX_LEGACY };
+  const api = { stageAt: Steps.stageAt, ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, PACE, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, MAX_LEGACY };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();
