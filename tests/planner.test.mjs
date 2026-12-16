@@ -65,3 +65,20 @@ test("tiredness: rest before work starts to suffer, or stop when there is no tim
   const t = game({ energy: 40 }), r = run(t, [{ act: "chop", want: { item: "wood", n: 30 } }]);
   assert.ok(r.events.some(e => e.act === "sleep") || r.stopped === "needs");
 });
+
+test("hunger interrupts sooner the harder food is to get", () => {
+  const first = (hunger, inv, time = 0) => {
+    const s = game({ hunger, time }); Object.assign(s.inv, inv);
+    return msgs(run(s, [{ act: "chop" }])).some(m => m.startsWith("I'm getting hungry"));
+  };
+  assert.equal(first(45, { berries: 3 }), false); // ready food: not yet
+  assert.equal(first(38, { fish: 1 }), true);     // only raw: a bit sooner
+  assert.equal(first(45, {}), true);              // nothing: sooner still
+  assert.equal(first(60, {}), false);
+  assert.equal(first(60, { wood: 9 }, 13), true); // nothing and night coming
+});
+
+test("work that gets food is not interrupted to get food", () => {
+  const s = game({ hunger: 45 }), r = run(s, [{ act: "forage" }]);
+  assert.ok(!msgs(r).some(m => m.startsWith("I'm getting hungry")), msgs(r).join("\n"));
+});

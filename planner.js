@@ -25,16 +25,48 @@
     }
     return out;
   }
-  // Checked before each attempt at a piece of work. below = start caring; step = how to deal with it; enough = stop dealing with it.
-  // takes = the act whose full time must still fit in this command; fail = said when the work stops because the need is still under LOW.
+  // How hard is it to deal with a need right now? "ready" (in the pack or right here), "raw" (needs cooking), "find" (has to be looked for
+  // or walked to) or "hard" (looked for at night, or with night coming, in cold or in a storm). The harder, the sooner he acts (`below`).
+  const harsh = (s, q) => q.isNight(s.time) || q.isNight(s.time + DUSK_AHEAD) || ["cold", "storm"].includes(q.weather(s));
+  const DUSK_AHEAD = 4; // hours: food is sorted out before dark, not after
+  const away = (s, q) => harsh(s, q) ? "hard" : "find";
+  const stocked = s => Object.keys(Items).some(k => Items[k].eat && s.inv[k] > 0);
+  // Checked before each attempt at a piece of work.
+  //  supply  how hard the need is to meet now          below  the level he reacts at, for each answer
+  //  step    how to deal with it                       enough stop dealing with it
+  //  takes   the act whose full time must still fit    fail   said when the work stops because of this need
+  //  busy    goals that already deal with it           feeds  true if an act brings in what is missing
   const NEEDS = [
-    { key: "thirst", below: 35, enough: 50, busy: ["drink", "boil"], step: { act: "drink" }, say: "I'm getting thirsty, so I stop for a drink first." },
-    { key: "hunger", below: 35, enough: 50, busy: ["eat", "cook"], step: { act: "eat" }, say: "I'm getting hungry, so I sort out some food first.", fail: "I'm too hungry to keep this up and I can't find anything to eat." },
-    { key: "warmth", below: 25, enough: 26, step: { act: "fire" }, say: "I'm getting cold, so I warm up first.", skip: (s, q) => q.fireNear(s) },
-    { key: "energy", below: 25, enough: 40, takes: "sleep", step: { act: "sleep" }, say: "I'm worn out, so I rest before going on.", fail: "I'm too worn out to keep this up. I need to sleep." }
+    { key: "thirst", below: { ready: 35, find: 50, hard: 60 }, enough: 50, supply: (s, q) => q.within(s, "drink", 4) ? "ready" : away(s, q),
+      busy: ["drink", "boil"], step: { act: "drink" }, say: "I'm getting thirsty, so I stop for a drink first.", fail: "I'm too thirsty to keep this up and there's no water I can get to." },
+    { key: "hunger", below: { ready: 35, raw: 40, find: 50, hard: 65 }, enough: 50,
+      supply: (s, q) => Object.keys(Items).some(k => Items[k].eat && !Items[k].eat.cooksTo && s.inv[k] > 0) ? "ready" : stocked(s) ? "raw" : away(s, q),
+      busy: ["eat", "cook"], feeds: (s, act) => !stocked(s) && Object.values(Items).some(it => it.eat && it.from === act),
+      step: { act: "eat" }, say: "I'm getting hungry, so I sort out some food first.", fail: "I'm too hungry to keep this up and I can't find anything to eat." },
+    { key: "warmth", below: { ready: 25 }, enough: 26, step: { act: "fire" }, say: "I'm getting cold, so I warm up first.", skip: (s, q) => q.fireNear(s) },
+    { key: "energy", below: { ready: 25, find: 30, hard: 40 }, enough: 40, supply: (s, q) => q.within(s, "shelter", 3) || q.within(s, "bed", 3) ? "ready" : away(s, q),
+      takes: "sleep", step: { act: "sleep" }, say: "I'm worn out, so I rest before going on.", fail: "I'm too worn out to keep this up. I need to sleep." }
   ];
+  // Work that can't wait is only interrupted at the normal limit: what gets him food or water, a fire or shelter against the cold, and the
+  // wood for them.
+  function essential(s, act, goal, q) {
+    if (["eat", "cook", "drink", "boil"].includes(goal)) return true;
+    if (goal === "shelter" && harsh(s, q)) return true;
+    if (goal === "fire" && (harsh(s, q) || s.warmth < 50)) return true;
+    return act === "chop" && harsh(s, q) && !q.fireNear(s) && s.inv.wood < q.WOOD.fire + q.WOOD.shelter;
+  }
   // Acts marked `labour` are hard enough that a need comes first. Eating, drinking, sleeping and the like are never interrupted.
-  const pressing = (s, act, goal, q) => q.acts[act]?.labour ? NEEDS.filter(n => s[n.key] < n.below && !n.busy?.includes(goal) && !n.skip?.(s, q)) : [];
+  // Returns [{ need, below, early }]: early = he is dropping work sooner than usual because help is far off.
+  function pressing(s, act, goal, q) {
+    if (!q.acts[act]?.labour) return [];
+    const out = [];
+    for (const need of NEEDS) {
+      if (need.busy?.includes(goal) || need.feeds?.(s, act) || need.skip?.(s, q)) continue;
+      const level = essential(s, act, goal, q) ? "ready" : need.supply?.(s, q) || "ready", below = need.below[level];
+      if (s[need.key] < below) out.push({ need, below, early: level === "hard" });
+    }
+    return out;
+  }
 
   const api = { MATERIALS, NEEDS, shortfalls, pressing };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

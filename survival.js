@@ -779,7 +779,9 @@
     const q = {
       acts: ACTS, fireNear, sheltered,
       hasNear: (s, kind) => !!findNear(world, s, kind),
-      travels: (s, act) => !!approach(s, world, act)
+      travels: (s, act) => !!approach(s, world, act),
+      within: (s, kind, steps) => !!findNear(world, s, kind, steps),
+      isNight, weather: weatherOf, WOOD
     };
     const say = (ok, msg) => events.push({ act: "plan", ok, msg, notes: [] });
     // Carry out one step, doing whatever it needs first. needs = interrupt the work for hunger, thirst, cold or exhaustion.
@@ -823,16 +825,18 @@
     }
     // Deal with anything pressing before working on. false = the work has to be dropped.
     function tend(act, goal) {
-      for (const need of Pl.pressing(s, act, goal, q)) {
+      for (const { need, below, early } of Pl.pressing(s, act, goal, q)) {
         if (stopped || s.over) continue;
         const fits = !need.takes || ctx.budget >= ACTS[need.takes].ticks; // no time left to deal with it: only the fail check below applies
         if (fits) say(true, need.say);
-        for (let i = 0; fits && i < 3 && s[need.key] < need.enough && !stopped && !s.over; i++) {
+        const enough = Math.max(need.enough, below);
+        for (let i = 0; fits && i < 3 && s[need.key] < enough && !stopped && !s.over; i++) {
           const before = s[need.key];
           achieve(need.step, false);
           if (s[need.key] <= before) break;
         }
-        if (need.fail && s[need.key] < LOW && !stopped && !s.over) { say(false, need.fail); stopped = "needs"; }
+        // Still badly off, or help is far and it did not work: the job is left for later.
+        if (need.fail && s[need.key] < (early ? need.below.find : LOW) && !stopped && !s.over) { say(false, need.fail); stopped = "needs"; }
       }
       return !stopped && !s.over;
     }
