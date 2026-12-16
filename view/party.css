@@ -93,6 +93,7 @@
 .pqueue li span{flex:1;min-width:0}
 .pqueue li button{min-width:44px;min-height:44px;padding:0;border-radius:99px}
 .pqueue li.now{border-style:dashed;color:var(--mute)}
+.pprop.on{border-color:var(--lamp);color:var(--lamp);font-weight:700}
 .pwork summary{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
   border:1px solid #ffffff1f;border-radius:99px;font-weight:700}
 .pwork summary::after{content:"▾";color:var(--lamp)}

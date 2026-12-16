@@ -100,6 +100,7 @@ export const jobLabel = e => {
 };
 // Only work and rest can wait in line; stances and sharing happen at once.
 export const queueable = p => ["do", "go", "rest"].includes(p.kind);
+export const SHARE_MAX = 6; // jobs picked at once for sharing out
 // Sharing is one-to-one, so the whole-party panel leaves it out.
 export const GROUP_PROPOSALS = PROPOSALS.filter(p => p.proposal.kind !== "share");
 

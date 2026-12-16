@@ -4,6 +4,7 @@
 // orders (M5) parse here too. parse() in intent-parse.js is untouched, so a
 // lone hero's commands read exactly as before; the UI/planner branch routes
 // a parsed proposal to persuade(). Anything not plain returns null.
+import { TOGETHER_ACTS } from "../actors/talk.js";
 import { PLACES } from "./intent-patterns.js";
 
 // Verbs a companion can be asked to do, mapped to engine acts. Every act the
@@ -68,8 +69,13 @@ export function parseProposal(text, names = []) {
   const everyone = t.match(/^(?:(?:ask|tell|get) )?(?:everyone|everybody|all of you|all)(?: to)?[, ]+(.+)$/)
     || t.match(/^(?:ask|tell|get) (?:everyone|everybody|all of you) to (.+)$/);
   if (everyone) {
-    const proposal = parseRest(everyone[1].trim());
-    return proposal && proposal.kind !== "share" ? { who: null, all: true, proposal } : null;
+    const said = everyone[1].trim().replace(/ together$/, "");
+    const proposal = parseRest(said);
+    if (proposal) return proposal.kind === "share" ? null
+      : { who: null, all: true, proposal: TOGETHER_ACTS.includes(proposal.act) && !proposal.queue ? { ...proposal, together: true } : proposal };
+    // "everyone chop wood, gather stones and fetch water": several jobs, shared out.
+    const acts = said.split(/\s*(?:,|\band\b)\s*/).filter(Boolean).map(part => DO[part]);
+    return acts.length > 1 && acts.length <= 6 && acts.every(Boolean) ? { who: null, all: true, split: acts } : null;
   }
   for (const name of names) {
     const n = esc(String(name).toLowerCase().split(" ")[0]);

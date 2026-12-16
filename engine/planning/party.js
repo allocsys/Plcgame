@@ -83,7 +83,8 @@ export function cleanTask(v, time = 0) {
 export function cleanOrder(v, time = 0) {
   if (!v || typeof v !== "object" || !["do", "go", "rest", "share", "feed", "split"].includes(v.kind)) return null;
   const str = (x, n) => typeof x === "string" ? x.slice(0, n) : null;
-  return { kind: v.kind, act: str(v.act, 30), to: str(v.to, 30), at: isInt(v.at) ? clamp(v.at, 0, time) : time };
+  return { kind: v.kind, act: str(v.act, 30), to: str(v.to, 30), at: isInt(v.at) ? clamp(v.at, 0, time) : time,
+    ...(v.together === true && { together: true }) };
 }
 
 export function cleanQueue(v) {
@@ -214,7 +215,13 @@ export function candidatesFor(s, actor, world) {
 
   // An accepted order from the hero outranks routine work, not survival.
   const order = actor.order;
-  if (order?.kind === "do" && order.act) job(order.act, 92, "as " + actorName(hero) + " asked", { ordered: true });
+  // "Together" (todo #6): everyone works the same spot, the nearest to the
+  // hero that is not nearly stripped, so no claim is taken. When all of it is
+  // run down, each falls back to the ordinary pick of their own tile.
+  const spot = order?.together && world && GATHER.includes(order.act) ? findWhere(world, actorView(s, hero),
+    (x, y) => atKind(view, world, APPROACH[order.act], x, y) && usedAt(s, order.act, x, y) < stockCap(s, order.act) * 0.75) : null;
+  if (spot) add(order.act, 92, "together, as " + actorName(hero) + " asked", { ordered: true, x: spot[0], y: spot[1] });
+  else if (order?.kind === "do" && order.act) job(order.act, 92, "as " + actorName(hero) + " asked", { ordered: true });
   else if (order?.kind === "go" && order.to && world) {
     const t = findNear(world, view, order.to);
     if (t) add("goto", 92, "as " + actorName(hero) + " asked", { x: t[0], y: t[1], ordered: true });

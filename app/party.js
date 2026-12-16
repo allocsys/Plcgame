@@ -9,7 +9,7 @@ import Intent from "../engine/planning/intent.js";
 import Hud from "../engine/story/hud.js";
 import PartyView from "../view/ui/party.js";
 import { cardFor, companionsOf } from "./party-data.js";
-import { arrivalLine, controlsOff, outcomeLine, proposalLabel, rationLabel } from "../view/ui/party-model.js";
+import { arrivalLine, controlsOff, jobLabel, outcomeLine, proposalLabel, rationLabel } from "../view/ui/party-model.js";
 
 export { cardFor };
 
@@ -233,13 +233,17 @@ export function createParty(D) {
         if (off()) return;
         const outcomes = [], counters = [];
         for (const a of companions()) {
-          const res = propose(a, proposal, label, false);
+          const res = propose(a, proposal.kind === "do" ? { ...proposal, together: true } : proposal, label, false);
           if (!res) continue;
           const name = Survival.actorName(a);
           outcomes.push(outcomeLine(name, res, proposal));
           if (res.outcome === "counter") counters.push({ id: a.id, name, counter: res.counter });
         }
         openEveryone({ from: state.from, outcomes, counters });
+      },
+      onShareOut: acts => {
+        if (off()) return;
+        openEveryone({ from: state.from, outcomes: shareOut(acts) });
       },
       onAcceptCounter: c => {
         const real = actorById(c.id);
@@ -251,6 +255,18 @@ export function createParty(D) {
       },
       onBack: () => openActor(state.from)
     });
+  }
+
+  // Several jobs at once: the engine picks who to ask for each; this reports.
+  function shareOut(acts) {
+    D.add("you", "> Everyone, share the work: " + acts.map(act => jobLabel({ kind: "do", act }).toLowerCase()).join(", ") + ".");
+    const lines = Survival.shareOutJobs(g(), acts).map(j => {
+      const job = jobLabel({ kind: "do", act: j.act }).toLowerCase();
+      return j.id == null ? "Nobody takes on: " + job + "." : j.name + " takes it on: " + job + (j.queued ? ", after their other work." : ".");
+    });
+    for (const line of lines) D.add("n", line);
+    D.persist(); D.ui();
+    return lines;
   }
 
   function setRationFromText(key) {
@@ -291,9 +307,10 @@ export function createParty(D) {
     if (!parsed) return false;
     if (parsed.ration) { D.add("you", "> " + text); setRationFromText(parsed.ration); return true; }
     // "everyone gather stones": the same proposal to each living companion, each answering for themselves.
-    if (parsed.all && parsed.proposal) {
+    if (parsed.all) {
       const crew = companions();
       if (!crew.length) return false;
+      if (parsed.split) { shareOut(parsed.split); return true; }
       for (const a of crew) propose(a, parsed.proposal, text.replace(/^(?:(?:ask|tell|get) )?(?:everyone|everybody|all of you|all)(?: to)?[, ]*/i, ""), false);
       return true;
     }
