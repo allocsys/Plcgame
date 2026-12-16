@@ -4,6 +4,8 @@
 // Loaded by index.html (global `Survival`) and by the tests (CommonJS). No DOM, no network.
 (function () {
   "use strict";
+  const Ch = typeof module !== "undefined" && module.exports ? require("./character.js") : globalThis.Character;
+  const mods = s => Ch.mods(s.char);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const isInt = Number.isInteger;
 
@@ -222,10 +224,10 @@
   // ---- State ----
   const FOOD = ["cooked", "berries", "fish", "meat"];
   const emptyInv = () => ({ wood: 0, berries: 0, fish: 0, meat: 0, cooked: 0, herbs: 0 });
-  function newGame(world) {
-    const [x, y] = world.start;
+  function newGame(world, char) {
+    const [x, y] = world.start, c = Ch.clean(char), max = HP_MAX + Ch.mods(c).hp;
     return {
-      v: 1, x, y, time: 0, hp: HP_MAX, max: HP_MAX, wseed: isInt(world.seed) ? world.seed : 1,
+      v: 1, x, y, time: 0, hp: max, max, char: c, wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
       inv: emptyInv(), spear: false, fires: [], shelters: [], signalDays: [],
       over: false, escaped: false, cause: null
@@ -239,10 +241,10 @@
   // Validate stored state against the world (also used when loading a save).
   function cleanState(v, world) {
     const s = v && typeof v === "object" ? v : {};
-    const out = newGame(world);
+    const out = newGame(world, s.char);
     if (inside(world, s.x, s.y) && walkable(world, s.x, s.y)) { out.x = s.x; out.y = s.y; }
     out.time = isInt(s.time) && s.time >= 0 ? s.time : 0;
-    out.hp = isInt(s.hp) ? clamp(s.hp, 0, HP_MAX) : HP_MAX;
+    out.hp = isInt(s.hp) ? clamp(s.hp, 0, out.max) : out.max;
     for (const k of ["hunger", "thirst", "warmth", "energy"]) out[k] = num(s[k], out[k]);
     out.injury = level(s.injury); out.illness = level(s.illness);
     for (const k of Object.keys(out.inv)) out.inv[k] = isInt(s.inv?.[k]) ? clamp(s.inv[k], 0, 99) : 0;
@@ -291,7 +293,8 @@
     const code = tile(world, s.x, s.y);
     const bonus = (act === "forage" && code === "F" ? 0.15 : 0) + (act === "hunt" && gameAt(world, s.x, s.y) === "deer" ? 0.2 : 0) + (act === "fish" && shoalNear(world, s.x, s.y) ? 0.2 : 0);
     const spear = s.spear ? (act === "fish" ? 0.2 : act === "hunt" ? 0.15 : 0) : 0;
-    let p = a.base + bonus + spear - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
+    const m = mods(s);
+    let p = a.base + bonus + spear + m.work + (act === "hunt" ? m.sneak : 0) - 0.1 * s.injury - 0.1 * s.illness - (isNight(s.time) && !fireNear(s) ? 0.15 : 0) - (sheltered(s) ? 0 : wx(s).work);
     return clamp(p, 0.05, 0.95);
   }
 
@@ -315,19 +318,20 @@
     // Wind and rain eat open fires faster; a shelter on the fire's tile keeps it burning.
     if (w.drain > 1) for (const f of s.fires || []) if (!(s.shelters || []).includes(f.x + "," + f.y)) f.until -= w.drain - 1;
     s.fires = (s.fires || []).filter(f => f.until > s.time);
-    const sleeping = mode === "sleep", cover = sheltered(s), warm = fireNear(s), sick = s.illness > 0 ? 1.25 : 1;
-    s.hunger -= RATE.hunger * (sleeping ? 0.5 : 1) * sick;
-    s.thirst -= RATE.thirst * (sleeping ? 0.5 : 1) * sick;
-    s.energy += sleeping ? (cover ? RATE.sleepEnergy : RATE.sleepRough * RATE.sleepEnergy) : -RATE.energy * (mode === "move" ? 1.2 : 1);
+    const sleeping = mode === "sleep", cover = sheltered(s), warm = fireNear(s), sick = s.illness > 0 ? 1.25 : 1, m = mods(s);
+    s.hunger -= RATE.hunger * m.hunger * (sleeping ? 0.5 : 1) * sick;
+    s.thirst -= RATE.thirst * m.thirst * (sleeping ? 0.5 : 1) * sick;
+    s.energy += sleeping ? (cover ? RATE.sleepEnergy : RATE.sleepRough * RATE.sleepEnergy) : -RATE.energy * m.tire * (mode === "move" ? 1.2 : 1);
     let cold = (isNight(s.time) ? WARM.night : WARM.day) + w.chill;
     if (cold < 0 && cover) cold *= WARM.shelterKeeps;
+    if (cold < 0) cold *= m.cold;
     s.warmth += cold + (warm ? WARM.fire : 0);
     for (const k of ["hunger", "thirst", "warmth", "energy"]) s[k] = clamp(s[k], 0, MAX_NEED);
     // Damage from empty needs and from untreated injury or illness.
     let dmg = (s.thirst <= 0 ? DMG.thirst : 0) + (s.hunger <= 0 ? DMG.hunger : 0) + (s.warmth <= 0 ? DMG.cold : 0)
       + (s.injury >= 2 ? DMG.bleed : 0) + (s.illness >= MAX_LEVEL ? DMG.sick : 0);
     if (dmg) { s.hp = Math.max(0, s.hp - dmg); }
-    else if (s.hp < s.max && s.time % REGEN_EVERY === 0 && s.injury === 0 && s.illness === 0 && s.hunger >= REGEN_AT && s.thirst >= REGEN_AT && s.warmth >= REGEN_AT) s.hp++;
+    else if (s.hp < s.max && s.time % Math.round(REGEN_EVERY * m.heal) === 0 && s.injury === 0 && s.illness === 0 && s.hunger >= REGEN_AT && s.thirst >= REGEN_AT && s.warmth >= REGEN_AT) s.hp++;
     // Chills make you ill; rest in the warm and dry heals a mild illness or injury on its own.
     if (s.warmth < LOW && rng() < 0.06) level2(s, "illness", 1);
     if (s.illness === 1 && sleeping && cover && s.warmth >= 50 && rng() < 0.1) level2(s, "illness", -1);
@@ -382,7 +386,7 @@
         if (!forest && !prey) return r(false, "There is nothing to hunt here.");
         const ok = roll(), notes = spend();
         if (ok) { inv.meat = Math.min(99, inv.meat + (prey ? 2 : 1)); return r(true, "You bring down " + (prey ? "a " + prey : "small game") + ".", notes); }
-        if (rng() < (prey === "boar" ? 0.4 : 0.2) && s.injury < MAX_LEVEL) { s.injury++; return r(false, "The hunt goes wrong and you are hurt.", notes); }
+        if (rng() < (prey === "boar" ? 0.4 : 0.2) && s.injury < MAX_LEVEL) { s.injury = level(s.injury + 1 + mods(s).hurt); return r(false, "The hunt goes wrong and you are hurt.", notes); }
         return r(false, "The game escapes.", notes);
       }
       case "chop": {
@@ -395,7 +399,7 @@
         if (!water) return r(false, "There is no water next to you.");
         const boiled = fireNear(s), notes = spend();
         s.thirst = Math.min(MAX_NEED, s.thirst + DRINK);
-        const sick = !boiled && rng() < 0.25 && s.illness < MAX_LEVEL;
+        const sick = !boiled && rng() < 0.25 * mods(s).sick && s.illness < MAX_LEVEL;
         if (sick) s.illness++;
         return r(true, "You drink" + (boiled ? " boiled water." : ".") + (sick ? " It makes you ill." : ""), notes);
       }
@@ -406,7 +410,7 @@
         if (s.hunger >= MAX_NEED - 5) return r(false, "You are not hungry.");
         const notes = spend(), gain = EAT[f].gain;
         inv[f]--; s.hunger = Math.min(MAX_NEED, s.hunger + gain);
-        const sick = EAT[f].risk > 0 && rng() < EAT[f].risk && s.illness < MAX_LEVEL;
+        const sick = EAT[f].risk > 0 && rng() < EAT[f].risk * mods(s).sick && s.illness < MAX_LEVEL;
         if (sick) s.illness++;
         return r(true, "You eat " + (f === "cooked" ? "cooked food" : f === "berries" ? "berries" : "raw " + f) + " (+" + gain + " hunger)." + (sick ? " The raw food makes you ill." : ""), notes);
       }

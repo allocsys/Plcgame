@@ -5,11 +5,12 @@
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
   const Sv = node ? require("./survival.js") : globalThis.Survival;
+  const Ch = node ? require("./character.js") : globalThis.Character;
   const Mem = node ? require("./memory.js") : globalThis.Memory;
 
-  const SAVE_V = 3, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6;
+  const SAVE_V = 4, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6;
   // One step per old save format. v3 added the game's name.
-  const MIGRATIONS = { 2: v => ({ ...v, v: 3, name: "" }) };
+  const MIGRATIONS = { 2: v => ({ ...v, v: 3, name: "" }), 3: v => ({ ...v, v: 4, g: { ...v.g, char: null } }) };
   function migrate(v) {
     while (v && typeof v === "object" && v.v !== SAVE_V && Object.hasOwn(MIGRATIONS, v.v)) v = MIGRATIONS[v.v](v);
     return v;
@@ -40,7 +41,8 @@ MAP (x across, y down; G grass, F forest, S sand, R rocks, M swamp, H hills, W w
 ${mapRows(world)}
 ${m || "(no memory yet)"}`;
   }
-  const userMessage = (g, world, text, summarize) => "[STATE " + Sv.statusText(g, world) + "]\nPLAYER: " + text + (summarize ? "\n[SUMMARIZE]" : "");
+  const who = c => c ? " CHARACTER: " + (c.name ? c.name + ", " : "") + c.age + ", " + Ch.BACKGROUNDS[c.bg].name.toLowerCase() + ", intelligence " + c.int + "/5" + (c.traits.length ? ", " + c.traits.map(k => Ch.TRAITS[k].name.toLowerCase()).join(", ") : "") + "." : "";
+  const userMessage = (g, world, text, summarize) => "[STATE " + Sv.statusText(g, world) + who(g.char) + "]\nPLAYER: " + text + (summarize ? "\n[SUMMARIZE]" : "");
 
   // ---- Reading the reply ----
   // Take the first JSON object out of the reply. Throws if there is none or it does not parse.
@@ -199,9 +201,9 @@ ${m || "(no memory yet)"}`;
     .map(m => ({ role: m.role, content: m.content.slice(0, 2500) })).slice(-MAX_HIST);
   const cleanLog = l => (Array.isArray(l) ? l : []).filter(e => Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "string").map(e => [e[0].slice(0, 20), e[1].slice(0, 900)]).slice(-MAX_LOG);
   // A fresh game from a seed: { v, world, g, log, h, mem, choices }.
-  function fresh(seed) {
+  function fresh(seed, char) {
     const world = Sv.genWorld(seed);
-    const g = Sv.newGame(world);
+    const g = Sv.newGame(world, char);
     return { v: SAVE_V, name: "", world, g, log: [], h: [], mem: Mem.emptyMem(), choices: [], ...startMarks(g, world) };
   }
   // Validate a stored save. Returns a safe save or null (then the caller starts a new game).
