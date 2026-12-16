@@ -104,7 +104,7 @@
   // Dressing for cold and wet. What he owns goes on when it beats what he wears; in foul weather or once chilled he also makes a garment,
   // once a day, if the materials are in the pack or (leaves) near. Returns { say, steps, made } or null.
   const FOUL = ["drizzle", "rain", "storm", "cold"], CHILLED = 40, DRESS_SKIP = ["make", "wear", "strip", "sleep"];
-  const DRESS_ACTS = ["wear", "make"], URGENT = ["drink", "boil", "eat", "cook", "fire", "shelter"];
+  const DRESS_ACTS = ["wear", "make", "strip"], URGENT = ["drink", "boil", "eat", "cook", "fire", "shelter"];
   function dressDue(s, act, goal, q) {
     if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal)) return null;
     const chilled = s.warmth < CHILLED, foul = FOUL.includes(q.weather(s)) && !q.sheltered(s);
@@ -120,7 +120,28 @@
     return item ? { say: temper(s) + "I need better cover, so I make a " + G[item].name + ".", steps: [{ act: "make", item }], made: true } : null;
   }
 
-  const api = { MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
+  // Too hot in heavy clothes at a clear midday: take off the cap if that is enough, else change into something light or take the coat off.
+  function coolDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || DRESS_SKIP.includes(goal) || q.isNight(s.time) || q.weather(s) !== "clear" || s.warmth < 60 || !q.overheating(s)) return null;
+    const G = q.GARMENTS, { body, head } = s.worn || {}, say = temper(s) + "It is too hot for this, so I dress lighter.";
+    if (head && (G[body]?.warm || 0) < q.HEAVY) return { say, steps: [{ act: "strip", item: "head" }] };
+    const light = (s.gear || []).filter(k => G[k].slot === "body" && G[k].warm + (G[head]?.warm || 0) < q.HEAVY).sort((a, b) => G[b].rain - G[a].rain)[0];
+    return { say, steps: [light ? { act: "wear", item: light } : { act: "strip", item: "body" }] };
+  }
+
+  // Soaked through: dry off under a shelter he has close by, else (out of the rain) by a fire. In rain an open fire does not dry him,
+  // so with no shelter in reach he builds one only when the wood is already in the pack. Returns { say, home, steps } or null.
+  const SOAKED = 60, DRY = 25;
+  function dryDue(s, act, goal, q) {
+    if (!q.acts[act]?.labour || URGENT.includes(goal) || DRESS_SKIP.includes(goal) || s.wet < SOAKED) return null;
+    const rain = ["drizzle", "rain", "storm"].includes(q.weather(s)), covered = q.sheltered(s), say = temper(s) + "I'm soaked, so I dry off before going on.";
+    const fire = !q.fireNear(s) && (s.inv.wood >= q.WOOD.fire || (!rain && q.hasNear(s, "forest"))) ? [{ act: "fire" }] : [];
+    if (covered || q.home(s)) return { say, home: !covered, steps: s.inv.wood >= q.WOOD.fire ? fire : [] }; // he does not leave cover to fetch wood
+    if (rain) return s.inv.wood >= q.WOOD.shelter ? { say, steps: [{ act: "shelter" }] } : null;
+    return q.fireNear(s) || fire.length ? { say, steps: fire } : null;
+  }
+
+  const api = { DRY, coolDue, dryDue, MATERIALS, NEEDS, DRESS_ACTS, caution, limit, shortfalls, pressing, campDue, dressDue };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Planner = api;
 })();
