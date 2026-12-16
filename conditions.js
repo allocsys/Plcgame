@@ -2,7 +2,7 @@
 //  Short term: stages by how low the need is right now; gone once he eats, drinks or sleeps.
 //  Long term: a debt (0..100) that builds while he keeps going without, and pays off slowly; it has its own stages.
 // Effects: penalty (worse odds, slower, smaller hauls), haul, tire / cold / sick / heal / learn (multipliers), maxHp (health lost),
-// accident (chance of getting hurt at work), fog (clouded judgement). To add a condition, add an entry.
+// accident (chance of getting hurt at work), fog (clouded judgement), shuns (acts he will not choose for himself; a typed order still goes ahead). To add a condition, add an entry.
 (function () {
   "use strict";
   const CONDITIONS = {
@@ -10,8 +10,8 @@
       need: "energy", rate: "tire", gain: { under35: 0.5, under20: 1.5 }, rest: { sleeping: 3, ok: 0.1 },
       now: [
         { under: 35, label: "tired", penalty: 0.01 },
-        { under: 20, label: "exhausted", penalty: 0.05, accident: 0.04, fog: 1 },
-        { under: 8, label: "dead on your feet", penalty: 0.1, accident: 0.1, fog: 2 }
+        { under: 20, label: "exhausted", penalty: 0.05, accident: 0.04, fog: 1, shuns: ["hunt"] },
+        { under: 8, label: "dead on your feet", penalty: 0.1, accident: 0.1, fog: 2, shuns: ["hunt"] }
       ],
       long: [
         { from: 30, label: "short of sleep", learn: 0.8, sick: 1.2, heal: 1.25, fog: 1 },
@@ -71,15 +71,17 @@
   }
 
   // What each effect means in words, so a stage never feels random.
-  const WORDS = { penalty: "worse odds and slower work", haul: "smaller hauls", maxHp: "lower top health", accident: "more accidents", fog: "clouded judgement", tire: "tires faster", cold: "feels the cold", sick: "more likely to fall ill", heal: "heals slower", learn: "learns slower" };
+  const WORDS = { penalty: "worse odds and slower work", haul: "smaller hauls", maxHp: "lower top health", accident: "more accidents", fog: "clouded judgement", tire: "tires faster", cold: "feels the cold", sick: "more likely to fall ill", heal: "heals slower", learn: "learns slower", shuns: "will not choose a risky hunt himself" };
   const why = x => x ? Object.keys(WORDS).filter(k => x[k]).map(k => WORDS[k]).join(", ") : "";
+  // Does a stage he is in make him avoid choosing this act on his own?
+  const shuns = (s, act) => active(s).some(x => x.shuns?.includes(act));
   // One row per need for the character sheet: the stage now, the long-term stage, the debt and what each does.
   const report = s => Object.entries(CONDITIONS).map(([key, c]) => {
     const now = nowStage(c, s), long = longStage(c, s, key);
     return { key, now: now?.label || null, nowWhy: why(now), long: long?.label || null, longWhy: why(long), debt: Math.round(s.debt?.[key] || 0) };
   });
 
-  const api = { CONDITIONS, effects, labels, foggy, emptyDebt, cleanDebt, age, report };
+  const api = { CONDITIONS, effects, labels, foggy, emptyDebt, cleanDebt, age, report, shuns };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Conditions = api;
 })();
