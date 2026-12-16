@@ -18,7 +18,7 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 - The hero talks and plans with the companion. Whether the companion goes along is decided by the engine from leading, logic, charisma and their relation (below). No LLM call decides it.
 - A companion is a full actor: same stats, traits, background, skills, needs, health, pack, gear and position as the hero. The player does not create companions; they are generated (see Recruitment).
 - Shared: world, camp fire and shelter, structures, tile stocks (depletion), traps, ship day and rescue. Personal: needs, pack, gear, injuries, mood. Both draw on the shared stocks, so balance is retuned after the split.
-- Death: the companion can die and stays dead; the hero's death ends the game. Either actor can build and light the signal. (Default, confirm by play.)
+- Death: companions can die and stay dead. If the hero dies while a companion lives, the player takes over that companion as the new hero (their sheet, needs and bond with the rest); game over only when no actor is left. Any actor can build and light the signal. (Default, confirm by play.)
 - Story and memory: one LLM call per normal turn narrates the whole party. The engine decides actions, outcomes and relation changes; the AI only words them.
 
 ### Recruitment (generated companions)
@@ -57,10 +57,28 @@ Why: a lone hero cannot survive. Add a companion who is a full individual, and m
 - C5 UI: candidate picker at game start (sheets, select a few), arrival prompt (accept or refuse), actor switcher on the sheet, HUD for the whole party, dialogue panel, icons, smoke script.
 - C6 story, memory and rules: whole party in the turn call, predators, death, rescue, tuning notes.
 
+### Risks to handle (found in review)
+- Balance scaling (in C2): depletion, regrowth, food and water needs are tuned for one person. Scale stock draw, regrowth and haul by party size, and add balance tests for 1, 2 and 3 actors so the game is neither impossible nor trivial.
+- Visible AI: each actor shows its current task and reason (for example "fishing, hungry") in the HUD and log, so failures look explainable, not random.
+- Task deadlocks: claims expire, ties break by skill then need then id, an actor never waits on a claim older than a turn; tests cover two actors wanting one job and each waiting on the other.
+- Turn order: fixed actor order per tick, interrupts handled per actor, all rolls from the seeded rng in that order, so tests stay deterministic when actors are in different places.
+- Hero dies, companion lives: control moves to a living companion (see Death above) instead of an instant game over.
+- Leaving someone behind: rescue has limited room or time (ship window, raft capacity); the hero may leave someone, which costs relation with the rest and shapes the ending.
+- Prompt cost: the single turn call gets a capped summary per actor (needs, task, mood, bond, one memory line); older party memory is trimmed by the existing story/journal rules.
+
+### Core mechanic upgrades (each its own branch and PR; engine only first, UI after)
+- M1 morale/mood (do first, pairs with C3): per-actor mood 0-100 from needs, weather, rest, shared meals, injuries, losses, bond and traits. Effects: work speed, refusal chance, willingness to follow, fights at the low end, small bonus at the high end. Shown in HUD. Tests for drivers and effects.
+- M2 raft/boat ending: an active escape besides waiting for the ship. Built in stages (`steps.js`) from wood, rope/vines and tools; capacity depends on size and sets who can leave; weather and sea risk on departure; second ending with its own text hooks. New action in `actions.js`, `WORK` label, `intent.js`, craft entry.
+- M3 injury and illness: infection, fever, broken limb, poisoning from bad food or water, with herbs and nursing (a companion can tend a patient, skill and bond matter). Seeded rolls; heals over days; ties to spoilage and water.
+- M4 skills grow by use and hidden traits: skills rise with repeated use and cap by stats; some traits are hidden at generation and revealed by events or time, which makes recruits risky. Stored per actor, old saves default to none revealed.
+- M5 rationing policy: the hero sets how food and water are shared (equal, by need, hero first) and it feeds relation and mood; companions may object or ignore it by bond.
+- M6 discovery: recipes found by experimenting (combining items, trying plants) instead of all known at start; fog of war on the map revealed by walking and by exploration sites.
+- Order: balance scaling in C2, M1 with C3, M2 after C6, then M3, M5, M4, M6 by playtest need. New saved fields follow the save rules above.
+
 ### Checks for every chunk
 - Tests added, `tests/boundary.test.mjs` and `tests/coverage.test.mjs` pass, README and checkpoint updated, `scripts/smoke.mjs` for UI chunks.
 - No new LLM calls; all chance rolls are seeded.
 
 ## Open
-- Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw) are untuned.
+- Companion: see above. Numbers (pool size, pick limit, party cap, arrival chance, persuasion weights, relation deltas, shared stock draw, mood weights, raft capacity and risk) are untuned.
 - Playtest and tune: all numbers are starting values.
