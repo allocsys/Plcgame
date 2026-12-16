@@ -110,7 +110,8 @@ try {
   ok(await page.locator("#qlog").evaluate(d => d.open), "journal opens from the menu");
   await page.locator("#qx").click();
   await page.locator("#inv button[aria-label='Make and use']").click();
-  ok(await page.locator("#craft").evaluate(d => d.open) && await page.locator("#recipes .rcp").count() == 5, "craft panel lists 5 recipes");
+  ok(await page.locator("#craft").evaluate(d => d.open) && await page.locator("#recipes .rcp").count() >= 8, "craft panel lists its recipes");
+  ok(await page.locator("#recipes .rcp", { hasText: "Drying rack" }).count() == 1, "craft panel offers a drying rack");
   await shot("4-craft");
   await page.locator("#cx").click();
   await page.locator("#menu").click(); await page.locator("#cfg").click();

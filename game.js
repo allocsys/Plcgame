@@ -216,7 +216,7 @@ function openCfg() { $("#prov").value = cfg.prov; $("#model").value = cfg.model 
 
 // Pack and craft panels (view/panels.js).
 function drawHotbar(g) {
-  Panels.hotbar(Object.entries(Survival.ITEMS).map(([key, it]) => ({ key, icon: it.icon, name: it.name, n: g.inv[key] })), { off: busy || g.over, onItem: openItemMenu, onCraft: openCraft, onSay: toggleSay });
+  Panels.hotbar(Hud.pack(g), { off: busy || g.over, onItem: openItemMenu, onCraft: openCraft, onSay: toggleSay });
 }
 function openItemMenu(from, item) {
   Panels.closeMenu(false);

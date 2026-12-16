@@ -144,7 +144,7 @@ test("a whole turn: AI plan in, engine runs it, log and history out", () => {
 
 test("the prompt tells the AI to use goto kinds instead of guessing coordinates, and a goto kind survives readReply", () => {
   const { world } = T.fresh(3), p = T.system(world, Mem.emptyMem());
-  assert.ok(p.includes('"to":"water|forest|rocks|sand|grass|swamp|hills|fire|shelter|remains"'));
+  assert.ok(p.includes('"to":"water|forest|rocks|sand|grass|swamp|hills|fire|shelter|remains|rack"'));
   assert.ok(p.includes("Do NOT guess coordinates"));
   const r = T.readReply(JSON.stringify({ narration: "x", steps: [{ act: "goto", to: "lake" }, { act: "fish" }], choices: [] }), world);
   assert.deepEqual(r.plan.steps, [{ act: "goto", to: "water" }, { act: "fish" }]);
@@ -276,15 +276,17 @@ test("itemMenu: wood explains what is missing for each build", () => {
   const { world, g } = T.fresh(3);
   const why = () => T.itemMenu("wood", g, world).actions.filter(a => a.cmd !== "chop" && a.cmd !== "stoke").map(a => a.why);
   g.inv.wood = 1;
-  assert.deepEqual(why().map(w => /^Needs \d+ wood \(you have 1\)$/.test(w)), [true, true, true]);
+  assert.deepEqual(why().map(w => /^Needs \d+ wood \(you have 1\)$/.test(w)), [true, true, true, true]);
   g.inv.wood = 10;
-  assert.deepEqual(why(), ["", "", ""]);
+  assert.deepEqual(why(), ["", "", "", ""]);
   g.signalDays = [Sv.dayNum(g.time)];
-  assert.match(why()[2], /already lit a signal today/);
+  assert.match(why()[3], /already lit a signal today/);
   g.fires = [{ x: g.x, y: g.y, until: g.time + 9 }];
   assert.match(why()[0], /already burning/);
   g.shelters = [g.x + "," + g.y];
   assert.match(why()[1], /already have a shelter/);
+  g.racks = [[g.x, g.y]];
+  assert.match(why()[2], /already have a rack/);
 });
 
 test("itemMenu: herbs need an injury or illness", () => {

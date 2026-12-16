@@ -222,6 +222,17 @@
     poly(x, [pt(p, s, -1.2, -1), pt(p, s, 1.2, -1), pt(p, s, 1.2, -13), pt(p, s, -1.2, -13)], "#d9c9a3");
     poly(x, [pt(p, s, -5, -8), pt(p, s, 5, -8), pt(p, s, 5, -10), pt(p, s, -5, -10)], "#d9c9a3");
   }
+  // A drying rack: two posts and a crossbar, with strips hanging when food is on it (pale while drying, dark once ready).
+  function drawRack(x, p, s, t, drying) {
+    ell(x, p.x, p.y + 2 * s, 9 * s, 3 * s, "rgba(0,0,0,.3)");
+    for (const dx of [-7, 7]) poly(x, [pt(p, s, dx - .8, 2.6), pt(p, s, dx + .8, 2.6), pt(p, s, dx + .5, -11), pt(p, s, dx - .5, -11)], "#6b4a2e");
+    line(x, pt(p, s, -8.6, -10.4), pt(p, s, 8.6, -10.4), "#7d5836", 1.4 * s);
+    line(x, pt(p, s, -7, -4), pt(p, s, 7, -4), "rgba(107,74,46,.55)", .8 * s);
+    for (const d of drying || []) for (let n = 0; n < 3; n++) {
+      const dx = -4.6 + n * 4.6, sway = Math.sin(t * 1.8 + dx) * .5;
+      poly(x, [pt(p, s, dx - 1.3, -10.2), pt(p, s, dx + 1.3, -10.2), pt(p, s, dx + .9 + sway, -4.6), pt(p, s, dx - .9 + sway, -4.6)], d.ready ? "#8a5a34" : "#c98a6a");
+    }
+  }
   function drawFire(x, p, s, t) {
     ell(x, p.x, p.y + 2 * s, 8.5 * s, 3.2 * s, "rgba(0,0,0,.3)");
     for (let n = 0; n < 5; n++) { const a = n / 5 * Math.PI * 2; ell(x, p.x + Math.cos(a) * 6.4 * s, p.y + 1.6 * s + Math.sin(a) * 2.2 * s, 1.7 * s, 1.2 * s, "#7d7f7a") }
@@ -254,11 +265,11 @@
       case "fish": crouch = .8; lean = .8; handL = [3.4, -6.4 + sin(t * 1.8) * .5]; handR = [5, -5.6 + sin(t * 1.8) * .5]; tool = "rod"; break;
       case "hunt": { const k = cyc(.7), th = k < .6 ? 0 : sin((k - .6) / .4 * P); // crouch, then thrust
         crouch = 2.4; lean = 1.4 + th * 2; handL = [2 + th * 3.4, -6.8]; handR = [4.6 + th * 3.4, -6]; tool = "spear"; break }
-      case "forage": case "bed": { const bend = (sin(t * 2.2) + 1) / 2;
+      case "forage": case "bed": case "dry": case "collect": { const bend = (sin(t * 2.2) + 1) / 2;
         crouch = bend * 2.6; lean = bend * 2.4; handL = [-3.4, -4.6 + bend * 2.6]; handR = [3.8, -4.4 + bend * 3]; break }
       case "fire": case "stoke": case "cook": case "boil": crouch = 3; lean = 1.6;
         handL = [2.6 + sin(t * 7) * 1.1, -3.6]; handR = [4.4 - sin(t * 7) * 1.1, -3.2]; tool = "sparks"; break;
-      case "shelter": case "make": case "spear": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
+      case "shelter": case "make": case "spear": case "rack": { const k = cyc(1.4), hit = k < .5 ? k * 2 : 2 - k * 2;
         crouch = 1.2; lean = .8 + hit; handL = [-3.8, -5.4]; handR = [4.2, -9.4 + hit * 4.6]; tool = pose == "make" ? "needle" : "hammer"; break }
       case "eat": case "drink": { const lift = (sin(t * 2.6) + 1) / 2;
         handL = [-4.7, -4.9]; handR = [4.7 - lift * 3.4, -4.9 - lift * 6.4]; tool = pose == "eat" ? "food" : "cup"; break }
@@ -474,6 +485,7 @@
     const t = o.time || 0;
     (o.animals || []).forEach(a => inside(a.x, a.y) && put(a.x, a.y, a.kind));
     (o.shelters || []).forEach(([i, j]) => inside(i, j) && put(i, j, "tent"));
+    (o.racks || []).forEach(([i, j]) => inside(i, j) && put(i, j, "rack"));
     (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
     (o.fires || []).forEach(f => inside(f.x, f.y) && put(f.x, f.y, "fire"));
     // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
@@ -485,6 +497,7 @@
       const p = spot(v, rows, i, j);
       for (const k of ks) {
         if (k == "tent") drawTent(x, p, s, t); else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s, t);
+        else if (k == "rack") drawRack(x, p, s, t, (o.drying || []).filter(d => d.x === i && d.y === j));
         else if (k != "player") { drawAnimal(x, p, s, k, t); if ((k == "deer" || k == "boar") && jitter(i * 7, j * 13) > .55) drawYoung(x, p, s, k, t) }
         else { ring(x, v, rows, i, j, "#e8b04a", t); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, j) }, s, t, o.act || (o.walking || pl.x % 1 !== 0 || pl.y % 1 !== 0 ? "walk" : null), o.actFrom, o.actBlend ?? 1, o.worn || {}, o.days || 0) }
       }

@@ -14,18 +14,19 @@
     const e = make("ul"); e.append(...b.items.map(t => make("li", t))); return e
   });
 
-  function slot(icon, name, n, off, tap, menu) { // a pack slot with n = 0 is greyed but still opens its menu, to gather more
+  function slot(icon, name, n, off, tap, menu, warn) { // a pack slot with n = 0 is greyed but still opens its menu, to gather more
     const e = make("button", null, "slot"), b = make("b"); e.type = "button"; b.append(Icons.el(icon)); e.append(b);
     if (n === 0) e.classList.add("empty");
-    e.title = name; e.setAttribute("aria-label", n == null ? name : name + ": " + n); e.disabled = off; e.onclick = tap;
+    if (warn) e.classList.add("warn"); // the oldest portion is going off
+    e.title = name + (warn ? " (going off)" : ""); e.setAttribute("aria-label", (n == null ? name : name + ": " + n) + (warn ? ", going off" : "")); e.disabled = off; e.onclick = tap;
     if (menu) e.setAttribute("aria-haspopup", "menu");
     if (n) e.append(make("i", n));
     return e
   }
-  // items: [{ key, icon, name, n }]. One slot each, then the craft slot and the say slot.
+  // items: [{ key, icon, name, n, warn? }]. One slot each, then the craft slot and the say slot.
   function hotbar(items, { off, onItem, onCraft, onSay }) {
     const say = slot("chat", "Say something", null, off, onSay); say.classList.add("say");
-    $("#inv").replaceChildren(...items.map(it => slot(it.icon, it.name, it.n, off, e => menuSlot == e.currentTarget ? closeMenu(true) : onItem(e.currentTarget, it.key), true)),
+    $("#inv").replaceChildren(...items.map(it => slot(it.icon, it.name, it.n, off, e => menuSlot == e.currentTarget ? closeMenu(true) : onItem(e.currentTarget, it.key), true, it.warn)),
       slot("tools", "Make and use", null, off, onCraft), say);
   }
 

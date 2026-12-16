@@ -1,6 +1,7 @@
 # Implementation plan: remaining todos
 
 State at writing (2026-12-16): main at `df4ce6b` (#118), 389/389 tests pass. Todos #1-#3 are done; #4-#12 are below.
+Update (2026-12-16): Phase 1 (#4, #8) is implemented on `feat/spoilage-drying` off `cfa8185` (#119), 408/408 tests pass; #5-#7 and #9-#12 remain.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -14,14 +15,14 @@ All numbers are starting values, to be tuned by play.
 ## Order
 | Phase | Todos | Why here |
 |---|---|---|
-| 1 | #4 spoilage, #8 drying and smoking | Fixes a real bug; food batches are used later by traps |
+| 1 | #4 spoilage, #8 drying and smoking | Done. Fixes a real bug; food batches are used later by traps |
 | 2 | #6 carried water, #7 containers | Independent; frees camps from the shore |
 | 3 | #5 gear wear, #10 stone tools and line | Tool model is needed by traps and predators |
 | 4 | #9 traps and nets | Needs batches and durability |
 | 5 | #11 exploration sites | Can give loot from all of the above |
 | 6 | #12 night predators | Balance last, against the final gear |
 
-## Phase 1: spoilage and preservation (#4, #8)
+## Phase 1: spoilage and preservation (#4, #8) — done
 **Bug:** `stock()` stamps `fresh[k]` only when the stack is empty, so a new catch added to old raw stock counts as spoiled.
 
 1. Replace `fresh` with `batches: { item: [[count, time]] }` (at most 4 per item, merge the oldest). `inv[k]` stays the total.
@@ -81,6 +82,6 @@ All numbers are starting values, to be tuned by play.
 **Tests:** seeded simulations for risk bands: with fire about zero deaths, exposed sleeper at real but survivable risk.
 
 ## Open questions
-- Should rotten food vanish (planned) or stay in the pack as risky food?
+- Should rotten food vanish (planned) or stay in the pack as risky food? Answered in Phase 1: it vanishes.
 - Should breaking clothes ever leave the castaway with none?
 - Should predators be able to kill in one night, or only injure?
