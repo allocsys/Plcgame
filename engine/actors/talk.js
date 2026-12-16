@@ -16,6 +16,8 @@ import { reactionLine } from "./react.js";
 
 export const PROPOSAL_KINDS = ["go", "do", "split", "rest", "stance", "share", "feed", "join"];
 export const STANCES = ["follow", "work", "guard"];
+// Acts the whole party can do side by side on one spot (todo #6).
+export const TOGETHER_ACTS = ["fish", "hunt", "forage", "chop", "gather", "dig"];
 // Which visible need an act answers, for the logic term: a plan that feeds a
 // hungry companion is plainly a good plan, and they can see it.
 const ACT_NEED = { fish: "hunger", hunt: "hunger", forage: "hunger", eat: "hunger", cook: "hunger",
@@ -36,6 +38,7 @@ export function makeProposal(kind, opts = {}) {
   if (kind === "do" && !p.act) return null;
   if (kind === "go" && !p.to && !p.act) return null;
   if (opts.queue === true && QUEUE_KINDS.includes(kind)) p.queue = true; // line it up instead of dropping what they do
+  if (opts.together === true && kind === "do" && !p.queue && TOGETHER_ACTS.includes(p.act)) p.together = true;
   return p;
 }
 
@@ -185,6 +188,7 @@ export function applyProposal(companion, proposal, time = 0) {
     companion.stance = "work"; companion.task = null; companion.order = null;
   } else if (["do", "go", "share", "feed"].includes(proposal.kind)) {
     companion.order = { kind: proposal.kind, act: proposal.act || null, to: proposal.to || null, at: time };
+    if (proposal.together) companion.order.together = true;
     companion.task = null;
   }
   return companion.stance || null;

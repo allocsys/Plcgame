@@ -5,7 +5,8 @@ import { PARTY_CAP, PERSONAL as PERSONAL_FIELDS, actorName, actorView, companion
 import { REL_EVENTS, applyRelEvent, bondLabel, charisma, cleanRel, ensureRel, fightChance, hasTrait, leading, relOf, refusesToLeave, startRel, willHelp, willShareLast, willingness } from "./actors/bond.js";
 import { CONDUCT_EVENTS, RATIONS, applyRation, conductLabel, conductOf, conductRisk, crisisLoyalty, exposureCheck, grievanceFactor, justified, perceivedConduct, recordConduct, setRation, shareOut } from "./actors/conduct.js";
 import { ARRIVALS, PICK_CAP, POOL_SIZE, acceptJoinCounter, arrivalChance, candidatePool, dismissNewcomer, generateChar, offerJoin, pickCandidates, rollArrival } from "./actors/gen.js";
-import { PROPOSAL_KINDS, STANCES, applyProposal, makeProposal, needFit, needUrgency, persuade, persuasionTerms } from "./actors/talk.js";
+import { PROPOSAL_KINDS, STANCES, TOGETHER_ACTS, applyProposal, makeProposal, needFit, needUrgency, persuade, persuasionTerms } from "./actors/talk.js";
+import { rankFor, shareOutJobs } from "./actors/delegate.js";
 import { QUEUE_MAX, clearQueue, dequeue, enqueue, moveQueued } from "./actors/queue.js";
 import { PARTY_LOG_MAX, cleanPartyLog, memoryLine, partyLogLines, recordParty } from "./actors/party-log.js";
 import { conductLine, reactionLine } from "./actors/react.js";
@@ -63,7 +64,7 @@ import { HOME_RANGE, atKind, findNear, findWhere, homeBed, homeShelter, scanLook
 const api = {
   PARTY_CAP, PERSONAL_FIELDS, makeActor, actorView, actorsOf, heroOf, aliveActors, actorAlive, actorName, companionNote, partySize, addActor, promoteNext, stockCap, stockBack, REGROWTH_PER_EXTRA,
   REL_EVENTS, startRel, cleanRel, relOf, ensureRel, applyRelEvent, willingness, willShareLast, willHelp, refusesToLeave, fightChance, bondLabel, leading, charisma, hasTrait,
-  PROPOSAL_KINDS, STANCES, makeProposal, needFit, needUrgency, persuasionTerms, persuade, applyProposal,
+  PROPOSAL_KINDS, STANCES, TOGETHER_ACTS, rankFor, shareOutJobs, makeProposal, needFit, needUrgency, persuasionTerms, persuade, applyProposal,
   CAMP_RANGE, FIRE_RANGE, campCentre, campDuplicate, campPlacement, campQuality, campReach, learnCamp, placementWalk, structuresOf,
   ACT_LABEL, CLAIM_TTL, candidatesFor, chooseAssignments, cleanTask, cleanOrder, cleanQueue, QUEUE_MAX, enqueue, dequeue, moveQueued, clearQueue, freshClaims, moveItem, orderFeasible, resolveClaims, taskLabel, taskProgress,
   POOL_SIZE, PICK_CAP, ARRIVALS, generateChar, candidatePool, pickCandidates, arrivalChance, rollArrival, offerJoin, acceptJoinCounter, dismissNewcomer,

@@ -146,7 +146,7 @@ test("delegation: everyone gets the same proposal, shares stay one-to-one", () =
     const r = I.parseProposal(text, names);
     assert.equal(r?.all, true, text);
     assert.equal(r.who, null);
-    assert.deepEqual(r.proposal, { kind: "do", act: "gather", risk: 0.2 }, text);
+    assert.deepEqual(r.proposal, { kind: "do", act: "gather", risk: 0.2, together: true }, text);
   }
   assert.equal(I.parseProposal("everyone follow me", names).proposal.stance, "follow");
   assert.equal(I.parseProposal("everyone give me food", names), null, "sharing is asked of one person");

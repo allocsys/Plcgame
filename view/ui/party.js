@@ -1,5 +1,5 @@
 import Icons from "../icons.js";
-import { CRISIS_WORDS, GROUP_PROPOSALS, PROPOSALS, WORK_ORDERS, RATIONS, SUPPLY_CHOICES, boardLabel, cardBlurb, chips, colourFor, crisisChoices, defaultBoard, defaultRaftBoard, initialOf, jobLabel, needRows, pickFull, pickLabel, proposalLabel, queueable, raftLaunchLabel, raftRows, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
+import { CRISIS_WORDS, GROUP_PROPOSALS, PROPOSALS, SHARE_MAX, WORK_ORDERS, RATIONS, SUPPLY_CHOICES, boardLabel, cardBlurb, chips, colourFor, crisisChoices, defaultBoard, defaultRaftBoard, initialOf, jobLabel, needRows, pickFull, pickLabel, proposalLabel, queueable, raftLaunchLabel, raftRows, relationRows, rescueRows, taskText, toggleBoard, togglePick } from "./party-model.js";
 let __api;
 // The party UI (plan.md Companion C5): candidate picker, arrival prompt,
 // party strip, actor sheet with switcher, and the dialogue panel. Plain data
@@ -181,11 +181,11 @@ let __api;
 
   // "Do now" or "Add to queue" for the work and rest buttons below it.
   let lineUp = false;
-  function modeToggle(disabled) {
+  function modeToggle(disabled, extra = [], onChange) {
     const seg = el("div", null, "pseg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "When to do it");
-    const buttons = [["Do now", false], ["Add to queue", true]].map(([label, value]) => {
+    const buttons = [["Do now", false], ["Add to queue", true], ...extra].map(([label, value]) => {
       const b = btn(label, lineUp === value ? "on" : "", () => {
-        lineUp = value;
+        lineUp = value; onChange?.();
         for (const [other, v] of buttons) { other.className = lineUp === v ? "on" : ""; other.setAttribute("aria-pressed", String(lineUp === v)) }
       });
       b.disabled = disabled; b.setAttribute("aria-pressed", String(lineUp === value));
@@ -195,7 +195,7 @@ let __api;
     return seg;
   }
   const timed = onProposal => (proposal, label) =>
-    onProposal(lineUp && queueable(proposal) ? { ...proposal, queue: true } : proposal, label);
+    onProposal(lineUp === true && queueable(proposal) ? { ...proposal, queue: true } : proposal, label);
 
   // The jobs lined up for a companion, with reorder, remove and clear.
   function queueList(actor, off, hooks) {
@@ -227,7 +227,7 @@ let __api;
     return grid;
   }
   let workOpen = false; // the list stays open across the repaint after an order
-  function workList(disabled, onProposal) {
+  function workList(disabled, onProposal, picking) {
     const box = el("details", null, "pwork");
     box.open = workOpen;
     box.ontoggle = () => { workOpen = box.open };
@@ -235,7 +235,8 @@ let __api;
     for (const group of WORK_ORDERS) {
       const grid = el("div", null, "pprops");
       for (const o of group.orders) {
-        const b = btn(o.label, "pprop", () => onProposal(o.proposal, o.label));
+        const b = btn(o.label, "pprop", () => picking?.on() ? picking.toggle(o.key, b) : onProposal(o.proposal, o.label));
+        picking?.track(o.key, b);
         b.disabled = disabled; grid.append(b);
       }
       box.append(el("h3", group.title, "ph3"), grid);
@@ -248,10 +249,25 @@ let __api;
   // view: { names, outcomes, counters, off, askWait }.
   function everyone(view, hooks) {
     const disabled = !!view.off || !!view.askWait;
+    // Share out: tap jobs to pick them, then send the list in one go.
+    const picked = [], marks = new Map();
+    const go = btn(null, "primary pgo", () => { if (picked.length) hooks.onShareOut([...picked]) });
+    const draw = () => {
+      const on = lineUp === "share";
+      go.hidden = !on; go.disabled = disabled || !picked.length;
+      go.textContent = picked.length ? "Share out " + picked.length + (picked.length === 1 ? " job" : " jobs") : "Pick jobs under Camp work";
+      for (const [key, b] of marks) { const sel = on && picked.includes(key); b.classList.toggle("on", sel); b.setAttribute("aria-pressed", String(sel)) }
+    };
+    const picking = { on: () => lineUp === "share", track: (key, b) => marks.set(key, b),
+      toggle: key => { const i = picked.indexOf(key); if (i >= 0) picked.splice(i, 1); else if (picked.length < SHARE_MAX) picked.push(key); draw() } };
+    const work = workList(disabled, timed(hooks.onProposal), picking);
+    const mode = modeToggle(disabled, [["Share out", "share"]], () => queueMicrotask(() => { if (lineUp === "share") work.open = true; draw() }));
+    if (lineUp === "share") work.open = true;
+    draw();
     const kids = [el("p", "Ask " + view.names.join(", ") + ". Each answers for themselves.", "pnote"),
       ...view.outcomes.map(line => el("p", line, "poutcome")),
       ...(view.askWait && !view.off ? [el("p", "They have just answered — give them a moment before asking again.", "pnote")] : []),
-      modeToggle(disabled), proposalGrid(GROUP_PROPOSALS, disabled, timed(hooks.onProposal)), workList(disabled, timed(hooks.onProposal))];
+      mode, proposalGrid(GROUP_PROPOSALS, disabled, timed(hooks.onProposal)), go, work];
     for (const c of view.counters) {
       const agree = btn("Agree with " + c.name + ": " + proposalLabel(c.counter), "primary", () => hooks.onAcceptCounter(c));
       agree.disabled = !!view.off; kids.push(agree);
@@ -269,6 +285,7 @@ let __api;
       ". Mood " + actor.moodBand + ", bond " + (actor.bondLabel || actor.bond) + ".", "pnote")];
     if (actor.reaction) kids.push(el("p", actor.reaction, "poutcome")); // L2: how they read their leader
     if (view.outcome) kids.push(el("p", view.outcome, "poutcome"));
+    if (lineUp === "share") lineUp = false;
     const disabled = !!view.off || !!actor.askWait; // #171 busy/over, #168 just answered
     if (actor.askWait && !view.off)
       kids.push(el("p", actor.name + " has just answered — give them a moment before asking again.", "pnote"));
