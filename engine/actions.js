@@ -138,15 +138,15 @@
         }
       },
       gather: {
-        ticks: 2, base: 0.85, needs: "rocks or hills", info: "gather stones (for a stone axe, a stone knife and a clay pot)",
+        ticks: 2, base: 0.85, needs: "rocks, hills or the cave", info: "gather stones (for a stone axe, a stone knife and a clay pot; the cave floor is littered with them)",
         skill: "foraging",
         trains: ["foraging"],
         worky: true, labour: true,
         at: "stones",
         run(c, E) {
-          const { s, rng, code, r, inv, roll, spend, fate, f, bonus } = c;
-          const { haul } = E;
-          if (code !== "R" && code !== "H") return r(false, "There are no loose stones here. Try the rocks or the hills.");
+          const { s, world, rng, code, r, inv, roll, spend, fate, f, bonus } = c;
+          const { caveHere, haul } = E;
+          if (code !== "R" && code !== "H" && !caveHere(s, world)) return r(false, "There are no loose stones here. Try the rocks, the hills or the cave.");
           const ok = roll(), notes = spend();
           const n = haul(2 + Math.floor(rng() * 2), f) + bonus();
           if (ok) inv.stones = Math.min(99, inv.stones + n);
@@ -161,6 +161,7 @@
           const { s, w, step, inv, wood } = c;
           const { HOME_RANGE, LOW, WOOD, atKind, carried, findWhere, fireNear, homeGo, recalls, raining, stormy, waterAt } = E;
           const insist = step.boil === true, wtr = carried(s);
+          if (waterAt(s, w, s.x, s.y)?.kind === "spring" && !wtr.dirty) return null; // spring water is already clean, kettle or no
           if (!insist && wtr.clean) return null; // clean water in hand needs no fire
           if (fireNear(s)) return null;
           if (insist && wtr.clean && !wtr.dirty && !waterAt(s, w, s.x, s.y)) return null; // already boiled, and no source to boil instead
@@ -170,7 +171,7 @@
           // when the water to boil is already carried.
           const lit = findWhere(w, s, (x, y) => atKind(s, w, "fire", x, y) && (wtr.dirty > 0 || !!waterAt(s, w, x, y)), HOME_RANGE);
           if (lit) return { act: "goto", x: lit[0], y: lit[1], why: "A fire is already burning nearby, so you boil the water there." };
-          if (stormy(s)) return !insist ? null : homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
+          if (stormy(s, w)) return !insist ? null : homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
           return wood(WOOD.fire, "a fire to boil water") || (inv.wood >= WOOD.fire ? { act: "fire", why: insist ? "You boil the water first, so you light a fire." : "You know lake water can make you ill, so you light a fire to boil it." } : null);
         },
         runAs: "boil"
@@ -208,8 +209,8 @@
           if (w.dirty && fire && (boil || !w.clean && !src)) return boilCarried();
           if (!boil && w.clean) { setWater(s, w.clean - 1, w.dirty, w.risk); return drink("You drink clean water from your " + vessel + ".", 0); }
           if (src) {
-            if (boil && !fire) return r(false, "You need a fire next to you to boil water.");
-            return drink(fire ? "You drink boiled " + (src.kind === "lake" ? "water" : src.name) + "." : src.kind === "lake" ? "You drink." : "You drink " + src.name + ".", waterRisk(s, src, fire));
+            if (boil && !fire && src.kind !== "spring") return r(false, "You need a fire next to you to boil water."); // the spring needs no boiling
+            return drink(fire && src.kind !== "spring" ? "You drink boiled " + (src.kind === "lake" ? "water" : src.name) + "." : src.kind === "lake" ? "You drink." : "You drink " + src.name + ".", waterRisk(s, src, fire));
           }
           if (w.clean) { setWater(s, w.clean - 1, w.dirty, w.risk); return drink("You drink clean water from your " + vessel + ".", 0); }
           if (w.dirty) {
@@ -221,7 +222,7 @@
         }
       },
       fill: {
-        ticks: 1, base: null, needs: "a flask or pot with room, at the shore, in a swamp, or in rain", info: "fill your containers: rain counts clean, lake and swamp water stays dirty until boiled",
+        ticks: 1, base: null, needs: "a flask or pot with room, at the shore, the spring, in a swamp, or in rain", info: "fill your containers: spring water and rain count clean, lake and swamp water stays dirty until boiled",
         at: "drink",
         run(c, E) {
           const { s, world, r, spend } = c;
@@ -232,8 +233,8 @@
           const add = cap - w.clean - w.dirty;
           if (add <= 0) return r(false, "Your containers are already full.");
           const notes = spend();
-          // Rain caught in a container is clean; the rest is dirty at the worst pollution collected, until boiled.
-          if (src.kind === "rain") setWater(s, w.clean + add, w.dirty, w.risk);
+          // Spring water and rain caught in a container are clean; the rest is dirty at the worst pollution collected, until boiled.
+          if (src.kind === "rain" || src.kind === "spring") setWater(s, w.clean + add, w.dirty, w.risk);
           else setWater(s, w.clean, w.dirty + add, Math.max(w.risk, src.pollution));
           const now = carried(s);
           return r(true, (src.kind === "rain" ? "You catch rainwater" : "You fill up with " + src.name) + ": " + now.clean + " clean, " + now.dirty + " dirty of " + cap + " drinks carried.", notes);
@@ -251,7 +252,7 @@
           if (RAW.includes(f) && s.hunger >= LOW - 5 && recalls(s, "cook")) {
             const lead = "You know raw " + f + " can make you ill, so you ";
             if (nearKind(s, w, "fire")) return { act: "cook", why: lead + "cook it first." };
-            if (stormy(s)) return null;
+            if (stormy(s, w)) return null;
             return wood(WOOD.fire, "a fire") || (inv.wood >= WOOD.fire ? { act: "fire", why: lead + "light a fire to cook it." } : null);
           }
           return null;
@@ -287,7 +288,7 @@
           const { WOOD, homeGo, nearKind, raw, sheltered, weatherOf } = E;
           if (!raw(s)) return inv.cooked ? null : food(true);
           if (nearKind(s, w, "fire")) return null;
-          if (weatherOf(s) === "storm" && !sheltered(s)) return homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
+          if (weatherOf(s) === "storm" && !sheltered(s, w)) return homeGo(s, w, "No fire will light in this storm, so you go back to your shelter first.") || wood(WOOD.shelter + WOOD.fire, "a shelter and a fire") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "No fire will light in this storm, so you build a shelter first." } : null);
           return wood(WOOD.fire, "a fire") || (inv.wood >= WOOD.fire ? { act: "fire", why: "You need a fire to cook on." } : null);
         },
         run(c, E) {
@@ -313,15 +314,15 @@
           return fireNear(s) ? null : wood(WOOD.fire, "a fire");
         },
         run(c, E) {
-          const { s, code, r, inv, roll, spend, fate } = c;
+          const { s, world, code, r, inv, roll, spend, fate } = c;
           const { FIRE_TICKS, WOOD, dry, fireNear, learn, sheltered, weatherOf } = E;
           if (code === "W") return r(false, "You cannot light a fire on water.");
           if (fireNear(s)) return r(false, "A fire is already burning here.");
-          if (weatherOf(s) === "storm" && !sheltered(s)) return r(false, "The storm snuffs out your tinder. Build a shelter first.", [learn(s, "storm")].filter(Boolean));
+          if (weatherOf(s) === "storm" && !sheltered(s, world)) return r(false, "The storm snuffs out your tinder. Build a shelter first.", [learn(s, "storm")].filter(Boolean));
           if (inv.wood < WOOD.fire) return r(false, "You need " + WOOD.fire + " wood.");
           inv.wood -= WOOD.fire;
           const ok = roll(), notes = spend();
-          if (!ok) { inv.wood += 1; return r(false, (dry(s) ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.") + fate(false), notes); }
+          if (!ok) { inv.wood += 1; return r(false, (dry(s, world) ? "The tinder will not catch. Some wood is wasted." : "The wet wood will not catch. Some wood is wasted.") + fate(false), notes); }
           s.fires = [...(s.fires || []), { x: s.x, y: s.y, until: s.time + FIRE_TICKS }].slice(-6);
           return r(true, "You light a campfire." + fate(true), notes);
         }
@@ -333,13 +334,14 @@
         worky: true, labour: true,
         bill: (s, st, away, q) => !away && q.sheltered(s) ? {} : { wood: WOOD.shelter },
         prep(c, E) {
-          const { s, wood } = c;
+          const { s, w, wood } = c;
           const { WOOD, sheltered } = E;
-          return sheltered(s) ? null : wood(WOOD.shelter, "a shelter");
+          return sheltered(s, w) ? null : wood(WOOD.shelter, "a shelter");
         },
         run(c, E) {
-          const { s, code, r, inv, spend } = c;
-          const { WOOD, here, sheltered } = E;
+          const { s, world, code, r, inv, spend } = c;
+          const { WOOD, caveHere, here, sheltered } = E;
+          if (caveHere(s, world)) return r(false, "The cave already shelters you here.");
           if (sheltered(s)) return r(false, "You already have a shelter here.");
           if (code === "R") return r(false, "The rocks are too hard to build on.");
           if (code === "M") return r(false, "The swamp is too wet to build on.");
@@ -361,28 +363,28 @@
           const home = homeGo(s, w, "You have a shelter close by, so you go back to it to sleep.", "You have a bed close by, so you go back to it to sleep.");
           if (home) return home;
           if (!recalls(s, "bed")) return null;
-          const code = tile(w, s.x, s.y), rough = code !== "R" && code !== "M" && code !== "W";
+          const code = tile(w, s.x, s.y), rough = code !== "R" && code !== "M" && code !== "W" || E.caveHere(s, w); // the cave floor takes a bed like a shelter floor
           // A camp for the night: a shelter, and a bed of leaves inside it when the leaves are already in the pack (the dusk camp and the planner gather them in daylight, not now); with no wood, a bed alone.
-          if (rough && !sheltered(s) && !bedHere(s)) {
+          if (rough && !sheltered(s, w) && !bedHere(s)) {
             const roof = wood(WOOD.shelter, "a shelter");
             if (roof) return roof;
             if (inv.wood >= WOOD.shelter) return { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." };
             if (inv.leaves >= BED.leaves) return { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." };
             if (nearKind(s, w, "forage")) return { act: "forage", why: "There is no wood about, so you gather leaves for a bed." };
-          } else if (rough && sheltered(s) && !bedHere(s) && builder(s)) {
+          } else if (rough && sheltered(s, w) && !bedHere(s) && builder(s)) {
             if (inv.leaves >= BED.leaves) return { act: "bed", why: "You lay a bed of leaves in the shelter before lying down." };
           }
           const cold = isNight(s.time) || weatherOf(s) !== "clear";
           // A fire that will not last the sleep is fed first (a sleeper cannot stoke it).
           if (cold && inv.wood >= WOOD.stoke && (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1 && f.until - s.time <= ACTS.sleep.ticks)) return { act: "stoke", why: "The fire will not last the night, so you feed it before sleeping." };
-          return sheltered(s) && !fireNear(s) && cold && !stormy(s) && inv.wood >= WOOD.fire ? { act: "fire", why: "It is cold out, so you light a fire before sleeping." } : null;
+          return sheltered(s, w) && !fireNear(s) && cold && !stormy(s, w) && inv.wood >= WOOD.fire ? { act: "fire", why: "It is cold out, so you light a fire before sleeping." } : null;
         },
         run(c, E) {
           const { s, world, rng, a, r } = c;
-          const { STIFF_TICKS, advance, bedHere, sheltered } = E;
-          const bare = !sheltered(s) && !bedHere(s), notes = advance(s, a.ticks, "sleep", rng, world);
+          const { STIFF_TICKS, advance, bedHere, caveHere, sheltered } = E;
+          const bare = !sheltered(s, world) && !bedHere(s), notes = advance(s, a.ticks, "sleep", rng, world);
           if (bare && !s.over) { s.stiff = s.time + STIFF_TICKS; notes.push("You wake stiff and sore from the bare ground."); }
-          return r(true, sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
+          return r(true, caveHere(s, world) ? (bedHere(s) ? "You sleep on a bed of leaves in the cave." : "You sleep in the cave, out of the weather.") : sheltered(s) && bedHere(s) ? "You sleep on a bed of leaves under your shelter." : sheltered(s) ? "You sleep under your shelter." : bedHere(s) ? "You sleep on your bed of leaves." : "You sleep rough.", notes);
         }
       },
       treat: {
@@ -485,17 +487,17 @@
           return inv.leaves < BED.leaves && nearKind(s, w, "forage") ? { act: "forage", why: "You need " + BED.leaves + " leaves for a bed, so you gather some first." } : null;
         },
         run(c, E) {
-          const { s, code, r, inv, spend } = c;
-          const { BED, bedHere, here, sheltered } = E;
+          const { s, world, code, r, inv, spend } = c;
+          const { BED, bedHere, caveHere, here, sheltered } = E;
           if (bedHere(s)) return r(false, "You already have a bed here.");
-          if (code === "R") return r(false, "The rocks are too hard to make a bed on.");
+          if (code === "R" && !caveHere(s, world)) return r(false, "The rocks are too hard to make a bed on.");
           if (code === "M") return r(false, "The swamp is too wet for a bed.");
           if (code === "W") return r(false, "You cannot make a bed on water.");
           if (inv.leaves < BED.leaves) return r(false, "You need " + BED.leaves + " leaves.");
           inv.leaves -= BED.leaves;
           const notes = spend();
           s.beds = [...(s.beds || []), here(s)].slice(-6);
-          return r(true, sheltered(s) ? "You lay a bed of leaves inside your shelter." : "You make a bed of leaves.", notes);
+          return r(true, caveHere(s, world) ? "You lay a bed of leaves in the cave." : sheltered(s) ? "You lay a bed of leaves inside your shelter." : "You make a bed of leaves.", notes);
         }
       },
       rack: {
@@ -642,6 +644,43 @@
           return r(ok, msg, notes);
         }
       },
+      search: {
+        ticks: 3, base: null, needs: "a place you have found: the wreck, the cave or the spring", info: "search a found place: {\"act\":\"search\",\"item\":\"wreck\"} loots the wreck once (wood, a container, a knife, a garment; broken timbers can hurt you, worse in a storm), searching the cave turns up loose stones but risks a fall in the dark without a fire, and the spring is clean water that never runs dry. Unnamed, the nearest found place",
+        skill: "foraging",
+        trains: ["foraging"],
+        worky: true, labour: true,
+        at: "site",
+        run(c, E) {
+          const { s, world, rng, opts, r, inv, spend } = c;
+          const { GARMENTS, MAX_LEVEL, SITES, TOOLS, fireNear, siteAt, siteState, spent, stock, take, toolUses, weatherOf } = E;
+          const site = siteAt(world, s.x, s.y), want = SITES[opts?.item] ? opts.item : null;
+          if (!site) return r(false, "There is nothing here worth searching. Find the wreck, the cave or the spring first.");
+          if (want && site.kind !== want) return r(false, "You are at " + SITES[site.kind].title + ", not " + SITES[want].title + ".");
+          const kind = site.kind, state = siteState(s, kind);
+          s.sites = { ...s.sites, [kind]: { ...state, seen: true } }; // standing in it, he has found it
+          const hurt = (risk, what) => risk > 0 && rng() < risk && s.injury < MAX_LEVEL ? (s.injury++, " " + what) : "";
+          if (kind === "spring") return r(true, "You search around the spring. The water bubbles up clear and cold, and the pool never seems to drop: drink or fill here whenever you like.", spend());
+          if (kind === "cave") {
+            if (spent(s, "gather", s.x, s.y)) return r(false, "The loose stones in the cave are picked clean for now.");
+            const notes = spend(), n = 2 + Math.floor(rng() * 2);
+            inv.stones = Math.min(99, inv.stones + n); take(s, "gather");
+            // In the dark he feels his way and can fall; a fire beside him makes it safe.
+            return r(true, "You search the cave and gather " + n + " loose stones from the floor." + hurt(fireNear(s) ? 0 : SITES.cave.hurt, "In the dark you slip on the wet rock and hurt yourself. A fire would have shown the way."), notes);
+          }
+          if (state.looted) return r(false, "The wreck is picked clean. Nothing is left but ribs and weed.");
+          s.sites[kind] = { seen: true, looted: true };
+          const notes = spend(), got = [];
+          stock(s, "wood", 6); got.push("6 wood");
+          stock(s, "pot", 1); got.push("a clay pot");
+          if ((toolUses(s, "knife") || 0) < TOOLS.knife.uses) { s.tools = { spear: null, axe: null, knife: null, line: null, ...s.tools, knife: TOOLS.knife.uses }; got.push("a stone knife"); }
+          if (!(s.gear || []).includes("jacket") && s.worn?.body !== "jacket") {
+            s.gear = [...(s.gear || []), "jacket"].slice(-8); s.wear = { ...s.wear, jacket: GARMENTS.jacket.life }; got.push("a jacket");
+          }
+          const list = got.length < 2 ? got.join("") : got.slice(0, -1).join(", ") + " and " + got[got.length - 1];
+          // Broken timbers and shifting wreckage: a storm makes the whole hulk move.
+          return r(true, "You search the wreck and haul out " + list + "." + hurt(weatherOf(s) === "storm" ? SITES.wreck.hurtStorm : SITES.wreck.hurt, "A broken timber shifts and cuts you as you climb out."), notes);
+        }
+      },
       make: {
         ticks: 3, base: null, needs: "materials: " + [...Object.entries(GARMENTS).filter(([, g]) => g.make), ...Object.entries(Items).filter(([, it]) => it.make), ...Object.entries(TOOLS)].map(([k, g]) => k + " = " + Object.entries(g.make).map(([m, n]) => n + " " + m).join(", ")).join("; "),
         info: "sew a garment (leafcloak, hidecoat, hidecap) and put it on, make a water container (flask holds 2 drinks, pot holds 4; both can boil), or make a tool (axe: chop +1 wood, knife: a kill gives more meat and hides, line: fishing +15%; tools wear out and can be repaired, or made again when broken): {\"act\":\"make\",\"item\":\"axe\"}",
@@ -749,7 +788,7 @@
         prep(c, E) {
           const { s, w, inv, wood } = c;
           const { WOOD, homeGo, recalls, stormy } = E;
-          return stormy(s) && homeGo(s, w, "A storm is raging, so you go back to your shelter to wait it out.") || (stormy(s) && recalls(s, "storm") ? wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know better than to wait out a storm in the open, so you build a shelter." } : null) : null);
+          return stormy(s, w) && homeGo(s, w, "A storm is raging, so you go back to your shelter to wait it out.") || (stormy(s, w) && recalls(s, "storm") ? wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know better than to wait out a storm in the open, so you build a shelter." } : null) : null);
         },
         run(c, E) {
           const { r, spend } = c;

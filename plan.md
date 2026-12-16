@@ -6,6 +6,7 @@ Update (2026-12-16): rendering performance pass on `perf/static-layer` (below); 
 Update (2026-12-16): Phase 2 (#6, #7) is implemented on `feat/carried-water` off `d0ad43d` (#121), 421/421 tests pass; #5 and #9-#12 remain.
 Update (2026-12-16): Phase 3 (#5, #10) is implemented on `feat/gear-wear-tools` off `8cc7850` (#122), 432/432 tests pass; #9 and #11-#12 remain.
 Update (2026-12-16): Phase 4 (#9) is implemented on `feat/traps-nets` off `6792b92` (#123), 444/444 tests pass; #11-#12 remain.
+Update (2026-12-16): Phase 5 (#11) is implemented on `feat/exploration-sites` off `a00427a` (#124), 454/454 tests pass; #12 remains.
 All numbers are starting values, to be tuned by play.
 
 ## Rules for every phase
@@ -23,7 +24,7 @@ All numbers are starting values, to be tuned by play.
 | 2 | #6 carried water, #7 containers | Done. Frees camps from the shore |
 | 3 | #5 gear wear, #10 stone tools and line | Done. Tool model is needed by traps and predators |
 | 4 | #9 traps and nets | Done. Needs batches and durability |
-| 5 | #11 exploration sites | Can give loot from all of the above |
+| 5 | #11 exploration sites | Done. Can give loot from all of the above |
 | 6 | #12 night predators | Balance last, against the final gear |
 
 ## Phase 1: spoilage and preservation (#4, #8) — done
@@ -71,7 +72,8 @@ As built: `set` builds the trap on the tile from its recipe (no pack item, like 
 
 **Tests:** same seed gives same result, robbed after delay, breaks after uses, cap.
 
-## Phase 5: exploration sites (#11)
+## Phase 5: exploration sites (#11) — done
+As built: placement prefers its ground (wreck on sand by the water, cave in rocks or hills, spring inland away from the lake), at least a third of the island from the start and apart from each other, relaxing distance before ground on cramped worlds. A site cannot be gone to, searched, drunk from at range or sheltered in by the planner until found (walking next to it), so nobody beelines to one; standing on it works found or not. The wreck loots 6 wood, a clay pot, a stone knife and a jacket once (15% injury, 35% in a storm). Searching the cave turns up 2-3 stones through the gather stock (20% a fall without a fire beside him, safe with one); `gather` works there too, and the cave shelters exactly like a built shelter, bed included. Spring water is pollution 0: drink and fill there count clean, no kettle by habit, and a found spring counts as water in reach for the planner. Discovery paints into the static map layers, joins the journal's Places found and leaves a story-memory lead, with no key moment and no extra call. No save bump: `sites` defaults unfound in `cleanState`; a legacy castaway has found none, but a looted wreck stays looted.
 1. New `engine/sites.js`: 1 wreck, 1 cave, 1 spring placed from the world seed, like `animals()`, away from the start. Only `looted` and `seen` are saved.
 2. Spring: clean unlimited water. Cave: natural shelter, stones, injury risk without a fire. Wreck: one-time loot (wood, container, knife, garment), injury risk, worse in storm.
 3. Action `search`; kinds added to `KINDS`, `atKind`, `goto` and `intent.js`. Discovered on approach, shown on the map.

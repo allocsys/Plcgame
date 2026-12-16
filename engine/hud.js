@@ -22,10 +22,10 @@
     return { dark: (1 - Survival.daylight(t)).toFixed(2), code, icon: code != "clear" ? w.icon : null, name: code != "clear" ? w.name : null };
   }
   // The status badges in the order they show: [{ icon, text, cls? }].
-  function badges(g) {
+  function badges(g, world) {
     const b = (icon, text, cls) => cls ? { icon, text, cls } : { icon, text };
     const w = g.water || { clean: 0, dirty: 0 };
-    return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(Survival.sheltered(g) ? [b("tent", "shelter")] : []),
+    return [...(Survival.fireNear(g) ? [b("flame", "fire")] : []), ...(Survival.caveHere(g, world) ? [b("tent", "cave")] : Survival.sheltered(g) ? [b("tent", "shelter")] : []),
       ...Object.keys(Survival.TOOLS).filter(k => Survival.hasTool(g, k)).map(k => b(Survival.TOOLS[k].icon, Survival.TOOLS[k].name + " " + Survival.toolUses(g, k), Survival.toolNearly(g, k) ? "bad" : undefined)),
       ...(Survival.waterCap(g) ? [b("drop", w.clean + " clean \u00B7 " + w.dirty + " dirty", w.dirty && !w.clean ? "bad" : undefined)] : []),
       ...(g.wet >= 25 ? [b("drop", Survival.wetLabel(g.wet), "bad")] : []), ...(Survival.overheating(g) ? [b("sun", "overheating", "bad")] : []), ...(Survival.stiff(g) ? [b("bed", "stiff", "bad")] : []), ...(Survival.bedHere(g) ? [b("bed", "bed")] : []),
@@ -35,7 +35,7 @@
       ...(Survival.shipToday(g) ? [b("signal", "sail in sight")] : []),
       ...(g.signalDays.length ? [b("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : [])];
   }
-  const location = (g, w) => cap(Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name) + " (" + g.x + "," + g.y + ")";
+  const location = (g, w) => { const site = w && Survival.siteAt(w, g.x, g.y); return cap(site && Survival.seenSite(g, site.kind) ? Survival.SITES[site.kind].name : Survival.TERRAIN[Survival.tile(w, g.x, g.y)].name) + " (" + g.x + "," + g.y + ")"; };
   // The line in the slim bar: while the game thinks, what it is doing; otherwise the last line of the story (your own commands and dice lines are skipped).
   function peek(log, busy, thinking) {
     const last = [...log].reverse().find(([c]) => c != "you" && !c.startsWith("dice"));
@@ -52,8 +52,9 @@
 
   // The pack as the hotbar draws it: one slot per item, warn when the oldest portion is going off.
   const pack = g => Object.entries(Survival.ITEMS).map(([key, it]) => ({ key, icon: it.icon, name: it.name, n: g.inv[key], warn: Survival.goingOff(g, key) }));
-  // The world as the map draws it: the player, shelters, found camps, burning fires and how dark it is.
-  const scene = g => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), worn: g.worn || {}, days: Math.floor(g.time / 24) });
+  // The world as the map draws it: the player, shelters, found camps and places, burning fires and
+  // how dark it is. A site is only drawn once found, so the map never gives one away.
+  const scene = (g, world) => ({ player: { x: g.x, y: g.y }, shelters: g.shelters.map(p => p.split(",").map(Number)), remains: (g.camps || []).filter(c => c.found).map(c => [c.x, c.y]), sites: world ? Survival.sites(world).filter(p => Survival.seenSite(g, p.kind)).map(p => ({ x: p.x, y: p.y, kind: p.kind, looted: Survival.siteState(g, p.kind).looted === true })) : [], fires: g.fires.filter(f => f.until > g.time).map(f => ({ x: f.x, y: f.y })), racks: g.racks || [], traps: (g.traps || []).map(t => ({ x: t.x, y: t.y, kind: t.kind })), drying: (g.drying || []).map(d => ({ x: d.x, y: d.y, ready: g.time >= d.done })), dark: 1 - Survival.daylight(g.time), worn: g.worn || {}, days: Math.floor(g.time / 24) });
   // The scene once a timeline step is over: where the walk ended, or what the work built. Returns a new scene.
   function after(sc, step) {
     if (step.kind === "walk") { const [x, y] = step.trail.at(-1); return { ...sc, player: { x, y } } }

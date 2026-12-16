@@ -73,7 +73,7 @@ function add(c, t) {
 
 // Run a plan through the engine and show what happened: log lines, the walk, why it stopped. Shared by the AI path and local actions.
 async function play(plan) {
-  const before = Hud.scene(S.g), start = { t: S.g.time, v: Survival.vitals(S.g) }, snap = { inv: { ...S.g.inv }, hp: S.g.hp }, res = Survival.runPlan(S.g, S.world, plan);
+  const before = Hud.scene(S.g, S.world), start = { t: S.g.time, v: Survival.vitals(S.g) }, snap = { inv: { ...S.g.inv }, hp: S.g.hp }, res = Survival.runPlan(S.g, S.world, plan);
   // The engine is done: save the outcome now (a reload mid-playback loses nothing), then play it back.
   for (const [c, x] of Turn.logLines(res.events)) record(c, x);
   persist();
@@ -161,7 +161,7 @@ function showEnd() {
 // ---- World: the map (view/map.js) and the playback of a plan (view/playback.js) ----
 const map = MapView.create($("#map"), $("#work"));
 let cursor = null; // the tile picked with the arrow keys
-const drawMap = () => map.draw(S.world.rows, player.scene() || Hud.scene(S.g), cursor, Survival.animals(S.world));
+const drawMap = () => map.draw(S.world.rows, player.scene() || Hud.scene(S.g, S.world), cursor, Survival.animals(S.world));
 const player = Playback.create({
   instant: () => Turn.instantPlayback({ fast: /[?&]fast\b/.test(location.search), frames: typeof requestAnimationFrame == "function", hidden: document.hidden }),
   stageAt: Turn.stageAt, ease: Turn.ease, light: Survival.daylight, after: Hud.after,
@@ -195,7 +195,7 @@ function ui() {
   $("#loc").textContent = Hud.location(g, w);
   paintMeters(Survival.vitals(g)); paintClock(g.time);
   document.body.classList.toggle("fire", Survival.fireNear(g));
-  HudView.badges(Hud.badges(g)); paintSky(g.time);
+  HudView.badges(Hud.badges(g, w)); paintSky(g.time);
   Panels.closeMenu(false); drawHotbar(g);
   drawMap();
   $("#peek").textContent = Hud.peek(S.log, busy, thinking);

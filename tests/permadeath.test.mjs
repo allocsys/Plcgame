@@ -128,7 +128,7 @@ test("shelters come down over the months; each leaves a little wood", () => {
 test("walking up to a camp finds it once: the journal, the remains and what is left", () => {
   const n = next(dead(), 14), g = n.g, c = g.camps[0], inv0 = { ...g.inv };
   const ev1 = S.runPlan(g, n.world, { narration: "", route: [[c.x, c.y]], steps: [] }, rng).events;
-  const finds = ev1.filter(e => e.act === "find"), jr = ev1.filter(e => e.act === "journal");
+  const finds = ev1.filter(e => e.act === "find" && !e.site), jr = ev1.filter(e => e.act === "journal"); // a site found on the way is its own find
   assert.equal(finds.length, 2); assert.equal(jr.length, T.deathRecord(dead()).journal.length);
   assert.match(finds[0].msg, /^You find the ruins of an old camp\. Mara starved here after 6 days\.$/);
   assert.match(finds[1].msg, /You take .*wood.*2 hides.*jacket.*spear.* from what is left\. The food has long since rotted\./);
@@ -166,7 +166,7 @@ test("camp finds become log lines, story moments' facts and nothing else", () =>
   const n = next(dead(), 14), c = n.g.camps[0], ev = S.runPlan(n.g, n.world, { narration: "", route: [[c.x, c.y]], steps: [] }, rng).events;
   const lines = T.logLines(ev);
   assert.equal(lines.filter(([k]) => k === "n").length, T.deathRecord(dead()).journal.length, "journal lines read as story");
-  const f = T.finds(ev); assert.equal(f.length, 1);
+  const f = T.finds(ev); assert.equal(f.filter(e => e.camp).length, 1);
   assert.deepEqual(T.campFacts(f), ["Found the old camp of Mara, who starved on day 6."]);
   assert.deepEqual(T.finds(undefined), []);
 });

@@ -9,6 +9,7 @@
   const PLACES = {
     water: "water", lake: "water", shore: "water", river: "water", pond: "water", forest: "forest", woods: "forest", trees: "forest",
     rocks: "rocks", swamp: "swamp", marsh: "swamp", hills: "hills", hill: "hills", sand: "sand", beach: "sand", grass: "grass", fire: "fire", campfire: "fire", shelter: "shelter", camp: "shelter", "drying rack": "rack", rack: "rack", trap: "trap", traps: "trap", snare: "trap",
+    wreck: "wreck", shipwreck: "wreck", boat: "wreck", cave: "cave", cavern: "cave", spring: "spring",
     // Hinglish and a few more names
     jungle: "forest", van: "forest", pani: "water", paani: "water", nadi: "water", jheel: "water", talab: "water", samundar: "water", kinara: "water", kinaare: "water",
     pahad: "hills", pahadi: "hills", ret: "sand", chattan: "rocks", chattaan: "rocks", daldal: "swamp", ghas: "grass", aag: "fire", ghar: "shelter"
@@ -45,10 +46,14 @@
     ["fish", `(?:go )?(?:fish|fishing|catch${some} fish|cast a line)(?: (?:in|at) the (?:water|lake|river))?|(?:machli|machhli) (?:pakdo|pakadna)`],
     ["drink", `boil(?:${some} water)?|(?:go )?drink${some} boiled water|pani (?:ubalo|ubaalo)`, { boil: true }],
     ["fill", `(?:fill|refill)${some}(?: (?:bamboo )?(?:flask|pot|bottle|container|water))?(?: with water)?|fill up(?: with water)?|collect${some} water|pani bharo`],
-    ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river)| from${some} (?:flask|pot))?|(?:pani|paani) (?:piyo|pee ?lo)`],
+    ["drink", `(?:go )?(?:drink|get a drink|quench my thirst)(?:${some} water)?(?: (?:from|at) the (?:water|lake|river|spring)| from${some} (?:flask|pot))?|(?:pani|paani) (?:piyo|pee ?lo)`],
     ["cook", `(?:cook|roast|grill|fry)(?:${some} (?:food|fish|meat))?|khana (?:pakao|banao)`],
     ["eat", `eat(?:${some} (?:food|something|fish|meat|berries|dried(?: food)?))?|have (?:a meal|something to eat)|(?:grab|have|get) a bite|khana khao|khao`],
     ["chop", `(?:go )?(?:chop|(?:chop|cut|gather|collect|get|find|pick up|fetch)(?: down)?${some} (?:wood|firewood|trees?|sticks|logs))|(?:lakdi|lakri) (?:kato|lao|ikattha karo|ikatha karo)`],
+    ["search", `(?:search|loot|look through|explore|check)${some} (?:wreck|shipwreck|boat)`, { item: "wreck" }],
+    ["search", `(?:search|explore|look through|check)${some} (?:cave|cavern)`, { item: "cave" }],
+    ["search", `(?:search|explore|look at|check)${some} spring`, { item: "spring" }],
+    ["search", `search(?: around| the place| here)?|look around`],
     ["forage", `(?:go )?(?:forage|foraging|scavenge(?: for food)?|gather|(?:forage|look|search) for${some} (?:food|berries|herbs|leaves)|(?:gather|pick|collect|find|get)${some} (?:food|berries|herbs|leaves))`],
     ["treat", `treat(?: (?:myself|(?:my |the )?(?:wounds?|injury|illness)))?|use${some} herbs?|(?:bandage|heal|patch up)(?: myself| my wounds?)?`]
   ].map(([act, p, extra]) => [act, new RegExp("^(?:" + p + ")$"), extra]);
@@ -168,10 +173,10 @@
     const out = [], add = c => { if (c && !out.includes(c)) out.push(c) };
     const food = Sv.FOOD.some(f => g.inv[f] > 0), raw = Sv.raw(g) > 0, fire = Sv.fireNear(g), night = Sv.isNight(g.time);
     // A storm stops fires being lit in the open, so then a shelter comes first.
-    const stormy = Sv.weatherOf(g) === "storm" && !Sv.sheltered(g), foul = !["clear", "overcast"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g);
+    const stormy = Sv.weatherOf(g) === "storm" && !Sv.sheltered(g, world), foul = !["clear", "overcast"].includes(Sv.weatherOf(g)) && !Sv.sheltered(g, world);
     // A shelter you already have close by is walked back to, not built again.
-    const home = !Sv.sheltered(g) && !!Sv.homeShelter(g, world), goHome = "go to my shelter";
-    const canFire = !fire && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g) && !home && g.inv.wood >= Sv.WOOD.shelter;
+    const home = !Sv.sheltered(g, world) && !!Sv.homeShelter(g, world), goHome = "go to my shelter";
+    const canFire = !fire && g.inv.wood >= Sv.WOOD.fire && !stormy, canShelter = !Sv.sheltered(g, world) && !home && g.inv.wood >= Sv.WOOD.shelter;
     const warmUp = () => canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood";
     // Critical needs, worst first.
     const needs = ["thirst", "hunger", "warmth", "energy"].filter(k => g[k] < Sv.LOW).sort((a, b) => g[a] - g[b]);
@@ -185,9 +190,10 @@
     if (night && !fire) add(warmUp());
     if ((night || foul) && home) add(goHome);
     if ((night || foul) && canShelter) add("build a shelter");
-    if (foul && !canShelter && !home && !Sv.sheltered(g)) add("chop wood");
+    if (foul && !canShelter && !home && !Sv.sheltered(g, world)) add("chop wood");
     // Useful next steps.
     if ((g.drying || []).some(d => g.time >= d.done)) add("collect the dried food");
+    if (Sv.seenSite(g, "wreck") && !Sv.siteState(g, "wreck").looted) add("search the wreck");
     if ((g.traps || []).some(t => g.time - t.set >= 12)) add("check the traps");
     if (raw) add(fire ? "cook" : canFire ? "light a fire" : stormy && home ? goHome : stormy && canShelter ? "build a shelter" : "chop wood");
     if (Sv.raw(g) >= 3 && Sv.findNear(world, g, "rack", 6)) add("hang the food to dry");

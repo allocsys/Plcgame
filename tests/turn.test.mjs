@@ -144,7 +144,7 @@ test("a whole turn: AI plan in, engine runs it, log and history out", () => {
 
 test("the prompt tells the AI to use goto kinds instead of guessing coordinates, and a goto kind survives readReply", () => {
   const { world } = T.fresh(3), p = T.system(world, Mem.emptyMem());
-  assert.ok(p.includes('"to":"water|forest|rocks|sand|grass|swamp|hills|fire|shelter|remains|rack|trap"'));
+  assert.ok(p.includes('"to":"water|forest|rocks|sand|grass|swamp|hills|fire|shelter|remains|rack|trap|wreck|cave|spring"'));
   assert.ok(p.includes("Do NOT guess coordinates"));
   const r = T.readReply(JSON.stringify({ narration: "x", steps: [{ act: "goto", to: "lake" }, { act: "fish" }], choices: [] }), world);
   assert.deepEqual(r.plan.steps, [{ act: "goto", to: "water" }, { act: "fish" }]);

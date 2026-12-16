@@ -15,7 +15,9 @@
   function mark(S, before, res) {
     const m = Turn.moments(before, S.g, S.world, res.trail, S), found = Turn.finds(res.events);
     S.seen = m.seen; S.nightDay = m.nightDay;
-    if (found.length) { m.list.push("finding the remains of an earlier castaway"); Mem.mergeMemory(S.mem, { facts: Turn.campFacts(found) }) }
+    // A camp found is a key moment; a site found only leaves its lead in memory, so discovery
+    // never earns an AI call of its own.
+    if (found.length) { if (found.some(e => e.camp)) m.list.push("finding the remains of an earlier castaway"); Mem.mergeMemory(S.mem, { facts: Turn.findFacts(found) }) }
     return m.list;
   }
   // Does this local action get an AI call? Only for key moments, a due summary, or "always".
