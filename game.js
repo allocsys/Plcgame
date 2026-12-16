@@ -309,7 +309,7 @@ function ui() {
   document.body.classList.toggle("fire", Survival.fireNear(g));
   const wk = Survival.weatherOf(g), wd = Survival.WEATHER[wk];
   for (const k of Object.keys(Survival.WEATHER)) document.body.classList.toggle("wx-" + k, k == wk);
-  $("#badges").replaceChildren(...(wk != "clear" ? [badge(wd.icon, wd.name)] : []), ...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []),
+  $("#badges").replaceChildren(...(wk != "clear" ? [badge(wd.icon, wd.name)] : []), ...(Survival.fireNear(g) ? [badge("flame", "fire")] : []), ...(Survival.sheltered(g) ? [badge("tent", "shelter")] : []), ...(g.spear ? [badge("tools", "spear")] : []),
     ...(g.injury ? [badge("bandage", "injury: " + LEVELS[g.injury], "bad")] : []), ...(g.illness ? [badge("sick", "ill: " + LEVELS[g.illness], "bad")] : []),
     ...(g.signalDays.length ? [badge("signal", g.signalDays.length + "/" + Survival.ESCAPE_SIGNALS)] : []));
   closeItemMenu(false); drawHotbar(g);

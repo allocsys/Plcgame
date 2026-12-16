@@ -63,14 +63,14 @@ ${m || "(no memory yet)"}`;
   function logLines(events) {
     const out = [];
     for (const ev of events || []) {
-      if (ev.msg) out.push([ev.act === "goto" ? (ev.ok ? "dice" : "dice no") : ev.ok ? "dice ok" : "dice no", ev.msg]);
+      if (ev.msg) out.push([ev.act === "plan" ? "dice" : ev.act === "goto" ? (ev.ok ? "dice" : "dice no") : ev.ok ? "dice ok" : "dice no", ev.msg]);
       for (const n of ev.notes || []) out.push(["dice no", n]);
     }
     return out;
   }
   // Engine events -> playback steps for the UI: walk (along the trail), work (in place, with a progress bubble) and say (log lines).
   // walk and work carry the clock and vitals at both ends and a duration in ms; the whole playback is squeezed under PLAY_MAX_MS.
-  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", wait: "Waiting" };
+  const WORK = { forage: "Foraging", fish: "Fishing", hunt: "Hunting", chop: "Chopping wood", drink: "Drinking", eat: "Eating", cook: "Cooking", fire: "Lighting a fire", shelter: "Building a shelter", sleep: "Sleeping", treat: "Treating", signal: "Signalling", spear: "Carving a spear", wait: "Waiting" };
   const STEP_MS = 140, WALK_MAX_MS = 3600, PLAY_MAX_MS = 9000;
   function timeline(events, trail, start) {
     const out = [];
@@ -184,6 +184,7 @@ ${m || "(no memory yet)"}`;
     shelter: ["Branch by branch, a roof takes shape.", "You lash and lean and test."],
     sleep: ["The surf follows you into your dreams.", "You close your eyes to the sound of insects."],
     treat: ["You tend to yourself with care."],
+    spear: ["You shave the point with a sharp stone."],
     signal: ["You look long at the empty horizon."],
     wait: ["The tide creeps along the shore.", "Clouds drift by."]
   };
