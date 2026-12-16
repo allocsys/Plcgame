@@ -169,13 +169,49 @@ test("a warm cached frame repaints a small fraction of the cold frame, and still
   const warm = rec(); V.drawScene(warm, v, rows, { ...o, time: 2.5, cache, makeCanvas: fake.makeCanvas });
   assert.equal(fake.made.length, rows.length + rows[0].length - 1, "a later time rebuilds nothing");
   assert.ok(warm.log.length < coldOps / 10, `warm frame ${warm.log.length} ops vs cold ${coldOps}`);
-  assert.ok(warm.fills.length < 450, // 27 animals in view now, not 11: the wildlife is dynamic
-     `warm frame ${warm.fills.length} fills (direct painting is thousands)`);
+  // Measured 1,351 ops / 276 fills on this scene (27 animals, 22 in the viewport; far ones paint the
+  // level-of-detail variant, same-colour shapes batch). Budget keeps headroom for time-varying bits
+  // (a fish leaping, a snake's tongue) without letting the dynamic layer creep back up.
+  assert.ok(warm.log.length < 1450, `warm frame ${warm.log.length} ops (budget 1,450)`);
+  assert.ok(warm.fills.length < 320, `warm frame ${warm.fills.length} fills (direct painting is thousands)`);
   assert.ok(warm.log.filter(m => m == "drawImage").length > 0, "static layers are blitted");
   assert.ok(warm.fills.includes(PLAYER) && warm.fills.includes(FLAME), "player and flames are repainted per frame");
   assert.ok(!warm.fills.includes(TENT), "the tent itself is not repainted per frame");
   const again = rec(); V.drawScene(again, v, rows, { ...o, time: 2.5, cache, makeCanvas: fake.makeCanvas });
   assert.deepEqual(again.log, warm.log, "same time, same warm picture");
+});
+
+test("far animals paint level of detail; near, centred and zoomed-in animals keep full detail", () => {
+  const rows = Array.from({ length: 24 }, () => "G".repeat(24));
+  const v = Iso.view(24, 24, { lift: 34 });
+  const SPOT = "rgba(240,225,195,.75)", EYE = "#241a12", BODY = "#b98555"; // a deer's spots, eye and coat
+  const viewport = { x: 300, y: 100, width: 420, height: 624 }; // centre (510, 412); player spot ~(504, 238)
+  const scene = extra => { const x = rec(); V.drawScene(x, v, rows, { player: { x: 12, y: 12 }, viewport, scale: 1.76, time: 2.5, ...extra }); return x };
+  const near = scene({ player: { x: 12, y: 5 }, animals: [{ x: 12, y: 4, kind: "deer" }] }); // beside the player
+  assert.ok(near.fills.includes(SPOT) && near.fills.includes(EYE), "near deer keeps its spots and eye");
+  const far = scene({ animals: [{ x: 12, y: 4, kind: "deer" }] }); // same deer, player well away and off-centre
+  assert.ok(far.fills.includes(BODY), "far deer keeps its coat (same silhouette, plainer painting)");
+  assert.ok(!far.fills.includes(SPOT) && !far.fills.includes(EYE), "far deer drops spots and eye");
+  assert.ok(far.log.length < near.log.length, `far deer ${far.log.length} ops vs near ${near.log.length}`);
+  const centred = scene({ animals: [{ x: 12, y: 4, kind: "deer" }], viewport: { x: 310, y: -134, width: 420, height: 624 } }); // panned onto it
+  assert.ok(centred.fills.includes(SPOT), "an animal panned to the middle of the screen is full detail again");
+  const zoomed = scene({ animals: [{ x: 12, y: 4, kind: "deer" }], zoom: 1.6 });
+  assert.ok(zoomed.fills.includes(SPOT) && zoomed.fills.includes(EYE), "zoomed in, every animal is full detail");
+  const whole = rec(); V.drawScene(whole, v, rows, { player: { x: 12, y: 12 }, animals: [{ x: 12, y: 4, kind: "deer" }], time: 2.5 });
+  assert.ok(whole.fills.includes(SPOT), "with no viewport the whole island paints full detail, as before");
+  const again = scene({ animals: [{ x: 12, y: 4, kind: "deer" }] });
+  assert.deepEqual(again.log, far.log, "level of detail is deterministic for a given scene and time");
+});
+
+test("off-screen animals cost no ops in either path", () => {
+  const { rows, o } = cachedScene(), v = Iso.view(rows[0].length, rows.length, { lift: 34 });
+  const off = [{ x: 0, y: 23, kind: "deer" }, { x: 2, y: 20, kind: "boar" }]; // far outside the test viewport
+  const fake = fakeCanvases(), cache = {};
+  const warmWith = animals => { const x = rec(); V.drawScene(x, v, rows, { ...o, animals, time: 2.5, cache, makeCanvas: fake.makeCanvas }); return x };
+  warmWith([]); // build the static layers
+  assert.deepEqual(warmWith(off).log, warmWith([]).log, "cached path culls off-screen animals entirely");
+  const direct = animals => { const x = rec(); V.drawScene(x, v, rows, { ...o, animals, time: 2.5 }); return x };
+  assert.deepEqual(direct(off).log, direct([]).log, "direct path culls off-screen animals entirely");
 });
 
 test("the cache rebuilds when static things change, not when only time, dark or the player move", () => {
