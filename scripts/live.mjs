@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
-const Router = require("../router.js"), Turn = require("../turn.js");
+const Router = require("../engine/router.js"), Turn = require("../engine/turn.js");
 const PROVIDERS = [["anthropic", "ANTHROPIC_API_KEY"], ["openai", "OPENAI_API_KEY"], ["gemini", "GEMINI_API_KEY"], ["local", "LOCAL_URL"]];
 
 // Returns [{ prov, ok, detail }] for every provider that has a key (or address) in `env`.

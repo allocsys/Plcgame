@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 // What you already own is used, not built again: a shelter, a bed or a fire within reach is walked back to.
-const require = createRequire(import.meta.url), S = require("../survival.js"), I = require("../intent.js");
+const require = createRequire(import.meta.url), S = require("../engine/survival.js"), I = require("../engine/intent.js");
 // Water on the left, open grass, a forest strip at the bottom. Start at 6,2.
 const world = { start: [6, 2], seed: 1, rows: ["WWGGGGGGGGGGGGGGGGGGGGGGGGGG", "WWGGGGGGGGGGGGGGGGGGGGGGGGGG", "WWGGGGGGGGGGGGGGGGGGGGGGGGGG", "WWGGGGGGGGGGGGGGGGGGGGGGGGGG", "WWGGGGGGGGGGGGGGGGGGGGGGGGGG", "FFFFFFFFFFFFGGGGGGGGGGGGGGGG"] };
 const OK = () => 0.3;

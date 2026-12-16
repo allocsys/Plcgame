@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const S = createRequire(import.meta.url)("../survival.js");
+const S = createRequire(import.meta.url)("../engine/survival.js");
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 const ALWAYS = () => 0, NEVER = () => 0.999;
 // A roll that succeeds without being a stroke of luck (ALWAYS, at 0, is the luckiest roll there is: one extra in the haul).

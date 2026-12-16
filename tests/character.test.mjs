@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const req = createRequire(import.meta.url);
-const C = req("../character.js"), S = req("../survival.js"), T = req("../turn.js");
+const C = req("../engine/character.js"), S = req("../engine/survival.js"), T = req("../engine/turn.js");
 const world = S.genWorld(7), make = o => S.newGame(world, o);
 
 test("every positive trait has a downside", () => {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const require = createRequire(import.meta.url), Sv = require("../survival.js"), Cd = require("../conditions.js");
+const require = createRequire(import.meta.url), Sv = require("../engine/survival.js"), Cd = require("../engine/conditions.js");
 const world = { rows: Array(5).fill("FFGGGGGGGGSW"), start: [3, 2], seed: 1 };
 const game = over => Object.assign(Sv.newGame(world), over);
 const after = (s, n, keep) => { for (let i = 0; i < n; i++) { Object.assign(s, keep); Sv.tick(s, "work", () => 0.99); } return s; };
