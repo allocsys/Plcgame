@@ -120,6 +120,14 @@ function runPlanCore(s, world, plan, rng) {
         pre = deeper;
         cur = { act: pre.act, ...(pre.want ? { want: pre.want } : {}), ...(pre.item ? { item: pre.item } : {}) };
       }
+      // A camp fire burning within range (lit on the way, maybe by a companion) is walked to, never doubled.
+      const camp = cur.act === "fire" && !fireNear(s) ? campDuplicate(s, heroOf(s), "fire") : null;
+      if (camp) {
+        say(true, camp.why);
+        if (!walkTo(s, world, camp.x, camp.y, ctx, events, rng, "You arrive at the camp fire.")) { stopped = s.over ? "over" : "walk"; break; }
+        if (pre) continue;
+        break;
+      }
       if (needs && pre?.act !== "goto") { const tm = s.time; if (!tend(cur.act, st.act)) break; if (s.time > tm) t0 += s.time - tm; }
       if (pre && pre.why !== said) { said = pre.why; say(true, pre.why); }
       // The next thing to do is to walk to something you already have (your shelter, a burning fire): go, then look again.
