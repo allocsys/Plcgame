@@ -13,7 +13,7 @@ import { crisisLoyalty } from "./conduct.js";
 import { weatherOf } from "../core/weather.js";
 import { reactionLine } from "./react.js";
 
-export const PROPOSAL_KINDS = ["go", "do", "split", "rest", "stance", "share", "join"];
+export const PROPOSAL_KINDS = ["go", "do", "split", "rest", "stance", "share", "feed", "join"];
 export const STANCES = ["follow", "work", "guard"];
 // Which visible need an act answers, for the logic term: a plan that feeds a
 // hungry companion is plainly a good plan, and they can see it.
@@ -21,7 +21,7 @@ const ACT_NEED = { fish: "hunger", hunt: "hunger", forage: "hunger", eat: "hunge
   drink: "thirst", fill: "thirst", chop: "warmth", fire: "warmth", stoke: "warmth", shelter: "warmth",
   sleep: "energy", rest: "energy", wait: "energy", treat: "injury" };
 // How risky a proposal reads before the caller adjusts it (0 safe, 1 deadly).
-const BASE_RISK = { go: 0.2, do: 0.2, split: 0.5, rest: 0, stance: 0.1, share: 0, join: 0.3 };
+const BASE_RISK = { go: 0.2, do: 0.2, split: 0.5, rest: 0, stance: 0.1, share: 0, feed: 0, join: 0.3 };
 
 // A proposal is plain data: { kind, act?, to?, stance?, risk?, item? }.
 // Returns null for anything malformed, so intent/UI hooks can pass it through.
@@ -46,7 +46,10 @@ export function needFit(companion, proposal) {
   const hurt = (companion.injury || 0) + (companion.illness || 0);
   let fit = 0;
   if (proposal.kind === "rest") fit = need("energy") < 35 ? 1 : need("energy") < 55 ? 0.4 : -0.3;
-  else if (proposal.kind === "share") fit = Math.min(need("hunger"), need("thirst")) < 40 ? 1 : 0.3;
+  // "share" asks them to give the hero food; "feed" asks the hero to feed
+  // them (#182). A starving companion fits the second, resists the first.
+  else if (proposal.kind === "feed") fit = Math.min(need("hunger"), need("thirst")) < 40 ? 1 : 0.3;
+  else if (proposal.kind === "share") fit = Math.min(need("hunger"), need("thirst")) < 40 ? -1 : 0.3;
   else if (proposal.kind === "join") fit = worst < 40 || hurt > 0 ? 0.7 : 0.2; // company and a camp beat alone
   else if (proposal.kind === "stance") fit = proposal.stance === "guard" && (hurt > 0 || need("energy") < 40) ? 0.8
     : proposal.stance === "follow" ? 0.2 : 0;
@@ -98,7 +101,7 @@ export function persuasionTerms(s, companion, proposal) {
 function counterFor(companion, proposal) {
   const need = k => Number.isFinite(companion?.[k]) ? companion[k] : 80;
   if (need("energy") < 40 && proposal.kind !== "rest") return makeProposal("rest");
-  if (Math.min(need("hunger"), need("thirst")) < 40 && proposal.kind !== "share") return makeProposal("share");
+  if (Math.min(need("hunger"), need("thirst")) < 40 && proposal.kind !== "feed") return makeProposal("feed"); // eat first: be fed, not feed the hero
   if (proposal.kind === "split") return makeProposal("stance", { stance: "follow" });
   if (proposal.kind === "join") return makeProposal("join", { risk: 0.1 }); // camp at the edge first, decide later
   return { ...proposal, risk: Math.max(0, (proposal.risk || 0) - 0.25) };
@@ -159,7 +162,7 @@ export function applyProposal(companion, proposal, time = 0) {
     companion.order = { kind: "rest", act: null, to: null, at: time };
   } else if (proposal.kind === "split") {
     companion.stance = "work"; companion.task = null; companion.order = null;
-  } else if (["do", "go", "share"].includes(proposal.kind)) {
+  } else if (["do", "go", "share", "feed"].includes(proposal.kind)) {
     companion.order = { kind: proposal.kind, act: proposal.act || null, to: proposal.to || null, at: time };
     companion.task = null;
   }

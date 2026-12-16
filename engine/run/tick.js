@@ -54,7 +54,10 @@ export function tick(s, mode, rng = Math.random, world) {
   notes.push(...tickOne(s, mode, rng, world, false, heroOf(s)));
   for (const a of actorsOf(s).slice(1)) if (isAlive(a) && !s.over) {
     const own = root && companionRunner ? companionRunner.modeFor(a, mode) : mode;
-    notes.push(...tickOne(actorView(s, a), own, rng, world, true, a).map(n => actorName(a) + ": " + n));
+    // Death/aftermath notes arrive fully attributed in raw and skip the
+    // per-companion prefix (#185); they were the tick's last notes anyway.
+    const raw = [];
+    notes.push(...tickOne(actorView(s, a), own, rng, world, true, a, raw).map(n => actorName(a) + ": " + n), ...raw);
   }
   if (root && companionRunner && !s.over) companionRunner.afterTick(s, world, rng, notes);
   // Party upkeep (C3/L1): time together warms bond a little each day and
@@ -92,7 +95,7 @@ export function tick(s, mode, rng = Math.random, world) {
   return notes;
 }
 
-function tickOne(s, mode, rng, world, personalOnly, actor) {
+function tickOne(s, mode, rng, world, personalOnly, actor, rawNotes) {
   const notes = [], before = { hunger: s.hunger, thirst: s.thirst, warmth: s.warmth, energy: s.energy }, wasHot = overheating(s, world);
   const sky = weatherOf(s);
   if (!personalOnly) s.time++;
@@ -251,7 +254,7 @@ function tickOne(s, mode, rng, world, personalOnly, actor) {
     // Death and takeover in one place (C6): grave, grief, conduct blame,
     // promotion, game over only when nobody is left.
     const cause = s.thirst <= 0 ? "died of thirst" : s.warmth <= 0 ? "froze to death" : s.hunger <= 0 ? "starved" : s.injury >= 2 ? "bled out" : "died of illness";
-    notes.push(...handleDeath(s, actor, cause));
+    (rawNotes || notes).push(...handleDeath(s, actor, cause));
   }
   return notes;
 }

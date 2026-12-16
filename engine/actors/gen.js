@@ -30,8 +30,15 @@ const pick = (rng, list) => list[Math.floor(rng() * list.length) % list.length];
 // bought inside the hero's POINTS budget (Ch.spent <= POINTS after Ch.clean,
 // which also enforces one temperament). At most two social traits, so a
 // generated person reads as a person, not a list.
-export function generateChar(rng) {
-  const name = pick(rng, NAMES);
+export function generateChar(rng, excludeNames) {
+  // A newcomer never duplicates a party name (#184): typed commands address
+  // companions by name, so a second Mara would shadow the first. The drawn
+  // name steps forward through the list to the next free one — no extra rng
+  // draws, so the seeded stream is unchanged when nothing is excluded.
+  const taken = new Set([...(excludeNames || [])].map(n => String(n).toLowerCase()));
+  let name = pick(rng, NAMES);
+  for (let i = 0; taken.has(name.toLowerCase()) && i < NAMES.length; i++)
+    name = NAMES[(NAMES.indexOf(name) + 1) % NAMES.length];
   const total = BGS.reduce((n, [, w]) => n + w, 0);
   let roll = rng() * total, bg = "castaway";
   for (const [k, w] of BGS) { if ((roll -= w) < 0) { bg = k; break; } }
@@ -115,7 +122,7 @@ export function rollArrival(s, kind, rng, world) {
   if (!p || typeof rng !== "function" || rng() >= p) return null;
   const hero = heroOf(s), def = ARRIVALS[kind];
   const site = def.site && world ? Sites.siteOf(world, def.site) : null;
-  const char = generateChar(rng);
+  const char = generateChar(rng, (s.actors || []).map(a => a.char?.name).filter(Boolean));
   s.newcomer = { kind, char, x: site ? site.x : hero.x, y: site ? site.y : hero.y,
     arrivedAt: s.time || 0, leavesAt: (s.time || 0) + NEWCOMER_STAYS,
     rel: startRel(char, hero.char) };

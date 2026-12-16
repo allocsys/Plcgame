@@ -92,7 +92,7 @@ test("intent: commands addressed to a companion parse as proposals, rationing as
   assert.deepEqual(Intent.parseProposal("Mara, follow me", names).proposal, { kind: "stance", stance: "follow", risk: 0.1 });
   assert.equal(Intent.parseProposal("ask Mara to guard the camp", names).proposal.stance, "guard");
   assert.equal(Intent.parseProposal("ask Mara to go to the cave", names).proposal.to, "cave");
-  assert.equal(Intent.parseProposal("share food with Mara", names).proposal.kind, "share");
+  assert.equal(Intent.parseProposal("share food with Mara", names).proposal.kind, "feed", "sharing with Mara feeds her (#182)");
   assert.equal(Intent.parseProposal("split up", names).proposal.kind, "split");
   assert.equal(Intent.parseProposal("share food equally", names).ration, "equal");
   assert.equal(Intent.parseProposal("ration by need", names).ration, "need");

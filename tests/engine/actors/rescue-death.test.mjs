@@ -117,7 +117,7 @@ test("death end-to-end: grave, grief, takeover sheet/strip, game over only when 
   Object.assign(g.actors[2], { hp: 1, thirst: 0, hunger: 90, warmth: 90 });
   const notes = S.tick(g, "work", () => 0.99, world);
   assert.equal(g.over, false);
-  assert.ok(notes.some(n => n.startsWith("Ivo: dies:")), notes.join(" | "));
+  assert.ok(notes.some(n => n.startsWith("Ivo dies:")), notes.join(" | "));
   const grave = g.camps.find(c => c.who === "Ivo");
   assert.ok(grave && grave.loot.inv.wood === 5, "grave with their pack as loot");
   assert.ok(g.actors[0].effects.some(e => e.kind === "homesick"), "survivors grieve");

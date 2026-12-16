@@ -76,7 +76,8 @@ export function proposalLabel(p) {
   if (!p) return "that";
   if (p.kind === "stance") return { follow: "follow you", work: "work on their own", guard: "guard the camp" }[p.stance] || "change stance";
   if (p.kind === "rest") return "rest first";
-  if (p.kind === "share") return "share food first";
+  if (p.kind === "share") return "share their food with you";
+  if (p.kind === "feed") return "eat first — you share your food with them";
   if (p.kind === "split") return "split up";
   if (p.kind === "join") return "camp at the edge first and decide later";
   if (p.kind === "do") return p.act || "do that";
