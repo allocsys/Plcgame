@@ -197,6 +197,29 @@ ${m || "(no memory yet)"}`;
     if (g.over) list.push(g.escaped ? "rescue at last" : "death");
     return { list, seen, nightDay };
   }
+  // What the game says while a story or planning call is in flight, so it never looks stuck. Engine text, no extra AI call;
+  // the animated dots are added by the UI. kind: "open" (first call), "plan" (free text sent to the AI) or "story" (flavour after a local act).
+  const NEW_GROUND = { F: "Pushing into a new stretch of jungle", W: "Looking out over new water", S: "Checking out a new stretch of beach", R: "Picking a way over unfamiliar rocks", M: "Wading into the swamp", H: "Climbing into the hills", G: "Checking out the new view" };
+  const IDLE = ["Taking in your surroundings", "Listening to the island", "Watching the light shift"];
+  function thinkingLine(ctx, g, world) {
+    const kind = ctx?.kind, list = ctx?.list || [];
+    if (kind === "open") return "Coming to on the shore";
+    if (kind === "plan") return "Thinking it through";
+    const first = list.find(m => m.startsWith("first time on "));
+    if (list.includes("death")) return "The island falls quiet";
+    if (list.includes("rescue at last")) return "A sound carries over the water";
+    if (list.includes("a new injury")) return "Checking the wound";
+    if (list.includes("falling ill")) return "Feeling something turn in you";
+    if (list.includes("night falls")) return "Night is closing in";
+    if (first) { const code = Object.keys(Sv.TERRAIN).find(k => "first time on " + Sv.TERRAIN[k].name === first); return NEW_GROUND[code] || NEW_GROUND.G }
+    if (g.warmth < 35) return "The cold is creeping in";
+    if (Sv.isNight(g.time) && g.warmth < 55) return "The night is turning cold";
+    if (Sv.overheating(g)) return "The heat is getting to you";
+    if (g.thirst < 35) return "Your throat is dry";
+    if (g.hunger < 35) return "Your stomach is growling";
+    if (g.energy < 35) return "Your eyes are heavy";
+    return IDLE[Math.abs(g.time | 0) % IDLE.length];
+  }
   // The message for a story-only AI call: no plan wanted, just mood (and memory).
   const storyMessage = (g, world, list, summarize) => userMessage(g, world, "[STORY] " + (list.join(", ") || "carry on"), summarize);
   // Short flavour for routine events. It never states an outcome: the engine's own log lines do that.
@@ -309,6 +332,6 @@ ${m || "(no memory yet)"}`;
     return save;
   }
 
-  const api = { ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, MAX_LEGACY };
+  const api = { ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, thinkingLine, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, MAX_LEGACY };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();
