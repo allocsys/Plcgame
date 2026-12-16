@@ -2,8 +2,6 @@
 // what a portion gives (EAT), and pack helpers. Batches live in spoilage.js.
 import Items from "./items.js";
 
-// ---- State ----
-// Everything about items comes from items.js.
 export const FOOD = Object.keys(Items).filter(k => Items[k].eat).sort((a, b) => Items[a].eat.order - Items[b].eat.order);
 
 export const emptyInv = () => Object.fromEntries(Object.keys(Items).map(k => [k, 0]));
@@ -57,7 +55,6 @@ export const EAT = Object.fromEntries(FOOD.map(k => [k, { gain: Items[k].eat.gai
 
 export const foodName = k => Items[k]?.name ? Items[k].name.toLowerCase() : k;
 
-// ---- Executing one act ----
 export const bestFood = s => FOOD.find(f => s.inv[f] > 0) || null;
 
 export const raw = s => RAW.reduce((n, k) => n + s.inv[k], 0);

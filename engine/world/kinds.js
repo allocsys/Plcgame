@@ -2,7 +2,7 @@
 // Site placement itself lives in sites.js; this is the vocabulary over it.
 import Sites from "./sites.js";
 
-// ---- Targets by kind ----
+// ---- Kinds of place ----
 // The AI (or a tap) names a kind of place; the engine finds the nearest tile that fits, so nobody has to guess coordinates.
 // water = a land tile with water next to it (where you can fish and drink); fire = next to a burning fire; forage = grass or forest.
 export const KIND_TEXT = {

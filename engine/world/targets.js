@@ -101,9 +101,6 @@ export function scanLookout(s, world) {
   return { found, sign };
 }
 
-// ---- Prerequisites ----
-// What has to happen before `act` can work: the next { act, why } to do first, or null when nothing is missing (or nothing can be done
-// about it). Called again after every step, so a failed catch or a burnt-out fire is simply planned for again.
 export const nearKind = (s, w, kind) => !!findNear(w, s, kind);
 
 // Steps to the nearest tile of a kind (or to x, y), breadth first within MAX_PATH; null when out of reach. The planner's trip length.

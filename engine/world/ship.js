@@ -6,8 +6,6 @@ import { clamp, isInt, seeded } from "../core/util.js";
 import { weatherOf } from "../core/weather.js";
 import { lookoutHere } from "../items/buildings.js";
 
-// ---- Actions the AI may pick from ----
-// `ticks` is the time the step costs, `base` its base chance (null = always works). The engine checks the requirement first.
 export const ESCAPE_SIGNALS = 3; // signal fires lit on three different days bring a rescue (the optional ending)
 
 // Ships pass about one day in three (from the world seed, never on days 1-2). A signal only counts on such a day, and only in dry weather.
