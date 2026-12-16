@@ -824,9 +824,10 @@
     // Deal with anything pressing before working on. false = the work has to be dropped.
     function tend(act, goal) {
       for (const need of Pl.pressing(s, act, goal, q)) {
-        if (stopped || s.over || (need.key === "energy" && ctx.budget < ACTS.sleep.ticks)) continue;
-        say(true, need.say);
-        for (let i = 0; i < 3 && s[need.key] < need.enough && !stopped && !s.over; i++) {
+        if (stopped || s.over) continue;
+        const fits = !need.takes || ctx.budget >= ACTS[need.takes].ticks; // no time left to deal with it: only the fail check below applies
+        if (fits) say(true, need.say);
+        for (let i = 0; fits && i < 3 && s[need.key] < need.enough && !stopped && !s.over; i++) {
           const before = s[need.key];
           achieve(need.step, false);
           if (s[need.key] <= before) break;
