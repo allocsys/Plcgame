@@ -56,6 +56,7 @@ console.log(`OK: ${sources.length} script(s) parsed`);
 import { readdirSync, existsSync } from "node:fs";
 import { dirname, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { undefinedNames } from "./undef.mjs";
 const rootDir = fileURLToPath(root);
 const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".js") ? [join(dir, e.name)] : []);
@@ -85,32 +86,7 @@ const visit = f => {
 for (const f of files) if (!state.has(f)) visit(f);
 console.log(`OK: no import cycles across ${files.length} source file(s)`);
 
-// No-undef scan (issue #156): a capitalized name used as Name. or Name( must be imported,
-// declared in the file, or a known global. Module imports are file-scoped, so a name another
-// file imports does not exist here — that is exactly how Sfx slipped through the R5 split.
-const GLOBALS = new Set(["Math", "JSON", "Object", "Array", "String", "Number", "Boolean", "Promise", "Set", "Map", "WeakMap", "WeakSet", "Date", "RegExp", "Error", "TypeError", "RangeError", "Symbol", "BigInt", "Intl", "URL", "URLSearchParams", "Blob", "File", "FileReader", "Image", "Audio", "AudioContext", "CanvasRenderingContext2D", "HTMLElement", "Event", "CustomEvent", "KeyboardEvent", "PointerEvent", "TouchEvent", "MutationObserver", "ResizeObserver", "IntersectionObserver", "DOMParser", "XMLHttpRequest", "FormData", "Headers", "Request", "Response", "AbortController", "TextEncoder", "TextDecoder", "Uint8Array", "Uint16Array", "Uint32Array", "Int8Array", "Int16Array", "Int32Array", "Float32Array", "Float64Array", "ArrayBuffer", "DataView", "Reflect", "Proxy", "NaN", "Infinity", "Option", "Node", "Element", "EventTarget", "DocumentFragment", "HTMLCanvasElement", "Path2D", "DOMRect", "Worker", "BroadcastChannel", "MessageChannel", "Performance", "Crypto", "Storage", "Location", "History", "Navigator", "Screen", "Window"]);
-for (const f of files) {
-  const raw = readFileSync(f, "utf8");
-  const code = raw.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, '""')
-    .replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
-  const declared = new Set(GLOBALS);
-  for (const m of raw.matchAll(/\bimport\s+([A-Za-z_$][\w$]*)\s*(?:,|from)/g)) declared.add(m[1]);
-  for (const m of raw.matchAll(/\bimport\s*\{([^}]*)\}/g)) for (const part of m[1].split(",")) {
-    const name = part.trim().split(/\s+as\s+/).pop()?.trim(); if (name) declared.add(name);
-  }
-  for (const m of raw.matchAll(/\b(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)) declared.add(m[1]);
-  for (const m of raw.matchAll(/\b(?:const|let|var)\s*\{([^}]*)\}/g)) for (const part of m[1].split(",")) {
-    const name = part.split(":").pop().split("=")[0].trim(); if (/^[A-Za-z_$][\w$]*$/.test(name)) declared.add(name);
-  }
-  for (const m of raw.matchAll(/\(\{([^}]*)\}\)\s*=>/g)) for (const part of m[1].split(",")) {
-    const name = part.split(":").pop().split("=")[0].trim(); if (/^[A-Za-z_$][\w$]*$/.test(name)) declared.add(name);
-  }
-  for (const m of raw.matchAll(/\(([^()]*)\)\s*(?:=>|\{)/g)) for (const part of m[1].split(",")) {
-    const name = part.split("=")[0].trim(); if (/^[A-Za-z_$][\w$]*$/.test(name)) declared.add(name);
-  }
-  for (const line of raw.split("\n")) if (/\b(?:const|let|var)\b/.test(line))
-    for (const m of line.matchAll(/(?:^|[,;])\s*([A-Z][A-Za-z0-9_$]*)\s*=(?!=)/g)) declared.add(m[1]);
-  for (const m of code.matchAll(/(?<![\w$.])([A-Z][A-Za-z0-9_$]*)\s*(?=[.(])/g))
-    if (!declared.has(m[1])) fail(`Undefined name ${m[1]} in ${relative(rootDir, f)} (not imported or declared there)`);
-}
+// No-undef scan (issue #156), see scripts/undef.mjs.
+for (const f of files) for (const name of undefinedNames(readFileSync(f, "utf8")))
+  fail(`Undefined name ${name} in ${relative(rootDir, f)} (not imported or declared there)`);
 console.log("OK: no undefined capitalized names");
