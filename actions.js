@@ -98,11 +98,11 @@
         bill: (s, st, away, q) => !st.boil || (!away && q.hasNear(s, "fire")) ? {} : { wood: WOOD.fire },
         prep(c, E) {
           const { s, w, step, inv, wood } = c;
-          const { HOME_RANGE, LOW, WOOD, atKind, findWhere, fireNear, homeGo, knows, raining, stormy, waterAt } = E;
+          const { HOME_RANGE, LOW, WOOD, atKind, findWhere, fireNear, homeGo, recalls, raining, stormy, waterAt } = E;
           // Boiling is asked for (boil: true: always) or done by habit when the character knows better, unless he is desperate for a drink or it is raining.
           if (fireNear(s)) return null;
           const insist = step.boil === true;
-          if (!insist && (s.thirst < LOW - 5 || !knows(s, "boil") || raining(s))) return null; // rainwater is clean enough: no kettle by habit
+          if (!insist && (s.thirst < LOW - 5 || !recalls(s, "boil") || raining(s))) return null; // rainwater is clean enough: no kettle by habit
           // A fire that already burns within reach, with water to boil beside it, is used rather than lighting another.
           const lit = findWhere(w, s, (x, y) => atKind(s, w, "fire", x, y) && !!waterAt(s, w, x, y), HOME_RANGE);
           if (lit) return { act: "goto", x: lit[0], y: lit[1], why: "A fire is already burning nearby, so you boil the water there." };
@@ -136,12 +136,12 @@
         ticks: 1, base: null, needs: "food in the pack", info: "eat the best food you carry",
         prep(c, E) {
           const { s, w, step, inv, wood, food } = c;
-          const { LOW, MAX_NEED, RAW, WOOD, bestFood, knows, nearKind, stormy } = E;
+          const { LOW, MAX_NEED, RAW, WOOD, bestFood, recalls, nearKind, stormy } = E;
           const f = bestFood(s);
           if (step.item || s.hunger >= MAX_NEED - 5) return null;
           if (!f) return food(false);
           // A cook by habit: raw fish or meat gets cooked first when the character knows better, unless he is starving.
-          if (RAW.includes(f) && s.hunger >= LOW - 5 && knows(s, "cook")) {
+          if (RAW.includes(f) && s.hunger >= LOW - 5 && recalls(s, "cook")) {
             const lead = "You know raw " + f + " can make you ill, so you ";
             if (nearKind(s, w, "fire")) return { act: "cook", why: lead + "cook it first." };
             if (stormy(s)) return null;
@@ -240,11 +240,11 @@
         ticks: 8, base: null, needs: "nothing (a shelter and fire make it safe)", info: "sleep 8 ticks",
         prep(c, E) {
           const { s, w, inv, wood } = c;
-          const { ACTS, BED, WOOD, bedHere, fireNear, homeGo, isNight, knows, sheltered, stormy, tile, weatherOf } = E;
+          const { ACTS, BED, WOOD, bedHere, fireNear, homeGo, isNight, recalls, sheltered, stormy, tile, weatherOf } = E;
           // Anyone sleeps in the shelter (or on the bed) he already has when it is close, instead of lying down rough or building a second one.
           const home = homeGo(s, w, "You have a shelter close by, so you go back to it to sleep.", "You have a bed close by, so you go back to it to sleep.");
           if (home) return home;
-          if (!knows(s, "bed")) return null;
+          if (!recalls(s, "bed")) return null;
           const code = tile(w, s.x, s.y);
           if (!sheltered(s) && !bedHere(s) && code !== "R" && code !== "M") return wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know bare ground makes for poor rest, so you build a shelter first." } : inv.leaves >= BED.leaves && !bedHere(s) ? { act: "bed", why: "You know bare ground makes for poor rest, so you make a bed of leaves first." } : null);
           const cold = isNight(s.time) || weatherOf(s) !== "clear";
@@ -267,8 +267,8 @@
         worky: true,
         prep(c, E) {
           const { s, w, inv } = c;
-          const { knows, nearKind } = E;
-          return !inv.herbs && (s.injury || s.illness) && knows(s, "treat") && nearKind(s, w, "forage") ? { act: "forage", why: "You know the right herbs help, so you look for some first." } : null;
+          const { recalls, nearKind } = E;
+          return !inv.herbs && (s.injury || s.illness) && recalls(s, "treat") && nearKind(s, w, "forage") ? { act: "forage", why: "You know the right herbs help, so you look for some first." } : null;
         },
         run(c, E) {
           const { s, r, inv, spend } = c;
@@ -428,8 +428,8 @@
         ticks: 1, base: null, needs: "nothing", info: "pass a tick",
         prep(c, E) {
           const { s, w, inv, wood } = c;
-          const { WOOD, homeGo, knows, stormy } = E;
-          return stormy(s) && homeGo(s, w, "A storm is raging, so you go back to your shelter to wait it out.") || (stormy(s) && knows(s, "storm") ? wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know better than to wait out a storm in the open, so you build a shelter." } : null) : null);
+          const { WOOD, homeGo, recalls, stormy } = E;
+          return stormy(s) && homeGo(s, w, "A storm is raging, so you go back to your shelter to wait it out.") || (stormy(s) && recalls(s, "storm") ? wood(WOOD.shelter, "a shelter") || (inv.wood >= WOOD.shelter ? { act: "shelter", why: "You know better than to wait out a storm in the open, so you build a shelter." } : null) : null);
         },
         run(c, E) {
           const { r, spend } = c;

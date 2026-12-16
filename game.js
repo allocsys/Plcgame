@@ -542,6 +542,7 @@ function charSheet(c) {
     ...c.traits.map(k => { const t = Character.TRAITS[k]; return el("p", t.name + ": " + [t.up, t.down].filter(Boolean).join("; ")) }),
     el("h3", "Skills"), ...Character.SKILLS.map(k => { const xp = S.g.xp[k], n = Character.levelOf(xp); return el("p", k[0].toUpperCase() + k.slice(1) + " " + n + (n < Character.MAX_LEVEL ? " (" + Math.floor((xp - Character.xpFor(n)) / (Character.xpFor(n + 1) - Character.xpFor(n)) * 100) + "% to " + (n + 1) + ")" : "")) }),
     el("h3", "Clothing"), ...[...Survival.SLOTS.map(k => [k, S.g.worn[k]]), ...(S.g.gear || []).map(n => ["pack", n])].map(([k, n]) => el("p", k[0].toUpperCase() + k.slice(1) + ": " + (n ? Survival.GARMENTS[n].name + " (" + Math.round(Survival.GARMENTS[n].warm * 100) + "% warmer, sheds " + Math.round(Survival.GARMENTS[n].rain * 100) + "% of rain)" : "nothing"))), el("p", "You are " + Survival.wetLabel(S.g.wet) + "."),
+    el("h3", "Condition"), el("p", Conditions.labels(S.g).join(", ") || "Holding up well."),
     el("h3", "Knows"), ...Object.keys(Character.TOPICS).filter(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)).map(k => el("p", Character.TOPICS[k])),
     ...(Object.keys(Character.TOPICS).some(k => Character.knows(S.g.char, S.g.xp, S.g.lessons, k)) ? [] : [el("p", "Nothing in particular yet. Mistakes teach.")])];
 }
