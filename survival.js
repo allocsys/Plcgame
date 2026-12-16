@@ -202,12 +202,12 @@
   // water = a land tile with water next to it (where you can fish and drink); fire = next to a burning fire; forage = grass or forest.
   const KIND_TEXT = {
     water: "You make your way to the water's edge.", forest: "You head into the trees.", rocks: "You climb up to the rocks.",
-    sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.",
+    sand: "You head to the sand.", grass: "You head to open grass.", fire: "You go back to the fire.", shelter: "You return to your shelter.", remains: "You make your way to the old camp.",
     swamp: "You wade into the swamp.", hills: "You climb into the hills.",
     forage: "You look for a place to forage.", game: "You follow the tracks.", drink: "You make your way to the water's edge."
   };
-  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter"]; // what a plan may ask for (forage and game are internal)
-  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills" };
+  const KINDS = ["water", "forest", "rocks", "sand", "grass", "swamp", "hills", "fire", "shelter", "remains"]; // what a plan may ask for (forage and game are internal)
+  const KIND_ALIAS = { lake: "water", shore: "water", river: "water", pond: "water", woods: "forest", trees: "forest", rock: "rocks", beach: "sand", camp: "shelter", ruins: "remains", grave: "remains", "old camp": "remains", campfire: "fire", marsh: "swamp", bog: "swamp", hill: "hills" };
   const kindOf = v => { const k = String(v || "").trim().toLowerCase(); return KINDS.includes(k) ? k : KIND_ALIAS[k] || null; };
   // Does tile (x, y) meet the kind, for state s?
   function atKind(s, w, kind, x, y) {
@@ -225,6 +225,7 @@
       case "game": return c === "F" || (walkable(w, x, y) && !!gameAt(w, x, y));
       case "fire": return (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - x) + Math.abs(f.y - y) <= 1);
       case "shelter": return (s.shelters || []).includes(x + "," + y);
+      case "remains": return foundCamps(s).some(c => c.x === x && c.y === y);
       default: return false;
     }
   }
@@ -280,11 +281,83 @@
     return {
       v: 1, x, y, time: 0, hp: max, max, char: c, xp: Ch.startXp(c), lessons: Ch.cleanLessons(), wseed: isInt(world.seed) ? world.seed : 1,
       hunger: 80, thirst: 80, warmth: 80, energy: 90, injury: 0, illness: 0,
-      inv: emptyInv(), fresh: { fish: 0, meat: 0 }, spear: false, fires: [], shelters: [], beds: [], signalDays: [],
+      inv: emptyInv(), fresh: { fish: 0, meat: 0 }, spear: false, fires: [], shelters: [], beds: [], signalDays: [], camps: [],
       wet: 0, worn: startWear(c), gear: [], stiff: 0,
       over: false, escaped: false, cause: null
     };
   }
+  // ---- Remains of earlier castaways (permadeath with legacy) ----
+  // When a permadeath castaway dies, a later one can wash up on the same island days to months afterwards. The dead one's camp is still out
+  // there: fires are long dead, beds have rotted, shelters have mostly come down (each leaves a little wood), food has spoiled, but hides,
+  // clothes, a spear and some dry wood survive. A camp is found by walking next to it; its journal and remains come with it.
+  const MAX_CAMPS = 4, MIN_GAP = 3, MAX_GAP = 150, SHELTER_LIFE = 60, WOOD_LIFE = 150;
+  const cleanLoot = v => ({
+    inv: Object.fromEntries(Object.keys(emptyInv()).map(k => [k, isInt(v?.inv?.[k]) ? clamp(v.inv[k], 0, 99) : 0]).filter(([, n]) => n > 0)),
+    gear: [...new Set(Array.isArray(v?.gear) ? v.gear : [])].filter(g => typeof g === "string" && Object.hasOwn(GARMENTS, g)).slice(0, 8),
+    spear: v?.spear === true
+  });
+  function cleanCamps(v, world) {
+    const text = (t, n) => typeof t === "string" ? t.trim().slice(0, n) : "";
+    return (Array.isArray(v) ? v : []).filter(c => c && typeof c === "object" && inside(world, c.x, c.y) && walkable(world, c.x, c.y)).slice(-MAX_CAMPS).map(c => ({
+      x: c.x, y: c.y, who: text(c.who, 30) || "A castaway", bg: Object.hasOwn(Ch.BACKGROUNDS, c.bg) ? c.bg : "castaway", days: isInt(c.days) && c.days > 0 ? Math.min(c.days, 99999) : 1,
+      cause: text(c.cause, 60) || "died", died: isInt(c.died) && c.died >= 0 ? c.died : 0, journal: (Array.isArray(c.journal) ? c.journal : []).map(l => text(l, 160)).filter(Boolean).slice(0, 6),
+      found: c.found === true, loot: c.found === true ? cleanLoot(null) : cleanLoot(c.loot), spoiled: c.found === true ? 0 : isInt(c.spoiled) ? clamp(c.spoiled, 0, 999) : 0
+    }));
+  }
+  // The camp a dead castaway leaves: where they fell, what they carried and wore, and the journal.
+  function campOf(s, journal) {
+    const gear = [...new Set([...(s.gear || []), ...SLOTS.map(k => s.worn?.[k]).filter(Boolean)])].slice(0, 8);
+    return {
+      x: s.x, y: s.y, who: s.char?.name || "A castaway", bg: s.char?.bg || "castaway", days: dayNum(s.time), cause: s.cause || "died", died: s.time,
+      journal: (journal || []).slice(0, 6), found: false, loot: cleanLoot({ inv: s.inv, gear, spear: s.spear }), spoiled: 0
+    };
+  }
+  // Time passes over a camp that has not been found: food rots, dry wood slowly goes, hides keep.
+  function ageCamp(c, gap) {
+    if (c.found) return c;
+    const inv = {}; let spoiled = c.spoiled || 0;
+    for (const [k, n] of Object.entries(c.loot.inv)) {
+      if (k === "hides") inv.hides = n;
+      else if (k === "wood") { const keep = Math.floor(n * Math.max(0.3, 1 - gap / DAY_LEN / WOOD_LIFE)); if (keep) inv.wood = keep; }
+      else spoiled += n;
+    }
+    return { ...c, spoiled: Math.min(999, spoiled), loot: { ...c.loot, inv } };
+  }
+  // A new castaway on the same island, `gapDays` after the last one died (clamped to MIN_GAP..MAX_GAP), at the start of that day. Needs
+  // and skills are the new character's own; the old camp, aged, waits somewhere out there. prev is the dead castaway's final state.
+  function legacyGame(world, char, prev, gapDays, journal) {
+    const days = clamp(isInt(gapDays) ? gapDays : 30, MIN_GAP, MAX_GAP), g = newGame(world, char);
+    g.time = (Math.floor(prev.time / DAY_LEN) + days) * DAY_LEN;
+    g.fresh = { fish: g.time, meat: g.time };
+    const gap = g.time - prev.time, rng = seeded((isInt(world.seed) ? world.seed : 1) + prev.time), camp = campOf(prev, journal);
+    const keep = clamp(1 - gap / DAY_LEN / SHELTER_LIFE, 0, 1), old = prev.shelters || [];
+    g.shelters = old.filter(() => rng() < keep).slice(-6); // the rest came down (their wood lies about the camp); beds rotted, fires are long out
+    const fell = old.length - g.shelters.length;
+    if (fell) camp.loot.inv.wood = Math.min(99, (camp.loot.inv.wood || 0) + fell);
+    g.camps = [...(prev.camps || []).map(c => ageCamp(c, gap)), ageCamp(camp, gap)].slice(-MAX_CAMPS);
+    return g;
+  }
+  const foundCamps = s => (s.camps || []).filter(c => c.found);
+  const listOf = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  // Walking next to an unfound camp finds it: you read the journal and take what is left. Events go through `events` so they play back and log.
+  function discover(s, events) {
+    for (const c of s.camps || []) {
+      if (c.found || Math.abs(c.x - s.x) + Math.abs(c.y - s.y) > 1) continue;
+      const got = [], inv = c.loot.inv;
+      for (const [k, n] of Object.entries(inv)) { const had = s.inv[k]; s.inv[k] = Math.min(99, had + n); if (s.inv[k] > had) got.push((s.inv[k] - had) + " " + k); }
+      const gear = c.loot.gear.filter(g => !(s.gear || []).includes(g));
+      s.gear = [...new Set([...(s.gear || []), ...gear])].slice(0, 8);
+      for (const g of gear) got.push("a " + GARMENTS[g].name);
+      if (c.loot.spear && !s.spear) { s.spear = true; got.push("a spear"); }
+      const cause = /^(died|starved|froze|bled)/.test(c.cause) ? c.cause : "died";
+      c.found = true; c.loot = cleanLoot(null);
+      const lost = c.spoiled; c.spoiled = 0;
+      events.push({ act: "find", ok: true, camp: { who: c.who, days: c.days, cause }, msg: "You find the ruins of an old camp. " + c.who + " " + cause + " here after " + c.days + " day" + (c.days > 1 ? "s" : "") + ".", notes: [], gains: [] });
+      for (const l of c.journal) events.push({ act: "journal", ok: true, msg: "Journal: " + l, notes: [], gains: [] });
+      events.push({ act: "find", ok: true, msg: (got.length ? "You take " + listOf(got) + " from what is left." : "Nothing useful is left.") + (lost ? " The food has long since rotted." : ""), notes: [], gains: [] });
+    }
+  }
+
   const here = s => s.x + "," + s.y;
   const fireNear = s => (s.fires || []).some(f => f.until > s.time && Math.abs(f.x - s.x) + Math.abs(f.y - s.y) <= 1);
   const sheltered = s => (s.shelters || []).includes(here(s));
@@ -310,6 +383,7 @@
     if (s.worn && typeof s.worn === "object") for (const slot of SLOTS) out.worn[slot] = GARMENTS[s.worn[slot]]?.slot === slot ? s.worn[slot] : s.worn[slot] === null ? null : out.worn[slot]; // old saves keep their background's clothes
     for (const k of RAW) out.fresh[k] = isInt(s.fresh?.[k]) ? clamp(s.fresh[k], 0, out.time) : out.time; // old saves: the stock counts as fresh
     out.xp = Ch.cleanXp(s.xp, out.char); out.lessons = Ch.cleanLessons(s.lessons);
+    out.camps = cleanCamps(s.camps, world);
     out.escaped = s.escaped === true;
     out.over = s.over === true || out.hp <= 0 || out.escaped;
     out.cause = out.over && typeof s.cause === "string" ? s.cause.slice(0, 60) : out.hp <= 0 ? "died" : null;
@@ -748,6 +822,7 @@
       const notes = advance(s, cost, "move", rng);
       if (notes.length) events.push({ act: "goto", ok: !s.over, msg: "", notes });
       if (s.over) return false;
+      discover(s, events);
       if (s.hp < hp0 && s.hp <= s.max * STOP_HP) { events.push({ act: "goto", ok: false, msg: "You stop, in no state to go on.", notes: [] }); return false; }
     }
     events.push({ act: "goto", ok: true, msg: arrive || "You arrive at " + TERRAIN[tile(world, x, y)].name + ".", notes: [] });
@@ -851,6 +926,7 @@
     let stopped = null;
     Object.defineProperty(events, "push", { value: ev => Array.prototype.push.call(events, Object.assign(ev, { t: s.time, at: ctx.trail.length - 1, v: vitals(s) })) });
     const todo = [...plan.route.map(([x, y]) => ({ act: "goto", x, y })), ...plan.steps];
+    discover(s, events); // a camp right beside you from the start
     for (const st of todo) {
       if (s.over) break;
       if (st.act === "goto") {
@@ -904,7 +980,7 @@
       + ". injury " + levelLabel(s.injury) + ", illness " + levelLabel(s.illness) + ". PACK: " + invText(s.inv) + ". "
       + "Wearing: " + (SLOTS.map(k => GARMENTS[s.worn?.[k]]?.name).filter(Boolean).join(", ") || "nothing") + (s.gear?.length ? " (also carrying: " + s.gear.map(g => GARMENTS[g].name).join(", ") + ")" : "") + ", " + wetLabel(s.wet) + (stiff(s) ? ", stiff from the ground" : "") + (overheating(s) ? ", overheating" : "") + ". " + (bedHere(s) ? "A bed of leaves is here. " : "")
       + (gameAt(world, s.x, s.y) ? "There are " + gameAt(world, s.x, s.y) + " tracks here. " : "") + (shoalNear(world, s.x, s.y) ? "Fish shoal in the water here. " : "")
-      + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
+      + (foundCamps(s).length ? "Old camps found (goto remains): " + foundCamps(s).map(c => c.who + "'s at " + c.x + "," + c.y).join("; ") + ". " : "") + (fireNear(s) ? "A fire burns here. " : "") + (sheltered(s) ? "You are in your shelter. " : "") + "Signals lit: " + s.signalDays.length + "/" + ESCAPE_SIGNALS + ".";
   }
   // Short map legend for the prompt: tile codes and where the lake, forests and rocks are (centres only, to keep it small).
   function mapText(world) {
@@ -919,7 +995,7 @@
   const api = {
     DAY_LEN, NIGHT_FROM, isNight, dayNum, WEATHER, weatherOfDay, weatherAt, weatherOf, turnNote, daylight, TURN, MAX_NEED, HP_MAX, LOW, RATE, WARM, DMG, MAX_LEVEL, COLLAPSE_TICKS, TERRAIN, FOOD,
     YIELDS, MAX_WANT, ESCAPE_SIGNALS, WOOD, FIRE_TICKS, SIGNAL_TICKS, EAT, ACTS, ACT_NAMES, MAX_ROUTE, MAX_STEPS, MAX_TICKS, MAX_PATH,
-    seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
+    MAX_CAMPS, MIN_GAP, MAX_GAP, legacyGame, campOf, ageCamp, discover, foundCamps, seeded, animals, gameAt, shoalNear, genWorld, cleanWorld, tile, inside, walkable, nearTile, findPath, KINDS, atKind, findNear, approach, newGame, cleanState, fireNear, sheltered,
     GARMENTS, SLOTS, BED, STIFF_TICKS, WET, clothes, wetLabel, bedHere, stiff, overheating, restQuality, wearIt, POLLUTION, RAW_RISK, SPOIL_RISK, SPOIL_AFTER, waterAt, waterRisk, sickRisk, foodRisk, stockAge, spoiled, stock, raining,
     vitals, knows, learn, skill, skillOf, ticksFor, boarOdds, weak, dry, train, prerequisite, menuText, chance, tick, advance, doAct, sanitizePlan, runPlan, statusText, mapText, needLabel
   };

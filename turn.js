@@ -8,9 +8,9 @@
   const Ch = node ? require("./character.js") : globalThis.Character;
   const Mem = node ? require("./memory.js") : globalThis.Memory;
 
-  const SAVE_V = 4, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6;
-  // One step per old save format. v3 added the game's name.
-  const MIGRATIONS = { 2: v => ({ ...v, v: 3, name: "" }), 3: v => ({ ...v, v: 4, g: { ...v.g, char: null } }) };
+  const SAVE_V = 5, MAX_LOG = 200, MAX_HIST = 60, MAX_SLOTS = 8, MAX_NAME = 30, MAX_FILE = 2e6, MAX_LEGACY = 5;
+  // One step per old save format. v3 added the game's name, v4 the character, v5 the mode (normal or permadeath) and the earlier castaways.
+  const MIGRATIONS = { 2: v => ({ ...v, v: 3, name: "" }), 3: v => ({ ...v, v: 4, g: { ...v.g, char: null } }), 4: v => ({ ...v, v: 5, mode: "normal", legacy: [], g: { ...v.g, camps: [] } }) };
   function migrate(v) {
     while (v && typeof v === "object" && v.v !== SAVE_V && Object.hasOwn(MIGRATIONS, v.v)) v = MIGRATIONS[v.v](v);
     return v;
@@ -65,7 +65,7 @@ ${m || "(no memory yet)"}`;
   function logLines(events) {
     const out = [];
     for (const ev of events || []) {
-      if (ev.msg) out.push([ev.act === "plan" ? "dice" : ev.act === "goto" ? (ev.ok ? "dice" : "dice no") : ev.ok ? "dice ok" : "dice no", ev.msg]);
+      if (ev.msg) out.push([ev.act === "journal" ? "n" : ev.act === "plan" ? "dice" : ev.act === "goto" ? (ev.ok ? "dice" : "dice no") : ev.ok ? "dice ok" : "dice no", ev.msg]);
       for (const n of ev.notes || []) out.push(["dice no", n]);
       for (const n of ev.gains || []) out.push(["dice ok", n]);
     }
@@ -116,7 +116,7 @@ ${m || "(no memory yet)"}`;
     { role: "user", content: "PLAYER (tapped, no AI): " + str(label, 80) },
     { role: "assistant", content: outcome(events, g, world).trim() }
   ];
-  const endText = g => g.escaped ? "A ship answers your signal fires. You are rescued!" : "You did not survive: you " + (g.cause || "died") + ".";
+  const endText = (g, mode) => g.escaped ? "A ship answers your signal fires. You are rescued!" : "You did not survive: you " + (g.cause || "died") + "." + (mode === "permadeath" ? " This castaway is gone for good." : "");
 
   // ---- Item menu ----
   // Tapping a pack item opens a small menu instead of acting at once: what you can do with it right now (and why not, when you cannot) and a
@@ -232,11 +232,51 @@ ${m || "(no memory yet)"}`;
   const cleanHistory = h => (Array.isArray(h) ? h : []).filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
     .map(m => ({ role: m.role, content: m.content.slice(0, 2500) })).slice(-MAX_HIST);
   const cleanLog = l => (Array.isArray(l) ? l : []).filter(e => Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "string").map(e => [e[0].slice(0, 20), e[1].slice(0, 900)]).slice(-MAX_LOG);
+  // ---- Permadeath and legacy ----
+  // In a permadeath game a death is final: the save is locked (no commands, no reload to an earlier moment: only the one autosave exists).
+  // A new castaway can then wash up on the same island days to months later and may find the old camp, its journal and its remains.
+  const cleanLegacy = l => (Array.isArray(l) ? l : []).filter(r => r && typeof r === "object").slice(-MAX_LEGACY).map(r => ({
+    name: str(r.name, 30), bg: Object.hasOwn(Ch.BACKGROUNDS, r.bg) ? r.bg : "castaway", age: Ch.clean({ age: r.age }).age,
+    days: Number.isInteger(r.days) && r.days > 0 ? Math.min(r.days, 99999) : 1, cause: str(r.cause, 60) || "died", journal: (Array.isArray(r.journal) ? r.journal : []).map(t => str(t, 160)).filter(Boolean).slice(0, 6)
+  }));
+  const isLocked = save => !!save && save.mode === "permadeath" && !!save.g && save.g.over === true && save.g.escaped !== true;
+  // What the next castaway can read in the dead one's journal: who they were, what they got good at, their last story lines. Built from the save, no AI.
+  function journalOf(save) {
+    const g = save.g, c = g.char, name = c.name || "a castaway";
+    const head = ["I woke on the shore of this island. I am " + name + ", " + c.age + ", " + Ch.BACKGROUNDS[c.bg].name.toLowerCase() + "."];
+    const best = Ch.SKILLS.map(k => [k, Ch.levelOf(g.xp?.[k])]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
+    if (best) head.push("I have got good at " + best[0] + " (level " + best[1] + ").");
+    const story = (save.log || []).filter(e => e[0] === "n").slice(-3).map(e => e[1].slice(0, 140));
+    return [...head, ...story].slice(0, 5).concat("The last page is dated day " + Sv.dayNum(g.time) + ".");
+  }
+  const deathRecord = save => ({ name: save.g.char.name, bg: save.g.char.bg, age: save.g.char.age, days: Sv.dayNum(save.g.time), cause: save.g.cause || "died", journal: journalOf(save) });
+  // How long the island waits: a few days, weeks or months. The exact number is rolled from the world, so the same death always gives the same gap.
+  const GAPS = { days: [3, 9, "A few days later"], weeks: [14, 40, "Weeks later"], months: [60, 150, "Months later"] };
+  function rollGap(kind, world, prev) {
+    const [lo, hi] = GAPS[Object.hasOwn(GAPS, kind) ? kind : "weeks"];
+    return lo + Math.floor(Sv.seeded((world.seed || 1) + (prev?.time || 0))() * (hi - lo + 1));
+  }
+  const gapText = days => days < 10 ? GAPS.days[2] : days < 60 ? GAPS.weeks[2] : GAPS.months[2];
+  // A locked permadeath save + a new character -> the next save on the same island. Returns null if the save is not locked.
+  function continueLegacy(save, char, gapDays) {
+    if (!isLocked(save)) return null;
+    const rec = deathRecord(save), g = Sv.legacyGame(save.world, char, save.g, gapDays, rec.journal);
+    const days = Math.round((g.time - save.g.time) / Sv.DAY_LEN), who = rec.name || "A castaway";
+    const past = who + " (" + Ch.BACKGROUNDS[rec.bg].name.toLowerCase() + ", age " + rec.age + ") lasted " + rec.days + " day" + (rec.days > 1 ? "s" : "") + " and " + rec.cause + "." + (save.mem?.summary ? " " + save.mem.summary : "");
+    return {
+      v: SAVE_V, name: "", mode: "permadeath", legacy: [...save.legacy, rec].slice(-MAX_LEGACY), world: save.world, g, ...startMarks(g, save.world),
+      log: [...save.log, ["n", gapText(days) + ": day " + Sv.dayNum(g.time) + ". A new castaway washes ashore."]].slice(-MAX_LOG), h: [], mem: Mem.carry(save.mem, past), choices: []
+    };
+  }
+  // The finds in a turn's events (camps found), and the facts they add to the story memory.
+  const finds = events => (events || []).filter(e => e.act === "find" && e.camp);
+  const campFacts = list => list.map(e => ("Found the old camp of " + e.camp.who + ", who " + e.camp.cause + " on day " + e.camp.days + ".").slice(0, 120));
+
   // A fresh game from a seed: { v, world, g, log, h, mem, choices }.
-  function fresh(seed, char) {
+  function fresh(seed, char, opts) {
     const world = Sv.genWorld(seed);
     const g = Sv.newGame(world, char);
-    return { v: SAVE_V, name: "", world, g, log: [], h: [], mem: Mem.emptyMem(), choices: [], ...startMarks(g, world) };
+    return { v: SAVE_V, name: "", mode: opts?.mode === "permadeath" ? "permadeath" : "normal", legacy: [], world, g, log: [], h: [], mem: Mem.emptyMem(), choices: [], ...startMarks(g, world) };
   }
   // Validate a stored save. Returns a safe save or null (then the caller starts a new game).
   function cleanSave(old) {
@@ -247,7 +287,7 @@ ${m || "(no memory yet)"}`;
     const g = Sv.cleanState(v.g, world), marks = startMarks(g, world);
     if (Array.isArray(v.seen)) marks.seen = [...new Set(v.seen.filter(c => Object.hasOwn(Sv.TERRAIN, c)))];
     if (Number.isInteger(v.nightDay)) marks.nightDay = v.nightDay;
-    return { v: SAVE_V, name: str(v.name, MAX_NAME), world, g, ...marks, log: cleanLog(v.log), h: cleanHistory(v.h), mem: Mem.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
+    return { v: SAVE_V, name: str(v.name, MAX_NAME), mode: v.mode === "permadeath" ? "permadeath" : "normal", legacy: cleanLegacy(v.legacy), world, g, ...marks, log: cleanLog(v.log), h: cleanHistory(v.h), mem: Mem.cleanMemory(v.mem), choices: cleanChoices(v.choices) };
   }
 
   // ---- Named games and files ----
@@ -268,6 +308,6 @@ ${m || "(no memory yet)"}`;
     return save;
   }
 
-  const api = { ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave };
+  const api = { ITEM_NAMES, itemMenu, MAX_SLOTS, MAX_NAME, cleanSlots, putSlot, exportSave, importSave, SAVE_V, MAX_LOG, MAX_HIST, mapRows, system, userMessage, parseReply, cleanChoices, cleanUpdate, readReply, logLines, timeline, PLAY_MAX_MS, STEP_MS, ease, instantPlayback, outcome, localPlan, localHistory, startMarks, moments, storyMessage, narrate, endText, cleanHistory, cleanLog, fresh, cleanSave, cleanLegacy, isLocked, journalOf, deathRecord, GAPS, rollGap, gapText, continueLegacy, finds, campFacts, MAX_LEGACY };
   if (node) module.exports = api; else globalThis.Turn = api;
 })();

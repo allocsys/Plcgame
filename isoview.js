@@ -76,6 +76,13 @@
     poly(x, [pt(p, s, 0, 3), pt(p, s, 10, 3), pt(p, s, 0, -14)], "#a68c62");
     poly(x, [pt(p, s, -2.5, 3), pt(p, s, 2.5, 3), pt(p, s, 0, -5)], "#3a2e1e");
   }
+  // The remains of an earlier castaway: a small cairn with a cross.
+  function drawGrave(x, p, s) {
+    ell(x, p.x, p.y + 2 * s, 9 * s, 3 * s, "rgba(0,0,0,.3)");
+    poly(x, [pt(p, s, -8, 3), pt(p, s, 8, 3), pt(p, s, 5, -1), pt(p, s, -5, -1)], "#8a8f93");
+    poly(x, [pt(p, s, -1.2, -1), pt(p, s, 1.2, -1), pt(p, s, 1.2, -13), pt(p, s, -1.2, -13)], "#d9c9a3");
+    poly(x, [pt(p, s, -5, -8), pt(p, s, 5, -8), pt(p, s, 5, -10), pt(p, s, -5, -10)], "#d9c9a3");
+  }
   function drawFire(x, p, s) {
     ell(x, p.x, p.y + 2 * s, 8 * s, 3 * s, "rgba(0,0,0,.3)");
     poly(x, [pt(p, s, -7, 3), pt(p, s, -6, 0), pt(p, s, 7, 3), pt(p, s, 6, 6)], "#4a3220");
@@ -112,6 +119,7 @@
     const inside = (i, j) => Number.isInteger(i) && Number.isInteger(j) && j >= 0 && j < rows.length && i >= 0 && i < rows[0].length;
     (o.animals || []).forEach(a => inside(a.x, a.y) && put(a.x, a.y, a.kind));
     (o.shelters || []).forEach(([i, j]) => inside(i, j) && put(i, j, "tent"));
+    (o.remains || []).forEach(([i, j]) => inside(i, j) && put(i, j, "grave"));
     (o.fires || []).forEach(f => inside(f.x, f.y) && put(f.x, f.y, "fire"));
     // The player may stand between tiles while walking: the sprite goes at the exact spot, but is ordered (and ringed) by the nearest tile.
     const pl = o.player, pi = pl && Math.round(pl.x), pj = pl && Math.round(pl.y);
@@ -121,7 +129,7 @@
       const ks = at.get(i + "," + j); if (!ks) return;
       const p = spot(v, rows, i, j);
       for (const k of ks) {
-        if (k == "tent") drawTent(x, p, s); else if (k == "fire") drawFire(x, p, s); else if (k != "player") drawAnimal(x, p, s, k);
+        if (k == "tent") drawTent(x, p, s); else if (k == "grave") drawGrave(x, p, s); else if (k == "fire") drawFire(x, p, s); else if (k != "player") drawAnimal(x, p, s, k);
         else { ring(x, v, rows, i, j); const q = Iso.toScreen(v, pl.x + .5, pl.y + .5); drawPlayer(x, { x: q.x, y: q.y - up(rows, i, j) }, s) }
       }
     });
