@@ -14,7 +14,7 @@ import Ch from "../character/character.js";
 import { isNight } from "../core/clock.js";
 import { clamp, isInt } from "../core/util.js";
 import { weatherOf } from "../core/weather.js";
-import { BUILDINGS, TENT_EXPAND, TENT_INSULATE, canPayBuild, gardenRipe, storedCount, tentCapAt, tentInsAt } from "../items/buildings.js";
+import { BUILDINGS, TENT_EXPAND, TENT_INSULATE, buildHave, canPayBuild, gardenRipe, storedCount, tentCapAt, tentInsAt } from "../items/buildings.js";
 import { FIRE_LOW, WOOD } from "../items/fire.js";
 import Items from "../items/items.js";
 import { hasTool, toolUses } from "../items/tools.js";
@@ -119,6 +119,18 @@ const APPROACH = { fish: "fishing", hunt: "game", forage: "forage", chop: "fores
   harvest: "gardenripe", search: "site", signal: "rocks", flash: "rocks" };
 const GATHER = ["fish", "hunt", "forage", "chop", "gather", "dig"];
 
+// What a camp build costs, for sharing: companions pool what they carry (the hero's pack is never touched),
+// so a builder takes the shortfall from the others' packs at the site (pullMaterials, called from run/party.js).
+const BUILD_NEEDS = { shelter: { wood: WOOD.shelter }, bed: { leaves: 4 }, rack: { wood: WOOD.rack }, fire: { wood: WOOD.fire },
+  stoke: { wood: WOOD.stoke }, hut: BUILDINGS.hut.make, firepit: BUILDINGS.firepit.make, bench: BUILDINGS.bench.make,
+  storage: BUILDINGS.storage.make, garden: BUILDINGS.garden.make, lookout: BUILDINGS.lookout.make };
+export function buildNeeds(s, act, at) {
+  if (BUILD_NEEDS[act]) return BUILD_NEEDS[act];
+  if (act === "expand" && at) return TENT_EXPAND[tentCapAt(s, at.x, at.y) + 1] || null;
+  if (act === "insulate" && at) return TENT_INSULATE[tentInsAt(s, at.x, at.y)]?.make || null;
+  return null;
+}
+
 // Ranked candidate jobs for one actor. Pure reading of state + world.
 export function candidatesFor(s, actor, world) {
   const view = actorView(s, actor), hero = heroOf(s), party = aliveActors(s);
@@ -168,6 +180,9 @@ export function candidatesFor(s, actor, world) {
   const rawFood = Object.keys(Items).filter(k => Items[k].eat?.cooksTo && inv[k] > 0);
   const partyFood = party.reduce((n, a) => n + Object.keys(Items).filter(k => Items[k].eat).reduce((m, k) => m + (a.inv?.[k] || 0), 0), 0);
   const partyWood = party.reduce((n, a) => n + (a.inv?.wood || 0), 0);
+  // Everything the companions carry between them, for deciding what the camp can build (the hero's pack is not counted).
+  const pool = {};
+  for (const a of party) if (a !== hero) for (const [k, n] of Object.entries(a.inv || {})) if (typeof n === "number") pool[k] = (pool[k] || 0) + n;
   const fire = structuresOf(s, "fire", actor)[0];
   const shelter = structuresOf(s, "shelter", actor)[0];
 
@@ -246,15 +261,15 @@ export function candidatesFor(s, actor, world) {
     add("wait", 40, "keeping camp");
   } else { // work: party jobs on their own, reporting back in the log
     if (fire && fire.until - s.time <= FIRE_LOW + fire.d) {
-      if (inv.wood >= WOOD.stoke) job("stoke", 86, "the fire is burning low");
+      if (pool.wood >= WOOD.stoke) job("stoke", 86, "the fire is burning low");
       else job("chop", 80, "firewood for the camp fire");
     }
     if (!fire && (dusk || night) && shelter && shelter.d <= 8) {
-      if (inv.wood >= WOOD.fire) job("fire", 84, "night coming, camp needs a fire");
+      if (pool.wood >= WOOD.fire) job("fire", 84, "night coming, camp needs a fire");
       else job("chop", 78, "firewood before dark");
     }
     if ((!shelter || shelter.d > 8) && (dusk || night || ["cold", "storm", "thunder"].includes(weatherOf(s)))) {
-      if (inv.wood >= WOOD.shelter) job("shelter", 88, "no shelter near camp"); // cover before dark outranks stocking up
+      if (pool.wood >= WOOD.shelter) job("shelter", 88, "no shelter near camp"); // cover before dark outranks stocking up
       else job("chop", 80, "wood for a shelter");
     }
     if (partyFood < party.length * 2) foodJob(74, "the party is short of food");
@@ -263,28 +278,37 @@ export function candidatesFor(s, actor, world) {
     else if (actor.thirst < 70) job("drink", 64, "thirsty", { need: actor.thirst });
     if (readyFood.length && actor.hunger < 68) add("eat", 66, "hungry", { need: actor.hunger });
     if (rawFood.length >= 2 && fireNear(view)) job("cook", 64, "raw food to cook");
+    // A camp with no shelter gets one before it is needed, from the wood the companions hold between them.
+    if ((!shelter || shelter.d > 8) && pool.wood >= WOOD.shelter) job("shelter", 57, "the camp has no shelter yet");
     // Camp building and upgrades, camp sense permitting (job() redirects).
-    if (shelter && shelter.d <= 8 && !(s.beds || []).includes(shelter.x + "," + shelter.y) && inv.leaves >= 4)
+    if (shelter && shelter.d <= 8 && !(s.beds || []).includes(shelter.x + "," + shelter.y) && pool.leaves >= 4)
       job("bed", 58, "a bed in the shelter");
-    if (shelter && !shelter.hut && canPayBuild(inv, BUILDINGS.hut.make)) job("hut", 56, "the shelter could be a hut");
+    if (shelter && !shelter.hut && canPayBuild(pool, BUILDINGS.hut.make)) job("hut", 56, "the shelter could be a hut");
     // Tent capacity: party bigger than the roof means someone sleeps rough —
     // expand the standing tent instead of a duplicate shelter (M7).
     if (shelter && shelter.d <= 8 && party.length > tentCapAt(s, shelter.x, shelter.y)
-        && canPayBuild(inv, TENT_EXPAND[tentCapAt(s, shelter.x, shelter.y) + 1]))
+        && canPayBuild(pool, TENT_EXPAND[tentCapAt(s, shelter.x, shelter.y) + 1]))
       job("expand", 62, "the tent sleeps " + tentCapAt(s, shelter.x, shelter.y) + ", the party is " + party.length);
     if (shelter && shelter.d <= 8 && tentInsAt(s, shelter.x, shelter.y) < 2
         && ["cold", "storm", "thunder"].includes(weatherOf(s))
-        && canPayBuild(inv, TENT_INSULATE[tentInsAt(s, shelter.x, shelter.y)].make))
+        && canPayBuild(pool, TENT_INSULATE[tentInsAt(s, shelter.x, shelter.y)].make))
       job("insulate", 50, "foul weather coming, the tent walls are thin");
     const pit = structuresOf(s, "firepit", actor)[0];
-    if (!pit && shelter && inv.stones >= 4) job("firepit", 54, "a stone firepit for the camp");
+    if (!pit && shelter && canPayBuild(pool, BUILDINGS.firepit.make)) job("firepit", 54, "a stone firepit for the camp");
     else if (pit && pit.level < 3 && canPayBuild(inv, { clay: 4, bricks: 2 })) job("hearth", 52, "the firepit could be upgraded");
-    if (!structuresOf(s, "bench", actor).some(r => r.d <= 8) && shelter && inv.wood >= 4 && inv.stones >= 2)
+    if (!structuresOf(s, "bench", actor).some(r => r.d <= 8) && shelter && canPayBuild(pool, BUILDINGS.bench.make))
       job("bench", 50, "the camp needs a workbench");
-    if (!structuresOf(s, "storage", actor).some(r => r.d <= 8) && shelter && inv.wood >= 4 && inv.stones >= 2)
+    if (!structuresOf(s, "storage", actor).some(r => r.d <= 8) && shelter && canPayBuild(pool, BUILDINGS.storage.make))
       job("storage", 48, "the camp needs a storage pit");
-    if (rawFood.length >= 3 && !structuresOf(s, "rack", actor).some(r => r.d <= 8) && inv.wood >= WOOD.rack)
+    if (rawFood.length >= 3 && !structuresOf(s, "rack", actor).some(r => r.d <= 8) && pool.wood >= WOOD.rack)
       job("rack", 52, "raw food to dry");
+    // The stone works (firepit 4, bench and storage pit 2 each) wait on stone nobody gathers on their own: somebody fetches it when the companions hold none to spare.
+    if (shelter && shelter.d <= 8) {
+      const needStones = Math.max(!pit ? BUILDINGS.firepit.make.stones : 0,
+        !structuresOf(s, "bench", actor).some(r => r.d <= 8) ? BUILDINGS.bench.make.stones : 0,
+        !structuresOf(s, "storage", actor).some(r => r.d <= 8) ? BUILDINGS.storage.make.stones : 0);
+      if (needStones && buildHave(pool, "stones") < needStones) job("gather", 53 + skillOf(actor, "gather") * 3, "stones for the camp");
+    }
     if ((s.drying || []).some(d => s.time >= d.done)) job("collect", 60, "dried food is ready");
     else if (rawFood.length >= 3 && structuresOf(s, "rack", actor).some(r => r.d <= 8)) job("dry", 58, "raw food to dry");
     if ((s.traps || []).some(t => s.time - t.set >= 12)) job("check", 60, "a trap has sat a while");
@@ -351,6 +375,29 @@ export function moveItem(from, to, item, n) {
     list.sort((a, b) => a[1] - b[1]);
   }
   return take;
+}
+
+// Before a companion starts a camp build, they take what they lack from the other companions' packs (never the
+// hero's), if together the companions can pay for it. Returns { ok, taken: [{ from, item, n }] }; nothing moves
+// when the companions cannot pay between them, so a refused build costs nobody anything.
+export function pullMaterials(s, actor, act, at) {
+  const need = buildNeeds(s, act, at);
+  if (!need || !actor) return { ok: true, taken: [] };
+  actor.inv = actor.inv || {};
+  const mates = aliveActors(s).slice(1).filter(a => a !== actor && isAlive(a));
+  const between = { ...actor.inv };
+  for (const a of mates) for (const [k, n] of Object.entries(a.inv || {})) if (typeof n === "number") between[k] = (between[k] || 0) + n;
+  if (!canPayBuild(between, need)) return { ok: canPayBuild(actor.inv, need), taken: [] };
+  const taken = [];
+  for (const [m, n] of Object.entries(need)) {
+    let short = n - buildHave(actor.inv, m);
+    for (const a of mates) {
+      if (short <= 0) break;
+      const got = moveItem(a, actor, m, Math.min(short, a.inv?.[m] || 0));
+      if (got > 0) { short -= got; taken.push({ from: a, item: m, n: got }); }
+    }
+  }
+  return { ok: canPayBuild(actor.inv, need), taken };
 }
 
 // Assign jobs to the idle companions given, honouring fresh claims held by
