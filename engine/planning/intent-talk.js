@@ -44,11 +44,13 @@ export function parseProposal(text, names = []) {
     if (DO[rest]) return { who, proposal: { kind: "do", act: DO[rest], risk: rest === "hunt" ? 0.45 : 0.2 } };
     return null; // addressed to them, but not plain: the AI sorts it out
   }
-  // Sharing with a named companion: "share food with Mara".
+  // Sharing with a named companion: "share food with Mara" feeds Mara
+  // (#182) — the hero gives, she receives. "Mara, give me food" above is
+  // the opposite direction and stays "share".
   const share = t.match(/^share (?:food|water) with ([a-z]+)$/);
   if (share) {
     const who = names.find(n => String(n).toLowerCase().split(" ")[0] === share[1]);
-    if (who) return { who, proposal: { kind: "share", risk: 0 } };
+    if (who) return { who, proposal: { kind: "feed", risk: 0 } };
   }
   return null;
 }

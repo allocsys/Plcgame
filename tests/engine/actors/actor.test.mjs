@@ -58,7 +58,7 @@ test("actors: companion death is not game over; hero death hands over control", 
   assert.equal(g.actors[1].hp, 0);
   assert.equal(g.actors[1].deathCause, "died of thirst");
   assert.equal(g.over, false, "the hero plays on");
-  assert.ok(notes.some(n => n.startsWith("Mara: dies:")), notes.join(" | "));
+  assert.ok(notes.some(n => n.startsWith("Mara dies:")), notes.join(" | "));
 
   const h = party(2);
   Object.assign(h.actors[0], { hp: 1, thirst: 0, hunger: 90, warmth: 90 });

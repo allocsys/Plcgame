@@ -130,11 +130,27 @@ export function addActor(s, actor) {
 // The hero is dead but a companion lives: the first living companion (fixed
 // actor order) takes over as the controlled hero. Returns them, or null when
 // nobody is left. The dead stay in actors[]; they stay dead.
+// The new hero starts clean (#174): their companion task (and its claim, so
+// it stops blocking the others), pending order and stance are dropped, and
+// their own rel resets to the leader placeholder. The remaining companions'
+// rel was toward the dead hero, so bond/respect are re-based on the new
+// leader (startRel); shared history (together, meals) is kept and grievance
+// is halved — grief and blame soften, they do not carry over whole.
 export function promoteNext(s) {
   if (!Array.isArray(s.actors) || isAlive(s.actors[0])) return null;
   const i = s.actors.findIndex(isAlive);
   if (i < 0) return null;
   const [next] = s.actors.splice(i, 1);
   s.actors.unshift(next);
+  next.task = null; next.order = null; next.stance = "follow";
+  next.rel = startRel(next.char, null);
+  for (const a of s.actors.slice(1)) {
+    if (!isAlive(a)) continue;
+    const old = a.rel && typeof a.rel === "object" ? a.rel : {};
+    a.rel = { ...startRel(a.char, next.char),
+      grievance: Math.round((Number.isFinite(old.grievance) ? old.grievance : 0) / 2 * 10) / 10,
+      together: Number.isInteger(old.together) ? old.together : 0,
+      meals: Number.isInteger(old.meals) ? old.meals : 0 };
+  }
   return next;
 }

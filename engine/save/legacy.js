@@ -57,7 +57,7 @@ export function cleanCamps(v, world) {
   return (Array.isArray(v) ? v : []).filter(c => c && typeof c === "object" && inside(world, c.x, c.y) && walkable(world, c.x, c.y)).slice(-MAX_CAMPS).map(c => ({
     x: c.x, y: c.y, who: text(c.who, 30) || "A castaway", bg: Object.hasOwn(Ch.BACKGROUNDS, c.bg) ? c.bg : "castaway", days: isInt(c.days) && c.days > 0 ? Math.min(c.days, 99999) : 1,
     cause: text(c.cause, 60) || "died", died: isInt(c.died) && c.died >= 0 ? c.died : 0, journal: (Array.isArray(c.journal) ? c.journal : []).map(l => text(l, 160)).filter(Boolean).slice(0, 6),
-    found: c.found === true, loot: c.found === true ? cleanLoot(null) : cleanLoot(c.loot), spoiled: c.found === true ? 0 : isInt(c.spoiled) ? clamp(c.spoiled, 0, 999) : 0,
+    found: c.found === true, party: c.party === true, loot: c.found === true ? cleanLoot(null) : cleanLoot(c.loot), spoiled: c.found === true ? 0 : isInt(c.spoiled) ? clamp(c.spoiled, 0, 999) : 0,
     skill: Ch.SKILLS.includes(c.skill) ? c.skill : bestSkill(Ch.startXp({ bg: Object.hasOwn(Ch.BACKGROUNDS, c.bg) ? c.bg : "castaway" })),
     respectsDay: isInt(c.respectsDay) && c.respectsDay > 0 ? c.respectsDay : 0
   }));
@@ -81,7 +81,9 @@ export function ageCamp(c, gap) {
     else if (Items[k].ages === "decay") { const keep = Math.floor(n * Math.max(0.3, 1 - gap / DAY_LEN / WOOD_LIFE)); if (keep) inv[k] = keep; }
     else spoiled += n;
   }
-  return { ...c, spoiled: Math.min(999, spoiled), loot: { ...c.loot, inv } };
+  // A party grave aged into a successor's legacy is a predecessor's camp
+  // again, not this party's grave (#187).
+  return { ...c, party: false, spoiled: Math.min(999, spoiled), loot: { ...c.loot, inv } };
 }
 
 // A new castaway on the same island, `gapDays` after the last one died (clamped to MIN_GAP..MAX_GAP), at the start of that day. Needs

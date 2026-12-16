@@ -86,8 +86,8 @@ test("dialogue wording: proposals, counters and outcomes read plainly", () => {
   assert.equal(proposalLabel({ kind: "rest" }), "rest first");
   assert.equal(proposalLabel({ kind: "stance", stance: "guard" }), "guard the camp");
   assert.match(outcomeLine("Mara", { outcome: "accept", reasons: [] }), /Mara agrees/);
-  assert.match(outcomeLine("Mara", { outcome: "counter", counter: { kind: "share" }, reasons: ["they are wary"] }),
-    /counters: share food first.*wary/);
+  assert.match(outcomeLine("Mara", { outcome: "counter", counter: { kind: "feed" }, reasons: ["they are wary"] }),
+    /counters: eat first.*wary/);
   assert.match(outcomeLine("Mara", { outcome: "refuse", reasons: [] }), /refuses/);
   assert.match(outcomeLine("Mara", { outcome: "full" }), /party is full/);
 });

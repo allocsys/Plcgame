@@ -13,7 +13,7 @@ import { recordParty } from "../actors/party-log.js";
 import Items from "../items/items.js";
 import { waterCap } from "../items/water.js";
 import { campDuplicate, isBuildAct, learnCamp, noteSiting, noteTrek } from "../planning/camp-sense.js";
-import { chooseAssignments, moveItem, taskLabel } from "../planning/party.js";
+import { chooseAssignments, moveItem, orderFeasible, taskLabel } from "../planning/party.js";
 import { TERRAIN, findPath, tile } from "../world/gen.js";
 import { discover } from "../world/discovery.js";
 import { fireNear } from "../world/camp.js";
@@ -42,6 +42,18 @@ function beforeTick(s, world, rng, notes) {
   if (!world || s.over || aliveActors(s).length < 2) return;
   const companions = aliveActors(s).slice(1);
   for (const a of companions) if (urgentInterrupt(s, a) || a.task?.act === "wait") a.task = null; // waiting re-evaluates every tick
+  // An order that cannot be taken up is dropped with a note, not left to
+  // fire much later (#183): no reachable target, or untaken for two days
+  // (urgent needs kept outranking it) and gone stale.
+  for (const a of companions) {
+    if (!a.order || a.task) continue;
+    const stale = s.time - (a.order.at ?? s.time) > 48;
+    if (!stale && orderFeasible(s, a, world)) continue;
+    notes.push(actorName(a) + ": " + (stale ? "drops the old order — too much time has passed."
+      : "can't " + (a.order.kind === "go" ? "get to the " + a.order.to : "do that here") + " — dropping that order."));
+    applyRelEvent(a, "planFailed", 0.7);
+    a.order = null;
+  }
   const idle = companions.filter(a => !a.task);
   if (!idle.length) return;
   const assigned = chooseAssignments(s, world, idle);
@@ -53,7 +65,7 @@ function beforeTick(s, world, rng, notes) {
       phase: travel ? "travel" : "work",
       left: travel ? 1 : job.act === "wait" ? 4 : Math.max(1, ticksFor(actorView(s, a), job.act === "goto" || job.act === "help" || job.act === "share" ? "wait" : job.act, world)), wait: 0, trek: 0,
       at: s.time, until: s.time + Math.min(24, (travel ? Math.abs(job.x - a.x) + Math.abs(job.y - a.y) : 0) + 12),
-      ordered: !!job.ordered, helpId: job.helpId ?? null };
+      ordered: !!job.ordered, helpId: job.helpId ?? null, receive: !!job.receive };
     if (job.ordered) a.order = null; // taken up; outcome lands on completion
     if (job.act !== "wait") notes.push(actorName(a) + ": " + taskLabel(a.task) + "."); // waiting is HUD-visible, not log spam
   }
@@ -68,11 +80,14 @@ const modeFor = (actor, heroMode) => {
   return "work";
 };
 
-// One step toward (tx, ty), terrain cost paid in waiting ticks. True on arrival.
+// One step toward (tx, ty), terrain cost paid in waiting ticks. True on
+// arrival, false still travelling, null when there is no path at all
+// (unreachable, unwalkable, or beyond MAX_PATH) — the caller decides
+// whether that means give up (#167) or act in place and be refused.
 function stepToward(s, actor, world, tx, ty, notes) {
   if (actor.x === tx && actor.y === ty) return true;
   const path = findPath(world, actor.x, actor.y, tx, ty);
-  if (!path?.length) return true; // unreachable: give up on arrival, act refuses in place
+  if (!path?.length) return null;
   const [nx, ny] = path[0], cost = TERRAIN[tile(world, nx, ny)]?.cost || 1;
   if (cost > 1 && (actor.task.wait || 0) < cost - 1) { actor.task.wait++; return false; }
   actor.task.wait = 0; actor.task.trek = (actor.task.trek || 0) + 1;
@@ -96,20 +111,29 @@ function complete(s, actor, world, rng, notes) {
   const t = actor.task, view = actorView(s, actor), name = actorName(actor);
   if (t.act === "help" || t.act === "share") {
     const target = aliveActors(s).find(a => a.id === t.helpId) || heroOf(s);
+    // receive (#182): the target feeds this actor, not the other way round.
+    const giver = t.receive ? target : actor, receiver = t.receive ? actor : target;
     let msg = null;
-    if (t.item && moveItem(actor, target, t.item, 1)) msg = "gives " + actorName(target) + " " + t.item + ".";
+    if (t.item && moveItem(giver, receiver, t.item, 1))
+      msg = t.receive ? "is given " + t.item + " by " + actorName(target) + "."
+        : "gives " + actorName(target) + " " + t.item + ".";
     else if (t.act === "share") {
-      const food = Object.keys(Items).find(k => Items[k].eat && !Items[k].eat.cooksTo && actor.inv[k] > 0);
-      if (food && moveItem(actor, target, food, 1)) msg = "shares " + food + " with " + actorName(target) + ".";
-      else if (actor.water?.clean > 0 && waterCap(target) > (target.water.clean + target.water.dirty)) {
-        actor.water.clean--; target.water.clean++; msg = "shares clean water with " + actorName(target) + ".";
+      const food = Object.keys(Items).find(k => Items[k].eat && !Items[k].eat.cooksTo && giver.inv[k] > 0);
+      if (food && moveItem(giver, receiver, food, 1))
+        msg = t.receive ? "is fed by " + actorName(target) + " (" + food + ")."
+          : "shares " + food + " with " + actorName(target) + ".";
+      else if (giver.water?.clean > 0 && waterCap(receiver) > (receiver.water.clean + receiver.water.dirty)) {
+        giver.water.clean--; receiver.water.clean++;
+        msg = t.receive ? "is given clean water by " + actorName(target) + "."
+          : "shares clean water with " + actorName(target) + ".";
       }
     }
     if (msg) {
-      applyRelEvent(actor, target.injury >= 2 || target.hp < target.max * 0.25 ? "rescue" : "helped", 0.7);
+      applyRelEvent(actor, receiver.injury >= 2 || receiver.hp < receiver.max * 0.25 ? "rescue" : "helped", 0.7);
       if (t.act === "share") applyRelEvent(actor, "sharedMeal", 0.5);
     }
-    return finish(s, actor, world, rng, notes, !!msg, msg || "has nothing to share.");
+    return finish(s, actor, world, rng, notes, !!msg,
+      msg || (t.receive ? actorName(target) + " has nothing to share." : "has nothing to share."));
   }
   if (t.act === "goto") return finish(s, actor, world, rng, notes, true, "arrives (" + t.reason + ").");
   // Camp sense at completion too: the hero may have built it meanwhile.
@@ -145,11 +169,18 @@ function afterTick(s, world, rng, notes) {
     if ((t.act === "help" || t.act === "share")) {
       const target = aliveActors(s).find(a => a.id === t.helpId) || heroOf(s);
       t.x = target.x; t.y = target.y;
-      if (Math.abs(actor.x - target.x) + Math.abs(actor.y - target.y) > 1) { stepToward(s, actor, world, t.x, t.y, notes); continue; }
+      if (Math.abs(actor.x - target.x) + Math.abs(actor.y - target.y) > 1) {
+        // No path, or the deadline passed while chasing a moving target:
+        // give up with a note instead of freezing on the task (#167).
+        if ((Number.isInteger(t.until) && s.time > t.until)
+          || stepToward(s, actor, world, t.x, t.y, notes) === null)
+          finish(s, actor, world, rng, notes, false, "can't reach " + actorName(target) + ".");
+        continue;
+      }
       complete(s, actor, world, rng, notes); continue;
     }
     if (t.phase === "travel" && t.x != null) {
-      if (!stepToward(s, actor, world, t.x, t.y, notes)) continue;
+      if (stepToward(s, actor, world, t.x, t.y, notes) === false) continue; // null: unreachable, fall through and let the act refuse in place
       t.phase = "work";
       t.left = Math.max(1, ticksFor(actorView(s, actor), t.act === "goto" ? "wait" : t.act, world));
       if (t.act === "goto") { complete(s, actor, world, rng, notes); }

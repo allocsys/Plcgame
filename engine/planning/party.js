@@ -56,10 +56,11 @@ export function cleanTask(v, time = 0) {
     left: isInt(v.left) ? clamp(v.left, 0, 48) : 1, wait: isInt(v.wait) ? clamp(v.wait, 0, 4) : 0,
     at: isInt(v.at) ? clamp(v.at, 0, time) : time,
     until: isInt(v.until) ? clamp(v.until, time, time + CLAIM_TTL) : time + CLAIM_TTL,
-    ordered: v.ordered === true, helpId: isInt(v.helpId) ? v.helpId : null };
+    ordered: v.ordered === true, helpId: isInt(v.helpId) ? v.helpId : null,
+    receive: v.receive === true }; // share task where the actor is fed, not feeding (#182)
 }
 export function cleanOrder(v, time = 0) {
-  if (!v || typeof v !== "object" || !["do", "go", "rest", "share", "split"].includes(v.kind)) return null;
+  if (!v || typeof v !== "object" || !["do", "go", "rest", "share", "feed", "split"].includes(v.kind)) return null;
   const str = (x, n) => typeof x === "string" ? x.slice(0, n) : null;
   return { kind: v.kind, act: str(v.act, 30), to: str(v.to, 30), at: isInt(v.at) ? clamp(v.at, 0, time) : time };
 }
@@ -130,7 +131,7 @@ export function candidatesFor(s, actor, world) {
     if (!world && act !== "wait") return;
     out.push({ act, score, reason, skill: skillOf(actor, act), need: opts.need ?? worstNeed(actor),
       claim: opts.claim ?? null, x: opts.x ?? null, y: opts.y ?? null, item: opts.item ?? null,
-      ordered: !!opts.ordered, helpId: opts.helpId ?? null });
+      ordered: !!opts.ordered, helpId: opts.helpId ?? null, receive: !!opts.receive });
   };
   // Target tile for an approach act: nearest fitting tile nobody has claimed
   // and whose shared stock is not nearly stripped (C2 scaling does the rest).
@@ -178,6 +179,7 @@ export function candidatesFor(s, actor, world) {
     if (t) add("goto", 92, "as " + actorName(hero) + " asked", { x: t[0], y: t[1], ordered: true });
   } else if (order?.kind === "rest") add("sleep", 92, "resting as asked", { ordered: true, need: actor.energy });
   else if (order?.kind === "share") add("share", 92, "sharing as asked", { ordered: true, helpId: hero.id, x: hero.x, y: hero.y });
+  else if (order?.kind === "feed") add("share", 92, "being fed first, as agreed", { ordered: true, helpId: hero.id, x: hero.x, y: hero.y, receive: true });
 
   // Urgent personal needs interrupt any stance (caution moves the line).
   if (actor.thirst < 50 + margin) job("drink", 120 - actor.thirst, "thirsty", { need: actor.thirst });
@@ -297,6 +299,28 @@ export function candidatesFor(s, actor, world) {
     if (!byClaim.has(key) || c.score > byClaim.get(key).score) byClaim.set(key, c);
   }
   return [...byClaim.values()].sort((a, b) => b.score - a.score || a.act.localeCompare(b.act));
+}
+
+// Can this order be taken up at all right now (#183)? An order whose target
+// does not exist or cannot be reached (go to an undiscovered wreck, fish
+// with no water in range) must be dropped with a note, not left to fire
+// much later. Mirrors the target rules in candidatesFor's job(): approach
+// acts need a reachable fitting tile, builds always have a placement,
+// hearth/hut need the structure they upgrade, the rest need no target.
+export function orderFeasible(s, actor, world) {
+  const order = actor?.order;
+  if (!order) return true;
+  if (!world) return order.kind !== "go" && order.kind !== "do";
+  const view = actorView(s, actor);
+  if (order.kind === "go") return !!order.to && !!findNear(world, view, order.to);
+  if (order.kind !== "do" || !order.act) return true;
+  if (["fire", "shelter", "bed", "rack", "bench", "storage", "firepit", "garden", "lookout"].includes(order.act)) return true;
+  if (order.act === "hearth" || order.act === "hut")
+    return structuresOf(s, order.act === "hearth" ? "firepit" : "shelter", actor).length > 0;
+  const kind = APPROACH[order.act];
+  if (!kind) return true;
+  if (order.act === "drink" && carried(view).clean) return true;
+  return !!findWhere(world, view, (x, y) => atKind(view, world, kind, x, y));
 }
 
 // Move n of an item between packs, oldest food batches first, stamps kept.

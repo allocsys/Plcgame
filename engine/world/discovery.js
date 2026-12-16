@@ -24,6 +24,9 @@ export function discover(s, events, world) {
   }
   for (const c of s.camps || []) {
     if (c.found || Math.abs(c.x - s.x) + Math.abs(c.y - s.y) > reach) continue;
+    // A party member's fresh grave is not a ruin to loot in the tick they
+    // died (#187); later the party recovers the pack, worded as their grave.
+    if (c.party && s.time <= c.died) continue;
     const got = [], inv = c.loot.inv;
     for (const [k, n] of Object.entries(inv)) { const had = s.inv[k]; stock(s, k, n); if (s.inv[k] > had) got.push((s.inv[k] - had) + " " + k); }
     const gear = c.loot.gear.filter(g => !(s.gear || []).includes(g) && s.worn?.[GARMENTS[g].slot] !== g);
@@ -37,6 +40,12 @@ export function discover(s, events, world) {
     const cause = /^(died|starved|froze|bled)/.test(c.cause) ? c.cause : "died";
     c.found = true; c.loot = cleanLoot(null);
     const lost = c.spoiled; c.spoiled = 0;
+    if (c.party) {
+      events.push({ act: "find", ok: true, camp: { who: c.who, days: c.days, cause }, notes: [],
+        msg: "You come to " + c.who + "'s grave. " + (got.length ? "You take " + listOf(got) + " from their pack." : "Nothing useful is left in their pack.") + (lost ? " The food has long since rotted." : "")
+          + " Pay respects here and their " + (c.skill || "foraging") + " lesson is yours for the day.", gains: [] });
+      continue;
+    }
     const inspired = Mood.grant(s, "inspired");
     events.push({ act: "find", ok: true, camp: { who: c.who, days: c.days, cause }, notes: inspired, msg: "You find the ruins of an old camp. " + c.who + " " + cause + " here after " + c.days + " day" + (c.days > 1 ? "s" : "") + ". A cairn marks the grave, its cross carved: \"" + c.who + " — " + c.days + " day" + (c.days > 1 ? "s" : "") + ", " + cause + ".\" Pay respects here and their " + (c.skill || "foraging") + " lesson is yours for the day.", gains: [] });
     for (const l of c.journal) events.push({ act: "journal", ok: true, msg: "Journal: " + l, notes: [], gains: [] });

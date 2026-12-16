@@ -50,21 +50,23 @@ function graveFor(s, actor, cause) {
     x: actor.x, y: actor.y, who: actorName(actor), bg: actor.char?.bg || "castaway",
     days: dayNum(s.time), cause, died: s.time,
     journal: journal.length ? journal : [actorName(actor) + " " + cause + " on day " + dayNum(s.time) + "."],
-    found: false, skill: bestSkill(actor), respectsDay: 0,
+    found: false, party: true, skill: bestSkill(actor), respectsDay: 0,
     loot: lootOf(actor), spoiled: 0
   }].slice(-MAX_CAMPS);
 }
 
 // The actor is already at hp 0. Applies grave, grief, conduct, takeover and
-// game-over, records party memory, returns log notes (companion notes are
-// name-prefixed by tick, as every companion note is).
+// game-over, records party memory, returns log notes. Every note here is
+// fully attributed as written (#185): tick must not add its per-companion
+// name prefix, or the hero's grief and the cairn line read as the dead
+// companion speaking, and survivor lines double-prefix.
 export function handleDeath(s, actor, cause, opts = {}) {
   const notes = [], heroBefore = heroOf(s), wasHero = actor === heroBefore;
   const party = Array.isArray(s.actors) && s.actors.length > 1;
   const ordered = !!actor.task?.ordered; // judged before the task is cleared
   actor.hp = 0; actor.deathCause = cause; actor.task = null; actor.order = null;
   recordParty(s, "death", actor, actorName(actor) + " " + cause + ".");
-  notes.push(wasHero ? "You die: " + cause + "." : "dies: " + cause + ".");
+  notes.push(wasHero ? "You die: " + cause + "." : actorName(actor) + " dies: " + cause + ".");
   if (party && opts.grave !== false) {
     graveFor(s, actor, cause);
     notes.push("A cairn will mark where " + actorName(actor) + " fell; their pack is with the grave.");
@@ -89,8 +91,8 @@ export function handleDeath(s, actor, cause, opts = {}) {
   }
   if (wasHero) {
     // Control, the sheet and the strip now read the new hero (actors[0]
-    // mirror). Party conduct and the rest's relation carry over as the
-    // party's memory of being led; the new leader inherits both.
+    // mirror). Party conduct carries over as the party's memory of being
+    // led; promoteNext re-bases the rest's relation on the new leader.
     const next = promoteNext(s);
     if (next) {
       recordParty(s, "takeover", next, actorName(next) + " took over after " + actorName(actor) + " died.");
