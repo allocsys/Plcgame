@@ -152,9 +152,7 @@
 }
 .hud-pill:active { background: rgba(232, 176, 74, 0.3); }
 .hud-pill[hidden] { display: none; }
-.hud-sleep { margin-left: auto; }
 .hud-stop { margin-left: auto; border-color: rgba(224, 90, 74, 0.55); }
-.hud-sleep:not([hidden]) ~ .hud-stop { margin-left: 0; }
 .hud-bottom {
   position: absolute;
   left: 0;
@@ -411,3 +409,48 @@
 .hud-end-title { margin: 0; font-size: 22px; }
 .hud-end-line { margin: 0; line-height: 1.45; }
 .hud-create-card .hud-seed { width: 100%; }
+
+/* Radial wheel (todo #7): opens at the tap point, a tap outside closes
+   it, the world keeps running behind it. */
+.hud-wheel {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: auto;
+  touch-action: none;
+  background: rgba(0, 0, 0, 0.14);
+}
+.hud-wheel[hidden] { display: none; }
+.hud-wheel-hub {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 96px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--glass);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font: 700 13px var(--serif);
+  text-align: center;
+  text-shadow: 0 1px 6px #000;
+  pointer-events: none;
+}
+.hud-wheel-item {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgba(13, 22, 17, 0.94);
+  border: 1px solid rgba(232, 176, 74, 0.6);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.1;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  animation: hud-wheel-pop 0.14s ease-out;
+}
+.hud-wheel-item:active { background: rgba(232, 176, 74, 0.35); }
+@keyframes hud-wheel-pop {
+  from { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
