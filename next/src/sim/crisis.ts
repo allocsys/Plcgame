@@ -1,9 +1,9 @@
 // Conduct crises (plan.md Slice 4, S4-T3): grievance-driven
-// theft and desertion, ported basic from engine/actors/
+// theft, desertion and mutiny, ported basic from engine/actors/
 // extremes.js. Nothing is sudden: a daily check starts a saved
 // two-day warning (note + party sheet choice: confront / share /
-// let go), amends clear it, ignored it lands. Mutiny/takeover is
-// not ported this slice; desertion covers the lowest conduct.
+// let go), amends clear it, ignored it lands. A landed mutiny is
+// handled in mutiny.ts.
 
 import { clamp, leading, charisma } from "../rules/bonds.ts";
 import type { CrisisKind } from "../rules/conduct.ts";
@@ -133,7 +133,7 @@ export function expireCrisis(state: SimState, events: SimEvent[]): void {
 }
 
 // The player's answer: confront, share, or let go (old
-// resolveCrisis, mutiny branch dropped with mutiny itself).
+// resolveCrisis).
 export function resolveCrisis(
   state: SimState, choice: string, events: SimEvent[],
 ): string | null {
