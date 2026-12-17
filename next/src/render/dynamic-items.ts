@@ -67,7 +67,7 @@ export function buildDynamicItems(
       const species = entity.species;
       items.push({
         band: Math.floor(entity.x) + Math.floor(entity.y),
-        rect: { x: p.x - 18 * s, y: py - 18 * s, width: 36 * s, height: 26 * s },
+        rect: { x: p.x - 13 * s, y: py - 15 * s, width: 26 * s, height: 20 * s },
         draw: () => drawAnimal(x, { x: p.x, y: py }, s, species, t),
       });
       continue;
@@ -84,7 +84,7 @@ export function buildDynamicItems(
       const satShare = Math.min(1, (state.step - entity.setStep) / (24 * STEPS_PER_OLD_TICK));
       items.push({
         band: Math.floor(entity.x) + Math.floor(entity.y),
-        rect: { x: p.x - 20 * s, y: py - 20 * s, width: 40 * s, height: 30 * s },
+        rect: { x: p.x - 15 * s, y: py - 16 * s, width: 30 * s, height: 24 * s },
         draw: () => kind === "trap"
           ? drawTrap(x, { x: p.x, y: py }, s, t, species, satShare)
           : kind === "dog"

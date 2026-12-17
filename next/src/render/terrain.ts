@@ -102,7 +102,7 @@ export function drawSparkles(
   for (const [i, j] of tiles) {
     const p = toScreen(v, i + 0.5, j + 0.5);
     const my = p.y - up(rows, i, j);
-    for (let n = 0; n < 2; n++) {
+    for (let n = 0; n < 1; n++) {
       const ph = (t * 0.35 + j2(i, j, n)) % 1;
       const sx = p.x + (j2(i, j, n + 2) - 0.5) * 18 * u + ph * 6 * u;
       const sy = my + (j2(i, j, n + 6) - 0.5) * 7 * u;
@@ -287,7 +287,7 @@ export function drawTerrain(
 export function drawSeaSparkle(
   x: Ctx, v: IsoView, rows: string[], vp: ViewportRect, t: number,
 ): void {
-  const spacing = 44;
+  const spacing = 64;
   const i0 = Math.floor(vp.x / spacing);
   const i1 = Math.ceil((vp.x + vp.width) / spacing);
   const j0 = Math.floor(vp.y / spacing);

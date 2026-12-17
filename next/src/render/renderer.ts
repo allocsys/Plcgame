@@ -20,7 +20,7 @@ import {
 } from "./iso.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
-import { drawSkyForState, skyTintForState } from "./weather.ts";
+import { drawSkyForState, seaStripColor, skyTintForState } from "./weather.ts";
 import { buildDynamicItems } from "./dynamic-items.ts";
 import { repaintOcclusion } from "./occlusion.ts";
 import { up } from "./paint.ts";
@@ -40,6 +40,7 @@ const LIFT = 34;
 // screen (plan.md 12.15), so follow sits closer and the hero reads at
 // phone size instead of leaving sea bands above and below the island.
 const FOLLOW_TARGET_PX = 240;
+
 
 export interface FrameInfo {
   // The camera this frame was drawn with (CSS px space).
@@ -89,11 +90,16 @@ export class Renderer {
   private tintedScene: HTMLCanvasElement | null = null;
   private tintedKey = "";
   private tintedBands = new Map<number, HTMLCanvasElement>();
-  private seaGradient: CanvasGradient | null = null;
-  private seaGradientHeight = 0;
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
   private lastBackingZoom = 0;
   private stableZoomFrames = 0;
+  // Adaptive resolution: if frames keep missing vsync (slow phone,
+  // software canvas), step the pixel ratio down 2 -> 1.5 -> 1.25
+  // -> 1 so the world stays fluid; a fast phone never leaves 2.
+  private basePixelRatio = 1;
+  private adaptiveCap = Number.POSITIVE_INFINITY;
+  private lastDrawAt = 0;
+  private slowFrames = 0;
 
   constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
     this.canvas = canvas;
@@ -109,7 +115,8 @@ export class Renderer {
   resize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void {
     this.cssWidth = Math.max(0, Math.floor(cssWidth));
     this.cssHeight = Math.max(0, Math.floor(cssHeight));
-    this.pixelRatio = capPixelRatio(devicePixelRatio);
+    this.basePixelRatio = capPixelRatio(devicePixelRatio);
+    this.pixelRatio = Math.min(this.basePixelRatio, this.adaptiveCap);
     const bw = Math.round(this.cssWidth * this.pixelRatio);
     const bh = Math.round(this.cssHeight * this.pixelRatio);
     if (this.canvas.width !== bw || this.canvas.height !== bh) {
@@ -119,6 +126,7 @@ export class Renderer {
   }
 
   draw(input: DrawInput): FrameInfo | null {
+    this.adaptResolution(input.time);
     const x = this.ctx;
     const rows = input.curr.world.tiles;
     if (!x || !rows.length || !rows[0]?.length || this.cssWidth <= 0 || this.cssHeight <= 0) return null;
@@ -174,6 +182,20 @@ export class Renderer {
     };
   }
 
+  private adaptResolution(time: number): void {
+    if (this.lastDrawAt > 0) {
+      const delta = time - this.lastDrawAt;
+      if (delta > 0.025 && delta < 0.25) this.slowFrames += 1;
+      else if (this.slowFrames > 0) this.slowFrames -= 1;
+      if (this.slowFrames >= 40 && this.pixelRatio > 1) {
+        this.slowFrames = 0;
+        this.adaptiveCap = this.pixelRatio > 1.5 ? 1.5 : this.pixelRatio > 1.25 ? 1.25 : 1;
+        this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      }
+    }
+    this.lastDrawAt = time;
+  }
+
   // The sea gradient, world-anchored over the island picture height. With
   // the static cache it is baked into the scene canvas, so per frame only
   // the strips of viewport outside the picture are filled; without the
@@ -195,23 +217,9 @@ export class Renderer {
       const right = vp.x + vp.width - v.width;
       if (right > 0) strips.push([v.width, 0, right, v.height]);
     }
-    if (!strips.length && !tint) return;
-    if (strips.length) {
-      if (!this.seaGradient || this.seaGradientHeight !== v.height) {
-        const grad = x.createLinearGradient(0, 0, 0, v.height);
-        grad.addColorStop(0, "#2a5f8a");
-        grad.addColorStop(1, "#173a5c");
-        this.seaGradient = grad;
-        this.seaGradientHeight = v.height;
-      }
-      x.fillStyle = this.seaGradient;
-      for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
-    }
-    // The sky tint over the strips, matching the baked scene tint.
-    if (tint) {
-      x.fillStyle = tint;
-      for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
-    }
+    if (!strips.length) return;
+    x.fillStyle = seaStripColor(tint);
+    for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
   }
 
   // The static scene with the sky tint baked in, rebuilt only when

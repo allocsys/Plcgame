@@ -255,3 +255,26 @@ export function drawSkyForState(
     : null;
   drawSky(x, vp, v.width, v.height, { code, season, dark, time, fires, torch, scale });
 }
+
+// Sea outside the island picture as one solid fill: the gradient's
+// mid tone with the sky tint blended in, cached per tint bucket.
+// (Gradient fill + tint fill over the strips was two large raster
+// fills a frame; the baked scene keeps the real gradient.)
+const seaStripCache = new Map<string, string>();
+export function seaStripColor(tint: string | null): string {
+  const key = tint ?? "";
+  const hit = seaStripCache.get(key);
+  if (hit) return hit;
+  let r = 33, g = 86, b = 124; // #21567c, gradient mid
+  const m = tint ? /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(tint) : null;
+  if (m) {
+    const a = Number(m[4]);
+    r = Math.round(Number(m[1]) * a + r * (1 - a));
+    g = Math.round(Number(m[2]) * a + g * (1 - a));
+    b = Math.round(Number(m[3]) * a + b * (1 - a));
+  }
+  const out = `rgb(${r},${g},${b})`;
+  if (seaStripCache.size > 64) seaStripCache.clear();
+  seaStripCache.set(key, out);
+  return out;
+}

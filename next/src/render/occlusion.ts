@@ -43,6 +43,7 @@ export function repaintOcclusion(
     let ux1 = Number.NEGATIVE_INFINITY;
     let uy1 = Number.NEGATIVE_INFINITY;
     let hasAny = false;
+    const clipRects: OcclusionItem["rect"][] = [];
     for (const item of items) {
       if (item.band >= bandIdx || bandIdx - item.band > MAX_BAND_GAP) continue;
       const r = item.rect;
@@ -56,6 +57,7 @@ export function repaintOcclusion(
       }
       if (!overlaps) continue;
       hasAny = true;
+      clipRects.push(r);
       if (r.x < ux) ux = r.x;
       if (r.y < uy) uy = r.y;
       if (r.x + r.width > ux1) ux1 = r.x + r.width;
@@ -69,11 +71,7 @@ export function repaintOcclusion(
     if (bw <= 0 || bh <= 0) continue;
     x.save();
     x.beginPath();
-    for (const item of items) {
-      if (item.band < bandIdx && bandIdx - item.band <= MAX_BAND_GAP) {
-        x.rect(item.rect.x, item.rect.y, item.rect.width, item.rect.height);
-      }
-    }
+    for (const r of clipRects) x.rect(r.x, r.y, r.width, r.height);
     x.clip();
     x.drawImage(bandCanvas(bandIdx, band), (bx - band.x0) * sc, (by - band.y0) * sc, bw * sc, bh * sc, bx, by, bw, bh);
     x.restore();
