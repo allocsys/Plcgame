@@ -12,9 +12,14 @@ import { updatePredatorsAndDog } from "./predators.ts";
 import {
   dismissNewcomer, inviteNewcomer, promoteNext, recruitCandidate, updateArrivals,
 } from "./companions.ts";
+import { updateCompanions } from "./party-decide.ts";
 import {
-  applyDelegate, applyDelegateAll, applyShareJobs, applyStance, enqueueJob, updateCompanions,
-} from "./party-decide.ts";
+  acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance,
+  dismissCompanion, enqueueJob, propose,
+} from "./party-orders.ts";
+import { dailyExtremes, expireCrisis, resolveCrisis } from "./crisis.ts";
+import { recordConduct, setRationPolicy, shareSuppliesWith, updateRelations } from "./relations.ts";
+import { RATIONS } from "../rules/conduct.ts";
 import { STANCES } from "../rules/companions.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
@@ -40,6 +45,9 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateFires(state, events);
   updateSpoilage(state, events);
   updateNeeds(state, events);
+  updateRelations(state, events);
+  dailyExtremes(state, events);
+  expireCrisis(state, events);
   updateArrivals(state, events);
   promoteNext(state, events);
   state.step += 1;
@@ -224,7 +232,11 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
     case "stance":
     case "split":
     case "queueJob":
-    case "clearQueue": {
+    case "clearQueue":
+    case "propose":
+    case "acceptCounter":
+    case "shareFood":
+    case "dismiss": {
       if (actor.kind !== "companion") {
         reject(events, command, "only a companion can be ordered that way");
         return;
@@ -245,6 +257,23 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         applyStance(state, actor, command.stance, events);
       } else if (command.kind === "split") {
         applyStance(state, actor, "work", events);
+      } else if (command.kind === "propose") {
+        const reason = propose(state, actor, command.proposal,
+          { action: command.action, stance: command.stance }, events);
+        if (reason) reject(events, command, reason);
+      } else if (command.kind === "acceptCounter") {
+        const reason = acceptCounter(state, actor, events);
+        if (reason) reject(events, command, reason);
+      } else if (command.kind === "shareFood") {
+        const gave = shareSuppliesWith(state, actor, events, 1);
+        if (!gave.food && !gave.water) {
+          reject(events, command, "you have nothing ready to share");
+        } else {
+          recordConduct(state, "feedCompanionFirst", { targets: [actor] }, events);
+        }
+      } else if (command.kind === "dismiss") {
+        const reason = dismissCompanion(state, actor, events);
+        if (reason) reject(events, command, reason);
       } else if (command.kind === "clearQueue") {
         actor.queue = [];
         events.push({ type: "orderCleared", actor: actor.id });
@@ -271,7 +300,9 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
     case "shareJobs":
     case "recruit":
     case "invite":
-    case "dismissNewcomer": {
+    case "dismissNewcomer":
+    case "ration":
+    case "crisis": {
       if (actor.id !== state.actors[0]?.id) {
         reject(events, command, "only the hero can give that order");
         return;
@@ -296,6 +327,16 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
       } else if (command.kind === "invite") {
         const result = inviteNewcomer(state, events);
         if (!("actor" in result) && !result.refused) reject(events, command, result.reason);
+      } else if (command.kind === "ration") {
+        if (!RATIONS.includes(command.policy)) {
+          reject(events, command, `unknown ration policy ${String(command.policy)}`);
+        } else {
+          setRationPolicy(state, command.policy, events);
+          events.push({ type: "rationSet", policy: command.policy });
+        }
+      } else if (command.kind === "crisis") {
+        const reason = resolveCrisis(state, command.choice, events);
+        if (reason) reject(events, command, reason);
       } else if (state.newcomer) {
         dismissNewcomer(state, events);
       } else {

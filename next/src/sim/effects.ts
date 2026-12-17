@@ -9,7 +9,8 @@
 //
 // Weather/season/gloom/fortune bends on chance and haul are wired
 // (S3-T1, old conditions.js). Deferred: tool bonuses and wear,
-// mood/trait bends, remedy care and well-fed feelings.
+// trait bends, remedy care and well-fed feelings. Mood odds
+// are wired (S4-T3).
 
 import type { ActionDef, ChanceInputs } from "../rules/actions.ts";
 import {
@@ -33,6 +34,7 @@ import {
 } from "../rules/weather.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import { animalDef } from "../rules/animals.ts";
+import { moodOdds } from "../rules/bonds.ts";
 import { afterTake, fleeFrom, isAnimal } from "./animals.ts";
 import { actorSkillLevel, nearLitFire, stockEntityFor, tileCodeAt } from "./context.ts";
 import { boil, cook, drink, eat, fill } from "./effects-food.ts";
@@ -74,6 +76,7 @@ function skyInputs(state: SimState, actor: ActorState, actionId: string): Chance
     fireBonus: wx.fire,
     wetWood: isRaining(wx.code),
     windfall: actionId === "chop" && windfallAtStep(state.seed, state.step),
+    moodOdds: moodOdds(actor.mood),
   };
 }
 

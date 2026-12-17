@@ -1,11 +1,19 @@
-// Party strip (left edge) and the minimal party sheet (Slice 4):
-// who is with you, their stance and current job, stance and quick
-// delegation buttons, the starting candidate pool and a waiting
-// newcomer. Full companion sheets are S4-T4. DOM only; every
-// button issues a sim command, the world never pauses.
+// Party strip (left edge) and full party sheet (plan.md Slice 4,
+// S4-T4): avatar initial with colour progress ring, need warning
+// dot and stance on the strip -- tap opens the sheet. The sheet
+// shows conduct/ration/crisis, per-companion stats, need bars,
+// bond/respect/mood, task and queue, stance and delegate buttons,
+// dialogue proposals (share food, rest, ask to share), counter
+// acceptance and dismiss. DOM only; every button issues a sim
+// command and the world never pauses (sheet <= 55dvh in CSS).
+
+import { RATIONS, RATION_LABELS } from "../rules/conduct.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
-import { candidateModel, dogModel, newcomerModel, partyModel } from "./model.ts";
+import { dogModel } from "./model.ts";
+import {
+  candidateModel, companionSheetModel, newcomerModel, partyModel, partySheetModel,
+} from "./party-model.ts";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, text?: string,
@@ -20,30 +28,45 @@ const STANCE_LABEL: Record<string, string> = {
   follow: "Follow", work: "Work", guard: "Guard",
 };
 
-// One chip per companion: name, stance, what they are doing, queue
-// depth, and a worst-need warning colour. Rebuilt only when the
-// rendered signature changes (the caller caches it).
 export function partyStripSignature(state: SimState): string {
   return JSON.stringify(partyModel(state).map((row) => [
     row.id, row.name, row.stance, row.doing, row.queueCount,
-    Math.round(row.worstNeed / 10), row.dead,
+    Math.round(row.worstNeed / 10), row.warning, row.dead,
+    row.progress === null ? null : Math.round(row.progress * 10),
   ]));
 }
 
-export function renderPartyStrip(root: HTMLElement, state: SimState): void {
+// One chip per companion; the whole chip is the tap target that
+// opens the party sheet.
+export function renderPartyStrip(
+  root: HTMLElement, state: SimState, onTap: () => void,
+): void {
   const rows = partyModel(state);
   root.replaceChildren();
   root.hidden = rows.length === 0;
   for (const row of rows) {
-    const chip = el("div", "hud-party-chip");
-    chip.dataset.state = row.dead ? "dead" : row.worstNeed < 20 ? "low" : "ok";
-    const head = el("div", "hud-party-head");
+    const chip = el("button", "hud-party-chip");
+    chip.type = "button";
+    chip.dataset.state = row.dead ? "dead" : row.warning ? "low" : "ok";
+    chip.setAttribute("aria-label", `${row.name}, ${row.stance}, ${row.doing}`);
+    chip.addEventListener("click", onTap);
+    const avatar = el("span", "hud-party-avatar", row.initial);
+    avatar.style.borderColor = row.colour;
+    if (row.progress !== null) {
+      avatar.style.background =
+        `conic-gradient(${row.colour} ${Math.round(row.progress * 360)}deg, ` +
+        "rgba(10,18,14,0.85) 0deg)";
+    }
+    if (row.warning) avatar.append(el("span", "hud-party-dot"));
+    const main = el("span", "hud-party-main");
+    const head = el("span", "hud-party-head");
     head.append(
       el("span", "hud-party-name", row.name),
       el("span", "hud-party-stance", STANCE_LABEL[row.stance] ?? row.stance),
     );
-    chip.append(head, el("div", "hud-party-doing",
+    main.append(head, el("span", "hud-party-doing",
       row.doing + (row.queueCount ? ` · ${row.queueCount} queued` : "")));
+    chip.append(avatar, main);
     root.append(chip);
   }
 }
@@ -51,9 +74,25 @@ export function renderPartyStrip(root: HTMLElement, state: SimState): void {
 type RowButton = (label: string, onClick: () => void, disabled?: boolean) => HTMLButtonElement;
 
 export function partySheetSignature(state: SimState): string {
+  const hero = state.actors[0];
+  // Need bars bucketed to 5s so draining needs do not rebuild the
+  // whole sheet several times a second (frame budget, S4-T5).
+  const companions = companionSheetModel(state).map((row) => ({
+    ...row,
+    bars: row.bars.map((bar) => [bar.label, Math.round(bar.value / 5), bar.state]),
+  }));
   return JSON.stringify([
-    partyModel(state), candidateModel(state), newcomerModel(state), dogModel(state),
+    partySheetModel(state), companions,
+    candidateModel(state), newcomerModel(state), dogModel(state),
+    hero ? Object.values(hero.inv).reduce((n, c) => n + c, 0) : 0,
+    hero?.water.clean ?? 0,
   ]);
+}
+
+function buttonRow(buttons: HTMLButtonElement[]): HTMLElement {
+  const row = el("div", "hud-party-buttons");
+  row.append(...buttons);
+  return row;
 }
 
 export function renderPartySheet(
@@ -64,34 +103,114 @@ export function renderPartySheet(
   rowButton: RowButton,
 ): void {
   const hero = state.actors[0];
-  const rows = partyModel(state);
-  if (hero?.dead && rows.every((row) => row.dead)) {
+  const sheet = partySheetModel(state);
+  const companions = companionSheetModel(state);
+  if (hero?.dead && companions.every((row) => row.dead)) {
     body.append(el("p", "hud-empty", "The party is gone. Start a new game from Menu."));
   }
-  for (const row of rows) {
-    const div = el("div", "hud-row hud-party-row");
-    const main = el("span", "hud-row-main", `${row.name} · ${STANCE_LABEL[row.stance] ?? row.stance}`);
-    main.append(el("span", "hud-row-sub",
-      row.doing + (row.queueCount ? ` · ${row.queueCount} queued` : "")));
-    div.append(main);
-    if (!row.dead) {
-      const buttons = el("div", "hud-party-buttons");
-      for (const stance of ["follow", "work", "guard"] as const) {
-        buttons.append(rowButton(STANCE_LABEL[stance] as string,
-          () => onCommand({ kind: "stance", actor: row.id, stance }),
-          row.stance === stance));
-      }
-      buttons.append(rowButton("Chop",
-        () => onCommand({ kind: "delegate", actor: row.id, action: "chop" })));
-      buttons.append(rowButton("Forage",
-        () => onCommand({ kind: "delegate", actor: row.id, action: "forage" })));
-      buttons.append(rowButton("Queue fish",
-        () => onCommand({ kind: "delegate", actor: row.id, action: "fish", queue: true })));
-      div.append(buttons);
-    }
-    body.append(div);
+  if (companions.length || sheet.crisis) {
+    body.append(el("p", "hud-party-conduct",
+      `${sheet.conductLine} Your mood: ${sheet.heroMood}.`));
   }
-  if (rows.some((row) => !row.dead)) {
+  if (sheet.crisis) {
+    const box = el("div", "hud-party-crisis");
+    box.append(el("p", "hud-party-crisis-text", sheet.crisis.text));
+    box.append(buttonRow([
+      rowButton("Confront", () =>
+        onCommand({ kind: "crisis", actor: heroId(), choice: "confront" })),
+      rowButton("Share supplies", () =>
+        onCommand({ kind: "crisis", actor: heroId(), choice: "share" })),
+      rowButton("Let go", () =>
+        onCommand({ kind: "crisis", actor: heroId(), choice: "letGo" })),
+    ]));
+    body.append(box);
+  }
+  if (companions.some((row) => !row.dead)) {
+    const rationRow = el("div", "hud-row hud-party-row");
+    rationRow.append(el("span", "hud-row-main", "Rations"));
+    rationRow.append(buttonRow(RATIONS.map((policy) => {
+      const button = rowButton(RATION_LABELS[policy],
+        () => onCommand({ kind: "ration", actor: heroId(), policy }),
+        sheet.ration === policy);
+      if (sheet.ration === policy) button.classList.add("hud-selected");
+      return button;
+    })));
+    body.append(rationRow);
+  }
+  for (const row of companions) {
+    const card = el("div", "hud-party-card");
+    const head = el("div", "hud-party-card-head");
+    const avatar = el("span", "hud-party-avatar", row.initial);
+    avatar.style.borderColor = row.colour;
+    const title = el("span", "hud-row-main", row.name);
+    title.append(el("span", "hud-row-sub", row.detail));
+    title.append(el("span", "hud-row-sub", row.stats));
+    head.append(avatar, title);
+    card.append(head);
+    const bars = el("div", "hud-party-bars");
+    for (const bar of row.bars) {
+      const line = el("div", "hud-party-bar");
+      line.dataset.state = bar.state;
+      const track = el("span", "hud-party-bar-track");
+      const fill = el("span", "hud-party-bar-fill");
+      fill.style.width = `${Math.round(bar.value)}%`;
+      track.append(fill);
+      line.append(el("span", "hud-party-bar-label", bar.label), track);
+      bars.append(line);
+    }
+    card.append(bars);
+    card.append(el("p", "hud-party-rel",
+      `Bond ${row.bond} · Respect ${row.respect} · Grievance ${row.grievance} · Mood ${row.mood}`));
+    card.append(el("p", "hud-party-rel",
+      `${STANCE_LABEL[row.stance] ?? row.stance} — ${row.doing}` +
+      (row.queue.length ? ` · queued: ${row.queue.join(", ")}` : "")));
+    if (row.reaction) card.append(el("p", "hud-party-reaction", row.reaction));
+    if (!row.dead) {
+      if (row.counter) {
+        card.append(buttonRow([rowButton(`Accept counter: ${row.counter}`,
+          () => onCommand({ kind: "acceptCounter", actor: row.id }))]));
+      }
+      card.append(buttonRow([
+        ...(["follow", "work", "guard"] as const).map((stance) => {
+          const button = rowButton(STANCE_LABEL[stance] as string,
+            () => onCommand({ kind: "stance", actor: row.id, stance }),
+            row.stance === stance);
+          if (row.stance === stance) button.classList.add("hud-selected");
+          return button;
+        }),
+        rowButton("Split", () => onCommand({ kind: "split", actor: row.id })),
+      ]));
+      card.append(buttonRow([
+        rowButton("Chop", () =>
+          onCommand({ kind: "delegate", actor: row.id, action: "chop" })),
+        rowButton("Forage", () =>
+          onCommand({ kind: "delegate", actor: row.id, action: "forage" })),
+        rowButton("Queue fish", () =>
+          onCommand({ kind: "delegate", actor: row.id, action: "fish", queue: true })),
+        rowButton("Hunt", () =>
+          onCommand({ kind: "delegate", actor: row.id, action: "hunt" })),
+      ]));
+      const dismiss = rowButton("Dismiss", () => {
+        if (dismiss.dataset.armed) {
+          onCommand({ kind: "dismiss", actor: row.id });
+        } else {
+          dismiss.dataset.armed = "1";
+          dismiss.textContent = "Send them away?";
+        }
+      });
+      card.append(buttonRow([
+        rowButton("Share food", () =>
+          onCommand({ kind: "propose", actor: row.id, proposal: "feed" })),
+        rowButton("Ask to share", () =>
+          onCommand({ kind: "propose", actor: row.id, proposal: "share" })),
+        rowButton("Ask to rest", () =>
+          onCommand({ kind: "propose", actor: row.id, proposal: "rest" })),
+        dismiss,
+      ]));
+    }
+    body.append(card);
+  }
+  if (companions.some((row) => !row.dead)) {
     const div = el("div", "hud-row");
     div.append(el("span", "hud-row-main", "Everyone"));
     div.append(rowButton("Chop together",
@@ -100,15 +219,20 @@ export function renderPartySheet(
       () => onCommand({ kind: "delegateAll", actor: heroId(), action: "forage" })));
     body.append(div);
   }
+  if (sheet.deserted.length) {
+    body.append(el("p", "hud-empty",
+      `${sheet.deserted.join(" and ")} left the party. Better leadership may bring them back.`));
+  }
   const newcomer = newcomerModel(state);
   if (newcomer) {
-    const div = el("div", "hud-row");
+    const div = el("div", "hud-row hud-party-row");
     const main = el("span", "hud-row-main", newcomer.name);
     main.append(el("span", "hud-row-sub", newcomer.detail));
     div.append(main);
-    div.append(rowButton("Invite", () => onCommand({ kind: "invite", actor: heroId() })));
-    div.append(rowButton("Turn away",
-      () => onCommand({ kind: "dismissNewcomer", actor: heroId() })));
+    div.append(buttonRow([
+      rowButton("Invite", () => onCommand({ kind: "invite", actor: heroId() })),
+      rowButton("Turn away", () => onCommand({ kind: "dismissNewcomer", actor: heroId() })),
+    ]));
     body.append(div);
   }
   const candidates = candidateModel(state);
@@ -116,11 +240,10 @@ export function renderPartySheet(
     body.append(el("p", "hud-empty",
       "Castaways who washed up with you. Invite up to two to join the party."));
     for (const candidate of candidates) {
-      const div = el("div", "hud-row");
+      const div = el("div", "hud-row hud-party-row");
       const main = el("span", "hud-row-main", candidate.name);
       main.append(el("span", "hud-row-sub", candidate.detail));
-      div.append(main);
-      div.append(rowButton(candidate.joined ? "Joined" : "Invite",
+      div.append(main, rowButton(candidate.joined ? "Joined" : "Invite",
         () => onCommand({ kind: "recruit", actor: heroId(), candidate: candidate.index }),
         !candidate.canInvite));
       body.append(div);
@@ -142,7 +265,7 @@ export function renderPartySheet(
       body.append(div);
     }
   }
-  if (!rows.length && !newcomer && !candidates.length && !dog) {
+  if (!companions.length && !newcomer && !candidates.length && !dog) {
     body.append(el("p", "hud-empty", "Just you, for now."));
   }
 }

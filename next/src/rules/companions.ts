@@ -1,11 +1,13 @@
 // Companions (plan.md Slice 4, S4-T1/T2): who they are and the
-// numbers the decision loop runs on, ported simplified from the old
-// engine/actors/gen.js (candidate pool, arrivals), talk.js (stances,
-// persuasion), queue.js (work queues) and planning/party.js
-// (follow/lending ranges, claims). Full bonds, conduct, mood and
-// rationing are S4-T3; traits and backgrounds are carried now so
-// that slice has its inputs. Pure data and pure functions.
+// numbers the decision loop runs on, ported from the old
+// engine/actors/gen.js (candidate pool, arrivals), talk.js
+// (stances), queue.js (work queues) and planning/party.js
+// (follow/lending ranges, claims). Bonds/conduct/persuasion live
+// in rules/bonds.ts, conduct.ts and persuasion.ts (S4-T3).
+// Pure data and pure functions.
 
+import type { CharStats } from "./bonds.ts";
+import { STAT_KEYS, defaultStats } from "./bonds.ts";
 import { ticksToSteps } from "./time-scale.ts";
 import { seeded } from "./weather.ts";
 
@@ -81,8 +83,24 @@ export const SOCIAL_TRAITS: readonly string[] = [
 
 export interface Candidate {
   name: string;
+  age: number;
   background: string;
   traits: string[];
+  stats: CharStats;
+}
+
+// Character budget (old character.js POINTS/STAT): stats run
+// 1..5, 3 average, a step up costs 2 points, a step down buys
+// points back; social traits cost as listed.
+export const CHAR_POINTS = 4;
+export const STAT_COST = 2;
+export const TRAIT_COSTS: Readonly<Record<string, number>> = {
+  loyal: 2, fairMinded: 1, pragmatic: 1, stubborn: -1, proud: -1,
+  wary: -1, cautious: 0, reckless: 0,
+};
+export function candidateSpent(traits: readonly string[], stats: CharStats): number {
+  return traits.reduce((n, t) => n + (TRAIT_COSTS[t] ?? 0), 0) +
+    STAT_KEYS.reduce((n, k) => n + (stats[k] - 3) * STAT_COST, 0);
 }
 
 // One generated companion from a seeded rng stream. A name already
@@ -110,7 +128,20 @@ export function generateCandidate(rng: () => number, excludeNames: readonly stri
         (trait === "reckless" && traits.includes("cautious"))) continue;
     traits.push(trait);
   }
-  return { name, background, traits };
+  const age = 18 + Math.floor(rng() * 43);
+  // Spend what is left of the budget on stat steps (old gen.js);
+  // a step down buys points back, as it does for the hero.
+  const stats = defaultStats();
+  let guard = 0;
+  while (candidateSpent(traits, stats) < CHAR_POINTS - 1 && guard++ < 12) {
+    const key = STAT_KEYS[Math.floor(rng() * STAT_KEYS.length) % STAT_KEYS.length] as keyof CharStats;
+    if (stats[key] < 5 && candidateSpent(traits, stats) + STAT_COST <= CHAR_POINTS) stats[key] += 1;
+    else if (rng() < 0.3 && stats[key] > 1) stats[key] -= 1;
+  }
+  if (candidateSpent(traits, stats) > CHAR_POINTS) {
+    for (const key of STAT_KEYS) stats[key] = Math.min(stats[key], 3);
+  }
+  return { name, age, background, traits, stats };
 }
 
 // The starting pool derives from the world seed alone, so the same
@@ -151,31 +182,3 @@ export function arrivalChance(kind: ArrivalKind, livingParty: number, newcomerWa
   if (newcomerWaiting) return 0;
   return ARRIVALS[kind].chance * (livingParty >= PARTY_CAP ? 0.25 : 1);
 }
-
-// Simplified persuasion for a join offer (old talk.js persuade with
-// neutral leading/charisma/relation, which S4-T3 fills in): company
-// and a camp beat alone, more so when hungry or hurt; wary,
-// stubborn and proud types resist, loyal ones lean in. The roll
-// itself is the caller's seeded draw: accept under the chance, a
-// counter-offer (camp at the edge first) in the next quarter,
-// refuse past that.
-export function joinAcceptChance(
-  traits: readonly string[],
-  needs: { hunger: number; thirst: number; warmth: number; energy: number },
-  hurt: number,
-): number {
-  const worst = Math.min(needs.hunger, needs.thirst, needs.warmth, needs.energy);
-  const fit = worst < 40 || hurt > 0 ? 0.7 : 0.2; // old needFit "join"
-  let pull = fit * 14;
-  let resistance = 0.3 * 22; // join risk
-  if (traits.includes("wary")) resistance += 14;
-  if (traits.includes("stubborn")) resistance += 8;
-  if (traits.includes("proud")) resistance += 5;
-  if (traits.includes("cautious")) resistance += 6 + 0.3 * 10;
-  if (traits.includes("loyal")) pull += 6;
-  if (traits.includes("pragmatic") && fit > 0.3) pull += 5;
-  if (traits.includes("reckless")) resistance -= 0.3 * 8;
-  return Math.min(0.97, Math.max(0.03, 0.55 + (pull - resistance) / 90));
-}
-
-export const COUNTER_BAND = 0.25;

@@ -6,6 +6,8 @@
 // Loading an unknown or newer version fails safely with a reason and
 // never corrupts data: parseSave only reads, and the caller keeps the
 // stored text untouched when it refuses.
+import { MOOD_START, cleanRel, defaultStats } from "../rules/bonds.ts";
+import { cleanConduct, cleanRation } from "../rules/conduct.ts";
 import { STATE_VERSION } from "./constants.ts";
 import type { SimState } from "./state.ts";
 
@@ -112,8 +114,29 @@ export function parseSave(text: string): LoadResult {
     if (typeof actor.decideStep !== "number") actor.decideStep = 0;
     if (typeof actor.lastFailKey !== "string") actor.lastFailKey = "";
     if (typeof actor.lastFailStep !== "number") actor.lastFailStep = -9999;
+    // Relation/mood fields (S4-T3): an older save starts fresh.
+    if (typeof actor.age !== "number") actor.age = 30;
+    if (!actor.stats) actor.stats = defaultStats();
+    actor.rel = cleanRel(actor.rel,
+      { traits: actor.traits, background: actor.background, stats: actor.stats }, null);
+    if (typeof actor.mood !== "number") actor.mood = MOOD_START;
+    if (typeof actor.askWaitStep !== "number") actor.askWaitStep = 0;
+    if (actor.counter === undefined) actor.counter = null;
+    if (typeof actor.fate !== "string") actor.fate = "";
+    if (typeof actor.fateStep !== "number") actor.fateStep = 0;
   }
+  state.conduct = cleanConduct(state.conduct);
+  state.ration = cleanRation(state.ration);
+  if (state.crisis === undefined) state.crisis = null;
   if (state.newcomer === undefined) state.newcomer = null;
+  if (state.newcomer) {
+    const n = state.newcomer;
+    if (typeof n.age !== "number") n.age = 30;
+    if (!n.stats) n.stats = defaultStats();
+    n.rel = cleanRel(n.rel,
+      { traits: n.traits, background: n.background, stats: n.stats }, null);
+    if (typeof n.mood !== "number") n.mood = MOOD_START;
+  }
   if (!state.dog) {
     state.dog = { state: "wild", trust: 0, hunger: 55, hp: 10, injury: 0,
       name: "Bracken", following: false, seen: false, fedDay: 0, feeds: 0, goneAtStep: 0 };

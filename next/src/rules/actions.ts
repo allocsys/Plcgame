@@ -238,6 +238,7 @@ export interface ChanceInputs {
   fireBonus?: number;
   wetWood?: boolean;
   windfall?: boolean;
+  moodOdds?: number; // old Mood.modifiers().odds (S4-T3)
 }
 
 const SIGHT_JOBS = ["forage", "hunt", "fish"];
@@ -254,7 +255,8 @@ export function successChance(action: ActionDef, inputs: ChanceInputs = {}): num
     SKILL_STEP * (inputs.skillLevel ?? 0) -
     strain -
     THINNED_CHANCE * (inputs.thinned ?? 0) +
-    0.04 * (inputs.fortune ?? 0);
+    0.04 * (inputs.fortune ?? 0) +
+    (inputs.moodOdds ?? 0);
   // Fire is about dry tinder, not light or sky (old chance()).
   if (action.id === "fire" || action.id === "light") {
     p += inputs.wetWood ? -WET_WOOD_PENALTY : (inputs.fireBonus ?? 0);

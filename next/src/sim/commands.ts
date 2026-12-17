@@ -1,4 +1,6 @@
+import type { RationPolicy } from "../rules/conduct.ts";
 import type { Stance } from "../rules/companions.ts";
+import type { ProposalKind } from "../rules/persuasion.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -29,7 +31,17 @@ export type Command =
   | { kind: "clearQueue"; actor: ActorId }
   | { kind: "recruit"; actor: ActorId; candidate: number }
   | { kind: "invite"; actor: ActorId }
-  | { kind: "dismissNewcomer"; actor: ActorId };
+  | { kind: "dismissNewcomer"; actor: ActorId }
+  // Dialogue proposals (S4-T3): actor is the companion asked.
+  // propose rolls persuasion (share/rest/stance/feed/do/split);
+  // acceptCounter takes their stored counter-offer as-is.
+  // ration/crisis are the hero's; dismiss sends a companion away.
+  | { kind: "propose"; actor: ActorId; proposal: ProposalKind; action?: ActionId; stance?: Stance }
+  | { kind: "acceptCounter"; actor: ActorId }
+  | { kind: "shareFood"; actor: ActorId }
+  | { kind: "dismiss"; actor: ActorId }
+  | { kind: "ration"; actor: ActorId; policy: RationPolicy }
+  | { kind: "crisis"; actor: ActorId; choice: "confront" | "share" | "letGo" };
 
 export type CommandKind = Command["kind"];
 
