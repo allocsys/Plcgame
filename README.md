@@ -9,14 +9,14 @@ HTML/CSS HUD, strict TypeScript, deterministic fixed-step sim
 (20 steps/s, seeded), fully playable offline.
 
 > **Old saves don't carry over.** This is the real-time rewrite of the
-> old turn-based game (cut over 2026-12-17, see `next/CUTOVER.md`).
+> old turn-based game (cut over 2026-12-17).
 > The save format changed with the state shape, so returning players
 > start a fresh island. The old game is in git history before the
 > cutover merge.
 
 ## Run / develop
 
-Everything lives in `next/` (the repo root is just deploy + docs).
+Everything lives in `next/` (the repo root is just deploy config).
 Node 22+.
 
 ```sh
@@ -72,8 +72,6 @@ next/
   tests/            mirrors src/ (incl. parity checklist + old-parity fixture)
   tools/            balance bots/harness
   android/          Capacitor Android shell
-plan.md             the real-time overhaul plan (finished; slice summary inside)
-next/CUTOVER.md     cutover record: what changed, order, rollback
 ```
 
 `sim/` and `rules/` import nothing from the DOM, renderer, UI or
