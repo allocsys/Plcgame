@@ -22,6 +22,10 @@ import type { ViewportRect } from "./terrain.ts";
 
 export interface DynamicItem {
   band: number;
+  // Buildings/sites skip the occlusion repaint: their big rects
+  // made front-band blits blow the camp perf frame budget, and a
+  // roof over a front tree reads fine. Figures still occlude.
+  occlude?: boolean;
   rect: { x: number; y: number; width: number; height: number };
   draw: () => void;
 }
@@ -113,7 +117,8 @@ export function buildDynamicItems(
       };
       items.push({
         band: Math.floor(entity.x) + Math.floor(entity.y),
-        rect: { x: p.x - 22 * s, y: py - 32 * s, width: 44 * s, height: 42 * s },
+        occlude: false,
+        rect: { x: p.x - 18 * s, y: py - 20 * s, width: 36 * s, height: 28 * s },
         draw: () => drawBuilding(x, { x: p.x, y: py }, s, t, kind, look),
       });
       continue;

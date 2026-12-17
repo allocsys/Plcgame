@@ -319,7 +319,7 @@ export class Renderer {
     // Occlusion bands get the same baked tint as the scene (lazily,
     // per band, cleared when the tint bucket changes); sprites stay
     // untinted, a slight spotlight that keeps hero/prey readable.
-    repaintOcclusion(x, cache, items, (bandIdx, band) => {
+    repaintOcclusion(x, cache, items.filter((i) => i.occlude !== false), (bandIdx, band) => {
       if (!tint) return band.canvas;
       let canvas = this.tintedBands.get(bandIdx);
       if (!canvas) {
