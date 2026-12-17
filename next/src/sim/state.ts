@@ -273,6 +273,11 @@ export interface SimState {
   // per-day call counters, all plain data (rules/beats.ts).
   director: DirectorState;
   escape: EscapeState;
+  // Hero idle autonomy (#8) switch. Off in a bare createState (tests,
+  // scripted and perf scenarios keep a passive hero); the app turns it
+  // on for a real game at boot (app/main.ts). Plain data, so a save
+  // keeps it; a save without it loads as off until the app sets it.
+  heroAuto: boolean;
   nextId: number;
 }
 
@@ -351,6 +356,7 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     crisis: null,
     director: startDirector(),
     escape: startEscape(),
+    heroAuto: false,
     nextId: 1,
   };
   const playerId = allocateId(state);
