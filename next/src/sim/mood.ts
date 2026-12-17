@@ -230,7 +230,8 @@ function omenTick(state: SimState, hero: ActorState, events: SimEvent[]): void {
 // settle lastRest + rested/sore/warmed, then the hero's dream
 // (old doact sleep tail). A doze under an old tick earns none.
 function sleepTransitions(state: SimState, events: SimEvent[]): void {
-  for (const actor of livingParty(state)) {
+  for (const actor of state.actors) {
+    if (actor.dead || actor.fate) continue;
     if (actor.asleep) {
       actor.sleepSteps += 1;
       continue;
@@ -292,5 +293,4 @@ export function updateMood(state: SimState, events: SimEvent[]): void {
     Object.keys(facts).filter((k) => facts[k]), events);
   const hero = heroOf(state);
   if (hero && !hero.dead) omenTick(state, hero, events);
-  void ticksToSteps;
 }

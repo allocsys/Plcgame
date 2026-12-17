@@ -388,7 +388,7 @@
   left: calc(env(safe-area-inset-left) + 12px);
   right: calc(env(safe-area-inset-right) + 12px);
   font-size: 12px; line-height: 1.35; opacity: 0.92;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.55);
+  contain: layout style;
 }
 .hud-escape-panel {
   position: absolute;

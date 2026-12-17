@@ -114,8 +114,9 @@ export function buildDynamicItems(
         level: entity.level, planted: entity.plantedStep >= 0,
         ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
         looted: entity.looted, species: entity.species,
-        drying: entity.drying.length,
-        dryingReady: entity.drying.some((b) => state.step >= b.doneStep),
+        drying: entity.kind === "rack" ? entity.drying.length : 0,
+        dryingReady: entity.kind === "rack" &&
+          entity.drying.some((b) => state.step >= b.doneStep),
         hull: entity.hull, size: entity.size,
       };
       items.push({

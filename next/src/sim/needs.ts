@@ -42,6 +42,11 @@ import type { ActorState, SimState } from "./state.ts";
 
 // Inputs the sim can already supply. Moving is a live moveTo order; the
 // rest stay neutral until their systems port.
+function moodDrainRest(state: SimState, actor: ActorState):
+  { drainMul: number; restMul: number } {
+  const fx = moodModifiers(actor.mood, actor.effects, state.step);
+  return { drainMul: fx.drain, restMul: fx.rest };
+}
 function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
   const wx = wxAtStep(state.seed, state.step);
   const nearFire = nearLitFire(state, actor.x, actor.y) !== null;
@@ -70,8 +75,7 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
     coverKeeps: cover.coverKeeps,
     restQuality: cover.restQuality,
     // Mood (S6-T1 part B): band + named effects bend drain/rest.
-    drainMul: moodModifiers(actor.mood, actor.effects, state.step).drain,
-    restMul: moodModifiers(actor.mood, actor.effects, state.step).rest,
+    ...moodDrainRest(state, actor),
   };
 }
 
