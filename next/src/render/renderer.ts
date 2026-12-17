@@ -20,12 +20,12 @@ import {
 } from "./iso.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
-import { drawSkyForState, skyTintForState } from "./weather.ts";
+import { drawSkyForState, seaStripColor, skyTintForState } from "./weather.ts";
 import { buildDynamicItems } from "./dynamic-items.ts";
 import { repaintOcclusion } from "./occlusion.ts";
 import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
-import { drawSeaSparkle, drawSparkle, drawTile } from "./terrain.ts";
+import { drawSeaSparkle, drawSparkles, drawTile } from "./terrain.ts";
 import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
 import { buildStaticCache, layerScaleFor } from "./static-cache.ts";
 
@@ -40,6 +40,7 @@ const LIFT = 34;
 // screen (plan.md 12.15), so follow sits closer and the hero reads at
 // phone size instead of leaving sea bands above and below the island.
 const FOLLOW_TARGET_PX = 240;
+
 
 export interface FrameInfo {
   // The camera this frame was drawn with (CSS px space).
@@ -92,6 +93,13 @@ export class Renderer {
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
   private lastBackingZoom = 0;
   private stableZoomFrames = 0;
+  // Adaptive resolution: if frames keep missing vsync (slow phone,
+  // software canvas), step the pixel ratio down 2 -> 1.5 -> 1.25
+  // -> 1 so the world stays fluid; a fast phone never leaves 2.
+  private basePixelRatio = 1;
+  private adaptiveCap = Number.POSITIVE_INFINITY;
+  private lastDrawAt = 0;
+  private slowFrames = 0;
 
   constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
     this.canvas = canvas;
@@ -107,7 +115,8 @@ export class Renderer {
   resize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void {
     this.cssWidth = Math.max(0, Math.floor(cssWidth));
     this.cssHeight = Math.max(0, Math.floor(cssHeight));
-    this.pixelRatio = capPixelRatio(devicePixelRatio);
+    this.basePixelRatio = capPixelRatio(devicePixelRatio);
+    this.pixelRatio = Math.min(this.basePixelRatio, this.adaptiveCap);
     const bw = Math.round(this.cssWidth * this.pixelRatio);
     const bh = Math.round(this.cssHeight * this.pixelRatio);
     if (this.canvas.width !== bw || this.canvas.height !== bh) {
@@ -117,6 +126,7 @@ export class Renderer {
   }
 
   draw(input: DrawInput): FrameInfo | null {
+    this.adaptResolution(input.time);
     const x = this.ctx;
     const rows = input.curr.world.tiles;
     if (!x || !rows.length || !rows[0]?.length || this.cssWidth <= 0 || this.cssHeight <= 0) return null;
@@ -172,6 +182,20 @@ export class Renderer {
     };
   }
 
+  private adaptResolution(time: number): void {
+    if (this.lastDrawAt > 0) {
+      const delta = time - this.lastDrawAt;
+      if (delta > 0.025 && delta < 0.25) this.slowFrames += 1;
+      else if (this.slowFrames > 0) this.slowFrames -= 1;
+      if (this.slowFrames >= 40 && this.pixelRatio > 1) {
+        this.slowFrames = 0;
+        this.adaptiveCap = this.pixelRatio > 1.5 ? 1.5 : this.pixelRatio > 1.25 ? 1.25 : 1;
+        this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      }
+    }
+    this.lastDrawAt = time;
+  }
+
   // The sea gradient, world-anchored over the island picture height. With
   // the static cache it is baked into the scene canvas, so per frame only
   // the strips of viewport outside the picture are filled; without the
@@ -182,9 +206,6 @@ export class Renderer {
     x: CanvasRenderingContext2D, v: IsoView, vp: ViewportRect, baked: boolean,
     tint: string | null,
   ): void {
-    const grad = x.createLinearGradient(0, 0, 0, v.height);
-    grad.addColorStop(0, "#2a5f8a");
-    grad.addColorStop(1, "#173a5c");
     const strips: [number, number, number, number][] = [];
     if (!baked) {
       strips.push([vp.x, vp.y, vp.width, vp.height]);
@@ -196,13 +217,9 @@ export class Renderer {
       const right = vp.x + vp.width - v.width;
       if (right > 0) strips.push([v.width, 0, right, v.height]);
     }
-    x.fillStyle = grad;
+    if (!strips.length) return;
+    x.fillStyle = seaStripColor(tint);
     for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
-    // The sky tint over the strips, matching the baked scene tint.
-    if (tint) {
-      x.fillStyle = tint;
-      for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
-    }
   }
 
   // The static scene with the sky tint baked in, rebuilt only when
@@ -286,15 +303,17 @@ export class Renderer {
     // could cover a sparkle; now only the occlusion repaint below can, and
     // only inside a sprite rect. A 2 px glint over a trunk edge is the
     // accepted price of the single blit.
+    const sparkleTiles: [number, number][] = [];
     for (const band of cache.bands) {
       for (const [i, j] of band.water) {
         const cx = v.ox + ((i - j) * v.tw) / 2;
         const cy = v.oy + ((i + j + 1) * v.th) / 2;
         if (cx + 24 >= vp.x && cx - 24 <= vp.x + vp.width && cy + 24 >= vp.y && cy - 24 <= vp.y + vp.height) {
-          drawSparkle(x, v, rows, i, j, t);
+          sparkleTiles.push([i, j]);
         }
       }
     }
+    if (sparkleTiles.length) drawSparkles(x, v, rows, sparkleTiles, t);
     for (const item of items) item.draw();
     // Occlusion bands get the same baked tint as the scene (lazily,
     // per band, cleared when the tint bucket changes); sprites stay

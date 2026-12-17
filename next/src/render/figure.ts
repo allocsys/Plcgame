@@ -45,7 +45,12 @@ export function poseOf(pose: HeroPose, t: number): PoseNumbers {
 // Draw the castaway with his feet at p (world px), at sprite scale s
 // (1 = the old 32px tile). facing flips the figure left/right so he walks
 // toward where he is going: screen-right movement faces right.
-export function drawHero(x: Ctx, p: Point, s: number, t: number, pose: HeroPose, facing: number): void {
+export interface HeroClothes { body: string; cap: string | null }
+
+export function drawHero(
+  x: Ctx, p: Point, s: number, t: number, pose: HeroPose, facing: number,
+  clothes: HeroClothes = { body: "#d9573f", cap: null },
+): void {
   const { bob, lean, swing, handL, handR } = poseOf(pose, t);
   // Screen x direction of travel: i axis runs down-right, j down-left.
   const flip = Math.cos(facing) - Math.sin(facing) < 0 ? -1 : 1;
@@ -67,12 +72,17 @@ export function drawHero(x: Ctx, p: Point, s: number, t: number, pose: HeroPose,
   };
   arm(-1, handL);
   arm(1, handR);
-  const shirt = "#d9573f";
+  const shirt = clothes.body;
   poly(x, [q(-3.6, hipY + 0.8), q(3.6, hipY + 0.8), q(lean + 2.9, shY), q(lean - 2.9, shY)], shirt);
   poly(x, [q(0, hipY + 0.8), q(3.6, hipY + 0.8), q(lean + 2.9, shY), q(lean, shY)], shade(shirt, 0.86));
   poly(x, [q(-3.6, hipY + 0.8), q(3.6, hipY + 0.8), q(3.5, hipY - 0.1), q(-3.5, hipY - 0.1)], "#4a3826"); // belt
   ell(x, p.x + lean * flip * s, p.y + headY * s, 3.3 * s, 3.4 * s, "#f0cfa0");
   poly(x, [q(lean - 3.3, headY - 0.8), q(lean + 3.3, headY - 0.8), q(lean + 2.2, headY - 3.5), q(lean - 2.2, headY - 3.5)], "#4a3220");
+  if (clothes.cap) { // hide cap over the hair
+    poly(x, [q(lean - 3.5, headY - 1.4), q(lean + 3.5, headY - 1.4),
+      q(lean + 2.4, headY - 4.2), q(lean - 2.4, headY - 4.2)], clothes.cap);
+    ell(x, p.x + (lean + 3.4) * flip * s, p.y + (headY - 1.2) * s, 1.6 * s, 0.6 * s, clothes.cap);
+  }
   const blink = t % 3.7 < 0.12;
   for (const side of [-1, 1]) {
     ell(x, p.x + (lean + side * 1.15) * flip * s, p.y + (headY + 0.2) * s, 0.42 * s, (blink ? 0.1 : 0.55) * s, "#33261a");

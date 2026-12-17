@@ -26,6 +26,9 @@ import {
   waterSourceAt,
 } from "./context.ts";
 import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
+import { garmentDef, trapDef } from "../rules/gear.ts";
+import { DOG_FOOD } from "../rules/predators.ts";
+import { dogEntity, trapSetProblem } from "./effects-gear.ts";
 import type { ActorState, EntityId, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
 
@@ -44,6 +47,10 @@ const TARGET_KINDS: Readonly<Record<string, readonly string[]>> = {
   boil: ["campfire"],
   fire: ["campfire"],
   pickup: ["item"],
+  checktrap: ["trap"],
+  feeddog: ["dog"],
+  dogstay: ["dog"],
+  dogfollow: ["dog"],
 };
 
 function missingText(missing: { item: string; n: number }[]): string {
@@ -190,8 +197,33 @@ export function validateAction(
       if (countOf(actor, "torch") < 1) return "You have no torch to light. Make one from wood and leaves.";
       return null;
     }
+    case "settrap": {
+      const kind = item ?? (countOf(actor, "snare") > 0 ? "snare" : "fishtrap");
+      if (!trapDef(kind)) return `You do not know how to set a ${kind}.`;
+      if (countOf(actor, kind) < 1) return `You have no ${trapDef(kind)?.name} to set. Make one first.`;
+      return trapSetProblem(state, actor.x, actor.y, kind);
+    }
+    case "checktrap":
+      return target?.kind === "trap" ? null : "There is no trap here to check.";
+    case "wear": {
+      const def = item ? garmentDef(item) : undefined;
+      if (!item || !def) return "That is not clothing.";
+      if (actor.worn[def.slot] === item) return `You already wear the ${def.name}.`;
+      return countOf(actor, item) > 0 ? null : `You have no ${def.name}.`;
+    }
+    case "feeddog": {
+      if (!dogEntity(state) || !state.dog.seen || state.dog.state === "gone" || state.dog.state === "dead") {
+        return "There is no dog here to feed.";
+      }
+      const food = item && DOG_FOOD[item] ? item
+        : Object.keys(DOG_FOOD).find((k) => countOf(actor, k) > 0);
+      return food && countOf(actor, food) > 0 ? null : "You have nothing the dog will eat.";
+    }
+    case "dogstay":
+    case "dogfollow":
+      return state.dog.state === "tamed" ? null : "The dog is not yours to order yet. Feed him first.";
     case "treat": {
-      if (actor.illness <= 0) return "You need no treatment.";
+      if (actor.illness <= 0 && actor.injury <= 0) return "You need no treatment.";
       const remedy = item ?? (countOf(actor, "medicine") > 0 ? "medicine" : "herbs");
       if (remedy !== "medicine" && remedy !== "herbs") return `You cannot treat with ${remedy}.`;
       if (countOf(actor, remedy) < 1) return "You have no herbs or medicine.";
@@ -223,6 +255,8 @@ export function useAction(item: string): { action: string; item: string } | null
   if (isFood(item)) return { action: "eat", item };
   if (item === "torch") return { action: "light", item };
   if (item === "herbs" || item === "medicine") return { action: "treat", item };
+  if (garmentDef(item)) return { action: "wear", item };
+  if (trapDef(item)) return { action: "settrap", item };
   return null;
 }
 

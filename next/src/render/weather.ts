@@ -230,26 +230,51 @@ export function drawSkyForState(
   time: number,
   scale: number,
 ): void {
-  const fires = state.entities
-    .filter((e) => e.kind === "campfire" && e.lit)
-    .map((e) => {
-      const p = toScreen(v, e.x, e.y);
-      return { x: p.x, y: p.y - up(rows, Math.floor(e.x), Math.floor(e.y)) };
-    });
+  const code = weatherCodeAtStep(state.seed, state.step);
+  const season = seasonAtStep(state.step);
+  const dark = 1 - daylightAtStep(state.step);
+  // Clear spring/summer day: no particles, no glow, nothing to paint
+  // (and no entity scan to find fires that would not glow).
+  const particles = season === "winter" || season === "autumn" ||
+    ["fog", "heat", "calm", "cold", "drizzle", "rain", "storm", "thunder"].includes(code);
+  if (!particles && dark <= 0) return;
+  const fires = dark > 0
+    ? state.entities
+        .filter((e) => e.kind === "campfire" && e.lit)
+        .map((e) => {
+          const p = toScreen(v, e.x, e.y);
+          return { x: p.x, y: p.y - up(rows, Math.floor(e.x), Math.floor(e.y)) };
+        })
+    : [];
   const hero = state.actors[0];
-  const torch = hero && heroAt && hero.torchUntilStep > state.step
+  const torch = dark > 0 && hero && heroAt && hero.torchUntilStep > state.step
     ? (() => {
         const p = toScreen(v, heroAt.x, heroAt.y);
         return { x: p.x, y: p.y - up(rows, Math.floor(heroAt.x), Math.floor(heroAt.y)) - 8 * scale };
       })()
     : null;
-  drawSky(x, vp, v.width, v.height, {
-    code: weatherCodeAtStep(state.seed, state.step),
-    season: seasonAtStep(state.step),
-    dark: 1 - daylightAtStep(state.step),
-    time,
-    fires,
-    torch,
-    scale,
-  });
+  drawSky(x, vp, v.width, v.height, { code, season, dark, time, fires, torch, scale });
+}
+
+// Sea outside the island picture as one solid fill: the gradient's
+// mid tone with the sky tint blended in, cached per tint bucket.
+// (Gradient fill + tint fill over the strips was two large raster
+// fills a frame; the baked scene keeps the real gradient.)
+const seaStripCache = new Map<string, string>();
+export function seaStripColor(tint: string | null): string {
+  const key = tint ?? "";
+  const hit = seaStripCache.get(key);
+  if (hit) return hit;
+  let r = 33, g = 86, b = 124; // #21567c, gradient mid
+  const m = tint ? /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(tint) : null;
+  if (m) {
+    const a = Number(m[4]);
+    r = Math.round(Number(m[1]) * a + r * (1 - a));
+    g = Math.round(Number(m[2]) * a + g * (1 - a));
+    b = Math.round(Number(m[3]) * a + b * (1 - a));
+  }
+  const out = `rgb(${r},${g},${b})`;
+  if (seaStripCache.size > 64) seaStripCache.clear();
+  seaStripCache.set(key, out);
+  return out;
 }

@@ -8,6 +8,7 @@ import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { clearMovement, startMove, updateMovement } from "./movement.ts";
 import { updateNeeds, wakeActor } from "./needs.ts";
+import { updatePredatorsAndDog } from "./predators.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
 
@@ -24,6 +25,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateInteract(state, events);
   updateMovement(state, events);
   updateAnimals(state);
+  updatePredatorsAndDog(state, events);
   updateActions(state, events);
   updateFires(state, events);
   updateSpoilage(state, events);

@@ -50,3 +50,21 @@ declare module "*engine/world/depletion.js" {
   export const STOCKS: Record<string, { cap: number; back: number }>;
   export const SPENT_MSG: Record<string, string>;
 }
+
+declare module "*engine/items/clothing.js" {
+  export const GARMENTS: Record<string, { name: string; slot: string; warm: number; rain: number; life: number; make?: Record<string, number> }>;
+  export const MAX_WARM: number;
+  export const MAX_RAIN: number;
+}
+declare module "*engine/items/traps.js" {
+  export const TRAPS: Record<string, { name: string; make: Record<string, number>; uses: number; rate: number; food: string; stock: string }>;
+  export const MAX_TRAPS: number;
+  export const TRAP_CAP: number;
+}
+declare module "*engine/actors/predators.js" {
+  export const PREDATORS: { fromDay: number; rough: number; calm: number; shelter: number; raw: number; wake: number };
+}
+declare module "*engine/actors/dog.js" {
+  export const DOG: Record<string, number>;
+  export const DOG_FOOD: Record<string, { gain: number; trust: number }>;
+}

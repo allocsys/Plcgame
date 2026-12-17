@@ -123,6 +123,13 @@ export const ACTION_DEFS: Readonly<Record<string, ActionDef>> = {
   pickup: def("pickup", QUICK_ACTION_SECONDS, 1, null, false, false),
   light: def("light", QUICK_ACTION_SECONDS, 1, "firemaking", true, false, 0.8, ["firemaking"]),
   treat: def("treat", SHORT_ACTION_SECONDS, 2, "medicine", true, true, null, ["medicine"]),
+  // Traps, clothing and the dog (S3-T3/T4; old ticks: set 3, check 2).
+  settrap: def("settrap", LONG_ACTION_SECONDS, 3, "hunting", true, true, null, ["hunting"]),
+  checktrap: def("checktrap", SHORT_ACTION_SECONDS, 2, "hunting", true, false, null, ["hunting"]),
+  wear: def("wear", QUICK_ACTION_SECONDS, 1, null, false, false),
+  feeddog: def("feeddog", QUICK_ACTION_SECONDS, 1, null, false, false),
+  dogstay: def("dogstay", QUICK_ACTION_SECONDS, 1, null, false, false),
+  dogfollow: def("dogfollow", QUICK_ACTION_SECONDS, 1, null, false, false),
 };
 
 export function actionDef(id: string): ActionDef | undefined {

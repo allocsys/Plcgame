@@ -31,6 +31,7 @@ import {
 } from "../rules/weather.ts";
 import { perStep } from "../rules/time-scale.ts";
 import { interruptAction } from "./actions.ts";
+import { clothesShare, garmentDef, garmentWearPerTick } from "../rules/gear.ts";
 import { CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
 import { nearLitFire } from "./context.ts";
 import { nextFloat } from "./rng.ts";
@@ -42,6 +43,7 @@ import type { ActorState, SimState } from "./state.ts";
 function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
   const wx = wxAtStep(state.seed, state.step);
   const nearFire = nearLitFire(state, actor.x, actor.y) !== null;
+  const clothes = clothesShare(actor.worn, actor.gearWear);
   return {
     sleeping: actor.asleep,
     moving:
@@ -52,7 +54,9 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
     weatherThirstMul: wx.thirst,
     weatherRestMul: wx.rest,
     wetChill: wetChill(actor.wet ?? 0),
-    overheating: overheatingAt(state.seed, state.step, { nearFire }),
+    clothingWarm: clothes.warm,
+    injury: actor.injury,
+    overheating: overheatingAt(state.seed, state.step, { nearFire, clothingWarm: clothes.warm }),
     nearFire,
     torchLit: actor.torchUntilStep > state.step,
     illness: actor.illness,
@@ -78,10 +82,31 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     // Wetness moves after warmth reads it, as in old tickOne: rain
     // soaks at wx.wet per tick, fire or dry air dries it back.
     const wx = wxAtStep(state.seed, state.step);
+    const clothes = clothesShare(actor.worn, actor.gearWear);
     actor.wet = Math.min(
       100,
-      Math.max(0, (actor.wet ?? 0) + perStep(wetDeltaPerTick(wx, { nearFire: inputs.nearFire }))),
+      Math.max(0, (actor.wet ?? 0) + perStep(wetDeltaPerTick(wx, {
+        nearFire: inputs.nearFire, rainShare: clothes.rain,
+      }))),
     );
+    // Worn garments wear down (old tick.js); at a quarter left they
+    // keep only half out (rules/gear.ts wearFactor), never nothing.
+    const wearRate = garmentWearPerTick({
+      asleep: actor.asleep, working: actor.action !== null, weatherWet: wx.wet,
+    });
+    if (wearRate > 0) {
+      for (const slot of ["body", "head"] as const) {
+        const id = actor.worn[slot];
+        const def = garmentDef(id);
+        if (!id || !def) continue;
+        const before = actor.gearWear[id] ?? def.life;
+        actor.gearWear[id] = Math.max(0, before - perStep(wearRate));
+        if (before > def.life / 4 && (actor.gearWear[id] as number) <= def.life / 4) {
+          events.push({ type: "note", actor: actor.id,
+            text: `Your ${def.name} is wearing thin; it keeps only half the cold and rain out now.` });
+        }
+      }
+    }
     if (isRaining(wx.code)) actor.torchUntilStep = 0; // rain kills a carried torch
     const deltas = needDeltasPerTick(inputs);
     for (const name of NEED_NAMES) {

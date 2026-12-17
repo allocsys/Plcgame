@@ -81,6 +81,9 @@ const ACTION_LABELS: Record<string, string> = {
   cook: "Cooking", chop: "Chopping wood", fish: "Fishing", fire: "Lighting a fire",
   hunt: "Hunting", shelter: "Building a shelter", make: "Making", pickup: "Picking up",
   light: "Lighting a torch", treat: "Treating illness",
+  settrap: "Setting a trap", checktrap: "Checking the trap", wear: "Getting dressed",
+  feeddog: "Feeding the dog", dogstay: "Telling the dog to stay",
+  dogfollow: "Calling the dog",
 };
 
 export interface ActionModel {
@@ -136,7 +139,9 @@ export interface BagModel {
   water: { clean: number; dirty: number; cap: number };
 }
 
-const USE_LABELS: Record<string, string> = { eat: "Eat", light: "Light", treat: "Treat" };
+const USE_LABELS: Record<string, string> = {
+  eat: "Eat", light: "Light", treat: "Treat", wear: "Wear", settrap: "Set trap",
+};
 
 export function bagModel(actor: ActorState): BagModel {
   const rows: BagRow[] = [];
@@ -145,6 +150,14 @@ export function bagModel(actor: ActorState): BagModel {
     if (count <= 0) continue;
     const use = useAction(item);
     rows.push({ item, name: def.name, count, useLabel: use ? (USE_LABELS[use.action] ?? "Use") : null });
+  }
+  // Worn garments and held gear show too (S3-T3).
+  for (const slot of ["body", "head"] as const) {
+    const worn = actor.worn[slot];
+    if (worn) rows.push({ item: worn, name: `${itemDef(worn)?.name ?? worn} (worn)`, count: 1, useLabel: null });
+  }
+  for (const [tool, uses] of Object.entries(actor.tools)) {
+    if (uses > 0) rows.push({ item: tool, name: `${itemDef(tool)?.name ?? tool} (${uses} uses)`, count: 1, useLabel: null });
   }
   // Anything carried that the table does not know still shows.
   for (const [item, count] of Object.entries(actor.inv)) {
@@ -202,6 +215,18 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
   // Ready first, table order within each group.
   rows.sort((a, b) => Number(b.row.ready) - Number(a.row.ready) || a.index - b.index);
   return rows.map((r) => r.row);
+}
+
+// Dog status for the party sheet (S3-T4).
+export function dogModel(state: SimState): string | null {
+  const dog = state.dog;
+  if (!dog.seen || dog.state === "dead") return null;
+  if (dog.state === "gone") return `${dog.name} has left camp.`;
+  const belly = dog.hunger < 20 ? "hungry" : dog.hunger < 45 ? "peckish" : "fed";
+  const bond = dog.state === "tamed"
+    ? dog.following ? "following you" : "staying put"
+    : `trust ${Math.round(dog.trust)}/90 — feed him to win him over`;
+  return `${dog.state === "wild" ? "A wild dog" : dog.name}: ${belly}, ${bond}${dog.injury ? ", hurt" : ""}.`;
 }
 
 // ---- Message feed ----
@@ -268,6 +293,8 @@ export function eventMessage(event: SimEvent): string | null {
       return "You feel ill.";
     case "illnessEased":
       return event.illness === 0 ? "The illness passes." : "You feel a little better.";
+    case "note":
+      return event.text;
     case "actionCompleted":
       return event.action === "drink" ? "You drink." : null;
     default:

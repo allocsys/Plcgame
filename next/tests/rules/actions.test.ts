@@ -38,6 +38,13 @@ test("duration table matches plan.md 12.5", () => {
     pickup: 3,
     light: 3,
     treat: 6,
+    // Traps/clothing/dog (S3-T3/T4): set old 3 ticks, check old 2.
+    settrap: 9,
+    checktrap: 6,
+    wear: 3,
+    feeddog: 3,
+    dogstay: 3,
+    dogfollow: 3,
   };
   assert.deepEqual(Object.keys(ACTION_DEFS).sort(), Object.keys(expected).sort());
   for (const [id, seconds] of Object.entries(expected)) {

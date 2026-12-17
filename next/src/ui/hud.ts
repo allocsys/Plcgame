@@ -15,7 +15,7 @@ import type { Command } from "../sim/commands.ts";
 import type { SimEvent } from "../sim/events.ts";
 import type { SimState } from "../sim/state.ts";
 import {
-  actionModel, bagModel, clockModel, craftModel, eventMessage,
+  actionModel, bagModel, clockModel, craftModel, dogModel, eventMessage,
   needBars, pushMessage, visibleMessages,
 } from "./model.ts";
 import "./hud.css";
@@ -182,7 +182,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "craft" ? craftModel(state, hero) : null,
       sheet === "journal" ? feed : null,
       sheet === "menu" ? [state.seed, saveNote] : null,
-      sheet === "party" ? [hero.needs.hp, hero.dead] : null,
+      sheet === "party" ? [hero.needs.hp, hero.dead, dogModel(state)] : null,
     ]);
     if (signature === sheetSignature) return;
     sheetSignature = signature;
@@ -219,7 +219,22 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     } else if (sheet === "party") {
       sheetBody.append(el("p", "hud-empty",
         hero.dead ? "You are dead. Start a new game from Menu."
-          : "Just you, for now. Companions arrive in a later slice."));
+          : dogModel(state) ?? "Just you, for now. Companions arrive in a later slice."));
+      const dog = state.dog;
+      if (!hero.dead && dog.seen && dog.state !== "gone" && dog.state !== "dead") {
+        const row = el("div", "hud-row");
+        const dogEnt = state.entities.find((e) => e.kind === "dog");
+        if (dogEnt) {
+          row.append(rowButton("Feed the dog", () => cb.onCommand(
+            { kind: "interact", actor: heroId(), target: dogEnt.id, action: "feeddog" })));
+          if (dog.state === "tamed") {
+            row.append(rowButton(dog.following ? "Stay" : "Follow", () => cb.onCommand(
+              { kind: "interact", actor: heroId(), target: dogEnt.id,
+                action: dog.following ? "dogstay" : "dogfollow" })));
+          }
+          sheetBody.append(row);
+        }
+      }
     } else if (sheet === "journal") {
       if (!feed.length) sheetBody.append(el("p", "hud-empty", "Nothing yet."));
       for (const line of [...feed].reverse()) sheetBody.append(el("p", "hud-journal-line", line));

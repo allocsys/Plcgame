@@ -18,7 +18,9 @@ import type { TileGrid } from "./terrain.ts";
 import { tileAt } from "./terrain.ts";
 import { ticksToSteps } from "./time-scale.ts";
 
-export type EntityKind = "tree" | "bush" | "rocks" | "water" | "swamp" | "campfire" | "item" | "animal";
+export type EntityKind =
+  | "tree" | "bush" | "rocks" | "water" | "swamp" | "campfire" | "item" | "animal"
+  | "trap" | "dog" | "predator";
 
 // Stock capacity and regrowth (old ticks per unit back), per act.
 export const STOCKS: Readonly<Record<string, { cap: number; back: number }>> = {
@@ -158,6 +160,8 @@ export interface ActionsContext {
   hasDirtyWater?: boolean;
   item?: string | null;
   species?: string | null;
+  dogFollowing?: boolean;
+  dogTamed?: boolean;
 }
 
 export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction[] {
@@ -209,6 +213,17 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
         default:
           return [{ action: "hunt", label: `Hunt the ${ctx.species ?? "animal"}` }];
       }
+    }
+    case "trap":
+      return [{ action: "checktrap", label: ctx.species === "fishtrap" ? "Check the fish trap" : "Check the snare" }];
+    case "dog": {
+      const rows = [{ action: "feeddog", label: "Feed the dog" }];
+      if (ctx.dogTamed) {
+        rows.push(ctx.dogFollowing
+          ? { action: "dogstay", label: "Tell the dog to stay" }
+          : { action: "dogfollow", label: "Call the dog to follow" });
+      }
+      return rows;
     }
     case "item": {
       const name = ctx.item ? (itemDef(ctx.item)?.name ?? ctx.item) : "item";
