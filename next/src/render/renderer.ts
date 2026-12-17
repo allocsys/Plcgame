@@ -254,7 +254,7 @@ export class Renderer {
     const s = v.tw / TW;
     const t = input.time;
     const hero = input.curr.actors[0];
-    const items = buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t);
+    const items = buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha);
 
     const sky = (): void =>
       drawSkyForState(x, vp, v, rows, input.curr, heroAt, t, s);

@@ -102,7 +102,18 @@ export function parseSave(text: string): LoadResult {
     if (!actor.worn) actor.worn = { body: "shirt", head: null };
     if (!actor.gearWear) actor.gearWear = {};
     if (!actor.tools) actor.tools = {};
+    // Companion fields (Slice 4).
+    if (typeof actor.name !== "string") actor.name = actor.kind === "hero" ? "You" : "Companion";
+    if (typeof actor.background !== "string") actor.background = "";
+    if (!Array.isArray(actor.traits)) actor.traits = [];
+    if (!["follow", "work", "guard"].includes(actor.stance)) actor.stance = "follow";
+    if (!Array.isArray(actor.queue)) actor.queue = [];
+    if (actor.task === undefined) actor.task = null;
+    if (typeof actor.decideStep !== "number") actor.decideStep = 0;
+    if (typeof actor.lastFailKey !== "string") actor.lastFailKey = "";
+    if (typeof actor.lastFailStep !== "number") actor.lastFailStep = -9999;
   }
+  if (state.newcomer === undefined) state.newcomer = null;
   if (!state.dog) {
     state.dog = { state: "wild", trust: 0, hunger: 55, hp: 10, injury: 0,
       name: "Bracken", following: false, seen: false, fedDay: 0, feeds: 0, goneAtStep: 0 };

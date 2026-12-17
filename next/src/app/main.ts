@@ -37,7 +37,7 @@ import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
-import { createNightScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
+import { createNightScenario, createPartyScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
 function seedFromUrl(params: URLSearchParams): number {
   const raw = params.get("seed");
@@ -76,14 +76,10 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const platform = createBrowserPlatform();
   const scenarioName = params.get("scenario");
-  const inScenario = ["walk", "sleep", "weather", "night"].includes(scenarioName ?? "");
+  const inScenario = ["walk", "sleep", "weather", "night", "party"].includes(scenarioName ?? "");
 
-  // Load on start (S2-T7): ?seed= forces a new game, ?new=1 clears
-  // the save first, scenarios always start fresh and never touch it.
-  // A refused save (unknown/newer version, corrupt) starts a new game
-  // with a message, and autosave stays off for the session so the
-  // stored save is never overwritten (plan.md 6.9); Menu > New game
-  // is the explicit way to start over.
+  // Load on start (S2-T7). A refused save starts a new game with a
+  // message and autosave off, so it is never overwritten (6.9).
   let state: SimState;
   let loadNotice: string | null = null;
   let saveBlocked = false;
@@ -108,7 +104,7 @@ async function main(): Promise<void> {
       state = createState(seedFromUrl(params));
     }
   }
-  const heroId = state.actors[0]?.id ?? 0;
+  const heroId = (): number => state.actors[0]?.id ?? 0; // follows a takeover
   const queue = createCommandQueue();
   const renderer = new Renderer(canvas);
   const scenario = scenarioName === "walk"
@@ -117,13 +113,14 @@ async function main(): Promise<void> {
       ? createSleepScenario(state)
       : scenarioName === "weather"
         ? createWeatherScenario(state)
-        : scenarioName === "night" ? createNightScenario(state) : null;
+        : scenarioName === "night" ? createNightScenario(state)
+          : scenarioName === "party" ? createPartyScenario(state) : null;
 
   const saveNow = (): void => {
     if (inScenario || saveBlocked) return;
     void platform.storage.set(SAVE_KEY, serializeSave(state));
   };
-  const hud = createHud(hudRoot, () => heroId, {
+  const hud = createHud(hudRoot, heroId, {
     onCommand: (command) => {
       enqueueCommand(queue, command);
       platform.haptics.tap();
@@ -227,7 +224,7 @@ async function main(): Promise<void> {
       button.textContent = label;
       button.addEventListener("click", () => {
         menu.hidden = true;
-        enqueueCommand(queue, { kind: "interact", actor: heroId, target: entityId, action });
+        enqueueCommand(queue, { kind: "interact", actor: heroId(), target: entityId, action });
         platform.haptics.tap();
       });
       menu.append(button);
@@ -257,10 +254,10 @@ async function main(): Promise<void> {
       const entityId = pickEntity(point);
       if (entityId !== null) {
         // Tap a thing: walk to it and do the obvious action (11.14).
-        enqueueCommand(queue, { kind: "interact", actor: heroId, target: entityId });
+        enqueueCommand(queue, { kind: "interact", actor: heroId(), target: entityId });
       } else {
         const target = screenToTile(lastFrame.cam, lastFrame.view, point.x, point.y);
-        enqueueCommand(queue, { kind: "moveTo", actor: heroId, x: target.x, y: target.y });
+        enqueueCommand(queue, { kind: "moveTo", actor: heroId(), x: target.x, y: target.y });
       }
       platform.haptics.tap();
     },
@@ -286,8 +283,7 @@ async function main(): Promise<void> {
     }
   });
 
-  // Per-step sim timings for the perf gate (S1-T9), in a fixed ring buffer:
-  // two performance.now() calls per sim step, no allocation in the loop.
+  // Per-step sim timings for the perf gate (S1-T9), ring buffer.
   const SIM_SAMPLES = 8192;
   const simStepMs = new Float64Array(SIM_SAMPLES);
   const drawMs = new Float64Array(SIM_SAMPLES);
@@ -336,8 +332,7 @@ async function main(): Promise<void> {
   hud.update(state, timeScaleFor(state));
   requestAnimationFrame(frame);
 
-  // Debug/perf handle for the S1-T9 gate and screenshots; read-only views
-  // of the live state, not a game API.
+  // Debug/perf handle for the gate and screenshots; read-only.
   const debug = {
     get step() {
       return state.step;
@@ -361,6 +356,10 @@ async function main(): Promise<void> {
       state.entities
         .filter((e) => !kind || e.kind === kind)
         .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, lit: e.lit, fuelSteps: e.fuelSteps })),
+    party: () => state.actors.map((a) => ({
+      id: a.id, name: a.name, kind: a.kind, stance: a.stance, queue: a.queue.length,
+      task: a.task ? `${a.task.act} — ${a.task.reason}` : null, x: a.x, y: a.y, dead: a.dead,
+    })),
     command: (command: Command): void => enqueueCommand(queue, command),
     hash: () => hashState(state),
     timeScale: () => timeScaleFor(state),

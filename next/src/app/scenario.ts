@@ -10,6 +10,7 @@ import { weatherOfDay } from "../rules/weather.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { allocateId, makeEntity } from "../sim/state.ts";
+import { recruitCandidate } from "../sim/companions.ts";
 
 export interface WalkTarget {
   x: number;
@@ -168,6 +169,44 @@ export function createNightScenario(state: SimState): WalkScenario {
       predator.animalMode = "chase";
       state.entities.push(predator);
     }
+  }
+  return createWalkScenario(state);
+}
+
+// Perf/screenshot fixture (Slice 4, S4-T5): a full party -- hero
+// walking legs, one companion working the camp, one following and
+// lending a hand -- with a lit campfire at the start tile. The
+// frame budget must hold with everyone deciding, pathing and
+// acting in parallel.
+export function createPartyScenario(state: SimState): WalkScenario {
+  const hero = state.actors[0];
+  if (hero) {
+    hero.needs.hunger = 95;
+    hero.needs.thirst = 95;
+    hero.needs.warmth = 95;
+    hero.needs.energy = 95;
+    hero.inv.wood = 6;
+    const fire = makeEntity(allocateId(state), "campfire", hero.x, hero.y);
+    fire.lit = true;
+    fire.fuelSteps = 5000;
+    state.entities.push(fire);
+  }
+  // Recruit through the sim's own join path (fixture only; normal
+  // play recruits from the Party sheet): one works, one follows.
+  const events: never[] = [];
+  recruitCandidate(state, 0, events);
+  recruitCandidate(state, 1, events);
+  const [worker, follower] = state.actors.slice(1);
+  if (worker) {
+    worker.stance = "work";
+    worker.inv.wood = 4;
+    worker.needs.hunger = 70;
+    worker.needs.thirst = 70;
+  }
+  if (follower) {
+    follower.stance = "follow";
+    follower.needs.hunger = 80;
+    follower.needs.thirst = 80;
   }
   return createWalkScenario(state);
 }

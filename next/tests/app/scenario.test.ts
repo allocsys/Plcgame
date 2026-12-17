@@ -2,7 +2,7 @@
 // new leg whenever the hero is idle.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWalkScenario, nearestPassable, walkTargets } from "../../src/app/scenario.ts";
+import { createPartyScenario, createWalkScenario, nearestPassable, walkTargets } from "../../src/app/scenario.ts";
 import { passable } from "../../src/rules/terrain.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import { createState } from "../../src/sim/state.ts";
@@ -43,4 +43,17 @@ test("the scenario issues a leg when idle, waits while walking, then issues the 
   assert.equal(state.actors[0]?.order, null, "hero arrived");
   const second = mustMove(scenario.nextCommand(state));
   assert.ok(second.x !== first.x || second.y !== first.y, "legs alternate targets");
+});
+
+test("party scenario: full party, one working, one following, campfire lit", () => {
+  const state = createState(7);
+  const scenario = createPartyScenario(state);
+  assert.equal(state.actors.length, 3);
+  assert.deepEqual(state.actors.slice(1).map((a) => a.stance), ["work", "follow"]);
+  assert.ok(state.entities.some((e) => e.kind === "campfire" && e.lit));
+  const command = scenario.nextCommand(state);
+  assert.ok(command && command.kind === "moveTo");
+  for (let n = 0; n < 600; n++) step(state, n === 0 && command ? [command] : []);
+  // Everyone is alive and the companions have been about something.
+  assert.ok(state.actors.every((a) => !a.dead));
 });

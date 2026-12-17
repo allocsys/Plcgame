@@ -11,6 +11,8 @@ import { WEATHER, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import type { SimEvent } from "../sim/events.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
 import { craftAction, useAction, validateAction } from "../sim/validate.ts";
+import { PARTY_CAP, candidatePool } from "../rules/companions.ts";
+import { taskLabel } from "../sim/party-ai.ts";
 
 // ---- Top line: day, clock, weather, speed mark ----
 
@@ -229,6 +231,75 @@ export function dogModel(state: SimState): string | null {
   return `${dog.state === "wild" ? "A wild dog" : dog.name}: ${belly}, ${bond}${dog.injury ? ", hurt" : ""}.`;
 }
 
+// ---- Party strip and sheet (Slice 4 minimal; full sheets S4-T4) ----
+
+export interface PartyRow {
+  id: number;
+  name: string;
+  stance: string;
+  // What they are about: task label + reason, or their state.
+  doing: string;
+  queueCount: number;
+  // Worst need 0..100, for the strip's warning colour.
+  worstNeed: number;
+  progress: number | null;
+  dead: boolean;
+}
+
+export function partyModel(state: SimState): PartyRow[] {
+  return state.actors.slice(1).map((actor) => ({
+    id: actor.id,
+    name: actor.name,
+    stance: actor.stance,
+    doing: actor.dead ? "dead"
+      : actor.asleep ? "sleeping"
+      : actor.task ? `${taskLabel(actor.task.act)} — ${actor.task.reason}`
+      : actor.action ? (ACTION_LABELS[actor.action.actionId] ?? actor.action.actionId)
+      : "idle",
+    queueCount: actor.queue.length,
+    worstNeed: Math.min(
+      actor.needs.hunger, actor.needs.thirst, actor.needs.warmth, actor.needs.energy),
+    progress: actor.action && actor.action.totalSteps > 0
+      ? Math.max(0, Math.min(1, actor.action.progressSteps / actor.action.totalSteps))
+      : null,
+    dead: actor.dead,
+  }));
+}
+
+export interface CandidateRow {
+  index: number;
+  name: string;
+  detail: string;
+  joined: boolean;
+  canInvite: boolean;
+}
+
+// The starting pool, offered on day one while the party has room.
+export function candidateModel(state: SimState): CandidateRow[] {
+  if (state.step >= STEPS_PER_DAY) return [];
+  const living = state.actors.filter((a) => !a.dead).length;
+  return candidatePool(state.seed).map((candidate, index) => {
+    const joined = state.actors.some((a) => a.name === candidate.name);
+    return {
+      index,
+      name: candidate.name,
+      detail: [candidate.background, ...candidate.traits].join(" · "),
+      joined,
+      canInvite: !joined && living < PARTY_CAP,
+    };
+  });
+}
+
+export function newcomerModel(state: SimState): { name: string; detail: string } | null {
+  const n = state.newcomer;
+  if (!n) return null;
+  return {
+    name: n.name,
+    detail: `${n.background}${n.traits.length ? ` · ${n.traits.join(" · ")}` : ""}` +
+      (n.counter ? " — will camp at the edge first" : " — waiting to be invited"),
+  };
+}
+
 // ---- Message feed ----
 
 export const FEED_CAP = 30;
@@ -295,6 +366,22 @@ export function eventMessage(event: SimEvent): string | null {
       return event.illness === 0 ? "The illness passes." : "You feel a little better.";
     case "note":
       return event.text;
+    case "newcomerArrived":
+      return `${event.name} appeared near the party, watching. Invite them from Party.`;
+    case "newcomerLeft":
+      return `${event.name} moved on alone.`;
+    case "companionJoined":
+      return `${event.name} joined the party.`;
+    case "companionRefused":
+      return event.counter
+        ? `${event.name} will camp at the edge first. Invite again to accept.`
+        : `${event.name} will not join yet.`;
+    case "stanceSet":
+      return null;
+    case "jobQueued":
+      return null;
+    case "tookOver":
+      return `You are ${event.name} now. The party carries on.`;
     case "actionCompleted":
       return event.action === "drink" ? "You drink." : null;
     default:

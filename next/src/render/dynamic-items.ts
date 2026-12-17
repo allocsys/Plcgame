@@ -10,7 +10,9 @@ import { drawDog, drawPredator, drawTrap } from "./creatures.ts";
 import { garmentDef } from "../rules/gear.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
-import { drawHero, drawRing, drawTargetMarker } from "./figure.ts";
+import { drawHero, drawNameTag, drawRing, drawTargetMarker } from "./figure.ts";
+import type { ActorSnapshot } from "./interpolate.ts";
+import { interpolateActor } from "./interpolate.ts";
 import type { IsoView } from "./iso.ts";
 import { toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
@@ -32,6 +34,8 @@ export function buildDynamicItems(
   vp: ViewportRect,
   s: number,
   t: number,
+  prev: Record<number, ActorSnapshot> = {},
+  alpha = 1,
 ): DynamicItem[] {
   const hero = state.actors[0];
   // Dynamic items in painter order. Each carries the world-px rect it can
@@ -108,6 +112,44 @@ export function buildDynamicItems(
           ? drawCampfire(x, { x: p.x, y: py }, s, t, lit, fuelShare)
           : drawGroundItem(x, { x: p.x, y: py }, s, t),
     });
+  }
+  // Companions (Slice 4): distinct shirt colours, name tag, and
+  // the same progress ring as the hero while they work. A waiting
+  // newcomer stands by in grey-blue until invited or gone.
+  const COMPANION_COLORS = ["#3f7fbf", "#7fbf3f", "#bf7f3f", "#9a5fc0"];
+  const drawPerson = (
+    at: { x: number; y: number; facing: number; moving: boolean },
+    name: string, color: string, cap: string | null,
+    progress: number | null, asleep: boolean,
+  ): void => {
+    const p = toScreen(v, at.x, at.y);
+    const py = p.y - up(rows, Math.floor(at.x), Math.floor(at.y));
+    if (p.x + 26 * s < vp.x || p.x - 26 * s > vp.x + vp.width ||
+        py + 10 * s < vp.y || py - 40 * s > vp.y + vp.height) return;
+    items.push({
+      band: Math.floor(at.x) + Math.floor(at.y),
+      rect: { x: p.x - 20 * s, y: py - 40 * s, width: 40 * s, height: 50 * s },
+      draw: () => {
+        drawHero(x, { x: p.x, y: py }, s, t, at.moving ? "walk" : "idle", at.facing,
+          { body: color, cap });
+        drawNameTag(x, { x: p.x, y: py }, s, asleep ? `${name} zzz` : name, color);
+        if (progress !== null) drawProgressRing(x, { x: p.x, y: py - 12 * s }, s, progress);
+      },
+    });
+  };
+  state.actors.slice(1).forEach((actor, index) => {
+    if (actor.dead) return;
+    const at = interpolateActor(prev[actor.id], actor, alpha);
+    const worn = actor.worn.body !== "shirt" ? garmentDef(actor.worn.body)?.color : undefined;
+    drawPerson(at, actor.name, worn ?? COMPANION_COLORS[index % COMPANION_COLORS.length] as string,
+      garmentDef(actor.worn.head)?.color ?? null,
+      actor.action && actor.action.totalSteps > 0
+        ? actor.action.progressSteps / actor.action.totalSteps : null,
+      actor.asleep);
+  });
+  if (state.newcomer) {
+    const n = state.newcomer;
+    drawPerson({ x: n.x, y: n.y, facing: 0, moving: false }, `${n.name}?`, "#6a7a8a", null, null, false);
   }
   if (hero && heroAt) {
     const ti = Math.floor(heroAt.x);

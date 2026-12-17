@@ -58,4 +58,13 @@ export type SimEvent =
   | { type: "illnessEased"; actor: ActorId; illness: number }
   // A plain log line (predator sign, the dog, a trap catch): the
   // old game's notes, for the HUD feed and narration.
-  | { type: "note"; actor: ActorId | null; text: string };
+  | { type: "note"; actor: ActorId | null; text: string }
+  // Companions (Slice 4): arrivals, joining, stances, queued jobs
+  // and the takeover when the hero dies.
+  | { type: "newcomerArrived"; name: string; arrival: string }
+  | { type: "newcomerLeft"; name: string }
+  | { type: "companionJoined"; actor: ActorId; name: string }
+  | { type: "companionRefused"; name: string; counter: boolean }
+  | { type: "stanceSet"; actor: ActorId; stance: string }
+  | { type: "jobQueued"; actor: ActorId; action: string }
+  | { type: "tookOver"; actor: ActorId; name: string };
