@@ -233,7 +233,7 @@ export function createCampScenario(state: SimState): WalkScenario {
     outer: for (let y = 3; y < state.world.height - 3; y++) {
       for (let x = 3; x < state.world.width - 3; x++) {
         const clear = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[2,0],[-2,0]]
-          .every(([a, b]) => "GFH".includes(state.world.tiles[y + (b ?? 0)]?.[x + (a ?? 0)] ?? ""));
+          .every(([a, b]) => "GH".includes(state.world.tiles[y + (b ?? 0)]?.[x + (a ?? 0)] ?? ""));
         if (clear) { hero.x = x + 0.5; hero.y = y + 0.5; break outer; }
       }
     }
