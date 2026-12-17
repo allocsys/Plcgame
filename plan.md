@@ -338,7 +338,7 @@ Server, protocol, snapshots, prediction, interest management, and a Rust/WASM de
 | 11.11 | Companions in multiplayer: AI or other players' characters | Undecided; the player-slot design allows either |
 | 11.12 | Old art and tile art | All of it ported |
 | 11.13 | Sleep | Normal speed while anyone is awake; faster when everyone sleeps (12.16) |
-| 11.14 | Tapping a thing that supports several actions: which is the default and how others are chosen | Undecided; needed before S2-T5 |
+| 11.14 | Tapping a thing that supports several actions | A tap does the most obvious action; a long press shows the others |
 | 11.15 | App hidden or phone locked | Solo pauses; a multiplayer server keeps running |
 
 ## 12. Concrete specs
@@ -491,7 +491,7 @@ While any character is awake, time is normal. When every living character is asl
 - S2-T2 Timed action system.
 - S2-T3 Needs and health ported with tests, rescaled.
 - S2-T4 Items, recipes, fire, water, food basics and spoilage ported with tests.
-- S2-T5 Entities and interact-by-tap (trees, water, berries, fire, items on the ground).
+- S2-T5 Entities and interact-by-tap (trees, water, berries, fire, items on the ground): a tap does the most obvious action, a long press lists the others.
 - S2-T6 Phone HUD to the layout in 12.15 (needs, inventory, current action with progress ring, craft panel).
 - S2-T7 Versioned save, load and autosave.
 - S2-T8 Sleep and the all-asleep speed-up (12.16).
