@@ -12,7 +12,12 @@ import { cleanConduct, cleanRation } from "../rules/conduct.ts";
 import { STATE_VERSION } from "./constants.ts";
 import { cleanTools } from "../rules/tools.ts";
 import type { SimState } from "./state.ts";
-import { allocateId, makeEntity } from "./state.ts";
+import { allocateId, makeEntity, startEscape } from "./state.ts";
+import { cleanEffects, cleanMeals } from "../rules/mood.ts";
+import { cleanMilestones, cleanOmens } from "../rules/dreams.ts";
+import { cleanEnding } from "../rules/escape.ts";
+import { dayAtStep } from "../rules/time-scale.ts";
+import { seasonAtStep } from "../rules/weather.ts";
 import { fullStock } from "../rules/entities.ts";
 import { siteSpawns } from "../rules/sites.ts";
 
@@ -130,6 +135,12 @@ export function parseSave(text: string): LoadResult {
     if (actor.counter === undefined) actor.counter = null;
     if (typeof actor.fate !== "string") actor.fate = "";
     if (typeof actor.fateStep !== "number") actor.fateStep = 0;
+    // Mood/endings fields (S6-T1 part B).
+    actor.effects = cleanEffects(actor.effects, state.step);
+    actor.meals = cleanMeals(actor.meals, state.step);
+    if (typeof actor.lastRest !== "number") actor.lastRest = null;
+    if (typeof actor.sleepSteps !== "number") actor.sleepSteps = 0;
+    if (typeof actor.deathCause !== "string") actor.deathCause = "";
   }
   state.conduct = cleanConduct(state.conduct);
   state.ration = cleanRation(state.ration);
@@ -171,6 +182,15 @@ export function parseSave(text: string): LoadResult {
     if (!Array.isArray(entity.stored)) entity.stored = [];
     if (typeof entity.seen !== "boolean") entity.seen = false;
     if (typeof entity.looted !== "boolean") entity.looted = false;
+    // Drying/raft/signal (S6-T1 part B).
+    if (!Array.isArray(entity.drying)) entity.drying = [];
+    entity.drying = entity.drying.filter((b) => b &&
+      typeof b.kind === "string" && Number.isInteger(b.count) && b.count > 0 &&
+      Number.isInteger(b.doneStep)).slice(0, 4);
+    if (typeof entity.hull !== "number") entity.hull = 100;
+    entity.hull = Math.min(100, Math.max(0, entity.hull));
+    if (entity.size !== 2) entity.size = 1;
+    if (typeof entity.signal !== "boolean") entity.signal = false;
   }
   if (!state.entities.some((e) => e.kind === "site")) {
     for (const site of siteSpawns(state.world, state.seed, state.world.start)) {
@@ -180,6 +200,50 @@ export function parseSave(text: string): LoadResult {
       entity.species = site.kind;
       state.entities.push(entity);
     }
+  }
+  // Escape/endings (S6-T1 part B): an older save starts with
+  // none, and its standing firsts backfill silently so a hut
+  // already standing never re-awards its milestone in play.
+  const day = dayAtStep(state.step);
+  const hadEscape = !!state.escape && typeof state.escape === "object";
+  if (!hadEscape) state.escape = startEscape();
+  const esc = state.escape;
+  esc.signalDays = [...new Set((Array.isArray(esc.signalDays) ? esc.signalDays : [])
+    .filter((d) => Number.isInteger(d) && d >= 1 && d <= day))].slice(-3);
+  if (!Number.isInteger(esc.mirrorDay) || esc.mirrorDay < 0 || esc.mirrorDay > day) esc.mirrorDay = 0;
+  if (!esc.rescue || typeof esc.rescue !== "object" ||
+      !(esc.rescue.untilStep > state.step) ||
+      !Number.isFinite(esc.rescue.x) || !Number.isFinite(esc.rescue.y)) {
+    esc.rescue = null;
+  } else {
+    esc.rescue.room = Math.min(3, Math.max(1, Math.round(esc.rescue.room) || 1));
+    if (esc.rescue.via !== "flash") esc.rescue.via = "signal";
+  }
+  esc.milestones = cleanMilestones(esc.milestones, day);
+  esc.omens = cleanOmens(esc.omens, state.step, day);
+  esc.ending = cleanEnding(esc.ending);
+  esc.over = esc.over === true || esc.ending !== null;
+  if (!esc.raftNo || typeof esc.raftNo !== "object" ||
+      !Number.isInteger(esc.raftNo.step) || typeof esc.raftNo.msg !== "string") {
+    esc.raftNo = null;
+  }
+  if (!hadEscape) {
+    const hero = state.actors[0];
+    const facts: Record<string, number> = {};
+    const mark = (kind: string, at = day): void => { facts[kind] = at; };
+    if (state.entities.some((e) => e.kind === "campfire")) mark("fire");
+    if (state.entities.some((e) => e.kind === "shelter")) mark("shelter");
+    if (state.entities.some((e) => e.kind === "shelter" && e.hut)) mark("hut");
+    if (state.dog?.state === "tamed") mark("dog");
+    if (state.entities.some((e) => e.kind === "site" && e.seen)) mark("site");
+    if (hero && (hero.inv.raftpart ?? 0) > 0) mark("raftpart");
+    if (state.entities.some((e) => e.kind === "raft")) { mark("raftpart"); mark("raft"); }
+    if (day >= 7) mark("day7", 7);
+    if (day >= 30) mark("day30", 30);
+    if (day >= 100) mark("day100", 100);
+    if (seasonAtStep(state.step) === "winter") mark("winter");
+    esc.milestones = cleanMilestones(
+      Object.entries(facts).map(([kind, d]) => ({ kind, day: d })), day);
   }
   if (parsed.seed !== state.seed) return { ok: false, reason: "the save seed does not match its state" };
   return { ok: true, state };

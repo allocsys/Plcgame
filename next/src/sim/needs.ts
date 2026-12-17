@@ -34,6 +34,7 @@ import { interruptAction } from "./actions.ts";
 import { clothesShare, garmentDef, garmentWearPerTick } from "../rules/gear.ts";
 import { CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
 import { nearLitFire } from "./context.ts";
+import { moodModifiers } from "../rules/mood.ts";
 import { coverFor } from "./camp.ts";
 import { nextFloat } from "./rng.ts";
 import type { SimEvent } from "./events.ts";
@@ -68,6 +69,9 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
     sheltered: cover.sheltered,
     coverKeeps: cover.coverKeeps,
     restQuality: cover.restQuality,
+    // Mood (S6-T1 part B): band + named effects bend drain/rest.
+    drainMul: moodModifiers(actor.mood, actor.effects, state.step).drain,
+    restMul: moodModifiers(actor.mood, actor.effects, state.step).rest,
   };
 }
 
@@ -80,7 +84,7 @@ export { wakeActor } from "./sleep.ts";
 
 export function updateNeeds(state: SimState, events: SimEvent[]): void {
   for (const actor of state.actors) {
-    if (actor.dead || actor.fate === "deserted") continue; // gone: not simulated
+    if (actor.dead || (actor.fate === "deserted" || actor.fate === "rescued")) continue; // gone: not simulated
     const needs = actor.needs;
     const before = { ...needs };
     const inputs = needsInputs(state, actor);
@@ -140,7 +144,9 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       actor.collapseStepsLeft = 0;
       interruptAction(actor, "died", events);
       actor.order = null;
-      events.push({ type: "actorDied", actor: actor.id, cause: deathCause(needs, inputs) });
+      const cause = deathCause(needs, inputs);
+      actor.deathCause = cause;
+      events.push({ type: "actorDied", actor: actor.id, cause });
       continue;
     }
 

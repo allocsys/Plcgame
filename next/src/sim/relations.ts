@@ -315,31 +315,7 @@ export function updateRelations(state: SimState, events: SimEvent[]): void {
       }
     }
   }
-  const weather = weatherCodeAtStep(state.seed, state.step);
-  for (const actor of party) {
-    const isHero = actor === hero;
-    const bond = isHero
-      ? (companions.length
-        ? companions.reduce((n, c) => n + c.rel.bond, 0) / companions.length
-        : undefined)
-      : actor.rel.bond;
-    actor.mood = moodAfterTick(actor.mood ?? MOOD_START, moodTarget({
-      weather,
-      fire: nearLitFire(state, actor.x, actor.y) !== null,
-      party: party.length,
-      bond,
-      grievance: isHero ? undefined : actor.rel.grievance,
-      sharedMeal: isHero
-        ? companions.some((c) => c.rel.meals > 0)
-        : actor.rel.meals > 0,
-      conduct: party.length > 1 ? perceivedConduct(state.conduct) : undefined,
-      traits: actor.traits,
-      dog: state.dog.state === "tamed",
-      injury: actor.injury,
-      illness: actor.illness,
-      needs: actor.needs,
-    }));
-  }
+  // Mood drift lives in sim/mood.ts (S6-T1 part B, full drivers).
   // Daily exposure (old exposureCheck): chance rises with the
   // masked amount and the sharpest companion's intelligence.
   if (state.step % STEPS_PER_DAY === 0 && party.length > 1 && state.conduct.masked > 0) {

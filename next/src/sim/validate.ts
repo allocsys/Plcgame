@@ -30,6 +30,7 @@ import { garmentDef, trapDef } from "../rules/gear.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
 import { benchNear } from "./camp.ts";
 import { validateBuildAction } from "./validate-build.ts";
+import { validateEscapeAction } from "./validate-escape.ts";
 import { DOG_FOOD } from "../rules/predators.ts";
 import { dogEntity, trapSetProblem } from "./effects-gear.ts";
 import type { ActorState, EntityId, SimState } from "./state.ts";
@@ -54,6 +55,8 @@ const TARGET_KINDS: Readonly<Record<string, readonly string[]>> = {
   plant: ["garden"], harvest: ["garden"], climb: ["lookout"],
   search: ["site"], inspect: ["bench", "rack"],
   pickup: ["item"],
+  dry: ["rack"], collect: ["rack"],
+  launch: ["raft"], enlarge: ["raft"], raft: ["raft"],
   checktrap: ["trap"],
   feeddog: ["dog"],
   dogstay: ["dog"],
@@ -280,7 +283,9 @@ export function validateAction(
     }
     default: {
       const build = validateBuildAction(state, actor, actionId, targetId, item);
-      return build === undefined ? null : build;
+      if (build !== undefined) return build;
+      const escape = validateEscapeAction(state, actor, actionId, targetId, item);
+      return escape === undefined ? null : escape;
     }
   }
 }
@@ -294,6 +299,9 @@ const CRAFT_ACTIONS: Readonly<Record<string, string>> = {
   retrieve: "retrieve", firepit: "firepit", hearth: "hearth",
   lookout: "lookout", climb: "climb", garden: "garden",
   plant: "plant", harvest: "harvest", bench: "bench",
+  bed: "bed", dry: "dry", collect: "collect", salt: "salt",
+  cure: "cure", signal: "signal", flash: "flash", raft: "raft",
+  enlarge: "enlarge", launch: "launch",
 };
 export function craftAction(recipe: string): { action: string; item: string | null } | null {
   if (recipe === "campfire") return { action: "fire", item: null };

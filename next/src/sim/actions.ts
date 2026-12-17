@@ -16,7 +16,9 @@ import {
   actionDurationSteps,
   skillLevelFromXp,
 } from "../rules/actions.ts";
-import { moodPace } from "../rules/bonds.ts";
+import { moodModifiers } from "../rules/mood.ts";
+import { learnMulOf } from "../rules/character.ts";
+import { grantMood } from "./mood.ts";
 import { daylightAtStep, wxAtStep } from "../rules/weather.ts";
 import {
   applyRelEvent, applySharedMeal, mealSnapshot, recordConduct,
@@ -55,7 +57,7 @@ function paceInputs(state: SimState, actor: ActorState): PaceInputs {
     warmth: actor.needs.warmth,
     weatherWork: wxAtStep(state.seed, state.step).work,
     gloom: lit ? 0 : 1 - daylightAtStep(state.step),
-    moodPaceMul: moodPace(actor.mood),
+    moodPaceMul: moodModifiers(actor.mood, actor.effects, state.step).pace,
     sheltered: coverFor(state, actor).sheltered,
   };
 }
@@ -201,8 +203,15 @@ export function updateActions(state: SimState, events: SimEvent[]): void {
     // Doing teaches (old train): success more than failure.
     const def = actionDef(running.actionId);
     if (def) {
+      const xpMul = moodModifiers(actor.mood, actor.effects, state.step).xp *
+        learnMulOf(actor.stats);
       for (const skill of def.trains) {
-        actor.skillXp[skill] = (actor.skillXp[skill] ?? 0) + (ok ? XP_SUCCESS : XP_FAILURE);
+        const before = skillLevelFromXp(actor.skillXp[skill]);
+        actor.skillXp[skill] = (actor.skillXp[skill] ?? 0) +
+          (ok ? XP_SUCCESS : XP_FAILURE) * xpMul;
+        if (skillLevelFromXp(actor.skillXp[skill]) > before) {
+          grantMood(state, actor, "inspired", events);
+        }
       }
     }
     events.push({
