@@ -255,3 +255,50 @@ test("malformed provider output drops with events and falls back", async () => {
   assert.equal(events2.filter((e) => e.type === "beatDropped").length, 1);
   assert.ok(h2.state.director.journal.some((entry) => entry.text === "Kept beat."));
 });
+
+test("a big event during an in-flight call waits for the reserve; a second one falls back", async () => {
+  const h = harness();
+  const calls: DirectorSummary[] = [];
+  let release: (batch: BeatBatch) => void = () => undefined;
+  const slow: Director = {
+    name: "slow",
+    plan: (summary) => {
+      calls.push(summary);
+      return new Promise<BeatBatch>((resolve) => { release = resolve; });
+    },
+  };
+  const director = controller(h, slow);
+  const death: SimEvent = { type: "actorDied", actor: 99, cause: "hunger" };
+  director.tick([]);
+  h.run(2);
+  director.tick([death]);
+  assert.equal(calls.length, 1, "no second call while dawn is in flight");
+  assert.equal(h.queue.length, 0, "held for the reserve, no fallback yet");
+  director.tick([death]);
+  assert.ok(h.queue.some((c) => c.kind === "narrate" && c.source === "fallback"));
+  h.run(2);
+  release({ narration: "Dawn.", beats: [] });
+  await flush();
+  director.tick([]);
+  assert.equal(calls.length, 2, "held event takes the reserve call");
+  assert.equal(calls[1]?.reason, "bigEvent");
+});
+
+test("a held big event whose day ends gets a fallback beat", async () => {
+  const h = harness();
+  let release: (batch: BeatBatch) => void = () => undefined;
+  const slow: Director = {
+    name: "slow",
+    plan: () => new Promise<BeatBatch>((resolve) => { release = resolve; }),
+  };
+  const director = controller(h, slow);
+  director.tick([]);
+  h.run(2);
+  director.tick([{ type: "actorDied", actor: 99, cause: "hunger" }]);
+  h.state.step += STEPS_PER_DAY;
+  release({ narration: "Too late.", beats: [] });
+  await flush();
+  director.tick([]);
+  assert.ok(h.queue.some((c) => c.kind === "narrate" && c.source === "fallback"));
+  assert.ok(h.queue.some((c) => c.kind === "directorCall" && c.slot === "dawn"));
+});
