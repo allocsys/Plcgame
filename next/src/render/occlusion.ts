@@ -14,6 +14,7 @@ import type { Band, BandCache } from "./static-cache.ts";
 
 export interface OcclusionItem {
   band: number;
+  occlude?: boolean;
   rect: { x: number; y: number; width: number; height: number };
 }
 
@@ -30,6 +31,7 @@ export function repaintOcclusion(
   let minBand = Number.POSITIVE_INFINITY;
   let maxBand = 0;
   for (const item of items) {
+    if (item.occlude === false) continue;
     if (item.band < minBand) minBand = item.band;
     if (item.band > maxBand) maxBand = item.band;
   }
@@ -45,6 +47,7 @@ export function repaintOcclusion(
     let hasAny = false;
     const clipRects: OcclusionItem["rect"][] = [];
     for (const item of items) {
+      if (item.occlude === false) continue;
       if (item.band >= bandIdx || bandIdx - item.band > MAX_BAND_GAP) continue;
       const r = item.rect;
       let overlaps = false;

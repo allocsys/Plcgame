@@ -20,6 +20,9 @@ import type { Ctx } from "./paint.ts";
 import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 
+const COMPANION_COLORS = ["#3f7fbf", "#7fbf3f", "#bf7f3f", "#9a5fc0"];
+const BUILDING_KIND_SET = new Set(BUILDING_DRAW_KINDS);
+
 export interface DynamicItem {
   band: number;
   // Buildings/sites skip the occlusion repaint: their big rects
@@ -41,6 +44,7 @@ export function buildDynamicItems(
   t: number,
   prev: Record<number, ActorSnapshot> = {},
   alpha = 1,
+  backingZoom = 1,
 ): DynamicItem[] {
   const hero = state.actors[0];
   // Dynamic items in painter order. Each carries the world-px rect it can
@@ -103,7 +107,7 @@ export function buildDynamicItems(
       continue;
     }
     if (entity.kind === "site" && !entity.seen) continue; // unfound: map gives nothing away
-    if (BUILDING_DRAW_KINDS.includes(entity.kind)) {
+    if (BUILDING_KIND_SET.has(entity.kind)) {
       const p = toScreen(v, entity.x, entity.y);
       const py = p.y - up(rows, Math.floor(entity.x), Math.floor(entity.y));
       if (p.x + 30 * s < vp.x || p.x - 30 * s > vp.x + vp.width ||
@@ -123,7 +127,7 @@ export function buildDynamicItems(
         band: Math.floor(entity.x) + Math.floor(entity.y),
         occlude: false,
         rect: { x: p.x - 18 * s, y: py - 20 * s, width: 36 * s, height: 28 * s },
-        draw: () => drawBuilding(x, { x: p.x, y: py }, s, t, kind, look),
+        draw: () => drawBuilding(x, { x: p.x, y: py }, s, t, kind, look, backingZoom),
       });
       continue;
     }
@@ -147,7 +151,6 @@ export function buildDynamicItems(
   // Companions (Slice 4): distinct shirt colours, name tag, and
   // the same progress ring as the hero while they work. A waiting
   // newcomer stands by in grey-blue until invited or gone.
-  const COMPANION_COLORS = ["#3f7fbf", "#7fbf3f", "#bf7f3f", "#9a5fc0"];
   const drawPerson = (
     at: { x: number; y: number; facing: number; moving: boolean },
     name: string, color: string, cap: string | null,

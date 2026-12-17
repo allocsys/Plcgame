@@ -1,9 +1,6 @@
-// Building and site painting (S6-T1), ported from the old
-// view/iso/objects.js drawTent/drawHut/drawStore/drawFirepit/
-// drawLookout/drawGarden/drawBench/drawRack/drawSite: same shapes
-// and palette, cap/ins/level/planted variants included. They are
-// dynamic items (built during play), culled like campfires; the
-// pennant flutters and the spring bubbles, the rest is still.
+// Building/site painting (S6-T1), ported from old objects.js:
+// same shapes/palette, cap/ins/level/planted variants. Dynamic
+// items, culled like campfires; pennant/bubble move, rest still.
 
 import type { Point } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
@@ -352,12 +349,9 @@ export const BUILDING_DRAW_KINDS: readonly string[] = [
   "shelter", "storage", "firepit", "lookout", "garden", "bench", "rack", "site", "bed", "raft",
 ];
 
-// Buildings are still life: paint each look once to an offscreen
-// sprite and blit it per frame (the camp perf scenario showed
-// path-painting seven buildings a frame blowing the frame budget
-// under 4x CPU throttle). Pennant/bubble motion survives as four
-// quantized phases. Sprite box covers the lookout flag to the
-// garden fence at the current scale.
+// Still life: paint each look once to a sprite, blit per frame
+// (path-painting seven buildings blew the camp frame budget).
+// Pennant/bubble motion survives as four quantized phases.
 const spriteCache = new Map<string, HTMLCanvasElement>();
 const SPRITE_W = 48;
 const SPRITE_H = 46;
@@ -366,34 +360,37 @@ const SPRITE_OY = 34;
 
 export function drawBuilding(
   x: Ctx, p: Point, s: number, t: number, kind: string, look: BuildingLook,
+  bakeScale = 1,
 ): void {
-  const phase = Math.floor(t * 2) % 4;
+  // Only pennant (shelter)/bubble (site) move; still kinds keep
+  // one sprite. Bake at backing resolution: 1:1 blit, no resample.
+  const phase = kind === "shelter" || kind === "site" ? Math.floor(t * 2) % 4 : 0;
+  const bake = Math.min(4, Math.max(1, bakeScale));
   const key = [kind, look.hut ? 1 : 0, look.cap ?? 1, look.ins ?? 0,
     look.level ?? 0, look.planted ? 1 : 0, look.ripe ? 1 : 0,
     look.looted ? 1 : 0, look.species ?? "", look.drying ?? 0,
     look.dryingReady ? 1 : 0, Math.round((look.hull ?? 100) / 25),
-    look.size ?? 1, s.toFixed(2), phase].join("|");
+    look.size ?? 1, s.toFixed(2), bake.toFixed(2), phase].join("|");
   let sprite = spriteCache.get(key);
   if (!sprite) {
     if (spriteCache.size > 128) spriteCache.clear();
     sprite = document.createElement("canvas");
-    sprite.width = Math.ceil(SPRITE_W * s);
-    sprite.height = Math.ceil(SPRITE_H * s);
+    sprite.width = Math.ceil(SPRITE_W * s * bake);
+    sprite.height = Math.ceil(SPRITE_H * s * bake);
     const sx = sprite.getContext("2d");
     if (!sx) {
       paintBuilding(x, p, s, t, kind, look);
       return;
     }
+    sx.setTransform(bake, 0, 0, bake, 0, 0);
     paintBuilding(sx, { x: SPRITE_OX * s, y: SPRITE_OY * s }, s,
       phase / 2, kind, look);
     spriteCache.set(key, sprite);
   }
-  x.drawImage(sprite, p.x - SPRITE_OX * s, p.y - SPRITE_OY * s);
+  x.drawImage(sprite, p.x - SPRITE_OX * s, p.y - SPRITE_OY * s, SPRITE_W * s, SPRITE_H * s);
 }
 
-// Camp perf: draw p95 16.3ms -> 2.6ms on CI after sprite cache
-// plus occlusion exemption (PR #238).
-// Party perf on CI is marginal/flaky (draw p95 11.5-17.8ms
-// across runs); camp is the scenario this PR fixes.
-// CI runners degraded across all scenarios on 2026-12-17
-// (walk/night frame p95 failing with draw p95 ~3ms).
+// Camp draw p95 16.3 -> 2.6 ms on CI after sprite cache plus
+// occlusion exemption (#238); party/camp still flake on degraded
+// runners, so sprites bake at backing scale and still kinds
+// keep one phase (S6 perf margin).

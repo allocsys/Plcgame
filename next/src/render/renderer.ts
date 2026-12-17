@@ -93,6 +93,12 @@ export class Renderer {
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
   private lastBackingZoom = 0;
   private stableZoomFrames = 0;
+  // Caches: geometry key (rows.join per frame allocated a whole
+  // island string) and the flattened sparkle water-tile list.
+  private geometryRows: string[] | null = null;
+  private geometryKey = "";
+  private sparkleCache: BandCache | null = null;
+  private sparkleWater: [number, number][] = [];
   // Adaptive resolution: if frames keep missing vsync (slow phone,
   // software canvas), step the pixel ratio down 2 -> 1.5 -> 1.25
   // -> 1 so the world stays fluid; a fast phone never leaves 2.
@@ -139,10 +145,8 @@ export class Renderer {
     });
     const fitZoom = Math.min(this.cssWidth / v.width, this.cssHeight / v.height);
     const focus = heroAt ? toScreen(v, heroAt.x, heroAt.y) : { x: v.width / 2, y: v.height / 2 };
-    // Follow centres the hero (clampCam holds the centre inside the island
-    // plus a margin), rather than the old panel's edge-stopping frame: on
-    // a full-screen portrait phone the island picture is shorter than the
-    // viewport, and edge-stopping would strand the hero off-centre.
+    // Follow centres the hero (clampCam keeps the centre inside
+    // the island plus a margin), not the old edge-stopping frame.
     const follow = clampCam(
       {
         zoom: followZoom,
@@ -197,12 +201,8 @@ export class Renderer {
     this.lastDrawAt = time;
   }
 
-  // The sea gradient, world-anchored over the island picture height. With
-  // the static cache it is baked into the scene canvas, so per frame only
-  // the strips of viewport outside the picture are filled; without the
-  // cache (direct painting) the whole viewport is filled under the tiles.
-  // A full-screen sea fill/blit every frame cost as much raster time as
-  // the scene blit itself in the S1-T9 gate.
+  // Sea: baked into the scene with the cache, so per frame only
+  // viewport strips outside the picture fill (S1-T9).
   private paintSea(
     x: CanvasRenderingContext2D, v: IsoView, vp: ViewportRect, baked: boolean,
     tint: string | null,
@@ -254,7 +254,7 @@ export class Renderer {
     const s = v.tw / TW;
     const t = input.time;
     const hero = input.curr.actors[0];
-    const items = buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha);
+    const items = buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha, backingZoom);
 
     const sky = (): void =>
       drawSkyForState(x, vp, v, rows, input.curr, heroAt, t, s);
@@ -272,11 +272,8 @@ export class Renderer {
     }
     const scene = this.sceneWithTint(cache, tint);
     const sc = cache.scale;
-    // One blit of the composited static picture, clipped to the viewport.
-    // At exact backing scale (the steady state) it is a 1:1 integer-aligned
-    // copy in device space, no resampling filter per pixel; while a pinch
-    // zoom is still settling the cache scale lags and this falls back to a
-    // filtered world-space blit for a few frames.
+    // One blit of the static picture, clipped to the viewport:
+    // 1:1 integer-aligned at exact backing scale, else filtered.
     if (Math.abs(sc - backingZoom) < 1e-9) {
       const offsetX = Math.round(dpr * cam.tx);
       const offsetY = Math.round(dpr * cam.ty);
@@ -300,26 +297,23 @@ export class Renderer {
       }
     }
     drawSeaSparkle(x, v, rows, vp, t);
-    // Water sparkle over the static picture. Before S1-T9 a front tile
-    // could cover a sparkle; now only the occlusion repaint below can, and
-    // only inside a sprite rect. A 2 px glint over a trunk edge is the
-    // accepted price of the single blit.
+    // Water sparkle over the static picture (S1-T9 tradeoff).
+    if (this.sparkleCache !== cache) {
+      this.sparkleCache = cache;
+      this.sparkleWater = cache.bands.flatMap((band) => band.water);
+    }
     const sparkleTiles: [number, number][] = [];
-    for (const band of cache.bands) {
-      for (const [i, j] of band.water) {
-        const cx = v.ox + ((i - j) * v.tw) / 2;
-        const cy = v.oy + ((i + j + 1) * v.th) / 2;
-        if (cx + 24 >= vp.x && cx - 24 <= vp.x + vp.width && cy + 24 >= vp.y && cy - 24 <= vp.y + vp.height) {
-          sparkleTiles.push([i, j]);
-        }
+    for (const [i, j] of this.sparkleWater) {
+      const cx = v.ox + ((i - j) * v.tw) / 2;
+      const cy = v.oy + ((i + j + 1) * v.th) / 2;
+      if (cx + 24 >= vp.x && cx - 24 <= vp.x + vp.width && cy + 24 >= vp.y && cy - 24 <= vp.y + vp.height) {
+        sparkleTiles.push([i, j]);
       }
     }
     if (sparkleTiles.length) drawSparkles(x, v, rows, sparkleTiles, t);
     for (const item of items) item.draw();
-    // Occlusion bands get the same baked tint as the scene (lazily,
-    // per band, cleared when the tint bucket changes); sprites stay
-    // untinted, a slight spotlight that keeps hero/prey readable.
-    repaintOcclusion(x, cache, items.filter((i) => i.occlude !== false), (bandIdx, band) => {
+    // Occlusion bands get the scene's baked tint, lazily per band.
+    repaintOcclusion(x, cache, items, (bandIdx, band) => {
       if (!tint) return band.canvas;
       let canvas = this.tintedBands.get(bandIdx);
       if (!canvas) {
@@ -365,22 +359,20 @@ export class Renderer {
     }
   }
 
-  // Build (or reuse) the static bands and the composited scene. Rebuilt
-  // only when the island, the view geometry or the backing-scale bucket
-  // changes; time, camera and the hero never rebuild. Returns null when
-  // offscreen canvases fail, so the caller paints directly and does not
-  // retry every frame.
+  // Build/reuse static bands + scene; null when offscreen fails.
   private ensureCache(v: IsoView, rows: string[], backingZoom: number): BandCache | null {
-    // Settle policy: rebuild at the exact backing scale immediately when
-    // the island/geometry changes or the zoom jumps, but during a pinch
-    // (zoom changing every frame) keep the stale scale and its filtered
-    // blit until the zoom has been stable for a few frames.
+    // Settle policy: during a pinch keep the stale scale until
+    // the zoom is stable for a few frames.
     if (backingZoom === this.lastBackingZoom) this.stableZoomFrames += 1;
     else {
       this.lastBackingZoom = backingZoom;
       this.stableZoomFrames = 0;
     }
-    const geometry = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
+    if (this.geometryRows !== rows) {
+      this.geometryRows = rows;
+      this.geometryKey = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
+    }
+    const geometry = this.geometryKey;
     if (this.cache && this.cache.key.startsWith(`${geometry}|`)) {
       const drift = Math.abs(this.cache.scale / layerScaleFor(backingZoom) - 1);
       if (drift < 1e-9) return this.cache;
