@@ -107,3 +107,33 @@ test("adaptive resolution steps down on sustained vsync misses, not on clean 60f
   }
   assert.ok(main.width < 780, `10% miss rate adapts (width ${main.width})`);
 });
+
+test("adaptive resolution steps back up after a long clean stretch, and backs off", () => {
+  const state = createState(7);
+  const hero = state.actors[0] as { id: number; x: number; y: number; facing: number };
+  const main = fakeCanvas(0, 0);
+  const renderer = new Renderer(
+    main as unknown as HTMLCanvasElement,
+    (width, height) => fakeCanvas(width, height) as unknown as HTMLCanvasElement,
+  );
+  renderer.resize(390, 844, 2);
+  let time = 1;
+  const run = (frameMs: number, seconds: number): number => {
+    for (const end = time + seconds; time < end;) {
+      time += frameMs / 1000;
+      renderer.draw({
+        prev: { [hero.id]: { x: hero.x, y: hero.y, facing: hero.facing } },
+        curr: state, alpha: 0.5, manual: null, time,
+      });
+    }
+    return main.width;
+  };
+  assert.equal(run(33.4, 4), 390, "30fps drops to ratio 1");
+  assert.equal(run(16.7, 8), 390, "a short clean stretch holds");
+  assert.equal(run(16.7, 8), 488, "a long one raises one step");
+  assert.equal(run(16.7, 40), 780, "and in time returns to full");
+  assert.ok(run(33.4, 4) < 780, "drops again");
+  const low = main.width;
+  assert.equal(run(16.7, 18), low, "a failed raise doubles the wait");
+  assert.ok(run(16.7, 10) > low, "then raises again");
+});

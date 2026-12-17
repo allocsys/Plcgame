@@ -4,6 +4,7 @@
 // the static picture is one scene blit (S1-T9); front bands repaint
 // clipped to sprite rects so trees still occlude the hero.
 import type { SimState } from "../sim/state.ts";
+import { AdaptiveRatio } from "./adaptive-ratio.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import {
   TW, capPixelRatio, clampCam, clampZoom, toScreen, view, zoomFor,
@@ -85,14 +86,8 @@ export class Renderer {
   private geometryKey = "";
   private sparkleCache: BandCache | null = null;
   private sparkleWater: [number, number][] = [];
-  // Adaptive resolution: sustained vsync misses step the pixel
-  // ratio down (2 -> 1.5/1.25/1); a fast phone never leaves 2.
   private basePixelRatio = 1;
-  private adaptiveCap = Number.POSITIVE_INFINITY;
-  private lastDrawAt = 0;
-  private emaDelta = 0;
-  private overFrames = 0;
-  private adaptCooldown = 0;
+  private adaptive = new AdaptiveRatio();
 
   constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
     this.canvas = canvas;
@@ -108,7 +103,7 @@ export class Renderer {
     this.cssWidth = Math.max(0, Math.floor(cssWidth));
     this.cssHeight = Math.max(0, Math.floor(cssHeight));
     this.basePixelRatio = capPixelRatio(devicePixelRatio);
-    this.pixelRatio = Math.min(this.basePixelRatio, this.adaptiveCap);
+    this.pixelRatio = Math.min(this.basePixelRatio, this.adaptive.cap);
     const bw = Math.round(this.cssWidth * this.pixelRatio);
     const bh = Math.round(this.cssHeight * this.pixelRatio);
     if (this.canvas.width !== bw || this.canvas.height !== bh) {
@@ -118,7 +113,9 @@ export class Renderer {
   }
 
   draw(input: DrawInput): FrameInfo | null {
-    this.adaptResolution(input.time);
+    if (this.adaptive.frame(input.time, this.pixelRatio, this.basePixelRatio)) {
+      this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+    }
     const x = this.ctx;
     const rows = input.curr.world.tiles;
     if (!x || !rows.length || !rows[0]?.length || this.cssWidth <= 0 || this.cssHeight <= 0) return null;
@@ -170,36 +167,6 @@ export class Renderer {
       cssWidth: this.cssWidth,
       cssHeight: this.cssHeight,
     };
-  }
-
-  private adaptResolution(time: number): void {
-    if (this.lastDrawAt > 0) {
-      const delta = time - this.lastDrawAt;
-      if (delta > 0.004 && delta < 0.25) {
-        // EMA of frame time: a 5-10% vsync-miss rate (camp/party
-        // on CI, draw p95 13-19 ms) settles the EMA above 17.5 ms
-        // while a clean 60 fps phone sits at 16.7 and never adapts.
-        // The old slow-frame counter needed a >33% miss rate, so
-        // it never fired in exactly the marginal case it exists for.
-        this.emaDelta = this.emaDelta > 0
-          ? this.emaDelta * 0.92 + delta * 0.08
-          : delta;
-        if (this.adaptCooldown > 0) this.adaptCooldown -= 1;
-        else if (this.emaDelta > 0.0175 && this.pixelRatio > 1) {
-          // Sustained, not one stall: ~0.75 s over the line.
-          this.overFrames += 1;
-          if (this.overFrames >= 45) {
-            this.overFrames = 0;
-            this.adaptCooldown = 240;
-            this.adaptiveCap = this.emaDelta > 0.024 ? 1
-              : this.emaDelta > 0.02 ? 1.25 : 1.5;
-            this.emaDelta = 0;
-            this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
-          }
-        } else this.overFrames = 0;
-      }
-    }
-    this.lastDrawAt = time;
   }
 
   // Sea: baked into the scene with the cache, so per frame only
