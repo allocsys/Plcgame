@@ -241,7 +241,7 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
 // tap hands control straight back. No RNG, no clock: same state, same
 // choice.
 function heroAutonomous(state: SimState, hero: ActorState): boolean {
-  if (hero.dead) return false;
+  if (!state.heroAuto || hero.dead) return false;
   if (hero.task) return true;
   if (engaged(hero) || hero.asleep) {
     hero.decideStep = state.step + HERO_IDLE_STEPS;
