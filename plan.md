@@ -14,8 +14,9 @@ provider router, memory/journal, call cap); 6 — parity ports (tools/workbench,
 buildings, sites, drying/curing, mood/dreams/omens, raft/rescue), parity
 checklist, save guards, balance pass, cutover. Old saves do not carry over
 (6.9). Slice 7 (multiplayer) remains later/outside this overhaul and gets its
-own plan. Sections below are the plan as written; section 3 describes the repo
-as it was before the overhaul.
+own plan. Sections below are the plan as written, except section 3 and 6.1, which
+describe the repo as it is now. Sections 4 and 8 and the slice text refer to
+the old turn-based code, which no longer exists.
 
 ## 1. Goal
 
@@ -36,14 +37,14 @@ A continuous, real-time survival game in the spirit of Don't Starve: fluid movem
 
 ## 3. The repo today (verified 2026-12-17)
 
-- Plain JavaScript ES modules. No `package.json`, no lockfile, no build step, no dependencies, no types. Node 22 in CI.
-- CI (`.github/workflows/ci.yml`) runs `node scripts/check.mjs` (syntax, import graph and cycle check) and `node --test "tests/**/*.test.mjs"` on PRs and pushes to `main`. Doc-only changes are skipped. Only `main` deploys on Vercel.
-- Three layers, kept apart by `tests/boundary.test.mjs`: `engine/` (rules, no screen, sound or storage), `view/` (draws and plays) and `app/` (wires them; entered from the 3-line `game.js`).
-- The world is already drawn on a Canvas 2D context by an isometric painter in `view/iso/`, with static layers cached offscreen and only dynamic things repainted. The HUD, panels, dialogs and map input are HTML and CSS (`view/ui/`, `view/style.css`).
-- The engine is turn based. An action is a plan of steps; `engine/run/` executes it tick by tick and returns a timeline; `view/ui/playback.js` animates one step at a time behind a busy lock.
-- The rules are plain data and logic with heavy test coverage: needs, weather, seasons, animals, depletion, items, recipes, tools, buildings, clothing, spoilage, traps, sites, the dog, night predators, mood, dreams and omens, and the party (companions, bonds, conduct, stances, queues, delegation). Saves are `SAVE_V` 8. `tests/golden.test.mjs` hashes whole-game behaviour of the old loop.
+- Only the new real-time game exists. It lives in `next/` (strict TypeScript, Vite, Node 22 in CI). The repo root holds `README.md`, `plan.md`, `LICENSE`, `vercel.json` and `.github/workflows/ci.yml`; there is no root `package.json`.
+- The old turn-based game (`engine/`, `view/`, `app/`, `game.js`, root `index.html`, old `tests/` and root `scripts/`) was deleted at cutover (PR #252, `next/CUTOVER.md`). Git history is the rollback.
+- CI (`.github/workflows/ci.yml`, job `check`) runs in `next/`: `npm ci`, `npm run check` (typecheck, tests and boundary test) and the throttled-Chrome perf gate (`npm run perf`), on PRs and pushes to `main`. Doc-only changes are skipped. Only `main` deploys on Vercel: it builds `next/` and serves `next/dist` at the site root.
+- Layers inside `next/src/`: `sim/` and `rules/` (pure logic, kept free of DOM and clocks by the boundary test), `director/`, `render/`, `ui/`, `platform/` and `app/` (wires them).
+- The world is drawn on a Canvas 2D context by the isometric painter in `render/`, with static layers cached offscreen and only dynamic things repainted. The HUD, sheets and dialogs are HTML and CSS in `ui/`.
+- Time always advances in fixed steps and actions are timed states; there is no busy lock. The rules from the old game were ported with their tests; expectations from the old engine are pinned in `next/tests/fixtures/old-parity.json`.
 - The story layer is bring-your-own-key (Claude, OpenAI, Gemini or a local server). The game starts and plays without a key; the key only serves free-form text and narration.
-- The old game stays playable and unchanged until the new game reaches parity.
+- Saves use the new versioned format under the key `plcgame-next-save-v1`. Old saves do not carry over (6.9).
 
 ## 4. Why it staggers today
 
@@ -73,12 +74,16 @@ Constraints of the setup:
 
 ### 6.1 Folder layout
 
-The new game lives in its own folder with its own entry page; the old game stays playable at its current entry. Default folder name: `next/`.
+The new game lives in `next/` with its own entry page, and is served at the site root since cutover.
 
 ```
 next/
   index.html              new entry page
   package.json            toolchain lives inside next/
+  capacitor.config.ts     Android shell (generated android/ folder alongside)
+  perf-budget.json        frame-time budgets for the perf gate
+  scripts/                check.mjs (boundary, cycles, names), perf.mjs (perf gate)
+  tools/                  balance harness and report
   src/
     sim/                  pure logic: state, step, commands, systems, rng
     rules/                ported rules as data and pure functions
@@ -90,7 +95,7 @@ next/
   tests/                  mirrors src/
 ```
 
-The repo has no `package.json` today and CI assumes none. The toolchain is added inside `next/`, and the existing CI job `check` gains steps for `next/` in addition to the two existing commands. No root `package.json`. The old game's build and deploy are unchanged until cutover.
+The toolchain lives inside `next/`; there is no root `package.json`. The CI job `check` runs the `next/` steps (section 3). Before cutover the old game was built and deployed unchanged beside it; that arrangement is gone.
 
 ### 6.2 The sim: fixed timestep, deterministic
 
