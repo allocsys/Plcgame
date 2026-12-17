@@ -50,6 +50,32 @@ export async function bootState(
   };
 }
 
+// The seed named by ?seed=N, or a random one. A seed only ever
+// seeds a NEW island; it never decides whether a save is loaded.
+export function seedFromParams(params: URLSearchParams): number {
+  const raw = params.get("seed");
+  const parsed = raw === null ? Number.NaN : Number(raw);
+  if (Number.isFinite(parsed)) return Math.floor(parsed);
+  return Math.floor(Math.random() * 0xffffffff) ^ (Date.now() & 0xffff);
+}
+
+// The boot decision from the page URL (#246). Scenario runs get a
+// seeded island and touch no storage (autosave is off for them).
+// Everything else goes through bootState: a stored save loads
+// whatever ?seed= says; the seed only applies when there is no
+// save, or with ?new=1.
+export async function bootFromParams(
+  storage: StorageAdapter,
+  params: URLSearchParams,
+  inScenario: boolean,
+): Promise<BootResult> {
+  const seed = seedFromParams(params);
+  if (inScenario) {
+    return { state: createState(seed), notice: null, saveBlocked: false, freshGame: false };
+  }
+  return bootState(storage, { fresh: params.get("new") === "1", seed });
+}
+
 export interface Autosave {
   // Frame hook: writes when the 30 s interval has elapsed.
   // Returns true when a write was issued.
