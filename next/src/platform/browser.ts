@@ -59,6 +59,7 @@ export function createLocalStorageAdapter(
         await fallback.remove(key);
       }
     },
+    persistent: () => !broken,
   };
 }
 
