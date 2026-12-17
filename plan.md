@@ -4,13 +4,13 @@ Status: draft v3, 2026-12-17. Owner: the user. Executors: Claude and waley (Muse
 
 ## 0. How to read and use this document
 
-1. Read it fully before touching anything. Sections 1 to 3 are rules and facts. Sections 4 to 9 are the design. Section 10 is the work, slice by slice. Section 11 is the list of mistakes to avoid.
+1. Read it fully before touching anything. Sections 1 to 3 are rules, facts and the goal. Sections 4 to 10 are decisions, design and measurable limits. Section 11 is the list of mistakes to avoid. Section 12 is the work, slice by slice. Section 13 is open questions with defaults, and section 14 is risks.
 2. Words are used strictly:
    - **MUST / MUST NOT**: a rule. Breaking it means the PR is wrong, even if it works.
    - **SHOULD**: the default. Deviate only with a stated reason in the PR description.
    - **Default (open)**: a decision the user has not made yet. Use the default, mark it in your report, and make it easy to change. Do not stall waiting.
    - **Starting value**: a number that is a guess and will be retuned by play. Put it in one named constant, never inline.
-3. Work in **slices** (section 10). One slice is several small PRs, not one giant one. Do not start a slice before the previous one is merged and its acceptance list is ticked.
+3. Work in **slices** (section 12). One slice is several small PRs, not one giant one. Do not start a slice before the previous one is merged and its acceptance list is ticked.
 4. If anything in a task is ambiguous in a way that changes the architecture, the save format, a public interface or a locked decision, **stop and ask the user one short question**. If it is only a detail, take the default, note it, and continue.
 5. Never claim something works unless you ran the check that proves it, and say which check. "Should work" is not a report.
 
@@ -66,7 +66,7 @@ The engine plans an action as a list of steps, plays one step, waits for the ani
 | Layer | Choice | Reason |
 | --- | --- | --- |
 | Sim, rules, director, saves | TypeScript, `strict: true` | Pure logic with no DOM. The compiler catches state-shape and unit mistakes a real-time rewrite otherwise hits. |
-| World rendering | Canvas 2D, isometric, offscreen static layer (as today) | Already in place and fast. Switch to PixiJS (WebGL) only if the performance gate fails (open question 12.2). |
+| World rendering | Canvas 2D, isometric, offscreen static layer (as today) | Already in place and fast. Switch to PixiJS (WebGL) only if the performance gate fails (open question 13.2). |
 | HUD, sheets, dialogue, menus | HTML and CSS, logic in TypeScript | Best for text, layout and accessibility. Updated a few times a second. |
 | Art | Made in Aseprite or Pixel Studio (pixels), Inkscape or Figma (vectors); exported as PNG sprite sheets or SVG | Code draws art; it does not stand in for it. Today figures and objects are drawn in code. Default (open): keep code-drawn art until the look is settled. |
 | Build and dev | Vite, plus `tsc --noEmit` | Hot reload in dev; one bundle with bundled fonts and relative paths for packaging. |
@@ -90,7 +90,7 @@ The new game lives in its own folder with its own entry page; the old game stays
 ```
 next/                     (default name; the user may rename)
   index.html              new entry page
-  package.json            exists only inside next/ ... see note
+  package.json            the toolchain lives inside next/ (see the note below)
   src/
     sim/                  pure logic, no DOM: state, step, commands, systems, rng
     rules/                ported rules as data and pure functions (needs, items, recipes, weather...)
@@ -190,7 +190,7 @@ This overhaul ships a solo game. **Nothing in it opens a socket, runs a server o
 7. The director lives on the sim side and would run once per world on a server, not once per client.
 8. The sim runs in plain Node as well as the browser.
 
-Out of scope now, planned later: a long-running server (Vercel serverless cannot hold real-time connections; Railway or Render can), the network protocol, snapshots and client prediction, interest management, accounts, anti-cheat. Offline solo stays the baseline; multiplayer is an optional mode. Open questions for later are in section 12.
+Out of scope now, planned later: a long-running server (Vercel serverless cannot hold real-time connections; Railway or Render can), the network protocol, snapshots and client prediction, interest management, accounts, anti-cheat. Offline solo stays the baseline; multiplayer is an optional mode. Open questions for later are in section 13.
 
 ## 9. Port map: what happens to each old part
 
@@ -367,18 +367,18 @@ Gets its own plan when the solo game is live. Server, protocol, snapshots, predi
 
 | # | Question | Default |
 | --- | --- | --- |
-| 12.1 | Pathfinding: grid with smoothing, or navmesh | Grid A* with smoothing |
-| 12.2 | Renderer: Canvas 2D or PixiJS from Slice 1 | Canvas 2D; switch only if the throttled gate fails with the scene at hand |
-| 12.3 | Art: keep code-drawn figures or redraw as sprite sheets | Keep code-drawn until the look is settled |
-| 12.4 | New folder name | `next/` |
-| 12.5 | Length of a game day in real time | 8 real minutes |
-| 12.6 | Autosave cadence | Every 30 s real time and on app-hidden |
-| 12.7 | Director cadence and cap | Dawn and dusk plus big events; max 2 calls per in-game day |
-| 12.8 | Test runner | Node's built-in runner; revisit Vitest only if needed |
-| 12.9 | Is permadeath with legacy carried over | Not in Slices 1 to 5; decide at Slice 6 |
-| 12.10 | Multiplayer shape (later): small co-op or large persistent world with resets | Undecided; decides TypeScript server vs Rust |
-| 12.11 | Companions in multiplayer: AI-controlled or other players' characters | Undecided; the player-slot design must allow either |
-| 12.12 | How much old art and tile art carries over unchanged | All of it, ported |
+| 13.1 | Pathfinding: grid with smoothing, or navmesh | Grid A* with smoothing |
+| 13.2 | Renderer: Canvas 2D or PixiJS from Slice 1 | Canvas 2D; switch only if the throttled gate fails with the scene at hand |
+| 13.3 | Art: keep code-drawn figures or redraw as sprite sheets | Keep code-drawn until the look is settled |
+| 13.4 | New folder name | `next/` |
+| 13.5 | Length of a game day in real time | 8 real minutes |
+| 13.6 | Autosave cadence | Every 30 s real time and on app-hidden |
+| 13.7 | Director cadence and cap | Dawn and dusk plus big events; max 2 calls per in-game day |
+| 13.8 | Test runner | Node's built-in runner; revisit Vitest only if needed |
+| 13.9 | Is permadeath with legacy carried over | Not in Slices 1 to 5; decide at Slice 6 |
+| 13.10 | Multiplayer shape (later): small co-op or large persistent world with resets | Undecided; decides TypeScript server vs Rust |
+| 13.11 | Companions in multiplayer: AI-controlled or other players' characters | Undecided; the player-slot design must allow either |
+| 13.12 | How much old art and tile art carries over unchanged | All of it, ported |
 
 ## 14. Costs and risks
 
