@@ -44,6 +44,44 @@ jobs:
         working-directory: next
         run: npm run check
 
+  # Decides whether the perf gate has anything to measure. The gate builds
+  # the bundle and reads its budget, so only those inputs count: next/src,
+  # index.html, vite/tsconfig, the package files, perf-budget.json,
+  # scripts/perf.mjs and this workflow. Tests, tools, android and docs do not.
+  # If the changed-file list cannot be read, perf runs (fail safe).
+  changes:
+    name: perf-relevant changes
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      perf: ${{ steps.filter.outputs.perf }}
+    steps:
+      - name: Check changed files against the perf inputs
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          pattern='^next/src/|^next/(index\.html|vite\.config\.ts|tsconfig\.json|package\.json|package-lock\.json|perf-budget\.json)$|^next/scripts/perf\.mjs$|^\.github/workflows/ci\.yml$'
+          if ! files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')"; then
+            echo "Could not list the changed files; running perf to be safe."
+            echo "perf=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files:"
+          echo "$files"
+          if echo "$files" | grep -Eq "$pattern"; then
+            echo "Perf-relevant files changed: running the perf gate."
+            echo "perf=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No perf-relevant files changed: skipping the perf gate."
+            echo "perf=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # Perf gate (S1-T9, plan.md 12.9): playwright-core drives a system Chrome.
   # One job per scenario, each on its own runner VM, so the six 63 s runs go in
   # parallel without sharing CPU (which would distort the frame timings).
@@ -51,7 +89,8 @@ jobs:
   # post-merge push to main skips it (about 6.5 minutes saved per fix).
   perf:
     name: perf (${{ matrix.scenario }})
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    needs: changes
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.perf == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
