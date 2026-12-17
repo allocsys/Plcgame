@@ -15,8 +15,8 @@ interface FakeContext extends AudioContextLike {
 
 function fakeContext(running = true): FakeContext {
   const param = { setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined };
-  const ctx = {
-    oscillators: [] as FakeContext["oscillators"],
+  const ctx: FakeContext = {
+    oscillators: [],
     resumed: 0,
     now: 0,
     running,
