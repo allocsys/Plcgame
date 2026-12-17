@@ -1,4 +1,4 @@
-# Balance report (plan.md 12.3, S3-T6)
+# Balance report (plan.md 12.3, S3-T6; rechecked S6-T4)
 
 Headless bots on 50 fixed seeds (1..50), 7 days each (126,000 steps a
 seed), driving the sim through commands only. The reference bot
@@ -59,3 +59,27 @@ values or to derive from the constants, each noting S3-T6. Weather
 and seasons still match the old tables (equality tests unchanged),
 and the one-night predator guarantee test still passes; the perf
 gate is unchanged and runs in CI.
+
+## S6-T4 recheck (main 46a68ac, after Slices 4-6 systems)
+
+Full 50-seed harness rerun twice on current main (identical,
+deterministic; 236.9 s and 240.5 s). All three 12.3 targets are
+already met, so no constants were changed in this pass — tuning
+away from a passing state would only add risk before cutover.
+
+| Target (12.3) | S3-T6 after tuning | S6-T4 measured | Verdict |
+| --- | --- | --- | --- |
+| Idle bot dies day 2-4 | median day 2, range 2-3 | median day 2, range 2-3 (all 50 in target) | pass |
+| Reference bot survives 7 days on >=70% of seeds | 49/50 (98%) | 49/50 (98.0%) | pass |
+| Reference bot spends 40-70% of waking time keeping itself alive | mean 50.6%, range 37.7-82.0% | mean 60.0%, range 43.8-87.4% | pass (mean) |
+
+Category shares of waking time now: need 10.8%, gather 39.0%,
+fire 9.9%, other 40.3% (S3-T6: 9.3 / 32.9 / 8.2 / 49.6). The
+survival share drifted up ~9 points as Slice 4-6 systems landed
+(companions/party, predators, mood, illness, buildings, sites),
+but stays inside the band with 40% of waking time left for
+building and exploring. The one reference death is now seed 42
+on day 6 (warmth 0, hunger 45, thirst 49 — cold, not starvation;
+S3-T6's was seed 44 on day 7). Every survivor ends at full hp
+(20/20). `balance-report.json` regenerated with
+`npm run balance -- --write` from this run.
