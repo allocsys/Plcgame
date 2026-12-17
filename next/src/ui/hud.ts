@@ -19,7 +19,8 @@ import {
   actionModel, bagModel, clockModel, craftModel, eventMessage,
   journalModel, needBars, pushMessage, visibleMessages,
 } from "./model.ts";
-import { renderAiSettings, renderJournal } from "./hud-director.ts";
+import { renderAiSettings, renderJournal, statusLines } from "./hud-director.ts";
+import { createToasts } from "./hud-toast.ts";
 import {
   partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
 } from "./hud-party.ts";
@@ -92,12 +93,14 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   // Top line + need bars.
   const top = el("div", "hud-top");
   const clock = el("div", "hud-clock");
-  const follow = el("button", "hud-follow", "Follow");
+  const follow = el("button", "hud-follow", "◎");
   follow.type = "button";
+  follow.setAttribute("aria-label", "Follow");
   follow.hidden = true;
   follow.addEventListener("click", () => cb.onFollow());
   top.append(clock, follow);
   const needs = el("div", "hud-needs");
+  needs.addEventListener("click", () => needs.classList.toggle("open"));
   const barFills = new Map<string, HTMLElement>();
   const barRows = new Map<string, HTMLElement>();
   for (const bar of needBars({ hunger: 0, thirst: 0, warmth: 0, energy: 0, hp: 0, maxHp: 1 })) {
@@ -118,7 +121,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   partyStrip.hidden = true;
 
   // Messages + current action above the bottom bar.
-  const messages = el("div", "hud-messages");
+  const toasts = createToasts();
   const actionRow = el("div", "hud-action");
   const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   ring.setAttribute("class", "hud-ring");
@@ -136,7 +139,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   ringFg.style.strokeDashoffset = String(RING_C);
   ring.append(ringBg, ringFg);
   const actionLabel = el("span", "hud-action-label");
-  const sleepButton = el("button", "hud-pill", "Sleep");
+  const sleepButton = el("button", "hud-pill hud-sleep", "Sleep");
   sleepButton.type = "button";
   sleepButton.addEventListener("click", () =>
     cb.onCommand({ kind: "sleep", actor: heroId() }));
@@ -179,7 +182,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
   const endScreen = createEndScreen(() => cb.onNewGame(null));
   const creation = createCreationSheet(cb.onCreateCharacter);
-  root.append(top, needs, partyStrip, escapePanel.element, messages,
+  root.append(top, needs, partyStrip, escapePanel.element, toasts.element,
     actionRow, sheetEl, bottom, endScreen.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
@@ -210,7 +213,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet,
       sheet === "bag" ? bagModel(hero) : null,
       sheet === "craft" ? craftModel(state, hero) : null,
-      sheet === "journal" ? journalModel(state, feed) : null,
+      sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
       sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.()] : null,
       sheet === "party" ? partySheetSignature(state) : null,
     ]);
@@ -303,7 +306,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
 
   let clockText = "";
   let partyText = "";
-  let messageText = "";
   let actionText = "";
   // Rendered-value caches: update() writes DOM only on change, so a
   // steady HUD costs no style/layout work between frames (perf gate).
@@ -354,13 +356,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       partyText = partySig;
       renderPartyStrip(partyStrip, state, () => openSheet("party"));
     }
-    const visible = visibleMessages(feed).join("\n");
-    if (visible !== messageText) {
-      messageText = visible;
-      messages.replaceChildren(
-        ...visibleMessages(feed).map((line) => el("div", "hud-message", line)),
-      );
-    }
+    toasts.show(visibleMessages(feed));
     escapePanel.update(state);
     endScreen.update(state);
     if (sheet) renderSheet(state);
