@@ -46,7 +46,7 @@ export function drawCampfire(
   }
   // Flame: three tongues, heights flickering out of phase, scaled by
   // the fuel left so a dying fire reads at a glance.
-  const base = (0.45 + 0.55 * Math.max(0, Math.min(1, fuelShare))) * s;
+  const base = (0.55 + 0.65 * Math.max(0, Math.min(1, fuelShare))) * s;
   const tongue = (dx: number, h: number, w: number, color: string, phase: number): void => {
     const sway = Math.sin(t * 9 + phase) * 1.1 * base;
     poly(x, [
@@ -94,22 +94,22 @@ export function drawGroundItem(x: Ctx, p: Point, s: number, t: number): void {
 // The timed-action progress ring over the hero's head: a dark track
 // and a gold arc filling clockwise from the top.
 export function drawProgressRing(x: Ctx, p: Point, s: number, progress: number): void {
-  const cy = p.y - 21 * s;
-  const r = 6.4 * s;
+  const cy = p.y - 20 * s;
+  const r = 5 * s;
   x.beginPath();
   x.arc(p.x, cy, r, 0, Math.PI * 2);
-  x.strokeStyle = "rgba(10,18,14,.55)";
-  x.lineWidth = 2.6 * s;
+  x.strokeStyle = "rgba(10,18,14,.45)";
+  x.lineWidth = 2 * s;
   x.stroke();
   const clamped = Math.max(0, Math.min(1, progress));
   if (clamped > 0) {
     x.beginPath();
     x.arc(p.x, cy, r, -Math.PI / 2, -Math.PI / 2 + clamped * Math.PI * 2);
     x.strokeStyle = "#e8b04a";
-    x.lineWidth = 2.6 * s;
+    x.lineWidth = 2 * s;
     x.lineCap = "round";
     x.stroke();
     x.lineCap = "butt";
   }
-  ell(x, p.x, cy, 1.5 * s, 1.5 * s, "#f0e7d3");
+  ell(x, p.x, cy, 1 * s, 1 * s, "rgba(240,231,211,.9)");
 }
