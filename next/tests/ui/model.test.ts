@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  FEED_CAP, actionModel, bagModel, clockModel, craftModel,
-  eventMessage, needBars, pushMessage, visibleMessages,
+  FEED_CAP, actionModel, bagModel, candidateModel, clockModel, craftModel,
+  eventMessage, needBars, newcomerModel, partyModel, pushMessage, visibleMessages,
 } from "../../src/ui/model.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
@@ -134,4 +134,24 @@ test("orders land mid-action and mid-sleep: nothing ever blocks input", () => {
   assert.equal(hero.asleep, true);
   step(state, [{ kind: "moveTo", actor: hero.id, x: hero.x, y: hero.y }]);
   assert.equal(hero.asleep, false);
+});
+
+test("party model: strip rows, candidates on day one, newcomer, messages", () => {
+  const state = createState(7);
+  const hero = state.actors[0];
+  assert.ok(hero);
+  assert.equal(candidateModel(state).length, 4);
+  assert.ok(candidateModel(state).every((c) => c.canInvite));
+  step(state, [{ kind: "recruit", actor: hero.id, candidate: 0 }]);
+  const rows = partyModel(state);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.stance, "follow");
+  assert.ok(rows[0]?.name);
+  assert.equal(candidateModel(state)[0]?.joined, true);
+  assert.equal(newcomerModel(state), null);
+  state.step = 18000;
+  assert.deepEqual(candidateModel(state), [], "pool closes after day one");
+  assert.match(eventMessage({ type: "companionJoined", actor: 3, name: "Mara" }) ?? "", /Mara/);
+  assert.match(eventMessage({ type: "tookOver", actor: 3, name: "Mara" }) ?? "", /Mara/);
+  assert.equal(eventMessage({ type: "stanceSet", actor: 3, stance: "work" }), null);
 });

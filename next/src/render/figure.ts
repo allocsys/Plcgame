@@ -127,3 +127,28 @@ export function drawTargetMarker(x: Ctx, p: Point, s: number, t: number): void {
   x.stroke();
   ell(x, p.x, p.y, 1.4 * s, 0.8 * s, "rgba(232,176,74,.9)");
 }
+
+// A companion's name tag over their head (Slice 4): a dark pill
+// with a colour chip matching their shirt, so the party reads at
+// phone size. Text is measured when the canvas supports it.
+export function drawNameTag(
+  x: Ctx, p: Point, s: number, name: string, color: string,
+): void {
+  const fontPx = Math.max(7, 8 * s);
+  x.font = `700 ${fontPx}px sans-serif`;
+  const measured = typeof x.measureText === "function" ? x.measureText(name).width : name.length * fontPx * 0.6;
+  const w = measured + 12 * s;
+  const h = 11 * s;
+  const left = p.x - w / 2;
+  const top = p.y - 27 * s;
+  x.beginPath();
+  if (typeof x.roundRect === "function") x.roundRect(left, top, w, h, h / 2);
+  else x.rect(left, top, w, h);
+  x.fillStyle = "rgba(10,18,14,.72)";
+  x.fill();
+  ell(x, left + 5.5 * s, top + h / 2, 2.4 * s, 2.4 * s, color);
+  x.fillStyle = "#f0e7d3";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText(name, p.x + 3 * s, top + h / 2 + 0.5 * s);
+}
