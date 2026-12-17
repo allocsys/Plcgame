@@ -179,7 +179,7 @@ const CHECKLIST: [string, [string, string, string][]][] = [
   ["mutiny", [
     ["warning and let-go", "sim/endings.test.ts",
       "mutiny: threshold, let-go with supporters, takeover"],
-    ["takeover", "sim/endings.test.ts",
+    ["takeover", "sim/mutiny.test.ts",
       "mutiny: an ignored warning with supporters hands the party to the mutineer"],
   ]],
   ["water purification", [
