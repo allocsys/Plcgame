@@ -92,6 +92,9 @@ export interface ActorState {
   // Illness severity 0..3 (old s.illness); sick rolls raise it, sleep
   // lowers it. Full conditions land in Slice 3.
   illness: number;
+  // Wetness 0..100 (old s.wet): rain soaks, fire/dry air dries;
+  // wet clothes pull warmth away (rules/weather.ts WET).
+  wet: number;
   // Step at which a lit torch burns out; 0 when none is lit.
   torchUntilStep: number;
   // Hunger/thirst/warmth/energy/hp (rules/needs.ts), drained every step.
@@ -211,6 +214,7 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     stacks: [],
     water: { clean: 0, dirty: 0, risk: 0 },
     illness: 0,
+    wet: 0,
     torchUntilStep: 0,
     path: [],
     pathIndex: 0,

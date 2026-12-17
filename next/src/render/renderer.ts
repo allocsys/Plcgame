@@ -23,6 +23,8 @@ import {
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
 import { FIRE_BURN_STEPS } from "../rules/fire.ts";
+import { daylightAtStep, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
+import { drawSky } from "./weather.ts";
 import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 import { drawSeaSparkle, drawSparkle, drawTile } from "./terrain.ts";
@@ -267,10 +269,35 @@ export class Renderer {
     }
     items.sort((a, b) => a.band - b.band);
 
+    const sky = () => {
+      // Season/weather/night over everything, dynamic only (S3-T1).
+      const fires = input.curr.entities
+        .filter((e) => e.kind === "campfire" && e.lit)
+        .map((e) => {
+          const p = toScreen(v, e.x, e.y);
+          return { x: p.x, y: p.y - up(rows, Math.floor(e.x), Math.floor(e.y)) };
+        });
+      const torch = hero && heroAt && hero.torchUntilStep > input.curr.step
+        ? (() => {
+            const p = toScreen(v, heroAt.x, heroAt.y);
+            return { x: p.x, y: p.y - up(rows, Math.floor(heroAt.x), Math.floor(heroAt.y)) - 8 * s };
+          })()
+        : null;
+      drawSky(x, vp, v.width, v.height, {
+        code: weatherCodeAtStep(input.curr.seed, input.curr.step),
+        season: seasonAtStep(input.curr.step),
+        dark: 1 - daylightAtStep(input.curr.step),
+        time: t,
+        fires,
+        torch,
+        scale: s,
+      });
+    };
     if (!cache) {
       // No offscreen canvas here: paint directly, culled to the viewport.
       drawSeaSparkle(x, v, rows, vp, t);
       this.paintDirect(x, v, rows, vp, items);
+      sky();
       return;
     }
     const sc = cache.scale;
@@ -335,6 +362,7 @@ export class Renderer {
       }
       x.restore();
     }
+    sky();
   }
 
   private paintDirect(

@@ -7,9 +7,9 @@
 // Returning false is a failed roll or a refused effect; the caller
 // trains the action's skills either way, success teaching more.
 //
-// Deferred with their slices: tool bonuses and wear, prey-specific
-// hunt outcomes, weather/season/mood/trait bends on chance and haul,
-// remedy care and well-fed feelings. Neutral inputs stand in.
+// Weather/season/gloom/fortune bends on chance and haul are wired
+// (S3-T1, old conditions.js). Deferred: tool bonuses and wear,
+// mood/trait bends, remedy care and well-fed feelings.
 
 import type { ActionDef, ChanceInputs } from "../rules/actions.ts";
 import {
@@ -22,6 +22,16 @@ import {
 import { takeStock, thinnedShare } from "../rules/entities.ts";
 import { FIRE_BURN_STEPS, TORCH_STEPS, WOOD, canStokeFuel, stokedFuelSteps } from "../rules/fire.ts";
 import { itemDef } from "../rules/items.ts";
+import {
+  SEASONS,
+  daylightAtStep,
+  fortuneOfDay,
+  isRaining,
+  seasonAtStep,
+  windfallAtStep,
+  wxAtStep,
+} from "../rules/weather.ts";
+import { dayAtStep } from "../rules/time-scale.ts";
 import { actorSkillLevel, nearLitFire, stockEntityFor, tileCodeAt } from "./context.ts";
 import { boil, cook, drink, eat, fill } from "./effects-food.ts";
 import type { ActionEffect } from "./effects-shared.ts";
@@ -41,6 +51,28 @@ interface Roll {
   plenty: number;
 }
 
+// Sky inputs shared by every roll (old chance()/plenty()).
+function skyInputs(state: SimState, actor: ActorState, actionId: string): ChanceInputs {
+  const wx = wxAtStep(state.seed, state.step);
+  const season = SEASONS[seasonAtStep(state.step)];
+  const lit = nearLitFire(state, actor.x, actor.y) !== null || actor.torchUntilStep > state.step;
+  const seasonMul =
+    actionId === "forage" ? season.forage
+    : actionId === "fish" ? season.fish
+    : actionId === "hunt" ? season.hunt
+    : 1;
+  return {
+    weatherWork: wx.work,
+    sight: wx.sight,
+    gloom: lit ? 0 : 1 - daylightAtStep(state.step),
+    seasonMul,
+    fortune: fortuneOfDay(state.seed, dayAtStep(state.step)),
+    fireBonus: wx.fire,
+    wetWood: isRaining(wx.code),
+    windfall: actionId === "chop" && windfallAtStep(state.seed, state.step),
+  };
+}
+
 function rollGather(
   state: SimState,
   actor: ActorState,
@@ -56,6 +88,7 @@ function rollGather(
     skillLevel: actorSkillLevel(actor, def.skill),
     thinned,
     warmth: actor.needs.warmth,
+    ...skyInputs(state, actor, action.actionId),
   };
   const chance = successChance(def, { ...inputs, placeBonus: placeChance });
   const u = nextFloat(state);
@@ -64,7 +97,7 @@ function rollGather(
   return {
     ok,
     bonus: ok && u < chance * CRIT ? 1 : 0,
-    plenty: plentyFactor({ ...inputs, placeBonus: placePlenty }),
+    plenty: plentyFactor({ ...inputs, placeBonus: placePlenty }, action.actionId),
   };
 }
 
@@ -73,6 +106,7 @@ function rollPlain(state: SimState, actor: ActorState, action: ActionState): boo
   const chance = successChance(def, {
     skillLevel: actorSkillLevel(actor, def.skill),
     warmth: actor.needs.warmth,
+    ...skyInputs(state, actor, action.actionId),
   });
   return nextFloat(state) < chance;
 }

@@ -7,16 +7,16 @@ import { ITEMS, RECIPES, itemDef, recipeNeeds, waterCap } from "../rules/items.t
 import type { NeedsState } from "../rules/needs.ts";
 import { LOW } from "../rules/needs.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
+import { WEATHER, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import type { SimEvent } from "../sim/events.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
 import { craftAction, useAction, validateAction } from "../sim/validate.ts";
 
 // ---- Top line: day, clock, weather, speed mark ----
 
-// The day starts at 06:00 (the old game's dawn); weather is a
-// placeholder until the weather port in Slice 3.
+// The day starts at 06:00 (the old game's dawn); weather and season
+// are the real derived sky (S3-T1).
 const START_MINUTES = 6 * 60;
-export const WEATHER_PLACEHOLDER = "fair";
 
 export interface ClockModel {
   day: number;
@@ -26,7 +26,7 @@ export interface ClockModel {
   speedMark: string | null;
 }
 
-export function clockModel(stepCount: number, timeScale: number): ClockModel {
+export function clockModel(stepCount: number, timeScale: number, seed = 1): ClockModel {
   const day = Math.floor(stepCount / STEPS_PER_DAY) + 1;
   const minutes =
     (START_MINUTES + ((stepCount % STEPS_PER_DAY) / STEPS_PER_DAY) * 24 * 60) % (24 * 60);
@@ -35,7 +35,7 @@ export function clockModel(stepCount: number, timeScale: number): ClockModel {
   return {
     day,
     time: `${hh}:${mm}`,
-    weather: WEATHER_PLACEHOLDER,
+    weather: `${seasonAtStep(stepCount)} · ${WEATHER[weatherCodeAtStep(seed, stepCount)].name}`,
     speedMark: timeScale > 1 ? `x${timeScale}` : null,
   };
 }

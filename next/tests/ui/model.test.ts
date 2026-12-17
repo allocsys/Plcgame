@@ -14,8 +14,8 @@ import {
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
-test("clock: day, 06:00 start, weather placeholder, speed mark only when fast", () => {
-  assert.deepEqual(clockModel(0, 1), { day: 1, time: "06:00", weather: "fair", speedMark: null });
+test("clock: day, 06:00 start, real weather, speed mark only when fast", () => {
+  assert.deepEqual(clockModel(0, 1), { day: 1, time: "06:00", weather: "spring · clear", speedMark: null });
   assert.equal(clockModel(18000, 8).day, 2);
   assert.equal(clockModel(18000, 8).speedMark, "x8");
   assert.equal(clockModel(9000, 1).time, "18:00");

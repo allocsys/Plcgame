@@ -217,30 +217,62 @@ export interface ChanceInputs {
   placeBonus?: number;
   toolBonus?: number;
   warmth?: number;
+  // Sky (S3-T1, old conditions.js): weather work/sight penalties,
+  // gloom 0..1 unlit dark, season haul multiplier, luck of the day
+  // -1..1, dry-weather fire bonus / wet-wood penalty, windfall haul.
+  weatherWork?: number;
+  sight?: number;
+  gloom?: number;
+  seasonMul?: number;
+  fortune?: number;
+  fireBonus?: number;
+  wetWood?: boolean;
+  windfall?: boolean;
 }
+
+const SIGHT_JOBS = ["forage", "hunt", "fish"];
+export const GLOOM_CHANCE = 0.15;
+export const WET_WOOD_PENALTY = 0.2;
 
 export function successChance(action: ActionDef, inputs: ChanceInputs = {}): number {
   if (action.base === null) return 1;
   const strain = (inputs.warmth ?? LOW) < LOW ? WEAK_COST : 0;
-  const p =
+  let p =
     action.base +
     (inputs.placeBonus ?? 0) +
     (inputs.toolBonus ?? 0) +
     SKILL_STEP * (inputs.skillLevel ?? 0) -
     strain -
-    THINNED_CHANCE * (inputs.thinned ?? 0);
+    THINNED_CHANCE * (inputs.thinned ?? 0) +
+    0.04 * (inputs.fortune ?? 0);
+  // Fire is about dry tinder, not light or sky (old chance()).
+  if (action.id === "fire" || action.id === "light") {
+    p += inputs.wetWood ? -WET_WOOD_PENALTY : (inputs.fireBonus ?? 0);
+  } else {
+    p -=
+      GLOOM_CHANCE * (inputs.gloom ?? 0) +
+      (inputs.weatherWork ?? 0) +
+      (SIGHT_JOBS.includes(action.id) ? (inputs.sight ?? 0) : 0);
+  }
   return Math.min(CHANCE_MAX, Math.max(CHANCE_MIN, p));
 }
 
 // How much an action brings in: 1 is the usual haul.
-export function plentyFactor(inputs: ChanceInputs = {}): number {
+const PLENTY_JOBS = ["forage", "fish", "hunt", "chop", "gather"];
+
+export function plentyFactor(inputs: ChanceInputs = {}, actionId?: string): number {
+  if (actionId !== undefined && !PLENTY_JOBS.includes(actionId)) return 1;
   const strain = (inputs.warmth ?? LOW) < LOW ? WEAK_COST : 0;
   const f =
-    1 +
+    (inputs.seasonMul ?? 1) +
     (inputs.placeBonus ?? 0) +
     (inputs.toolBonus ?? 0) +
+    (inputs.windfall ? 0.25 : 0) +
     PLENTY_SKILL * (inputs.skillLevel ?? 0) -
     strain -
+    0.2 * (inputs.gloom ?? 0) -
+    1.5 * (inputs.weatherWork ?? 0) +
+    0.1 * (inputs.fortune ?? 0) -
     THINNED_PLENTY * (inputs.thinned ?? 0);
   return Math.min(PLENTY_MAX, Math.max(PLENTY_MIN, f));
 }
