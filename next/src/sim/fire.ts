@@ -7,6 +7,8 @@
 // with companions. Firepit drainShare arrives with buildings.
 
 import { wxAtStep } from "../rules/weather.ts";
+import { FIRE_LEVELS } from "../rules/fire.ts";
+import { fireLevelNear } from "./camp.ts";
 import type { SimEvent } from "./events.ts";
 import type { SimState } from "./state.ts";
 
@@ -14,7 +16,11 @@ export function updateFires(state: SimState, events: SimEvent[]): void {
   const drain = wxAtStep(state.seed, state.step).drain;
   for (const entity of state.entities) {
     if (entity.kind !== "campfire" || !entity.lit) continue;
-    entity.fuelSteps -= drain;
+    // Fireplace levels shrug off weather drain (S6-T1): the
+    // excess over a calm burn is scaled by drainShare.
+    const level = fireLevelNear(state, entity.x, entity.y);
+    const share = FIRE_LEVELS[level]?.drainShare ?? 1;
+    entity.fuelSteps -= 1 + Math.max(0, drain - 1) * share;
     if (entity.fuelSteps <= 0) {
       entity.fuelSteps = 0;
       entity.lit = false;

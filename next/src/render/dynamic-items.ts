@@ -10,6 +10,7 @@ import { drawDog, drawPredator, drawTrap } from "./creatures.ts";
 import { garmentDef } from "../rules/gear.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
+import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
 import { drawHero, drawNameTag, drawRing, drawTargetMarker } from "./figure.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
@@ -94,6 +95,26 @@ export function buildDynamicItems(
           : kind === "dog"
             ? drawDog(x, { x: p.x, y: py }, s, t, heading)
             : drawPredator(x, { x: p.x, y: py }, s, t, heading, chasing),
+      });
+      continue;
+    }
+    if (entity.kind === "site" && !entity.seen) continue; // unfound: map gives nothing away
+    if (BUILDING_DRAW_KINDS.includes(entity.kind)) {
+      const p = toScreen(v, entity.x, entity.y);
+      const py = p.y - up(rows, Math.floor(entity.x), Math.floor(entity.y));
+      if (p.x + 30 * s < vp.x || p.x - 30 * s > vp.x + vp.width ||
+          py + 10 * s < vp.y || py - 34 * s > vp.y + vp.height) continue;
+      const kind = entity.kind;
+      const look = {
+        hut: entity.hut, cap: entity.cap, ins: entity.ins,
+        level: entity.level, planted: entity.plantedStep >= 0,
+        ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
+        looted: entity.looted, species: entity.species,
+      };
+      items.push({
+        band: Math.floor(entity.x) + Math.floor(entity.y),
+        rect: { x: p.x - 22 * s, y: py - 32 * s, width: 44 * s, height: 42 * s },
+        draw: () => drawBuilding(x, { x: p.x, y: py }, s, t, kind, look),
       });
       continue;
     }

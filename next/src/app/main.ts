@@ -1,10 +1,3 @@
-// App wiring (S1-T7, HUD/save/sleep S2, director S5): the only place
-// that knows every layer. Owns the rAF loop (fixed sim steps, render
-// interpolation, faster while everyone sleeps), tap/long-press input,
-// camera, lifecycle pause, HUD, autosave and the story director.
-// The sim only ever sees commands; renderer/HUD only read state.
-// URL hooks: ?seed=N, ?new=1 clears the save, ?scenario=walk|sleep|
-// weather|night|party runs perf-gate scenarios (no save, no director).
 import "@fontsource/alegreya/600.css";
 import "@fontsource/alegreya/700.css";
 import "@fontsource/alegreya-sans/400.css";
@@ -33,7 +26,7 @@ import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
-import { createNightScenario, createPartyScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
+import { createNightScenario, createPartyScenario, createSleepScenario, createWalkScenario, createWeatherScenario, createCampScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
 function seedFromUrl(params: URLSearchParams): number {
   const raw = params.get("seed");
@@ -42,7 +35,6 @@ function seedFromUrl(params: URLSearchParams): number {
   return Math.floor(Math.random() * 0xffffffff) ^ (Date.now() & 0xffff);
 }
 
-// Reused snapshot objects, mutated per step (no frame-loop alloc, S1-T9).
 function snapshotActors(
   state: ReturnType<typeof createState>,
   snap: Record<number, ActorSnapshot>,
@@ -71,9 +63,8 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const platform = createBrowserPlatform();
   const scenarioName = params.get("scenario");
-  const inScenario = ["walk", "sleep", "weather", "night", "party"].includes(scenarioName ?? "");
+  const inScenario = ["walk", "sleep", "weather", "night", "party", "camp"].includes(scenarioName ?? "");
 
-  // Load on start (S2-T7); a refused save is never overwritten (6.9).
   let state: SimState;
   let loadNotice: string | null = null;
   let saveBlocked = false;
@@ -105,9 +96,8 @@ async function main(): Promise<void> {
     : scenarioName === "sleep" ? createSleepScenario(state)
     : scenarioName === "weather" ? createWeatherScenario(state)
     : scenarioName === "night" ? createNightScenario(state)
-    : scenarioName === "party" ? createPartyScenario(state) : null;
-  // Story director (Slice 5): config from platform storage,
-  // never the save; scenarios stay director-free (perf gate).
+    : scenarioName === "party" ? createPartyScenario(state)
+    : scenarioName === "camp" ? createCampScenario(state) : null;
   const wiring = inScenario ? null : await createDirectorWiring({
     storage: platform.storage, getState: () => state,
     enqueue: (command) => enqueueCommand(queue, command) });
@@ -151,13 +141,13 @@ async function main(): Promise<void> {
     if (menu) menu.hidden = true; // the world moved under the menu
   };
 
-  // The entity under a screen point, if any: nearest pick centre
   // within a thumb's radius, front-most winning near-ties. Pick
   // centres sit where the thing is drawn (a tree's canopy, not its
   // tile centre), in world px above the ground point.
   const PICK_LIFT: Record<string, number> = {
     tree: 12, bush: 4, rocks: 6, water: 0, swamp: 2, campfire: 4, item: 3, animal: 4,
-    trap: 3, dog: 5,
+    trap: 3, dog: 5, shelter: 8, rack: 6, storage: 2, firepit: 3,
+    lookout: 14, garden: 2, bench: 5, site: 6,
   };
   const PICK_RADIUS_PX = 40;
   const pickEntity = (point: Point): number | null => {
@@ -169,6 +159,7 @@ async function main(): Promise<void> {
     for (const entity of state.entities) {
       if (entity.kind === "animal" && entity.animalMode === "gone") continue;
       if (entity.kind === "predator") continue; // not tappable; run or find fire
+      if (entity.kind === "site" && !entity.seen) continue; // unfound
       const p = toScreen(view, entity.x, entity.y);
       const lift = up(state.world.tiles, Math.floor(entity.x), Math.floor(entity.y)) +
         (PICK_LIFT[entity.kind] ?? 0);
@@ -190,7 +181,9 @@ async function main(): Promise<void> {
   const KIND_NAMES: Record<string, string> = {
     tree: "Trees", bush: "Berry bush", rocks: "Rocks", water: "Water",
     swamp: "Swamp", campfire: "Campfire", item: "On the ground",
-    trap: "Trap", dog: "Dog",
+    trap: "Trap", dog: "Dog", shelter: "Shelter", rack: "Drying rack",
+    storage: "Storage pit", firepit: "Firepit", lookout: "Lookout",
+    garden: "Garden plot", bench: "Workbench", site: "Found place",
   };
 
   // The long-press menu: the entity's actions (obvious first), each a
@@ -209,13 +202,19 @@ async function main(): Promise<void> {
       species: entity.species,
       dogFollowing: state.dog.following,
       dogTamed: state.dog.state === "tamed",
+      hut: entity.hut, cap: entity.cap, ins: entity.ins,
+      level: entity.level,
+      planted: entity.plantedStep >= 0,
+      ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
+      looted: entity.looted,
     });
     if (!actions.length) return;
     menu.replaceChildren();
     const title = document.createElement("div");
     title.className = "menu-title";
-    title.textContent = entity.kind === "animal" && entity.species
+    title.textContent = (entity.kind === "animal" || entity.kind === "site") && entity.species
       ? entity.species[0]?.toUpperCase() + entity.species.slice(1)
+      : entity.kind === "shelter" && entity.hut ? "Hut"
       : KIND_NAMES[entity.kind] ?? entity.kind;
     menu.append(title);
     for (const { action, label } of actions) {

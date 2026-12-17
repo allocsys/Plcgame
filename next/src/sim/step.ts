@@ -1,6 +1,8 @@
 import { interruptAction, startAction, updateActions, validateAction } from "./actions.ts";
 import { updateAnimals } from "./animals.ts";
 import { updateFires } from "./fire.ts";
+import { updateCamp, updateDiscovery } from "./sites.ts";
+import { coverFor } from "./camp.ts";
 import { approachPoint, updateInteract } from "./interact.ts";
 import { updateSpoilage } from "./inventory.ts";
 import { craftAction, useAction } from "./validate.ts";
@@ -28,11 +30,6 @@ import { STANCES } from "../rules/companions.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
 
-// One fixed sim step: validate and apply this step's commands, advance
-// movement, timed actions and needs, then advance the step counter. An
-// invalid command is dropped with an explanatory event, never a crash, and
-// never interrupts work already under way (plan.md 6.3, 6.4). No lock
-// exists: a valid new order always replaces the old one at once.
 export function step(state: SimState, commands: Command[]): SimEvent[] {
   const events: SimEvent[] = [];
   let directorTriggers: BeatTriggerKind[] | null = null;
@@ -43,14 +40,14 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
     }
     applyCommand(state, command, events);
   }
-  // Companions decide, then everyone advances in parallel on the
-  // same movement/action code -- no stagger, no lock (Slice 4).
   updateCompanions(state, events);
   updateInteract(state, events);
   updateMovement(state, events);
   updateAnimals(state);
   updatePredatorsAndDog(state, events);
   updateActions(state, events);
+  updateDiscovery(state, events);
+  updateCamp(state, events);
   updateFires(state, events);
   updateSpoilage(state, events);
   updateNeeds(state, events);
@@ -59,7 +56,6 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   expireCrisis(state, events);
   updateArrivals(state, events);
   promoteNext(state, events);
-  // Beats fire last, on the sim clock and this step's big events,
   // so a beat can react to what just happened (Slice 5).
   updateDirector(state, events, directorTriggers ?? NO_TRIGGERS);
   state.step += 1;
@@ -178,18 +174,19 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, "doAction needs an action id");
         return;
       }
-      const reason = validateAction(state, actor, command.action, command.target);
+      const reason = validateAction(state, actor, command.action, command.target,
+        command.item ?? null);
       if (reason) {
         reject(events, command, reason);
         return;
       }
       wakeActor(actor, events);
-      const order: Order =
-        command.target === undefined
-          ? { kind: "doAction", action: command.action }
-          : { kind: "doAction", action: command.action, target: command.target };
+      const order: Order = { kind: "doAction", action: command.action,
+        ...(command.target !== undefined ? { target: command.target } : {}),
+        ...(command.item !== undefined ? { item: command.item } : {}) };
       setOrder(actor, order, events);
-      startAction(state, actor, command.action, command.target, events);
+      startAction(state, actor, command.action, command.target, events,
+        command.item ?? null);
       return;
     }
     case "sleep": {
@@ -204,6 +201,14 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
       if (!actor.asleep) {
         actor.asleep = true;
         events.push({ type: "fellAsleep", actor: actor.id });
+        const cover = coverFor(state, actor);
+        events.push({ type: "note", actor: actor.id, text: cover.cave
+          ? "You sleep in the cave, out of the weather."
+          : cover.hut ? "You sleep in your hut, warm and dry."
+          : cover.sheltered ? "You sleep under your shelter."
+          : cover.full
+            ? `The ${cover.shelter?.hut ? "hut" : "shelter"} is full, so you sleep rough beside it — expand the tent and everyone fits.`
+            : "You sleep rough." });
       }
       events.push({ type: "orderSet", actor: actor.id, orderKind: "sleep" });
       return;

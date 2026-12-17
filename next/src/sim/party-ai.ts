@@ -30,6 +30,7 @@ import { approachPoint } from "./interact.ts";
 import { bestFood, countOf, rawCount } from "./inventory.ts";
 import { clearMovement, startMove } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
+import { campDuplicate } from "./camp.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
 
@@ -51,6 +52,10 @@ const ACT_KINDS: Readonly<Record<string, readonly string[]>> = {
   drink: ["water", "swamp"], fill: ["water", "swamp"],
   cook: ["campfire"], stoke: ["campfire"], fire: ["campfire"], boil: ["campfire"],
   checktrap: ["trap"],
+  hut: ["shelter"], expand: ["shelter"], insulate: ["shelter"],
+  hearth: ["firepit"], stash: ["storage"], retrieve: ["storage"],
+  plant: ["garden"], harvest: ["garden"], climb: ["lookout"],
+  search: ["site"],
 };
 const GATHER_ACTS = ["fish", "hunt", "forage", "chop", "gather", "dig"];
 const LABELS: Record<string, string> = {
@@ -59,6 +64,14 @@ const LABELS: Record<string, string> = {
   chop: "chopping wood", gather: "gathering stones", dig: "digging clay",
   fire: "lighting a fire", stoke: "tending the fire", cook: "cooking",
   shelter: "building a shelter", treat: "treating wounds", make: "making gear",
+  hut: "upgrading the hut", expand: "expanding the tent",
+  insulate: "insulating the tent", storage: "digging a storage pit",
+  stash: "stashing food", retrieve: "fetching stored food",
+  firepit: "ringing a firepit", hearth: "upgrading the fireplace",
+  lookout: "raising a lookout", climb: "climbing the lookout",
+  garden: "clearing a garden plot", plant: "planting berries",
+  harvest: "harvesting the garden", bench: "building a workbench",
+  rack: "building a drying rack", search: "searching", repair: "mending gear",
 };
 export const taskLabel = (act: string): string => LABELS[act] ?? act;
 
@@ -218,8 +231,22 @@ export function jobForAct(
     if (claim && GATHER_ACTS.includes(act) && claimTaken(state, actor, claim, target.id)) return null;
     return { ...base, target: target.id, claim };
   }
+  // Camp sense (S6-T1): building a duplicate within camp range
+  // redirects to upgrading or walking to what stands.
+  const redirect = campDuplicate(state, actor, act);
+  if (redirect) {
+    if (redirect.act === "goto") {
+      return { ...base, act: "goto", x: redirect.target.x, y: redirect.target.y,
+        reason: redirect.why };
+    }
+    return { ...base, act: redirect.act, target: redirect.target.id,
+      claim: `${redirect.act}:${redirect.target.id}`, reason: redirect.why };
+  }
   // Shelter and other untargeted timed actions run where they stand.
-  if (actionDef(act)) return validateAction(state, actor, act, undefined) ? null : base;
+  if (actionDef(act)) {
+    return validateAction(state, actor, act, opts.target, opts.item ?? null)
+      ? null : { ...base, target: opts.target };
+  }
   return null;
 }
 

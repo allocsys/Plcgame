@@ -163,6 +163,7 @@ test("interrupted fleeting work discards its progress (fish)", () => {
 test("a new action order interrupts the old one; no lock anywhere", () => {
   const state = createState(7);
   const actor = hero(state);
+  actor.inv.wood = 4;
   doAction(state, "shelter");
   run(state, 10);
   actor.water.clean = 1;
@@ -229,6 +230,7 @@ test("danger interrupts work through the placeholder hook (predators, Slice 3)",
 test("progress fraction is exposed for the ring and survives a reload", () => {
   const state = createState(7);
   const actor = hero(state);
+  actor.inv.wood = 4;
   doAction(state, "shelter");
   const total = (actionDef("shelter")?.seconds ?? 0) * 20;
   run(state, total / 4 - 1);

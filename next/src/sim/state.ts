@@ -7,6 +7,7 @@ import { genWorld } from "../rules/world-gen.ts";
 import type { WornState } from "../rules/gear.ts";
 import { GARMENTS } from "../rules/gear.ts";
 import { dogName } from "../rules/predators.ts";
+import { siteSpawns } from "../rules/sites.ts";
 import type { CharStats, RelState } from "../rules/bonds.ts";
 import { MOOD_START, defaultStats, startRel } from "../rules/bonds.ts";
 import type { DirectorState } from "../rules/beats.ts";
@@ -19,10 +20,6 @@ import { HERO_SPEED, STATE_VERSION } from "./constants.ts";
 import type { PathSearchState, Waypoint } from "./pathfinding.ts";
 import { normalizeSeed } from "./rng.ts";
 
-// Plain-data sim state (plan.md 12.7): plain objects only. No functions, class instances, Map/Set or cycles, so the
-// state JSON round-trips to an identical state and doubles as save, replay
-// start point and (later) network snapshot. World space is continuous in
-// tile units: tile (x, y) occupies [x, x+1) by [y, y+1), centre (x+0.5, y+0.5).
 export type ActorId = number;
 export type EntityId = number;
 export type PlayerId = number;
@@ -33,7 +30,7 @@ export type RecipeId = string;
 export type Order =
   | { kind: "moveTo"; x: number; y: number }
   | { kind: "interact"; target: EntityId; action?: ActionId; x?: number; y?: number; arrived?: boolean; repathStep?: number }
-  | { kind: "doAction"; action: ActionId; target?: EntityId }
+  | { kind: "doAction"; action: ActionId; target?: EntityId; item?: string }
   | { kind: "use"; item: ItemId }
   | { kind: "craft"; recipe: RecipeId }
   | { kind: "sleep" }
@@ -41,7 +38,6 @@ export type Order =
 
 export type { Stance };
 
-// A queued job: do an action, go to a point, or rest. Taken up
 export type QueuedJob =
   | { kind: "do"; action: ActionId; target?: EntityId }
   | { kind: "go"; x: number; y: number }
@@ -59,7 +55,6 @@ export interface CompanionTask {
   atStep: number;
 }
 
-// A waiting newcomer (old gen.js); counter = joins on their terms.
 export interface NewcomerState {
   kind: ArrivalKind;
   name: string;
@@ -67,8 +62,6 @@ export interface NewcomerState {
   background: string;
   traits: string[];
   stats: CharStats;
-  // Provisional relation toward the hero and spirits (S4-T3);
-  // a refused offer's cost lands here and carries into joining.
   rel: RelState;
   mood: number;
   x: number;
@@ -160,6 +153,9 @@ export interface ActorState {
   // kept, may return if leadership improves (sim/crisis.ts).
   fate: string;
   fateStep: number;
+  // Camp sense (S6-T1, old camp-sense): learned 0..100, mistakes
+  // raise it; placement quality scales with it and intelligence.
+  campSense: number;
 }
 
 export interface ItemStack {
@@ -189,11 +185,32 @@ export interface EntityState {
   // Predator/dog reuse animalMode/modeSteps/heading/home.
   setStep: number;
   usesLeft: number;
+  // Buildings/sites (S6-T1): shelter hut flag, tent capacity and
+  // insulation, firepit level, garden planting, storage contents,
+  // site seen/looted. Defaults are the un-upgraded building.
+  hut: boolean;
+  cap: number;
+  ins: number;
+  level: number;
+  plantedStep: number;
+  doneStep: number;
+  stored: StoredStack[];
+  seen: boolean;
+  looted: boolean;
   homeX: number;
   homeY: number;
   heading: number;
   animalMode: string;
   modeSteps: number;
+}
+
+// Food in a storage pit: stockedStep is when it was gathered,
+// storedStep when it went in; pit time ages at STORE_RATE.
+export interface StoredStack {
+  item: ItemId;
+  count: number;
+  stockedStep: number;
+  storedStep: number;
 }
 
 export function makeEntity(
@@ -208,6 +225,8 @@ export function makeEntity(
     id, kind, x, y, tile, stocks, lit: false, fuelSteps: 0, item: null, count: 0,
     species: null, homeX: x, homeY: y, heading: 0, animalMode: "", modeSteps: 0,
     setStep: 0, usesLeft: 0,
+    hut: false, cap: 1, ins: 0, level: 0, plantedStep: -1, doneStep: -1,
+    stored: [], seen: false, looted: false,
   };
 }
 
@@ -281,7 +300,7 @@ export function makeActor(
     name, background: "", traits: [], stance: "follow",
     queue: [], task: null, decideStep: 0, lastFailKey: "", lastFailStep: -9999,
     age: 30, stats: defaultStats(), rel: startRel(null, null), mood: MOOD_START,
-    askWaitStep: 0, counter: null, fate: "", fateStep: 0,
+    askWaitStep: 0, counter: null, fate: "", fateStep: 0, campSense: 0,
   };
 }
 
@@ -351,6 +370,18 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     entity.species = spawn.kind;
     entity.animalMode = "graze";
     entity.modeSteps = 80 + (entity.id % 5) * 40; // stagger first wander, no rng draw
+    state.entities.push(entity);
+  }
+  // Exploration sites (S6-T1): placed from the seed, hidden until
+  // discovered by proximity (sim/sites.ts); cave carries the
+  // gather stock its loose stones draw on.
+  for (const site of siteSpawns(state.world, normalized, generated.start)) {
+    const entity = makeEntity(
+      allocateId(state), "site", site.x + 0.5, site.y + 0.5,
+      state.world.tiles[site.y]?.[site.x] ?? "",
+      site.kind === "cave" ? { gather: fullStock("gather") } : {},
+    );
+    entity.species = site.kind;
     state.entities.push(entity);
   }
   return state;

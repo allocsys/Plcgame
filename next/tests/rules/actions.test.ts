@@ -31,6 +31,11 @@ test("duration table: 12.5 starting values retuned in S3-T6 (12.3)", () => {
     make: 26, pickup: 7, light: 7, treat: 20,
     // Traps/clothing/dog (S3-T3/T4): set old 3 ticks, check old 2.
     settrap: 26, checktrap: 20, wear: 7, feeddog: 7, dogstay: 7, dogfollow: 7,
+    // Tools/buildings/sites (S6-T1): old ticks at the shelter tier.
+    repair: 20, search: 26, hut: 72, expand: 45, insulate: 45,
+    storage: 52, stash: 7, retrieve: 7, firepit: 36, hearth: 52,
+    lookout: 72, climb: 20, garden: 45, bench: 45, rack: 36,
+    plant: 20, harvest: 20, inspect: 7,
   };
   assert.deepEqual(Object.keys(ACTION_DEFS).sort(), Object.keys(expected).sort());
   for (const [id, seconds] of Object.entries(expected)) {

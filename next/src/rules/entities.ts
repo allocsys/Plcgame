@@ -20,7 +20,10 @@ import { ticksToSteps } from "./time-scale.ts";
 
 export type EntityKind =
   | "tree" | "bush" | "rocks" | "water" | "swamp" | "campfire" | "item" | "animal"
-  | "trap" | "dog" | "predator";
+  | "trap" | "dog" | "predator"
+  // Buildings and exploration sites (S6-T1).
+  | "shelter" | "rack" | "storage" | "firepit" | "lookout" | "garden" | "bench"
+  | "site";
 
 // Stock capacity and regrowth (old ticks per unit back), per act.
 // Regrowth retuned slower in S3-T6 (plan.md 12.3: forage 12->24,
@@ -165,6 +168,15 @@ export interface ActionsContext {
   species?: string | null;
   dogFollowing?: boolean;
   dogTamed?: boolean;
+  // Building/site context (S6-T1).
+  hut?: boolean;
+  cap?: number;
+  ins?: number;
+  level?: number;
+  planted?: boolean;
+  ripe?: boolean;
+  storedCount?: number;
+  looted?: boolean;
 }
 
 export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction[] {
@@ -227,6 +239,56 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
           : { action: "dogfollow", label: "Call the dog to follow" });
       }
       return rows;
+    }
+    case "shelter": {
+      const rows: EntityAction[] = [{ action: "sleep", label: "Sleep here" }];
+      if (!ctx.hut) rows.push({ action: "hut", label: "Upgrade to a hut" });
+      if ((ctx.cap ?? 1) < 3) rows.push({ action: "expand", label: "Expand tent (sleep more)" });
+      if ((ctx.ins ?? 0) < 2) rows.push({ action: "insulate", label: "Insulate tent" });
+      return rows;
+    }
+    case "rack":
+      return [{ action: "inspect", label: "Drying rack" }];
+    case "storage":
+      return [
+        { action: "stash", label: "Stash food in the pit" },
+        { action: "retrieve", label: "Fetch stored food" },
+      ];
+    case "firepit": {
+      const rows: EntityAction[] = ctx.lit
+        ? [{ action: "stoke", label: "Stoke the fire" }, { action: "cook", label: "Cook" }]
+        : [{ action: "fire", label: "Light a fire" }];
+      if ((ctx.level ?? 1) < 3) rows.push({ action: "hearth", label: "Upgrade fireplace" });
+      return rows;
+    }
+    case "lookout":
+      return [{ action: "climb", label: "Climb the lookout" }];
+    case "garden":
+      return ctx.ripe
+        ? [{ action: "harvest", label: "Harvest the garden" }]
+        : ctx.planted
+          ? [{ action: "harvest", label: "Check the garden" }]
+          : [{ action: "plant", label: "Plant berries" }];
+    case "bench":
+      return [{ action: "inspect", label: "Workbench" }];
+    case "site": {
+      // Tap does the obvious thing (old tiles.js): spring drink,
+      // wreck/cave search; long press lists the rest.
+      if (ctx.species === "spring") {
+        return [
+          { action: "drink", label: "Drink from the spring" },
+          { action: "fill", label: "Fill containers" },
+          { action: "search", label: "Search the spring" },
+        ];
+      }
+      if (ctx.species === "cave") {
+        return [
+          { action: "search", label: "Search the cave" },
+          { action: "gather", label: "Gather loose stones" },
+          { action: "sleep", label: "Sleep in the cave" },
+        ];
+      }
+      return [{ action: "search", label: ctx.looted ? "Search the wreck (picked clean)" : "Search the wreck" }];
     }
     case "item": {
       const name = ctx.item ? (itemDef(ctx.item)?.name ?? ctx.item) : "item";

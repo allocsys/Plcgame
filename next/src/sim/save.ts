@@ -10,7 +10,11 @@ import { MOOD_START, cleanRel, defaultStats } from "../rules/bonds.ts";
 import { cleanDirector } from "../rules/beats.ts";
 import { cleanConduct, cleanRation } from "../rules/conduct.ts";
 import { STATE_VERSION } from "./constants.ts";
+import { cleanTools } from "../rules/tools.ts";
 import type { SimState } from "./state.ts";
+import { allocateId, makeEntity } from "./state.ts";
+import { fullStock } from "../rules/entities.ts";
+import { siteSpawns } from "../rules/sites.ts";
 
 export const SAVE_VERSION = 1;
 export const SAVE_KEY = "plcgame-next-save-v1";
@@ -104,7 +108,8 @@ export function parseSave(text: string): LoadResult {
     if (typeof actor.injury !== "number") actor.injury = 0;
     if (!actor.worn) actor.worn = { body: "shirt", head: null };
     if (!actor.gearWear) actor.gearWear = {};
-    if (!actor.tools) actor.tools = {};
+    actor.tools = cleanTools(actor.tools);
+    if (typeof actor.campSense !== "number") actor.campSense = 0;
     // Companion fields (Slice 4).
     if (typeof actor.name !== "string") actor.name = actor.kind === "hero" ? "You" : "Companion";
     if (typeof actor.background !== "string") actor.background = "";
@@ -155,6 +160,26 @@ export function parseSave(text: string): LoadResult {
     if (typeof entity.modeSteps !== "number") entity.modeSteps = 0;
     if (typeof entity.setStep !== "number") entity.setStep = 0;
     if (typeof entity.usesLeft !== "number") entity.usesLeft = 0;
+    // Buildings/sites (S6-T1): older saves have none standing;
+    // sites are re-placed from the seed when absent.
+    if (typeof entity.hut !== "boolean") entity.hut = false;
+    if (typeof entity.cap !== "number") entity.cap = 1;
+    if (typeof entity.ins !== "number") entity.ins = 0;
+    if (typeof entity.level !== "number") entity.level = 0;
+    if (typeof entity.plantedStep !== "number") entity.plantedStep = -1;
+    if (typeof entity.doneStep !== "number") entity.doneStep = -1;
+    if (!Array.isArray(entity.stored)) entity.stored = [];
+    if (typeof entity.seen !== "boolean") entity.seen = false;
+    if (typeof entity.looted !== "boolean") entity.looted = false;
+  }
+  if (!state.entities.some((e) => e.kind === "site")) {
+    for (const site of siteSpawns(state.world, state.seed, state.world.start)) {
+      const entity = makeEntity(allocateId(state), "site",
+        site.x + 0.5, site.y + 0.5, state.world.tiles[site.y]?.[site.x] ?? "",
+        site.kind === "cave" ? { gather: fullStock("gather") } : {});
+      entity.species = site.kind;
+      state.entities.push(entity);
+    }
   }
   if (parsed.seed !== state.seed) return { ok: false, reason: "the save seed does not match its state" };
   return { ok: true, state };

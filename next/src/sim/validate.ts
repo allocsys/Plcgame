@@ -27,6 +27,9 @@ import {
 } from "./context.ts";
 import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
+import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
+import { benchNear } from "./camp.ts";
+import { validateBuildAction } from "./validate-build.ts";
 import { DOG_FOOD } from "../rules/predators.ts";
 import { dogEntity, trapSetProblem } from "./effects-gear.ts";
 import type { ActorState, EntityId, SimState } from "./state.ts";
@@ -37,15 +40,19 @@ const TARGET_KINDS: Readonly<Record<string, readonly string[]>> = {
   chop: ["tree"],
   forage: ["bush", "tree", "swamp", "animal"],
   hunt: ["tree", "animal"],
-  gather: ["rocks"],
+  gather: ["rocks", "site"],
   dig: ["swamp", "water"],
   fish: ["water", "animal"],
-  drink: ["water", "swamp"],
-  fill: ["water", "swamp"],
-  stoke: ["campfire"],
-  cook: ["campfire"],
-  boil: ["campfire"],
-  fire: ["campfire"],
+  drink: ["water", "swamp", "site"],
+  fill: ["water", "swamp", "site"],
+  stoke: ["campfire", "firepit"],
+  cook: ["campfire", "firepit"],
+  boil: ["campfire", "firepit"],
+  fire: ["campfire", "firepit"],
+  hut: ["shelter"], expand: ["shelter"], insulate: ["shelter"],
+  hearth: ["firepit"], stash: ["storage"], retrieve: ["storage"],
+  plant: ["garden"], harvest: ["garden"], climb: ["lookout"],
+  search: ["site"], inspect: ["bench", "rack"],
   pickup: ["item"],
   checktrap: ["trap"],
   feeddog: ["dog"],
@@ -81,6 +88,12 @@ export function validateAction(
         : target.species === "crab" || target.species === "bird";
       if (!allowed) return `cannot ${actionId} a ${target.species ?? "animal"}`;
     }
+    if (target.kind === "site") {
+      const allowed = actionId === "search" ? true
+        : actionId === "gather" ? target.species === "cave"
+        : target.species === "spring"; // drink/fill
+      if (!allowed) return `cannot ${actionId} at the ${target.species ?? "site"}`;
+    }
     if (distanceTo(actor, target) > reachFor(target.kind, target.species)) return "target is out of reach";
   }
   // Spent ground refuses before anything else (old perform()).
@@ -104,10 +117,15 @@ export function validateAction(
     case "hunt":
       // A targeted animal, or small game in forest (old hunt).
       return target || code === "F" ? null : "There is nothing to hunt here.";
-    case "gather":
-      return target || code === "R" || code === "H"
+    case "gather": {
+      const cave = state.entities.some((e) =>
+        e.kind === "site" && e.species === "cave" &&
+        Math.floor(e.x) === Math.floor(actor.x) &&
+        Math.floor(e.y) === Math.floor(actor.y));
+      return target || code === "R" || code === "H" || cave
         ? null
-        : "There are no loose stones here. Try the rocks or the hills.";
+        : "There are no loose stones here. Try the rocks, the hills or the cave.";
+    }
     case "dig":
       return target || code === "M" || (code === "S" && nearTileCode(state, actor.x, actor.y, "W"))
         ? null
@@ -183,10 +201,37 @@ export function validateAction(
       return null;
     }
     case "make": {
+      // Tools, garments and worked goods (S6-T1): bench work needs
+      // a workbench to stand at, medicine a mortar in hand, a
+      // sewing kit halves garment cloth.
+      const tool = item ? toolDef(item) : undefined;
+      if (item && tool) {
+        if (hasTool(actor.tools, item)) return `You already have a ${tool.name}.`;
+        if (tool.bench && !benchNear(state, actor)) {
+          return `A ${tool.name} needs a workbench: stand at one to make it.`;
+        }
+        const missing = costMissing(actor.inv, tool.make);
+        if (missing.length) return `You need ${missingText(missing)} for a ${tool.name}.`;
+        return null;
+      }
+      const garment = item ? garmentDef(item) : undefined;
+      if (item && garment?.make) {
+        if (actor.worn[garment.slot] === item || countOf(actor, item) > 0) {
+          return `You already have a ${garment.name}.`;
+        }
+        const recipe = garmentMake(actor.tools, item) ?? garment.make;
+        const missing = costMissing(actor.inv, recipe);
+        if (missing.length) return `You need ${missingText(missing)} for a ${garment.name}.`;
+        return null;
+      }
       const def = item ? itemDef(item) : undefined;
       if (!item || !def?.make) return `You do not know how to make ${item ?? "that"}.`;
-      if (def.bench) return `${def.name} needs a workbench: stand at one to make it.`;
-      if (def.mortar) return `You need a mortar to grind ${def.name.toLowerCase()}.`;
+      if (def.bench && !benchNear(state, actor)) {
+        return `${def.name} needs a workbench: stand at one to make it.`;
+      }
+      if (def.mortar && !hasTool(actor.tools, "mortar")) {
+        return `You need a mortar to grind ${def.name.toLowerCase()}.`;
+      }
       if (def.holds && countOf(actor, item) > 0) return `You already have a ${def.name.toLowerCase()}.`;
       const missing = costMissing(actor.inv, def.make);
       if (missing.length) return `You need ${missingText(missing)} for ${def.name.toLowerCase()}.`;
@@ -233,19 +278,32 @@ export function validateAction(
       if (!target?.item || target.count < 1) return "There is nothing to pick up.";
       return null;
     }
-    default:
-      // shelter and any future placeholder: no context checks yet.
-      return null;
+    default: {
+      const build = validateBuildAction(state, actor, actionId, targetId, item);
+      return build === undefined ? null : build;
+    }
   }
 }
 
 // What a craft command starts: a food recipe cooks, a worked good is
 // made, and "campfire" lights a fire (the old craft panel's first
 // entry). Null when the recipe is unknown.
+const CRAFT_ACTIONS: Readonly<Record<string, string>> = {
+  shelter: "shelter", rack: "rack", hut: "hut", expand: "expand",
+  insulate: "insulate", storage: "storage", stash: "stash",
+  retrieve: "retrieve", firepit: "firepit", hearth: "hearth",
+  lookout: "lookout", climb: "climb", garden: "garden",
+  plant: "plant", harvest: "harvest", bench: "bench",
+};
 export function craftAction(recipe: string): { action: string; item: string | null } | null {
   if (recipe === "campfire") return { action: "fire", item: null };
+  if (CRAFT_ACTIONS[recipe]) return { action: CRAFT_ACTIONS[recipe] as string, item: null };
+  if (recipe.startsWith("search:")) return { action: "search", item: recipe.slice(7) };
+  if (recipe.startsWith("repair:")) return { action: "repair", item: recipe.slice(7) };
   if (recipeDef(recipe)) return { action: "cook", item: recipe };
-  if (itemDef(recipe)?.make) return { action: "make", item: recipe };
+  if (toolDef(recipe) || garmentDef(recipe)?.make || itemDef(recipe)?.make) {
+    return { action: "make", item: recipe };
+  }
   return null;
 }
 

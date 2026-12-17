@@ -20,6 +20,7 @@ import { passable } from "../rules/terrain.ts";
 import { STEP_HZ, STEPS_PER_DAY, STEPS_PER_OLD_TICK, dayAtStep, perStep } from "../rules/time-scale.ts";
 import { isNightAtStep, seasonAtStep, wxAtStep } from "../rules/weather.ts";
 import { nearLitFire, tileCodeAt } from "./context.ts";
+import { coverFor, lookoutNear } from "./camp.ts";
 import { dogEntity } from "./effects-gear.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf } from "./inventory.ts";
@@ -200,7 +201,11 @@ function dogHurt(state: SimState, hero: ActorState, p: number, events: SimEvent[
 
 // ---- Predators ----
 function riskFor(state: SimState, actor: ActorState): number {
+  const cover = coverFor(state, actor);
   return predatorRiskPerTick({
+    sheltered: cover.sheltered,
+    hut: cover.hut,
+    lookout: lookoutNear(state, actor) !== null,
     day: dayAtStep(state.step),
     tile: tileCodeAt(state, actor.x, actor.y),
     nearFire: nearLitFire(state, actor.x, actor.y) !== null,

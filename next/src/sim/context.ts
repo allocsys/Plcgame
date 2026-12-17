@@ -115,7 +115,16 @@ export function waterSourceAt(
     const target = findEntity(state, targetId);
     if (target?.kind === "water") return { kind: "lake", pollution: POLLUTION.lake };
     if (target?.kind === "swamp") return { kind: "swamp", pollution: POLLUTION.swamp };
+    if (target?.kind === "site" && target.species === "spring") {
+      return { kind: "spring", pollution: POLLUTION.spring };
+    }
   }
+  // The spring underfoot: clean water that never runs dry.
+  const spring = state.entities.find((e) =>
+    e.kind === "site" && e.species === "spring" &&
+    Math.floor(e.x) === Math.floor(actor.x) &&
+    Math.floor(e.y) === Math.floor(actor.y));
+  if (spring) return { kind: "spring", pollution: POLLUTION.spring };
   if (tileCodeAt(state, actor.x, actor.y) === "M") {
     return { kind: "swamp", pollution: POLLUTION.swamp };
   }

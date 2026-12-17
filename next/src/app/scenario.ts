@@ -221,3 +221,73 @@ export function createPartyScenario(state: SimState): WalkScenario {
   }
   return createWalkScenario(state);
 }
+
+// Perf/screenshot fixture (S6-T1): a built camp around the hero
+// -- hut with wings and insulation, bench, storage, garden,
+// lookout, rack, stone fireplace with a lit fire, and the three
+// sites found -- so building/site painting runs under the gate.
+export function createCampScenario(state: SimState): WalkScenario {
+  const hero = state.actors[0];
+  if (hero) {
+    // A grassy clearing, so the camp reads on screen.
+    outer: for (let y = 3; y < state.world.height - 3; y++) {
+      for (let x = 3; x < state.world.width - 3; x++) {
+        const clear = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[2,0],[-2,0]]
+          .every(([a, b]) => "GFH".includes(state.world.tiles[y + (b ?? 0)]?.[x + (a ?? 0)] ?? ""));
+        if (clear) { hero.x = x + 0.5; hero.y = y + 0.5; break outer; }
+      }
+    }
+    hero.needs.hunger = 95;
+    hero.needs.thirst = 95;
+    hero.needs.warmth = 95;
+    hero.needs.energy = 95;
+    hero.inv.wood = 10;
+    hero.inv.berries = 6;
+    hero.tools.axe = 30;
+    hero.tools.hammer = 30;
+    const spots: [string, number, number][] = [
+      ["shelter", -1, -1], ["bench", 1, -1], ["storage", -2, 0],
+      ["garden", 2, 0], ["lookout", -1, 2], ["rack", 1, 2],
+      ["firepit", 0, 1],
+    ];
+    for (const [kind, dx, dy] of spots) {
+      const spot = nearestPassable(state, hero.x + dx, hero.y + dy);
+      if (!spot) continue;
+      const entity = makeEntity(allocateId(state), kind, spot.x, spot.y);
+      if (kind === "shelter") { entity.hut = true; entity.cap = 3; entity.ins = 2; }
+      if (kind === "firepit") entity.level = 3;
+      if (kind === "garden") {
+        entity.plantedStep = state.step;
+        entity.doneStep = state.step; // ripe, berries showing
+      }
+      if (kind === "storage") {
+        entity.stored.push({ item: "berries", count: 4,
+          stockedStep: state.step, storedStep: state.step });
+      }
+      state.entities.push(entity);
+    }
+    const fire = makeEntity(allocateId(state), "campfire", hero.x, hero.y + 1);
+    fire.lit = true;
+    fire.fuelSteps = 9000;
+    fire.level = 3;
+    state.entities.push(fire);
+    for (const entity of state.entities) {
+      if (entity.kind === "site") entity.seen = true;
+    }
+  }
+  // Pace the camp, not the island: painting stays on screen.
+  const home = hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 };
+  let leg = 0;
+  let last = -600;
+  return {
+    nextCommand(current) {
+      const actor = current.actors[0];
+      if (!actor) return null;
+      if (actor.order !== null && current.step - last < 600) return null;
+      last = current.step;
+      leg += 1;
+      return { kind: "moveTo", actor: actor.id,
+        x: home.x + (leg % 2 ? 1 : -1), y: home.y };
+    },
+  };
+}

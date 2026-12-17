@@ -3,15 +3,16 @@
 // this, and tests drive it without a browser. The world never pauses
 // for any of it (plan.md 2.3); there is no lock to model.
 import { buildStoryMemory } from "../director/memory.ts";
-import { WOOD } from "../rules/fire.ts";
-import { ITEMS, RECIPES, itemDef, recipeNeeds, waterCap } from "../rules/items.ts";
+import { ITEMS, itemDef, waterCap } from "../rules/items.ts";
 import type { NeedsState } from "../rules/needs.ts";
 import { LOW } from "../rules/needs.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import { WEATHER, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import type { SimEvent } from "../sim/events.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
-import { craftAction, useAction, validateAction } from "../sim/validate.ts";
+import { useAction } from "../sim/validate.ts";
+import { toolDef } from "../rules/tools.ts";
+import { garmentDef } from "../rules/gear.ts";
 
 // ---- Top line: day, clock, weather, speed mark ----
 
@@ -85,6 +86,15 @@ const ACTION_LABELS: Record<string, string> = {
   settrap: "Setting a trap", checktrap: "Checking the trap", wear: "Getting dressed",
   feeddog: "Feeding the dog", dogstay: "Telling the dog to stay",
   dogfollow: "Calling the dog",
+  repair: "Mending", search: "Searching", hut: "Upgrading to a hut",
+  expand: "Expanding the tent", insulate: "Insulating the tent",
+  storage: "Digging a storage pit", stash: "Stashing food",
+  retrieve: "Fetching stored food", firepit: "Ringing a firepit",
+  hearth: "Upgrading the fireplace", lookout: "Raising a lookout",
+  climb: "Climbing the lookout", garden: "Clearing a garden plot",
+  bench: "Building a workbench", rack: "Building a drying rack",
+  plant: "Planting berries", harvest: "Harvesting the garden",
+  inspect: "Looking it over",
 };
 
 export interface ActionModel {
@@ -108,7 +118,10 @@ export function actionModel(actor: ActorState): ActionModel | null {
   }
   if (actor.action) {
     const base = ACTION_LABELS[actor.action.actionId] ?? actor.action.actionId;
-    const item = actor.action.item ? itemDef(actor.action.item)?.name : undefined;
+    const item = actor.action.item
+      ? itemDef(actor.action.item)?.name ?? toolDef(actor.action.item)?.name ??
+        garmentDef(actor.action.item)?.name
+      : undefined;
     return {
       label: item && actor.action.actionId !== "eat" ? `${base} ${item.toLowerCase()}` : base,
       progress:
@@ -158,7 +171,8 @@ export function bagModel(actor: ActorState): BagModel {
     if (worn) rows.push({ item: worn, name: `${itemDef(worn)?.name ?? worn} (worn)`, count: 1, useLabel: null });
   }
   for (const [tool, uses] of Object.entries(actor.tools)) {
-    if (uses > 0) rows.push({ item: tool, name: `${itemDef(tool)?.name ?? tool} (${uses} uses)`, count: 1, useLabel: null });
+    if (uses > 0) rows.push({ item: tool, name: `${toolDef(tool)?.name ?? itemDef(tool)?.name ?? tool} (${uses} uses)`, count: 1, useLabel: null });
+    else if (uses === 0) rows.push({ item: tool, name: `${toolDef(tool)?.name ?? tool} (broken)`, count: 1, useLabel: null });
   }
   // Anything carried that the table does not know still shows.
   for (const [item, count] of Object.entries(actor.inv)) {
@@ -170,53 +184,7 @@ export function bagModel(actor: ActorState): BagModel {
   };
 }
 
-// ---- Craft panel: ready first, costs and refusals spelled out ----
-
-export interface CraftRow {
-  recipe: string;
-  name: string;
-  costText: string;
-  ready: boolean;
-  // Why not, when not ready (the sim's own refusal reason).
-  note: string | null;
-}
-
-function costText(cost: Record<string, number>): string {
-  return Object.entries(cost)
-    .map(([item, n]) => `${n} ${itemDef(item)?.name.toLowerCase() ?? item}`)
-    .join(" + ");
-}
-
-export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
-  const entries: { recipe: string; name: string; cost: Record<string, number> }[] = [
-    { recipe: "campfire", name: "Campfire", cost: { wood: WOOD.fire } },
-  ];
-  for (const [item, def] of Object.entries(ITEMS)) {
-    if (def.make) entries.push({ recipe: item, name: def.name, cost: def.make });
-  }
-  for (const [recipe, def] of Object.entries(RECIPES)) {
-    entries.push({ recipe, name: def.name, cost: recipeNeeds(actor.inv, recipe) ?? {} });
-  }
-  const rows = entries.map((entry, index) => {
-    const craft = craftAction(entry.recipe);
-    const reason = craft
-      ? validateAction(state, actor, craft.action, undefined, craft.item)
-      : "unknown recipe";
-    return {
-      index,
-      row: {
-        recipe: entry.recipe,
-        name: entry.name,
-        costText: costText(entry.cost),
-        ready: reason === null,
-        note: reason,
-      } satisfies CraftRow,
-    };
-  });
-  // Ready first, table order within each group.
-  rows.sort((a, b) => Number(b.row.ready) - Number(a.row.ready) || a.index - b.index);
-  return rows.map((r) => r.row);
-}
+export { craftModel } from "./craft-model.ts";
 
 // Dog status for the party sheet (S3-T4).
 export function dogModel(state: SimState): string | null {

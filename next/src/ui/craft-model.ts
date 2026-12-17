@@ -1,0 +1,101 @@
+// Craft panel model (S2-T6, S6-T1 tools/buildings): ready
+// first, costs and refusals spelled out by the sim's own
+// validateAction. Split from ui/model.ts for size.
+
+import { WOOD, FIRE_LEVELS } from "../rules/fire.ts";
+import { ITEMS, RECIPES, itemDef, recipeNeeds } from "../rules/items.ts";
+import { BUILDINGS, TENT_EXPAND, TENT_INSULATE } from "../rules/buildings.ts";
+import { TOOLS, repairCost } from "../rules/tools.ts";
+import { buildingNear } from "../sim/camp.ts";
+import type { ActorState, SimState } from "../sim/state.ts";
+import { craftAction, validateAction } from "../sim/validate.ts";
+
+// ---- Craft panel: ready first, costs and refusals spelled out ----
+
+export interface CraftRow {
+  recipe: string;
+  name: string;
+  costText: string;
+  ready: boolean;
+  // Why not, when not ready (the sim's own refusal reason).
+  note: string | null;
+}
+
+function costText(cost: Record<string, number>): string {
+  return Object.entries(cost)
+    .map(([item, n]) => `${n} ${itemDef(item)?.name.toLowerCase() ?? item}`)
+    .join(" + ");
+}
+
+export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
+  const entries: { recipe: string; name: string; cost: Record<string, number> }[] = [
+    { recipe: "campfire", name: "Campfire", cost: { wood: WOOD.fire } },
+  ];
+  for (const [item, def] of Object.entries(ITEMS)) {
+    if (def.make) entries.push({ recipe: item, name: def.name, cost: def.make });
+  }
+  for (const [recipe, def] of Object.entries(RECIPES)) {
+    entries.push({ recipe, name: def.name, cost: recipeNeeds(actor.inv, recipe) ?? {} });
+  }
+  // Tools: make/remake and mend (S6-T1).
+  for (const [tool, def] of Object.entries(TOOLS)) {
+    const uses = actor.tools[tool];
+    if (uses === undefined || uses === 0) {
+      entries.push({ recipe: tool, name: `${uses === 0 ? "Remake" : "Make"} ${def.name}`, cost: def.make });
+    } else {
+      const mend = repairCost(actor.tools, tool);
+      if (mend) entries.push({ recipe: `repair:${tool}`, name: `Mend ${def.name}`, cost: mend });
+    }
+  }
+  // Buildings and camp work (S6-T1).
+  const shelter = buildingNear(state, "shelter", actor.x, actor.y, 1.2);
+  const pit = buildingNear(state, "firepit", actor.x, actor.y, 1.2);
+  const buildEntries: { recipe: string; name: string; cost: Record<string, number> }[] = [
+    { recipe: "shelter", name: "Shelter", cost: BUILDINGS.shelter?.make ?? {} },
+    { recipe: "rack", name: "Drying rack", cost: BUILDINGS.rack?.make ?? {} },
+    { recipe: "hut", name: "Upgrade shelter to a hut", cost: BUILDINGS.hut?.make ?? {} },
+    { recipe: "expand", name: "Expand tent (sleep more)",
+      cost: TENT_EXPAND[(shelter?.cap ?? 1) + 1] ?? {} },
+    { recipe: "insulate", name: "Insulate tent",
+      cost: TENT_INSULATE[shelter?.ins ?? 0]?.make ?? {} },
+    { recipe: "storage", name: "Build a storage pit", cost: BUILDINGS.storage?.make ?? {} },
+    { recipe: "stash", name: "Stash food in the pit", cost: {} },
+    { recipe: "retrieve", name: "Fetch stored food", cost: {} },
+    { recipe: "firepit", name: "Build a stone firepit", cost: BUILDINGS.firepit?.make ?? {} },
+    { recipe: "hearth", name: "Upgrade fireplace",
+      cost: FIRE_LEVELS[(pit?.level ?? 1) + 1]?.make ?? {} },
+    { recipe: "lookout", name: "Build a lookout platform", cost: BUILDINGS.lookout?.make ?? {} },
+    { recipe: "climb", name: "Climb the lookout", cost: {} },
+    { recipe: "garden", name: "Build a garden plot", cost: BUILDINGS.garden?.make ?? {} },
+    { recipe: "plant", name: "Plant berries", cost: { berries: 2 } },
+    { recipe: "harvest", name: "Harvest the garden", cost: {} },
+    { recipe: "bench", name: "Build a workbench", cost: BUILDINGS.bench?.make ?? {} },
+  ];
+  entries.push(...buildEntries);
+  for (const site of state.entities) {
+    if (site.kind === "site" && site.seen && site.species) {
+      entries.push({ recipe: `search:${site.species}`,
+        name: `Search the ${site.species}`, cost: {} });
+    }
+  }
+  const rows = entries.map((entry, index) => {
+    const craft = craftAction(entry.recipe);
+    const reason = craft
+      ? validateAction(state, actor, craft.action, undefined, craft.item)
+      : "unknown recipe";
+    return {
+      index,
+      row: {
+        recipe: entry.recipe,
+        name: entry.name,
+        costText: costText(entry.cost),
+        ready: reason === null,
+        note: reason,
+      } satisfies CraftRow,
+    };
+  });
+  // Ready first, table order within each group.
+  rows.sort((a, b) => Number(b.row.ready) - Number(a.row.ready) || a.index - b.index);
+  return rows.map((r) => r.row);
+}
+
