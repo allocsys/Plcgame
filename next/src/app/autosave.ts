@@ -7,15 +7,30 @@
 //   data) is never overwritten: boot falls back to a fresh
 //   island with autosave blocked, and the stored text stays
 //   byte-for-byte untouched until the player explicitly starts
-//   a new game (which removes the key first).
+//   a new game (which backs it up, then removes the key).
+// - A save that parses but crashes the sim in its first steps is
+//   treated the same way (#267): the game never starts from it.
+// - New game keeps the run it replaces under BACKUP_KEY, and
+//   Menu > Restore previous run swaps it back (#267).
+// - A write that stops reaching storage is reported once, and
+//   again when writes work again (#267).
 // - Scenario runs (perf gate) never write a save.
 // - A throwing/rejecting storage backend never crashes a frame.
 import type { StorageAdapter } from "../platform/types.ts";
-import { SAVE_KEY, parseSave, serializeSave } from "../sim/save.ts";
+import { BACKUP_KEY, SAVE_KEY, parseSave, serializeSave } from "../sim/save.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
+import { step } from "../sim/step.ts";
 
 export const AUTOSAVE_MS = 30_000;
+// Steps a loaded save is run through, on a second copy, before the
+// game starts from it.
+export const BOOT_CHECK_STEPS = 120;
+
+export const SAVE_FAILED_NOTICE =
+  "Could not store your progress: this device is blocking or out of storage. " +
+  "Closing the game now would lose this run.";
+export const SAVE_RECOVERED_NOTICE = "Saving works again.";
 
 export interface BootResult {
   state: SimState;
@@ -25,28 +40,117 @@ export interface BootResult {
   saveBlocked: boolean;
   // True when there was no save at all: show character creation.
   freshGame: boolean;
+  // True when a readable previous run is stored for Restore.
+  hasBackup: boolean;
 }
+
+// Runs a second copy of the save through its first steps so a save
+// that validates but crashes the sim is caught before play starts.
+function crashOnLoad(saved: string, run: typeof step): string | null {
+  const copy = parseSave(saved);
+  if (!copy.ok) return copy.reason;
+  try {
+    for (let n = 0; n < BOOT_CHECK_STEPS; n++) run(copy.state, []);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "unknown error";
+  }
+}
+
+async function hasReadableBackup(storage: StorageAdapter): Promise<boolean> {
+  try {
+    const text = await storage.get(BACKUP_KEY);
+    return text !== null && parseSave(text).ok;
+  } catch {
+    return false;
+  }
+}
+
+// A backup with more progress than the save being replaced stays: a
+// second New game tap must not overwrite the real run with an empty island.
+async function shouldBackUp(storage: StorageAdapter, current: string): Promise<boolean> {
+  const old = await storage.get(BACKUP_KEY);
+  if (old === null) return true;
+  const oldSave = parseSave(old);
+  if (!oldSave.ok) return true;
+  const now = parseSave(current);
+  return now.ok && now.state.step >= oldSave.state.step;
+}
+
+// New game never loses a run to a mis-tap (#267): the save it replaces
+// is kept under BACKUP_KEY first. A backup that cannot be written never
+// blocks starting over.
+export async function discardSave(storage: StorageAdapter): Promise<void> {
+  try {
+    const current = await storage.get(SAVE_KEY);
+    if (current !== null && (await shouldBackUp(storage, current))) {
+      await storage.set(BACKUP_KEY, current);
+    }
+  } catch {
+    // starting over still goes ahead
+  }
+  await storage.remove(SAVE_KEY);
+}
+
+// Swaps the stored save and its backup, so nothing is lost either way.
+// False, with nothing changed, when there is no readable backup.
+export async function restorePrevious(storage: StorageAdapter): Promise<boolean> {
+  try {
+    const backup = await storage.get(BACKUP_KEY);
+    if (backup === null || !parseSave(backup).ok) return false;
+    const current = await storage.get(SAVE_KEY);
+    if (current !== null) await storage.set(BACKUP_KEY, current);
+    try {
+      await storage.set(SAVE_KEY, backup);
+    } catch (error) {
+      await storage.set(BACKUP_KEY, backup); // put the backup back as it was
+      throw error;
+    }
+    if (current === null) await storage.remove(BACKUP_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const blockedNotice = (why: string, backup: boolean): string =>
+  `Could not load the save: ${why}. Autosave is off so it stays untouched; ` +
+  `Menu > ${backup ? "Restore previous run or " : ""}New game starts over.`;
 
 export async function bootState(
   storage: StorageAdapter,
-  opts: { fresh: boolean; seed: number },
+  opts: { fresh: boolean; seed: number; runStep?: typeof step },
 ): Promise<BootResult> {
-  if (opts.fresh) await storage.remove(SAVE_KEY);
+  if (opts.fresh) await discardSave(storage);
   const saved = opts.fresh ? null : await storage.get(SAVE_KEY);
+  const hasBackup = await hasReadableBackup(storage);
   if (!saved) {
-    return { state: createState(opts.seed), notice: null, saveBlocked: false, freshGame: true };
+    return {
+      state: createState(opts.seed), notice: null, saveBlocked: false, freshGame: true, hasBackup,
+    };
   }
   const loaded = parseSave(saved);
   if (loaded.ok) {
-    return { state: loaded.state, notice: "Save loaded.", saveBlocked: false, freshGame: false };
+    const crash = crashOnLoad(saved, opts.runStep ?? step);
+    if (crash === null) {
+      return {
+        state: loaded.state, notice: "Save loaded.", saveBlocked: false, freshGame: false, hasBackup,
+      };
+    }
+    return {
+      state: createState(opts.seed),
+      notice: blockedNotice(`it crashed the game (${crash})`, hasBackup),
+      saveBlocked: true,
+      freshGame: false,
+      hasBackup,
+    };
   }
   return {
     state: createState(opts.seed),
-    notice:
-      `Could not load the save: ${loaded.reason}. ` +
-      "Autosave is off so it stays untouched; Menu > New game starts over.",
+    notice: blockedNotice(loaded.reason, hasBackup),
     saveBlocked: true,
     freshGame: false,
+    hasBackup,
   };
 }
 
@@ -71,7 +175,9 @@ export async function bootFromParams(
 ): Promise<BootResult> {
   const seed = seedFromParams(params);
   if (inScenario) {
-    return { state: createState(seed), notice: null, saveBlocked: false, freshGame: false };
+    return {
+      state: createState(seed), notice: null, saveBlocked: false, freshGame: false, hasBackup: false,
+    };
   }
   return bootState(storage, { fresh: params.get("new") === "1", seed });
 }
@@ -91,16 +197,35 @@ export function createAutosave(deps: {
   blocked?: boolean;
   scenario?: boolean;
   startMs: number;
+  // Told once when writes stop reaching storage (a rejected write, or a
+  // backend that only keeps memory) and once when they work again (#267).
+  onWriteFailure?: () => void;
+  onWriteRecovered?: () => void;
 }): Autosave {
   const blocked = deps.blocked === true || deps.scenario === true;
   let nextAt = deps.startMs + AUTOSAVE_MS;
+  let failing = false;
+  const report = (ok: boolean): void => {
+    if (ok === !failing) return; // no change since the last write
+    failing = !ok;
+    try {
+      if (ok) deps.onWriteRecovered?.();
+      else deps.onWriteFailure?.();
+    } catch {
+      // a notice must never crash a frame
+    }
+  };
   const saveNow = (): boolean => {
     if (blocked) return false;
     try {
       void Promise.resolve(
         deps.storage.set(SAVE_KEY, serializeSave(deps.getState())),
+      ).then(
+        () => report(deps.storage.persistent?.() !== false),
+        () => report(false),
       ).catch(() => undefined);
     } catch {
+      report(false);
       return false; // a broken backend must not crash the frame
     }
     return true;

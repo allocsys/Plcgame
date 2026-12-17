@@ -19,8 +19,11 @@ import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
 import { hashState } from "../sim/hash.ts";
-import { SAVE_KEY, serializeSave } from "../sim/save.ts";
-import { bootFromParams, createAutosave } from "./autosave.ts";
+import { serializeSave } from "../sim/save.ts";
+import {
+  SAVE_FAILED_NOTICE, SAVE_RECOVERED_NOTICE, bootFromParams, createAutosave, discardSave,
+  restorePrevious,
+} from "./autosave.ts";
 import { timeScaleFor } from "../sim/sleep.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
@@ -82,6 +85,8 @@ async function main(): Promise<void> {
   const autosave = createAutosave({
     storage: platform.storage, getState: () => state,
     blocked: saveBlocked, scenario: inScenario, startMs: performance.now(),
+    onWriteFailure: () => hud.notice(SAVE_FAILED_NOTICE),
+    onWriteRecovered: () => hud.notice(SAVE_RECOVERED_NOTICE),
   });
   const saveNow = (): void => { autosave.saveNow(); };
   const hud = createHud(hudRoot, heroId, {
@@ -90,11 +95,21 @@ async function main(): Promise<void> {
       platform.haptics.tap();
     },
     onNewGame: (seed) => {
-      void platform.storage.remove(SAVE_KEY).then(() => {
+      void discardSave(platform.storage).then(() => {
         const url = new URL(location.href);
         url.searchParams.delete("new");
         if (seed === null) url.searchParams.delete("seed");
         else url.searchParams.set("seed", String(seed));
+        location.href = url.toString();
+      });
+    },
+    backupAvailable: () => boot.hasBackup,
+    onRestore: () => {
+      void restorePrevious(platform.storage).then((ok) => {
+        if (!ok) { hud.notice("No readable previous run to restore."); return; }
+        const url = new URL(location.href);
+        url.searchParams.delete("new");
+        url.searchParams.delete("seed");
         location.href = url.toString();
       });
     },

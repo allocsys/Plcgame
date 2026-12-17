@@ -32,6 +32,9 @@ export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
 export interface HudCallbacks {
   onCommand(command: Command): void;
   onNewGame(seed: number | null): void;
+  // The run New game replaced (#267): Menu offers a swap back while one is stored.
+  backupAvailable?(): boolean;
+  onRestore?(): void;
   onFollow(): void;
   // Story director settings + free-form say (S5-T3).
   directorConfig(): DirectorConfig;
@@ -269,6 +272,12 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         cb.onNewGame(seedInput.value.trim() && Number.isFinite(parsed) ? Math.floor(parsed) : null);
       }));
       sheetBody.append(seedRow);
+      if (cb.backupAvailable?.()) {
+        const backupRow = el("div", "hud-row");
+        backupRow.append(el("span", "hud-row-main", "Previous run kept as a backup"),
+          rowButton("Restore", () => cb.onRestore?.()));
+        sheetBody.append(backupRow);
+      }
       sheetBody.append(el("p", "hud-empty",
         "Tap ground to walk, tap a thing to use it, long-press for more. Menus never pause the world."));
       sheetBody.append(el("p", "hud-empty",

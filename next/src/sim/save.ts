@@ -23,6 +23,8 @@ import { siteSpawns } from "../rules/sites.ts";
 
 export const SAVE_VERSION = 1;
 export const SAVE_KEY = "plcgame-next-save-v1";
+// The run that New game replaced (#267); Menu > Restore previous run swaps it back.
+export const BACKUP_KEY = "plcgame-next-save-v1-backup";
 
 export interface SaveEnvelope {
   version: number;

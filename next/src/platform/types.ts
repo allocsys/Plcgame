@@ -10,6 +10,10 @@ export interface StorageAdapter {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
+  // False once writes only reach memory (a refused or full backend fell
+  // back to it): the save will not outlive this session. Absent means the
+  // adapter has no such failure mode (#267).
+  persistent?(): boolean;
 }
 
 // Sound effects by name. Slice 1 ships a silent stub; real sounds land
