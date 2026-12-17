@@ -87,8 +87,8 @@ export const conductLine = (conduct: ConductState): string => ({
   tyrannical: "They read you as tyrannical — obedience is fear, not trust.",
 }[conductLabel(conduct)] ?? conductLabel(conduct));
 
-// Crisis thresholds (old conductRisk; mutiny is not ported this
-// slice, theft/desertion are -- see sim/crisis.ts).
+// Crisis thresholds (old conductRisk) -- see sim/crisis.ts and
+// sim/mutiny.ts.
 export const conductRisk = (conduct: ConductState): {
   theft: boolean; desertion: boolean; crisisLoyalty: boolean;
 } => ({

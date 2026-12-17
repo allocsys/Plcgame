@@ -359,7 +359,7 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     heroId, playerId, "hero",
     generated.start[0] + 0.5, generated.start[1] + 0.5, HERO_SPEED, "You",
   );
-  hero.background = "castaway"; // character creation is later parity
+  hero.background = "castaway"; // default until createCharacter
   state.actors.push(hero);
   for (const spawn of spawnEntities(state.world)) {
     state.entities.push(makeEntity(allocateId(state), spawn.kind, spawn.x, spawn.y, spawn.tile, spawn.stocks));

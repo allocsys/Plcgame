@@ -172,6 +172,34 @@ const CHECKLIST: [string, [string, string, string][]][] = [
     ["death ending", "sim/endings.test.ts",
       "death ending when nobody is left; promotion when a companion remains"],
   ]],
+  ["character creation", [
+    ["sheet applies once", "sim/endings.test.ts",
+      "character creation applies at new game and refuses late/overspent"],
+  ]],
+  ["mutiny", [
+    ["warning and let-go", "sim/endings.test.ts",
+      "mutiny: threshold, let-go with supporters, takeover"],
+    ["takeover", "sim/mutiny.test.ts",
+      "mutiny: an ignored warning with supporters hands the party to the mutineer"],
+  ]],
+  ["water purification", [
+    ["boiling dirty water", "sim/items.test.ts",
+      "water: drink from the lake, fill dirty, boil carried water safe"],
+  ]],
+  ["rationing", [
+    ["policy judged at meals", "sim/relations.test.ts",
+      "rationing judged once at a shared meal; toggling cannot farm it"],
+    ["shared pool", "sim/relations.test.ts",
+      "hero eating beside the party shares the pool under the policy"],
+  ]],
+  ["persuasion", [
+    ["refusal", "sim/relations.test.ts",
+      "persuasion: contested dangerous order refuses with reasons, then waits"],
+    ["counter-offer", "sim/relations.test.ts",
+      "persuasion: counter-offer is stored and acceptable without a re-roll"],
+    ["dialogue proposals", "sim/relations.test.ts",
+      "dialogue proposals: share food, ask to share, ask to rest"],
+  ]],
 ];
 
 const testsDir = new URL("./", import.meta.url);
@@ -185,7 +213,7 @@ function declaredTests(file: string): string[] {
 }
 
 test("parity checklist: every item maps to real named tests", () => {
-  assert.equal(CHECKLIST.length, 15, "checklist item count (plan.md Slice 6)");
+  assert.equal(CHECKLIST.length, 20, "checklist item count (plan.md Slice 6)");
   const seenItems = new Set<string>();
   const cache = new Map<string, string[]>();
   for (const [item, facets] of CHECKLIST) {
