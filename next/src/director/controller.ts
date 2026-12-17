@@ -137,6 +137,7 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
   ): void {
     if (inFlight?.token !== flight.token) return; // superseded/timed out
     inFlight = null;
+    deps.enqueue({ kind: "directorSettle", slot: flight.slot });
     const state = deps.getState();
     if (dayAtStep(state.step) !== flight.day) return; // late: new day covers it
     const parsed = parseBeatBatch(raw, {
@@ -222,6 +223,28 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
     enqueueBatch(fallbackBatch(summary), "fallback");
   }
 
+  // A slot claimed today that this controller never started was
+  // in flight when the page reloaded: its answer is gone, so the
+  // fallback table covers it (no second provider call).
+  function recoverLostCalls(): void {
+    const state = deps.getState();
+    const day = dayAtStep(state.step);
+    const director = state.director;
+    if (!director || director.callDay !== day) return;
+    for (const slot of ["dawn", "event"] as const) {
+      const open = slot === "dawn" ? director.dawnOpen : director.eventOpen;
+      const startedDay = slot === "dawn" ? dawnStartedDay : eventStartedDay;
+      if (!open || startedDay === day) continue;
+      if (slot === "dawn") dawnStartedDay = day;
+      else eventStartedDay = day;
+      const summary = buildSummary(state, {
+        reason: slot === "dawn" ? "dawn" : "bigEvent", recentEvents: recent,
+      });
+      enqueueBatch(fallbackBatch(summary), "fallback");
+      deps.enqueue({ kind: "directorSettle", slot });
+    }
+  }
+
   let sayInFlight = false;
   function say(text: string): void {
     const line = text.replace(/\s+/g, " ").trim().slice(0, 200);
@@ -269,6 +292,7 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
         }
         bigEvent ??= bigEventOf(event);
       }
+      recoverLostCalls();
       if (queued && !inFlight) {
         const { label, day } = queued;
         queued = null;

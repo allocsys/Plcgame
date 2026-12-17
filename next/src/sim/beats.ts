@@ -82,6 +82,8 @@ export function applyDirectorCall(
     director.callDay = day;
     director.dawnCalls = 0;
     director.eventCalls = 0;
+    director.dawnOpen = false;
+    director.eventOpen = false;
   }
   const used = slot === "dawn" ? director.dawnCalls : director.eventCalls;
   if (used >= 1 || director.dawnCalls + director.eventCalls >= 2) {
@@ -91,9 +93,22 @@ export function applyDirectorCall(
     });
     return;
   }
-  if (slot === "dawn") director.dawnCalls += 1;
-  else director.eventCalls += 1;
+  if (slot === "dawn") {
+    director.dawnCalls += 1;
+    director.dawnOpen = true;
+  } else {
+    director.eventCalls += 1;
+    director.eventOpen = true;
+  }
   events.push({ type: "directorCall", slot, day });
+}
+
+// directorSettle command: the slot's answer (or its fallback) is
+// in the command stream, so a reload need not cover it.
+export function applyDirectorSettle(state: SimState, slot: "dawn" | "event"): void {
+  ensureDirector(state);
+  if (slot === "dawn") state.director.dawnOpen = false;
+  else if (slot === "event") state.director.eventOpen = false;
 }
 
 export function applyNarrate(
