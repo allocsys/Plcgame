@@ -31,33 +31,33 @@ test("starting needs match the old makeActor (80/80/80, energy 90, full hp)", ()
   });
 });
 
-test("awake drain rates are the old RATE values per tick", () => {
+test("awake drain rates are the RATE values per tick (retuned S3-T6)", () => {
   const deltas = needDeltasPerTick({ daylight: 1 });
-  assert.equal(deltas.hunger, -RATE.hunger); // 1.2
-  assert.equal(deltas.thirst, -RATE.thirst); // 1.5
-  assert.equal(deltas.energy, -RATE.energy); // 1
+  assert.equal(deltas.hunger, -RATE.hunger); // 1.7 since S3-T6
+  assert.equal(deltas.thirst, -RATE.thirst); // 2.1 since S3-T6
+  assert.equal(deltas.energy, -RATE.energy); // 1.25 since S3-T6
   assert.equal(deltas.warmth, WARM.day); // +1 in full daylight
 });
 
 test("moving and overheating bend energy and thirst (old tickOne)", () => {
-  assert.ok(near(needDeltasPerTick({ moving: true }).energy, -1.2));
+  assert.ok(near(needDeltasPerTick({ moving: true }).energy, -RATE.energy * 1.2));
   const hot = needDeltasPerTick({ overheating: true });
-  assert.ok(near(hot.thirst, -1.5 * 1.25));
-  assert.ok(near(hot.energy, -1.2));
+  assert.ok(near(hot.thirst, -RATE.thirst * 1.25));
+  assert.ok(near(hot.energy, -RATE.energy * 1.2));
 });
 
 test("sleep halves hunger/thirst drain and restores energy by rest quality", () => {
   const rough = needDeltasPerTick({ sleeping: true, daylight: 0 });
-  assert.ok(near(rough.hunger, -0.6));
-  assert.ok(near(rough.thirst, -0.75));
-  assert.ok(near(rough.energy, RATE.sleepEnergy * RATE.sleepRough)); // 3 on bare ground
+  assert.ok(near(rough.hunger, -RATE.hunger / 2));
+  assert.ok(near(rough.thirst, -RATE.thirst / 2));
+  assert.ok(near(rough.energy, RATE.sleepEnergy * RATE.sleepRough)); // 2 on bare ground since S3-T6
   const snug = needDeltasPerTick({ sleeping: true, restQuality: 1.25 });
-  assert.ok(near(snug.energy, 7.5));
+  assert.ok(near(snug.energy, RATE.sleepEnergy * 1.25));
   // Weather rest penalty applies unsheltered only.
   const wet = needDeltasPerTick({ sleeping: true, weatherRestMul: 0.5 });
-  assert.ok(near(wet.energy, 1.5));
+  assert.ok(near(wet.energy, RATE.sleepEnergy * RATE.sleepRough * 0.5));
   const covered = needDeltasPerTick({ sleeping: true, weatherRestMul: 0.5, sheltered: true });
-  assert.ok(near(covered.energy, 3));
+  assert.ok(near(covered.energy, RATE.sleepEnergy * RATE.sleepRough));
 });
 
 test("warmth follows daylight, fire, shelter and clothing (old WARM formula)", () => {

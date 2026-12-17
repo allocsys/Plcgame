@@ -116,7 +116,7 @@ test("sim: set a snare, check it later, take the catch; trap wears out", () => {
   actor.y = spot.y;
   actor.inv = { snare: 1 };
   step(state, [{ kind: "use", actor: actor.id, item: "snare" }]);
-  run(state, 400);
+  run(state, 800); // settrap is a 26s long action since S3-T6
   const trap = state.entities.find((e) => e.kind === "trap");
   assert.ok(trap, "trap entity set");
   assert.equal(actor.inv.snare ?? 0, 0, "snare spent");
@@ -125,7 +125,7 @@ test("sim: set a snare, check it later, take the catch; trap wears out", () => {
   trap.setStep = state.step - 24 * STEPS_PER_OLD_TICK;
   const before = actor.inv.meat ?? 0;
   step(state, [{ kind: "interact", actor: actor.id, target: trap.id }]);
-  const events = run(state, 400);
+  const events = run(state, 800); // checktrap is 20s since S3-T6
   const outcome = trapOutcome({
     seed: state.seed, kind: "snare", tileX: Math.floor(trap.x), tileY: Math.floor(trap.y),
     setTick: (trap.setStep - 0) / STEPS_PER_OLD_TICK, atTick: state.step / STEPS_PER_OLD_TICK,
@@ -139,7 +139,7 @@ test("sim: set a snare, check it later, take the catch; trap wears out", () => {
   trap.usesLeft = 1;
   trap.setStep = state.step;
   step(state, [{ kind: "interact", actor: actor.id, target: trap.id }]);
-  run(state, 400);
+  run(state, 800);
   assert.ok(!state.entities.some((e) => e.kind === "trap"), "trap broke after last check");
 });
 
@@ -206,10 +206,10 @@ test("dog: arrives day 3, feeding tames, follows, stays on order", () => {
   assert.equal(state.dog.following, false);
   const stayX = dogEnt.x;
   const stayY = dogEnt.y;
-  actor.x += 4;
+  actor.x += 6;
   run(state, 200);
   assert.ok(Math.hypot(dogEnt.x - stayX, dogEnt.y - stayY) < 4, "stayed near the spot");
-  assert.ok(Math.hypot(dogEnt.x - actor.x, dogEnt.y - actor.y) > 2.5, "did not follow");
+  assert.ok(Math.hypot(dogEnt.x - actor.x, dogEnt.y - actor.y) > 3, "did not follow");
 });
 
 test("predators: first at-risk night is tracks and a howl only", () => {

@@ -287,8 +287,16 @@ export function wxAtTick(seed: number, tick: number): WeatherEffects {
   return row;
 }
 
+// The sim asks for the sky several times a step (needs, fire,
+// predators); a one-entry memo on (seed, step) serves them all. The
+// row is frozen: it is shared, and weather is derived, never edited.
+let wxMemo: { seed: number; step: number; row: WeatherEffects } | null = null;
+
 export function wxAtStep(seed: number, step: number): WeatherEffects {
-  return wxAtTick(seed, tickAtStep(step));
+  if (wxMemo && wxMemo.seed === seed && wxMemo.step === step) return wxMemo.row;
+  const row = Object.freeze(wxAtTick(seed, tickAtStep(step)));
+  wxMemo = { seed, step, row };
+  return row;
 }
 
 // What to say when the sky changes (old turnNote).

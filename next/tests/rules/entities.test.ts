@@ -53,10 +53,10 @@ test("entities spawn deterministically from terrain, same seed same things", () 
   }
 });
 
-test("depletion stocks port the old caps and regrowth, rescaled", () => {
-  assert.deepEqual({ ...STOCKS.forage }, { cap: 4, back: 12 });
-  assert.deepEqual({ ...STOCKS.chop }, { cap: 6, back: 16 });
-  assert.deepEqual({ ...STOCKS.fish }, { cap: 6, back: 8 });
+test("depletion stocks: old caps, regrowth retuned slower in S3-T6", () => {
+  assert.deepEqual({ ...STOCKS.forage }, { cap: 4, back: 24 });
+  assert.deepEqual({ ...STOCKS.chop }, { cap: 6, back: 32 });
+  assert.deepEqual({ ...STOCKS.fish }, { cap: 6, back: 16 });
   assert.deepEqual({ ...STOCKS.gather }, { cap: 6, back: 48 });
 
   const stock = fullStock("chop");
@@ -64,8 +64,8 @@ test("depletion stocks port the old caps and regrowth, rescaled", () => {
   for (let n = 0; n < 6; n++) takeStock(stock, "chop", 0);
   assert.equal(stockAvailable(stock, "chop", 0), 0);
   assert.equal(stockSpent(stock, "chop", 0), true);
-  // One unit back every 16 old ticks.
-  const back = 16 * STEPS_PER_OLD_TICK;
+  // One unit back every `back` old ticks (32 for chop since S3-T6).
+  const back = (STOCKS.chop?.back ?? 0) * STEPS_PER_OLD_TICK;
   assert.equal(stockSpent(stock, "chop", back - 1), true);
   assert.equal(stockAvailable(stock, "chop", back), 1);
   assert.equal(stockSpent(stock, "chop", back), false);

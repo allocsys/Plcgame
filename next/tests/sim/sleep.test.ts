@@ -32,10 +32,16 @@ test("sleep order: falls asleep, energy recovers, wakes rested at full", () => {
   assert.ok(events.some((e) => e.type === "fellAsleep"));
   assert.equal(actor.asleep, true);
   assert.equal(timeScaleFor(state), 8);
-  // Rough ground restores 3 energy per old tick (750 steps): 60 to go
-  // is 20 ticks, 15000 steps; run past it and expect a rested wake.
+  // Rough ground restores RATE.sleepEnergy * sleepRough per old tick
+  // (2 since S3-T6): 60 to go is 30 ticks, 22500 steps, longer when
+  // weather bends rest; run past it and expect a rested wake.
+  // Hunger/thirst start full enough that
+  // no critical need wakes him first.
+  actor.needs.hunger = 100;
+  actor.needs.thirst = 100;
+  actor.needs.warmth = 100;
   const slept = [];
-  for (let n = 0; n < 16000 && actor.asleep; n++) slept.push(...step(state, []));
+  for (let n = 0; n < 30000 && actor.asleep; n++) slept.push(...step(state, []));
   const woke = slept.find((e) => e.type === "woke");
   assert.ok(woke && woke.type === "woke" && woke.reason === "rested");
   assert.equal(actor.asleep, false);

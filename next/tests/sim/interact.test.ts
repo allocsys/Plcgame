@@ -84,7 +84,7 @@ test("tap water: walk to the bank and drink", () => {
   interact(state, water.id);
   const events = runUntilIdle(state);
   assert.ok(events.some((e) => e.type === "actionStarted" && e.action === "drink"));
-  assert.ok(actor.needs.thirst > 60, String(actor.needs.thirst));
+  assert.ok(actor.needs.thirst > 30, String(actor.needs.thirst)); // 10 + DRINK_GAIN 28 (S3-T6), minus drain
   // He stands on land, within water reach of the source.
   assert.notEqual(state.world.tiles[Math.floor(actor.y)]?.[Math.floor(actor.x)], "W");
   assert.ok(Math.hypot(actor.x - water.x, actor.y - water.y) <= 1.6);

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { actionDef } from "../../src/rules/actions.ts";
+import { ITEMS } from "../../src/rules/items.ts";
+import { DRINK_GAIN } from "../../src/rules/needs.ts";
 import { passable } from "../../src/rules/terrain.ts";
 import { actionProgress, dangerInterrupt } from "../../src/sim/actions.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
@@ -60,25 +63,27 @@ function run(state: SimState, steps: number): SimEvent[] {
   return events;
 }
 
-test("an action completes in exactly its duration in steps (drink: 3s = 60)", () => {
+test("an action completes in exactly its duration in steps (drink)", () => {
   const state = createState(7);
   const actor = hero(state);
   actor.needs.thirst = 10;
   actor.water.clean = 1; // carried clean water, drunk first
+  const total = (actionDef("drink")?.seconds ?? 0) * 20;
   const started = doAction(state, "drink");
-  assert.ok(started.some((e) => e.type === "actionStarted" && e.totalSteps === 60));
+  assert.ok(started.some((e) => e.type === "actionStarted" && e.totalSteps === total));
   assert.equal(actor.action?.progressSteps, 1); // the starting step counts
-  assert.equal(actionProgress(actor), 1 / 60);
-  const almost = run(state, 58);
+  assert.equal(actionProgress(actor), 1 / total);
+  const almost = run(state, total - 2);
   assert.ok(!almost.some((e) => e.type === "actionCompleted"));
-  assert.equal(actor.action?.progressSteps, 59);
+  assert.equal(actor.action?.progressSteps, total - 1);
   const done = run(state, 1);
   assert.ok(done.some((e) => e.type === "actionCompleted" && e.action === "drink"));
   assert.equal(actor.action, null);
   assert.equal(actor.order, null);
   assert.equal(actionProgress(actor), null);
-  // Drink restores the old DRINK amount, minus a minute of drain.
-  assert.ok(actor.needs.thirst > 69 && actor.needs.thirst <= 70, String(actor.needs.thirst));
+  // Drink restores DRINK_GAIN (28 since S3-T6), minus the drain meanwhile.
+  assert.ok(actor.needs.thirst > 10 + DRINK_GAIN - 1 && actor.needs.thirst <= 10 + DRINK_GAIN,
+    String(actor.needs.thirst));
 });
 
 test("eat restores hunger through the effect table", () => {
@@ -88,8 +93,10 @@ test("eat restores hunger through the effect table", () => {
   actor.inv = { cooked: 1 };
   actor.stacks = [{ item: "cooked", count: 1, stockedStep: 0 }];
   doAction(state, "eat");
-  run(state, 59);
-  assert.ok(actor.needs.hunger > 59 && actor.needs.hunger <= 60, String(actor.needs.hunger));
+  run(state, (actionDef("eat")?.seconds ?? 0) * 20);
+  const gain = ITEMS.cooked?.eat?.gain ?? 0; // 18 since S3-T6
+  assert.ok(actor.needs.hunger > 20 + gain - 1 && actor.needs.hunger <= 20 + gain,
+    String(actor.needs.hunger));
 });
 
 test("skill shortens a worky action in the sim (building 10: chop at half time)", () => {
@@ -97,9 +104,10 @@ test("skill shortens a worky action in the sim (building 10: chop at half time)"
   const actor = hero(state);
   actor.skillXp = { building: 1000 }; // level 10
   placeOn(state, "F");
+  const half = ((actionDef("chop")?.seconds ?? 0) * 20) / 2;
   const events = doAction(state, "chop");
-  assert.ok(events.some((e) => e.type === "actionStarted" && e.totalSteps === 90));
-  run(state, 89);
+  assert.ok(events.some((e) => e.type === "actionStarted" && e.totalSteps === half));
+  run(state, half - 1);
   assert.equal(actor.action, null);
 });
 
@@ -107,7 +115,7 @@ test("a new move order interrupts mid-action and banks kept progress", () => {
   const state = createState(7);
   const actor = hero(state);
   placeOn(state, "F");
-  doAction(state, "chop"); // 180 steps, keepProgress
+  doAction(state, "chop"); // keepProgress, retuned duration S3-T6
   run(state, 49); // 50 steps of progress
   // A passable neighbouring tile centre to walk to.
   let target = { x: actor.x, y: actor.y };
@@ -131,8 +139,8 @@ test("a new move order interrupts mid-action and banks kept progress", () => {
   const restarted = doAction(state, "chop");
   assert.ok(restarted.some((e) => e.type === "actionStarted" && e.resumedSteps === 50));
   assert.equal(hero(state).action?.progressSteps, 51);
-  run(state, 129);
-  assert.equal(actor.action, null); // completed after 130 more steps
+  run(state, (actionDef("chop")?.seconds ?? 0) * 20 - 51);
+  assert.equal(actor.action, null); // completed on the last remaining step
   assert.equal(actor.keptProgress["chop"], undefined);
 });
 
@@ -221,11 +229,12 @@ test("danger interrupts work through the placeholder hook (predators, Slice 3)",
 test("progress fraction is exposed for the ring and survives a reload", () => {
   const state = createState(7);
   const actor = hero(state);
-  doAction(state, "shelter"); // 360 steps
-  run(state, 89);
+  doAction(state, "shelter");
+  const total = (actionDef("shelter")?.seconds ?? 0) * 20;
+  run(state, total / 4 - 1);
   assert.equal(actionProgress(actor), 0.25);
   const reloaded = JSON.parse(JSON.stringify(state)) as SimState;
   assert.equal(actionProgress(hero(reloaded)), 0.25);
-  run(reloaded, 270);
+  run(reloaded, total - total / 4);
   assert.equal(hero(reloaded).action, null);
 });

@@ -16,35 +16,21 @@ function def(id: string): ActionDef {
   return found;
 }
 
-test("duration table matches plan.md 12.5", () => {
+test("duration table: 12.5 starting values retuned in S3-T6 (12.3)", () => {
+  // Quick 7s, short 20s, long 26s, hunt 36s, shelter 52s: work takes
+  // long enough that keeping alive fills 40-70% of waking time in the
+  // balance harness (tools/balance-report.md).
   const expected: Record<string, number> = {
-    drink: 3,
-    eat: 3,
-    stoke: 3,
-    fill: 3,
-    forage: 6,
-    gather: 6,
-    dig: 6,
-    boil: 6,
-    cook: 6,
-    chop: 9,
-    fish: 9,
-    fire: 9,
-    hunt: 12,
-    shelter: 18,
+    drink: 7, eat: 7, stoke: 7, fill: 7,
+    forage: 20, gather: 20, dig: 20, boil: 20, cook: 20,
+    chop: 26, fish: 26, fire: 26,
+    hunt: 36,
+    shelter: 52,
     // No 12.5 row: make takes the long tier (old 3 ticks), pickup and
     // light the quick tier, treat the short tier (old 2 ticks).
-    make: 9,
-    pickup: 3,
-    light: 3,
-    treat: 6,
+    make: 26, pickup: 7, light: 7, treat: 20,
     // Traps/clothing/dog (S3-T3/T4): set old 3 ticks, check old 2.
-    settrap: 9,
-    checktrap: 6,
-    wear: 3,
-    feeddog: 3,
-    dogstay: 3,
-    dogfollow: 3,
+    settrap: 26, checktrap: 20, wear: 7, feeddog: 7, dogstay: 7, dogfollow: 7,
   };
   assert.deepEqual(Object.keys(ACTION_DEFS).sort(), Object.keys(expected).sort());
   for (const [id, seconds] of Object.entries(expected)) {
@@ -76,14 +62,15 @@ test("keepProgress is per-action data: standing work keeps, fleeting work does n
 });
 
 test("each skill level takes 5% off the time, floored at half (old ticksFor)", () => {
-  const chop = def("chop"); // 180 steps base
-  assert.equal(actionDurationSteps(chop, 1), Math.round(180 * 0.95));
-  assert.equal(actionDurationSteps(chop, 4), Math.round(180 * 0.8));
+  const chop = def("chop");
+  const base = chop.seconds * 20;
+  assert.equal(actionDurationSteps(chop, 1), Math.round(base * 0.95));
+  assert.equal(actionDurationSteps(chop, 4), Math.round(base * 0.8));
   // Level 10 would be exactly half; beyond that the floor holds.
-  assert.equal(actionDurationSteps(chop, 10), 90);
-  assert.equal(actionDurationSteps(chop, 20), 90);
+  assert.equal(actionDurationSteps(chop, 10), base / 2);
+  assert.equal(actionDurationSteps(chop, 20), base / 2);
   // No skill helps a drink.
-  assert.equal(actionDurationSteps(def("drink"), 10), 60);
+  assert.equal(actionDurationSteps(def("drink"), 10), def("drink").seconds * 20);
 });
 
 test("skill levels come from xp at 10 * level^2, capped at 10 (old character.js)", () => {
@@ -116,17 +103,19 @@ test("pace: strain, gloom and weather slow worky actions, bounded 0.7..2 (old pa
 
 test("bad conditions stretch an action at most to double (old ticksFor cap)", () => {
   const chop = def("chop");
-  assert.equal(actionDurationSteps(chop, 0, { injury: 3, gloom: 1, weatherWork: 1 }), 360);
+  const base = chop.seconds * 20;
+  assert.equal(actionDurationSteps(chop, 0, { injury: 3, gloom: 1, weatherWork: 1 }), base * 2);
   // Skill and pace combine as (1 - 0.05 * level) * pace.
-  assert.equal(actionDurationSteps(chop, 2, { injury: 3 }), Math.round(180 * 0.9 * 1.6));
+  assert.equal(actionDurationSteps(chop, 2, { injury: 3 }), Math.round(base * 0.9 * 1.6));
 });
 
 test("quick actions keep the old one-tick rule: only a heavy drag doubles them", () => {
   const stoke = def("stoke");
-  assert.equal(actionDurationSteps(stoke, 0, { injury: 3 }), 60); // not worky, pace 1
+  const base = stoke.seconds * 20;
+  assert.equal(actionDurationSteps(stoke, 0, { injury: 3 }), base); // not worky, pace 1
   // A worky quick action would double at factor >= 1.5; none exist yet, so
   // exercise the rule through a synthetic def.
   const workyQuick: ActionDef = { ...stoke, id: "synthetic", worky: true };
-  assert.equal(actionDurationSteps(workyQuick, 0, { injury: 2 }), 60); // pace 1.4
-  assert.equal(actionDurationSteps(workyQuick, 0, { injury: 3 }), 120); // pace 1.6
+  assert.equal(actionDurationSteps(workyQuick, 0, { injury: 2 }), base); // pace 1.4
+  assert.equal(actionDurationSteps(workyQuick, 0, { injury: 3 }), base * 2); // pace 1.6
 });

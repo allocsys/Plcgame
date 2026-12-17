@@ -30,10 +30,10 @@ import {
 } from "../../src/rules/items.ts";
 import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 
-test("item table ports the old values: food gains, lifetimes, containers, make costs", () => {
-  assert.equal(ITEMS.berries?.eat?.gain, 10);
-  assert.equal(ITEMS.cooked?.eat?.gain, 40);
-  assert.equal(ITEMS.stew?.eat?.gain, 62);
+test("item table: food gains retuned S3-T6; lifetimes, containers, make costs ported", () => {
+  assert.equal(ITEMS.berries?.eat?.gain, 5); // old 10, retuned S3-T6
+  assert.equal(ITEMS.cooked?.eat?.gain, 18); // old 40, retuned S3-T6
+  assert.equal(ITEMS.stew?.eat?.gain, 28); // old 62, retuned S3-T6
   assert.equal(ITEMS.fish?.eat?.cooksTo, "cooked");
   assert.equal(ITEMS.crab?.eat?.risk, 0.45);
   assert.equal(ITEMS.eggs?.eat?.risk, 0.2);
@@ -117,19 +117,19 @@ test("spoilage ages rescale from old ticks: risky and gone boundaries", () => {
   assert.equal(isRottedAge("wood", 1000 * day), false);
 });
 
-test("fire numbers port and rescale: costs, burn, stoke cap, torch", () => {
+test("fire numbers: costs ported, burn/stoke retuned S3-T6, rescaled", () => {
   assert.deepEqual({ ...WOOD }, { fire: 2, shelter: 4, signal: 10, spear: 1, stoke: 1, rack: 4 });
-  assert.equal(FIRE_TICKS, 20);
-  assert.equal(FIRE_BURN_STEPS, 20 * STEPS_PER_OLD_TICK);
-  assert.equal(STOKE_STEPS, 10 * STEPS_PER_OLD_TICK);
+  assert.equal(FIRE_TICKS, 8); // old 20, retuned S3-T6
+  assert.equal(FIRE_BURN_STEPS, FIRE_TICKS * STEPS_PER_OLD_TICK);
+  assert.equal(STOKE_STEPS, 4 * STEPS_PER_OLD_TICK); // old 10, retuned S3-T6
   assert.equal(TORCH_STEPS, 10 * STEPS_PER_OLD_TICK);
-  assert.equal(FIRE_LEVELS[0]?.ticks, 20);
-  assert.equal(FIRE_LEVELS[1]?.ticks, 30); // stone firepit, with buildings
-  // Stoke adds ten ticks, never past a full fire; a fire with fewer
-  // than cap - 5 ticks left is worth a log, a fuller one is not.
+  assert.equal(FIRE_LEVELS[0]?.ticks, FIRE_TICKS);
+  assert.equal(FIRE_LEVELS[1]?.ticks, 12); // stone firepit, with buildings
+  // Stoke adds STOKE_TICKS, never past a full fire; a fire with fewer
+  // than cap - STOKE_SPILL_TICKS left is worth a log, a fuller one is not.
   assert.equal(stokedFuelSteps(0), STOKE_STEPS);
   assert.equal(stokedFuelSteps(FIRE_BURN_STEPS - 1), FIRE_BURN_STEPS);
   assert.equal(canStokeFuel(FIRE_BURN_STEPS), false);
-  assert.equal(canStokeFuel((20 - 5) * STEPS_PER_OLD_TICK), false);
-  assert.equal(canStokeFuel((20 - 6) * STEPS_PER_OLD_TICK), true);
+  assert.equal(canStokeFuel((FIRE_TICKS - 2) * STEPS_PER_OLD_TICK), false);
+  assert.equal(canStokeFuel((FIRE_TICKS - 3) * STEPS_PER_OLD_TICK), true);
 });
