@@ -12,6 +12,7 @@ export type Command =
   | { kind: "stop"; actor: ActorId }
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "craft"; actor: ActorId; recipe: RecipeId }
+  | { kind: "sleep"; actor: ActorId }
   | { kind: "say"; actor: ActorId; text: string };
 
 export type CommandKind = Command["kind"];

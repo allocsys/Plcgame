@@ -127,7 +127,23 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
       startAction(state, actor, command.action, command.target, events);
       return;
     }
+    case "sleep": {
+      // Sleep where they stand until rested, danger, a critical need
+      // or a new order (plan.md 12.16). Ordering sleep while collapsed
+      // turns the collapse into chosen sleep.
+      interruptAction(actor, "newOrder", events);
+      clearMovement(actor);
+      actor.order = { kind: "sleep" };
+      actor.collapseStepsLeft = 0;
+      if (!actor.asleep) {
+        actor.asleep = true;
+        events.push({ type: "fellAsleep", actor: actor.id });
+      }
+      events.push({ type: "orderSet", actor: actor.id, orderKind: "sleep" });
+      return;
+    }
     case "stop": {
+      wakeActor(actor, events);
       interruptAction(actor, "stopped", events);
       actor.order = null;
       clearMovement(actor);

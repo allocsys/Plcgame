@@ -13,7 +13,6 @@ import type { NeedsInputs } from "../rules/needs.ts";
 import {
   COLLAPSE_STEPS,
   LOW,
-  WAKE_GRACE_STEPS,
   NEED_NAMES,
   clampNeed,
   damagePerTick,
@@ -24,6 +23,7 @@ import {
 } from "../rules/needs.ts";
 import { perStep } from "../rules/time-scale.ts";
 import { interruptAction } from "./actions.ts";
+import { CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
 import { nearLitFire } from "./context.ts";
 import { nextFloat } from "./rng.ts";
 import type { SimEvent } from "./events.ts";
@@ -41,8 +41,8 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
     nearFire: nearLitFire(state, actor.x, actor.y) !== null,
     torchLit: actor.torchUntilStep > state.step,
     illness: actor.illness,
-    // Collapse sleep is rough ground (the default) until beds and shelter
-    // land in S2-T8 and restQuality comes from where they sleep.
+    // Sleep is rough ground (the default) until beds and shelter land
+    // with buildings and restQuality comes from where they sleep.
   };
 }
 
@@ -51,14 +51,7 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
 // conditions in Slice 3).
 const ILLNESS_RECOVER_PER_TICK = [0, 0.09, 0.045, 0.018];
 
-// Wake a collapsed actor (collapse timer out, or an order came in).
-export function wakeActor(actor: ActorState, events: SimEvent[]): void {
-  if (!actor.asleep) return;
-  actor.asleep = false;
-  actor.collapseStepsLeft = 0;
-  actor.collapseGraceSteps = WAKE_GRACE_STEPS;
-  events.push({ type: "woke", actor: actor.id });
-}
+export { wakeActor } from "./sleep.ts";
 
 export function updateNeeds(state: SimState, events: SimEvent[]): void {
   for (const actor of state.actors) {
@@ -104,8 +97,21 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       }
     }
 
+    // Sleep by order (S2-T8, plan.md 12.16): wake rested, or when a
+    // need hits critical. Danger and orders wake from sim/sleep.ts
+    // and sim/step.ts. Collapse sleep below runs its own timer.
+    if (actor.asleep && actor.order?.kind === "sleep") {
+      if (needs.energy >= RESTED_ENERGY) wakeActor(actor, events, "rested");
+      else if (
+        needs.hunger <= CRITICAL_NEED ||
+        needs.thirst <= CRITICAL_NEED ||
+        needs.warmth <= CRITICAL_NEED
+      ) {
+        wakeActor(actor, events, "critical");
+      }
+    }
+
     // Exhaustion: collapse and sleep where they stand (old advance()).
-    // Proper sleep, beds and waking rules land in S2-T8.
     if (actor.collapseGraceSteps > 0) actor.collapseGraceSteps -= 1;
     if (!actor.asleep && needs.energy <= 0 && actor.collapseGraceSteps <= 0) {
       interruptAction(actor, "collapsed", events);
@@ -115,7 +121,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       events.push({ type: "collapsed", actor: actor.id });
     } else if (actor.asleep && actor.collapseStepsLeft > 0) {
       actor.collapseStepsLeft -= 1;
-      if (actor.collapseStepsLeft <= 0) wakeActor(actor, events);
+      if (actor.collapseStepsLeft <= 0) wakeActor(actor, events, "collapseEnd");
     }
   }
 }
