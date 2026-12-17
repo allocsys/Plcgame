@@ -11,7 +11,6 @@ import { playEventSounds, selectPlatform } from "../platform/index.ts";
 import type { Camera, Point } from "../render/iso.ts";
 import { screenToTile } from "../render/iso.ts";
 import type { Command } from "../sim/commands.ts";
-import { rawCount } from "../sim/inventory.ts";
 import type { ActorSnapshot } from "../render/interpolate.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
