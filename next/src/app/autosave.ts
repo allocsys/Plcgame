@@ -188,6 +188,12 @@ export interface Autosave {
   tick(nowMs: number): boolean;
   // Immediate write (app hidden). Returns true when issued.
   saveNow(): boolean;
+  // No more writes. New game and Restore change the stored save and
+  // then reload, and unloading fires "app hidden", which would write
+  // the old run straight back over the change.
+  stop(): void;
+  // Undo stop() when there is no reload after all.
+  resume(): void;
   readonly blocked: boolean;
 }
 
@@ -205,6 +211,7 @@ export function createAutosave(deps: {
   const blocked = deps.blocked === true || deps.scenario === true;
   let nextAt = deps.startMs + AUTOSAVE_MS;
   let failing = false;
+  let stopped = false;
   const report = (ok: boolean): void => {
     if (ok === !failing) return; // no change since the last write
     failing = !ok;
@@ -216,7 +223,7 @@ export function createAutosave(deps: {
     }
   };
   const saveNow = (): boolean => {
-    if (blocked) return false;
+    if (blocked || stopped) return false;
     try {
       void Promise.resolve(
         deps.storage.set(SAVE_KEY, serializeSave(deps.getState())),
@@ -233,6 +240,8 @@ export function createAutosave(deps: {
   return {
     blocked,
     saveNow,
+    stop: () => { stopped = true; },
+    resume: () => { stopped = false; },
     tick(nowMs: number): boolean {
       if (nowMs < nextAt) return false;
       nextAt = nowMs + AUTOSAVE_MS;
