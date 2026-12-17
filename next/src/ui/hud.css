@@ -375,3 +375,7 @@
   color: #fff7e0;
   opacity: 1;
 }
+/* AI director settings (S5-T3): fields share the seed-input look. */
+.hud-ai-field { flex: 1.4; }
+.hud-ai-check { width: 26px; height: 26px; accent-color: var(--lamp); }
+.hud-row[hidden] { display: none; }

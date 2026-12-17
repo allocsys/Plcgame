@@ -74,8 +74,9 @@ function recentLine(event: SimEvent): string | null {
 }
 
 export interface DirectorControllerDeps {
-  // Null/absent = fallback table only (no key, offline).
-  director?: Director | null;
+  // Null/absent = fallback table only (no key, offline). A
+  // getter lets Menu settings swap providers without a restart.
+  director?: Director | null | (() => Director | null);
   enqueue(command: Command): void;
   getState(): SimState;
   timeoutMs?: number;
@@ -87,10 +88,17 @@ export interface DirectorController {
   // and the reserve call / fallback batch on a big event.
   tick(events?: readonly SimEvent[]): void;
   readonly pending: boolean;
+  // Free-form say (S5-T3 minimal): the line is journaled at
+  // once; with an AI director its narration lands as a beat
+  // when it arrives, without one the echo is the whole story.
+  // Never blocks, never spends a dawn/event call slot (the cap
+  // is on scheduled director calls; say is the player's own
+  // action), one in flight at a time.
+  say(text: string): void;
 }
 
 export function createDirectorController(deps: DirectorControllerDeps): DirectorController {
-  const timeoutMs = deps.timeoutMs ?? DIRECTOR_TIMEOUT_MS;
+  const timeoutMs = (): number => deps.timeoutMs ?? DIRECTOR_TIMEOUT_MS;
   let token = 0;
   let inFlight: { slot: "dawn" | "event"; day: number; token: number } | null = null;
   let dawnStartedDay = 0;
@@ -133,11 +141,16 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
     }
     // Empty/malformed answer: the fallback table covers the call.
     // Malformed entries still go through the sim so each drop is
-    // announced as a beatDropped event.
-    if (parsed.rawBeats.length) {
+    // announced as a beatDropped event; a wholly malformed batch
+    // (beats not a list) drops the same way. A failed/timed-out
+    // call settles as null and stays silent -- no drop event.
+    if (raw !== null && raw !== undefined) {
+      const beats = parsed.rawBeats.length
+        ? parsed.rawBeats
+        : (raw as { beats?: unknown }).beats;
       deps.enqueue({
         kind: "scheduleBeats",
-        beats: parsed.rawBeats as BeatBatch["beats"], source,
+        beats: beats as BeatBatch["beats"], source,
       });
     }
     enqueueBatch(fallbackBatch(summary), "fallback");
@@ -157,7 +170,8 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
     inFlight = flight;
     if (slot === "dawn") dawnStartedDay = summary.day;
     else eventStartedDay = summary.day;
-    const director = deps.director ?? null;
+    const director = typeof deps.director === "function"
+      ? deps.director() : deps.director ?? null;
     if (!director) {
       // Fallback only: still async-shaped, still capped, and the
       // batch lands as commands on the next step.
@@ -166,7 +180,7 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
     }
     let timer: ReturnType<typeof setTimeout> | null = null;
     const timedOut = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("director timed out")), timeoutMs);
+      timer = setTimeout(() => reject(new Error("director timed out")), timeoutMs());
     });
     void Promise.race([director.plan(summary), timedOut])
       .then((batch) => settle(flight, summary, batch, director.name))
@@ -191,7 +205,40 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
     enqueueBatch(fallbackBatch(summary), "fallback");
   }
 
+  let sayInFlight = false;
+  function say(text: string): void {
+    const line = text.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!line) return;
+    // The echo/decisions record lands immediately, AI or not.
+    deps.enqueue({ kind: "narrate", text: `You: ${line}`, source: "say" });
+    const director = typeof deps.director === "function"
+      ? deps.director() : deps.director ?? null;
+    if (!director?.say || sayInFlight) return;
+    sayInFlight = true;
+    const state = deps.getState();
+    const summary = buildSummary(state, { reason: "bigEvent", recentEvents: recent });
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timedOut = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("say timed out")), timeoutMs());
+    });
+    void Promise.race([director.say(line, summary), timedOut])
+      .then((narration) => {
+        if (narration) {
+          deps.enqueue({
+            kind: "scheduleBeats", source: director.name,
+            beats: [{ kind: "narration", trigger: { kind: "now" }, narration }],
+          });
+        }
+      })
+      .catch(() => undefined) // the echo stands; no error spam
+      .finally(() => {
+        sayInFlight = false;
+        if (timer !== null) clearTimeout(timer);
+      });
+  }
+
   return {
+    say,
     get pending() {
       return inFlight !== null;
     },

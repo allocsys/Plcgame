@@ -3,9 +3,8 @@
 // interpolation, faster while everyone sleeps), tap/long-press input,
 // camera, lifecycle pause, HUD, autosave and the story director.
 // The sim only ever sees commands; renderer/HUD only read state.
-// URL hooks: ?seed=N new game, ?new=1 clears the save, ?scenario=
-// walk|sleep|weather|night|party runs the perf-gate scenarios
-// (scenarios never load/write the save and run director-free).
+// URL hooks: ?seed=N, ?new=1 clears the save, ?scenario=walk|sleep|
+// weather|night|party runs perf-gate scenarios (no save, no director).
 import "@fontsource/alegreya/600.css";
 import "@fontsource/alegreya/700.css";
 import "@fontsource/alegreya-sans/400.css";
@@ -13,7 +12,8 @@ import "@fontsource/alegreya-sans/500.css";
 import "@fontsource/alegreya-sans/700.css";
 import "./style.css";
 
-import { createDirectorController } from "../director/controller.ts";
+import { DEFAULT_CONFIG } from "../director/config.ts";
+import { createDirectorWiring } from "./director-wiring.ts";
 import { createBrowserPlatform } from "../platform/browser.ts";
 import type { Camera, Point } from "../render/iso.ts";
 import { screenToTile, toScreen } from "../render/iso.ts";
@@ -42,8 +42,7 @@ function seedFromUrl(params: URLSearchParams): number {
   return Math.floor(Math.random() * 0xffffffff) ^ (Date.now() & 0xffff);
 }
 
-// Reused snapshot objects, mutated per step: interpolation only reads the
-// previous positions, so the frame loop allocates nothing here (S1-T9).
+// Reused snapshot objects, mutated per step (no frame-loop alloc, S1-T9).
 function snapshotActors(
   state: ReturnType<typeof createState>,
   snap: Record<number, ActorSnapshot>,
@@ -74,8 +73,7 @@ async function main(): Promise<void> {
   const scenarioName = params.get("scenario");
   const inScenario = ["walk", "sleep", "weather", "night", "party"].includes(scenarioName ?? "");
 
-  // Load on start (S2-T7). A refused save starts a new game with a
-  // message and autosave off, so it is never overwritten (6.9).
+  // Load on start (S2-T7); a refused save is never overwritten (6.9).
   let state: SimState;
   let loadNotice: string | null = null;
   let saveBlocked = false;
@@ -100,7 +98,7 @@ async function main(): Promise<void> {
       state = createState(seedFromUrl(params));
     }
   }
-  const heroId = (): number => state.actors[0]?.id ?? 0; // follows a takeover
+  const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
   const queue = createCommandQueue();
   const renderer = new Renderer(canvas);
   const scenario = scenarioName === "walk" ? createWalkScenario(state)
@@ -108,11 +106,12 @@ async function main(): Promise<void> {
     : scenarioName === "weather" ? createWeatherScenario(state)
     : scenarioName === "night" ? createNightScenario(state)
     : scenarioName === "party" ? createPartyScenario(state) : null;
-  // Story director (Slice 5): fallback table only for now (no key);
-  // scenarios stay director-free so the perf gate is unchanged.
-  const director = inScenario ? null : createDirectorController({
-    enqueue: (command) => enqueueCommand(queue, command), getState: () => state,
-  });
+  // Story director (Slice 5): config from platform storage,
+  // never the save; scenarios stay director-free (perf gate).
+  const wiring = inScenario ? null : await createDirectorWiring({
+    storage: platform.storage, getState: () => state,
+    enqueue: (command) => enqueueCommand(queue, command) });
+  const director = wiring?.controller ?? null;
 
   const saveNow = (): void => {
     if (inScenario || saveBlocked) return;
@@ -133,6 +132,9 @@ async function main(): Promise<void> {
       });
     },
     onFollow: () => setManual(null),
+    directorConfig: () => wiring?.config() ?? DEFAULT_CONFIG,
+    onDirectorConfig: (config) => wiring?.setConfig(config),
+    onSay: (text) => director?.say(text),
   });
   if (loadNotice) hud.notice(loadNotice);
 
@@ -281,7 +283,6 @@ async function main(): Promise<void> {
     }
   });
 
-  // Per-step sim timings for the perf gate (S1-T9), ring buffer.
   const SIM_SAMPLES = 8192;
   const simStepMs = new Float64Array(SIM_SAMPLES);
   const drawMs = new Float64Array(SIM_SAMPLES);
@@ -333,7 +334,7 @@ async function main(): Promise<void> {
   hud.update(state, timeScaleFor(state));
   requestAnimationFrame(frame);
 
-  // Debug/perf handle for the gate and screenshots; read-only.
+  // Debug/perf handle (read-only).
   const debug = {
     get step() { return state.step; },
     get seed() { return state.seed; },
@@ -361,6 +362,9 @@ async function main(): Promise<void> {
       beats: state.director.beats.map((b) => ({ id: b.id, kind: b.kind, fireStep: b.fireStep })),
       journal: state.director.journal.map((entry) => entry.text),
       calls: { day: state.director.callDay, dawn: state.director.dawnCalls, event: state.director.eventCalls },
+      // Config status only -- the key never leaves storage.
+      config: wiring ? { ...wiring.config(), key: undefined,
+        hasKey: wiring.config().key.length > 0 } : null,
     }),
     hash: () => hashState(state),
     timeScale: () => timeScaleFor(state),

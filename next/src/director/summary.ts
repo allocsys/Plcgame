@@ -9,9 +9,10 @@ import { dayAtStep } from "../rules/time-scale.ts";
 import { WEATHER, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import type { SimState } from "../sim/state.ts";
 import { livingParty } from "../sim/state.ts";
+import { buildStoryMemory } from "./memory.ts";
 import type { DirectorReason, DirectorSummary } from "./types.ts";
 
-export const SUMMARY_MAX_CHARS = 1600;
+export const SUMMARY_MAX_CHARS = 2200;
 export const SUMMARY_MAX_RECENT = 8;
 export const SUMMARY_MAX_STOCKS = 12;
 const RECENT_LINE_MAX = 120;
@@ -71,11 +72,16 @@ export function buildSummary(state: SimState, options: SummaryOptions): Director
     recentEvents: (options.recentEvents ?? [])
       .slice(-SUMMARY_MAX_RECENT)
       .map((line) => line.slice(0, RECENT_LINE_MAX)),
+    memory: buildStoryMemory(state).line || undefined,
   };
   // Enforce the serialized cap, cheapest information first.
   while (JSON.stringify(summary).length > SUMMARY_MAX_CHARS) {
     if (summary.recentEvents.length) {
       summary.recentEvents.shift();
+      continue;
+    }
+    if (summary.memory && summary.memory.length > 120) {
+      summary.memory = summary.memory.slice(0, Math.floor(summary.memory.length / 2));
       continue;
     }
     const stockKeys = Object.keys(summary.stocks);

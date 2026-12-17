@@ -59,9 +59,14 @@ export interface DirectorSummary {
   fireLit: boolean;
   shipSightings: number;
   recentEvents: string[];
+  // Rolling story memory line (director/memory.ts), capped.
+  memory?: string;
 }
 
 export interface Director {
   readonly name: string;
   plan(summary: DirectorSummary): Promise<BeatBatch>;
+  // Optional free-form say: narration for the player's line.
+  // Absent (fallback table) = the line is journaled as-is.
+  say?(text: string, summary: DirectorSummary): Promise<string>;
 }
