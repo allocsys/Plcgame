@@ -16,6 +16,8 @@ export class AdaptiveRatio {
   private cleanSeconds = 0;
   private recoverAfter = RECOVER_SECONDS;
   private steppedUp = false;
+  // Frames left in which a fresh raise is still on probation.
+  private probeFrames = 0;
 
   // Feed one frame; true when the cap changed and a resize is due.
   frame(time: number, ratio: number, base: number): boolean {
@@ -32,11 +34,15 @@ export class AdaptiveRatio {
       this.cooldown -= 1;
       return false;
     }
+    // A raise is on probation for ~10 s: a miss streak ends it after
+    // 12 frames, not 45, so a failed raise costs few frames.
+    const need = this.probeFrames > 0 ? 12 : 45;
+    if (this.probeFrames > 0) this.probeFrames -= 1;
     if (this.emaDelta > 0.0175) {
       this.cleanSeconds = 0;
       // Sustained, not one stall: ~0.75 s over the line.
       if (ratio > 1) this.overFrames += 1;
-      return this.overFrames >= 45 && this.stepDown(ratio);
+      return this.overFrames >= need && this.stepDown(ratio);
     }
     this.overFrames = 0;
     // A vsynced 60 fps phone sits at 16.7 ms, so "clean" has to be
@@ -59,14 +65,15 @@ export class AdaptiveRatio {
 
   private stepUp(ratio: number): boolean {
     this.steppedUp = true;
-    return this.settle(RATIO_STEPS.find((r) => r > ratio) ?? Number.POSITIVE_INFINITY);
+    this.probeFrames = 600;
+    return this.settle(RATIO_STEPS.find((r) => r > ratio) ?? Number.POSITIVE_INFINITY, 60);
   }
 
-  private settle(cap: number): boolean {
+  private settle(cap: number, cooldown = 240): boolean {
     this.cap = cap;
     this.overFrames = 0;
     this.cleanSeconds = 0;
-    this.cooldown = 240;
+    this.cooldown = cooldown;
     this.emaDelta = 0;
     return true;
   }
