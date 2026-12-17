@@ -20,7 +20,7 @@ import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
 import { hashState } from "../sim/hash.ts";
 import { SAVE_KEY, serializeSave } from "../sim/save.ts";
-import { bootState, createAutosave } from "./autosave.ts";
+import { bootFromParams, createAutosave } from "./autosave.ts";
 import { timeScaleFor } from "../sim/sleep.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
@@ -29,13 +29,6 @@ import { attachInput } from "./input.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
-function seedFromUrl(params: URLSearchParams): number {
-  const raw = params.get("seed");
-  const parsed = raw === null ? Number.NaN : Number(raw);
-  if (Number.isFinite(parsed)) return Math.floor(parsed);
-  return Math.floor(Math.random() * 0xffffffff) ^ (Date.now() & 0xffff);
-}
-
 function snapshotActors(
   state: ReturnType<typeof createState>,
   snap: Record<number, ActorSnapshot>,
@@ -64,21 +57,12 @@ async function main(): Promise<void> {
   const scenarioName = params.get("scenario");
   const inScenario = ["walk", "sleep", "weather", "night", "party", "camp", "raft"].includes(scenarioName ?? "");
 
-  let state: SimState;
-  let loadNotice: string | null = null;
-  let saveBlocked = false;
-  let freshGame = false; // creation sheet on a new island (S6-T1 part B)
-  if (params.has("seed") || inScenario) {
-    state = createState(seedFromUrl(params));
-  } else {
-    const boot = await bootState(platform.storage, {
-      fresh: params.get("new") === "1", seed: seedFromUrl(params),
-    });
-    state = boot.state;
-    loadNotice = boot.notice;
-    saveBlocked = boot.saveBlocked;
-    freshGame = boot.freshGame;
-  }
+  // ?seed= only seeds a new island; a stored save always loads (#246).
+  const boot = await bootFromParams(platform.storage, params, inScenario);
+  let state: SimState = boot.state;
+  const loadNotice = boot.notice;
+  const saveBlocked = boot.saveBlocked;
+  const freshGame = boot.freshGame; // creation sheet on a new island (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
   const queue = createCommandQueue(); const renderer = new Renderer(canvas);
   const scenario = scenarioName === "walk" ? createWalkScenario(state)
