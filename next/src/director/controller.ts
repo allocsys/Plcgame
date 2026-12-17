@@ -106,6 +106,23 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
   let fallbackEventDay = 0;
   let fallbackEventCount = 0;
   const recent: string[] = [];
+  // A big event that landed while a call was in flight, waiting
+  // for the reserve call.
+  let queued: { label: string; day: number } | null = null;
+
+  function handleBigEvent(bigEvent: string): void {
+    const status = callStatus(deps.getState());
+    const reserveFree = !status.eventUsed && eventStartedDay !== status.day;
+    if (reserveFree && !inFlight) {
+      startCall("event", bigEvent);
+    } else if (reserveFree && !queued) {
+      queued = { label: bigEvent, day: status.day };
+    } else {
+      // Reserve spent, running or already spoken for: fallback
+      // table (plan.md 6.8).
+      fallbackEvent(bigEvent);
+    }
+  }
 
   function enqueueBatch(batch: BeatBatch, source: string): void {
     if (batch.narration) deps.enqueue({ kind: "narrate", text: batch.narration, source });
@@ -252,17 +269,15 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
         }
         bigEvent ??= bigEventOf(event);
       }
-      const state = deps.getState();
-      const status = callStatus(state);
-      if (bigEvent && !inFlight) {
-        if (!status.eventUsed && eventStartedDay !== status.day) {
-          startCall("event", bigEvent);
-          return;
-        }
-        // Reserve spent (or already started today): later big
-        // events that day use the fallback table (plan.md 6.8).
-        fallbackEvent(bigEvent);
+      if (queued && !inFlight) {
+        const { label, day } = queued;
+        queued = null;
+        // Its day ended while it waited: no call, but still a beat.
+        if (day === callStatus(deps.getState()).day) handleBigEvent(label);
+        else fallbackEvent(label);
       }
+      if (bigEvent) handleBigEvent(bigEvent);
+      const status = callStatus(deps.getState());
       if (!inFlight && !status.dawnUsed && dawnStartedDay !== status.day) {
         startCall("dawn");
       }
