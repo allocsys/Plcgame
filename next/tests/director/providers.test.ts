@@ -24,7 +24,7 @@ import { createMemoryStorage } from "../../src/platform/memory-storage.ts";
 import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
-import { serializeSave } from "../../src/sim/save.ts";
+import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import type { SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
@@ -193,6 +193,33 @@ test("prompt and memory caps hold however big the inputs", () => {
   assert.ok(say.system.length + say.user.length <= PROMPT_MAX_CHARS);
   // Journal sheet model heads with the memory line.
   assert.match(journalModel(state, [])[0] ?? "", /^Memory: /);
+});
+
+test("story memory keeps recent beats and say-lines, condenses older days", () => {
+  const state = createState(42);
+  const entry = (day: number, source: string, text: string) =>
+    state.director.journal.push({ step: day * 100, day, source, text });
+  entry(1, "fallback", "Woke on the shore.");
+  entry(1, "say", "I will build a signal fire.");
+  entry(2, "fallback", "Rain all day.");
+  entry(3, "say", "The raft can wait until the hut stands.");
+  for (let day = 4; day <= 9; day++) entry(day, "fallback", `Day ${day} passed.`);
+  const memory = buildStoryMemory(state);
+  // Say-lines (the player's decisions) stay verbatim, oldest first.
+  assert.deepEqual(memory.decisions, [
+    "I will build a signal fire.",
+    "The raft can wait until the hut stands.",
+  ]);
+  // Only the last six entries are recent; older days condense.
+  assert.equal(memory.recent.length, 6);
+  assert.match(memory.recent[0] ?? "", /^Day 4: /);
+  assert.match(memory.line, /Earlier \(Days 1–3\):/);
+  assert.match(memory.line, /The castaway said: I will build a signal fire\./);
+  // Memory is derived from the journal alone: same journal, same
+  // memory, and a save round-trip keeps it identical.
+  const reloaded = parseSave(serializeSave(state));
+  assert.ok(reloaded.ok);
+  if (reloaded.ok) assert.deepEqual(buildStoryMemory(reloaded.state), memory);
 });
 
 test("no key, no network: two full days play on the fallback table", async () => {

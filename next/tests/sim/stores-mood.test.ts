@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { shipDay } from "../../src/rules/escape.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
-import { weatherCodeAtStep } from "../../src/rules/weather.ts";
+import { seeded, weatherCodeAtStep } from "../../src/rules/weather.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { hashState } from "../../src/sim/hash.ts";
@@ -166,3 +166,40 @@ test("mood: meals, drift, milestones and a dream on waking", () => {
   void events;
 });
 
+
+test("omen: a rare awake omen lands once, then the three-day gap holds", () => {
+  // Search seed/tick pairs where the omen gate (seeded, p=0.008
+  // per old tick, none on day 1) passes, then step that tick in
+  // the sim until an omen actually lands (pickOmen may decline).
+  let landed: { state: SimState; day: number; kind: string } | null = null;
+  outer: for (let seed = 1; seed < 400 && !landed; seed++) {
+    for (let tick = 24; tick < 24 * 10; tick++) {
+      if (seeded(seed * 97 + tick * 131 + 17)() >= 0.008) continue;
+      const state = createState(seed);
+      const actor = hero(state);
+      placeOn(state, "G");
+      state.step = tick * STEPS_PER_OLD_TICK;
+      const events = step(state, []);
+      if (state.escape.omens.omenDay > 0) {
+        assert.ok((state.escape.omens.omenKind ?? "").length > 0, "omen kind recorded");
+        assert.ok(events.some((e) => e.type === "note"), "omen line noted");
+        landed = { state, day: state.escape.omens.omenDay,
+          kind: state.escape.omens.omenKind ?? "" };
+        break outer;
+      }
+      void actor;
+    }
+  }
+  assert.ok(landed, "an awake omen lands for some seed/tick");
+  assert.ok(landed.day >= 2, "no omens on day 1");
+  // The next two days of tick boundaries cannot land another,
+  // whatever the gate rolls: the three-day gap holds.
+  const state = landed.state;
+  for (let tick = 1; tick <= 48; tick++) {
+    hero(state);
+    state.step = (landed.day - 1) * STEPS_PER_DAY + tick * STEPS_PER_OLD_TICK;
+    step(state, []);
+    assert.equal(state.escape.omens.omenDay, landed.day);
+    assert.equal(state.escape.omens.omenKind, landed.kind);
+  }
+});

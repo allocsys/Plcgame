@@ -211,3 +211,43 @@ test("sim: rain soaks the hero, drains a fire faster, and chill bends warmth", (
   assert.ok(Math.abs(hero.wet - 7.6) < 0.01, `wet ${hero.wet}`);
   assert.ok(Math.abs(campfire.fuelSteps - (15000 - 2 * STEPS_PER_OLD_TICK)) < 1, `fuel ${campfire.fuelSteps}`);
 });
+
+test("sim: shelter keeps rain off and a lit fire dries a soaked hero fastest", () => {
+  const dayOf = (kind: string): number => {
+    for (let day = 2; day < 120; day++) {
+      if (weatherOfDay(7, day) === kind) return day;
+    }
+    throw new Error(`seed 7 has no ${kind} day`);
+  };
+  // One game hour from wet=50 at 08:00 on the given day, with an
+  // optional shelter or lit campfire standing on the hero's tile.
+  const wetAfterHour = (day: number, cover: "none" | "shelter" | "fire"): number => {
+    const state = createState(7);
+    state.step = (day - 1) * STEPS_PER_DAY + 2 * STEPS_PER_OLD_TICK;
+    const hero = state.actors[0];
+    assert.ok(hero);
+    hero.wet = 50;
+    hero.needs.warmth = 95; hero.needs.hunger = 95; hero.needs.thirst = 95;
+    if (cover !== "none") {
+      const base = state.entities.find((e) => e.kind === "tree");
+      assert.ok(base);
+      state.entities.push({
+        ...base, id: 99998, x: hero.x, y: hero.y, stocks: {},
+        kind: cover === "shelter" ? "shelter" : "campfire",
+        lit: cover === "fire", fuelSteps: 999999, cap: 1, hut: false, ins: 0,
+      });
+    }
+    for (let i = 0; i < STEPS_PER_OLD_TICK; i++) step(state, []);
+    return hero.wet;
+  };
+  const rain = dayOf("rain");
+  // In the open rain soaks (+8 shed by the shirt's rain share);
+  // under a shelter the same hour dries at the cover rate (old
+  // tick.js: soak only with no cover).
+  assert.ok(Math.abs(wetAfterHour(rain, "none") - 57.6) < 0.01);
+  assert.ok(Math.abs(wetAfterHour(rain, "shelter") - 45) < 0.01);
+  const clear = dayOf("clear");
+  // Dry air dries 5 an hour; a lit fire dries 12.
+  assert.ok(Math.abs(wetAfterHour(clear, "none") - 45) < 0.01);
+  assert.ok(Math.abs(wetAfterHour(clear, "fire") - 38) < 0.01);
+});

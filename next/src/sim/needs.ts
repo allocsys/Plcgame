@@ -100,7 +100,10 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     actor.wet = Math.min(
       100,
       Math.max(0, (actor.wet ?? 0) + perStep(wetDeltaPerTick(wx, {
-        nearFire: inputs.nearFire, rainShare: clothes.rain,
+        // Cover keeps rain off entirely (old tick.js: soak only
+        // when wet weather and no cover, else dry by cover rate).
+        nearFire: inputs.nearFire, sheltered: inputs.sheltered,
+        rainShare: clothes.rain,
       }))),
     );
     // Worn garments wear down (old tick.js); at a quarter left they
