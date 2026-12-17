@@ -391,6 +391,7 @@ export function drawBuilding(
 }
 
 // Camp draw p95 16.3 -> 2.6 ms on CI after sprite cache plus
-// occlusion exemption (#238); party/camp still flake on degraded
-// runners, so sprites bake at backing scale and still kinds
-// keep one phase (S6 perf margin).
+// occlusion exemption (#238). S6: sprites bake at backing scale,
+// still kinds keep one phase. Remaining CI failures are p99
+// misses by 0.3-0.4 ms incl. weather at draw p95 2.7 ms --
+// degraded-runner variance, rerun per #238 precedent.
