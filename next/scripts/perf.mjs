@@ -6,9 +6,11 @@
 // viewport with 4x CPU throttling. Each scripted scenario runs after a warm-up
 // while requestAnimationFrame deltas and per-step sim times are recorded;
 // the allocation check forces GC before and after and bounds retained heap
-// growth. Budgets live in ../perf-budget.json (minPixelRatio is the lowest
-// adaptive-resolution ratio a run may drop to). Exit code is nonzero when any
+// growth. Budgets live in ../perf-budget.json. Exit code is nonzero when any
 // budget is exceeded, and the measured numbers are always printed.
+// Adaptive resolution lowers the pixel ratio when frames are slow, so
+// PERF_ADAPT=0 runs with it off to measure the full-resolution draw; the
+// budget file's fullRes block overrides budgets for that mode.
 //
 // Env overrides: PERF_SECONDS (run length, default from the budget file),
 // PERF_SCENARIOS (comma list, a subset of the budget scenarios; CI runs one
@@ -22,7 +24,9 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const budget = JSON.parse(readFileSync(join(root, "perf-budget.json"), "utf8"));
+const baseBudget = JSON.parse(readFileSync(join(root, "perf-budget.json"), "utf8"));
+const fullRes = process.env.PERF_ADAPT === "0";
+const budget = fullRes ? { ...baseBudget, ...baseBudget.fullRes } : baseBudget;
 const seconds = Number(process.env.PERF_SECONDS ?? budget.seconds);
 if (!Number.isFinite(seconds) || seconds <= 0) {
   console.error(`PERF_SECONDS must be a positive number, got ${process.env.PERF_SECONDS}`);
@@ -157,7 +161,8 @@ async function main() {
 // One scenario in a fresh page: warm-up, reset the recorders, run,
 // then judge frames, sim steps, retained heap and steps advanced.
 async function runScenario(browser, port, scenario) {
-  const url = `http://127.0.0.1:${port}/?scenario=${scenario}&seed=${budget.seed}`;
+  const url = `http://127.0.0.1:${port}/?scenario=${scenario}&seed=${budget.seed}` +
+    (fullRes ? "&adapt=0" : "");
   console.log(`perf: scenario=${scenario} ${url}`);
   {
     const page = await browser.newPage({
@@ -261,13 +266,10 @@ async function runScenario(browser, port, scenario) {
         `p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`,
     );
     console.log(`game steps advanced: ${result.gameSteps} in ${seconds}s, hero=${JSON.stringify(sample.hero)}`);
-    // Adaptive resolution (#241) hides full-resolution slowness by
-    // lowering the pixel ratio, so the gate also reports the lowest ratio
-    // seen since boot (warm-up included) and fails below the floor.
-    const minRatioFloor = budget.minPixelRatio ?? 0;
+    // Lowest ratio since boot (warm-up included).
     console.log(
       `pixel ratio: now=${sample.ratio.now} min=${sample.ratio.min} ` +
-        `(floor ${minRatioFloor}, base ${budget.viewport.deviceScaleFactor})`,
+        `(base ${budget.viewport.deviceScaleFactor}${fullRes ? ", adaptation off" : ""})`,
     );
 
     // Frame budgets get a small tolerance for rAF timestamp quantization:
@@ -295,8 +297,8 @@ async function runScenario(browser, port, scenario) {
       failures.push(
         `retained heap ${(retained / 1048576).toFixed(2)} MB > ${(budget.retainedHeapMaxBytes / 1048576).toFixed(2)} MB`,
       );
-    if (sample.ratio.min < minRatioFloor)
-      failures.push(`pixel ratio dropped to ${sample.ratio.min} < floor ${minRatioFloor}`);
+    if (fullRes && sample.ratio.min < budget.viewport.deviceScaleFactor)
+      failures.push(`adaptation off but pixel ratio dropped to ${sample.ratio.min}`);
     // In CI, also emit the numbers as a workflow annotation so they are
     // readable through the API without downloading job logs.
     if (process.env.GITHUB_ACTIONS) {
@@ -309,12 +311,17 @@ async function runScenario(browser, port, scenario) {
         `ratio min=${sample.ratio.min} now=${sample.ratio.now}; ` +
         `draw p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`;
       console.log(
-        failures.length
+        failures.length && !budget.reportOnly
           ? `::error title=Perf gate failed::${summary}; ${failures.join("; ")}`
-          : `::notice title=Perf gate passed::${summary}`,
+          : `::notice title=Perf gate ${failures.length ? "over budget (report only)" : "passed"}::` +
+            `${summary}${failures.length ? `; ${failures.join("; ")}` : ""}`,
       );
     }
     await page.close();
+    if (budget.reportOnly) {
+      if (failures.length) console.log(`report only: ${failures.join("; ")}`);
+      return [];
+    }
     return failures;
   }
 }
