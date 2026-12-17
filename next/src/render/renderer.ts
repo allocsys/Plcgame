@@ -89,6 +89,8 @@ export class Renderer {
   private sparkleWater: [number, number][] = [];
   private basePixelRatio = 1;
   private adaptive = new AdaptiveRatio();
+  // Off (?adapt=0): the perf gate measures the full ratio (#243).
+  adapt = true;
   // Raise in progress: cache built a slice per frame at the old ratio,
   // then its tinted layers warmed a few per frame before the swap.
   private raise: { ratio: number; key?: string; steps?: Generator<void, BandCache>;
@@ -130,7 +132,7 @@ export class Renderer {
   }
 
   draw(input: DrawInput): FrameInfo | null {
-    if (this.adaptive.frame(input.time, this.pixelRatio, this.basePixelRatio)) {
+    if (this.adapt && this.adaptive.frame(input.time, this.pixelRatio, this.basePixelRatio)) {
       const next = Math.min(this.basePixelRatio, this.adaptive.cap);
       // Dropping is urgent; raising can wait for its cache.
       if (next > this.pixelRatio) this.raise = { ratio: next };
