@@ -108,6 +108,11 @@ export class Renderer {
     this.makeCanvas = makeCanvas;
   }
 
+  // Pixel ratio the backing store is at now (below the base once adapted).
+  get ratio(): number {
+    return this.pixelRatio;
+  }
+
   // Size the backing store to the CSS size at the capped pixel ratio.
   // Resizing reallocates (and clears) it, so only do it on a real change.
   resize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void {
