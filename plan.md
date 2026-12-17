@@ -15,6 +15,7 @@ Turn the game into a continuous, real-time survival game in the spirit of Don't 
 5. The story layer stays, as a director of scenarios and events: fewer calls, bigger decisions. It never blocks the game.
 6. Keep the isometric canvas look.
 7. Perfect code that stays smooth on phones, with zero reliance on where the game is deployed: an APK comes later (user, 2026-12-17).
+8. Use proper languages and tools for each job instead of plain JavaScript everywhere (user, 2026-12-17). Read as: TypeScript in strict mode for all game code, a real build tool, and the right layer for each kind of graphics. See Languages and tools.
 
 ## Why it staggers today
 
@@ -28,6 +29,22 @@ The engine is turn based. An action is a plan of steps; playback animates one st
 - **Movement.** A tap finds a path and the character steers along it. Tapping an object walks to it and then runs its action. Companions use the same movement and act in parallel; their work queues, delegation and stances map onto it directly.
 - **Rules layer kept.** Needs, items, recipes and costs, weather, bonds and moods, companion decisions are reused, with rates and durations retuned for real time.
 - **Director (story layer).** Runs rarely (for example at dawn and dusk, or on a big event). Returns a small structured batch of beats: what, trigger, time. The game validates and schedules them on its own clock. A built-in fallback table covers a late or failed call. Narration appears when it arrives and never holds anything up.
+
+## Languages and tools
+
+Checked against the repo on main (2026-12-17): the world is already drawn on a Canvas 2D context by an isometric painter (`view/iso/`, with a cached static layer); only the HUD, sheets, dialogue and menus are HTML and CSS. The code is plain JavaScript with no package.json, no types and no build step. So the change is the language and the tooling, not a move off the DOM.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Sim, rules, director, saves | TypeScript, strict | Pure logic with no DOM; the compiler catches the state-shape and unit mistakes a real-time rewrite will otherwise hit. |
+| World rendering | Canvas 2D, isometric, offscreen static layer | Already in place and fast enough for one island. Moves to WebGL through PixiJS only if the performance gate fails (see Open questions). |
+| HUD, sheets, dialogue, menus | HTML and CSS (TypeScript for the logic) | Best for text, layout and accessibility; updated a few times a second. |
+| Art assets | Made in dedicated tools (Aseprite or Pixel Studio for pixels, Inkscape or Figma for vectors), exported as PNG sprite sheets or SVG | Code draws art; it does not stand in for it. Today the figures and objects are drawn in code. |
+| Build and dev | Vite plus `tsc --noEmit` | Hot reload in development; one bundle with bundled fonts and relative paths for packaging. |
+| Tests | Node's test runner running the TypeScript tests directly (type stripping or tsx), unchanged in spirit | Keeps the fast, dependency-light test loop and the deterministic sim replay. |
+| App shell | Capacitor, wrapping the Vite build | APK and iOS from the same code. |
+
+Rules for the move: the sim and rules layers never import the DOM or the renderer (the existing boundary test is kept and extended); dependencies are few, pinned and dev-only except the renderer and Capacitor; the old JavaScript keeps running until cutover and is not converted in place.
 
 ## Non-negotiables
 
@@ -53,17 +70,17 @@ Each rule is measurable and is checked in a PR, not left as an intention.
 - Fully playable offline. The director is an optional plugin behind one interface; the built-in fallback table is the baseline game. An API key or endpoint is configuration, never hard-coded.
 - Platform adapters for storage, audio, haptics and the app lifecycle. The sim never touches the DOM or the browser, so it runs in plain Node for tests.
 - Nothing depends on Vercel, its serverless functions or its login protection.
-- The game stays plain HTML, JavaScript and Canvas so wrapping it with Capacitor is packaging only. Verified with a Capacitor build in Slice 1.
+- The output is a static bundle (HTML, JavaScript, CSS, assets) with no server, so wrapping it with Capacitor is packaging only. Verified with a Capacitor build in Slice 1.
 - Backgrounding: when the app is hidden or the phone locks, the loop stops; on return it fast-forwards a capped amount of time.
 
 ### Code quality
 
 - Strict module boundaries: the sim is pure logic with no DOM.
-- Type checking across the whole codebase with no runtime dependency.
+- TypeScript in strict mode across the new codebase, checked with `tsc --noEmit` in CI. No `any` without a comment saying why.
 - Keep the import-cycle and undefined-name checks.
 - Unit tests for the rules and a deterministic replay test for the sim.
 - No merge with a failed check or a failed performance gate.
-- Development stays with no build step; a build is added only for packaging the APK.
+- Vite for development and the bundle. The check stays fast: type check, unit tests, the boundary test and the performance gate.
 
 ## Delivery
 
@@ -71,7 +88,7 @@ Only `main` deploys, so the new game is built in its own folder behind its own e
 
 ## Slices
 
-1. **Sim core.** Loop, free movement, pathfinding, tap to move, smooth rendering on one island. Also: the performance gate in CI, bundled fonts, the adapter boundaries, and a Capacitor build to prove the APK path early.
+1. **Foundation and sim core.** Toolchain first (package.json, strict TypeScript, Vite, CI running type check and tests, the new game in its own folder). Then loop, free movement, pathfinding, tap to move, smooth rendering on one island. Also: the performance gate in CI, bundled fonts, the adapter boundaries, and a Capacitor build to prove the APK path early.
 2. **Timed actions and needs.** Chop, forage, drink, eat, campfire, with health, food, water, warmth and energy running continuously.
 3. **World pressure.** Day and night, weather, predators that chase.
 4. **Companions in real time.** Autonomy, work queues, delegation and stances on the new loop.
@@ -85,11 +102,16 @@ Only `main` deploys, so the new game is built in its own folder behind its own e
 - The golden tests are replaced; rule-level tests are ported.
 - Every tuned number needs retuning for real time.
 - Phone performance with a loop that never pauses (see Non-negotiables).
+- Moving about 200 JavaScript files to TypeScript: the rules layer is ported file by file as its slice needs it, with its tests; it is not a bulk conversion.
+- A build step and dev dependencies appear for the first time. CI gets slower and the lockfile must be kept current.
 - About 80 code comments still cite the old plan ("plan.md R5" and similar); they are replaced as the old code is removed.
 
 ## Open questions
 
 - Pathfinding approach on a continuous map (grid underneath with smooth steering, or a navmesh).
+- Renderer: stay on Canvas 2D, or adopt PixiJS (WebGL) from Slice 1. Default is Canvas 2D; switch if the throttled performance gate shows the island with companions, animals and weather cannot hold 60 fps.
+- Art: keep the figures and objects drawn in code, or redraw them as sprite sheets once the look is settled.
+- Whether the test runner stays Node's own or moves to Vitest once the toolchain exists.
 - How much of the old tile map and art carries over as is.
 - Save format and how often to autosave without a pause.
 - Director cadence and the cap on calls per in-game day.
