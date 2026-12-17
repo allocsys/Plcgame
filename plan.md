@@ -336,7 +336,7 @@ Contents:
 - A written cutover plan in `next/CUTOVER.md` (what changes, in what order, how to roll back).
 - A draft PR removing the old run loop and now-dead old code. (Done: merged as the cutover, see `next/CUTOVER.md`.)
 
-Parity checklist: needs and deprivation; weather and seasons; animals and depletion; items, recipes, tools and wear; buildings; clothing and wetness; spoilage and drying; traps; exploration sites; dog; night predators; mood, dreams, omens and milestones; party, bonds, conduct, stances, queues, delegation; story memory and journal; rescue and raft endings.
+Parity checklist: needs and deprivation; weather and seasons; animals and depletion; items, recipes, tools and wear; buildings; clothing and wetness; spoilage and drying; traps; exploration sites; dog; night predators; mood, dreams, omens and milestones; party, bonds, conduct, stances, queues, delegation; story memory and journal; rescue and raft endings; character creation; mutiny; water purification; rationing; persuasion.
 
 Cutover: the new game becomes the main entry when the user decides. Until then both exist. Old code is deleted after cutover is merged and stable. Permadeath with legacy is not part of the overhaul. (Executed 2026-12-17 on the user's decision: new game at root, old code deleted in the same PR, rollback = revert that PR.)
 
