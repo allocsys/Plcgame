@@ -164,6 +164,9 @@ Needs, items, recipes and costs, weather and seasons, animals and depletion, spo
 - A save is the serialized state plus the seed and a format version. It doubles as a replay start point and, later, a network snapshot.
 - Autosave serializes, then writes through the storage adapter off the hot path: every 30 s of real time and when the app is hidden.
 - Loading an unknown or newer version fails safely with a message and never corrupts data.
+- A write that stops reaching storage (a rejected write, or a backend that fell back to memory) shows a notice once, and another when writes work again.
+- A save that parses but crashes the sim in its first steps is refused like an unreadable one: a fresh island with autosave off, the stored text untouched.
+- New game keeps the run it replaces under a backup key (never replacing a backup that has more progress). Menu > Restore previous run swaps the two, so nothing is lost either way.
 
 ### 6.10 Platform and lifecycle
 
