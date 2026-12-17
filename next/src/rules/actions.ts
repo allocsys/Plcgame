@@ -65,6 +65,11 @@ export function skillLevelFromXp(xp: number | undefined): number {
 
 export interface ActionDef {
   id: string;
+  // Base success chance before skill, place and thinning (old act
+  // tables `base`); null means the action always works.
+  base: number | null;
+  // Skills trained by doing it, success or failure (old `trains`).
+  trains: readonly SkillName[];
   // Real seconds at base skill in fair conditions (plan.md 12.5).
   seconds: number;
   // Old tick cost, reference only.
@@ -89,8 +94,10 @@ function def(
   skill: SkillName | null,
   worky: boolean,
   keepProgress: boolean,
+  base: number | null = null,
+  trains: readonly SkillName[] = [],
 ): ActionDef {
-  return { id, seconds, oldTicks, skill, worky, keepProgress };
+  return { id, seconds, oldTicks, skill, worky, keepProgress, base, trains };
 }
 
 // The 12.5 table. Skill/worky from engine/data/acts-*.js: chop draws on
@@ -100,16 +107,22 @@ export const ACTION_DEFS: Readonly<Record<string, ActionDef>> = {
   eat: def("eat", QUICK_ACTION_SECONDS, 1, null, false, false),
   stoke: def("stoke", QUICK_ACTION_SECONDS, 1, null, false, false),
   fill: def("fill", QUICK_ACTION_SECONDS, 1, null, false, false),
-  forage: def("forage", SHORT_ACTION_SECONDS, 2, "foraging", true, true),
-  gather: def("gather", SHORT_ACTION_SECONDS, 2, "foraging", true, true),
-  dig: def("dig", SHORT_ACTION_SECONDS, 2, "foraging", true, true),
-  boil: def("boil", SHORT_ACTION_SECONDS, 2, "cooking", true, true),
-  cook: def("cook", SHORT_ACTION_SECONDS, 2, "cooking", true, true),
-  chop: def("chop", LONG_ACTION_SECONDS, 3, "building", true, true),
-  fish: def("fish", LONG_ACTION_SECONDS, 3, "fishing", true, false),
-  fire: def("fire", LONG_ACTION_SECONDS, 3, "firemaking", true, false),
-  hunt: def("hunt", HUNT_SECONDS, 4, "hunting", true, false),
-  shelter: def("shelter", SHELTER_SECONDS, 6, "building", true, true),
+  forage: def("forage", SHORT_ACTION_SECONDS, 2, "foraging", true, true, 0.6, ["foraging"]),
+  gather: def("gather", SHORT_ACTION_SECONDS, 2, "foraging", true, true, 0.85, ["foraging"]),
+  dig: def("dig", SHORT_ACTION_SECONDS, 2, "foraging", true, true, 0.85, ["foraging"]),
+  boil: def("boil", SHORT_ACTION_SECONDS, 2, "cooking", true, true, null, ["cooking"]),
+  cook: def("cook", SHORT_ACTION_SECONDS, 2, "cooking", true, true, null, ["cooking"]),
+  chop: def("chop", LONG_ACTION_SECONDS, 3, "building", true, true, 0.9, ["building"]),
+  fish: def("fish", LONG_ACTION_SECONDS, 3, "fishing", true, false, 0.5, ["fishing"]),
+  fire: def("fire", LONG_ACTION_SECONDS, 3, "firemaking", true, false, 0.8, ["firemaking"]),
+  hunt: def("hunt", HUNT_SECONDS, 4, "hunting", true, false, 0.35, ["hunting", "sneaking"]),
+  shelter: def("shelter", SHELTER_SECONDS, 6, "building", true, true, null, ["building"]),
+  // Make a worked good (old make, 3 ticks); pickup and light have no
+  // 12.5 row, so they take the quick tier.
+  make: def("make", LONG_ACTION_SECONDS, 3, "crafting", true, true, null, ["crafting"]),
+  pickup: def("pickup", QUICK_ACTION_SECONDS, 1, null, false, false),
+  light: def("light", QUICK_ACTION_SECONDS, 1, "firemaking", true, false, 0.8, ["firemaking"]),
+  treat: def("treat", SHORT_ACTION_SECONDS, 2, "medicine", true, true, null, ["medicine"]),
 };
 
 export function actionDef(id: string): ActionDef | undefined {
@@ -175,4 +188,63 @@ export function actionDurationSteps(
   const floor = Math.ceil(baseSteps * MIN_DURATION_SHARE);
   const cap = baseSteps * MAX_DURATION_SHARE;
   return Math.min(cap, Math.max(floor, scaled));
+}
+
+// Success chance and haul size (old conditions.js chance()/plenty()/
+// haul(), neutral inputs): base plus skill, place and tool bonuses,
+// minus strain and thinning, kept within 5%..95%. Weather, season,
+// mood, traits and the luck of the day join as they port (Slice 3);
+// the inputs are shaped for them. CRIT is the lucky slice of a success
+// (+1 haul) and the unlucky slice of a failure.
+export const CRIT = 0.12;
+export const CHANCE_MIN = 0.05;
+export const CHANCE_MAX = 0.95;
+export const THINNED_CHANCE = 0.3;
+export const THINNED_PLENTY = 0.6;
+export const PLENTY_SKILL = 0.03;
+export const PLENTY_MIN = 0.5;
+export const PLENTY_MAX = 1.6;
+// Skill xp for doing an action (old skills.js train, neutral mods):
+// a success teaches more than a failure.
+export const XP_SUCCESS = 6;
+export const XP_FAILURE = 3;
+
+export interface ChanceInputs {
+  skillLevel?: number;
+  // 0..0.5 from depletion (rules/entities.ts thinnedShare).
+  thinned?: number;
+  // Place bonus (forest forage, a shoal) and tool bonus, old tables.
+  placeBonus?: number;
+  toolBonus?: number;
+  warmth?: number;
+}
+
+export function successChance(action: ActionDef, inputs: ChanceInputs = {}): number {
+  if (action.base === null) return 1;
+  const strain = (inputs.warmth ?? LOW) < LOW ? WEAK_COST : 0;
+  const p =
+    action.base +
+    (inputs.placeBonus ?? 0) +
+    (inputs.toolBonus ?? 0) +
+    SKILL_STEP * (inputs.skillLevel ?? 0) -
+    strain -
+    THINNED_CHANCE * (inputs.thinned ?? 0);
+  return Math.min(CHANCE_MAX, Math.max(CHANCE_MIN, p));
+}
+
+// How much an action brings in: 1 is the usual haul.
+export function plentyFactor(inputs: ChanceInputs = {}): number {
+  const strain = (inputs.warmth ?? LOW) < LOW ? WEAK_COST : 0;
+  const f =
+    1 +
+    (inputs.placeBonus ?? 0) +
+    (inputs.toolBonus ?? 0) +
+    PLENTY_SKILL * (inputs.skillLevel ?? 0) -
+    strain -
+    THINNED_PLENTY * (inputs.thinned ?? 0);
+  return Math.min(PLENTY_MAX, Math.max(PLENTY_MIN, f));
+}
+
+export function haul(base: number, factor: number): number {
+  return Math.max(1, Math.round(base * factor));
 }

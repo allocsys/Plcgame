@@ -20,8 +20,9 @@ export const HERO_SPEED = 2.0;
 export const COMPANION_SPEED = 1.9;
 // Close enough to a move target to count as arrived.
 export const ARRIVAL_TOLERANCE = 0.1;
-// How close an actor must be to a thing to act on it.
-export const INTERACT_REACH = 0.9;
+// How close an actor must be to a thing to act on it (per kind in
+// rules/entities.ts; shore water is acted on from the bank).
+export { INTERACT_REACH, WATER_REACH } from "../rules/entities.ts";
 // Pathfinding budget: at most this many A* node expansions per sim step,
 // shared by all actors; longer searches continue on the next step.
 export const PATH_EXPANSION_BUDGET = 2000;

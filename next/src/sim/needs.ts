@@ -5,8 +5,9 @@
 // rules in rules/needs.ts).
 //
 // Ambient warmth runs on a neutral sky until weather and seasons port in
-// Slice 3: spring daylight from the step count, no chill, wetness, clothing
-// or fire. The inputs are already shaped for those systems to fill in.
+// Slice 3: spring daylight from the step count, no chill, wetness or
+// clothing. A lit campfire nearby and a carried torch already warm
+// (S2-T4), and illness already damages and blocks regen.
 
 import type { NeedsInputs } from "../rules/needs.ts";
 import {
@@ -23,6 +24,8 @@ import {
 } from "../rules/needs.ts";
 import { perStep } from "../rules/time-scale.ts";
 import { interruptAction } from "./actions.ts";
+import { nearLitFire } from "./context.ts";
+import { nextFloat } from "./rng.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
 
@@ -31,12 +34,22 @@ import type { ActorState, SimState } from "./state.ts";
 function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
   return {
     sleeping: actor.asleep,
-    moving: actor.order?.kind === "moveTo",
+    moving:
+      actor.order?.kind === "moveTo" ||
+      (actor.order?.kind === "interact" && !actor.action && !actor.order.arrived),
     daylight: daylightAtStep(state.step),
+    nearFire: nearLitFire(state, actor.x, actor.y) !== null,
+    torchLit: actor.torchUntilStep > state.step,
+    illness: actor.illness,
     // Collapse sleep is rough ground (the default) until beds and shelter
-    // land in S2-T4/T8 and restQuality comes from where they sleep.
+    // land in S2-T8 and restQuality comes from where they sleep.
   };
 }
+
+// Illness easing in sleep (old tick recover chances per old tick,
+// rescaled per step; care, cover and hardship bends land with
+// conditions in Slice 3).
+const ILLNESS_RECOVER_PER_TICK = [0, 0.09, 0.045, 0.018];
 
 // Wake a collapsed actor (collapse timer out, or an order came in).
 export function wakeActor(actor: ActorState, events: SimEvent[]): void {
@@ -81,6 +94,14 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       actor.order = null;
       events.push({ type: "actorDied", actor: actor.id, cause: deathCause(needs, inputs) });
       continue;
+    }
+
+    if (actor.asleep && actor.illness > 0) {
+      const chance = perStep(ILLNESS_RECOVER_PER_TICK[actor.illness] ?? 0);
+      if (nextFloat(state) < chance) {
+        actor.illness -= 1;
+        events.push({ type: "illnessEased", actor: actor.id, illness: actor.illness });
+      }
     }
 
     // Exhaustion: collapse and sleep where they stand (old advance()).

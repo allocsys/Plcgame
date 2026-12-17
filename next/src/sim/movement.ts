@@ -1,4 +1,5 @@
-// Actor movement: moveTo orders, path searches under a shared per-step
+// Actor movement: moveTo and interact orders (walk within reach, then
+// sim/interact.ts starts the action), path searches under a shared per-step
 // expansion budget, and smooth steering along the smoothed path with float
 // positions (plan.md 6.5, 12.4). A new moveTo redirects at once; stop and
 // any other order halt the actor; an unreachable target emits pathFailed
@@ -27,28 +28,43 @@ export function startMove(state: SimState, actor: ActorState, x: number, y: numb
   return true;
 }
 
-// Advance every actor with a moveTo order by one fixed step. Searches share
-// PATH_EXPANSION_BUDGET expansions for the step, in actor order.
+// Advance every walking actor by one fixed step: moveTo orders, and
+// interact orders still on their way (not arrived, no action running).
+// Searches share PATH_EXPANSION_BUDGET expansions for the step, in
+// actor order.
 export function updateMovement(state: SimState, events: SimEvent[]): void {
   let budget = PATH_EXPANSION_BUDGET;
   for (const actor of state.actors) {
-    if (!actor.order || actor.order.kind !== "moveTo") continue;
+    if (!actor.order) continue;
+    if (actor.order.kind === "interact" && (actor.action || actor.order.arrived)) continue;
+    if (actor.order.kind !== "moveTo" && actor.order.kind !== "interact") continue;
     const target = actor.order;
+    if (target.x === undefined || target.y === undefined) continue;
     if (actor.search) {
       const outcome = advancePathSearch(state.world, actor.search, actor.x, actor.y, budget);
       budget -= outcome.expansionsUsed;
       if (outcome.status === "pending") continue; // stands still, resumes next step
       actor.search = null;
       if (outcome.status === "failed") {
+        const order = actor.order;
         actor.order = null;
         clearMovement(actor);
-        events.push({
-          type: "pathFailed",
-          actor: actor.id,
-          x: target.x,
-          y: target.y,
-          reason: "no path to the target",
-        });
+        if (order.kind === "interact") {
+          events.push({
+            type: "interactFailed",
+            actor: actor.id,
+            target: order.target,
+            reason: "no path to the target",
+          });
+        } else {
+          events.push({
+            type: "pathFailed",
+            actor: actor.id,
+            x: target.x,
+            y: target.y,
+            reason: "no path to the target",
+          });
+        }
         continue;
       }
       actor.path = outcome.path;
@@ -100,7 +116,13 @@ function steer(
 }
 
 function arrive(actor: ActorState, x: number, y: number, events: SimEvent[]): void {
-  actor.order = null;
   clearMovement(actor);
+  if (actor.order?.kind === "interact") {
+    // Within reach or not, walking is done: sim/interact.ts starts
+    // the action next step, or fails the order if reach fell short.
+    actor.order.arrived = true;
+    return;
+  }
+  actor.order = null;
   events.push({ type: "arrived", actor: actor.id, x, y });
 }

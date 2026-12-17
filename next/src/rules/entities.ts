@@ -1,0 +1,207 @@
+// Entities and depletion, ported from engine/world/depletion.js
+// (stocks) and the tap meanings of engine/world/tiles.js. Trees,
+// berry bushes, rocks, shore water and swamps spawn deterministically
+// from the terrain, so the same seed gives the same island with the
+// same things on it. The static terrain painter already draws trees,
+// bushes, crags and puddles from the tile codes, so these entities
+// are those drawings made tappable: the renderer draws no second copy
+// (only campfires and ground items, which the painter does not know).
+//
+// Depletion (old STOCKS): each gathering act draws on a per-entity
+// stock with a capacity and a regrowth time. A success takes one
+// unit; a unit grows back every `back` old ticks, rescaled to steps
+// (plan.md 12.2). Party scaling of capacity/regrowth returns with
+// companions (Slice 4); a lone hero is exactly the old numbers.
+
+import { itemDef } from "./items.ts";
+import type { TileGrid } from "./terrain.ts";
+import { tileAt } from "./terrain.ts";
+import { ticksToSteps } from "./time-scale.ts";
+
+export type EntityKind = "tree" | "bush" | "rocks" | "water" | "swamp" | "campfire" | "item";
+
+// Stock capacity and regrowth (old ticks per unit back), per act.
+export const STOCKS: Readonly<Record<string, { cap: number; back: number }>> = {
+  forage: { cap: 4, back: 12 },
+  chop: { cap: 6, back: 16 },
+  fish: { cap: 6, back: 8 },
+  hunt: { cap: 3, back: 24 },
+  gather: { cap: 6, back: 48 },
+  dig: { cap: 6, back: 48 },
+};
+
+// Old SPENT_MSG: why a spent place refuses.
+export const SPENT_MSG: Readonly<Record<string, string>> = {
+  forage: "This patch is picked clean.",
+  chop: "There is no loose wood left here.",
+  fish: "This stretch is fished out.",
+  hunt: "The game has moved off from here.",
+  gather: "There are no loose stones left here.",
+  dig: "The clay here is dug out.",
+};
+
+// One act's stock on one entity: units left when last taken, and the
+// step of that take. Regrowth is derived, never ticked (old usedAt).
+export interface StockState {
+  left: number;
+  atStep: number;
+}
+
+export function fullStock(act: string): StockState {
+  return { left: STOCKS[act]?.cap ?? 0, atStep: 0 };
+}
+
+// Units available now: what was left, plus regrowth since, capped.
+export function stockAvailable(stock: StockState, act: string, step: number): number {
+  const def = STOCKS[act];
+  if (!def) return 0;
+  const grown = Math.max(0, step - stock.atStep) / ticksToSteps(def.back);
+  return Math.min(def.cap, stock.left + grown);
+}
+
+// Not a whole unit left (old spent()).
+export function stockSpent(stock: StockState, act: string, step: number): boolean {
+  return stockAvailable(stock, act, step) < 1;
+}
+
+// 0 while at least half is left, up to 0.5 as the last of it goes:
+// thinner pickings before it runs out (old thinned()).
+export function thinnedShare(stock: StockState, act: string, step: number): number {
+  const def = STOCKS[act];
+  if (!def) return 0;
+  const usedShare = 1 - stockAvailable(stock, act, step) / def.cap;
+  return Math.max(0, usedShare - 0.5);
+}
+
+// Take one unit after a success (old take()).
+export function takeStock(stock: StockState, act: string, step: number): void {
+  stock.left = Math.max(0, stockAvailable(stock, act, step) - 1);
+  stock.atStep = step;
+}
+
+// The painter's per-tile jitter (render/paint.ts), copied so a bush
+// entity stands exactly where the static layer draws a bush on grass
+// (jitter > 0.9) and nowhere else. Keep the two formulas in step.
+export function tileJitter(i: number, j: number): number {
+  const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+export const BUSH_JITTER = 0.9;
+
+export interface EntitySpawn {
+  kind: EntityKind;
+  x: number;
+  y: number;
+  tile: string;
+  stocks: Record<string, StockState>;
+}
+
+function spawn(kind: EntityKind, i: number, j: number, tile: string, acts: string[]): EntitySpawn {
+  const stocks: Record<string, StockState> = {};
+  for (const act of acts) stocks[act] = fullStock(act);
+  return { kind, x: i + 0.5, y: j + 0.5, tile, stocks };
+}
+
+// Every tappable thing the terrain implies, in row-major tile order:
+// a tree per forest tile, a bush where the painter draws one, rocks
+// on rock and hill tiles, shore water where water meets land, and a
+// swamp per swamp tile. Campfires and ground items are placed during
+// play, never spawned.
+export function spawnEntities(grid: TileGrid): EntitySpawn[] {
+  const out: EntitySpawn[] = [];
+  for (let j = 0; j < grid.height; j++) {
+    for (let i = 0; i < grid.width; i++) {
+      const code = tileAt(grid, i, j);
+      if (!code) continue;
+      if (code === "F") out.push(spawn("tree", i, j, code, ["chop", "forage", "hunt"]));
+      else if (code === "G" && tileJitter(i, j) > BUSH_JITTER) {
+        out.push(spawn("bush", i, j, code, ["forage"]));
+      } else if (code === "R" || code === "H") out.push(spawn("rocks", i, j, code, ["gather"]));
+      else if (code === "M") out.push(spawn("swamp", i, j, code, ["forage", "dig"]));
+      else if (code === "W") {
+        const shore = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as [number, number][]).some(
+          ([a, b]) => {
+            const near = tileAt(grid, i + a, j + b);
+            return near !== null && near !== "W";
+          },
+        );
+        if (shore) out.push(spawn("water", i, j, code, ["fish", "dig"]));
+      }
+    }
+  }
+  return out;
+}
+
+// How close an actor must be to act on a thing. Shore water is acted
+// on from the bank, a tile away from its centre; everything else is
+// within arm's reach (plan.md 12.4).
+export const INTERACT_REACH = 0.9;
+export const WATER_REACH = 1.6;
+export function reachFor(kind: string): number {
+  return kind === "water" ? WATER_REACH : INTERACT_REACH;
+}
+
+// What a tap does and what a long press lists (plan.md 11.14): the
+// first entry is the obvious action a tap runs; the rest are the
+// long-press menu. Pure data over the entity plus the little context
+// that changes the obvious action at a fire (raw food to cook, dirty
+// water to boil). Labels are the old tile-tap labels where they exist.
+export interface EntityAction {
+  action: string;
+  label: string;
+}
+
+export interface ActionsContext {
+  lit?: boolean;
+  hasRaw?: boolean;
+  hasDirtyWater?: boolean;
+  item?: string | null;
+}
+
+export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction[] {
+  switch (kind) {
+    case "tree":
+      return [
+        { action: "chop", label: "Chop wood" },
+        { action: "forage", label: "Forage" },
+        { action: "hunt", label: "Hunt" },
+      ];
+    case "bush":
+      return [{ action: "forage", label: "Forage berries" }];
+    case "rocks":
+      return [{ action: "gather", label: "Gather stones" }];
+    case "water":
+      return [
+        { action: "drink", label: "Drink" },
+        { action: "fill", label: "Fill containers" },
+        { action: "fish", label: "Fish" },
+        { action: "dig", label: "Dig clay" },
+      ];
+    case "swamp":
+      return [
+        { action: "forage", label: "Forage" },
+        { action: "dig", label: "Dig clay" },
+        { action: "drink", label: "Drink" },
+        { action: "fill", label: "Fill containers" },
+      ];
+    case "campfire": {
+      if (!ctx.lit) return [{ action: "fire", label: "Light a fire" }];
+      const cook = { action: "cook", label: "Cook" };
+      const stoke = { action: "stoke", label: "Stoke the fire" };
+      const boil = { action: "boil", label: "Boil water" };
+      const ordered = ctx.hasRaw ? [cook, stoke] : [stoke, cook];
+      if (ctx.hasDirtyWater) ordered.push(boil);
+      return ordered;
+    }
+    case "item": {
+      const name = ctx.item ? (itemDef(ctx.item)?.name ?? ctx.item) : "item";
+      return [{ action: "pickup", label: `Pick up ${name.toLowerCase()}` }];
+    }
+    default:
+      return [];
+  }
+}
+
+export function defaultActionFor(kind: string, ctx: ActionsContext = {}): string | null {
+  return actionsFor(kind, ctx)[0]?.action ?? null;
+}

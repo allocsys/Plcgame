@@ -1,11 +1,13 @@
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
+// interact without an action runs the entity's obvious action; with
+// one it is the long-press choice (plan.md 11.14).
 // Everything a player, companion AI, director or (later) remote client does is
 // a command, applied at the start of a step (plan.md 6.3). UI and renderer
 // code never edit state directly.
 export type Command =
   | { kind: "moveTo"; actor: ActorId; x: number; y: number }
-  | { kind: "interact"; actor: ActorId; target: EntityId }
+  | { kind: "interact"; actor: ActorId; target: EntityId; action?: ActionId }
   | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId }
   | { kind: "stop"; actor: ActorId }
   | { kind: "use"; actor: ActorId; item: ItemId }

@@ -1,3 +1,5 @@
+import type { EntityKind, StockState } from "../rules/entities.ts";
+import { spawnEntities } from "../rules/entities.ts";
 import type { NeedsState } from "../rules/needs.ts";
 import { startingNeeds } from "../rules/needs.ts";
 import { genWorld } from "../rules/world-gen.ts";
@@ -21,7 +23,10 @@ export type RecipeId = string;
 // moveTo is consumed by movement; doAction runs as a timed action (6.4).
 export type Order =
   | { kind: "moveTo"; x: number; y: number }
-  | { kind: "interact"; target: EntityId }
+  // Walk within reach of the target, then run `action` on it (the
+  // entity's obvious action when unnamed). x/y is the approach point
+  // movement steers to, set when the order is taken.
+  | { kind: "interact"; target: EntityId; action?: ActionId; x?: number; y?: number; arrived?: boolean }
   | { kind: "doAction"; action: ActionId; target?: EntityId }
   | { kind: "use"; item: ItemId }
   | { kind: "craft"; recipe: RecipeId }
@@ -34,9 +39,6 @@ export interface WorldState {
   tiles: string[];
   // Start tile chosen by island generation; the hero spawns at its centre.
   start: [number, number];
-  // Per-tile resource stock, row-major placeholder filled by the depletion
-  // port in a later slice; zeros until then.
-  stocks: number[];
 }
 
 export interface PlayerState {
@@ -52,6 +54,8 @@ export interface PlayerState {
 export interface ActionState {
   actionId: ActionId;
   targetId: EntityId | null;
+  // The item or recipe the action works on (eat/make/cook/light), if any.
+  item: string | null;
   progressSteps: number;
   totalSteps: number;
   keepProgress: boolean;
@@ -78,6 +82,17 @@ export interface ActorState {
   // starting that action again resumes from the banked steps.
   action: ActionState | null;
   keptProgress: Record<string, number>;
+  // The pack: counts by item id, perishable batches oldest first
+  // (stacks carry the step they were stocked; inv is the total), and
+  // carried water in drinks (rules/items.ts). Plain data throughout.
+  inv: Record<string, number>;
+  stacks: ItemStack[];
+  water: WaterState;
+  // Illness severity 0..3 (old s.illness); sick rolls raise it, sleep
+  // lowers it. Full conditions land in Slice 3.
+  illness: number;
+  // Step at which a lit torch burns out; 0 when none is lit.
+  torchUntilStep: number;
   // Hunger/thirst/warmth/energy/hp (rules/needs.ts), drained every step.
   needs: NeedsState;
   // Skill xp by skill name (rules/actions.ts derives levels); empty at start.
@@ -91,11 +106,48 @@ export interface ActorState {
   dead: boolean;
 }
 
+// One perishable batch in a pack (old batches): count portions
+// stocked at stockedStep, oldest first per item.
+export interface ItemStack {
+  item: ItemId;
+  count: number;
+  stockedStep: number;
+}
+
+// Carried water: clean and dirty drinks, and the worst pollution in
+// the dirty share (topping up cleaner never dilutes it).
+export interface WaterState {
+  clean: number;
+  dirty: number;
+  risk: number;
+}
+
 export interface EntityState {
   id: EntityId;
-  kind: string;
+  kind: EntityKind | string;
   x: number;
   y: number;
+  // Terrain code the entity stands on ("" for placed things).
+  tile: string;
+  // Depletion stocks by gathering act (rules/entities.ts).
+  stocks: Record<string, StockState>;
+  // Campfire: burning, and steps of fuel left.
+  lit: boolean;
+  fuelSteps: number;
+  // Ground item: what and how many.
+  item: ItemId | null;
+  count: number;
+}
+
+export function makeEntity(
+  id: EntityId,
+  kind: EntityKind | string,
+  x: number,
+  y: number,
+  tile = "",
+  stocks: Record<string, StockState> = {},
+): EntityState {
+  return { id, kind, x, y, tile, stocks, lit: false, fuelSteps: 0, item: null, count: 0 };
 }
 
 export interface SimState {
@@ -135,7 +187,6 @@ export function createState(seed: number, width = 24, height = 24): SimState {
       height: worldHeight,
       tiles: generated.rows,
       start: generated.start,
-      stocks: new Array<number>(worldWidth * worldHeight).fill(0),
     },
     players: [],
     actors: [],
@@ -154,6 +205,11 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     facing: 0,
     speed: HERO_SPEED,
     order: null,
+    inv: {},
+    stacks: [],
+    water: { clean: 0, dirty: 0, risk: 0 },
+    illness: 0,
+    torchUntilStep: 0,
     path: [],
     pathIndex: 0,
     search: null,
@@ -166,6 +222,11 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     collapseGraceSteps: 0,
     dead: false,
   });
+  // Trees, bushes, rocks, shore water and swamps from the terrain
+  // (rules/entities.ts), ids after the hero's, row-major.
+  for (const spawn of spawnEntities(state.world)) {
+    state.entities.push(makeEntity(allocateId(state), spawn.kind, spawn.x, spawn.y, spawn.tile, spawn.stocks));
+  }
   return state;
 }
 
