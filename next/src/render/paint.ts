@@ -37,13 +37,21 @@ export function codeAt(rows: string[], i: number, j: number): string | undefined
 
 // Darken (f < 1) or lighten (f > 1) a #rrggbb colour. Anything else comes
 // back unchanged.
+const shadeCache = new Map<string, string>();
+
 export function shade(hex: string, f: number): string {
+  const key = hex + "|" + f.toFixed(3);
+  const hit = shadeCache.get(key);
+  if (hit) return hit;
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
   if (!m) return hex;
   const n = parseInt(m[1] as string, 16);
   const c = (s: number): string =>
     Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * f))).toString(16).padStart(2, "0");
-  return "#" + [16, 8, 0].map(c).join("");
+  const out = "#" + [16, 8, 0].map(c).join("");
+  if (shadeCache.size > 512) shadeCache.clear();
+  shadeCache.set(key, out);
+  return out;
 }
 
 // Small deterministic variation per tile (0..1), so neighbouring tiles

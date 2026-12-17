@@ -25,7 +25,7 @@ import { buildDynamicItems } from "./dynamic-items.ts";
 import { repaintOcclusion } from "./occlusion.ts";
 import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
-import { drawSeaSparkle, drawSparkle, drawTile } from "./terrain.ts";
+import { drawSeaSparkle, drawSparkles, drawTile } from "./terrain.ts";
 import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
 import { buildStaticCache, layerScaleFor } from "./static-cache.ts";
 
@@ -89,6 +89,8 @@ export class Renderer {
   private tintedScene: HTMLCanvasElement | null = null;
   private tintedKey = "";
   private tintedBands = new Map<number, HTMLCanvasElement>();
+  private seaGradient: CanvasGradient | null = null;
+  private seaGradientHeight = 0;
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
   private lastBackingZoom = 0;
   private stableZoomFrames = 0;
@@ -182,9 +184,6 @@ export class Renderer {
     x: CanvasRenderingContext2D, v: IsoView, vp: ViewportRect, baked: boolean,
     tint: string | null,
   ): void {
-    const grad = x.createLinearGradient(0, 0, 0, v.height);
-    grad.addColorStop(0, "#2a5f8a");
-    grad.addColorStop(1, "#173a5c");
     const strips: [number, number, number, number][] = [];
     if (!baked) {
       strips.push([vp.x, vp.y, vp.width, vp.height]);
@@ -196,8 +195,18 @@ export class Renderer {
       const right = vp.x + vp.width - v.width;
       if (right > 0) strips.push([v.width, 0, right, v.height]);
     }
-    x.fillStyle = grad;
-    for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
+    if (!strips.length && !tint) return;
+    if (strips.length) {
+      if (!this.seaGradient || this.seaGradientHeight !== v.height) {
+        const grad = x.createLinearGradient(0, 0, 0, v.height);
+        grad.addColorStop(0, "#2a5f8a");
+        grad.addColorStop(1, "#173a5c");
+        this.seaGradient = grad;
+        this.seaGradientHeight = v.height;
+      }
+      x.fillStyle = this.seaGradient;
+      for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
+    }
     // The sky tint over the strips, matching the baked scene tint.
     if (tint) {
       x.fillStyle = tint;
@@ -286,15 +295,17 @@ export class Renderer {
     // could cover a sparkle; now only the occlusion repaint below can, and
     // only inside a sprite rect. A 2 px glint over a trunk edge is the
     // accepted price of the single blit.
+    const sparkleTiles: [number, number][] = [];
     for (const band of cache.bands) {
       for (const [i, j] of band.water) {
         const cx = v.ox + ((i - j) * v.tw) / 2;
         const cy = v.oy + ((i + j + 1) * v.th) / 2;
         if (cx + 24 >= vp.x && cx - 24 <= vp.x + vp.width && cy + 24 >= vp.y && cy - 24 <= vp.y + vp.height) {
-          drawSparkle(x, v, rows, i, j, t);
+          sparkleTiles.push([i, j]);
         }
       }
     }
+    if (sparkleTiles.length) drawSparkles(x, v, rows, sparkleTiles, t);
     for (const item of items) item.draw();
     // Occlusion bands get the same baked tint as the scene (lazily,
     // per band, cleared when the tint bucket changes); sprites stay

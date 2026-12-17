@@ -87,16 +87,32 @@ function log(x: Ctx, cx: number, by: number, s: number, jt: number): void {
 // Moving sparkle on a water tile, repainted per frame over the static blit
 // (old view/iso/water.js drawSparkle; reflections come with later slices).
 export function drawSparkle(x: Ctx, v: IsoView, rows: string[], i: number, j: number, t: number): void {
-  const p = toScreen(v, i + 0.5, j + 0.5);
-  const mx = p.x;
-  const my = p.y - up(rows, i, j);
+  drawSparkles(x, v, rows, [[i, j]], t);
+}
+
+// All visible water sparkles in one path/fill (S3-T5 perf: a fill
+// per glint was dozens of tiny raster ops a frame). One alpha for
+// the batch; phase still moves each glint.
+export function drawSparkles(
+  x: Ctx, v: IsoView, rows: string[], tiles: [number, number][], t: number,
+): void {
   const u = v.tw / TW;
-  for (let n = 0; n < 2; n++) {
-    const ph = (t * 0.35 + j2(i, j, n)) % 1;
-    const sx = mx + (j2(i, j, n + 2) - 0.5) * 18 * u + ph * 6 * u;
-    const sy = my + (j2(i, j, n + 6) - 0.5) * 7 * u;
-    ell(x, sx, sy, (2.6 - ph * 1.4) * u, 0.8 * u, sparkleColor(0.5 * (1 - ph)));
+  x.beginPath();
+  let hasAny = false;
+  for (const [i, j] of tiles) {
+    const p = toScreen(v, i + 0.5, j + 0.5);
+    const my = p.y - up(rows, i, j);
+    for (let n = 0; n < 2; n++) {
+      const ph = (t * 0.35 + j2(i, j, n)) % 1;
+      const sx = p.x + (j2(i, j, n + 2) - 0.5) * 18 * u + ph * 6 * u;
+      const sy = my + (j2(i, j, n + 6) - 0.5) * 7 * u;
+      x.ellipse(sx, sy, (2.6 - ph * 1.4) * u, 0.8 * u, 0, 0, Math.PI * 2);
+      hasAny = true;
+    }
   }
+  if (!hasAny) return;
+  x.fillStyle = sparkleColor(0.3);
+  x.fill();
 }
 
 const FLOWERS = ["#f2d06b", "#e8e4f2", "#e8a7c9", "#f29a6b"];
@@ -276,16 +292,20 @@ export function drawSeaSparkle(
   const i1 = Math.ceil((vp.x + vp.width) / spacing);
   const j0 = Math.floor(vp.y / spacing);
   const j1 = Math.ceil((vp.y + vp.height) / spacing);
+  x.beginPath();
+  let hasAny = false;
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const ph = (t * 0.3 + jitter(i, j)) % 1;
       const sx = i * spacing + jitter(i * 3, j) * 26 + ph * 8;
       const sy = j * spacing + jitter(i, j * 3) * 26;
-      // The scene is opaque now (sea baked in), so sparkle paints over
-      // it; keep glints off land tiles.
       const tile = pick(v, rows[0]?.length ?? 0, rows.length, sx, sy);
       if (tile && codeAt(rows, tile.i, tile.j) !== "W") continue;
-      ell(x, sx, sy, 3.2 - ph * 1.6, 1, sparkleColor(0.34 * (1 - ph)));
+      x.ellipse(sx, sy, 3.2 - ph * 1.6, 1, 0, 0, Math.PI * 2);
+      hasAny = true;
     }
   }
+  if (!hasAny) return;
+  x.fillStyle = sparkleColor(0.2);
+  x.fill();
 }
