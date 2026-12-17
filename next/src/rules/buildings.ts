@@ -47,6 +47,11 @@ export const BUILDING_KINDS: readonly string[] = [
   "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench",
 ];
 
+// A bed of leaves (old acts-stores bed, clothing.js BED): 4
+// leaves, up to six kept, rest quality in restQuality below.
+export const BED_LEAVES = 4;
+export const BED_MAX = 6;
+
 // Worked materials pay a building's shares: planks stand in for
 // wood, clay bricks for stones, rope lashes where leaves would
 // bind, each spent first (old buildHave/canPayBuild/payBuild).
@@ -141,14 +146,19 @@ export function wetChillShare(opts: {
   const table = opts.hut ? [0.25, 0.2, 0.15] : [0.5, 0.4, 0.3];
   return table[opts.cave ? 0 : Math.max(0, Math.min(2, opts.ins))] as number;
 }
-// Rest quality while sleeping (old restQuality without a bed,
-// which ports with drying/curing stores): rough 0.5, shelter or
-// cave 1, hut 1.15, plus 0.05 per insulation step under a roof.
+// Rest quality while sleeping (old clothing.js restQuality):
+// rough 0.5, a bed alone 0.75, shelter or cave 1, bed under a
+// roof or a hut alone SNUG 1.15, a bed in a hut HUT_REST 1.3,
+// plus 0.05 per insulation step under a roof.
 export const SNUG = 1.15;
+export const HUT_REST = 1.3;
+export const BED_REST = 0.75;
 export function restQuality(opts: {
-  sheltered: boolean; hut: boolean; cave: boolean; ins: number;
+  sheltered: boolean; hut: boolean; cave: boolean; ins: number; bed?: boolean;
 }): number {
-  const base = opts.hut && opts.sheltered ? SNUG
-    : opts.sheltered ? 1 : RATE.sleepRough;
+  const base = opts.hut && opts.sheltered
+    ? (opts.bed ? HUT_REST : SNUG)
+    : opts.sheltered ? (opts.bed ? SNUG : 1)
+    : opts.bed ? BED_REST : RATE.sleepRough;
   return base + (opts.sheltered && !opts.cave ? opts.ins * 0.05 : 0);
 }

@@ -2,6 +2,7 @@ import type { BeatInput } from "../rules/beats.ts";
 import type { RationPolicy } from "../rules/conduct.ts";
 import type { Stance } from "../rules/companions.ts";
 import type { ProposalKind } from "../rules/persuasion.ts";
+import type { CharacterSheet } from "../rules/character.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -51,7 +52,14 @@ export type Command =
   | { kind: "scheduleBeats"; beats: BeatInput[]; source?: string }
   | { kind: "directorCall"; slot: "dawn" | "event" }
   | { kind: "narrate"; text: string; source?: string }
-  | { kind: "directorTrigger"; trigger: "discovery" | "ship" | "bigEvent" };
+  | { kind: "directorTrigger"; trigger: "discovery" | "ship" | "bigEvent" }
+  // Escape + creation (S6-T1 part B): launch asks consent and
+  // carries the boarding choice; boardRescue/dismissRescue
+  // answer the boat window; createCharacter is new-game only.
+  | { kind: "launchRaft"; actor: ActorId; boarded?: ActorId[]; supplies?: number }
+  | { kind: "boardRescue"; actor: ActorId; boarded: ActorId[] }
+  | { kind: "dismissRescue"; actor: ActorId }
+  | { kind: "createCharacter"; actor: ActorId; sheet: CharacterSheet };
 
 export type CommandKind = Command["kind"];
 

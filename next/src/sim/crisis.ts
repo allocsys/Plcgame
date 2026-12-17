@@ -17,6 +17,7 @@ import { countOf, readyFoodCount, readyFoodItem, transferItem } from "./inventor
 import { clearMovement } from "./movement.ts";
 import { personOf, recordConduct, shareSuppliesWith } from "./relations.ts";
 import { nextFloat } from "./rng.ts";
+import { landMutiny, mutinySupporters } from "./mutiny.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf, heroOf, livingParty } from "./state.ts";
 
@@ -126,7 +127,8 @@ export function expireCrisis(state: SimState, events: SimEvent[]): void {
     cooldown(state, EXTREMES.theftChoiceSteps * 3);
     return;
   }
-  desert(state, actor, events, "has had enough and deserts in the night.");
+  if (crisis.kind === "mutiny") landMutiny(state, actor, events, desert);
+  else desert(state, actor, events, "has had enough and deserts in the night.");
   cooldown(state);
 }
 
@@ -156,8 +158,10 @@ export function resolveCrisis(
     return null;
   }
   if (choice === "letGo") {
-    if (crisis.kind === "desertion") {
+    if (crisis.kind === "desertion" || crisis.kind === "mutiny") {
+      const supporters = crisis.kind === "mutiny" ? mutinySupporters(state, actor) : [];
       desert(state, actor, events, "is let go without a fight and deserts.");
+      for (const sup of supporters) desert(state, sup, events, `goes with ${actor.name}.`);
       cooldown(state);
       return null;
     }
@@ -239,6 +243,7 @@ export function resolveCrisis(
 const WARNING_TEXT: Readonly<Record<CrisisKind, (name: string) => string>> = {
   theft: (name) => `${name} has been eyeing the stores and counting shares aloud. Supplies may go missing — confront them, share, or let it go.`,
   desertion: (name) => `${name} packs and repacks their bag and talks about the far side of the island. They may desert — confront them, share, or let them go.`,
+  mutiny: (name) => `${name} is done taking orders and is sounding out the party. A mutiny is brewing — confront them, share, or let them go.`,
 };
 
 // Once a day: deserters may return if leadership improved, a
@@ -276,7 +281,7 @@ export function dailyExtremes(state: SimState, events: SimEvent[]): void {
     const actor = actorById(state, crisis.actorId);
     const eased = !actor || actor.dead || actor.fate === "deserted" ||
       (actor.rel.grievance < 35 &&
-        state.conduct.score >= (crisis.kind === "theft" ? 35 : 28));
+        state.conduct.score >= (crisis.kind === "theft" ? 35 : crisis.kind === "mutiny" ? 20 : 28));
     if (eased) {
       cooldown(state, EXTREMES.theftChoiceSteps * 2);
       if (actor && !actor.dead) {

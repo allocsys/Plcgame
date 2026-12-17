@@ -22,6 +22,11 @@ export interface BuildingLook {
   ripe?: boolean;
   looted?: boolean;
   species?: string | null;
+  // Drying/raft looks (S6-T1 part B).
+  drying?: number;
+  dryingReady?: boolean;
+  hull?: number;
+  size?: number;
 }
 
 function pennant(x: Ctx, p: Point, s: number, t: number, top: number, color: string): void {
@@ -234,7 +239,7 @@ function drawBench(x: Ctx, p: Point, s: number): void {
   ell(x, p.x - 8.8 * s, p.y + 3 * s, 1.8 * s, 0.9 * s, "#a9825a");
 }
 
-function drawRack(x: Ctx, p: Point, s: number): void {
+function drawRack(x: Ctx, p: Point, s: number, look: BuildingLook = {}): void {
   const q = pt(p, s);
   ell(x, p.x, p.y + 2 * s, 9 * s, 3 * s, "rgba(0,0,0,.3)");
   for (const dx of [-7, 7]) {
@@ -242,6 +247,51 @@ function drawRack(x: Ctx, p: Point, s: number): void {
   }
   line(x, q(-8.6, -10.4), q(8.6, -10.4), "#7d5836", 1.4 * s);
   line(x, q(-7, -4), q(7, -4), "rgba(107,74,46,.55)", 0.8 * s);
+  // Hanging batches (S6-T1 part B): strips on the top bar,
+  // paler once dried and ready to collect.
+  const n = Math.min(4, look.drying ?? 0);
+  for (let i = 0; i < n; i++) {
+    const dx = -5.4 + i * 3.6;
+    poly(x, [q(dx - 1.1, -10.2), q(dx + 1.1, -10.2), q(dx + 0.8, -5.4), q(dx - 0.8, -5.4)],
+      look.dryingReady ? "#c98a5a" : "#9a4a3a");
+    line(x, q(dx, -10.2), q(dx, -5.6), "rgba(90,40,30,.5)", 0.6 * s);
+  }
+}
+
+function drawBed(x: Ctx, p: Point, s: number): void {
+  const q = pt(p, s);
+  ell(x, p.x, p.y + 1.8 * s, 10 * s, 3.4 * s, "rgba(0,0,0,.3)");
+  poly(x, [q(-9.5, 1.6), q(0, -2.6), q(9.5, 1.6), q(0, 4.6)], "#5d7a3a");
+  poly(x, [q(-8, 1.2), q(0, -2), q(8, 1.2), q(0, 3.8)], "#71924a");
+  for (const [dx, dy] of [[-6, 0.6], [-2.4, -0.6], [1.8, -0.4], [5.8, 0.8], [-3.6, 2], [3.4, 2.2]] as [number, number][]) {
+    ell(x, p.x + dx * s, p.y + dy * s, 2.2 * s, 1 * s, "#84a857");
+  }
+  ell(x, p.x - 6.4 * s, p.y - 0.4 * s, 2.6 * s, 1.3 * s, "#a8bf7a"); // pillow pile
+}
+
+function drawRaft(x: Ctx, p: Point, s: number, look: BuildingLook): void {
+  const q = pt(p, s);
+  const w = look.size === 2 ? 15 : 11.5;
+  ell(x, p.x, p.y + 2.6 * s, (w + 2) * s, 4 * s, "rgba(0,0,0,.32)");
+  // Lashed logs, wider when enlarged; dark gaps read as damage.
+  const logs = look.size === 2 ? 6 : 5;
+  for (let i = 0; i < logs; i++) {
+    const dx = -w + (2 * w * i) / (logs - 1);
+    line(x, q(dx - 2.6, 3.4), q(dx + 2.6, -3.4),
+      i % 2 ? "#8a683f" : "#75552f", 2.6 * s);
+  }
+  line(x, q(-w, 1.8), q(w, -1.8), "rgba(60,40,20,.65)", 1 * s);
+  line(x, q(-w, -1.8), q(w, 1.8), "rgba(60,40,20,.45)", 0.8 * s);
+  if ((look.hull ?? 100) < 100) {
+    line(x, q(-4, 2.8), q(1, -2.8), "rgba(30,20,12,.8)", 1.2 * s);
+    line(x, q(3, 3), q(7, -1), "rgba(30,20,12,.7)", 1 * s);
+  }
+  // Mast and a hide sail.
+  line(x, q(0, 0), q(0, -19), "#6b4a2e", 1.6 * s);
+  poly(x, [q(0, -19), q(8.6, -6), q(0, -6)], "rgba(217,201,163,.92)");
+  poly(x, [q(0, -19), q(-6.4, -8), q(0, -8)], "rgba(196,178,140,.85)");
+  line(x, q(0, -19), q(w - 1, 2), "rgba(90,70,40,.7)", 0.7 * s);
+  line(x, q(0, -19), q(-w + 1, 2), "rgba(90,70,40,.7)", 0.7 * s);
 }
 
 function drawSite(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): void {
@@ -290,14 +340,16 @@ function paintBuilding(
     case "lookout": drawLookout(x, p, s); return;
     case "garden": drawGarden(x, p, s, look); return;
     case "bench": drawBench(x, p, s); return;
-    case "rack": drawRack(x, p, s); return;
+    case "rack": drawRack(x, p, s, look); return;
+    case "bed": drawBed(x, p, s); return;
+    case "raft": drawRaft(x, p, s, look); return;
     case "site": drawSite(x, p, s, t, look); return;
     default: return;
   }
 }
 
 export const BUILDING_DRAW_KINDS: readonly string[] = [
-  "shelter", "storage", "firepit", "lookout", "garden", "bench", "rack", "site",
+  "shelter", "storage", "firepit", "lookout", "garden", "bench", "rack", "site", "bed", "raft",
 ];
 
 // Buildings are still life: paint each look once to an offscreen
@@ -318,7 +370,9 @@ export function drawBuilding(
   const phase = Math.floor(t * 2) % 4;
   const key = [kind, look.hut ? 1 : 0, look.cap ?? 1, look.ins ?? 0,
     look.level ?? 0, look.planted ? 1 : 0, look.ripe ? 1 : 0,
-    look.looted ? 1 : 0, look.species ?? "", s.toFixed(2), phase].join("|");
+    look.looted ? 1 : 0, look.species ?? "", look.drying ?? 0,
+    look.dryingReady ? 1 : 0, Math.round((look.hull ?? 100) / 25),
+    look.size ?? 1, s.toFixed(2), phase].join("|");
   let sprite = spriteCache.get(key);
   if (!sprite) {
     if (spriteCache.size > 128) spriteCache.clear();

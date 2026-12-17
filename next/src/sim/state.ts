@@ -13,6 +13,11 @@ import { MOOD_START, defaultStats, startRel } from "../rules/bonds.ts";
 import type { DirectorState } from "../rules/beats.ts";
 import { startDirector } from "../rules/beats.ts";
 import type { ConductState, CrisisState, RationPolicy } from "../rules/conduct.ts";
+import type { EffectState, MealState } from "../rules/mood.ts";
+import type { EscapeState } from "./escape-state.ts";
+import { startEscape } from "./escape-state.ts";
+export type { EscapeState, RescueBoat } from "./escape-state.ts";
+export { startEscape } from "./escape-state.ts";
 import { startConduct } from "../rules/conduct.ts";
 import type { ArrivalKind, Stance } from "../rules/companions.ts";
 import type { Proposal } from "../rules/persuasion.ts";
@@ -44,55 +49,29 @@ export type QueuedJob =
   | { kind: "rest" };
 
 export interface CompanionTask {
-  act: string;
-  reason: string;
-  claim: string | null;
-  target: EntityId | null;
-  x: number | null;
-  y: number | null;
-  phase: "travel" | "work";
-  ordered: boolean;
-  atStep: number;
+  act: string; reason: string; claim: string | null;
+  target: EntityId | null; x: number | null; y: number | null;
+  phase: "travel" | "work"; ordered: boolean; atStep: number;
 }
 
 export interface NewcomerState {
-  kind: ArrivalKind;
-  name: string;
-  age: number;
-  background: string;
-  traits: string[];
-  stats: CharStats;
-  rel: RelState;
-  mood: number;
-  x: number;
-  y: number;
-  arrivedStep: number;
-  leavesStep: number;
-  askWaitStep: number;
-  counter: boolean;
+  kind: ArrivalKind; name: string; age: number; background: string;
+  traits: string[]; stats: CharStats; rel: RelState; mood: number;
+  x: number; y: number; arrivedStep: number; leavesStep: number;
+  askWaitStep: number; counter: boolean;
 }
 
 export interface WorldState {
-  width: number;
-  height: number;
-  tiles: string[];
-  start: [number, number];
+  width: number; height: number; tiles: string[]; start: [number, number];
 }
-
 export interface PlayerState {
-  id: PlayerId;
-  actorId: ActorId;
-  companionIds: ActorId[];
+  id: PlayerId; actorId: ActorId; companionIds: ActorId[];
 }
 
 export interface ActionState {
-  actionId: ActionId;
-  targetId: EntityId | null;
-  // The item or recipe the action works on (eat/make/cook/light), if any.
-  item: string | null;
-  progressSteps: number;
-  totalSteps: number;
-  keepProgress: boolean;
+  actionId: ActionId; targetId: EntityId | null;
+  item: string | null; // item/recipe worked on, if any
+  progressSteps: number; totalSteps: number; keepProgress: boolean;
 }
 
 export interface ActorState {
@@ -156,6 +135,13 @@ export interface ActorState {
   // Camp sense (S6-T1, old camp-sense): learned 0..100, mistakes
   // raise it; placement quality scales with it and intelligence.
   campSense: number;
+  // Mood in full (S6-T1 part B, rules/mood.ts): named timed
+  // effects, recent meals for variety, last sleep's rest
+  effects: EffectState[];
+  meals: MealState[];
+  lastRest: number | null;
+  sleepSteps: number;
+  deathCause: string;
 }
 
 export interface ItemStack {
@@ -197,6 +183,12 @@ export interface EntityState {
   stored: StoredStack[];
   seen: boolean;
   looted: boolean;
+  // Drying rack batches (kind/count/doneStep, doneStep moves
+  // with the weather rate) and the raft's hull/size on its
+  drying: DryingBatch[];
+  hull: number;
+  size: number;
+  signal: boolean;
   homeX: number;
   homeY: number;
   heading: number;
@@ -206,6 +198,12 @@ export interface EntityState {
 
 // Food in a storage pit: stockedStep is when it was gathered,
 // storedStep when it went in; pit time ages at STORE_RATE.
+export interface DryingBatch {
+  kind: string;
+  count: number;
+  doneStep: number;
+}
+
 export interface StoredStack {
   item: ItemId;
   count: number;
@@ -227,11 +225,11 @@ export function makeEntity(
     setStep: 0, usesLeft: 0,
     hut: false, cap: 1, ins: 0, level: 0, plantedStep: -1, doneStep: -1,
     stored: [], seen: false, looted: false,
+    drying: [], hull: 100, size: 1, signal: false,
   };
 }
 
-// The dog (old s.dog): drawn to camp, tamed by feeding. Position
-// lives on its entity (kind
+// The dog (old s.dog); position lives on its entity.
 export interface DogState {
   state: "wild" | "taming" | "tamed" | "gone" | "dead";
   trust: number;
@@ -273,6 +271,7 @@ export interface SimState {
   // Story director (Slice 5): pending beats, narration journal and
   // per-day call counters, all plain data (rules/beats.ts).
   director: DirectorState;
+  escape: EscapeState;
   nextId: number;
 }
 
@@ -301,6 +300,7 @@ export function makeActor(
     queue: [], task: null, decideStep: 0, lastFailKey: "", lastFailStep: -9999,
     age: 30, stats: defaultStats(), rel: startRel(null, null), mood: MOOD_START,
     askWaitStep: 0, counter: null, fate: "", fateStep: 0, campSense: 0,
+    effects: [], meals: [], lastRest: null, sleepSteps: 0, deathCause: "",
   };
 }
 
@@ -309,10 +309,12 @@ export function heroOf(state: SimState): ActorState | undefined {
   return state.actors[0];
 }
 export function livingParty(state: SimState): ActorState[] {
-  return state.actors.filter((actor) => !actor.dead && actor.fate !== "deserted");
+  return state.actors.filter((actor) =>
+    !actor.dead && actor.fate !== "deserted" && actor.fate !== "rescued");
 }
 export function companionsOf(state: SimState): ActorState[] {
-  return state.actors.slice(1).filter((actor) => !actor.dead && actor.fate !== "deserted");
+  return state.actors.slice(1).filter((actor) =>
+    !actor.dead && actor.fate !== "deserted" && actor.fate !== "rescued");
 }
 
 // A fresh game: island from the seed, hero at the start tile.
@@ -347,6 +349,7 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     ration: "equal",
     crisis: null,
     director: startDirector(),
+    escape: startEscape(),
     nextId: 1,
   };
   const playerId = allocateId(state);

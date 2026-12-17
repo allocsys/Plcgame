@@ -69,6 +69,14 @@ function harness(seed = 42): {
   state: SimState; queue: Command[]; run(steps?: number): SimEvent[];
 } {
   const state = createState(seed);
+  // Director tests are not survival tests: keep the hero fed
+  // so two idle days do not end the tale (S6-T1 part B).
+  const heroActor = state.actors[0];
+  if (heroActor) {
+    heroActor.needs.hunger = 100; heroActor.needs.thirst = 100;
+    heroActor.needs.warmth = 100; heroActor.needs.energy = 100;
+    heroActor.needs.maxHp = 10000; heroActor.needs.hp = 10000;
+  }
   const queue: Command[] = [];
   return {
     state, queue,

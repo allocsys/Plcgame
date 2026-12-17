@@ -71,6 +71,8 @@ export interface Cover {
   // Standing at a shelter whose capacity is already taken by
   // earlier actors: sleep rough beside it, named as such.
   full: boolean;
+  // A bed of leaves at the actor's feet (rest quality, mood).
+  bed: boolean;
   shelter: EntityState | null;
   coverKeeps: number;
   wetChillShare: number;
@@ -96,11 +98,12 @@ export function coverFor(state: SimState, actor: ActorState): Cover {
   }
   const hut = !!shelter?.hut && sheltered && !cave;
   const ins = shelter && !cave ? shelter.ins : 0;
+  const bed = buildingNear(state, "bed", actor.x, actor.y, 1.0) !== null;
   return {
-    sheltered, hut, cave, ins, full, shelter,
+    sheltered, hut, cave, ins, full, bed, shelter,
     coverKeeps: coverKeeps({ hut, cave, ins }),
     wetChillShare: wetChillShare({ sheltered, hut, cave, ins }),
-    restQuality: restQuality({ sheltered, hut, cave, ins }),
+    restQuality: restQuality({ sheltered, hut, cave, ins, bed }),
   };
 }
 

@@ -147,7 +147,11 @@ export const INTERACT_REACH = 0.9;
 export const WATER_REACH = 1.6;
 export function reachFor(kind: string, species?: string | null): number {
   // Shore water and fish shoals are acted on from the bank.
-  return kind === "water" || species === "fish" ? WATER_REACH : INTERACT_REACH;
+  if (kind === "water" || species === "fish") return WATER_REACH;
+  // Raft boarding and rack work happen from beside the thing.
+  if (kind === "raft") return 2.2;
+  if (kind === "rack" || kind === "bed") return 1.6;
+  return INTERACT_REACH;
 }
 
 // What a tap does and what a long press lists (plan.md 11.14): the
@@ -177,6 +181,11 @@ export interface ActionsContext {
   ripe?: boolean;
   storedCount?: number;
   looted?: boolean;
+  // Drying/raft context (S6-T1 part B).
+  dryingReady?: boolean;
+  dryingCount?: number;
+  hull?: number;
+  size?: number;
 }
 
 export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction[] {
@@ -247,8 +256,22 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
       if ((ctx.ins ?? 0) < 2) rows.push({ action: "insulate", label: "Insulate tent" });
       return rows;
     }
-    case "rack":
-      return [{ action: "inspect", label: "Drying rack" }];
+    case "rack": {
+      const rows: EntityAction[] = [];
+      if (ctx.dryingReady) rows.push({ action: "collect", label: "Collect dried food" });
+      if (ctx.hasRaw) rows.push({ action: "dry", label: "Hang food to dry" });
+      rows.push({ action: "inspect", label: "Drying rack" });
+      return rows;
+    }
+    case "bed":
+      return [{ action: "sleep", label: "Sleep on the bed" }];
+    case "raft": {
+      const rows: EntityAction[] = [{ action: "launch", label: "Launch the raft" }];
+      if ((ctx.hull ?? 100) < 100) rows.push({ action: "raft", label: "Mend the raft" });
+      if ((ctx.size ?? 1) < 2) rows.push({ action: "enlarge", label: "Enlarge the raft (room for three)" });
+      rows.push({ action: "inspect", label: "Raft" });
+      return rows;
+    }
     case "storage":
       return [
         { action: "stash", label: "Stash food in the pit" },

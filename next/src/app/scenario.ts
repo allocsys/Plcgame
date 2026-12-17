@@ -291,3 +291,44 @@ export function createCampScenario(state: SimState): WalkScenario {
     },
   };
 }
+
+// Raft scenario (S6-T1 part B screenshot): shore camp with a
+// sound enlarged raft, bed, rack of drying food, a lit signal
+// fire and two signals already seen.
+export function createRaftScenario(state: SimState): WalkScenario {
+  const hero = state.actors[0];
+  if (hero) {
+    outer: for (let y = 2; y < state.world.height - 2; y++) {
+      for (let x = 2; x < state.world.width - 2; x++) {
+        const shore = state.world.tiles[y]?.[x] === "S" &&
+          [[0,1],[0,-1],[1,0],[-1,0]].some(([a,b]) =>
+            state.world.tiles[y + (b ?? 0)]?.[x + (a ?? 0)] === "W");
+        if (shore) { hero.x = x + 0.5; hero.y = y + 0.5; break outer; }
+      }
+    }
+    hero.needs.hunger = 95; hero.needs.thirst = 95;
+    hero.needs.warmth = 95; hero.needs.energy = 95;
+    hero.inv.dried = 4; hero.inv.mirror = 1; hero.inv.salt = 2;
+    hero.water.clean = 4;
+    hero.mood = 72;
+    const raft = makeEntity(allocateId(state), "raft", hero.x + 1, hero.y);
+    raft.hull = 100; raft.size = 2;
+    const bed = makeEntity(allocateId(state), "bed", hero.x - 1, hero.y + 1);
+    const rack = makeEntity(allocateId(state), "rack", hero.x - 1, hero.y - 1);
+    rack.drying.push(
+      { kind: "meat", count: 2, doneStep: state.step - 10 },
+      { kind: "fish", count: 3, doneStep: state.step + 9000 });
+    const shelter = makeEntity(allocateId(state), "shelter", hero.x, hero.y - 2);
+    shelter.hut = true; shelter.cap = 3; shelter.ins = 1;
+    const signal = makeEntity(allocateId(state), "campfire", hero.x + 1, hero.y - 2);
+    signal.lit = true; signal.signal = true; signal.fuelSteps = 20000;
+    state.entities.push(raft, bed, rack, shelter, signal);
+    state.escape.signalDays = [3, 5];
+    state.escape.milestones = [
+      { kind: "fire", day: 1 }, { kind: "shelter", day: 2 },
+      { kind: "raft", day: 6 }, { kind: "signal", day: 3 },
+    ];
+    state.step = 6 * STEPS_PER_DAY + 4000; // day 7 morning-ish
+  }
+  return { nextCommand: () => null };
+}

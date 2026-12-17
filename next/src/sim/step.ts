@@ -11,19 +11,15 @@ import type { SimEvent } from "./events.ts";
 import { clearMovement, startMove, updateMovement } from "./movement.ts";
 import { updateNeeds, wakeActor } from "./needs.ts";
 import { updatePredatorsAndDog } from "./predators.ts";
-import {
-  dismissNewcomer, inviteNewcomer, promoteNext, recruitCandidate, updateArrivals,
-} from "./companions.ts";
+import { dismissNewcomer, inviteNewcomer, promoteNext, recruitCandidate, updateArrivals } from "./companions.ts";
 import { updateCompanions } from "./party-decide.ts";
-import {
-  acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance,
-  dismissCompanion, enqueueJob, propose,
-} from "./party-orders.ts";
-import {
-  applyDirectorCall, applyNarrate, applyScheduleBeats, updateDirector,
-} from "./beats.ts";
+import { acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance, dismissCompanion, enqueueJob, propose } from "./party-orders.ts";
+import { applyDirectorCall, applyNarrate, applyScheduleBeats, updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
 import { dailyExtremes, expireCrisis, resolveCrisis } from "./crisis.ts";
+import { updateEscape } from "./escape.ts";
+import { updateMood } from "./mood.ts";
+import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith, updateRelations } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
 import { STANCES } from "../rules/companions.ts";
@@ -32,6 +28,15 @@ import { findActor, findEntity } from "./state.ts";
 
 export function step(state: SimState, commands: Command[]): SimEvent[] {
   const events: SimEvent[] = [];
+  // The tale is over (S6-T1 part B): the world freezes on the
+  // end screen; only the director may still narrate.
+  if (state.escape.over) {
+    for (const command of commands) {
+      if (command.kind === "narrate") applyNarrate(state, command.text, command.source, events);
+      else reject(events, command as { kind: unknown }, "The tale is over.");
+    }
+    return events;
+  }
   let directorTriggers: BeatTriggerKind[] | null = null;
   for (const command of commands) {
     if (command.kind === "directorTrigger" &&
@@ -52,6 +57,8 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateSpoilage(state, events);
   updateNeeds(state, events);
   updateRelations(state, events);
+  updateMood(state, events);
+  updateEscape(state, events);
   dailyExtremes(state, events);
   expireCrisis(state, events);
   updateArrivals(state, events);
@@ -205,7 +212,10 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         events.push({ type: "note", actor: actor.id, text: cover.cave
           ? "You sleep in the cave, out of the weather."
           : cover.hut ? "You sleep in your hut, warm and dry."
-          : cover.sheltered ? "You sleep under your shelter."
+          : cover.sheltered ? (cover.bed
+            ? "You sleep on your bed under the shelter."
+            : "You sleep under your shelter.")
+          : cover.bed ? "You sleep on your bed of leaves."
           : cover.full
             ? `The ${cover.shelter?.hut ? "hut" : "shelter"} is full, so you sleep rough beside it — expand the tent and everyone fits.`
             : "You sleep rough." });
@@ -224,50 +234,29 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
       return;
     }
     case "use": {
-      if (!isNonEmptyString(command.item)) {
-        reject(events, command, "use needs an item id");
-        return;
-      }
+      if (!isNonEmptyString(command.item)) { reject(events, command, "use needs an item id"); return; }
       const use = useAction(command.item);
-      if (!use) {
-        reject(events, command, `${command.item} has no direct use`);
-        return;
-      }
+      if (!use) { reject(events, command, `${command.item} has no direct use`); return; }
       const reason = validateAction(state, actor, use.action, undefined, use.item);
-      if (reason) {
-        reject(events, command, reason);
-        return;
-      }
+      if (reason) { reject(events, command, reason); return; }
       wakeActor(actor, events);
       setOrder(actor, { kind: "use", item: command.item }, events);
       startAction(state, actor, use.action, undefined, events, use.item);
       return;
     }
     case "craft": {
-      if (!isNonEmptyString(command.recipe)) {
-        reject(events, command, "craft needs a recipe id");
-        return;
-      }
+      if (!isNonEmptyString(command.recipe)) { reject(events, command, "craft needs a recipe id"); return; }
       const craft = craftAction(command.recipe);
-      if (!craft) {
-        reject(events, command, `unknown recipe ${command.recipe}`);
-        return;
-      }
+      if (!craft) { reject(events, command, `unknown recipe ${command.recipe}`); return; }
       const reason = validateAction(state, actor, craft.action, undefined, craft.item);
-      if (reason) {
-        reject(events, command, reason);
-        return;
-      }
+      if (reason) { reject(events, command, reason); return; }
       wakeActor(actor, events);
       setOrder(actor, { kind: "craft", recipe: command.recipe }, events);
       startAction(state, actor, craft.action, undefined, events, craft.item);
       return;
     }
     case "say": {
-      if (!isNonEmptyString(command.text)) {
-        reject(events, command, "say needs text");
-        return;
-      }
+      if (!isNonEmptyString(command.text)) { reject(events, command, "say needs text"); return; }
       wakeActor(actor, events);
       setOrder(actor, { kind: "say", text: command.text }, events);
       return;
@@ -372,20 +361,31 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         const result = inviteNewcomer(state, events);
         if (!("actor" in result) && !result.refused) reject(events, command, result.reason);
       } else if (command.kind === "ration") {
-        if (!RATIONS.includes(command.policy)) {
-          reject(events, command, `unknown ration policy ${String(command.policy)}`);
-        } else {
-          setRationPolicy(state, command.policy, events);
-          events.push({ type: "rationSet", policy: command.policy });
-        }
+        if (!RATIONS.includes(command.policy)) reject(events, command, `unknown ration policy ${String(command.policy)}`);
+        else { setRationPolicy(state, command.policy, events); events.push({ type: "rationSet", policy: command.policy }); }
       } else if (command.kind === "crisis") {
         const reason = resolveCrisis(state, command.choice, events);
         if (reason) reject(events, command, reason);
-      } else if (state.newcomer) {
-        dismissNewcomer(state, events);
-      } else {
-        reject(events, command, "nobody is waiting");
+      } else if (state.newcomer) dismissNewcomer(state, events);
+      else reject(events, command, "nobody is waiting");
+      return;
+    }
+    case "launchRaft":
+    case "boardRescue":
+    case "dismissRescue":
+    case "createCharacter": {
+      if (actor.id !== state.actors[0]?.id) {
+        reject(events, command, "only the hero can give that order");
+        return;
       }
+      const reason = command.kind === "launchRaft"
+        ? applyLaunch(state, actor, command.boarded, command.supplies, events)
+        : command.kind === "boardRescue"
+          ? applyBoardRescue(state, command.boarded, events)
+          : command.kind === "dismissRescue"
+            ? applyDismissRescue(state, events)
+            : applyCreateCharacter(state, command.sheet, events);
+      if (reason) reject(events, command, reason);
       return;
     }
     default: {

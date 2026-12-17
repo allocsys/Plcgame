@@ -34,6 +34,7 @@ import { interruptAction } from "./actions.ts";
 import { clothesShare, garmentDef, garmentWearPerTick } from "../rules/gear.ts";
 import { CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
 import { nearLitFire } from "./context.ts";
+import { moodModifiers } from "../rules/mood.ts";
 import { coverFor } from "./camp.ts";
 import { nextFloat } from "./rng.ts";
 import type { SimEvent } from "./events.ts";
@@ -41,6 +42,11 @@ import type { ActorState, SimState } from "./state.ts";
 
 // Inputs the sim can already supply. Moving is a live moveTo order; the
 // rest stay neutral until their systems port.
+function moodDrainRest(state: SimState, actor: ActorState):
+  { drainMul: number; restMul: number } {
+  const fx = moodModifiers(actor.mood, actor.effects, state.step);
+  return { drainMul: fx.drain, restMul: fx.rest };
+}
 function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
   const wx = wxAtStep(state.seed, state.step);
   const nearFire = nearLitFire(state, actor.x, actor.y) !== null;
@@ -68,6 +74,8 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
     sheltered: cover.sheltered,
     coverKeeps: cover.coverKeeps,
     restQuality: cover.restQuality,
+    // Mood (S6-T1 part B): band + named effects bend drain/rest.
+    ...moodDrainRest(state, actor),
   };
 }
 
@@ -80,7 +88,7 @@ export { wakeActor } from "./sleep.ts";
 
 export function updateNeeds(state: SimState, events: SimEvent[]): void {
   for (const actor of state.actors) {
-    if (actor.dead || actor.fate === "deserted") continue; // gone: not simulated
+    if (actor.dead || (actor.fate === "deserted" || actor.fate === "rescued")) continue; // gone: not simulated
     const needs = actor.needs;
     const before = { ...needs };
     const inputs = needsInputs(state, actor);
@@ -140,7 +148,9 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       actor.collapseStepsLeft = 0;
       interruptAction(actor, "died", events);
       actor.order = null;
-      events.push({ type: "actorDied", actor: actor.id, cause: deathCause(needs, inputs) });
+      const cause = deathCause(needs, inputs);
+      actor.deathCause = cause;
+      events.push({ type: "actorDied", actor: actor.id, cause });
       continue;
     }
 

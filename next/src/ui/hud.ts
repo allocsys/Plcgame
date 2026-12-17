@@ -23,6 +23,8 @@ import { renderAiSettings, renderJournal } from "./hud-director.ts";
 import {
   partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
 } from "./hud-party.ts";
+import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
+import type { CharacterSheet } from "../rules/character.ts";
 import "./hud.css";
 
 export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
@@ -35,6 +37,8 @@ export interface HudCallbacks {
   directorConfig(): DirectorConfig;
   onDirectorConfig(config: DirectorConfig): void;
   onSay(text: string): void;
+  // Character creation (S6-T1 part B): sheet or null for skip.
+  onCreateCharacter(sheet: CharacterSheet | null): void;
 }
 
 export interface Hud {
@@ -43,6 +47,7 @@ export interface Hud {
   notice(text: string): void;
   setFollowVisible(visible: boolean): void;
   openSheet(name: SheetName | null): void;
+  showCreation(): void;
   readonly sheet: SheetName | null;
 }
 
@@ -165,7 +170,11 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     tabButtons.set(name, button);
   }
 
-  root.append(top, needs, partyStrip, messages, actionRow, sheetEl, bottom);
+  const escapePanel = createEscapePanel(heroId, cb.onCommand);
+  const endScreen = createEndScreen(() => cb.onNewGame(null));
+  const creation = createCreationSheet(cb.onCreateCharacter);
+  root.append(top, needs, partyStrip, escapePanel.element, messages,
+    actionRow, sheetEl, bottom, endScreen.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
     sheet = name;
@@ -331,6 +340,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         ...visibleMessages(feed).map((line) => el("div", "hud-message", line)),
       );
     }
+    escapePanel.update(state);
+    endScreen.update(state);
     if (sheet) renderSheet(state);
   }
 
@@ -349,6 +360,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     },
     setFollowVisible(visible) { follow.hidden = !visible; },
     openSheet,
+    showCreation() { creation.show(); },
     get sheet() { return sheet; },
   };
 }

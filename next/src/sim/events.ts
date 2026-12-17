@@ -83,4 +83,6 @@ export type SimEvent =
   | { type: "beatExpired"; beatId: string; kind: BeatKind }
   | { type: "beatFired"; beatId: string; kind: BeatKind; narration: string }
   | { type: "narration"; text: string; source: string }
-  | { type: "directorCall"; slot: "dawn" | "event"; day: number };
+  | { type: "directorCall"; slot: "dawn" | "event"; day: number }
+  // Endings (S6-T1 part B): rescued or dead, the tale is over.
+  | { type: "gameOver"; via: string; cause: string };

@@ -2,6 +2,7 @@
 // from engine/run/acts-food.js. See effects.ts for the dispatch table
 // and the deferred-systems note.
 
+import { moodAte } from "./mood.ts";
 import {
   RAW,
   canBoil,
@@ -128,6 +129,7 @@ export const eat: ActionEffect = (state, actor, action, events) => {
   if (def.warmth) actor.needs.warmth = clampNeed(actor.needs.warmth + def.warmth);
   const spoiled = age > 0 && risk > 0 && !def.cooksTo;
   maybeSicken(state, actor, risk, spoiled ? "spoiled food" : "raw food", events);
+  moodAte(state, actor, food, def.wellFed, events);
   return true;
 };
 
