@@ -185,9 +185,11 @@ export class Renderer {
   private adaptResolution(time: number): void {
     if (this.lastDrawAt > 0) {
       const delta = time - this.lastDrawAt;
-      if (delta > 0.025 && delta < 0.25) this.slowFrames += 1;
+      // A fifth of frames missing vsync is enough: slow frames
+      // count double so intermittent misses still adapt down.
+      if (delta > 0.025 && delta < 0.25) this.slowFrames += 2;
       else if (this.slowFrames > 0) this.slowFrames -= 1;
-      if (this.slowFrames >= 40 && this.pixelRatio > 1) {
+      if (this.slowFrames >= 30 && this.pixelRatio > 1) {
         this.slowFrames = 0;
         this.adaptiveCap = this.pixelRatio > 1.5 ? 1.5 : this.pixelRatio > 1.25 ? 1.25 : 1;
         this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
