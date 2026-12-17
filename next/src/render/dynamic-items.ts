@@ -6,6 +6,9 @@
 import { FIRE_BURN_STEPS } from "../rules/fire.ts";
 import type { SimState } from "../sim/state.ts";
 import { drawAnimal } from "./animals.ts";
+import { drawDog, drawPredator, drawTrap } from "./creatures.ts";
+import { garmentDef } from "../rules/gear.ts";
+import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
 import { drawHero, drawRing, drawTargetMarker } from "./figure.ts";
 import type { IsoView } from "./iso.ts";
@@ -69,6 +72,27 @@ export function buildDynamicItems(
       });
       continue;
     }
+    if (entity.kind === "trap" || entity.kind === "dog" || entity.kind === "predator") {
+      const p = toScreen(v, entity.x, entity.y);
+      const py = p.y - up(rows, Math.floor(entity.x), Math.floor(entity.y));
+      if (p.x + 26 * s < vp.x || p.x - 26 * s > vp.x + vp.width ||
+          py + 8 * s < vp.y || py - 26 * s > vp.y + vp.height) continue;
+      const kind = entity.kind;
+      const species = entity.species ?? "snare";
+      const heading = entity.heading;
+      const chasing = entity.animalMode === "chase";
+      const satShare = Math.min(1, (state.step - entity.setStep) / (24 * STEPS_PER_OLD_TICK));
+      items.push({
+        band: Math.floor(entity.x) + Math.floor(entity.y),
+        rect: { x: p.x - 20 * s, y: py - 20 * s, width: 40 * s, height: 30 * s },
+        draw: () => kind === "trap"
+          ? drawTrap(x, { x: p.x, y: py }, s, t, species, satShare)
+          : kind === "dog"
+            ? drawDog(x, { x: p.x, y: py }, s, t, heading)
+            : drawPredator(x, { x: p.x, y: py }, s, t, heading, chasing),
+      });
+      continue;
+    }
     if (entity.kind !== "campfire" && entity.kind !== "item") continue;
     const p = toScreen(v, entity.x, entity.y);
     const py = p.y - up(rows, Math.floor(entity.x), Math.floor(entity.y));
@@ -98,7 +122,10 @@ export function buildDynamicItems(
       rect: { x: p.x - 18 * s, y: py - (action ? 32 : 20) * s, width: 36 * s, height: (action ? 42 : 30) * s },
       draw: () => {
         drawRing(x, v, rows, ti, tj, "#e8b04a", t);
-        drawHero(x, { x: p.x, y: py }, s, t, heroAt.moving ? "walk" : "idle", heroAt.facing);
+        drawHero(x, { x: p.x, y: py }, s, t, heroAt.moving ? "walk" : "idle", heroAt.facing, {
+          body: garmentDef(hero.worn.body)?.color ?? "#d9573f",
+          cap: garmentDef(hero.worn.head)?.color ?? null,
+        });
         if (action && action.totalSteps > 0) {
           drawProgressRing(x, { x: p.x, y: py }, s, action.progressSteps / action.totalSteps);
         }

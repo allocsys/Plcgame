@@ -37,9 +37,8 @@ import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
-import { createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
+import { createNightScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
-
 function seedFromUrl(params: URLSearchParams): number {
   const raw = params.get("seed");
   const parsed = raw === null ? Number.NaN : Number(raw);
@@ -77,7 +76,7 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const platform = createBrowserPlatform();
   const scenarioName = params.get("scenario");
-  const inScenario = scenarioName === "walk" || scenarioName === "sleep" || scenarioName === "weather";
+  const inScenario = ["walk", "sleep", "weather", "night"].includes(scenarioName ?? "");
 
   // Load on start (S2-T7): ?seed= forces a new game, ?new=1 clears
   // the save first, scenarios always start fresh and never touch it.
@@ -118,7 +117,7 @@ async function main(): Promise<void> {
       ? createSleepScenario(state)
       : scenarioName === "weather"
         ? createWeatherScenario(state)
-        : null;
+        : scenarioName === "night" ? createNightScenario(state) : null;
 
   const saveNow = (): void => {
     if (inScenario || saveBlocked) return;
@@ -161,6 +160,7 @@ async function main(): Promise<void> {
   // tile centre), in world px above the ground point.
   const PICK_LIFT: Record<string, number> = {
     tree: 12, bush: 4, rocks: 6, water: 0, swamp: 2, campfire: 4, item: 3, animal: 4,
+    trap: 3, dog: 5,
   };
   const PICK_RADIUS_PX = 40;
   const pickEntity = (point: Point): number | null => {
@@ -171,6 +171,7 @@ async function main(): Promise<void> {
     let bestDepth = -1;
     for (const entity of state.entities) {
       if (entity.kind === "animal" && entity.animalMode === "gone") continue;
+      if (entity.kind === "predator") continue; // not tappable; run or find fire
       const p = toScreen(view, entity.x, entity.y);
       const lift = up(state.world.tiles, Math.floor(entity.x), Math.floor(entity.y)) +
         (PICK_LIFT[entity.kind] ?? 0);
@@ -192,6 +193,7 @@ async function main(): Promise<void> {
   const KIND_NAMES: Record<string, string> = {
     tree: "Trees", bush: "Berry bush", rocks: "Rocks", water: "Water",
     swamp: "Swamp", campfire: "Campfire", item: "On the ground",
+    trap: "Trap", dog: "Dog",
   };
 
   // The long-press menu: the entity's actions (obvious first), each a
@@ -208,6 +210,8 @@ async function main(): Promise<void> {
       hasDirtyWater: hero.water.dirty > 0,
       item: entity.item,
       species: entity.species,
+      dogFollowing: state.dog.following,
+      dogTamed: state.dog.state === "tamed",
     });
     if (!actions.length) return;
     menu.replaceChildren();

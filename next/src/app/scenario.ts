@@ -9,6 +9,7 @@ import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { weatherOfDay } from "../rules/weather.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { allocateId, makeEntity } from "../sim/state.ts";
 
 export interface WalkTarget {
   x: number;
@@ -131,4 +132,42 @@ export function createSleepScenario(state: SimState): SleepScenario {
       return { kind: "sleep", actor: actor.id };
     },
   };
+}
+
+// Perf/screenshot fixture (S3-T5): a predator night -- day 5 after
+// dark, sign already seen, raw meat in the pack (draws it), a tamed
+// dog following, a snare set and a hide coat worn, hero walking
+// legs so chase/flee, dog trot and night rendering all run live.
+export function createNightScenario(state: SimState): WalkScenario {
+  state.step = 4 * STEPS_PER_DAY + 17 * STEPS_PER_OLD_TICK; // day 5, 23:00
+  state.predators.signDay = 3;
+  state.predators.met = true;
+  const hero = state.actors[0];
+  if (hero) {
+    hero.needs.hunger = 95;
+    hero.needs.thirst = 95;
+    hero.needs.warmth = 95;
+    hero.needs.energy = 95;
+    hero.inv.meat = 2;
+    hero.worn.body = "hidecoat";
+    hero.gearWear.hidecoat = 960;
+    hero.tools.spear = 20;
+    const dog = makeEntity(allocateId(state), "dog", hero.x + 1, hero.y + 0.5);
+    state.entities.push(dog);
+    state.dog = { ...state.dog, state: "tamed", trust: 95, hunger: 80, seen: true, following: true };
+    const trap = makeEntity(allocateId(state), "trap",
+      Math.floor(hero.x) + 0.5, Math.floor(hero.y) + 1.5);
+    trap.species = "snare";
+    trap.setStep = state.step - 12 * STEPS_PER_OLD_TICK;
+    trap.usesLeft = 6;
+    state.entities.push(trap);
+    // A hunter already closing in, so the first frames show it.
+    const spot = nearestPassable(state, hero.x + 4, hero.y + 2);
+    if (spot) {
+      const predator = makeEntity(allocateId(state), "predator", spot.x, spot.y);
+      predator.animalMode = "chase";
+      state.entities.push(predator);
+    }
+  }
+  return createWalkScenario(state);
 }
