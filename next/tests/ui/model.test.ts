@@ -92,7 +92,7 @@ test("message feed: capped, newest visible, events map to short lines", () => {
   let feed: string[] = [];
   for (let n = 0; n < FEED_CAP + 10; n++) feed = pushMessage(feed, `m${n}`);
   assert.equal(feed.length, FEED_CAP);
-  assert.deepEqual(visibleMessages(feed), [`m${FEED_CAP + 7}`, `m${FEED_CAP + 8}`, `m${FEED_CAP + 9}`]);
+  assert.deepEqual(visibleMessages(feed), [`m${FEED_CAP + 8}`, `m${FEED_CAP + 9}`]);
   assert.equal(eventMessage({ type: "itemGained", actor: 1, item: "wood", count: 2 }), "+2 Wood");
   assert.equal(eventMessage({ type: "needLow", actor: 1, need: "thirst", value: 10 }),
     "Thirsty — find water");

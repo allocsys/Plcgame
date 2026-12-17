@@ -206,7 +206,7 @@ export type { CandidateRow, PartyRow } from "./party-model.ts";
 // ---- Message feed ----
 
 export const FEED_CAP = 30;
-export const FEED_VISIBLE = 3;
+export const FEED_VISIBLE = 2;
 
 export function pushMessage(feed: string[], text: string): string[] {
   const next = [...feed, text];
