@@ -137,3 +137,40 @@ test("adaptive resolution steps back up after a long clean stretch, and backs of
   assert.equal(run(16.7, 18), low, "a failed raise doubles the wait");
   assert.ok(run(16.7, 10) > low, "then raises again");
 });
+
+test("a ratio raise builds its cache over several frames", () => {
+  const state = createState(7);
+  const hero = state.actors[0] as { id: number; x: number; y: number; facing: number };
+  const main = fakeCanvas(0, 0);
+  let made = 0;
+  let clock = 0;
+  const renderer = new Renderer(
+    main as unknown as HTMLCanvasElement,
+    (width, height) => { made += 1; return fakeCanvas(width, height) as unknown as HTMLCanvasElement; },
+    () => (clock += 10),
+  );
+  renderer.resize(390, 844, 2);
+  let time = 1;
+  let worst = 0;
+  let building = 0;
+  const run = (frameMs: number, seconds: number): void => {
+    for (const end = time + seconds; time < end;) {
+      time += frameMs / 1000;
+      const before = made;
+      renderer.draw({
+        prev: { [hero.id]: { x: hero.x, y: hero.y, facing: hero.facing } },
+        curr: state, alpha: 0.5, manual: null, time,
+      });
+      if (frameMs < 20 && main.width === 390 && made > before) {
+        building += 1;
+        worst = Math.max(worst, made - before);
+      }
+    }
+  };
+  run(33.4, 4);
+  assert.equal(main.width, 390);
+  run(16.7, 20);
+  assert.equal(main.width, 488);
+  assert.ok(building > 20, `spread over frames (${building})`);
+  assert.ok(worst <= 2, `at most a band per frame (${worst})`);
+});

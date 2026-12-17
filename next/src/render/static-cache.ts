@@ -47,6 +47,17 @@ export function layerScaleFor(want: number): number {
 export function buildStaticCache(
   makeCanvas: MakeCanvas, v: IsoView, rows: string[], key: string, scale: number,
 ): BandCache {
+  const steps = staticCacheSteps(makeCanvas, v, rows, key, scale);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+// The same build, pausing after each band so it can be spread over frames.
+export function* staticCacheSteps(
+  makeCanvas: MakeCanvas, v: IsoView, rows: string[], key: string, scale: number,
+): Generator<void, BandCache> {
   const w = (rows[0] as string).length;
   const h = rows.length;
   const s = v.tw / TW;
@@ -91,6 +102,23 @@ export function buildStaticCache(
       }
     }
     bands.push({ canvas, x0, y0, x1, y1, water, tall });
+    yield;
   }
   return { key, scale, bands, scene };
+}
+
+// Cache-build time allowed per frame for a spread-out build.
+const SLICE_MS = 2;
+
+// Advance a spread-out build by one frame's slice (at least one band);
+// the finished cache once done, else null.
+export function sliceBuild(
+  steps: Generator<void, BandCache>, now: () => number,
+): BandCache | null {
+  const start = now();
+  do {
+    const step = steps.next();
+    if (step.done) return step.value;
+  } while (now() - start < SLICE_MS);
+  return null;
 }

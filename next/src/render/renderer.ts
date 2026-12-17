@@ -18,7 +18,7 @@ import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 import { drawSeaSparkle, drawSparkles, drawTile } from "./terrain.ts";
 import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
-import { buildStaticCache, layerScaleFor } from "./static-cache.ts";
+import { buildStaticCache, layerScaleFor, sliceBuild, staticCacheSteps } from "./static-cache.ts";
 
 export type { MakeCanvas } from "./static-cache.ts";
 export { layerScaleFor } from "./static-cache.ts";
@@ -88,8 +88,13 @@ export class Renderer {
   private sparkleWater: [number, number][] = [];
   private basePixelRatio = 1;
   private adaptive = new AdaptiveRatio();
+  // Raise in progress: cache built a slice per frame at the old ratio.
+  private raise: { ratio: number; key?: string; steps?: Generator<void, BandCache> } | null = null;
+  private now: () => number;
 
-  constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
+  constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas,
+    now: () => number = () => performance.now()) {
+    this.now = now;
     this.canvas = canvas;
     // Opaque canvas (sea paints every pixel): alpha:false skips
     // compositor blending (S1-T9: missed frames 27% -> 10%).
@@ -100,6 +105,7 @@ export class Renderer {
   // Size the backing store to the CSS size at the capped pixel ratio.
   // Resizing reallocates (and clears) it, so only do it on a real change.
   resize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void {
+    this.raise = null;
     this.cssWidth = Math.max(0, Math.floor(cssWidth));
     this.cssHeight = Math.max(0, Math.floor(cssHeight));
     this.basePixelRatio = capPixelRatio(devicePixelRatio);
@@ -114,7 +120,10 @@ export class Renderer {
 
   draw(input: DrawInput): FrameInfo | null {
     if (this.adaptive.frame(input.time, this.pixelRatio, this.basePixelRatio)) {
-      this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      const next = Math.min(this.basePixelRatio, this.adaptive.cap);
+      // Dropping is urgent; raising can wait for its cache.
+      if (next > this.pixelRatio) this.raise = { ratio: next };
+      else this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
     }
     const x = this.ctx;
     const rows = input.curr.world.tiles;
@@ -145,6 +154,7 @@ export class Renderer {
         )
       : follow;
 
+    if (this.raise) this.advanceRaise(v, rows, cam.zoom);
     const dpr = this.pixelRatio;
     const viewport: ViewportRect = {
       x: -cam.tx / cam.zoom,
@@ -328,6 +338,40 @@ export class Renderer {
   }
 
   // Build/reuse static bands + scene; null when offscreen fails.
+  private geometry(v: IsoView, rows: string[]): string {
+    if (this.geometryRows !== rows) {
+      this.geometryRows = rows;
+      this.geometryKey = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
+    }
+    return this.geometryKey;
+  }
+
+  // Advance the raise; swap ratio and cache together when complete.
+  private advanceRaise(v: IsoView, rows: string[], zoom: number): void {
+    const raise = this.raise;
+    if (!raise) return;
+    if (this.cacheFailed || !this.cache) {
+      this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      return;
+    }
+    const scale = layerScaleFor(raise.ratio * zoom);
+    const key = `${this.geometry(v, rows)}|${scale}`;
+    if (!raise.steps || raise.key !== key) {
+      raise.key = key;
+      raise.steps = staticCacheSteps(this.makeCanvas, v, rows, key, scale);
+    }
+    try {
+      const built = sliceBuild(raise.steps, this.now);
+      if (!built) return;
+      this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      this.cache = built;
+      this.lastBackingZoom = raise.ratio * zoom;
+    } catch {
+      // Out of canvas memory: stay at the current ratio.
+      this.raise = null;
+    }
+  }
+
   private ensureCache(v: IsoView, rows: string[], backingZoom: number): BandCache | null {
     // Settle policy: during a pinch keep the stale scale until
     // the zoom is stable for a few frames.
@@ -336,11 +380,7 @@ export class Renderer {
       this.lastBackingZoom = backingZoom;
       this.stableZoomFrames = 0;
     }
-    if (this.geometryRows !== rows) {
-      this.geometryRows = rows;
-      this.geometryKey = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
-    }
-    const geometry = this.geometryKey;
+    const geometry = this.geometry(v, rows);
     if (this.cache && this.cache.key.startsWith(`${geometry}|`)) {
       const drift = Math.abs(this.cache.scale / layerScaleFor(backingZoom) - 1);
       if (drift < 1e-9) return this.cache;
