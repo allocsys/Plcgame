@@ -1,7 +1,8 @@
-/* Slice 1 shell (S1-T7): the world fills the screen, a minimal HUD pill
-   sits on top. Palette and font stacks are the old game's (view/style.css
-   and view/hud.css); the fonts themselves are bundled via @fontsource
-   (plan.md 12.13), with real fallback stacks and no CDN fetch. */
+/* App shell (S1-T7): the world fills the screen; the phone HUD lives
+   in ui/hud.css (S2-T6). Palette and font stacks are the old game's
+   (view/style.css and view/hud.css); the fonts themselves are bundled
+   via @fontsource (plan.md 12.13), with real fallback stacks and no
+   CDN fetch. */
 :root {
   --bg: #0a120e;
   --ink: #f0e7d3;
@@ -38,48 +39,6 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
-#hud {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 10px);
-  left: calc(env(safe-area-inset-left) + 12px);
-  right: calc(env(safe-area-inset-right) + 12px);
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  pointer-events: none;
-}
-#clock {
-  background: var(--glass);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 99px;
-  padding: 7px 14px;
-  font: 600 15px var(--serif);
-  letter-spacing: 0.02em;
-  text-shadow: 0 1px 8px #000;
-  white-space: nowrap;
-}
-#clock .hint {
-  display: block;
-  font: 500 12px var(--ui);
-  color: var(--mute);
-  letter-spacing: 0;
-}
-#follow {
-  margin-left: auto;
-  pointer-events: auto;
-  min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 99px;
-  background: var(--glass);
-  border: 1px solid rgba(232, 176, 74, 0.4);
-  color: var(--lamp);
-  font: 700 14px var(--ui);
-  cursor: pointer;
-}
-#follow[hidden] {
-  display: none;
-}
-
 /* Long-press entity menu (S2-T5): a small sheet at the press point.
    The world keeps running while it is open (plan.md 2.3). */
 #entity-menu {

@@ -1,0 +1,317 @@
+// Phone HUD (plan.md 12.15, S2-T6): the world fills the screen and
+// this sits on top of it. Top day/clock/weather line with a speed
+// mark while time runs fast, compact need bars below, the current
+// action with its progress ring and a stop button above the bottom
+// bar, short messages there too, and Bag/Craft/Party/Journal/Menu in
+// thumb reach. Sheets slide up over at most 55% of the height and
+// close with a swipe; the world keeps running behind them -- opening
+// a sheet issues no command and pauses nothing (plan.md 2.3).
+//
+// The app calls update() a few times a second and pushEvents() as
+// events land; DOM is written only when the rendered text changes,
+// and an open sheet rebuilds only when its model signature changes,
+// so a finger mid-tap never loses its button.
+import type { Command } from "../sim/commands.ts";
+import type { SimEvent } from "../sim/events.ts";
+import type { SimState } from "../sim/state.ts";
+import {
+  actionModel, bagModel, clockModel, craftModel, eventMessage,
+  needBars, pushMessage, visibleMessages,
+} from "./model.ts";
+import "./hud.css";
+
+export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
+
+export interface HudCallbacks {
+  onCommand(command: Command): void;
+  onNewGame(seed: number | null): void;
+  onFollow(): void;
+}
+
+export interface Hud {
+  update(state: SimState, timeScale: number): void;
+  pushEvents(events: SimEvent[]): void;
+  notice(text: string): void;
+  setFollowVisible(visible: boolean): void;
+  openSheet(name: SheetName | null): void;
+  readonly sheet: SheetName | null;
+}
+
+const SHEETS: { name: SheetName; label: string }[] = [
+  { name: "bag", label: "Bag" },
+  { name: "craft", label: "Craft" },
+  { name: "party", label: "Party" },
+  { name: "journal", label: "Journal" },
+  { name: "menu", label: "Menu" },
+];
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const RING_R = 13;
+const RING_C = 2 * Math.PI * RING_R;
+
+export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallbacks): Hud {
+  root.replaceChildren();
+  let feed: string[] = [];
+  let sheet: SheetName | null = null;
+  let sheetSignature = "";
+  let lastState: SimState | null = null;
+  let lastScale = 1;
+  const saveNote = "Autosaves every 30 s";
+
+  // Top line + need bars.
+  const top = el("div", "hud-top");
+  const clock = el("div", "hud-clock");
+  const follow = el("button", "hud-follow", "Follow");
+  follow.type = "button";
+  follow.hidden = true;
+  follow.addEventListener("click", () => cb.onFollow());
+  top.append(clock, follow);
+  const needs = el("div", "hud-needs");
+  const barFills = new Map<string, HTMLElement>();
+  const barRows = new Map<string, HTMLElement>();
+  for (const bar of needBars({ hunger: 0, thirst: 0, warmth: 0, energy: 0, hp: 0, maxHp: 1 })) {
+    const row = el("div", "hud-need");
+    row.title = bar.label;
+    const label = el("span", "hud-need-label", bar.label);
+    const track = el("span", "hud-need-track");
+    const fill = el("span", "hud-need-fill");
+    track.append(fill);
+    row.append(label, track);
+    needs.append(row);
+    barFills.set(bar.id, fill);
+    barRows.set(bar.id, row);
+  }
+
+  // Messages + current action above the bottom bar.
+  const messages = el("div", "hud-messages");
+  const actionRow = el("div", "hud-action");
+  const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  ring.setAttribute("class", "hud-ring");
+  ring.setAttribute("viewBox", "0 0 32 32");
+  const ringBg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  const ringFg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  for (const circle of [ringBg, ringFg]) {
+    circle.setAttribute("cx", "16");
+    circle.setAttribute("cy", "16");
+    circle.setAttribute("r", String(RING_R));
+  }
+  ringBg.setAttribute("class", "hud-ring-bg");
+  ringFg.setAttribute("class", "hud-ring-fg");
+  ringFg.style.strokeDasharray = String(RING_C);
+  ringFg.style.strokeDashoffset = String(RING_C);
+  ring.append(ringBg, ringFg);
+  const actionLabel = el("span", "hud-action-label");
+  const sleepButton = el("button", "hud-pill", "Sleep");
+  sleepButton.type = "button";
+  sleepButton.addEventListener("click", () =>
+    cb.onCommand({ kind: "sleep", actor: heroId() }));
+  const stopButton = el("button", "hud-pill hud-stop", "Stop");
+  stopButton.type = "button";
+  stopButton.addEventListener("click", () =>
+    cb.onCommand({ kind: "stop", actor: heroId() }));
+  actionRow.append(ring, actionLabel, sleepButton, stopButton);
+
+  // Sheet + bottom bar.
+  const sheetEl = el("section", "hud-sheet");
+  sheetEl.hidden = true;
+  const sheetHead = el("div", "hud-sheet-head");
+  const sheetTitle = el("span", "hud-sheet-title");
+  const sheetClose = el("button", "hud-sheet-close", "Close");
+  sheetClose.type = "button";
+  sheetClose.addEventListener("click", () => openSheet(null));
+  sheetHead.append(sheetTitle, sheetClose);
+  const sheetBody = el("div", "hud-sheet-body");
+  sheetEl.append(sheetHead, sheetBody);
+  // Swipe down on the head closes; the body scrolls on its own.
+  let swipeY: number | null = null;
+  sheetHead.addEventListener("pointerdown", (e) => { swipeY = e.clientY; });
+  sheetHead.addEventListener("pointermove", (e) => {
+    if (swipeY !== null && e.clientY - swipeY > 56) { swipeY = null; openSheet(null); }
+  });
+  sheetHead.addEventListener("pointerup", () => { swipeY = null; });
+  sheetHead.addEventListener("pointercancel", () => { swipeY = null; });
+
+  const bottom = el("nav", "hud-bottom");
+  const tabButtons = new Map<SheetName, HTMLButtonElement>();
+  for (const { name, label } of SHEETS) {
+    const button = el("button", "hud-tab", label);
+    button.type = "button";
+    button.addEventListener("click", () => openSheet(sheet === name ? null : name));
+    bottom.append(button);
+    tabButtons.set(name, button);
+  }
+
+  root.append(top, needs, messages, actionRow, sheetEl, bottom);
+
+  function openSheet(name: SheetName | null): void {
+    sheet = name;
+    root.dataset.sheet = name ?? "";
+    sheetSignature = "";
+    sheetEl.hidden = name === null;
+    for (const [tab, button] of tabButtons) button.classList.toggle("active", tab === name);
+    if (name !== null) {
+      sheetTitle.textContent = SHEETS.find((s) => s.name === name)?.label ?? name;
+      if (lastState) renderSheet(lastState);
+    }
+  }
+
+  function rowButton(label: string, onClick: () => void, disabled = false): HTMLButtonElement {
+    const button = el("button", "hud-row-btn", label);
+    button.type = "button";
+    button.disabled = disabled;
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
+  function renderSheet(state: SimState): void {
+    const hero = state.actors[0];
+    if (!hero || !sheet) return;
+    const signature = JSON.stringify([
+      sheet,
+      sheet === "bag" ? bagModel(hero) : null,
+      sheet === "craft" ? craftModel(state, hero) : null,
+      sheet === "journal" ? feed : null,
+      sheet === "menu" ? [state.seed, saveNote] : null,
+      sheet === "party" ? [hero.needs.hp, hero.dead] : null,
+    ]);
+    if (signature === sheetSignature) return;
+    sheetSignature = signature;
+    sheetBody.replaceChildren();
+    if (sheet === "bag") {
+      const bag = bagModel(hero);
+      const water = el("div", "hud-row");
+      water.append(el("span", "hud-row-main",
+        `Carried water: ${bag.water.clean} clean · ${bag.water.dirty} dirty (holds ${bag.water.cap})`));
+      if (bag.water.clean + bag.water.dirty > 0) {
+        water.append(rowButton("Drink", () =>
+          cb.onCommand({ kind: "doAction", actor: heroId(), action: "drink" })));
+      }
+      sheetBody.append(water);
+      if (!bag.rows.length) sheetBody.append(el("p", "hud-empty", "The bag is empty. Tap a tree, bush or rocks."));
+      for (const row of bag.rows) {
+        const div = el("div", "hud-row");
+        div.append(el("span", "hud-row-main", `${row.name} × ${row.count}`));
+        if (row.useLabel) {
+          div.append(rowButton(row.useLabel, () =>
+            cb.onCommand({ kind: "use", actor: heroId(), item: row.item })));
+        }
+        sheetBody.append(div);
+      }
+    } else if (sheet === "craft") {
+      for (const row of craftModel(state, hero)) {
+        const div = el("div", `hud-row${row.ready ? " ready" : ""}`);
+        const main = el("span", "hud-row-main", row.name);
+        main.append(el("span", "hud-row-sub", row.ready ? row.costText : (row.note ?? row.costText)));
+        div.append(main, rowButton("Make", () =>
+          cb.onCommand({ kind: "craft", actor: heroId(), recipe: row.recipe }), !row.ready));
+        sheetBody.append(div);
+      }
+    } else if (sheet === "party") {
+      sheetBody.append(el("p", "hud-empty",
+        hero.dead ? "You are dead. Start a new game from Menu."
+          : "Just you, for now. Companions arrive in a later slice."));
+    } else if (sheet === "journal") {
+      if (!feed.length) sheetBody.append(el("p", "hud-empty", "Nothing yet."));
+      for (const line of [...feed].reverse()) sheetBody.append(el("p", "hud-journal-line", line));
+    } else if (sheet === "menu") {
+      sheetBody.append(el("p", "hud-empty", `Island seed ${state.seed} · ${saveNote}`));
+      const seedRow = el("div", "hud-row");
+      const seedInput = el("input", "hud-seed");
+      seedInput.type = "number";
+      seedInput.placeholder = "Seed (blank = random)";
+      seedInput.setAttribute("aria-label", "New game seed");
+      seedRow.append(seedInput, rowButton("New game", () => {
+        const parsed = Number(seedInput.value);
+        cb.onNewGame(seedInput.value.trim() && Number.isFinite(parsed) ? Math.floor(parsed) : null);
+      }));
+      sheetBody.append(seedRow);
+      sheetBody.append(el("p", "hud-empty",
+        "Tap ground to walk, tap a thing to use it, long-press for more. Menus never pause the world."));
+    }
+  }
+
+  let clockText = "";
+  let messageText = "";
+  let actionText = "";
+  // Rendered-value caches: update() writes DOM only on change, so a
+  // steady HUD costs no style/layout work between frames (perf gate).
+  const barCache = new Map<string, string>();
+  let ringCache = -1;
+  function update(state: SimState, timeScale: number): void {
+    lastState = state;
+    lastScale = timeScale;
+    const hero = state.actors[0];
+    const model = clockModel(state.step, timeScale);
+    const text = `Day ${model.day} · ${model.time} · ${model.weather}` +
+      (model.speedMark ? ` · ${model.speedMark}` : "");
+    if (text !== clockText) {
+      clockText = text;
+      clock.textContent = text;
+      clock.classList.toggle("fast", model.speedMark !== null);
+    }
+    if (hero) {
+      for (const bar of needBars(hero.needs)) {
+        const rendered = `${Math.round(bar.value)}|${bar.state}`;
+        if (barCache.get(bar.id) === rendered) continue;
+        barCache.set(bar.id, rendered);
+        const fill = barFills.get(bar.id);
+        const row = barRows.get(bar.id);
+        if (fill) fill.style.width = `${Math.round(bar.value)}%`;
+        if (row) row.dataset.state = bar.state;
+      }
+      const action = actionModel(hero);
+      const label = action?.label ?? "";
+      const actionKey = `${label}|${action?.canStop}|${action?.sleeping}|${hero.asleep}|${hero.dead}`;
+      if (actionKey !== actionText) {
+        actionText = actionKey;
+        actionLabel.textContent = label;
+        actionRow.classList.toggle("idle", action === null);
+        ring.style.visibility = action?.progress != null ? "visible" : "hidden";
+        stopButton.hidden = !(action?.canStop);
+        stopButton.textContent = action?.sleeping ? "Wake" : "Stop";
+        sleepButton.hidden = hero.asleep || hero.dead;
+      }
+      if (action?.progress != null && Math.abs(action.progress - ringCache) > 0.005) {
+        ringCache = action.progress;
+        ring.style.visibility = "visible";
+        ringFg.style.strokeDashoffset = String(RING_C * (1 - action.progress));
+      }
+    }
+    const visible = visibleMessages(feed).join("\n");
+    if (visible !== messageText) {
+      messageText = visible;
+      messages.replaceChildren(
+        ...visibleMessages(feed).map((line) => el("div", "hud-message", line)),
+      );
+    }
+    if (sheet) renderSheet(state);
+  }
+
+  return {
+    update,
+    pushEvents(events) {
+      for (const event of events) {
+        const line = eventMessage(event);
+        if (line) feed = pushMessage(feed, line);
+      }
+      if (lastState) update(lastState, lastScale);
+    },
+    notice(text) {
+      feed = pushMessage(feed, text);
+      if (lastState) update(lastState, lastScale);
+    },
+    setFollowVisible(visible) { follow.hidden = !visible; },
+    openSheet,
+    get sheet() { return sheet; },
+  };
+}

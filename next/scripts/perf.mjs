@@ -1,7 +1,9 @@
-// Performance gate (S1-T9, plan.md 12.9): builds the Vite bundle, serves it
+// Performance gate (S1-T9, plan.md 12.9; the scenario list in the budget
+// file grows per slice -- walk from Slice 1, sleep from Slice 2 per
+// 12.16): builds the Vite bundle, serves it
 // statically, and drives it in headless Chrome (playwright-core + a system
 // Chrome, never a downloaded browser unless CI installed one) at a phone
-// viewport with 4x CPU throttling. A scripted scenario runs after a warm-up
+// viewport with 4x CPU throttling. Each scripted scenario runs after a warm-up
 // while requestAnimationFrame deltas and per-step sim times are recorded;
 // the allocation check forces GC before and after and bounds retained heap
 // growth. Budgets live in ../perf-budget.json. Exit code is nonzero when any
@@ -94,9 +96,9 @@ async function main() {
     process.exit(2);
   }
   const { server, port } = await serveStatic(dist);
-  const url = `http://127.0.0.1:${port}/?scenario=${budget.scenario}&seed=${budget.seed}`;
+  const scenarios = budget.scenarios ?? [budget.scenario];
   const executablePath = chromePath();
-  console.log(`perf: ${url}`);
+  console.log(`perf: scenarios=${scenarios.join(",")}`);
   console.log(
     `perf: chrome=${executablePath} viewport=${budget.viewport.width}x${budget.viewport.height}` +
       `@${budget.viewport.deviceScaleFactor} cpuThrottle=${budget.cpuThrottleRate}x ` +
@@ -121,7 +123,30 @@ async function main() {
       "--disable-features=Translate,OptimizationHints,MediaRouter,InterestFeedContentSuggestions",
     ],
   });
+  const allFailures = [];
   try {
+    for (const scenario of scenarios) {
+      const failures = await runScenario(browser, port, scenario);
+      allFailures.push(...failures.map((f) => `${scenario}: ${f}`));
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  if (allFailures.length) {
+    console.error(`perf gate FAILED:\n- ${allFailures.join("\n- ")}`);
+    process.exitCode = 1;
+  } else {
+    console.log("perf gate PASSED");
+  }
+}
+
+// One scenario in a fresh page: warm-up, reset the recorders, run,
+// then judge frames, sim steps, retained heap and steps advanced.
+async function runScenario(browser, port, scenario) {
+  const url = `http://127.0.0.1:${port}/?scenario=${scenario}&seed=${budget.seed}`;
+  console.log(`perf: scenario=${scenario} ${url}`);
+  {
     const page = await browser.newPage({
       viewport: { width: budget.viewport.width, height: budget.viewport.height },
       deviceScaleFactor: budget.viewport.deviceScaleFactor,
@@ -227,6 +252,10 @@ async function main() {
     if (!frames.length) failures.push("no frames recorded");
     if (!simSteps.length) failures.push("no sim steps recorded");
     if (result.gameSteps <= 0) failures.push("sim did not advance");
+    // Sleeping runs at SLEEP_TIME_SCALE (8x = 160 steps/s); require at
+    // least half that on average so a broken speed-up fails the gate.
+    if (scenario === "sleep" && result.gameSteps < seconds * 20 * 4)
+      failures.push(`sleep speed-up missing: ${result.gameSteps} steps in ${seconds}s`);
     if (result.frameP95 > budget.frameP95Ms + frameTol)
       failures.push(`frame p95 ${fmt(result.frameP95)} > ${fmt(budget.frameP95Ms)}`);
     if (result.frameP99 > budget.frameP99Ms + frameTol)
@@ -244,7 +273,7 @@ async function main() {
     if (process.env.GITHUB_ACTIONS) {
       const maxAt = sample.frames.indexOf(result.frameMax);
       const summary =
-        `frames n=${result.frames} p50=${fmt(result.frameP50)} p95=${fmt(result.frameP95)} ` +
+        `${scenario}: frames n=${result.frames} p50=${fmt(result.frameP50)} p95=${fmt(result.frameP95)} ` +
         `maxAtFrame=${maxAt} ` +
         `p99=${fmt(result.frameP99)} max=${fmt(result.frameMax)}; ` +
         `sim p95=${fmt(result.simP95)} max=${fmt(result.simMax)}; retained=${(retained / 1048576).toFixed(2)} MB; ` +
@@ -255,15 +284,8 @@ async function main() {
           : `::notice title=Perf gate passed::${summary}`,
       );
     }
-    if (failures.length) {
-      console.error(`perf gate FAILED:\n- ${failures.join("\n- ")}`);
-      process.exitCode = 1;
-    } else {
-      console.log("perf gate PASSED");
-    }
-  } finally {
-    await browser.close();
-    server.close();
+    await page.close();
+    return failures;
   }
 }
 

@@ -1,13 +1,16 @@
-// App wiring (S1-T7, interact S2-T5): the only place that knows every
-// layer. It owns the requestAnimationFrame loop (0..5 fixed sim steps
-// per frame, render interpolation between the last two states),
-// tap-to-move and tap-to-interact, the long-press entity menu,
-// drag/pinch/wheel camera, lifecycle pause/resume and the minimal HUD.
-// The sim only ever sees commands; the renderer only reads state.
+// App wiring (S1-T7, interact S2-T5, HUD/save/sleep S2-T6..T8): the
+// only place that knows every layer. It owns the requestAnimationFrame
+// loop (fixed sim steps per frame, render interpolation between the
+// last two states; more steps per frame while everyone sleeps), tap-
+// to-move and tap-to-interact, the long-press entity menu, drag/pinch/
+// wheel camera, lifecycle pause/resume, the phone HUD and autosave.
+// The sim only ever sees commands; the renderer and HUD only read state.
 //
-// URL hooks: ?seed=N fixes the island (default: a random-ish seed, chosen
-// here in the app layer where Date/Math.random are allowed), and
-// ?scenario=walk runs the scripted walking scenario for the perf gate.
+// URL hooks: ?seed=N starts a new game on that island (default: load
+// the autosave, else a random-ish seed chosen here in the app layer
+// where Date/Math.random are allowed), ?new=1 clears the save and
+// starts fresh, and ?scenario=walk|sleep runs a scripted scenario for
+// the perf gate (scenarios never load or write the save).
 import "@fontsource/alegreya/600.css";
 import "@fontsource/alegreya/700.css";
 import "@fontsource/alegreya-sans/400.css";
@@ -26,31 +29,22 @@ import type { ActorSnapshot } from "../render/interpolate.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
-import { STEPS_PER_DAY } from "../sim/constants.ts";
 import { hashState } from "../sim/hash.ts";
+import { SAVE_KEY, parseSave, serializeSave } from "../sim/save.ts";
+import { timeScaleFor } from "../sim/sleep.ts";
+import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
-import { createWalkScenario } from "./scenario.ts";
+import { createSleepScenario, createWalkScenario } from "./scenario.ts";
+import { createHud } from "../ui/hud.ts";
 
 function seedFromUrl(params: URLSearchParams): number {
   const raw = params.get("seed");
   const parsed = raw === null ? Number.NaN : Number(raw);
   if (Number.isFinite(parsed)) return Math.floor(parsed);
   return Math.floor(Math.random() * 0xffffffff) ^ (Date.now() & 0xffff);
-}
-
-// Placeholder clock until the clock port lands (Slice 3): day and time of
-// day derive from the step count, starting at 06:00 on day 1.
-const START_MINUTES = 6 * 60;
-
-function clockText(stepCount: number): string {
-  const day = Math.floor(stepCount / STEPS_PER_DAY) + 1;
-  const minutes = (START_MINUTES + ((stepCount % STEPS_PER_DAY) / STEPS_PER_DAY) * 24 * 60) % (24 * 60);
-  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const mm = String(Math.floor(minutes % 60)).padStart(2, "0");
-  return `Day ${day} · ${hh}:${mm}`;
 }
 
 // Reused snapshot objects, mutated per step: interpolation only reads the
@@ -72,31 +66,90 @@ function snapshotActors(
   return snap;
 }
 
-function main(): void {
+const AUTOSAVE_MS = 30_000;
+
+async function main(): Promise<void> {
   const canvas = document.getElementById("game") as HTMLCanvasElement | null;
-  const clock = document.getElementById("clock");
+  const hudRoot = document.getElementById("hud");
   const menu = document.getElementById("entity-menu");
-  const followButton = document.getElementById("follow") as HTMLButtonElement | null;
-  if (!canvas) return;
+  if (!canvas || !hudRoot) return;
 
   const params = new URLSearchParams(location.search);
-  const state = createState(seedFromUrl(params));
+  const platform = createBrowserPlatform();
+  const scenarioName = params.get("scenario");
+  const inScenario = scenarioName === "walk" || scenarioName === "sleep";
+
+  // Load on start (S2-T7): ?seed= forces a new game, ?new=1 clears
+  // the save first, scenarios always start fresh and never touch it.
+  // A refused save (unknown/newer version, corrupt) starts a new game
+  // with a message, and autosave stays off for the session so the
+  // stored save is never overwritten (plan.md 6.9); Menu > New game
+  // is the explicit way to start over.
+  let state: SimState;
+  let loadNotice: string | null = null;
+  let saveBlocked = false;
+  if (params.has("seed") || inScenario) {
+    state = createState(seedFromUrl(params));
+  } else {
+    if (params.get("new") === "1") await platform.storage.remove(SAVE_KEY);
+    const saved = params.get("new") === "1" ? null : await platform.storage.get(SAVE_KEY);
+    if (saved) {
+      const loaded = parseSave(saved);
+      if (loaded.ok) {
+        state = loaded.state;
+        loadNotice = "Save loaded.";
+      } else {
+        state = createState(seedFromUrl(params));
+        saveBlocked = true;
+        loadNotice =
+          `Could not load the save: ${loaded.reason}. ` +
+          "Autosave is off so it stays untouched; Menu > New game starts over.";
+      }
+    } else {
+      state = createState(seedFromUrl(params));
+    }
+  }
   const heroId = state.actors[0]?.id ?? 0;
   const queue = createCommandQueue();
-  const platform = createBrowserPlatform();
   const renderer = new Renderer(canvas);
-  const scenario = params.get("scenario") === "walk" ? createWalkScenario(state) : null;
+  const scenario = scenarioName === "walk"
+    ? createWalkScenario(state)
+    : scenarioName === "sleep"
+      ? createSleepScenario(state)
+      : null;
+
+  const saveNow = (): void => {
+    if (inScenario || saveBlocked) return;
+    void platform.storage.set(SAVE_KEY, serializeSave(state));
+  };
+  const hud = createHud(hudRoot, () => heroId, {
+    onCommand: (command) => {
+      enqueueCommand(queue, command);
+      platform.haptics.tap();
+    },
+    onNewGame: (seed) => {
+      void platform.storage.remove(SAVE_KEY).then(() => {
+        const url = new URL(location.href);
+        url.searchParams.delete("new");
+        if (seed === null) url.searchParams.delete("seed");
+        else url.searchParams.set("seed", String(seed));
+        location.href = url.toString();
+      });
+    },
+    onFollow: () => setManual(null),
+  });
+  if (loadNotice) hud.notice(loadNotice);
 
   let manual: Camera | null = null;
   let lastFrame: FrameInfo | null = null;
   const prev = snapshotActors(state, {});
   const loop = createLoopState();
   let hudAt = 0;
-  let hudHtml = "";
+  let autosaveAt = performance.now() + AUTOSAVE_MS;
 
   const setManual = (cam: Camera | null): void => {
     manual = cam;
-    if (followButton) followButton.hidden = cam === null;
+    hud.setFollowVisible(cam !== null);
     if (menu) menu.hidden = true; // the world moved under the menu
   };
 
@@ -211,14 +264,16 @@ function main(): void {
     onManual: setManual,
     onGestureStart: () => platform.audio.unlock(),
   });
-  followButton?.addEventListener("click", () => setManual(null));
 
-  // Solo lifecycle (plan.md 6.10): hidden pauses, showing resumes with no
-  // time jump. Autosave on hide arrives with saves in Slice 2.
+  // Solo lifecycle (plan.md 6.10): hidden pauses and autosaves (6.9),
+  // showing resumes with no time jump.
   if (!platform.lifecycle.isVisible()) pauseLoop(loop);
   platform.lifecycle.onChange((visible) => {
     if (visible) resumeLoop(loop);
-    else pauseLoop(loop);
+    else {
+      pauseLoop(loop);
+      saveNow();
+    }
   });
 
   // Per-step sim timings for the perf gate (S1-T9), in a fixed ring buffer:
@@ -231,7 +286,10 @@ function main(): void {
 
   const frame = (nowMs: number): void => {
     requestAnimationFrame(frame);
-    const { steps, alpha } = frameAdvance(loop, nowMs);
+    // All asleep: time runs fast as more fixed steps per real second
+    // (plan.md 12.16); the scale is read before the frame's steps.
+    const scale = timeScaleFor(state);
+    const { steps, alpha } = frameAdvance(loop, nowMs, scale);
     if (scenario) {
       const command = scenario.nextCommand(state);
       if (command) enqueueCommand(queue, command);
@@ -239,9 +297,14 @@ function main(): void {
     for (let n = 0; n < steps; n++) {
       snapshotActors(state, prev);
       const started = performance.now();
-      step(state, n === 0 ? drainCommands(queue) : []);
+      const events = step(state, n === 0 ? drainCommands(queue) : []);
       simStepMs[simSampleCount % SIM_SAMPLES] = performance.now() - started;
       simSampleCount += 1;
+      if (events.length) hud.pushEvents(events);
+    }
+    if (nowMs >= autosaveAt) {
+      autosaveAt = nowMs + AUTOSAVE_MS;
+      saveNow();
     }
     const drawStarted = performance.now();
     lastFrame = renderer.draw({
@@ -253,27 +316,14 @@ function main(): void {
     });
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
-    // HUD a few times a second, never per frame (plan.md 9.1), and only
-    // rewritten when the text actually changes.
-    if (clock && nowMs - hudAt > 250) {
+    // HUD a few times a second, never per frame (plan.md 9.1); event
+    // messages update it at once through pushEvents above.
+    if (nowMs - hudAt > 250) {
       hudAt = nowMs;
-      const hero = state.actors[0];
-      const pack = hero
-        ? Object.entries(hero.inv).filter(([, n]) => n > 0)
-            .map(([item, n]) => `${n} ${item}`).join(" · ")
-        : "";
-      const hint = scenario
-        ? "Walking scenario"
-        : hero?.action
-          ? `${hero.action.actionId}… ${Math.round((hero.action.progressSteps / hero.action.totalSteps) * 100)}%`
-          : pack || "Tap a tree, bush or water · long-press for more";
-      const html = `${clockText(state.step)}<span class="hint">${hint}</span>`;
-      if (html !== hudHtml) {
-        hudHtml = html;
-        clock.innerHTML = html;
-      }
+      hud.update(state, timeScaleFor(state));
     }
   };
+  hud.update(state, timeScaleFor(state));
   requestAnimationFrame(frame);
 
   // Debug/perf handle for the S1-T9 gate and screenshots; read-only views
@@ -293,6 +343,7 @@ function main(): void {
             action: hero.action?.actionId ?? null,
             progress: hero.action ? hero.action.progressSteps / hero.action.totalSteps : null,
             inv: { ...hero.inv }, water: { ...hero.water },
+            asleep: hero.asleep, needs: { ...hero.needs },
           }
         : null;
     },
@@ -302,6 +353,10 @@ function main(): void {
         .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, lit: e.lit, fuelSteps: e.fuelSteps })),
     command: (command: Command): void => enqueueCommand(queue, command),
     hash: () => hashState(state),
+    timeScale: () => timeScaleFor(state),
+    openSheet: (name: "bag" | "craft" | "party" | "journal" | "menu" | null) =>
+      hud.openSheet(name),
+    saveText: () => serializeSave(state),
     perf: {
       // Sim step durations since the last reset, oldest first.
       simStepMs: (): number[] => {
@@ -331,4 +386,4 @@ function main(): void {
   (window as unknown as { __plcgame: typeof debug }).__plcgame = debug;
 }
 
-main();
+void main();

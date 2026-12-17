@@ -1,0 +1,276 @@
+// HUD model (plan.md 12.15, S2-T6): pure functions from sim state and
+// events to what the phone HUD shows. No DOM here -- ui/hud.ts renders
+// this, and tests drive it without a browser. The world never pauses
+// for any of it (plan.md 2.3); there is no lock to model.
+import { WOOD } from "../rules/fire.ts";
+import { ITEMS, RECIPES, itemDef, recipeNeeds, waterCap } from "../rules/items.ts";
+import type { NeedsState } from "../rules/needs.ts";
+import { LOW } from "../rules/needs.ts";
+import { STEPS_PER_DAY } from "../rules/time-scale.ts";
+import type { SimEvent } from "../sim/events.ts";
+import type { ActorState, SimState } from "../sim/state.ts";
+import { craftAction, useAction, validateAction } from "../sim/validate.ts";
+
+// ---- Top line: day, clock, weather, speed mark ----
+
+// The day starts at 06:00 (the old game's dawn); weather is a
+// placeholder until the weather port in Slice 3.
+const START_MINUTES = 6 * 60;
+export const WEATHER_PLACEHOLDER = "fair";
+
+export interface ClockModel {
+  day: number;
+  time: string;
+  weather: string;
+  // "x8" while time runs fast (all asleep), else null.
+  speedMark: string | null;
+}
+
+export function clockModel(stepCount: number, timeScale: number): ClockModel {
+  const day = Math.floor(stepCount / STEPS_PER_DAY) + 1;
+  const minutes =
+    (START_MINUTES + ((stepCount % STEPS_PER_DAY) / STEPS_PER_DAY) * 24 * 60) % (24 * 60);
+  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const mm = String(Math.floor(minutes % 60)).padStart(2, "0");
+  return {
+    day,
+    time: `${hh}:${mm}`,
+    weather: WEATHER_PLACEHOLDER,
+    speedMark: timeScale > 1 ? `x${timeScale}` : null,
+  };
+}
+
+// ---- Need bars ----
+
+export type NeedBarState = "ok" | "low" | "critical";
+
+export interface NeedBar {
+  id: string;
+  label: string;
+  // 0..100 fill.
+  value: number;
+  state: NeedBarState;
+}
+
+function barState(value: number): NeedBarState {
+  if (value <= 0) return "critical";
+  if (value < LOW) return "low";
+  return "ok";
+}
+
+export function needBars(needs: NeedsState): NeedBar[] {
+  const hp = needs.maxHp > 0 ? (needs.hp / needs.maxHp) * 100 : 0;
+  const rows: [string, string, number][] = [
+    ["hp", "Health", hp],
+    ["hunger", "Food", needs.hunger],
+    ["thirst", "Water", needs.thirst],
+    ["warmth", "Warmth", needs.warmth],
+    ["energy", "Energy", needs.energy],
+  ];
+  return rows.map(([id, label, raw]) => {
+    const value = Math.max(0, Math.min(100, raw));
+    return { id, label, value, state: id === "hp" && value <= 25 && value > 0 ? "low" : barState(value) };
+  });
+}
+
+// ---- Current action ----
+
+const ACTION_LABELS: Record<string, string> = {
+  drink: "Drinking", eat: "Eating", stoke: "Stoking the fire", fill: "Filling containers",
+  forage: "Foraging", gather: "Gathering stones", dig: "Digging clay", boil: "Boiling water",
+  cook: "Cooking", chop: "Chopping wood", fish: "Fishing", fire: "Lighting a fire",
+  hunt: "Hunting", shelter: "Building a shelter", make: "Making", pickup: "Picking up",
+  light: "Lighting a torch", treat: "Treating illness",
+};
+
+export interface ActionModel {
+  label: string;
+  // 0..1 for the progress ring, null when there is nothing to ring.
+  progress: number | null;
+  // The stop button shows (and wakes a sleeper).
+  canStop: boolean;
+  sleeping: boolean;
+}
+
+export function actionModel(actor: ActorState): ActionModel | null {
+  if (actor.dead) return { label: "Dead", progress: null, canStop: false, sleeping: false };
+  if (actor.asleep) {
+    return {
+      label: actor.order?.kind === "sleep" ? "Sleeping" : "Collapsed",
+      progress: null,
+      canStop: true,
+      sleeping: true,
+    };
+  }
+  if (actor.action) {
+    const base = ACTION_LABELS[actor.action.actionId] ?? actor.action.actionId;
+    const item = actor.action.item ? itemDef(actor.action.item)?.name : undefined;
+    return {
+      label: item && actor.action.actionId !== "eat" ? `${base} ${item.toLowerCase()}` : base,
+      progress:
+        actor.action.totalSteps > 0
+          ? Math.max(0, Math.min(1, actor.action.progressSteps / actor.action.totalSteps))
+          : null,
+      canStop: true,
+      sleeping: false,
+    };
+  }
+  if (actor.order?.kind === "moveTo" || actor.order?.kind === "interact") {
+    return { label: "Walking", progress: null, canStop: true, sleeping: false };
+  }
+  return null;
+}
+
+// ---- Bag ----
+
+export interface BagRow {
+  item: string;
+  name: string;
+  count: number;
+  // "Eat" / "Light" / "Treat" when the item has a direct use.
+  useLabel: string | null;
+}
+
+export interface BagModel {
+  rows: BagRow[];
+  water: { clean: number; dirty: number; cap: number };
+}
+
+const USE_LABELS: Record<string, string> = { eat: "Eat", light: "Light", treat: "Treat" };
+
+export function bagModel(actor: ActorState): BagModel {
+  const rows: BagRow[] = [];
+  for (const [item, def] of Object.entries(ITEMS)) {
+    const count = actor.inv[item] ?? 0;
+    if (count <= 0) continue;
+    const use = useAction(item);
+    rows.push({ item, name: def.name, count, useLabel: use ? (USE_LABELS[use.action] ?? "Use") : null });
+  }
+  // Anything carried that the table does not know still shows.
+  for (const [item, count] of Object.entries(actor.inv)) {
+    if (count > 0 && !itemDef(item)) rows.push({ item, name: item, count, useLabel: null });
+  }
+  return {
+    rows,
+    water: { clean: actor.water.clean, dirty: actor.water.dirty, cap: waterCap(actor.inv) },
+  };
+}
+
+// ---- Craft panel: ready first, costs and refusals spelled out ----
+
+export interface CraftRow {
+  recipe: string;
+  name: string;
+  costText: string;
+  ready: boolean;
+  // Why not, when not ready (the sim's own refusal reason).
+  note: string | null;
+}
+
+function costText(cost: Record<string, number>): string {
+  return Object.entries(cost)
+    .map(([item, n]) => `${n} ${itemDef(item)?.name.toLowerCase() ?? item}`)
+    .join(" + ");
+}
+
+export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
+  const entries: { recipe: string; name: string; cost: Record<string, number> }[] = [
+    { recipe: "campfire", name: "Campfire", cost: { wood: WOOD.fire } },
+  ];
+  for (const [item, def] of Object.entries(ITEMS)) {
+    if (def.make) entries.push({ recipe: item, name: def.name, cost: def.make });
+  }
+  for (const [recipe, def] of Object.entries(RECIPES)) {
+    entries.push({ recipe, name: def.name, cost: recipeNeeds(actor.inv, recipe) ?? {} });
+  }
+  const rows = entries.map((entry, index) => {
+    const craft = craftAction(entry.recipe);
+    const reason = craft
+      ? validateAction(state, actor, craft.action, undefined, craft.item)
+      : "unknown recipe";
+    return {
+      index,
+      row: {
+        recipe: entry.recipe,
+        name: entry.name,
+        costText: costText(entry.cost),
+        ready: reason === null,
+        note: reason,
+      } satisfies CraftRow,
+    };
+  });
+  // Ready first, table order within each group.
+  rows.sort((a, b) => Number(b.row.ready) - Number(a.row.ready) || a.index - b.index);
+  return rows.map((r) => r.row);
+}
+
+// ---- Message feed ----
+
+export const FEED_CAP = 30;
+export const FEED_VISIBLE = 3;
+
+export function pushMessage(feed: string[], text: string): string[] {
+  const next = [...feed, text];
+  return next.length > FEED_CAP ? next.slice(next.length - FEED_CAP) : next;
+}
+
+export function visibleMessages(feed: string[]): string[] {
+  return feed.slice(-FEED_VISIBLE);
+}
+
+const NEED_LOW_TEXT: Record<string, string> = {
+  hunger: "Hungry — find food",
+  thirst: "Thirsty — find water",
+  warmth: "Cold — find warmth",
+  energy: "Exhausted — sleep soon",
+};
+
+const WAKE_TEXT: Record<string, string> = {
+  rested: "You wake rested.",
+  critical: "A pressing need wakes you.",
+  danger: "Danger wakes you!",
+  order: "You wake.",
+  collapseEnd: "You come round, still tired.",
+};
+
+// One short line for the feed, or null for events the HUD already
+// shows elsewhere (orders, action starts, arrivals).
+export function eventMessage(event: SimEvent): string | null {
+  switch (event.type) {
+    case "itemGained":
+      return `+${event.count} ${itemDef(event.item)?.name ?? event.item}`;
+    case "itemConsumed":
+      return `-${event.count} ${itemDef(event.item)?.name ?? event.item}`;
+    case "foodRotted":
+      return `${itemDef(event.item)?.name ?? event.item} rotted away`;
+    case "needLow":
+      return NEED_LOW_TEXT[event.need] ?? null;
+    case "collapsed":
+      return "Exhaustion drops you where you stand.";
+    case "fellAsleep":
+      return "You sleep.";
+    case "woke":
+      return WAKE_TEXT[event.reason] ?? "You wake.";
+    case "actorDied":
+      return `You died (${event.cause}).`;
+    case "actionFailed":
+    case "interactFailed":
+      return event.reason;
+    case "commandRejected":
+      return event.reason;
+    case "pathFailed":
+      return "No way through there.";
+    case "fireLit":
+      return "The fire catches.";
+    case "fireOut":
+      return "The fire goes out.";
+    case "actorSick":
+      return "You feel ill.";
+    case "illnessEased":
+      return event.illness === 0 ? "The illness passes." : "You feel a little better.";
+    case "actionCompleted":
+      return event.action === "drink" ? "You drink." : null;
+    default:
+      return null;
+  }
+}
