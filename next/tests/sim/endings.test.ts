@@ -334,6 +334,29 @@ test("mutiny: threshold, let-go with supporters, takeover", () => {
     "mutineer and supporter go together");
 });
 
+test("mutiny: an ignored warning with supporters hands the party to the mutineer", () => {
+  const state = createState(25);
+  const actor = hero(state);
+  const [a, b] = crew(state) as [ActorState, ActorState];
+  state.conduct.score = 5;
+  for (const c of [a, b]) {
+    c.rel.grievance = 80; c.rel.bond = 10; c.mood = 5;
+    c.needs.hunger = 5; c.needs.thirst = 5; c.needs.warmth = 5;
+  }
+  state.step = STEPS_PER_DAY;
+  run(state, 1);
+  assert.ok(state.crisis && state.crisis.kind === "mutiny", "warning starts");
+  const mutineerId = state.crisis.actorId;
+  state.crisis.untilStep = state.step;
+  const events = step(state, []);
+  assert.ok(events.some((e) => e.type === "tookOver"));
+  assert.equal(state.actors[0]?.id, mutineerId, "mutineer is now the hero");
+  assert.equal(state.actors[0]?.kind, "hero");
+  assert.equal(actor.kind, "companion", "old hero is demoted");
+  assert.equal(state.conduct.score, 50, "conduct resets");
+  assert.equal(state.ration, "equal");
+});
+
 test("save round-trip keeps escape, effects, drying and raft; old save backfills", () => {
   const { state, actor, raft } = raftReady(26);
   const rack = stand(state, "rack", -1, 0);
