@@ -195,15 +195,20 @@ async function main() {
     );
     console.log(`game steps advanced: ${result.gameSteps} in ${seconds}s, hero=${JSON.stringify(sample.hero)}`);
 
+    // Frame budgets get a small tolerance for rAF timestamp quantization:
+    // at a perfect 60 fps the vsync interval is 16.666... ms and recorded
+    // deltas land on 16.7 or 16.8 by rounding alone (CI run: 3601 frames
+    // in 60 s, p95 16.80). A missed frame is 33.3 ms, far outside this.
+    const frameTol = budget.frameToleranceMs ?? 0;
     const failures = [];
     if (!frames.length) failures.push("no frames recorded");
     if (!simSteps.length) failures.push("no sim steps recorded");
     if (result.gameSteps <= 0) failures.push("sim did not advance");
-    if (result.frameP95 > budget.frameP95Ms)
+    if (result.frameP95 > budget.frameP95Ms + frameTol)
       failures.push(`frame p95 ${fmt(result.frameP95)} > ${fmt(budget.frameP95Ms)}`);
-    if (result.frameP99 > budget.frameP99Ms)
+    if (result.frameP99 > budget.frameP99Ms + frameTol)
       failures.push(`frame p99 ${fmt(result.frameP99)} > ${fmt(budget.frameP99Ms)}`);
-    if (result.frameMax > budget.frameMaxMs)
+    if (result.frameMax > budget.frameMaxMs + frameTol)
       failures.push(`frame max ${fmt(result.frameMax)} > ${fmt(budget.frameMaxMs)}`);
     if (result.simP95 > budget.simStepP95Ms)
       failures.push(`sim step p95 ${fmt(result.simP95)} > ${fmt(budget.simStepP95Ms)}`);
