@@ -187,7 +187,7 @@ export const EXTREMES = {
   returnAfterSteps: ticksToSteps(72),
   returnChance: 0.1,
 };
-export type CrisisKind = "theft" | "desertion";
+export type CrisisKind = "theft" | "desertion" | "mutiny";
 export interface CrisisState {
   kind: CrisisKind | "cooldown";
   stage: "warning" | "done" | "cooldown";
@@ -234,6 +234,9 @@ export function extremeKind(
 ): CrisisKind | null {
   const risk = extremeRisk(conduct, input);
   const { rel } = input;
+  if (conduct.score < 12 && risk >= 55 && (rel.grievance >= 50 || rel.bond <= 30)) {
+    return "mutiny";
+  }
   if (conduct.score < 20 && risk >= 50 && (rel.grievance >= 40 || rel.bond <= 35)) {
     return "desertion";
   }
