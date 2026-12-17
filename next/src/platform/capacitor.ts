@@ -3,9 +3,9 @@
 // imports @capacitor/core: the host (capacitor-host.ts) is passed in, so it
 // runs under tests with a fake. A plugin that is not installed in the
 // native project is reported unavailable by the host and its browser
-// adapter stays in use, so the game always runs. Plugin packages
-// (@capacitor/preferences, @capacitor/haptics, @capacitor/app) are added to
-// next/package.json when the Android build needs them.
+// adapter stays in use, so the game always runs. The plugin packages
+// (@capacitor/preferences, @capacitor/haptics, @capacitor/app) are pinned in
+// next/package.json (#270).
 import type {
   HapticsAdapter, LifecycleAdapter, LifecycleListener, Platform, StorageAdapter,
 } from "./types.ts";
