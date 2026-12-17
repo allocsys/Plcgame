@@ -95,6 +95,7 @@ async function main(): Promise<void> {
       platform.haptics.tap();
     },
     onNewGame: (seed) => {
+      autosave.saveNow(); autosave.stop(); // back up the latest, then no more writes
       void discardSave(platform.storage).then(() => {
         const url = new URL(location.href);
         url.searchParams.delete("new");
@@ -105,8 +106,9 @@ async function main(): Promise<void> {
     },
     backupAvailable: () => boot.hasBackup,
     onRestore: () => {
+      autosave.saveNow(); autosave.stop();
       void restorePrevious(platform.storage).then((ok) => {
-        if (!ok) { hud.notice("No readable previous run to restore."); return; }
+        if (!ok) { autosave.resume(); hud.notice("No readable previous run to restore."); return; }
         const url = new URL(location.href);
         url.searchParams.delete("new");
         url.searchParams.delete("seed");
