@@ -104,7 +104,22 @@ async function main() {
   );
   const browser = await chromium.launch({
     executablePath,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    // Background Chrome services (component update, variations, sync) can
+    // stall the renderer for >100 ms once a minute on CI runners while the
+    // game itself never blocks (sim max 3.3 ms, draw max 5.4 ms throttled
+    // in the run that still showed a 183 ms rAF gap). Disable them so the
+    // gate measures the game, not Chrome housekeeping.
+    args: [
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-default-apps",
+      "--disable-extensions",
+      "--disable-sync",
+      "--no-first-run",
+      "--disable-features=Translate,OptimizationHints,MediaRouter,InterestFeedContentSuggestions",
+    ],
   });
   try {
     const page = await browser.newPage({
@@ -219,8 +234,10 @@ async function main() {
     // In CI, also emit the numbers as a workflow annotation so they are
     // readable through the API without downloading job logs.
     if (process.env.GITHUB_ACTIONS) {
+      const maxAt = sample.frames.indexOf(result.frameMax);
       const summary =
         `frames n=${result.frames} p50=${fmt(result.frameP50)} p95=${fmt(result.frameP95)} ` +
+        `maxAtFrame=${maxAt} ` +
         `p99=${fmt(result.frameP99)} max=${fmt(result.frameMax)}; ` +
         `sim p95=${fmt(result.simP95)} max=${fmt(result.simMax)}; retained=${(retained / 1048576).toFixed(2)} MB; ` +
         `draw p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`;
