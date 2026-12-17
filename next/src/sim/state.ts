@@ -1,10 +1,13 @@
-import { STATE_VERSION } from "./constants.ts";
+import { genWorld } from "../rules/world-gen.ts";
+import { HERO_SPEED, STATE_VERSION } from "./constants.ts";
+import type { PathSearchState, Waypoint } from "./pathfinding.ts";
 import { normalizeSeed } from "./rng.ts";
 
 // Plain-data sim state (plan.md 12.7): numbers, strings, booleans, arrays and
 // plain objects only. No functions, class instances, Map/Set or cycles, so the
 // state JSON round-trips to an identical state and doubles as save, replay
-// start point and (later) network snapshot.
+// start point and (later) network snapshot. World space is continuous in
+// tile units: tile (x, y) occupies [x, x+1) by [y, y+1), centre (x+0.5, y+0.5).
 export type ActorId = number;
 export type EntityId = number;
 export type PlayerId = number;
@@ -13,8 +16,7 @@ export type ItemId = string;
 export type RecipeId = string;
 
 // What an actor is currently ordered to do. A new order replaces the old one.
-// Movement and timed actions consume this in later slices; for now it is the
-// recorded, deterministic result of a command.
+// moveTo is consumed by movement (S1-T4); timed actions arrive in Slice 2.
 export type Order =
   | { kind: "moveTo"; x: number; y: number }
   | { kind: "interact"; target: EntityId }
@@ -26,8 +28,13 @@ export type Order =
 export interface WorldState {
   width: number;
   height: number;
-  // Terrain codes, row-major, one string per row (ported in S1-T3).
+  // Terrain codes, row-major, one string per row (S1-T3).
   tiles: string[];
+  // Start tile chosen by island generation; the hero spawns at its centre.
+  start: [number, number];
+  // Per-tile resource stock, row-major placeholder filled by the depletion
+  // port in a later slice; zeros until then.
+  stocks: number[];
 }
 
 export interface PlayerState {
@@ -41,11 +48,18 @@ export interface ActorState {
   id: ActorId;
   playerId: PlayerId | null;
   kind: string;
+  // Float position in tile units, facing in radians, speed in tiles/second.
   x: number;
   y: number;
   facing: number;
   speed: number;
   order: Order | null;
+  // Remaining smoothed waypoints for a moveTo order and the next one to
+  // steer to; empty when idle. search holds a resumable A* search while a
+  // path is still being found under the per-step expansion budget.
+  path: Waypoint[];
+  pathIndex: number;
+  search: PathSearchState | null;
 }
 
 export interface EntityState {
@@ -73,16 +87,27 @@ export function allocateId(state: SimState): number {
   return id;
 }
 
-// Skeleton world with one player slot and its hero. Terrain, island
-// generation and spawn position arrive with S1-T3.
-export function createState(seed: number): SimState {
+// A fresh game: the island generated from the seed (same seed, same island
+// as the old game), one player slot and its hero standing at the centre of
+// the generation start tile. Generation uses its own seeded stream, so the
+// sim PRNG still starts at the seed.
+export function createState(seed: number, width = 24, height = 24): SimState {
   const normalized = normalizeSeed(seed);
+  const generated = genWorld(normalized, width, height);
+  const worldWidth = generated.rows[0]?.length ?? 0;
+  const worldHeight = generated.rows.length;
   const state: SimState = {
     version: STATE_VERSION,
     seed: normalized,
     rng: normalized,
     step: 0,
-    world: { width: 0, height: 0, tiles: [] },
+    world: {
+      width: worldWidth,
+      height: worldHeight,
+      tiles: generated.rows,
+      start: generated.start,
+      stocks: new Array<number>(worldWidth * worldHeight).fill(0),
+    },
     players: [],
     actors: [],
     entities: [],
@@ -95,11 +120,14 @@ export function createState(seed: number): SimState {
     id: heroId,
     playerId,
     kind: "hero",
-    x: 0,
-    y: 0,
+    x: generated.start[0] + 0.5,
+    y: generated.start[1] + 0.5,
     facing: 0,
-    speed: 2.0,
+    speed: HERO_SPEED,
     order: null,
+    path: [],
+    pathIndex: 0,
+    search: null,
   });
   return state;
 }

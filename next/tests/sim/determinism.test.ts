@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { passable } from "../../src/rules/terrain.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import { advanceLoop } from "../../src/sim/loop.ts";
@@ -7,8 +8,34 @@ import type { SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
-const TOTAL_STEPS = 400;
+const TOTAL_STEPS = 900;
 const SEED = 123456789;
+
+// Walk targets picked from the generated island itself: the passable tile
+// farthest from spawn, then the passable tile farthest from that one, so
+// the scenario crosses the island and redirects mid-walk on any seed.
+function walkTargets(state: SimState): [{ x: number; y: number }, { x: number; y: number }] {
+  const hero = state.actors[0] as { x: number; y: number };
+  const farthestFrom = (from: { x: number; y: number }): { x: number; y: number } => {
+    let best = { x: hero.x, y: hero.y };
+    let bestDistance = -1;
+    for (let y = 0; y < state.world.height; y++) {
+      for (let x = 0; x < state.world.width; x++) {
+        if (!passable(state.world, x, y)) continue;
+        const d = Math.hypot(x + 0.5 - from.x, y + 0.5 - from.y);
+        if (d > bestDistance) {
+          bestDistance = d;
+          best = { x: x + 0.5, y: y + 0.5 };
+        }
+      }
+    }
+    return best;
+  };
+  const first = farthestFrom(hero);
+  return [first, farthestFrom(first)];
+}
+
+const TARGETS = walkTargets(createState(SEED));
 
 // Commands keyed by the step they apply at, so frame schedule cannot change
 // which step a command lands on.
@@ -16,15 +43,13 @@ function commandsAt(state: SimState, stepIndex: number): Command[] {
   const hero = state.players[0]?.actorId ?? 0;
   switch (stepIndex) {
     case 0:
-      return [{ kind: "moveTo", actor: hero, x: 10.5, y: 4.25 }];
-    case 50:
+      return [{ kind: "moveTo", actor: hero, x: TARGETS[0].x, y: TARGETS[0].y }];
+    case 100: // redirect mid-walk, long before the first target is reached
+      return [{ kind: "moveTo", actor: hero, x: TARGETS[1].x, y: TARGETS[1].y }];
+    case 700:
       return [{ kind: "say", actor: hero, text: "land" }];
-    case 120:
-      return [{ kind: "moveTo", actor: hero, x: -3, y: 8 }];
-    case 200:
+    case 800:
       return [{ kind: "craft", actor: hero, recipe: "campfire" }];
-    case 300:
-      return [{ kind: "stop", actor: hero }];
     default:
       return [];
   }
@@ -64,8 +89,21 @@ test("same seed and commands give equal hashes on steady and irregular schedules
 
 test("save and reload in the middle does not change the end state", () => {
   const plain = runSchedule([50], null);
-  const reloaded = runSchedule([16, 33, 100], 200);
+  // Reload mid-walk, with a live path in state, not just between orders.
+  const reloaded = runSchedule([16, 33, 100], 150);
   assert.equal(hashState(reloaded), hashState(plain));
+});
+
+test("the movement scenario really walks across the island and redirects", () => {
+  const state = createState(SEED);
+  const hero = state.actors[0] as { x: number; y: number; order: unknown };
+  const spawn = { x: hero.x, y: hero.y };
+  for (let i = 0; i < TOTAL_STEPS; i++) step(state, commandsAt(state, state.step));
+  const walked = Math.hypot(hero.x - spawn.x, hero.y - spawn.y);
+  assert.ok(walked > 10, `hero only ended ${walked} tiles from spawn`);
+  // He arrived at the redirect target, not the first one.
+  assert.ok(Math.hypot(hero.x - TARGETS[1].x, hero.y - TARGETS[1].y) <= 0.1);
+  assert.ok(Math.hypot(hero.x - TARGETS[0].x, hero.y - TARGETS[0].y) > 5);
 });
 
 test("a different seed or command stream gives a different hash", () => {
@@ -73,7 +111,8 @@ test("a different seed or command stream gives a different hash", () => {
   const otherSeed = createState(SEED + 1);
   assert.notEqual(hashState(otherSeed), hashState(base));
   const hero = base.players[0]?.actorId ?? 0;
-  step(base, [{ kind: "moveTo", actor: hero, x: 1, y: 2 }]);
+  const spawn = base.actors[0] as { x: number; y: number };
+  step(base, [{ kind: "moveTo", actor: hero, x: spawn.x, y: spawn.y }]);
   step(otherSeed, []);
   assert.notEqual(hashState(otherSeed), hashState(base));
 });

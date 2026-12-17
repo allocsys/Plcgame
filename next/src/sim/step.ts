@@ -1,18 +1,19 @@
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
+import { clearMovement, startMove, updateMovement } from "./movement.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
 
-// One fixed sim step: validate and apply this step's commands, then advance
-// the step counter. Movement (S1-T4) and timed actions (Slice 2) consume the
-// recorded orders; until then an order is the deterministic result of a
-// command. An invalid command is dropped with an explanatory event, never a
-// crash (plan.md 6.3).
+// One fixed sim step: validate and apply this step's commands, advance
+// movement, then advance the step counter. Timed actions consume the other
+// orders from Slice 2. An invalid command is dropped with an explanatory
+// event, never a crash (plan.md 6.3).
 export function step(state: SimState, commands: Command[]): SimEvent[] {
   const events: SimEvent[] = [];
   for (const command of commands) {
     applyCommand(state, command, events);
   }
+  updateMovement(state, events);
   state.step += 1;
   return events;
 }
@@ -22,8 +23,11 @@ function reject(events: SimEvent[], command: { kind: unknown; actor?: unknown },
   events.push({ type: "commandRejected", actor, commandKind: String(command.kind), reason });
 }
 
+// A new order replaces the old one and halts any walk in progress; moveTo
+// then starts its own path search.
 function setOrder(actor: ActorState, order: Order, events: SimEvent[]): void {
   actor.order = order;
+  clearMovement(actor);
   events.push({ type: "orderSet", actor: actor.id, orderKind: order.kind });
 }
 
@@ -43,7 +47,21 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, "moveTo target is not finite");
         return;
       }
-      setOrder(actor, { kind: "moveTo", x: command.x, y: command.y }, events);
+      if (!startMove(state, actor, command.x, command.y)) {
+        // Target tile is outside the island or impassable: stop and report.
+        actor.order = null;
+        events.push({
+          type: "pathFailed",
+          actor: actor.id,
+          x: command.x,
+          y: command.y,
+          reason: "target is not walkable ground",
+        });
+        return;
+      }
+      // startMove already halted the previous walk and opened the search.
+      actor.order = { kind: "moveTo", x: command.x, y: command.y };
+      events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
       return;
     }
     case "interact": {
@@ -72,6 +90,7 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
     }
     case "stop": {
       actor.order = null;
+      clearMovement(actor);
       events.push({ type: "orderCleared", actor: actor.id });
       return;
     }
