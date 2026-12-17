@@ -25,6 +25,8 @@ import {
   partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
 } from "./hud-party.ts";
 import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
+import { createWheel } from "./hud-wheel.ts";
+import type { Wheel } from "./wheel-model.ts";
 import type { CharacterSheet } from "../rules/character.ts";
 import "./hud.css";
 
@@ -54,6 +56,9 @@ export interface Hud {
   notice(text: string): void;
   setFollowVisible(visible: boolean): void;
   openSheet(name: SheetName | null): void;
+  // The radial action wheel (todo #7): opens at a viewport point.
+  openWheel(wheel: Wheel, point: { x: number; y: number }): void;
+  closeWheel(): void;
   showCreation(): void;
   readonly sheet: SheetName | null;
 }
@@ -139,15 +144,11 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   ringFg.style.strokeDashoffset = String(RING_C);
   ring.append(ringBg, ringFg);
   const actionLabel = el("span", "hud-action-label");
-  const sleepButton = el("button", "hud-pill hud-sleep", "Sleep");
-  sleepButton.type = "button";
-  sleepButton.addEventListener("click", () =>
-    cb.onCommand({ kind: "sleep", actor: heroId() }));
   const stopButton = el("button", "hud-pill hud-stop", "Stop");
   stopButton.type = "button";
   stopButton.addEventListener("click", () =>
     cb.onCommand({ kind: "stop", actor: heroId() }));
-  actionRow.append(ring, actionLabel, sleepButton, stopButton);
+  actionRow.append(ring, actionLabel, stopButton);
 
   // Sheet + bottom bar.
   const sheetEl = el("section", "hud-sheet");
@@ -182,8 +183,12 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
   const endScreen = createEndScreen(() => cb.onNewGame(null));
   const creation = createCreationSheet(cb.onCreateCharacter);
+  const wheel = createWheel((item) => {
+    if (item.command) cb.onCommand(item.command);
+    else if (item.sheet) openSheet(item.sheet);
+  });
   root.append(top, needs, partyStrip, escapePanel.element, toasts.element,
-    actionRow, sheetEl, bottom, endScreen.element, creation.element);
+    actionRow, sheetEl, bottom, wheel.element, endScreen.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
     sheet = name;
@@ -343,7 +348,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         ring.style.visibility = action?.progress != null ? "visible" : "hidden";
         stopButton.hidden = !(action?.canStop);
         stopButton.textContent = action?.sleeping ? "Wake" : "Stop";
-        sleepButton.hidden = hero.asleep || hero.dead;
       }
       if (action?.progress != null && Math.abs(action.progress - ringCache) > 0.005) {
         ringCache = action.progress;
@@ -377,6 +381,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     },
     setFollowVisible(visible) { follow.hidden = !visible; },
     openSheet,
+    openWheel(wheelModel, point) { wheel.open(wheelModel, point); },
+    closeWheel() { wheel.close(); },
     showCreation() { creation.show(); },
     get sheet() { return sheet; },
   };
