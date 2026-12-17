@@ -216,6 +216,7 @@ async function runScenario(browser, port, scenario) {
       frames: window.__perfFrames.slice(),
       simSteps: window.__plcgame.perf.simStepMs(),
       draws: window.__plcgame.perf.drawMs(),
+      ratio: window.__plcgame.perf.pixelRatio(),
       step: window.__plcgame.step,
       hero: window.__plcgame.hero(),
     }));
@@ -259,6 +260,14 @@ async function runScenario(browser, port, scenario) {
         `p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`,
     );
     console.log(`game steps advanced: ${result.gameSteps} in ${seconds}s, hero=${JSON.stringify(sample.hero)}`);
+    // Adaptive resolution (#241) hides full-resolution slowness by
+    // lowering the pixel ratio, so the gate also reports the lowest ratio
+    // seen since boot (warm-up included) and fails below the floor.
+    const minRatioFloor = budget.minPixelRatio ?? 0;
+    console.log(
+      `pixel ratio: now=${sample.ratio.now} min=${sample.ratio.min} ` +
+        `(floor ${minRatioFloor}, base ${budget.viewport.deviceScaleFactor})`,
+    );
 
     // Frame budgets get a small tolerance for rAF timestamp quantization:
     // at a perfect 60 fps the vsync interval is 16.666... ms and recorded
@@ -285,6 +294,8 @@ async function runScenario(browser, port, scenario) {
       failures.push(
         `retained heap ${(retained / 1048576).toFixed(2)} MB > ${(budget.retainedHeapMaxBytes / 1048576).toFixed(2)} MB`,
       );
+    if (sample.ratio.min < minRatioFloor)
+      failures.push(`pixel ratio dropped to ${sample.ratio.min} < floor ${minRatioFloor}`);
     // In CI, also emit the numbers as a workflow annotation so they are
     // readable through the API without downloading job logs.
     if (process.env.GITHUB_ACTIONS) {
@@ -294,6 +305,7 @@ async function runScenario(browser, port, scenario) {
         `maxAtFrame=${maxAt} ` +
         `p99=${fmt(result.frameP99)} max=${fmt(result.frameMax)}; ` +
         `sim p95=${fmt(result.simP95)} max=${fmt(result.simMax)}; retained=${(retained / 1048576).toFixed(2)} MB; ` +
+        `ratio min=${sample.ratio.min} now=${sample.ratio.now}; ` +
         `draw p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`;
       console.log(
         failures.length
