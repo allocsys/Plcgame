@@ -4,7 +4,7 @@ Status: draft v6, 2026-12-17. Owner: the user.
 
 ## 1. Goal
 
-A continuous, real-time survival game in the spirit of Don't Starve: fluid movement and actions, no stagger between steps, no pause. The game logic and core mechanics are kept. The story layer is kept as a director that makes few, large decisions and never blocks the game. The game stays smooth on phones, plays offline and is packaged as an APK later. It ships solo first, shaped so multiplayer can be added later without rewriting the sim.
+A continuous, real-time survival game in the spirit of Don't Starve: fluid movement and actions, no stagger between steps, no in-game pause. The game logic and core mechanics are kept. The story layer is kept as a director that makes few, large decisions and never blocks the game. The game stays smooth on phones, plays offline and is packaged as an APK later. It ships solo first, shaped so multiplayer can be added later without rewriting the sim.
 
 ## 2. Decisions
 
