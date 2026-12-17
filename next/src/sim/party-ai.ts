@@ -31,6 +31,7 @@ import { bestFood, countOf, rawCount } from "./inventory.ts";
 import { clearMovement, startMove } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
 import { campDuplicate } from "./camp.ts";
+import { entitiesNear, entitiesOfKind, entitiesOfKinds } from "./spatial.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
 
@@ -107,8 +108,7 @@ function claimTaken(state: SimState, actor: ActorState, claim: string, target?: 
 export function campCentre(state: SimState, actor: ActorState): { x: number; y: number } {
   let best: EntityState | null = null;
   let bestDist = Number.POSITIVE_INFINITY;
-  for (const entity of state.entities) {
-    if (entity.kind !== "campfire") continue;
+  for (const entity of entitiesOfKind(state, "campfire")) {
     const d = dist(actor, entity) - (entity.lit ? 100 : 0);
     if (d < bestDist) { bestDist = d; best = entity; }
   }
@@ -119,8 +119,8 @@ export function campCentre(state: SimState, actor: ActorState): { x: number; y: 
 export function nearestLitFire(state: SimState, from: { x: number; y: number }): EntityState | null {
   let best: EntityState | null = null;
   let bestDist = Number.POSITIVE_INFINITY;
-  for (const entity of state.entities) {
-    if (entity.kind !== "campfire" || !entity.lit) continue;
+  for (const entity of entitiesOfKind(state, "campfire")) {
+    if (!entity.lit) continue;
     const d = dist(from, entity);
     if (d < bestDist) { bestDist = d; best = entity; }
   }
@@ -141,8 +141,10 @@ export function targetFor(state: SimState, actor: ActorState, act: string, opts:
   if (!kinds) return null;
   let best: EntityState | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
-  for (const entity of state.entities) {
-    if (!kinds.includes(entity.kind)) continue;
+  const candidates = opts.near && opts.range !== undefined
+    ? entitiesNear(state, kinds, opts.near.x, opts.near.y, opts.range)
+    : entitiesOfKinds(state, kinds);
+  for (const entity of candidates) {
     if (act === "cook" || act === "stoke" || act === "boil") {
       if (!entity.lit) continue;
     }
