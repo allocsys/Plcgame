@@ -131,12 +131,20 @@ export function drawTargetMarker(x: Ctx, p: Point, s: number, t: number): void {
 // A companion's name tag over their head (Slice 4): a dark pill
 // with a colour chip matching their shirt, so the party reads at
 // phone size. Text is measured when the canvas supports it.
+const nameWidthCache = new Map<string, number>();
+
 export function drawNameTag(
   x: Ctx, p: Point, s: number, name: string, color: string,
 ): void {
   const fontPx = Math.max(7, 8 * s);
   x.font = `700 ${fontPx}px sans-serif`;
-  const measured = typeof x.measureText === "function" ? x.measureText(name).width : name.length * fontPx * 0.6;
+  const cacheKey = `${fontPx}|${name}`;
+  let measured = nameWidthCache.get(cacheKey);
+  if (measured === undefined) {
+    if (nameWidthCache.size > 64) nameWidthCache.clear();
+    measured = typeof x.measureText === "function" ? x.measureText(name).width : name.length * fontPx * 0.6;
+    nameWidthCache.set(cacheKey, measured);
+  }
   const w = measured + 12 * s;
   const h = 11 * s;
   const left = p.x - w / 2;

@@ -1,18 +1,8 @@
-// The canvas renderer (S1-T6, plan.md 6.6): ported isometric painter with
-// the static-layer cache (one offscreen canvas per diagonal band, as in the
-// old view/iso/scene.js), interpolation between the last two sim states,
-// a camera that follows the hero, viewport culling and a pixel-ratio cap
-// of 2. It reads state and draws it; it holds no game logic and changes no
-// state. Terrain and tile detail (trees, rocks, palms) bake into the
-// bands at t=0; water sparkle, the target marker and the hero repaint per
-// frame, so front tiles still occlude him exactly.
-//
-// Per frame the static picture is one blit of a pre-composited scene canvas
-// (S1-T9: blitting every overlapping band each frame cost ~24 ms of
-// software-canvas time at phone size, 96% of draw). Occlusion stays exact
-// where it can be seen: after the hero and marker are drawn, the bands in
-// front of each are repainted clipped to that sprite's rect, so a tree in
-// front still covers him and nothing outside the rect is touched.
+// Canvas renderer (S1-T6, plan.md 6.6): isometric painter, static
+// band cache, interpolation, follow camera, viewport culling,
+// pixel-ratio cap 2. Reads state, holds no game logic. Per frame
+// the static picture is one scene blit (S1-T9); front bands repaint
+// clipped to sprite rects so trees still occlude the hero.
 import type { SimState } from "../sim/state.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import {
@@ -32,13 +22,9 @@ import { buildStaticCache, layerScaleFor } from "./static-cache.ts";
 export type { MakeCanvas } from "./static-cache.ts";
 export { layerScaleFor } from "./static-cache.ts";
 
-// Room above the island picture for trees and the hero, as the old map used.
-const LIFT = 34;
-
-// World px across the viewport at follow zoom. The old map was a panel
-// above a sheet and used zoomFor's 420 default; the new world fills the
-// screen (plan.md 12.15), so follow sits closer and the hero reads at
-// phone size instead of leaving sea bands above and below the island.
+const LIFT = 34; // room above the island for trees/hero
+// World px across the viewport at follow zoom (plan.md 12.15:
+// the world fills the screen, hero reads at phone size).
 const FOLLOW_TARGET_PX = 240;
 
 
@@ -93,19 +79,25 @@ export class Renderer {
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
   private lastBackingZoom = 0;
   private stableZoomFrames = 0;
-  // Adaptive resolution: if frames keep missing vsync (slow phone,
-  // software canvas), step the pixel ratio down 2 -> 1.5 -> 1.25
-  // -> 1 so the world stays fluid; a fast phone never leaves 2.
+  // Caches: geometry key (rows.join per frame allocated a whole
+  // island string) and the flattened sparkle water-tile list.
+  private geometryRows: string[] | null = null;
+  private geometryKey = "";
+  private sparkleCache: BandCache | null = null;
+  private sparkleWater: [number, number][] = [];
+  // Adaptive resolution: sustained vsync misses step the pixel
+  // ratio down (2 -> 1.5/1.25/1); a fast phone never leaves 2.
   private basePixelRatio = 1;
   private adaptiveCap = Number.POSITIVE_INFINITY;
   private lastDrawAt = 0;
-  private slowFrames = 0;
+  private emaDelta = 0;
+  private overFrames = 0;
+  private adaptCooldown = 0;
 
   constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
     this.canvas = canvas;
-    // Opaque canvas: the sea paints every pixel each frame, and alpha:false
-    // lets the compositor skip blending the whole surface (S1-T9: missed
-    // frames 27% -> 10% throttled).
+    // Opaque canvas (sea paints every pixel): alpha:false skips
+    // compositor blending (S1-T9: missed frames 27% -> 10%).
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.makeCanvas = makeCanvas;
   }
@@ -139,10 +131,8 @@ export class Renderer {
     });
     const fitZoom = Math.min(this.cssWidth / v.width, this.cssHeight / v.height);
     const focus = heroAt ? toScreen(v, heroAt.x, heroAt.y) : { x: v.width / 2, y: v.height / 2 };
-    // Follow centres the hero (clampCam holds the centre inside the island
-    // plus a margin), rather than the old panel's edge-stopping frame: on
-    // a full-screen portrait phone the island picture is shorter than the
-    // viewport, and edge-stopping would strand the hero off-centre.
+    // Follow centres the hero (clampCam keeps the centre inside
+    // the island plus a margin), not the old edge-stopping frame.
     const follow = clampCam(
       {
         zoom: followZoom,
@@ -185,24 +175,35 @@ export class Renderer {
   private adaptResolution(time: number): void {
     if (this.lastDrawAt > 0) {
       const delta = time - this.lastDrawAt;
-      // Slow frames count double: intermittent misses adapt down.
-      if (delta > 0.025 && delta < 0.25) this.slowFrames += 2;
-      else if (this.slowFrames > 0) this.slowFrames -= 1;
-      if (this.slowFrames >= 30 && this.pixelRatio > 1) {
-        this.slowFrames = 0;
-        this.adaptiveCap = this.pixelRatio > 1.5 ? 1.5 : this.pixelRatio > 1.25 ? 1.25 : 1;
-        this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      if (delta > 0.004 && delta < 0.25) {
+        // EMA of frame time: a 5-10% vsync-miss rate (camp/party
+        // on CI, draw p95 13-19 ms) settles the EMA above 17.5 ms
+        // while a clean 60 fps phone sits at 16.7 and never adapts.
+        // The old slow-frame counter needed a >33% miss rate, so
+        // it never fired in exactly the marginal case it exists for.
+        this.emaDelta = this.emaDelta > 0
+          ? this.emaDelta * 0.92 + delta * 0.08
+          : delta;
+        if (this.adaptCooldown > 0) this.adaptCooldown -= 1;
+        else if (this.emaDelta > 0.0175 && this.pixelRatio > 1) {
+          // Sustained, not one stall: ~0.75 s over the line.
+          this.overFrames += 1;
+          if (this.overFrames >= 45) {
+            this.overFrames = 0;
+            this.adaptCooldown = 240;
+            this.adaptiveCap = this.emaDelta > 0.024 ? 1
+              : this.emaDelta > 0.02 ? 1.25 : 1.5;
+            this.emaDelta = 0;
+            this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+          }
+        } else this.overFrames = 0;
       }
     }
     this.lastDrawAt = time;
   }
 
-  // The sea gradient, world-anchored over the island picture height. With
-  // the static cache it is baked into the scene canvas, so per frame only
-  // the strips of viewport outside the picture are filled; without the
-  // cache (direct painting) the whole viewport is filled under the tiles.
-  // A full-screen sea fill/blit every frame cost as much raster time as
-  // the scene blit itself in the S1-T9 gate.
+  // Sea: baked into the scene with the cache, so per frame only
+  // viewport strips outside the picture fill (S1-T9).
   private paintSea(
     x: CanvasRenderingContext2D, v: IsoView, vp: ViewportRect, baked: boolean,
     tint: string | null,
@@ -254,7 +255,7 @@ export class Renderer {
     const s = v.tw / TW;
     const t = input.time;
     const hero = input.curr.actors[0];
-    const items = buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha);
+    const items = buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha, backingZoom);
 
     const sky = (): void =>
       drawSkyForState(x, vp, v, rows, input.curr, heroAt, t, s);
@@ -272,11 +273,8 @@ export class Renderer {
     }
     const scene = this.sceneWithTint(cache, tint);
     const sc = cache.scale;
-    // One blit of the composited static picture, clipped to the viewport.
-    // At exact backing scale (the steady state) it is a 1:1 integer-aligned
-    // copy in device space, no resampling filter per pixel; while a pinch
-    // zoom is still settling the cache scale lags and this falls back to a
-    // filtered world-space blit for a few frames.
+    // One blit of the static picture, clipped to the viewport:
+    // 1:1 integer-aligned at exact backing scale, else filtered.
     if (Math.abs(sc - backingZoom) < 1e-9) {
       const offsetX = Math.round(dpr * cam.tx);
       const offsetY = Math.round(dpr * cam.ty);
@@ -300,26 +298,23 @@ export class Renderer {
       }
     }
     drawSeaSparkle(x, v, rows, vp, t);
-    // Water sparkle over the static picture. Before S1-T9 a front tile
-    // could cover a sparkle; now only the occlusion repaint below can, and
-    // only inside a sprite rect. A 2 px glint over a trunk edge is the
-    // accepted price of the single blit.
+    // Water sparkle over the static picture (S1-T9 tradeoff).
+    if (this.sparkleCache !== cache) {
+      this.sparkleCache = cache;
+      this.sparkleWater = cache.bands.flatMap((band) => band.water);
+    }
     const sparkleTiles: [number, number][] = [];
-    for (const band of cache.bands) {
-      for (const [i, j] of band.water) {
-        const cx = v.ox + ((i - j) * v.tw) / 2;
-        const cy = v.oy + ((i + j + 1) * v.th) / 2;
-        if (cx + 24 >= vp.x && cx - 24 <= vp.x + vp.width && cy + 24 >= vp.y && cy - 24 <= vp.y + vp.height) {
-          sparkleTiles.push([i, j]);
-        }
+    for (const [i, j] of this.sparkleWater) {
+      const cx = v.ox + ((i - j) * v.tw) / 2;
+      const cy = v.oy + ((i + j + 1) * v.th) / 2;
+      if (cx + 24 >= vp.x && cx - 24 <= vp.x + vp.width && cy + 24 >= vp.y && cy - 24 <= vp.y + vp.height) {
+        sparkleTiles.push([i, j]);
       }
     }
     if (sparkleTiles.length) drawSparkles(x, v, rows, sparkleTiles, t);
     for (const item of items) item.draw();
-    // Occlusion bands get the same baked tint as the scene (lazily,
-    // per band, cleared when the tint bucket changes); sprites stay
-    // untinted, a slight spotlight that keeps hero/prey readable.
-    repaintOcclusion(x, cache, items.filter((i) => i.occlude !== false), (bandIdx, band) => {
+    // Occlusion bands get the scene's baked tint, lazily per band.
+    repaintOcclusion(x, cache, items, (bandIdx, band) => {
       if (!tint) return band.canvas;
       let canvas = this.tintedBands.get(bandIdx);
       if (!canvas) {
@@ -365,22 +360,20 @@ export class Renderer {
     }
   }
 
-  // Build (or reuse) the static bands and the composited scene. Rebuilt
-  // only when the island, the view geometry or the backing-scale bucket
-  // changes; time, camera and the hero never rebuild. Returns null when
-  // offscreen canvases fail, so the caller paints directly and does not
-  // retry every frame.
+  // Build/reuse static bands + scene; null when offscreen fails.
   private ensureCache(v: IsoView, rows: string[], backingZoom: number): BandCache | null {
-    // Settle policy: rebuild at the exact backing scale immediately when
-    // the island/geometry changes or the zoom jumps, but during a pinch
-    // (zoom changing every frame) keep the stale scale and its filtered
-    // blit until the zoom has been stable for a few frames.
+    // Settle policy: during a pinch keep the stale scale until
+    // the zoom is stable for a few frames.
     if (backingZoom === this.lastBackingZoom) this.stableZoomFrames += 1;
     else {
       this.lastBackingZoom = backingZoom;
       this.stableZoomFrames = 0;
     }
-    const geometry = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
+    if (this.geometryRows !== rows) {
+      this.geometryRows = rows;
+      this.geometryKey = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
+    }
+    const geometry = this.geometryKey;
     if (this.cache && this.cache.key.startsWith(`${geometry}|`)) {
       const drift = Math.abs(this.cache.scale / layerScaleFor(backingZoom) - 1);
       if (drift < 1e-9) return this.cache;
