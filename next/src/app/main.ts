@@ -19,7 +19,8 @@ import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
 import { hashState } from "../sim/hash.ts";
-import { SAVE_KEY, parseSave, serializeSave } from "../sim/save.ts";
+import { SAVE_KEY, serializeSave } from "../sim/save.ts";
+import { bootState, createAutosave } from "./autosave.ts";
 import { timeScaleFor } from "../sim/sleep.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
@@ -52,8 +53,6 @@ function snapshotActors(
   return snap;
 }
 
-const AUTOSAVE_MS = 30_000;
-
 async function main(): Promise<void> {
   const canvas = document.getElementById("game") as HTMLCanvasElement | null;
   const hudRoot = document.getElementById("hud");
@@ -72,24 +71,13 @@ async function main(): Promise<void> {
   if (params.has("seed") || inScenario) {
     state = createState(seedFromUrl(params));
   } else {
-    if (params.get("new") === "1") await platform.storage.remove(SAVE_KEY);
-    const saved = params.get("new") === "1" ? null : await platform.storage.get(SAVE_KEY);
-    if (saved) {
-      const loaded = parseSave(saved);
-      if (loaded.ok) {
-        state = loaded.state;
-        loadNotice = "Save loaded.";
-      } else {
-        state = createState(seedFromUrl(params));
-        saveBlocked = true;
-        loadNotice =
-          `Could not load the save: ${loaded.reason}. ` +
-          "Autosave is off so it stays untouched; Menu > New game starts over.";
-      }
-    } else {
-      state = createState(seedFromUrl(params));
-      freshGame = true;
-    }
+    const boot = await bootState(platform.storage, {
+      fresh: params.get("new") === "1", seed: seedFromUrl(params),
+    });
+    state = boot.state;
+    loadNotice = boot.notice;
+    saveBlocked = boot.saveBlocked;
+    freshGame = boot.freshGame;
   }
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
   const queue = createCommandQueue(); const renderer = new Renderer(canvas);
@@ -105,9 +93,11 @@ async function main(): Promise<void> {
     enqueue: (command) => enqueueCommand(queue, command) });
   const director = wiring?.controller ?? null;
 
-  const saveNow = (): void => {
-    if (!inScenario && !saveBlocked) void platform.storage.set(SAVE_KEY, serializeSave(state));
-  };
+  const autosave = createAutosave({
+    storage: platform.storage, getState: () => state,
+    blocked: saveBlocked, scenario: inScenario, startMs: performance.now(),
+  });
+  const saveNow = (): void => { autosave.saveNow(); };
   const hud = createHud(hudRoot, heroId, {
     onCommand: (command) => {
       enqueueCommand(queue, command);
@@ -137,7 +127,7 @@ async function main(): Promise<void> {
   const prev = snapshotActors(state, {});
   const loop = createLoopState();
   if (freshGame && !inScenario) { pauseLoop(loop); hud.showCreation(); }
-  let hudAt = 0; let autosaveAt = performance.now() + AUTOSAVE_MS;
+  let hudAt = 0;
 
   const setManual = (cam: Camera | null): void => {
     manual = cam;
@@ -313,10 +303,7 @@ async function main(): Promise<void> {
       frameEvents?.push(...events);
     }
     director?.tick(frameEvents ?? []); // never blocks; beats land as commands
-    if (nowMs >= autosaveAt) {
-      autosaveAt = nowMs + AUTOSAVE_MS;
-      saveNow();
-    }
+    autosave.tick(nowMs); // every 30 s (plan.md 11.6)
     const drawStarted = performance.now();
     lastFrame = renderer.draw({
       prev,
