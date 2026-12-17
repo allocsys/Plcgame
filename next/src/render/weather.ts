@@ -9,8 +9,12 @@
 // however dark and stormy it gets (perf gate, plan.md 12.9).
 
 import type { SeasonName, WeatherCode } from "../rules/weather.ts";
+import { daylightAtStep, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
+import type { SimState } from "../sim/state.ts";
+import type { IsoView } from "./iso.ts";
+import { toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
-import { ell, jitter, line } from "./paint.ts";
+import { ell, jitter, line, up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 
 // Wind by weather code (old WIND): smoke drift / flame lean, kept
@@ -195,4 +199,40 @@ export function drawSky(
       ell(x, sky.torch.x, sky.torch.y, 11 * s * flick, 5.5 * s * flick, `rgba(255,190,80,${(0.2 * dark).toFixed(3)})`);
     }
   }
+}
+
+// The sky for a sim state: code/season/darkness derived from seed +
+// step, fire and torch glow points from the entities/hero.
+export function drawSkyForState(
+  x: Ctx,
+  vp: ViewportRect,
+  v: IsoView,
+  rows: string[],
+  state: SimState,
+  heroAt: { x: number; y: number } | null,
+  time: number,
+  scale: number,
+): void {
+  const fires = state.entities
+    .filter((e) => e.kind === "campfire" && e.lit)
+    .map((e) => {
+      const p = toScreen(v, e.x, e.y);
+      return { x: p.x, y: p.y - up(rows, Math.floor(e.x), Math.floor(e.y)) };
+    });
+  const hero = state.actors[0];
+  const torch = hero && heroAt && hero.torchUntilStep > state.step
+    ? (() => {
+        const p = toScreen(v, heroAt.x, heroAt.y);
+        return { x: p.x, y: p.y - up(rows, Math.floor(heroAt.x), Math.floor(heroAt.y)) - 8 * scale };
+      })()
+    : null;
+  drawSky(x, vp, v.width, v.height, {
+    code: weatherCodeAtStep(state.seed, state.step),
+    season: seasonAtStep(state.step),
+    dark: 1 - daylightAtStep(state.step),
+    time,
+    fires,
+    torch,
+    scale,
+  });
 }

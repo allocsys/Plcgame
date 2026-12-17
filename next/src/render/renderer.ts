@@ -14,6 +14,7 @@
 // front of each are repainted clipped to that sprite's rect, so a tree in
 // front still covers him and nothing outside the rect is touched.
 import type { SimState } from "../sim/state.ts";
+import { drawAnimal } from "./animals.ts";
 import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
 import { drawHero, drawRing, drawTargetMarker } from "./figure.ts";
 import type { Camera, IsoView } from "./iso.ts";
@@ -23,8 +24,8 @@ import {
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
 import { FIRE_BURN_STEPS } from "../rules/fire.ts";
-import { daylightAtStep, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
-import { drawSky } from "./weather.ts";
+import { drawSkyForState } from "./weather.ts";
+import { repaintOcclusion } from "./occlusion.ts";
 import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 import { drawSeaSparkle, drawSparkle, drawTile } from "./terrain.ts";
@@ -231,6 +232,20 @@ export class Renderer {
     // viewport; everything else an entity can be is already painted
     // by the static terrain layer.
     for (const entity of input.curr.entities) {
+      if (entity.kind === "animal") {
+        if (!entity.species || entity.animalMode === "gone") continue;
+        const p = toScreen(v, entity.x, entity.y);
+        const py = p.y - up(rows, Math.floor(entity.x), Math.floor(entity.y));
+        if (p.x + 24 * s < vp.x || p.x - 24 * s > vp.x + vp.width ||
+            py + 8 * s < vp.y || py - 24 * s > vp.y + vp.height) continue;
+        const species = entity.species;
+        items.push({
+          band: Math.floor(entity.x) + Math.floor(entity.y),
+          rect: { x: p.x - 18 * s, y: py - 18 * s, width: 36 * s, height: 26 * s },
+          draw: () => drawAnimal(x, { x: p.x, y: py }, s, species, t),
+        });
+        continue;
+      }
       if (entity.kind !== "campfire" && entity.kind !== "item") continue;
       const p = toScreen(v, entity.x, entity.y);
       const py = p.y - up(rows, Math.floor(entity.x), Math.floor(entity.y));
@@ -269,30 +284,8 @@ export class Renderer {
     }
     items.sort((a, b) => a.band - b.band);
 
-    const sky = () => {
-      // Season/weather/night over everything, dynamic only (S3-T1).
-      const fires = input.curr.entities
-        .filter((e) => e.kind === "campfire" && e.lit)
-        .map((e) => {
-          const p = toScreen(v, e.x, e.y);
-          return { x: p.x, y: p.y - up(rows, Math.floor(e.x), Math.floor(e.y)) };
-        });
-      const torch = hero && heroAt && hero.torchUntilStep > input.curr.step
-        ? (() => {
-            const p = toScreen(v, heroAt.x, heroAt.y);
-            return { x: p.x, y: p.y - up(rows, Math.floor(heroAt.x), Math.floor(heroAt.y)) - 8 * s };
-          })()
-        : null;
-      drawSky(x, vp, v.width, v.height, {
-        code: weatherCodeAtStep(input.curr.seed, input.curr.step),
-        season: seasonAtStep(input.curr.step),
-        dark: 1 - daylightAtStep(input.curr.step),
-        time: t,
-        fires,
-        torch,
-        scale: s,
-      });
-    };
+    const sky = (): void =>
+      drawSkyForState(x, vp, v, rows, input.curr, heroAt, t, s);
     if (!cache) {
       // No offscreen canvas here: paint directly, culled to the viewport.
       drawSeaSparkle(x, v, rows, vp, t);
@@ -343,25 +336,7 @@ export class Renderer {
       }
     }
     for (const item of items) item.draw();
-    // Occlusion repaint: bands in front of each sprite, clipped to its
-    // rect, so front trees and rocks still cover the hero and marker.
-    for (const item of items) {
-      x.save();
-      x.beginPath();
-      x.rect(item.rect.x, item.rect.y, item.rect.width, item.rect.height);
-      x.clip();
-      for (let bandIdx = item.band + 1; bandIdx < cache.bands.length; bandIdx++) {
-        const band = cache.bands[bandIdx] as Band;
-        const bx = Math.max(band.x0, item.rect.x);
-        const by = Math.max(band.y0, item.rect.y);
-        const bw = Math.min(band.x1, item.rect.x + item.rect.width) - bx;
-        const bh = Math.min(band.y1, item.rect.y + item.rect.height) - by;
-        if (bw > 0 && bh > 0) {
-          x.drawImage(band.canvas, (bx - band.x0) * sc, (by - band.y0) * sc, bw * sc, bh * sc, bx, by, bw, bh);
-        }
-      }
-      x.restore();
-    }
+    repaintOcclusion(x, cache, items);
     sky();
   }
 

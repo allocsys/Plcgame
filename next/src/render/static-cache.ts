@@ -15,6 +15,11 @@ export interface Band {
   x1: number;
   y1: number;
   water: [number, number][];
+  // Screen rects of tall detail (trees, crags, hills) in this band:
+  // the occlusion repaint only blits a front band when one of these
+  // actually overlaps a sprite, so a meadow full of animals costs
+  // no repaint blits (S3-T2 perf).
+  tall: { x: number; y: number; width: number; height: number }[];
 }
 
 export interface BandCache {
@@ -72,13 +77,20 @@ export function buildStaticCache(
     if (!bx || typeof bx.setTransform !== "function") throw new Error("no offscreen canvas");
     bx.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
     const water: [number, number][] = [];
+    const tall: Band["tall"] = [];
     for (let i = i0; i <= i1; i++) {
       const j = band - i;
       drawTile(bx, v, rows, i, j, 0, "static");
       drawTile(sx, v, rows, i, j, 0, "static");
-      if (rows[j]?.[i] === "W") water.push([i, j]);
+      const code = rows[j]?.[i];
+      if (code === "W") water.push([i, j]);
+      if (code === "F" || code === "R" || code === "H") {
+        const cx = v.ox + ((i - j) * v.tw) / 2;
+        const tileCy = v.oy + ((i + j + 1) * v.th) / 2;
+        tall.push({ x: cx - 16 * s, y: tileCy - 38 * s, width: 32 * s, height: 46 * s });
+      }
     }
-    bands.push({ canvas, x0, y0, x1, y1, water });
+    bands.push({ canvas, x0, y0, x1, y1, water, tall });
   }
   return { key, scale, bands, scene };
 }

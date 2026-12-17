@@ -18,7 +18,7 @@ import type { TileGrid } from "./terrain.ts";
 import { tileAt } from "./terrain.ts";
 import { ticksToSteps } from "./time-scale.ts";
 
-export type EntityKind = "tree" | "bush" | "rocks" | "water" | "swamp" | "campfire" | "item";
+export type EntityKind = "tree" | "bush" | "rocks" | "water" | "swamp" | "campfire" | "item" | "animal";
 
 // Stock capacity and regrowth (old ticks per unit back), per act.
 export const STOCKS: Readonly<Record<string, { cap: number; back: number }>> = {
@@ -137,8 +137,9 @@ export function spawnEntities(grid: TileGrid): EntitySpawn[] {
 // within arm's reach (plan.md 12.4).
 export const INTERACT_REACH = 0.9;
 export const WATER_REACH = 1.6;
-export function reachFor(kind: string): number {
-  return kind === "water" ? WATER_REACH : INTERACT_REACH;
+export function reachFor(kind: string, species?: string | null): number {
+  // Shore water and fish shoals are acted on from the bank.
+  return kind === "water" || species === "fish" ? WATER_REACH : INTERACT_REACH;
 }
 
 // What a tap does and what a long press lists (plan.md 11.14): the
@@ -156,6 +157,7 @@ export interface ActionsContext {
   hasRaw?: boolean;
   hasDirtyWater?: boolean;
   item?: string | null;
+  species?: string | null;
 }
 
 export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction[] {
@@ -192,6 +194,21 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
       const ordered = ctx.hasRaw ? [cook, stoke] : [stoke, cook];
       if (ctx.hasDirtyWater) ordered.push(boil);
       return ordered;
+    }
+    case "animal": {
+      // Species meanings from the old table: huntable prey, crabs
+      // foraged, shoals fished, birds both hunted and foraged.
+      switch (ctx.species) {
+        case "crab": return [{ action: "forage", label: "Gather crabs" }];
+        case "fish": return [{ action: "fish", label: "Fish the shoal" }];
+        case "bird":
+          return [
+            { action: "forage", label: "Forage the nest" },
+            { action: "hunt", label: "Hunt the bird" },
+          ];
+        default:
+          return [{ action: "hunt", label: `Hunt the ${ctx.species ?? "animal"}` }];
+      }
     }
     case "item": {
       const name = ctx.item ? (itemDef(ctx.item)?.name ?? ctx.item) : "item";

@@ -1,4 +1,5 @@
 import { interruptAction, startAction, updateActions, validateAction } from "./actions.ts";
+import { updateAnimals } from "./animals.ts";
 import { updateFires } from "./fire.ts";
 import { approachPoint, updateInteract } from "./interact.ts";
 import { updateSpoilage } from "./inventory.ts";
@@ -22,6 +23,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   }
   updateInteract(state, events);
   updateMovement(state, events);
+  updateAnimals(state);
   updateActions(state, events);
   updateFires(state, events);
   updateSpoilage(state, events);

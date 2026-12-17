@@ -63,7 +63,9 @@ test("warm frame is one scene blit plus small occlusion repaint", () => {
   main.blits = 0;
   assert.ok(renderer.draw(input), "second frame draws");
   assert.equal(made, madeAfterWarm, "warm frame builds no canvases");
-  // Scene (sea baked in) + front bands over the hero rect only. The
-  // pre-S1-T9 renderer blitted all 47 bands here.
-  assert.ok(main.blits >= 1 && main.blits <= 15, `warm frame blits: ${main.blits}`);
+  // Scene (sea baked in) + one clipped blit per front band whose
+  // tall detail covers a sprite (hero + animals since S3-T2). The
+  // pre-S1-T9 renderer blitted all 47 bands here; per-sprite
+  // repaint with animals was 89 before the per-band grouping.
+  assert.ok(main.blits >= 1 && main.blits <= 25, `warm frame blits: ${main.blits}`);
 });
