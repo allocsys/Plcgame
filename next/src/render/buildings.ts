@@ -339,3 +339,5 @@ export function drawBuilding(
 
 // Camp perf: draw p95 16.3ms -> 2.6ms on CI after sprite cache
 // plus occlusion exemption (PR #238).
+// Party perf on CI is marginal/flaky (draw p95 11.5-17.8ms
+// across runs); camp is the scenario this PR fixes.
