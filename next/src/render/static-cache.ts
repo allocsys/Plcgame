@@ -47,6 +47,17 @@ export function layerScaleFor(want: number): number {
 export function buildStaticCache(
   makeCanvas: MakeCanvas, v: IsoView, rows: string[], key: string, scale: number,
 ): BandCache {
+  const steps = staticCacheSteps(makeCanvas, v, rows, key, scale);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+// The same build, pausing after each band so it can be spread over frames.
+export function* staticCacheSteps(
+  makeCanvas: MakeCanvas, v: IsoView, rows: string[], key: string, scale: number,
+): Generator<void, BandCache> {
   const w = (rows[0] as string).length;
   const h = rows.length;
   const s = v.tw / TW;
@@ -63,14 +74,18 @@ export function buildStaticCache(
   grad.addColorStop(1, "#173a5c");
   sx.fillStyle = grad;
   sx.fillRect(0, 0, v.width, v.height);
+  sx.setTransform(1, 0, 0, 1, 0, 0);
   const bands: Band[] = [];
   for (let band = 0; band <= w + h - 2; band++) {
     const i0 = Math.max(0, band - (h - 1));
     const i1 = Math.min(w - 1, band);
     const cy = v.oy + ((band + 1) * v.th) / 2;
-    const x0 = Math.max(0, v.ox + ((2 * i0 - band) * v.tw) / 2 - v.tw / 2 - 3 * s);
+    // The left and top edges sit on whole device pixels, so the band
+    // copies into the scene 1:1.
+    const snap = (value: number): number => Math.floor(Math.max(0, value) * scale) / scale;
+    const x0 = snap(v.ox + ((2 * i0 - band) * v.tw) / 2 - v.tw / 2 - 3 * s);
     const x1 = Math.min(v.width, v.ox + ((2 * i1 - band) * v.tw) / 2 + v.tw / 2 + 3 * s);
-    const y0 = Math.max(0, cy - 36 * s);
+    const y0 = snap(cy - 40 * s);
     const y1 = Math.min(v.height, cy + 13 * s);
     const canvas = makeCanvas(Math.ceil((x1 - x0) * scale), Math.ceil((y1 - y0) * scale));
     const bx = canvas.getContext("2d");
@@ -81,7 +96,6 @@ export function buildStaticCache(
     for (let i = i0; i <= i1; i++) {
       const j = band - i;
       drawTile(bx, v, rows, i, j, 0, "static");
-      drawTile(sx, v, rows, i, j, 0, "static");
       const code = rows[j]?.[i];
       if (code === "W") water.push([i, j]);
       if (code === "F" || code === "R" || code === "H") {
@@ -90,7 +104,28 @@ export function buildStaticCache(
         tall.push({ x: cx - 16 * s, y: tileCy - 38 * s, width: 32 * s, height: 46 * s });
       }
     }
+    // Compose the scene from the finished band rather than painting the
+    // tiles twice: canvas draws are deferred until first use, and this
+    // copy rasterizes the band in the frame that built it.
+    sx.drawImage(canvas, Math.round(x0 * scale), Math.round(y0 * scale));
     bands.push({ canvas, x0, y0, x1, y1, water, tall });
+    yield;
   }
   return { key, scale, bands, scene };
+}
+
+// Cache-build time allowed per frame for a spread-out build.
+const SLICE_MS = 2;
+
+// Advance a spread-out build by one frame's slice (at least one band);
+// the finished cache once done, else null.
+export function sliceBuild(
+  steps: Generator<void, BandCache>, now: () => number,
+): BandCache | null {
+  const start = now();
+  do {
+    const step = steps.next();
+    if (step.done) return step.value;
+  } while (now() - start < SLICE_MS);
+  return null;
 }

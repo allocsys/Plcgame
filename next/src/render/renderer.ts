@@ -4,6 +4,7 @@
 // the static picture is one scene blit (S1-T9); front bands repaint
 // clipped to sprite rects so trees still occlude the hero.
 import type { SimState } from "../sim/state.ts";
+import { AdaptiveRatio } from "./adaptive-ratio.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import {
   TW, capPixelRatio, clampCam, clampZoom, toScreen, view, zoomFor,
@@ -15,9 +16,11 @@ import { buildDynamicItems } from "./dynamic-items.ts";
 import { repaintOcclusion } from "./occlusion.ts";
 import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
-import { drawSeaSparkle, drawSparkles, drawTile } from "./terrain.ts";
-import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
-import { buildStaticCache, layerScaleFor } from "./static-cache.ts";
+import { drawSeaSparkle, drawSparkles } from "./terrain.ts";
+import { paintDirect } from "./direct-paint.ts";
+import { TintLayers } from "./tint-layers.ts";
+import type { BandCache, MakeCanvas } from "./static-cache.ts";
+import { buildStaticCache, layerScaleFor, sliceBuild, staticCacheSteps } from "./static-cache.ts";
 
 export type { MakeCanvas } from "./static-cache.ts";
 export { layerScaleFor } from "./static-cache.ts";
@@ -54,6 +57,8 @@ export interface DrawInput {
 }
 
 
+interface Layers { cache: BandCache; tint: TintLayers }
+
 const defaultMakeCanvas: MakeCanvas = (width, height) => {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -71,11 +76,8 @@ export class Renderer {
   private pixelRatio = 1;
   private cache: BandCache | null = null;
   private cacheFailed = false;
-  // Tinted copy of the static scene (sky tint baked in), rebuilt
-  // only when the tint bucket or scene changes.
-  private tintedScene: HTMLCanvasElement | null = null;
-  private tintedKey = "";
-  private tintedBands = new Map<number, HTMLCanvasElement>();
+  // Sky-tinted copies of the scene and bands for the current cache.
+  private tint = new TintLayers();
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
   private lastBackingZoom = 0;
   private stableZoomFrames = 0;
@@ -85,16 +87,20 @@ export class Renderer {
   private geometryKey = "";
   private sparkleCache: BandCache | null = null;
   private sparkleWater: [number, number][] = [];
-  // Adaptive resolution: sustained vsync misses step the pixel
-  // ratio down (2 -> 1.5/1.25/1); a fast phone never leaves 2.
   private basePixelRatio = 1;
-  private adaptiveCap = Number.POSITIVE_INFINITY;
-  private lastDrawAt = 0;
-  private emaDelta = 0;
-  private overFrames = 0;
-  private adaptCooldown = 0;
+  private adaptive = new AdaptiveRatio();
+  // Raise in progress: cache built a slice per frame at the old ratio,
+  // then its tinted layers warmed a few per frame before the swap.
+  private raise: { ratio: number; key?: string; steps?: Generator<void, BandCache>;
+    built?: BandCache; warm?: TintLayers } | null = null;
+  // The layers from the other side of a raise, kept so dropping back
+  // (or raising again) swaps them in without rebuilding.
+  private spare: Layers | null = null;
+  private now: () => number;
 
-  constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
+  constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas,
+    now: () => number = () => performance.now()) {
+    this.now = now;
     this.canvas = canvas;
     // Opaque canvas (sea paints every pixel): alpha:false skips
     // compositor blending (S1-T9: missed frames 27% -> 10%).
@@ -105,10 +111,11 @@ export class Renderer {
   // Size the backing store to the CSS size at the capped pixel ratio.
   // Resizing reallocates (and clears) it, so only do it on a real change.
   resize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void {
+    this.raise = null;
     this.cssWidth = Math.max(0, Math.floor(cssWidth));
     this.cssHeight = Math.max(0, Math.floor(cssHeight));
     this.basePixelRatio = capPixelRatio(devicePixelRatio);
-    this.pixelRatio = Math.min(this.basePixelRatio, this.adaptiveCap);
+    this.pixelRatio = Math.min(this.basePixelRatio, this.adaptive.cap);
     const bw = Math.round(this.cssWidth * this.pixelRatio);
     const bh = Math.round(this.cssHeight * this.pixelRatio);
     if (this.canvas.width !== bw || this.canvas.height !== bh) {
@@ -118,7 +125,12 @@ export class Renderer {
   }
 
   draw(input: DrawInput): FrameInfo | null {
-    this.adaptResolution(input.time);
+    if (this.adaptive.frame(input.time, this.pixelRatio, this.basePixelRatio)) {
+      const next = Math.min(this.basePixelRatio, this.adaptive.cap);
+      // Dropping is urgent; raising can wait for its cache.
+      if (next > this.pixelRatio) this.raise = { ratio: next };
+      else this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+    }
     const x = this.ctx;
     const rows = input.curr.world.tiles;
     if (!x || !rows.length || !rows[0]?.length || this.cssWidth <= 0 || this.cssHeight <= 0) return null;
@@ -148,6 +160,8 @@ export class Renderer {
         )
       : follow;
 
+    const tint = skyTintForState(input.curr, input.time);
+    if (this.raise) this.advanceRaise(v, rows, cam.zoom, tint);
     const dpr = this.pixelRatio;
     const viewport: ViewportRect = {
       x: -cam.tx / cam.zoom,
@@ -156,7 +170,6 @@ export class Renderer {
       height: this.cssHeight / cam.zoom,
     };
     const cache = this.cacheFailed ? null : this.ensureCache(v, rows, dpr * cam.zoom);
-    const tint = skyTintForState(input.curr, input.time);
     x.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.tx, dpr * cam.ty);
     this.paintSea(x, v, viewport, cache !== null, tint);
     this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr, cache, tint);
@@ -170,36 +183,6 @@ export class Renderer {
       cssWidth: this.cssWidth,
       cssHeight: this.cssHeight,
     };
-  }
-
-  private adaptResolution(time: number): void {
-    if (this.lastDrawAt > 0) {
-      const delta = time - this.lastDrawAt;
-      if (delta > 0.004 && delta < 0.25) {
-        // EMA of frame time: a 5-10% vsync-miss rate (camp/party
-        // on CI, draw p95 13-19 ms) settles the EMA above 17.5 ms
-        // while a clean 60 fps phone sits at 16.7 and never adapts.
-        // The old slow-frame counter needed a >33% miss rate, so
-        // it never fired in exactly the marginal case it exists for.
-        this.emaDelta = this.emaDelta > 0
-          ? this.emaDelta * 0.92 + delta * 0.08
-          : delta;
-        if (this.adaptCooldown > 0) this.adaptCooldown -= 1;
-        else if (this.emaDelta > 0.0175 && this.pixelRatio > 1) {
-          // Sustained, not one stall: ~0.75 s over the line.
-          this.overFrames += 1;
-          if (this.overFrames >= 45) {
-            this.overFrames = 0;
-            this.adaptCooldown = 240;
-            this.adaptiveCap = this.emaDelta > 0.024 ? 1
-              : this.emaDelta > 0.02 ? 1.25 : 1.5;
-            this.emaDelta = 0;
-            this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
-          }
-        } else this.overFrames = 0;
-      }
-    }
-    this.lastDrawAt = time;
   }
 
   // Sea: baked into the scene with the cache, so per frame only
@@ -224,28 +207,6 @@ export class Renderer {
     for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
   }
 
-  // The static scene with the sky tint baked in, rebuilt only when
-  // the tint bucket or the scene itself changes.
-  private sceneWithTint(cache: BandCache, tint: string | null): HTMLCanvasElement {
-    if (!tint) return cache.scene;
-    const key = `${cache.key}|${tint}`;
-    if (this.tintedScene && this.tintedKey === key) return this.tintedScene;
-    this.tintedBands.clear();
-    try {
-      const canvas = this.makeCanvas(cache.scene.width, cache.scene.height);
-      const cx = canvas.getContext("2d");
-      if (!cx) return cache.scene;
-      cx.drawImage(cache.scene, 0, 0);
-      cx.fillStyle = tint;
-      cx.fillRect(0, 0, canvas.width, canvas.height);
-      this.tintedScene = canvas;
-      this.tintedKey = key;
-      return canvas;
-    } catch {
-      return cache.scene;
-    }
-  }
-
   private paintWorld(
     x: CanvasRenderingContext2D, v: IsoView, rows: string[], input: DrawInput,
     heroAt: ReturnType<typeof interpolateActor> | null, vp: ViewportRect,
@@ -263,7 +224,7 @@ export class Renderer {
       // No offscreen canvas here: paint directly, culled to the
       // viewport, with the tint as a plain fill (fallback path).
       drawSeaSparkle(x, v, rows, vp, t);
-      this.paintDirect(x, v, rows, vp, items);
+      paintDirect(x, v, rows, vp, items);
       if (tint) {
         x.fillStyle = tint;
         x.fillRect(vp.x - 2, vp.y - 2, vp.width + 4, vp.height + 4);
@@ -271,7 +232,7 @@ export class Renderer {
       sky();
       return;
     }
-    const scene = this.sceneWithTint(cache, tint);
+    const scene = this.tint.sceneWith(this.makeCanvas, cache, tint);
     const sc = cache.scale;
     // One blit of the static picture, clipped to the viewport:
     // 1:1 integer-aligned at exact backing scale, else filtered.
@@ -313,54 +274,78 @@ export class Renderer {
     }
     if (sparkleTiles.length) drawSparkles(x, v, rows, sparkleTiles, t);
     for (const item of items) item.draw();
-    // Occlusion bands get the scene's baked tint, lazily per band.
-    repaintOcclusion(x, cache, items, (bandIdx, band) => {
-      if (!tint) return band.canvas;
-      let canvas = this.tintedBands.get(bandIdx);
-      if (!canvas) {
-        try {
-          canvas = this.makeCanvas(band.canvas.width, band.canvas.height);
-          const cx = canvas.getContext("2d");
-          if (!cx) return band.canvas;
-          cx.drawImage(band.canvas, 0, 0);
-          cx.globalCompositeOperation = "source-atop";
-          cx.fillStyle = tint;
-          cx.fillRect(0, 0, canvas.width, canvas.height);
-          this.tintedBands.set(bandIdx, canvas);
-        } catch {
-          return band.canvas;
-        }
-      }
-      return canvas;
-    });
+    // Occlusion bands get the scene's baked tint.
+    repaintOcclusion(x, cache, items, (i, band) => this.tint.band(this.makeCanvas, i, band, tint));
     sky();
   }
 
-  private paintDirect(
-    x: CanvasRenderingContext2D, v: IsoView, rows: string[], vp: ViewportRect,
-    items: { band: number; draw: () => void }[],
-  ): void {
-    const w = (rows[0] as string).length;
-    const h = rows.length;
-    let next = 0;
-    for (let band = 0; band <= w + h - 2; band++) {
-      const i0 = Math.max(0, band - (h - 1));
-      const i1 = Math.min(w - 1, band);
-      for (let i = i0; i <= i1; i++) {
-        const j = band - i;
-        const cx = v.ox + ((i - j) * v.tw) / 2;
-        const cy = v.oy + ((i + j + 1) * v.th) / 2;
-        if (cx + v.tw < vp.x || cx - v.tw > vp.x + vp.width || cy + v.th * 1.5 < vp.y || cy - v.th * 2.5 > vp.y + vp.height) continue;
-        drawTile(x, v, rows, i, j, 0, "static");
+  // Geometry key, recomputed only when the rows array changes.
+  private geometry(v: IsoView, rows: string[]): string {
+    if (this.geometryRows !== rows) {
+      this.geometryRows = rows;
+      this.geometryKey = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
+    }
+    return this.geometryKey;
+  }
+
+  // Advance the raise; swap ratio and cache together when complete.
+  private advanceRaise(v: IsoView, rows: string[], zoom: number, tint: string | null): void {
+    const raise = this.raise;
+    if (!raise) return;
+    if (this.cacheFailed || !this.cache) {
+      this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      return;
+    }
+    const scale = layerScaleFor(raise.ratio * zoom);
+    const key = `${this.geometry(v, rows)}|${scale}`;
+    if (this.spare?.cache.key === key) {
+      this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      this.swapSpare();
+      this.lastBackingZoom = raise.ratio * zoom;
+      return;
+    }
+    if (raise.key !== key) raise.built = raise.steps = undefined;
+    try {
+      if (!raise.built) {
+        if (!raise.steps) {
+          raise.key = key;
+          raise.steps = staticCacheSteps(this.makeCanvas, v, rows, key, scale);
+        }
+        const built = sliceBuild(raise.steps, this.now);
+        if (built) {
+          raise.built = built;
+          raise.warm = new TintLayers();
+        }
+        return;
       }
-      while (next < items.length && (items[next] as { band: number }).band <= band) {
-        (items[next] as { draw: () => void }).draw();
-        next += 1;
-      }
+      // Warm the tinted layers a few per frame: the swap frame only blits.
+      const warm = raise.warm;
+      if (!warm || !warm.warm(this.makeCanvas, raise.built, tint, 2)) return;
+      const done = raise.built;
+      this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      this.spare = this.layers(this.cache);
+      this.cache = done;
+      this.tint = warm;
+      this.lastBackingZoom = raise.ratio * zoom;
+    } catch {
+      // Out of canvas memory: stay at the current ratio.
+      this.raise = null;
     }
   }
 
-  // Build/reuse static bands + scene; null when offscreen fails.
+  private layers(cache: BandCache): Layers {
+    return { cache, tint: this.tint };
+  }
+
+  // Exchange the current layers with the spare ones.
+  private swapSpare(): BandCache {
+    const next = this.spare as Layers;
+    this.spare = this.cache ? this.layers(this.cache) : null;
+    this.cache = next.cache;
+    this.tint = next.tint;
+    return next.cache;
+  }
+
   private ensureCache(v: IsoView, rows: string[], backingZoom: number): BandCache | null {
     // Settle policy: during a pinch keep the stale scale until
     // the zoom is stable for a few frames.
@@ -369,17 +354,15 @@ export class Renderer {
       this.lastBackingZoom = backingZoom;
       this.stableZoomFrames = 0;
     }
-    if (this.geometryRows !== rows) {
-      this.geometryRows = rows;
-      this.geometryKey = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
-    }
-    const geometry = this.geometryKey;
+    const geometry = this.geometry(v, rows);
     if (this.cache && this.cache.key.startsWith(`${geometry}|`)) {
       const drift = Math.abs(this.cache.scale / layerScaleFor(backingZoom) - 1);
       if (drift < 1e-9) return this.cache;
       if (drift <= 0.08 && this.stableZoomFrames < 15) return this.cache;
     }
     const scale = layerScaleFor(backingZoom);
+    if (this.spare?.cache.key === `${geometry}|${scale}`) return this.swapSpare();
+    this.spare = null;
     try {
       this.cache = buildStaticCache(this.makeCanvas, v, rows, `${geometry}|${scale}`, scale);
       return this.cache;
