@@ -4,10 +4,11 @@
 // actor into sleep where they stand, and zero HP kills (plan.md Slice 2;
 // rules in rules/needs.ts).
 //
-// Ambient warmth runs on a neutral sky until weather and seasons port in
-// Slice 3: spring daylight from the step count, no chill, wetness or
-// clothing. A lit campfire nearby and a carried torch already warm
-// (S2-T4), and illness already damages and blocks regen.
+// Ambient warmth runs on the real sky (S3-T1): seasonal daylight,
+// weather chill/thirst/rest multipliers, wetness and overheating
+// from rules/weather.ts, derived from seed + step. Clothing and
+// shelter arrive in S3-T3/buildings, so their shares stay neutral.
+// A lit campfire nearby and a carried torch warm (S2-T4).
 
 import type { NeedsInputs } from "../rules/needs.ts";
 import {
@@ -16,11 +17,18 @@ import {
   NEED_NAMES,
   clampNeed,
   damagePerTick,
-  daylightAtStep,
   deathCause,
   needDeltasPerTick,
   regenPerStep,
 } from "../rules/needs.ts";
+import {
+  daylightAtStep,
+  overheatingAt,
+  wetChill,
+  wetDeltaPerTick,
+  isRaining,
+  wxAtStep,
+} from "../rules/weather.ts";
 import { perStep } from "../rules/time-scale.ts";
 import { interruptAction } from "./actions.ts";
 import { CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
@@ -32,13 +40,20 @@ import type { ActorState, SimState } from "./state.ts";
 // Inputs the sim can already supply. Moving is a live moveTo order; the
 // rest stay neutral until their systems port.
 function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
+  const wx = wxAtStep(state.seed, state.step);
+  const nearFire = nearLitFire(state, actor.x, actor.y) !== null;
   return {
     sleeping: actor.asleep,
     moving:
       actor.order?.kind === "moveTo" ||
       (actor.order?.kind === "interact" && !actor.action && !actor.order.arrived),
     daylight: daylightAtStep(state.step),
-    nearFire: nearLitFire(state, actor.x, actor.y) !== null,
+    chill: wx.chill,
+    weatherThirstMul: wx.thirst,
+    weatherRestMul: wx.rest,
+    wetChill: wetChill(actor.wet ?? 0),
+    overheating: overheatingAt(state.seed, state.step, { nearFire }),
+    nearFire,
     torchLit: actor.torchUntilStep > state.step,
     illness: actor.illness,
     // Sleep is rough ground (the default) until beds and shelter land
@@ -60,6 +75,14 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     const before = { ...needs };
     const inputs = needsInputs(state, actor);
 
+    // Wetness moves after warmth reads it, as in old tickOne: rain
+    // soaks at wx.wet per tick, fire or dry air dries it back.
+    const wx = wxAtStep(state.seed, state.step);
+    actor.wet = Math.min(
+      100,
+      Math.max(0, (actor.wet ?? 0) + perStep(wetDeltaPerTick(wx, { nearFire: inputs.nearFire }))),
+    );
+    if (isRaining(wx.code)) actor.torchUntilStep = 0; // rain kills a carried torch
     const deltas = needDeltasPerTick(inputs);
     for (const name of NEED_NAMES) {
       needs[name] = clampNeed(needs[name] + perStep(deltas[name]));

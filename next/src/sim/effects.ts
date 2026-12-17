@@ -7,9 +7,9 @@
 // Returning false is a failed roll or a refused effect; the caller
 // trains the action's skills either way, success teaching more.
 //
-// Deferred with their slices: tool bonuses and wear, prey-specific
-// hunt outcomes, weather/season/mood/trait bends on chance and haul,
-// remedy care and well-fed feelings. Neutral inputs stand in.
+// Weather/season/gloom/fortune bends on chance and haul are wired
+// (S3-T1, old conditions.js). Deferred: tool bonuses and wear,
+// mood/trait bends, remedy care and well-fed feelings.
 
 import type { ActionDef, ChanceInputs } from "../rules/actions.ts";
 import {
@@ -22,6 +22,18 @@ import {
 import { takeStock, thinnedShare } from "../rules/entities.ts";
 import { FIRE_BURN_STEPS, TORCH_STEPS, WOOD, canStokeFuel, stokedFuelSteps } from "../rules/fire.ts";
 import { itemDef } from "../rules/items.ts";
+import {
+  SEASONS,
+  daylightAtStep,
+  fortuneOfDay,
+  isRaining,
+  seasonAtStep,
+  windfallAtStep,
+  wxAtStep,
+} from "../rules/weather.ts";
+import { dayAtStep } from "../rules/time-scale.ts";
+import { animalDef } from "../rules/animals.ts";
+import { afterTake, fleeFrom, isAnimal } from "./animals.ts";
 import { actorSkillLevel, nearLitFire, stockEntityFor, tileCodeAt } from "./context.ts";
 import { boil, cook, drink, eat, fill } from "./effects-food.ts";
 import type { ActionEffect } from "./effects-shared.ts";
@@ -41,6 +53,28 @@ interface Roll {
   plenty: number;
 }
 
+// Sky inputs shared by every roll (old chance()/plenty()).
+function skyInputs(state: SimState, actor: ActorState, actionId: string): ChanceInputs {
+  const wx = wxAtStep(state.seed, state.step);
+  const season = SEASONS[seasonAtStep(state.step)];
+  const lit = nearLitFire(state, actor.x, actor.y) !== null || actor.torchUntilStep > state.step;
+  const seasonMul =
+    actionId === "forage" ? season.forage
+    : actionId === "fish" ? season.fish
+    : actionId === "hunt" ? season.hunt
+    : 1;
+  return {
+    weatherWork: wx.work,
+    sight: wx.sight,
+    gloom: lit ? 0 : 1 - daylightAtStep(state.step),
+    seasonMul,
+    fortune: fortuneOfDay(state.seed, dayAtStep(state.step)),
+    fireBonus: wx.fire,
+    wetWood: isRaining(wx.code),
+    windfall: actionId === "chop" && windfallAtStep(state.seed, state.step),
+  };
+}
+
 function rollGather(
   state: SimState,
   actor: ActorState,
@@ -56,6 +90,7 @@ function rollGather(
     skillLevel: actorSkillLevel(actor, def.skill),
     thinned,
     warmth: actor.needs.warmth,
+    ...skyInputs(state, actor, action.actionId),
   };
   const chance = successChance(def, { ...inputs, placeBonus: placeChance });
   const u = nextFloat(state);
@@ -64,7 +99,7 @@ function rollGather(
   return {
     ok,
     bonus: ok && u < chance * CRIT ? 1 : 0,
-    plenty: plentyFactor({ ...inputs, placeBonus: placePlenty }),
+    plenty: plentyFactor({ ...inputs, placeBonus: placePlenty }, action.actionId),
   };
 }
 
@@ -73,6 +108,7 @@ function rollPlain(state: SimState, actor: ActorState, action: ActionState): boo
   const chance = successChance(def, {
     skillLevel: actorSkillLevel(actor, def.skill),
     warmth: actor.needs.warmth,
+    ...skyInputs(state, actor, action.actionId),
   });
   return nextFloat(state) < chance;
 }
@@ -88,7 +124,20 @@ const chop: ActionEffect = (state, actor, action, events) => {
 
 const forage: ActionEffect = (state, actor, action, events) => {
   const code = tileCodeAt(state, actor.x, actor.y);
-  const forest = code === "F" || findEntity(state, action.targetId ?? -1)?.kind === "tree";
+  const target = findEntity(state, action.targetId ?? -1);
+  const animal = target && isAnimal(target) ? target : null;
+  // Crabs on the shore: easy small food, foraged not hunted (old).
+  if (animal?.species === "crab") {
+    const roll = rollGather(state, actor, action, 0.15, 0.15);
+    if (!roll.ok) {
+      fleeFrom(animal, actor.x, actor.y);
+      return fail(actor, action, events, "The crabs scuttle out of reach.");
+    }
+    addItem(state, actor, "crab", haul(1, roll.plenty) + roll.bonus, events);
+    afterTake(state, animal, actor, "forage");
+    return true;
+  }
+  const forest = code === "F" || target?.kind === "tree" || animal?.species === "bird";
   const roll = rollGather(state, actor, action, forest ? 0.15 : 0, forest ? 0.1 : 0);
   if (!roll.ok) return fail(actor, action, events, "You find nothing edible.");
   const foraging = actorSkillLevel(actor, "foraging");
@@ -102,6 +151,15 @@ const forage: ActionEffect = (state, actor, action, events) => {
   if (leaves) addItem(state, actor, "leaves", leaves, events);
   if (forest && !countOf(actor, "flask") && !countOf(actor, "bamboo") && nextFloat(state) < 0.45) {
     addItem(state, actor, "bamboo", 1, events);
+  }
+  // A nest overhead: eggs by season, a feather or two (old forage).
+  if (animal?.species === "bird") {
+    const eggsChance = SEASONS[seasonAtStep(state.step)].eggs;
+    if (nextFloat(state) < eggsChance) {
+      addItem(state, actor, "eggs", 1 + (nextFloat(state) < 0.25 ? 1 : 0), events);
+    }
+    if (nextFloat(state) < 0.4) addItem(state, actor, "feathers", 1, events);
+    fleeFrom(animal, actor.x, actor.y);
   }
   return true;
 };
@@ -122,18 +180,48 @@ const dig: ActionEffect = (state, actor, action, events) => {
 };
 
 const fish: ActionEffect = (state, actor, action, events) => {
-  const roll = rollGather(state, actor, action);
+  const target = findEntity(state, action.targetId ?? -1);
+  const shoal = target && isAnimal(target) && target.species === "fish" ? target : null;
+  // A shoal beside you: +0.2 chance, +0.25 plenty (old conditions).
+  const roll = rollGather(state, actor, action, shoal ? 0.2 : 0, shoal ? 0.25 : 0);
   if (!roll.ok) return fail(actor, action, events, "Nothing bites.");
   addItem(state, actor, "fish", haul(1, roll.plenty) + roll.bonus, events);
+  if (shoal) afterTake(state, shoal, actor, "fish");
   return true;
 };
 
-// No prey entities until Slice 3: a forest hunt for small game at the
-// old base odds and meat yield.
+// Hunt (S3-T2): a targeted animal at its species odds/yield (old
+// ANIMALS hunt/meat/hide/shell/feathers), or forest small game at
+// the old base odds. Boar charges and snake bites wound in the old
+// game; injury state ports with conditions, so here a failed boar
+// hunt only bolts the boar and a snake bite can sicken (venom).
 const hunt: ActionEffect = (state, actor, action, events) => {
-  const roll = rollGather(state, actor, action);
-  if (!roll.ok) return fail(actor, action, events, "The game escapes.");
-  addItem(state, actor, "meat", haul(1, roll.plenty) + roll.bonus, events);
+  const target = findEntity(state, action.targetId ?? -1);
+  const prey = target && isAnimal(target) ? target : null;
+  const def = prey ? animalDef(prey.species) : undefined;
+  if (prey && prey.animalMode === "gone") {
+    return fail(actor, action, events, "The game has moved off from here.");
+  }
+  const roll = rollGather(state, actor, action, def?.hunt ?? 0, prey ? 0.15 : 0);
+  if (!roll.ok) {
+    if (prey) fleeFrom(prey, actor.x, actor.y);
+    if (prey?.species === "snake" && def?.bite && nextFloat(state) < def.bite.lose) {
+      if (nextFloat(state) < 0.5 && actor.illness < 3) actor.illness += 1;
+      return fail(actor, action, events, "The snake strikes before you can finish it.");
+    }
+    if (prey?.species === "boar") {
+      return fail(actor, action, events, "The boar crashes off through the trees.");
+    }
+    return fail(actor, action, events, "The game escapes.");
+  }
+  addItem(state, actor, "meat", haul(def?.meat ?? 1, roll.plenty) + roll.bonus, events);
+  if (def?.hide) addItem(state, actor, "hides", 1, events);
+  if (def?.shell) addItem(state, actor, "shell", 1, events);
+  if (def?.feathers) addItem(state, actor, "feathers", def.feathers, events);
+  if (prey?.species === "snake" && def?.bite && nextFloat(state) < def.bite.win) {
+    if (nextFloat(state) < 0.5 && actor.illness < 3) actor.illness += 1;
+  }
+  if (prey) afterTake(state, prey, actor, "hunt");
   return true;
 };
 

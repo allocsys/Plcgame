@@ -1,5 +1,6 @@
+import { animalAct, spawnAnimals } from "../rules/animals.ts";
 import type { EntityKind, StockState } from "../rules/entities.ts";
-import { spawnEntities } from "../rules/entities.ts";
+import { fullStock, spawnEntities } from "../rules/entities.ts";
 import type { NeedsState } from "../rules/needs.ts";
 import { startingNeeds } from "../rules/needs.ts";
 import { genWorld } from "../rules/world-gen.ts";
@@ -26,7 +27,7 @@ export type Order =
   // Walk within reach of the target, then run `action` on it (the
   // entity's obvious action when unnamed). x/y is the approach point
   // movement steers to, set when the order is taken.
-  | { kind: "interact"; target: EntityId; action?: ActionId; x?: number; y?: number; arrived?: boolean }
+  | { kind: "interact"; target: EntityId; action?: ActionId; x?: number; y?: number; arrived?: boolean; repathStep?: number }
   | { kind: "doAction"; action: ActionId; target?: EntityId }
   | { kind: "use"; item: ItemId }
   | { kind: "craft"; recipe: RecipeId }
@@ -92,6 +93,9 @@ export interface ActorState {
   // Illness severity 0..3 (old s.illness); sick rolls raise it, sleep
   // lowers it. Full conditions land in Slice 3.
   illness: number;
+  // Wetness 0..100 (old s.wet): rain soaks, fire/dry air dries;
+  // wet clothes pull warmth away (rules/weather.ts WET).
+  wet: number;
   // Step at which a lit torch burns out; 0 when none is lit.
   torchUntilStep: number;
   // Hunger/thirst/warmth/energy/hp (rules/needs.ts), drained every step.
@@ -139,6 +143,15 @@ export interface EntityState {
   // Ground item: what and how many.
   item: ItemId | null;
   count: number;
+  // Animal (S3-T2): species, home spot, heading, and the plain-data
+  // behaviour mode (graze/wander/flee/gone) with its step timer.
+  // Null/zero on everything that is not an animal.
+  species: string | null;
+  homeX: number;
+  homeY: number;
+  heading: number;
+  animalMode: string;
+  modeSteps: number;
 }
 
 export function makeEntity(
@@ -149,7 +162,10 @@ export function makeEntity(
   tile = "",
   stocks: Record<string, StockState> = {},
 ): EntityState {
-  return { id, kind, x, y, tile, stocks, lit: false, fuelSteps: 0, item: null, count: 0 };
+  return {
+    id, kind, x, y, tile, stocks, lit: false, fuelSteps: 0, item: null, count: 0,
+    species: null, homeX: x, homeY: y, heading: 0, animalMode: "", modeSteps: 0,
+  };
 }
 
 export interface SimState {
@@ -211,6 +227,7 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     stacks: [],
     water: { clean: 0, dirty: 0, risk: 0 },
     illness: 0,
+    wet: 0,
     torchUntilStep: 0,
     path: [],
     pathIndex: 0,
@@ -228,6 +245,19 @@ export function createState(seed: number, width = 24, height = 24): SimState {
   // (rules/entities.ts), ids after the hero's, row-major.
   for (const spawn of spawnEntities(state.world)) {
     state.entities.push(makeEntity(allocateId(state), spawn.kind, spawn.x, spawn.y, spawn.tile, spawn.stocks));
+  }
+  // Animals at their old spots (rules/animals.ts), each carrying the
+  // depletion stock of the act that takes it. Bird nests also carry
+  // a forage stock; the hunt stock is the prey population.
+  for (const spawn of spawnAnimals(state.world, normalized)) {
+    const act = animalAct(spawn.kind) ?? "hunt";
+    const stocks: Record<string, StockState> = { [act]: fullStock(act) };
+    if (spawn.kind === "bird") stocks.forage = fullStock("forage");
+    const entity = makeEntity(allocateId(state), "animal", spawn.x, spawn.y, spawn.tile, stocks);
+    entity.species = spawn.kind;
+    entity.animalMode = "graze";
+    entity.modeSteps = 80 + (entity.id % 5) * 40; // stagger first wander, no rng draw
+    state.entities.push(entity);
   }
   return state;
 }

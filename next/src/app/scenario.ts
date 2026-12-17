@@ -5,6 +5,8 @@
 // sleep so the gate covers the all-asleep speed-up (12.16). Deterministic
 // for a given island: targets are derived from the tile grid alone.
 import { passable } from "../rules/terrain.ts";
+import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
+import { weatherOfDay } from "../rules/weather.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 
@@ -83,6 +85,27 @@ export function createWalkScenario(state: SimState): WalkScenario {
       return { kind: "moveTo", actor: hero.id, x: target.x, y: target.y };
     },
   };
+}
+
+// Perf/screenshot fixture (S3-T5): jump the clock to the first
+// rainy or stormy day for this seed, mid-morning, needs topped up,
+// then walk as ?scenario=walk does -- rain streaks, weather tint,
+// wetness and fleeing animals all live under the gate.
+export function createWeatherScenario(state: SimState): WalkScenario {
+  let day = 2;
+  for (; day < 120; day++) {
+    const code = weatherOfDay(state.seed, day);
+    if (code === "rain" || code === "storm" || code === "thunder") break;
+  }
+  state.step = (day - 1) * STEPS_PER_DAY + 2 * STEPS_PER_OLD_TICK;
+  const hero = state.actors[0];
+  if (hero) {
+    hero.needs.hunger = 95;
+    hero.needs.thirst = 95;
+    hero.needs.warmth = 95;
+    hero.needs.energy = 95;
+  }
+  return createWalkScenario(state);
 }
 
 export interface SleepScenario {

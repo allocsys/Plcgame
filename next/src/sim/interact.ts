@@ -6,12 +6,13 @@
 // interactFailed event, never a crash and never a lock.
 
 import { defaultActionFor, reachFor } from "../rules/entities.ts";
+import { animalGone, isAnimal } from "./animals.ts";
 import { passable } from "../rules/terrain.ts";
 import { startAction, validateAction } from "./actions.ts";
 import { distanceTo } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { rawCount } from "./inventory.ts";
-import { clearMovement } from "./movement.ts";
+import { clearMovement, startMove } from "./movement.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
 
@@ -61,7 +62,27 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       failOrder(actor, order.target, "target is gone", events);
       continue;
     }
-    if (distanceTo(actor, entity) > reachFor(entity.kind)) {
+    if (isAnimal(entity) && animalGone(entity)) {
+      failOrder(actor, order.target, "The game has moved off from here.", events);
+      continue;
+    }
+    if (distanceTo(actor, entity) > reachFor(entity.kind, entity.species)) {
+      // A living target moves: re-approach it (throttled) instead of
+      // failing at the spot it used to stand. Static things keep the
+      // old fail-on-arrival.
+      if (isAnimal(entity)) {
+        const stale = Math.hypot(entity.x - (order.x ?? entity.x), entity.y - (order.y ?? entity.y)) > 1;
+        if ((order.arrived || stale) && state.step - (order.repathStep ?? -999) >= 20) {
+          const approach = approachPoint(state, actor, entity);
+          if (approach && startMove(state, actor, approach.x, approach.y)) {
+            order.x = approach.x;
+            order.y = approach.y;
+            order.arrived = false;
+            order.repathStep = state.step;
+          }
+        }
+        continue;
+      }
       if (order.arrived) failOrder(actor, order.target, "cannot reach the target", events);
       continue;
     }
@@ -70,6 +91,7 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       hasRaw: rawCount(actor) > 0,
       hasDirtyWater: actor.water.dirty > 0,
       item: entity.item,
+      species: entity.species,
     });
     if (!action) {
       failOrder(actor, order.target, `nothing to do with a ${entity.kind}`, events);

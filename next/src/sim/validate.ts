@@ -5,6 +5,7 @@
 // missing materials, no fire, no water, nothing to eat.
 
 import { actionDef } from "../rules/actions.ts";
+import { animalDef } from "../rules/animals.ts";
 import { SPENT_MSG, reachFor, stockSpent } from "../rules/entities.ts";
 import { WOOD, canStokeFuel } from "../rules/fire.ts";
 import {
@@ -31,11 +32,11 @@ import { findEntity } from "./state.ts";
 // Which entity kinds each targeted action accepts.
 const TARGET_KINDS: Readonly<Record<string, readonly string[]>> = {
   chop: ["tree"],
-  forage: ["bush", "tree", "swamp"],
-  hunt: ["tree"],
+  forage: ["bush", "tree", "swamp", "animal"],
+  hunt: ["tree", "animal"],
   gather: ["rocks"],
   dig: ["swamp", "water"],
-  fish: ["water"],
+  fish: ["water", "animal"],
   drink: ["water", "swamp"],
   fill: ["water", "swamp"],
   stoke: ["campfire"],
@@ -64,7 +65,16 @@ export function validateAction(
     const kinds = TARGET_KINDS[actionId];
     if (!kinds) return `${actionId} takes no target`;
     if (!kinds.includes(target.kind)) return `cannot ${actionId} a ${target.kind}`;
-    if (distanceTo(actor, target) > reachFor(target.kind)) return "target is out of reach";
+    if (target.kind === "animal") {
+      if (target.animalMode === "gone") return "The game has moved off from here.";
+      const def = animalDef(target.species);
+      const allowed =
+        actionId === "hunt" ? def?.hunt !== undefined
+        : actionId === "fish" ? target.species === "fish"
+        : target.species === "crab" || target.species === "bird";
+      if (!allowed) return `cannot ${actionId} a ${target.species ?? "animal"}`;
+    }
+    if (distanceTo(actor, target) > reachFor(target.kind, target.species)) return "target is out of reach";
   }
   // Spent ground refuses before anything else (old perform()).
   const stockEntity = stockEntityFor(state, actor, actionId, targetId ?? null);
@@ -85,6 +95,7 @@ export function validateAction(
         ? null
         : "Nothing to forage here.";
     case "hunt":
+      // A targeted animal, or small game in forest (old hunt).
       return target || code === "F" ? null : "There is nothing to hunt here.";
     case "gather":
       return target || code === "R" || code === "H"

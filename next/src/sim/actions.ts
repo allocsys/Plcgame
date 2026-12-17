@@ -16,6 +16,8 @@ import {
   actionDurationSteps,
   skillLevelFromXp,
 } from "../rules/actions.ts";
+import { daylightAtStep, wxAtStep } from "../rules/weather.ts";
+import { nearLitFire } from "./context.ts";
 import { ACTION_EFFECTS } from "./effects.ts";
 import type { InterruptReason, SimEvent } from "./events.ts";
 import type { ActionState, ActorId, ActorState, EntityId, SimState } from "./state.ts";
@@ -35,10 +37,16 @@ export function actionProgress(actor: ActorState): number | null {
   return Math.min(1, actor.action.progressSteps / actor.action.totalSteps);
 }
 
-// Pace inputs the sim can already supply: live warmth strains work below
-// LOW. Weather, mood, stiffness and traits join as they port.
-function paceInputs(actor: ActorState): PaceInputs {
-  return { warmth: actor.needs.warmth };
+// Pace inputs: live warmth strains work below LOW; weather work and
+// unlit gloom slow outdoor jobs (S3-T1, old pace()). Mood, stiffness
+// and traits join as they port.
+function paceInputs(state: SimState, actor: ActorState): PaceInputs {
+  const lit = nearLitFire(state, actor.x, actor.y) !== null || actor.torchUntilStep > state.step;
+  return {
+    warmth: actor.needs.warmth,
+    weatherWork: wxAtStep(state.seed, state.step).work,
+    gloom: lit ? 0 : 1 - daylightAtStep(state.step),
+  };
 }
 
 export type StartActionResult =
@@ -60,7 +68,7 @@ export function startAction(
   const action = actionDef(actionId) as ActionDef;
   const target = targetId ?? null;
   const skillLevel = action.skill ? skillLevelFromXp(actor.skillXp[action.skill]) : 0;
-  const totalSteps = actionDurationSteps(action, skillLevel, paceInputs(actor));
+  const totalSteps = actionDurationSteps(action, skillLevel, paceInputs(state, actor));
   const key = keptKey(actionId, target);
   const banked = action.keepProgress ? (actor.keptProgress[key] ?? 0) : 0;
   delete actor.keptProgress[key];

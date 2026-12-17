@@ -9,7 +9,7 @@
 // URL hooks: ?seed=N starts a new game on that island (default: load
 // the autosave, else a random-ish seed chosen here in the app layer
 // where Date/Math.random are allowed), ?new=1 clears the save and
-// starts fresh, and ?scenario=walk|sleep runs a scripted scenario for
+// starts fresh, and ?scenario=walk|sleep|weather runs a scripted scenario for
 // the perf gate (scenarios never load or write the save).
 import "@fontsource/alegreya/600.css";
 import "@fontsource/alegreya/700.css";
@@ -37,7 +37,7 @@ import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
-import { createSleepScenario, createWalkScenario } from "./scenario.ts";
+import { createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
 
 function seedFromUrl(params: URLSearchParams): number {
@@ -77,7 +77,7 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const platform = createBrowserPlatform();
   const scenarioName = params.get("scenario");
-  const inScenario = scenarioName === "walk" || scenarioName === "sleep";
+  const inScenario = scenarioName === "walk" || scenarioName === "sleep" || scenarioName === "weather";
 
   // Load on start (S2-T7): ?seed= forces a new game, ?new=1 clears
   // the save first, scenarios always start fresh and never touch it.
@@ -116,7 +116,9 @@ async function main(): Promise<void> {
     ? createWalkScenario(state)
     : scenarioName === "sleep"
       ? createSleepScenario(state)
-      : null;
+      : scenarioName === "weather"
+        ? createWeatherScenario(state)
+        : null;
 
   const saveNow = (): void => {
     if (inScenario || saveBlocked) return;
@@ -158,7 +160,7 @@ async function main(): Promise<void> {
   // centres sit where the thing is drawn (a tree's canopy, not its
   // tile centre), in world px above the ground point.
   const PICK_LIFT: Record<string, number> = {
-    tree: 12, bush: 4, rocks: 6, water: 0, swamp: 2, campfire: 4, item: 3,
+    tree: 12, bush: 4, rocks: 6, water: 0, swamp: 2, campfire: 4, item: 3, animal: 4,
   };
   const PICK_RADIUS_PX = 40;
   const pickEntity = (point: Point): number | null => {
@@ -168,6 +170,7 @@ async function main(): Promise<void> {
     let bestDist = PICK_RADIUS_PX;
     let bestDepth = -1;
     for (const entity of state.entities) {
+      if (entity.kind === "animal" && entity.animalMode === "gone") continue;
       const p = toScreen(view, entity.x, entity.y);
       const lift = up(state.world.tiles, Math.floor(entity.x), Math.floor(entity.y)) +
         (PICK_LIFT[entity.kind] ?? 0);
@@ -204,12 +207,15 @@ async function main(): Promise<void> {
       hasRaw: rawCount(hero) > 0,
       hasDirtyWater: hero.water.dirty > 0,
       item: entity.item,
+      species: entity.species,
     });
     if (!actions.length) return;
     menu.replaceChildren();
     const title = document.createElement("div");
     title.className = "menu-title";
-    title.textContent = KIND_NAMES[entity.kind] ?? entity.kind;
+    title.textContent = entity.kind === "animal" && entity.species
+      ? entity.species[0]?.toUpperCase() + entity.species.slice(1)
+      : KIND_NAMES[entity.kind] ?? entity.kind;
     menu.append(title);
     for (const { action, label } of actions) {
       const button = document.createElement("button");

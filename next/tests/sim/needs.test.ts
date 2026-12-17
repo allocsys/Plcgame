@@ -27,23 +27,27 @@ test("needs drain exactly the old per-tick rates over one old tick of steps", ()
   assert.ok(near(actor.needs.hunger, 80 - 1.2), String(actor.needs.hunger));
   assert.ok(near(actor.needs.thirst, 80 - 1.5), String(actor.needs.thirst));
   assert.ok(near(actor.needs.energy, 90 - 1), String(actor.needs.energy));
-  assert.ok(near(actor.needs.warmth, 81), String(actor.needs.warmth)); // +1 daylight ambient
+  assert.ok(near(actor.needs.warmth, 81.5), String(actor.needs.warmth)); // +1 daylight +0.5 spring temp, day 1 clear (S3-T1)
   assert.equal(actor.needs.hp, 20);
 });
 
 test("one game day drains hunger 28.8, thirst 36, energy 24; warmth dips at night", () => {
   const state = createState(7);
   const actor = hero(state);
-  let minWarmth = actor.needs.warmth;
+  let maxWarmth = actor.needs.warmth;
   for (let i = 0; i < STEPS_PER_DAY; i++) {
     step(state, []);
-    minWarmth = Math.min(minWarmth, actor.needs.warmth);
+    maxWarmth = Math.max(maxWarmth, actor.needs.warmth);
   }
   assert.ok(near(actor.needs.hunger, 80 - 28.8, 1e-4), String(actor.needs.hunger));
-  assert.ok(near(actor.needs.thirst, 80 - 36, 1e-4), String(actor.needs.thirst));
+  // Thirst is the plain 36 less the evening turn toward day 2's
+  // weather multiplier (S3-T1); energy is untouched by the sky.
+  assert.ok(actor.needs.thirst > 80 - 36 && actor.needs.thirst < 80 - 34, String(actor.needs.thirst));
   assert.ok(near(actor.needs.energy, 90 - 24, 1e-4), String(actor.needs.energy));
-  // Night ambient is -3/tick: warmth falls well below its daytime peak.
-  assert.ok(minWarmth < 75, String(minWarmth));
+  // Day ambient +1.5/tick (spring), night -2.5: warmth peaks in the
+  // day and falls well below that peak by dawn.
+  assert.ok(maxWarmth > 90, String(maxWarmth));
+  assert.ok(actor.needs.warmth < maxWarmth - 8, String(actor.needs.warmth));
   assert.equal(actor.dead, false);
 });
 
