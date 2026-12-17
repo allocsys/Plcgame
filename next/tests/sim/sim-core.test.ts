@@ -102,9 +102,11 @@ test("command queue is FIFO and drains empty", () => {
 test("moveTo records a deterministic order and emits an event", () => {
   const state = createState(1);
   const hero = state.players[0]?.actorId ?? 0;
-  const events = step(state, [{ kind: "moveTo", actor: hero, x: 3.5, y: -2 }]);
+  const spawn = state.actors[0] as { x: number; y: number };
+  const target = { x: spawn.x - 1, y: spawn.y };
+  const events = step(state, [{ kind: "moveTo", actor: hero, x: target.x, y: target.y }]);
   assert.equal(state.step, 1);
-  assert.deepEqual(state.actors[0]?.order, { kind: "moveTo", x: 3.5, y: -2 });
+  assert.deepEqual(state.actors[0]?.order, { kind: "moveTo", x: target.x, y: target.y });
   assert.deepEqual(events, [{ type: "orderSet", actor: hero, orderKind: "moveTo" }]);
   const stopEvents = step(state, [{ kind: "stop", actor: hero }]);
   assert.equal(state.actors[0]?.order, null);
@@ -114,7 +116,9 @@ test("moveTo records a deterministic order and emits an event", () => {
 test("invalid commands are dropped with an explanatory event, never a crash", () => {
   const state = createState(1);
   const hero = state.players[0]?.actorId ?? 0;
-  step(state, [{ kind: "moveTo", actor: hero, x: 1, y: 1 }]);
+  const spawn = state.actors[0] as { x: number; y: number };
+  const target = { x: spawn.x - 1, y: spawn.y };
+  step(state, [{ kind: "moveTo", actor: hero, x: target.x, y: target.y }]);
   const events = step(state, [
     { kind: "moveTo", actor: 9999, x: 0, y: 0 },
     { kind: "moveTo", actor: hero, x: Number.NaN, y: 0 },
@@ -127,5 +131,5 @@ test("invalid commands are dropped with an explanatory event, never a crash", ()
     if (event.type === "commandRejected") assert.ok(event.reason.length > 0);
   }
   // The earlier valid order survives the rejected commands.
-  assert.deepEqual(state.actors[0]?.order, { kind: "moveTo", x: 1, y: 1 });
+  assert.deepEqual(state.actors[0]?.order, { kind: "moveTo", x: target.x, y: target.y });
 });
