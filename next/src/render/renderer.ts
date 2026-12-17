@@ -14,16 +14,18 @@
 // front of each are repainted clipped to that sprite's rect, so a tree in
 // front still covers him and nothing outside the rect is touched.
 import type { SimState } from "../sim/state.ts";
+import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
 import { drawHero, drawRing, drawTargetMarker } from "./figure.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import {
-  TW, capPixelRatio, clampCam, clampZoom, pick, toScreen, view, zoomFor,
+  TW, capPixelRatio, clampCam, clampZoom, toScreen, view, zoomFor,
 } from "./iso.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
-import { codeAt, ell, jitter, sparkleColor, up } from "./paint.ts";
+import { FIRE_BURN_STEPS } from "../rules/fire.ts";
+import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
-import { drawSparkle, drawTile } from "./terrain.ts";
+import { drawSeaSparkle, drawSparkle, drawTile } from "./terrain.ts";
 import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
 import { buildStaticCache, layerScaleFor } from "./static-cache.ts";
 
@@ -206,15 +208,41 @@ export class Renderer {
       draw: () => void;
     }
     const items: Item[] = [];
-    if (hero?.order?.kind === "moveTo") {
-      const target = hero.order;
-      const band = Math.floor(target.x) + Math.floor(target.y);
-      const p = toScreen(v, target.x, target.y);
-      const py = p.y - up(rows, Math.floor(target.x), Math.floor(target.y));
+    if (hero?.order?.kind === "moveTo" || hero?.order?.kind === "interact") {
+      const order = hero.order;
+      const target =
+        order.kind === "moveTo"
+          ? { x: order.x, y: order.y }
+          : input.curr.entities.find((e) => e.id === order.target);
+      if (target) {
+        const band = Math.floor(target.x) + Math.floor(target.y);
+        const p = toScreen(v, target.x, target.y);
+        const py = p.y - up(rows, Math.floor(target.x), Math.floor(target.y));
+        items.push({
+          band,
+          rect: { x: p.x - 8 * s, y: py - 5 * s, width: 16 * s, height: 10 * s },
+          draw: () => drawTargetMarker(x, { x: p.x, y: py }, s, t),
+        });
+      }
+    }
+    // Campfires and ground items: the dynamic entities. Culled to the
+    // viewport; everything else an entity can be is already painted
+    // by the static terrain layer.
+    for (const entity of input.curr.entities) {
+      if (entity.kind !== "campfire" && entity.kind !== "item") continue;
+      const p = toScreen(v, entity.x, entity.y);
+      const py = p.y - up(rows, Math.floor(entity.x), Math.floor(entity.y));
+      if (p.x + 24 * s < vp.x || p.x - 24 * s > vp.x + vp.width ||
+          py + 8 * s < vp.y || py - 24 * s > vp.y + vp.height) continue;
+      const lit = entity.lit;
+      const fuelShare = entity.fuelSteps / FIRE_BURN_STEPS;
       items.push({
-        band,
-        rect: { x: p.x - 8 * s, y: py - 5 * s, width: 16 * s, height: 10 * s },
-        draw: () => drawTargetMarker(x, { x: p.x, y: py }, s, t),
+        band: Math.floor(entity.x) + Math.floor(entity.y),
+        rect: { x: p.x - 18 * s, y: py - 18 * s, width: 36 * s, height: 26 * s },
+        draw: () =>
+          entity.kind === "campfire"
+            ? drawCampfire(x, { x: p.x, y: py }, s, t, lit, fuelShare)
+            : drawGroundItem(x, { x: p.x, y: py }, s, t),
       });
     }
     if (hero && heroAt) {
@@ -222,13 +250,18 @@ export class Renderer {
       const tj = Math.floor(heroAt.y);
       const p = toScreen(v, heroAt.x, heroAt.y);
       const py = p.y - up(rows, ti, tj);
+      const action = hero.action;
       items.push({
         band: ti + tj,
-        // Sprite plus the tile ring under it (figure.ts proportions).
-        rect: { x: p.x - 18 * s, y: py - 20 * s, width: 36 * s, height: 30 * s },
+        // Sprite plus the tile ring under it (figure.ts proportions),
+        // taller while the progress ring rides over his head.
+        rect: { x: p.x - 18 * s, y: py - (action ? 32 : 20) * s, width: 36 * s, height: (action ? 42 : 30) * s },
         draw: () => {
           drawRing(x, v, rows, ti, tj, "#e8b04a", t);
           drawHero(x, { x: p.x, y: py }, s, t, heroAt.moving ? "walk" : "idle", heroAt.facing);
+          if (action && action.totalSteps > 0) {
+            drawProgressRing(x, { x: p.x, y: py }, s, action.progressSteps / action.totalSteps);
+          }
         },
       });
     }
@@ -236,7 +269,7 @@ export class Renderer {
 
     if (!cache) {
       // No offscreen canvas here: paint directly, culled to the viewport.
-      this.paintSeaSparkle(x, v, rows, vp, t);
+      drawSeaSparkle(x, v, rows, vp, t);
       this.paintDirect(x, v, rows, vp, items);
       return;
     }
@@ -268,7 +301,7 @@ export class Renderer {
         x.drawImage(cache.scene, dx * sc, dy * sc, dw * sc, dh * sc, dx, dy, dw, dh);
       }
     }
-    this.paintSeaSparkle(x, v, rows, vp, t);
+    drawSeaSparkle(x, v, rows, vp, t);
     // Water sparkle over the static picture. Before S1-T9 a front tile
     // could cover a sparkle; now only the occlusion repaint below can, and
     // only inside a sprite rect. A 2 px glint over a trunk edge is the
@@ -301,31 +334,6 @@ export class Renderer {
         }
       }
       x.restore();
-    }
-  }
-
-  // Sparkle on the open sea beyond the island picture, in world space so
-  // it pans with the camera. A coarse jittered grid over the viewport;
-  // the island bands paint over the middle of it.
-  private paintSeaSparkle(
-    x: CanvasRenderingContext2D, v: IsoView, rows: string[], vp: ViewportRect, t: number,
-  ): void {
-    const spacing = 44;
-    const i0 = Math.floor(vp.x / spacing);
-    const i1 = Math.ceil((vp.x + vp.width) / spacing);
-    const j0 = Math.floor(vp.y / spacing);
-    const j1 = Math.ceil((vp.y + vp.height) / spacing);
-    for (let j = j0; j <= j1; j++) {
-      for (let i = i0; i <= i1; i++) {
-        const ph = (t * 0.3 + jitter(i, j)) % 1;
-        const sx = i * spacing + jitter(i * 3, j) * 26 + ph * 8;
-        const sy = j * spacing + jitter(i, j * 3) * 26;
-        // The scene is opaque now (sea baked in), so sparkle paints over
-        // it; keep glints off land tiles.
-        const tile = pick(v, rows[0]?.length ?? 0, rows.length, sx, sy);
-        if (tile && codeAt(rows, tile.i, tile.j) !== "W") continue;
-        ell(x, sx, sy, 3.2 - ph * 1.6, 1, sparkleColor(0.34 * (1 - ph)));
-      }
     }
   }
 
