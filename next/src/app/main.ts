@@ -74,6 +74,7 @@ async function main(): Promise<void> {
     : scenarioName === "raft" ? createRaftScenario(state) : null;
   const wiring = inScenario ? null : await createDirectorWiring({
     storage: platform.storage, getState: () => state,
+    visibility: platform.lifecycle,
     enqueue: (command) => enqueueCommand(queue, command) });
   const director = wiring?.controller ?? null;
 
