@@ -28,8 +28,7 @@ jobs:
     # Draft PRs wait until they are marked ready.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    # 15, not 10: the perf gate adds a 60 s throttled run plus a Vite build.
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,9 +43,35 @@ jobs:
       - name: Check next (typecheck, tests, boundary)
         working-directory: next
         run: npm run check
-      # Perf gate (S1-T9, plan.md 12.9): playwright-core drives a system
-      # Chrome. The runner image ships google-chrome; fall back to
-      # playwright's Chromium download if it ever stops doing so.
+
+  # Perf gate (S1-T9, plan.md 12.9): playwright-core drives a system Chrome.
+  # One job per scenario, each on its own runner VM, so the six 63 s runs go in
+  # parallel without sharing CPU (which would distort the frame timings).
+  # PR-only: the same code already passed here before it merged, so the
+  # post-merge push to main skips it (about 6.5 minutes saved per fix).
+  perf:
+    name: perf (${{ matrix.scenario }})
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      # Keep in step with "scenarios" in next/perf-budget.json; perf.mjs exits
+      # with an error if a name here is not in the budget file.
+      matrix:
+        scenario: [walk, sleep, weather, night, party, camp]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install next dependencies
+        working-directory: next
+        run: npm ci
+      # The runner image ships google-chrome; fall back to playwright's
+      # Chromium download if it ever stops doing so.
       - name: Locate Chrome for the perf gate
         run: |
           chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
@@ -56,6 +81,8 @@ jobs:
           else
             cd next && npx playwright-core install --with-deps chromium
           fi
-      - name: Perf gate next (throttled headless Chrome)
+      - name: Perf gate next (${{ matrix.scenario }}, throttled headless Chrome)
         working-directory: next
+        env:
+          PERF_SCENARIOS: ${{ matrix.scenario }}
         run: npm run perf

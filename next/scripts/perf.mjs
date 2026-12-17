@@ -10,7 +10,9 @@
 // budget is exceeded, and the measured numbers are always printed.
 //
 // Env overrides: PERF_SECONDS (run length, default from the budget file),
-// PERF_SKIP_BUILD=1 (reuse an existing dist/), CHROME_PATH (Chrome binary).
+// PERF_SCENARIOS (comma list, a subset of the budget scenarios; CI runs one
+// per job), PERF_SKIP_BUILD=1 (reuse an existing dist/), CHROME_PATH (Chrome
+// binary).
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -96,7 +98,17 @@ async function main() {
     process.exit(2);
   }
   const { server, port } = await serveStatic(dist);
-  const scenarios = budget.scenarios ?? [budget.scenario];
+  const budgetScenarios = budget.scenarios ?? [budget.scenario];
+  const requested = (process.env.PERF_SCENARIOS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const unknown = requested.filter((s) => !budgetScenarios.includes(s));
+  if (unknown.length) {
+    console.error(`PERF_SCENARIOS has unknown scenario(s): ${unknown.join(",")}; budget has ${budgetScenarios.join(",")}`);
+    process.exit(2);
+  }
+  const scenarios = requested.length ? requested : budgetScenarios;
   const executablePath = chromePath();
   console.log(`perf: scenarios=${scenarios.join(",")}`);
   console.log(
