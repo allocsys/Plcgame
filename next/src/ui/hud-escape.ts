@@ -1,5 +1,4 @@
-// Escape HUD (S6-T1 part B): the signals/ship/mood status
-// line, rescue-boat and raft-launch boarding panels, the end
+// Escape HUD (S6-T1 part B): rescue-boat and raft-launch boarding panels, the end
 // screen, and the character-creation sheet. Models in
 // ui/escape-model.ts; this file only renders and sends
 // commands through the HUD callbacks.
@@ -10,7 +9,7 @@ import {
 import type { CharacterSheet } from "../rules/character.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
-import { endModel, escapeModel, moodModel, sheetModel } from "./escape-model.ts";
+import { endModel, escapeModel, sheetModel } from "./escape-model.ts";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, text?: string,
@@ -26,7 +25,7 @@ export interface EscapePanel {
   update(state: SimState): void;
 }
 
-// Status line + boarding panels. Selection is local UI state;
+// Boarding panels. Selection is local UI state;
 // boarding/launch commands carry the chosen ids to the sim,
 // which re-validates everything (consent included).
 export function createEscapePanel(
@@ -34,10 +33,9 @@ export function createEscapePanel(
   onCommand: (command: Command) => void,
 ): EscapePanel {
   const root = el("div", "hud-escape");
-  const status = el("div", "hud-escape-status");
   const panel = el("div", "hud-escape-panel");
   panel.hidden = true;
-  root.append(status, panel);
+  root.append(panel);
   let signature = "";
   let boatPick = new Set<number>();
   let raftPick = new Set<number>();
@@ -67,7 +65,7 @@ export function createEscapePanel(
   function update(state: SimState): void {
     const hero = state.actors[0];
     if (!hero) return;
-    // Throttle: status/panel rebuild at most once a sim-second
+    // Throttle: panel rebuild at most once a sim-second
     // unless the escape state itself changed (perf gate).
     const key = [Math.floor(state.step / 20), state.escape.signalDays.length,
       state.escape.rescue?.untilStep ?? 0, state.escape.over,
@@ -75,13 +73,6 @@ export function createEscapePanel(
     if (key === lastKey) return;
     lastKey = key;
     const model = escapeModel(state);
-    const mood = moodModel(state, hero);
-    const fx = mood.effects.map((e) => e.label).join(", ");
-    const text = `Signals ${model.signals}/${model.signalsNeeded} · ${model.shipText}` +
-      ` · Mood ${mood.band} ${mood.value}${fx ? ` (${fx})` : ""}` +
-      (model.raft ? ` · Raft hull ${model.raft.hull}, room ${model.raft.capacity}` : "") +
-      ` · Milestones ${model.milestonesDone}/${model.milestonesTotal}`;
-    if (status.textContent !== text) status.textContent = text;
     const sig = JSON.stringify([model.boat, model.launch,
       [...boatPick], [...raftPick], supplies, state.escape.over]);
     if (sig === signature) return;
