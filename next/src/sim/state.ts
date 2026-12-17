@@ -20,6 +20,7 @@ export type { EscapeState, RescueBoat } from "./escape-state.ts";
 export { startEscape } from "./escape-state.ts";
 import { startConduct } from "../rules/conduct.ts";
 import type { ArrivalKind, Stance } from "../rules/companions.ts";
+import { HERO_IDLE_STEPS } from "../rules/companions.ts";
 import type { Proposal } from "../rules/persuasion.ts";
 import { HERO_SPEED, STATE_VERSION } from "./constants.ts";
 import type { PathSearchState, Waypoint } from "./pathfinding.ts";
@@ -360,6 +361,9 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     generated.start[0] + 0.5, generated.start[1] + 0.5, HERO_SPEED, "You",
   );
   hero.background = "castaway"; // default until createCharacter
+  // Hero autonomy (#8): the idle delay runs from the start, so he
+  // waits for the player's first tap instead of wandering off at step 0.
+  hero.decideStep = HERO_IDLE_STEPS;
   state.actors.push(hero);
   for (const spawn of spawnEntities(state.world)) {
     state.entities.push(makeEntity(allocateId(state), spawn.kind, spawn.x, spawn.y, spawn.tile, spawn.stocks));
