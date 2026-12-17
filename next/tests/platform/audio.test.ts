@@ -133,7 +133,7 @@ test("every sound name the event map returns exists in the table", () => {
     { type: "itemGained", actor: 1, item: "wood", count: 1 },
     { type: "actionFailed", actor: 1, action: "chop", target: null, reason: "x" },
     { type: "interactFailed", actor: 1, target: 2, reason: "x" },
-    { type: "needLow", actor: 1, need: "food", value: 10 },
+    { type: "needLow", actor: 1, need: "hunger", value: 10 },
     { type: "woke", actor: 1, reason: "danger" },
     { type: "fireLit", actor: 1, entity: 2 },
     { type: "gameOver", via: "x", cause: "y" },
