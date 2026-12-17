@@ -26,15 +26,17 @@ export function createLoopState(): LoopState {
 
 // One animation frame at timestamp nowMs. While paused, or on the first
 // frame after start/resume, no steps run and the timestamp only re-arms
-// the clock, so a long hidden gap never becomes catch-up steps.
-export function frameAdvance(state: LoopState, nowMs: number): FrameAdvance {
+// the clock, so a long hidden gap never becomes catch-up steps. scale
+// is the all-asleep speed-up (plan.md 12.16): more steps per frame,
+// catch-up cap scaled with it.
+export function frameAdvance(state: LoopState, nowMs: number, scale = 1): FrameAdvance {
   if (state.paused || state.lastMs === null || !Number.isFinite(nowMs)) {
     state.lastMs = Number.isFinite(nowMs) ? nowMs : state.lastMs;
     return { steps: 0, alpha: state.alpha };
   }
   const elapsed = nowMs - state.lastMs;
   state.lastMs = nowMs;
-  const advanced = advanceLoop(state.accumulatorMs, elapsed);
+  const advanced = advanceLoop(state.accumulatorMs, elapsed, scale);
   state.accumulatorMs = advanced.accumulatorMs;
   state.alpha = advanced.alpha;
   return { steps: advanced.steps, alpha: advanced.alpha };

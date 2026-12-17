@@ -50,3 +50,8 @@ export function tickOfDayAtStep(step: number): number {
   const inDay = ((step % STEPS_PER_DAY) + STEPS_PER_DAY) % STEPS_PER_DAY;
   return inDay / STEPS_PER_OLD_TICK;
 }
+
+// Sleep speed-up (plan.md 12.16): while every living character is
+// asleep, time runs this many times faster -- more sim steps per real
+// second, never longer steps, so the sim stays deterministic.
+export const SLEEP_TIME_SCALE = 8;

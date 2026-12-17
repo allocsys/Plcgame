@@ -1,0 +1,99 @@
+// Versioned save format (plan.md 6.9, S2-T7): the serialized state
+// plus the seed and a format version. It doubles as a replay start
+// point and, later, a network snapshot. Pure string in, state out --
+// the storage adapter (platform/) and autosave timing live in the app.
+//
+// Loading an unknown or newer version fails safely with a reason and
+// never corrupts data: parseSave only reads, and the caller keeps the
+// stored text untouched when it refuses.
+import { STATE_VERSION } from "./constants.ts";
+import type { SimState } from "./state.ts";
+
+export const SAVE_VERSION = 1;
+export const SAVE_KEY = "plcgame-next-save-v1";
+
+export interface SaveEnvelope {
+  version: number;
+  seed: number;
+  state: SimState;
+}
+
+export type LoadResult =
+  | { ok: true; state: SimState }
+  | { ok: false; reason: string };
+
+export function serializeSave(state: SimState): string {
+  const envelope: SaveEnvelope = { version: SAVE_VERSION, seed: state.seed, state };
+  return JSON.stringify(envelope);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+// Enough shape checking that a corrupt or foreign save is refused with
+// a message instead of crashing the first step. Fields the sim reads
+// every step are checked; the rest is plain data the step tolerates.
+function stateShapeProblem(state: Record<string, unknown>): string | null {
+  if (state.version !== STATE_VERSION) return `state version ${String(state.version)} is not supported`;
+  for (const field of ["seed", "rng", "step", "nextId"]) {
+    if (!isFiniteNumber(state[field])) return `state.${field} is missing or not a number`;
+  }
+  const world = state.world;
+  if (!isRecord(world)) return "state.world is missing";
+  if (!isFiniteNumber(world.width) || !isFiniteNumber(world.height)) return "state.world size is missing";
+  if (!Array.isArray(world.tiles) || world.tiles.some((row) => typeof row !== "string")) {
+    return "state.world.tiles is not a list of rows";
+  }
+  if (world.tiles.length !== world.height) return "state.world.tiles does not match its height";
+  for (const field of ["players", "actors", "entities"]) {
+    if (!Array.isArray(state[field])) return `state.${field} is not a list`;
+  }
+  const actors = state.actors as unknown[];
+  if (!actors.length) return "state has no actors";
+  for (const actor of actors) {
+    if (!isRecord(actor)) return "an actor is not an object";
+    if (!isFiniteNumber(actor.id) || !isFiniteNumber(actor.x) || !isFiniteNumber(actor.y)) {
+      return "an actor is missing its id or position";
+    }
+    if (!isRecord(actor.needs)) return "an actor is missing its needs";
+    for (const need of ["hunger", "thirst", "warmth", "energy", "hp", "maxHp"]) {
+      if (!isFiniteNumber(actor.needs[need])) return `an actor's ${need} is not a number`;
+    }
+    if (!isRecord(actor.inv) || !Array.isArray(actor.stacks) || !isRecord(actor.water)) {
+      return "an actor's pack is malformed";
+    }
+  }
+  for (const entity of state.entities as unknown[]) {
+    if (!isRecord(entity) || !isFiniteNumber(entity.id) || typeof entity.kind !== "string") {
+      return "an entity is malformed";
+    }
+  }
+  return null;
+}
+
+export function parseSave(text: string): LoadResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: "the save is not readable data" };
+  }
+  if (!isRecord(parsed)) return { ok: false, reason: "the save is not an object" };
+  const version = parsed.version;
+  if (!isFiniteNumber(version)) return { ok: false, reason: "the save has no version" };
+  if (version > SAVE_VERSION) {
+    return { ok: false, reason: `the save is from a newer version of the game (v${version})` };
+  }
+  if (version < 1) return { ok: false, reason: `unknown save version ${version}` };
+  if (!isRecord(parsed.state)) return { ok: false, reason: "the save has no state" };
+  const problem = stateShapeProblem(parsed.state);
+  if (problem) return { ok: false, reason: problem };
+  const state = parsed.state as unknown as SimState;
+  if (parsed.seed !== state.seed) return { ok: false, reason: "the save seed does not match its state" };
+  return { ok: true, state };
+}

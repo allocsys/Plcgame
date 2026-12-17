@@ -1,8 +1,9 @@
 // Scripted scenarios selected by URL (plan.md 12.9): ?scenario=walk keeps
 // the hero walking between far-apart passable tiles so the performance
 // gate (S1-T9) and screenshots exercise movement, pathfinding and the
-// follow camera without a finger on the screen. Deterministic for a given
-// island: targets are derived from the tile grid alone.
+// follow camera without a finger on the screen. ?scenario=sleep orders
+// sleep so the gate covers the all-asleep speed-up (12.16). Deterministic
+// for a given island: targets are derived from the tile grid alone.
 import { passable } from "../rules/terrain.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
@@ -80,6 +81,31 @@ export function createWalkScenario(state: SimState): WalkScenario {
       next += 1;
       lastIssuedStep = current.step;
       return { kind: "moveTo", actor: hero.id, x: target.x, y: target.y };
+    },
+  };
+}
+
+export interface SleepScenario {
+  nextCommand(state: SimState): Command | null;
+}
+
+// Perf fixture: the hero starts tired (set once here, scenario only --
+// normal play never edits state outside the sim) so one sleep order
+// runs at SLEEP_TIME_SCALE for longer than the gate's 60 s. If they
+// wake rested or critical, sleep is ordered again.
+export function createSleepScenario(state: SimState): SleepScenario {
+  const hero = state.actors[0];
+  if (hero) {
+    hero.needs.energy = 5;
+    hero.needs.hunger = 95;
+    hero.needs.thirst = 95;
+    hero.needs.warmth = 95;
+  }
+  return {
+    nextCommand(current) {
+      const actor = current.actors[0];
+      if (!actor || actor.dead || actor.asleep) return null;
+      return { kind: "sleep", actor: actor.id };
     },
   };
 }

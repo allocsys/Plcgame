@@ -3,6 +3,9 @@ import type { ActionId, ActorId, EntityId, ItemId } from "./state.ts";
 
 // Plain-data events a step returns for the HUD, log, sound and narration.
 // The sim never calls the UI (plan.md 6.2).
+// Why a sleeper woke (plan.md 12.16).
+export type WakeReason = "rested" | "critical" | "danger" | "order" | "collapseEnd";
+
 export type InterruptReason = "newOrder" | "stopped" | "danger" | "targetGone" | "collapsed" | "died";
 
 export type SimEvent =
@@ -35,10 +38,11 @@ export type SimEvent =
     }
   // A need crossed below the LOW warning threshold.
   | { type: "needLow"; actor: ActorId; need: NeedName; value: number }
-  // Exhaustion: the actor collapsed and sleeps where they stand; woke is
-  // the collapse ending (or an order waking them).
+  // Exhaustion: the actor collapsed and sleeps where they stand.
+  // fellAsleep is sleep by order (S2-T8); woke says why they woke.
   | { type: "collapsed"; actor: ActorId }
-  | { type: "woke"; actor: ActorId }
+  | { type: "fellAsleep"; actor: ActorId }
+  | { type: "woke"; actor: ActorId; reason: WakeReason }
   | { type: "actorDied"; actor: ActorId; cause: DeathCause }
   // Items, fire and sickness (S2-T4/T5). A failed roll or a refused
   // effect is actionFailed; interactFailed is an interact order that

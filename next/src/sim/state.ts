@@ -30,6 +30,7 @@ export type Order =
   | { kind: "doAction"; action: ActionId; target?: EntityId }
   | { kind: "use"; item: ItemId }
   | { kind: "craft"; recipe: RecipeId }
+  | { kind: "sleep" }
   | { kind: "say"; text: string };
 
 export interface WorldState {
@@ -97,8 +98,9 @@ export interface ActorState {
   needs: NeedsState;
   // Skill xp by skill name (rules/actions.ts derives levels); empty at start.
   skillXp: Record<string, number>;
-  // Asleep (collapse now, proper sleep in S2-T8) and, for a collapse, the
-  // steps left before waking. Dead actors take no orders and do not drain.
+  // Asleep: by order (order.kind "sleep", S2-T8) or collapsed from
+  // exhaustion (collapseStepsLeft counts down to waking). Dead actors
+  // take no orders and do not drain.
   asleep: boolean;
   collapseStepsLeft: number;
   // Steps of wake grace left before zero energy collapses them again.
