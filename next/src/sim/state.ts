@@ -7,6 +7,7 @@ import { genWorld } from "../rules/world-gen.ts";
 import type { WornState } from "../rules/gear.ts";
 import { GARMENTS } from "../rules/gear.ts";
 import { dogName } from "../rules/predators.ts";
+import type { ArrivalKind, Stance } from "../rules/companions.ts";
 import { HERO_SPEED, STATE_VERSION } from "./constants.ts";
 import type { PathSearchState, Waypoint } from "./pathfinding.ts";
 import { normalizeSeed } from "./rng.ts";
@@ -36,6 +37,50 @@ export type Order =
   | { kind: "craft"; recipe: RecipeId }
   | { kind: "sleep" }
   | { kind: "say"; text: string };
+
+export type { Stance };
+
+// A job lined up in a companion's work queue (old queue.js): do an
+// action (on a target when named), go to a point, or rest. Taken up
+// in order between jobs, urgent needs first (sim/party-ai.ts).
+export type QueuedJob =
+  | { kind: "do"; action: ActionId; target?: EntityId }
+  | { kind: "go"; x: number; y: number }
+  | { kind: "rest" };
+
+// What a companion is currently about (old planning/party.js task):
+// the act, why, the claim that keeps two actors off one spot, and
+// whether the hero ordered it. Travel phase walks to x/y first,
+// then the act starts on arrival. Null for the hero and for a
+// companion between jobs.
+export interface CompanionTask {
+  act: string;
+  reason: string;
+  claim: string | null;
+  target: EntityId | null;
+  x: number | null;
+  y: number | null;
+  phase: "travel" | "work";
+  ordered: boolean;
+  atStep: number;
+}
+
+// A newcomer waiting to be invited (old gen.js s.newcomer): who
+// they are, where they wait, and when they move on. counter means
+// they countered a join offer -- invite again and they join on
+// their terms (guard stance, camp at the edge first).
+export interface NewcomerState {
+  kind: ArrivalKind;
+  name: string;
+  background: string;
+  traits: string[];
+  x: number;
+  y: number;
+  arrivedStep: number;
+  leavesStep: number;
+  askWaitStep: number;
+  counter: boolean;
+}
 
 export interface WorldState {
   width: number;
@@ -121,6 +166,21 @@ export interface ActorState {
   // Steps of wake grace left before zero energy collapses them again.
   collapseGraceSteps: number;
   dead: boolean;
+  // Companion identity and autonomy (Slice 4): name/background/traits
+  // from rules/companions.ts, stance, the work queue, the current
+  // task, and the next decision step (staggered). The hero carries
+  // the same fields unused, so every actor is one shape.
+  name: string;
+  background: string;
+  traits: string[];
+  stance: Stance;
+  queue: QueuedJob[];
+  task: CompanionTask | null;
+  decideStep: number;
+  // Last job that failed at once (no path, refused on arrival):
+  // autonomy avoids retrying it for a while instead of looping.
+  lastFailKey: string;
+  lastFailStep: number;
 }
 
 // One perishable batch in a pack (old batches): count portions
@@ -221,6 +281,8 @@ export interface SimState {
   entities: EntityState[];
   dog: DogState;
   predators: PredatorState;
+  // A waiting newcomer, or null (Slice 4 arrivals).
+  newcomer: NewcomerState | null;
   nextId: number;
 }
 
@@ -228,6 +290,42 @@ export function allocateId(state: SimState): number {
   const id = state.nextId;
   state.nextId += 1;
   return id;
+}
+
+// A fresh actor with starting needs, pack and gear: the hero at
+// createState, companions when they join (sim/companions.ts).
+// Personal state only; shared things (campfire, stocks) are
+// entities, so inventories stay personal by construction.
+export function makeActor(
+  id: ActorId, playerId: PlayerId | null, kind: string,
+  x: number, y: number, speed: number, name: string,
+): ActorState {
+  return {
+    id, playerId, kind, x, y, facing: 0, speed, order: null,
+    inv: {}, stacks: [], water: { clean: 0, dirty: 0, risk: 0 },
+    illness: 0, injury: 0,
+    worn: { body: "shirt", head: null },
+    gearWear: { shirt: GARMENTS.shirt?.life ?? 480 },
+    tools: {}, wet: 0, torchUntilStep: 0,
+    path: [], pathIndex: 0, search: null, action: null, keptProgress: {},
+    needs: startingNeeds(), skillXp: {},
+    asleep: false, collapseStepsLeft: 0, collapseGraceSteps: 0, dead: false,
+    name, background: "", traits: [], stance: "follow",
+    queue: [], task: null, decideStep: 0, lastFailKey: "", lastFailStep: -9999,
+  };
+}
+
+// The controlled character (players[0].actorId) and the living
+// party. actors[0] is the controlled character; a takeover on
+// death reorders the array to keep that true (sim/companions.ts).
+export function heroOf(state: SimState): ActorState | undefined {
+  return state.actors[0];
+}
+export function livingParty(state: SimState): ActorState[] {
+  return state.actors.filter((actor) => !actor.dead);
+}
+export function companionsOf(state: SimState): ActorState[] {
+  return state.actors.slice(1).filter((actor) => !actor.dead);
 }
 
 // A fresh game: the island generated from the seed (same seed, same island
@@ -259,42 +357,16 @@ export function createState(seed: number, width = 24, height = 24): SimState {
       fedDay: 0, feeds: 0, goneAtStep: 0,
     },
     predators: { signDay: 0, met: false, cooldownUntilStep: 0 },
+    newcomer: null,
     nextId: 1,
   };
   const playerId = allocateId(state);
   const heroId = allocateId(state);
   state.players.push({ id: playerId, actorId: heroId, companionIds: [] });
-  state.actors.push({
-    id: heroId,
-    playerId,
-    kind: "hero",
-    x: generated.start[0] + 0.5,
-    y: generated.start[1] + 0.5,
-    facing: 0,
-    speed: HERO_SPEED,
-    order: null,
-    inv: {},
-    stacks: [],
-    water: { clean: 0, dirty: 0, risk: 0 },
-    illness: 0,
-    injury: 0,
-    worn: { body: "shirt", head: null },
-    gearWear: { shirt: GARMENTS.shirt?.life ?? 480 },
-    tools: {},
-    wet: 0,
-    torchUntilStep: 0,
-    path: [],
-    pathIndex: 0,
-    search: null,
-    action: null,
-    keptProgress: {},
-    needs: startingNeeds(),
-    skillXp: {},
-    asleep: false,
-    collapseStepsLeft: 0,
-    collapseGraceSteps: 0,
-    dead: false,
-  });
+  state.actors.push(makeActor(
+    heroId, playerId, "hero",
+    generated.start[0] + 0.5, generated.start[1] + 0.5, HERO_SPEED, "You",
+  ));
   // Trees, bushes, rocks, shore water and swamps from the terrain
   // (rules/entities.ts), ids after the hero's, row-major.
   for (const spawn of spawnEntities(state.world)) {

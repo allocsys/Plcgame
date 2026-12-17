@@ -1,3 +1,4 @@
+import type { Stance } from "../rules/companions.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -13,7 +14,22 @@ export type Command =
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "craft"; actor: ActorId; recipe: RecipeId }
   | { kind: "sleep"; actor: ActorId }
-  | { kind: "say"; actor: ActorId; text: string };
+  | { kind: "say"; actor: ActorId; text: string }
+  // Companions (Slice 4). actor is the companion being ordered,
+  // except delegateAll/shareJobs/recruit/invite/dismissNewcomer,
+  // where actor is the hero issuing the order. delegate with
+  // queue lines the job up instead of replacing current work;
+  // together shares one spot with the party (no claim).
+  | { kind: "delegate"; actor: ActorId; action: ActionId; target?: EntityId; queue?: boolean; together?: boolean }
+  | { kind: "delegateAll"; actor: ActorId; action: ActionId; target?: EntityId }
+  | { kind: "shareJobs"; actor: ActorId; actions: ActionId[] }
+  | { kind: "stance"; actor: ActorId; stance: Stance }
+  | { kind: "split"; actor: ActorId }
+  | { kind: "queueJob"; actor: ActorId; action?: ActionId; target?: EntityId; x?: number; y?: number; rest?: boolean }
+  | { kind: "clearQueue"; actor: ActorId }
+  | { kind: "recruit"; actor: ActorId; candidate: number }
+  | { kind: "invite"; actor: ActorId }
+  | { kind: "dismissNewcomer"; actor: ActorId };
 
 export type CommandKind = Command["kind"];
 

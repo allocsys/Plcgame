@@ -9,6 +9,13 @@ import type { SimEvent } from "./events.ts";
 import { clearMovement, startMove, updateMovement } from "./movement.ts";
 import { updateNeeds, wakeActor } from "./needs.ts";
 import { updatePredatorsAndDog } from "./predators.ts";
+import {
+  dismissNewcomer, inviteNewcomer, promoteNext, recruitCandidate, updateArrivals,
+} from "./companions.ts";
+import {
+  applyDelegate, applyDelegateAll, applyShareJobs, applyStance, enqueueJob, updateCompanions,
+} from "./party-decide.ts";
+import { STANCES } from "../rules/companions.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
 
@@ -22,6 +29,9 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   for (const command of commands) {
     applyCommand(state, command, events);
   }
+  // Companions decide, then everyone advances in parallel on the
+  // same movement/action code -- no stagger, no lock (Slice 4).
+  updateCompanions(state, events);
   updateInteract(state, events);
   updateMovement(state, events);
   updateAnimals(state);
@@ -30,6 +40,8 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateFires(state, events);
   updateSpoilage(state, events);
   updateNeeds(state, events);
+  updateArrivals(state, events);
+  promoteNext(state, events);
   state.step += 1;
   return events;
 }
@@ -42,6 +54,7 @@ function reject(events: SimEvent[], command: { kind: unknown; actor?: unknown },
 // A new order replaces the old one: it interrupts any timed action (banking
 // progress per the action def) and halts any walk in progress.
 function setOrder(actor: ActorState, order: Order, events: SimEvent[]): void {
+  actor.task = null;
   interruptAction(actor, "newOrder", events);
   actor.order = order;
   clearMovement(actor);
@@ -69,6 +82,7 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         return;
       }
       wakeActor(actor, events);
+      actor.task = null;
       interruptAction(actor, "newOrder", events);
       if (!startMove(state, actor, command.x, command.y)) {
         // Target tile is outside the island or impassable: stop and report.
@@ -135,6 +149,7 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
       // Sleep where they stand until rested, danger, a critical need
       // or a new order (plan.md 12.16). Ordering sleep while collapsed
       // turns the collapse into chosen sleep.
+      actor.task = null;
       interruptAction(actor, "newOrder", events);
       clearMovement(actor);
       actor.order = { kind: "sleep" };
@@ -148,6 +163,8 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
     }
     case "stop": {
       wakeActor(actor, events);
+      actor.task = null;
+      if (actor.kind === "companion") actor.queue = [];
       interruptAction(actor, "stopped", events);
       actor.order = null;
       clearMovement(actor);
@@ -201,6 +218,89 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
       }
       wakeActor(actor, events);
       setOrder(actor, { kind: "say", text: command.text }, events);
+      return;
+    }
+    case "delegate":
+    case "stance":
+    case "split":
+    case "queueJob":
+    case "clearQueue": {
+      if (actor.kind !== "companion") {
+        reject(events, command, "only a companion can be ordered that way");
+        return;
+      }
+      if (command.kind === "delegate") {
+        if (!isNonEmptyString(command.action)) {
+          reject(events, command, "delegate needs an action id");
+          return;
+        }
+        const reason = applyDelegate(state, actor, command.action,
+          { target: command.target, queue: command.queue, together: command.together }, events);
+        if (reason) reject(events, command, reason);
+      } else if (command.kind === "stance") {
+        if (!STANCES.includes(command.stance)) {
+          reject(events, command, `unknown stance ${String(command.stance)}`);
+          return;
+        }
+        applyStance(state, actor, command.stance, events);
+      } else if (command.kind === "split") {
+        applyStance(state, actor, "work", events);
+      } else if (command.kind === "clearQueue") {
+        actor.queue = [];
+        events.push({ type: "orderCleared", actor: actor.id });
+      } else {
+        const entry = command.rest
+          ? { kind: "rest" as const }
+          : isNonEmptyString(command.action)
+            ? command.target === undefined
+              ? { kind: "do" as const, action: command.action }
+              : { kind: "do" as const, action: command.action, target: command.target }
+            : Number.isFinite(command.x) && Number.isFinite(command.y)
+              ? { kind: "go" as const, x: command.x as number, y: command.y as number }
+              : null;
+        if (!entry) {
+          reject(events, command, "queueJob needs an action, a point, or rest");
+          return;
+        }
+        const reason = enqueueJob(state, actor, entry, events);
+        if (reason) reject(events, command, reason);
+      }
+      return;
+    }
+    case "delegateAll":
+    case "shareJobs":
+    case "recruit":
+    case "invite":
+    case "dismissNewcomer": {
+      if (actor.id !== state.actors[0]?.id) {
+        reject(events, command, "only the hero can give that order");
+        return;
+      }
+      if (command.kind === "delegateAll") {
+        if (!isNonEmptyString(command.action)) {
+          reject(events, command, "delegateAll needs an action id");
+          return;
+        }
+        const reason = applyDelegateAll(state, command.action, command.target, events);
+        if (reason) reject(events, command, reason);
+      } else if (command.kind === "shareJobs") {
+        if (!Array.isArray(command.actions) || !command.actions.every(isNonEmptyString)) {
+          reject(events, command, "shareJobs needs action ids");
+          return;
+        }
+        const reason = applyShareJobs(state, command.actions, events);
+        if (reason) reject(events, command, reason);
+      } else if (command.kind === "recruit") {
+        const result = recruitCandidate(state, command.candidate, events);
+        if (!("actor" in result)) reject(events, command, result.reason);
+      } else if (command.kind === "invite") {
+        const result = inviteNewcomer(state, events);
+        if (!("actor" in result) && !result.refused) reject(events, command, result.reason);
+      } else if (state.newcomer) {
+        dismissNewcomer(state, events);
+      } else {
+        reject(events, command, "nobody is waiting");
+      }
       return;
     }
     default: {

@@ -1,0 +1,212 @@
+// Getting companions and losing the hero (plan.md Slice 4,
+// S4-T1): the starting candidate pool picks, arrivals, the
+// simplified join persuasion roll, and the death takeover. The
+// decision loop that runs companions once they are in the party is
+// sim/party-ai.ts. Ported simplified from engine/actors/gen.js and
+// actor.js promoteNext; bonds/conduct land in S4-T3.
+
+import {
+  ARRIVALS, ASK_WAIT_STEPS, BACKGROUNDS, COUNTER_BAND, DECISION_INTERVAL_STEPS,
+  NEWCOMER_STAYS_STEPS, PARTY_CAP, PICK_CAP, arrivalChance, candidatePool,
+  generateCandidate, joinAcceptChance,
+} from "../rules/companions.ts";
+import type { ArrivalKind, Candidate, Stance } from "../rules/companions.ts";
+import { passable } from "../rules/terrain.ts";
+import { STEPS_PER_DAY, dayAtStep } from "../rules/time-scale.ts";
+import { weatherOfDay } from "../rules/weather.ts";
+import { COMPANION_SPEED, HERO_SPEED } from "./constants.ts";
+import type { SimEvent } from "./events.ts";
+import { addItem } from "./inventory.ts";
+import { clearMovement } from "./movement.ts";
+import { nextFloat } from "./rng.ts";
+import type { ActorState, SimState } from "./state.ts";
+import { allocateId, companionsOf, heroOf, livingParty, makeActor } from "./state.ts";
+
+// A passable spot beside an actor, for a joiner to stand on.
+function besideSpot(state: SimState, actor: ActorState): { x: number; y: number } {
+  const offsets: [number, number][] = [
+    [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, 2],
+  ];
+  for (const [dx, dy] of offsets) {
+    const x = actor.x + dx;
+    const y = actor.y + dy;
+    if (passable(state.world, Math.floor(x), Math.floor(y)) &&
+        !state.actors.some((a) => !a.dead && Math.hypot(a.x - x, a.y - y) < 0.5)) {
+      return { x, y };
+    }
+  }
+  return { x: actor.x, y: actor.y };
+}
+
+// Add a companion to the party at a spot, or null at the living
+// cap. Same actor shape, movement, action, needs and pack code as
+// the hero; speed 1.9 (plan.md 12.4).
+export function addCompanion(
+  state: SimState,
+  candidate: Candidate,
+  x: number,
+  y: number,
+  stance: Stance,
+  events: SimEvent[],
+): ActorState | null {
+  if (livingParty(state).length >= PARTY_CAP) return null;
+  const player = state.players[0];
+  const actor = makeActor(
+    allocateId(state), player?.id ?? null, "companion", x, y, COMPANION_SPEED, candidate.name,
+  );
+  actor.background = candidate.background;
+  actor.traits = [...candidate.traits];
+  actor.skillXp = { ...(BACKGROUNDS[candidate.background]?.xp ?? {}) };
+  actor.stance = stance;
+  // Stagger first decisions so the party never decides in one step.
+  actor.decideStep = state.step + (actor.id % DECISION_INTERVAL_STEPS);
+  state.actors.push(actor);
+  player?.companionIds.push(actor.id);
+  events.push({ type: "companionJoined", actor: actor.id, name: actor.name });
+  return actor;
+}
+
+export type JoinResult = { actor: ActorState } | { reason: string; refused?: boolean };
+
+// Pick from the starting pool (day one only, at most PICK_CAP
+// living companions): they wash up beside the hero and follow.
+export function recruitCandidate(state: SimState, index: number, events: SimEvent[]): JoinResult {
+  const hero = heroOf(state);
+  if (!hero || hero.dead) return { reason: "nobody to recruit to" };
+  if (state.step >= STEPS_PER_DAY) return { reason: "the starting pool has moved on" };
+  const candidate = candidatePool(state.seed)[index];
+  if (!candidate) return { reason: `no candidate ${index}` };
+  if (state.actors.some((a) => a.name === candidate.name)) {
+    return { reason: `${candidate.name} is already with you` };
+  }
+  if (companionsOf(state).length >= PICK_CAP) return { reason: "the party is full" };
+  const spot = besideSpot(state, hero);
+  const actor = addCompanion(state, candidate, spot.x, spot.y, "follow", events);
+  return actor ? { actor } : { reason: "the party is full" };
+}
+
+// Roll an arrival trigger (old gen.js rollArrival). Ashore only
+// after a storm night; wreck/cave triggers arrive with exploration
+// sites. On success the newcomer waits beside the hero. Fixed draw
+// order: chance, then generation, so seeded replays match.
+export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent[]): boolean {
+  const hero = heroOf(state);
+  if (!hero || hero.dead) return false;
+  if (kind === "ashore") {
+    const day = dayAtStep(state.step);
+    const stormy = (d: number): boolean =>
+      d >= 1 && ["storm", "thunder"].includes(weatherOfDay(state.seed, d));
+    if (!stormy(day) && !stormy(day - 1)) return false;
+  }
+  const chance = arrivalChance(kind, livingParty(state).length, state.newcomer !== null);
+  if (!chance || nextFloat(state) >= chance) return false;
+  const candidate = generateCandidate(
+    () => nextFloat(state),
+    state.actors.map((a) => a.name),
+  );
+  const spot = besideSpot(state, hero);
+  state.newcomer = {
+    kind,
+    name: candidate.name,
+    background: candidate.background,
+    traits: candidate.traits,
+    x: spot.x,
+    y: spot.y,
+    arrivedStep: state.step,
+    leavesStep: state.step + NEWCOMER_STAYS_STEPS,
+    askWaitStep: 0,
+    counter: false,
+  };
+  events.push({ type: "newcomerArrived", name: candidate.name, arrival: kind });
+  return true;
+}
+
+// Invite the waiting newcomer: the simplified persuasion roll
+// (rules/companions.ts). Accept joins in work stance with the
+// arrival needs and pack; a counter joins on their terms (guard)
+// when invited again; a refusal waits, then moves on.
+export function inviteNewcomer(state: SimState, events: SimEvent[]): JoinResult {
+  const newcomer = state.newcomer;
+  const hero = heroOf(state);
+  if (!newcomer) return { reason: "nobody is waiting" };
+  if (!hero || hero.dead) return { reason: "nobody to invite them" };
+  if (livingParty(state).length >= PARTY_CAP) {
+    return { reason: `the party is full; ${newcomer.name} waits, for now` };
+  }
+  if (state.step < newcomer.askWaitStep) {
+    return { reason: `${newcomer.name} has just answered; give them a moment` };
+  }
+  const def = ARRIVALS[newcomer.kind];
+  const needs = { hunger: def.hunger, thirst: def.thirst, warmth: 80, energy: def.energy };
+  if (!newcomer.counter) {
+    const chance = joinAcceptChance(newcomer.traits, needs, 0);
+    const roll = nextFloat(state);
+    if (roll >= chance) {
+      const counter = roll < chance + COUNTER_BAND;
+      newcomer.counter = counter;
+      newcomer.askWaitStep = state.step + ASK_WAIT_STEPS;
+      events.push({ type: "companionRefused", name: newcomer.name, counter });
+      return { refused: true, reason: counter
+        ? `${newcomer.name} will camp at the edge first; invite again to accept`
+        : `${newcomer.name} will not join yet` };
+    }
+  }
+  const stance: Stance = newcomer.counter ? "guard" : "work";
+  const actor = addCompanion(state, newcomer, newcomer.x, newcomer.y, stance, events);
+  if (!actor) return { reason: "the party is full" };
+  actor.needs.hunger = def.hunger;
+  actor.needs.thirst = def.thirst;
+  actor.needs.energy = def.energy;
+  for (const [item, count] of Object.entries(def.inv)) addItem(state, actor, item, count, events);
+  state.newcomer = null;
+  return { actor };
+}
+
+export function dismissNewcomer(state: SimState, events: SimEvent[]): JoinResult {
+  const newcomer = state.newcomer;
+  if (!newcomer) return { reason: "nobody is waiting" };
+  state.newcomer = null;
+  events.push({ type: "newcomerLeft", name: newcomer.name });
+  return { reason: `${newcomer.name} was turned away and moved on alone` };
+}
+
+// Per-step arrival bookkeeping: a waiting newcomer who was refused
+// or ignored moves on; at each dawn the ashore trigger rolls.
+export function updateArrivals(state: SimState, events: SimEvent[]): void {
+  if (state.newcomer && state.step >= state.newcomer.leavesStep) {
+    events.push({ type: "newcomerLeft", name: state.newcomer.name });
+    state.newcomer = null;
+  }
+  if (state.step > 0 && state.step % STEPS_PER_DAY === 0) {
+    rollArrival(state, "ashore", events);
+  }
+}
+
+// The hero is dead but a companion lives: the first living
+// companion takes over as the controlled character (old
+// promoteNext). They move to the front so actors[0] stays the
+// controlled character, start clean (task, queue and order
+// dropped), and the player slot follows them. The dead stay in
+// actors[]; they stay dead. Returns the new hero, or null.
+export function promoteNext(state: SimState, events: SimEvent[]): ActorState | null {
+  const hero = heroOf(state);
+  if (!hero || !hero.dead) return null;
+  const index = state.actors.findIndex((a) => !a.dead);
+  if (index < 0) return null;
+  const [next] = state.actors.splice(index, 1) as [ActorState];
+  state.actors.unshift(next);
+  next.kind = "hero";
+  next.speed = HERO_SPEED;
+  next.task = null;
+  next.queue = [];
+  next.order = null;
+  next.stance = "follow";
+  clearMovement(next);
+  const player = state.players[0];
+  if (player) {
+    player.actorId = next.id;
+    player.companionIds = state.actors.slice(1).filter((a) => !a.dead).map((a) => a.id);
+  }
+  events.push({ type: "tookOver", actor: next.id, name: next.name });
+  return next;
+}
