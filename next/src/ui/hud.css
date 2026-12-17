@@ -379,3 +379,40 @@
 .hud-ai-field { flex: 1.4; }
 .hud-ai-check { width: 26px; height: 26px; accent-color: var(--lamp); }
 .hud-row[hidden] { display: none; }
+
+/* Escape status/panels, end screen, creation (S6-T1 part B). */
+.hud-escape { pointer-events: none; }
+.hud-escape-status {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 168px);
+  left: calc(env(safe-area-inset-left) + 12px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  font-size: 12px; line-height: 1.35; opacity: 0.92;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.55);
+}
+.hud-escape-panel {
+  position: absolute;
+  left: 8px; right: 8px;
+  bottom: calc(env(safe-area-inset-bottom) + 168px);
+  max-height: 40dvh; overflow-y: auto;
+  background: rgba(24, 28, 24, 0.88);
+  border-radius: 14px; padding: 10px 12px;
+  pointer-events: auto;
+}
+.hud-escape-panel[hidden] { display: none; }
+.hud-end, .hud-create {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  background: rgba(10, 14, 18, 0.55);
+  pointer-events: auto; z-index: 5;
+}
+.hud-end[hidden], .hud-create[hidden] { display: none; }
+.hud-end-card {
+  max-width: min(92vw, 420px); max-height: 88dvh; overflow-y: auto;
+  background: rgba(24, 28, 24, 0.94);
+  border-radius: 16px; padding: 18px;
+  display: grid; gap: 8px;
+}
+.hud-end-title { margin: 0; font-size: 22px; }
+.hud-end-line { margin: 0; line-height: 1.45; }
+.hud-create-card .hud-seed { width: 100%; }

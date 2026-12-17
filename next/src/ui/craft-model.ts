@@ -70,6 +70,17 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "plant", name: "Plant berries", cost: { berries: 2 } },
     { recipe: "harvest", name: "Harvest the garden", cost: {} },
     { recipe: "bench", name: "Build a workbench", cost: BUILDINGS.bench?.make ?? {} },
+    // Drying/curing, bed, raft, rescue (S6-T1 part B).
+    { recipe: "bed", name: "Make a bed of leaves", cost: { leaves: 4 } },
+    { recipe: "dry", name: "Hang raw food to dry", cost: {} },
+    { recipe: "collect", name: "Collect dried food", cost: {} },
+    { recipe: "salt", name: "Boil seawater for salt", cost: {} },
+    { recipe: "cure", name: "Salt raw food", cost: {} },
+    { recipe: "signal", name: "Light a signal fire", cost: { wood: WOOD.signal } },
+    { recipe: "flash", name: "Flash the signal mirror", cost: {} },
+    { recipe: "raft", name: "Assemble / mend the raft", cost: { raftpart: 3 } },
+    { recipe: "enlarge", name: "Enlarge the raft (room for three)",
+      cost: { raftpart: 2, rope: 1 } },
   ];
   entries.push(...buildEntries);
   for (const site of state.entities) {

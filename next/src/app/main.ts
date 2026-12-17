@@ -26,7 +26,7 @@ import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
-import { createNightScenario, createPartyScenario, createSleepScenario, createWalkScenario, createWeatherScenario, createCampScenario } from "./scenario.ts";
+import { createCampScenario, createNightScenario, createPartyScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
 function seedFromUrl(params: URLSearchParams): number {
   const raw = params.get("seed");
@@ -63,11 +63,12 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const platform = createBrowserPlatform();
   const scenarioName = params.get("scenario");
-  const inScenario = ["walk", "sleep", "weather", "night", "party", "camp"].includes(scenarioName ?? "");
+  const inScenario = ["walk", "sleep", "weather", "night", "party", "camp", "raft"].includes(scenarioName ?? "");
 
   let state: SimState;
   let loadNotice: string | null = null;
   let saveBlocked = false;
+  let freshGame = false; // creation sheet on a new island (S6-T1 part B)
   if (params.has("seed") || inScenario) {
     state = createState(seedFromUrl(params));
   } else {
@@ -87,25 +88,25 @@ async function main(): Promise<void> {
       }
     } else {
       state = createState(seedFromUrl(params));
+      freshGame = true;
     }
   }
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
-  const queue = createCommandQueue();
-  const renderer = new Renderer(canvas);
+  const queue = createCommandQueue(); const renderer = new Renderer(canvas);
   const scenario = scenarioName === "walk" ? createWalkScenario(state)
     : scenarioName === "sleep" ? createSleepScenario(state)
     : scenarioName === "weather" ? createWeatherScenario(state)
     : scenarioName === "night" ? createNightScenario(state)
     : scenarioName === "party" ? createPartyScenario(state)
-    : scenarioName === "camp" ? createCampScenario(state) : null;
+    : scenarioName === "camp" ? createCampScenario(state)
+    : scenarioName === "raft" ? createRaftScenario(state) : null;
   const wiring = inScenario ? null : await createDirectorWiring({
     storage: platform.storage, getState: () => state,
     enqueue: (command) => enqueueCommand(queue, command) });
   const director = wiring?.controller ?? null;
 
   const saveNow = (): void => {
-    if (inScenario || saveBlocked) return;
-    void platform.storage.set(SAVE_KEY, serializeSave(state));
+    if (!inScenario && !saveBlocked) void platform.storage.set(SAVE_KEY, serializeSave(state));
   };
   const hud = createHud(hudRoot, heroId, {
     onCommand: (command) => {
@@ -125,15 +126,18 @@ async function main(): Promise<void> {
     directorConfig: () => wiring?.config() ?? DEFAULT_CONFIG,
     onDirectorConfig: (config) => wiring?.setConfig(config),
     onSay: (text) => director?.say(text),
+    onCreateCharacter: (sheet) => {
+      if (sheet) enqueueCommand(queue, { kind: "createCharacter", actor: heroId(), sheet });
+      resumeLoop(loop);
+    },
   });
   if (loadNotice) hud.notice(loadNotice);
 
-  let manual: Camera | null = null;
-  let lastFrame: FrameInfo | null = null;
+  let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   const prev = snapshotActors(state, {});
   const loop = createLoopState();
-  let hudAt = 0;
-  let autosaveAt = performance.now() + AUTOSAVE_MS;
+  if (freshGame && !inScenario) { pauseLoop(loop); hud.showCreation(); }
+  let hudAt = 0; let autosaveAt = performance.now() + AUTOSAVE_MS;
 
   const setManual = (cam: Camera | null): void => {
     manual = cam;
@@ -143,11 +147,10 @@ async function main(): Promise<void> {
 
   // within a thumb's radius, front-most winning near-ties. Pick
   // centres sit where the thing is drawn (a tree's canopy, not its
-  // tile centre), in world px above the ground point.
   const PICK_LIFT: Record<string, number> = {
     tree: 12, bush: 4, rocks: 6, water: 0, swamp: 2, campfire: 4, item: 3, animal: 4,
     trap: 3, dog: 5, shelter: 8, rack: 6, storage: 2, firepit: 3,
-    lookout: 14, garden: 2, bench: 5, site: 6,
+    lookout: 14, garden: 2, bench: 5, site: 6, bed: 3, raft: 6,
   };
   const PICK_RADIUS_PX = 40;
   const pickEntity = (point: Point): number | null => {
@@ -184,11 +187,11 @@ async function main(): Promise<void> {
     trap: "Trap", dog: "Dog", shelter: "Shelter", rack: "Drying rack",
     storage: "Storage pit", firepit: "Firepit", lookout: "Lookout",
     garden: "Garden plot", bench: "Workbench", site: "Found place",
+    bed: "Bed of leaves", raft: "Raft",
   };
 
   // The long-press menu: the entity's actions (obvious first), each a
   // button issuing an interact order with that action. The world
-  // keeps running while it is open; a tap elsewhere closes it.
   const showMenu = (entityId: number, point: Point): void => {
     if (!menu) return;
     const entity = state.entities.find((e) => e.id === entityId);
@@ -207,6 +210,9 @@ async function main(): Promise<void> {
       planted: entity.plantedStep >= 0,
       ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
       looted: entity.looted,
+      dryingReady: entity.drying.some((b) => state.step >= b.doneStep),
+      dryingCount: entity.drying.length,
+      hull: entity.hull, size: entity.size,
     });
     if (!actions.length) return;
     menu.replaceChildren();
@@ -237,9 +243,8 @@ async function main(): Promise<void> {
     menu.style.top = `${above >= 8 ? above : Math.min(window.innerHeight - height - 8, point.y + 14)}px`;
   };
 
-  const resize = (): void => {
+  const resize = (): void =>
     renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
-  };
   resize();
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", resize);
@@ -285,8 +290,7 @@ async function main(): Promise<void> {
   const SIM_SAMPLES = 8192;
   const simStepMs = new Float64Array(SIM_SAMPLES);
   const drawMs = new Float64Array(SIM_SAMPLES);
-  let simSampleCount = 0;
-  let drawSampleCount = 0;
+  let simSampleCount = 0; let drawSampleCount = 0;
 
   const frame = (nowMs: number): void => {
     requestAnimationFrame(frame);
@@ -335,8 +339,7 @@ async function main(): Promise<void> {
 
   // Debug/perf handle (read-only).
   const debug = {
-    get step() { return state.step; },
-    get seed() { return state.seed; },
+    get step() { return state.step; }, get seed() { return state.seed; },
     hero: () => {
       const hero = state.actors[0];
       return hero
@@ -350,11 +353,10 @@ async function main(): Promise<void> {
         : null;
     },
     entities: (kind?: string) => state.entities.filter((e) => !kind || e.kind === kind)
-      .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, lit: e.lit, fuelSteps: e.fuelSteps })),
-    party: () => state.actors.map((a) => ({
-      id: a.id, name: a.name, kind: a.kind, stance: a.stance, queue: a.queue.length,
-      task: a.task ? `${a.task.act} — ${a.task.reason}` : null, x: a.x, y: a.y, dead: a.dead,
-    })),
+      .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, lit: e.lit, fuelSteps: e.fuelSteps, signal: e.signal, hull: e.hull, size: e.size })),
+    party: () => state.actors.map((a) => ({ id: a.id, name: a.name, kind: a.kind,
+      stance: a.stance, queue: a.queue.length, x: a.x, y: a.y, dead: a.dead,
+      task: a.task ? `${a.task.act} — ${a.task.reason}` : null })),
     command: (command: Command): void => enqueueCommand(queue, command),
     director: () => ({
       pending: director?.pending ?? false,
@@ -365,10 +367,11 @@ async function main(): Promise<void> {
       config: wiring ? { ...wiring.config(), key: undefined,
         hasKey: wiring.config().key.length > 0 } : null,
     }),
-    hash: () => hashState(state),
-    timeScale: () => timeScaleFor(state),
+    hash: () => hashState(state), timeScale: () => timeScaleFor(state),
     openSheet: (name: "bag" | "craft" | "party" | "journal" | "menu" | null) => hud.openSheet(name),
     saveText: () => serializeSave(state),
+    escape: () => ({ over: state.escape.over, ending: state.escape.ending,
+      signals: state.escape.signalDays, rescue: state.escape.rescue }),
     perf: {
       // Sim step durations since the last reset, oldest first.
       simStepMs: (): number[] => {
@@ -394,5 +397,4 @@ async function main(): Promise<void> {
   };
   (window as unknown as { __plcgame: typeof debug }).__plcgame = debug;
 }
-
 void main();

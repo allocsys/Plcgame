@@ -9,7 +9,7 @@ import { drawAnimal } from "./animals.ts";
 import { drawDog, drawPredator, drawTrap } from "./creatures.ts";
 import { garmentDef } from "../rules/gear.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
-import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
+import { drawCampfire, drawGroundItem, drawMirrorGlint, drawProgressRing, drawRescueBoat } from "./entities.ts";
 import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
 import { drawHero, drawNameTag, drawRing, drawTargetMarker } from "./figure.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
@@ -114,6 +114,9 @@ export function buildDynamicItems(
         level: entity.level, planted: entity.plantedStep >= 0,
         ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
         looted: entity.looted, species: entity.species,
+        drying: entity.drying.length,
+        dryingReady: entity.drying.some((b) => state.step >= b.doneStep),
+        hull: entity.hull, size: entity.size,
       };
       items.push({
         band: Math.floor(entity.x) + Math.floor(entity.y),
@@ -129,13 +132,14 @@ export function buildDynamicItems(
     if (p.x + 24 * s < vp.x || p.x - 24 * s > vp.x + vp.width ||
         py + 8 * s < vp.y || py - 24 * s > vp.y + vp.height) continue;
     const lit = entity.lit;
+    const signal = entity.signal;
     const fuelShare = entity.fuelSteps / FIRE_BURN_STEPS;
     items.push({
       band: Math.floor(entity.x) + Math.floor(entity.y),
       rect: { x: p.x - 18 * s, y: py - 18 * s, width: 36 * s, height: 26 * s },
       draw: () =>
         entity.kind === "campfire"
-          ? drawCampfire(x, { x: p.x, y: py }, s, t, lit, fuelShare)
+          ? drawCampfire(x, { x: p.x, y: py }, s, t, lit, fuelShare, signal)
           : drawGroundItem(x, { x: p.x, y: py }, s, t),
     });
   }
@@ -199,6 +203,29 @@ export function buildDynamicItems(
         }
       },
     });
-  }  items.sort((a, b) => a.band - b.band);
+  }  // Rescue boat waiting at the signal point + mirror glint
+  // while flashing (S6-T1 part B): cheap shapes, no sprites.
+  const boat = state.escape.rescue;
+  if (boat) {
+    const p = toScreen(v, boat.x, boat.y);
+    const py = p.y - up(rows, Math.floor(boat.x), Math.floor(boat.y));
+    items.push({
+      band: Math.floor(boat.x) + Math.floor(boat.y) + 1,
+      occlude: false,
+      rect: { x: p.x - 20 * s, y: py - 22 * s, width: 40 * s, height: 30 * s },
+      draw: () => drawRescueBoat(x, { x: p.x, y: py }, s, t),
+    });
+  }
+  if (hero?.action?.actionId === "flash" && heroAt) {
+    const p = toScreen(v, heroAt.x, heroAt.y);
+    const py = p.y - up(rows, Math.floor(heroAt.x), Math.floor(heroAt.y));
+    items.push({
+      band: Math.floor(heroAt.x) + Math.floor(heroAt.y) + 2,
+      occlude: false,
+      rect: { x: p.x - 14 * s, y: py - 34 * s, width: 28 * s, height: 28 * s },
+      draw: () => drawMirrorGlint(x, { x: p.x, y: py }, s, t),
+    });
+  }
+  items.sort((a, b) => a.band - b.band);
   return items;
 }

@@ -20,6 +20,7 @@ export function drawCampfire(
   t: number,
   lit: boolean,
   fuelShare: number,
+  signal = false,
 ): void {
   ell(x, p.x, p.y + 1.2 * s, 8 * s, 3 * s, "rgba(0,0,0,.28)");
   if (lit) {
@@ -59,6 +60,15 @@ export function drawCampfire(
   tongue(-2.2, 7.5, 2.2, "rgba(245,150,50,.92)", 2.1);
   tongue(2.2, 8.5, 2.2, "rgba(245,170,60,.92)", 4.2);
   tongue(0, 6, 1.7, "rgba(255,215,120,.95)", 1.3);
+  // Signal fire: a tall smoke column ships can read (S6-T1 B).
+  if (signal) {
+    for (let n = 0; n < 5; n++) {
+      const ph = (t * 0.16 + n / 5) % 1;
+      ell(x, p.x + Math.sin(t * 0.9 + n * 1.7) * (1 + ph * 3) * s + ph * 5 * s,
+        p.y - (12 + ph * 34) * s, (2 + ph * 4.4) * s, (1.6 + ph * 3.4) * s,
+        `rgba(70,72,78,${(0.42 * (1 - ph)).toFixed(3)})`);
+    }
+  }
   // Embers rising.
   for (let n = 0; n < 3; n++) {
     const ph = (t * 0.45 + n / 3) % 1;
@@ -112,4 +122,35 @@ export function drawProgressRing(x: Ctx, p: Point, s: number, progress: number):
     x.lineCap = "butt";
   }
   ell(x, p.x, cy, 1 * s, 1 * s, "rgba(240,231,211,.9)");
+}
+
+// The rescue boat waiting offshore of the signal point.
+export function drawRescueBoat(x: Ctx, p: Point, s: number, t: number): void {
+  const bob = Math.sin(t * 1.8) * 0.8 * s;
+  const y = p.y + bob;
+  ell(x, p.x, y + 3.4 * s, 15 * s, 3.4 * s, "rgba(0,0,0,.3)");
+  poly(x, [
+    { x: p.x - 14 * s, y: y - 2 * s }, { x: p.x + 14 * s, y: y - 2 * s },
+    { x: p.x + 9 * s, y: y + 3.6 * s }, { x: p.x - 9 * s, y: y + 3.6 * s },
+  ], "#5d6e7a");
+  poly(x, [
+    { x: p.x - 14 * s, y: y - 2 * s }, { x: p.x + 14 * s, y: y - 2 * s },
+    { x: p.x + 12 * s, y: y - 0.4 * s }, { x: p.x - 12 * s, y: y - 0.4 * s },
+  ], "#7d8f9c");
+  line(x, { x: p.x, y: y - 2 * s }, { x: p.x, y: y - 17 * s }, "#6b4a2e", 1.4 * s);
+  poly(x, [
+    { x: p.x, y: y - 17 * s }, { x: p.x + 7.6 * s, y: y - 4 * s },
+    { x: p.x, y: y - 4 * s },
+  ], "rgba(240,236,224,.95)");
+}
+
+// Sun glint off the signal mirror while flashing.
+export function drawMirrorGlint(x: Ctx, p: Point, s: number, t: number): void {
+  const cy = p.y - 24 * s;
+  const r = (5 + Math.sin(t * 10) * 1.6) * s;
+  ell(x, p.x, cy, r, r, "rgba(255,244,190,.85)");
+  line(x, { x: p.x - r * 1.7, y: cy }, { x: p.x + r * 1.7, y: cy },
+    "rgba(255,244,190,.8)", 1.2 * s);
+  line(x, { x: p.x, y: cy - r * 1.7 }, { x: p.x, y: cy + r * 1.7 },
+    "rgba(255,244,190,.8)", 1.2 * s);
 }
