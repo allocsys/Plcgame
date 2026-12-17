@@ -1,0 +1,35 @@
+import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
+
+// Everything a player, companion AI, director or (later) remote client does is
+// a command, applied at the start of a step (plan.md 6.3). UI and renderer
+// code never edit state directly.
+export type Command =
+  | { kind: "moveTo"; actor: ActorId; x: number; y: number }
+  | { kind: "interact"; actor: ActorId; target: EntityId }
+  | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId }
+  | { kind: "stop"; actor: ActorId }
+  | { kind: "use"; actor: ActorId; item: ItemId }
+  | { kind: "craft"; actor: ActorId; recipe: RecipeId }
+  | { kind: "say"; actor: ActorId; text: string };
+
+export type CommandKind = Command["kind"];
+
+// FIFO queue between producers (input, AI, director) and the sim step.
+// The queue lives outside the sim state; commands enter state only via step().
+export interface CommandQueue {
+  pending: Command[];
+}
+
+export function createCommandQueue(): CommandQueue {
+  return { pending: [] };
+}
+
+export function enqueueCommand(queue: CommandQueue, command: Command): void {
+  queue.pending.push(command);
+}
+
+export function drainCommands(queue: CommandQueue): Command[] {
+  const drained = queue.pending;
+  queue.pending = [];
+  return drained;
+}

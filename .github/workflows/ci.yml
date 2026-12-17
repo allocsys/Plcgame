@@ -28,12 +28,12 @@ jobs:
     # Draft PRs wait until they are marked ready.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      # No dependencies and no lockfile, so there is nothing to cache; Node comes from the runner tool cache.
+      # Node comes from the runner tool cache; next/ dependencies install with npm ci below.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -41,3 +41,9 @@ jobs:
         run: node scripts/check.mjs
       - name: Unit tests
         run: node --test "tests/**/*.test.mjs"
+      - name: Install next dependencies
+        working-directory: next
+        run: npm ci
+      - name: Check next (typecheck, tests, boundary)
+        working-directory: next
+        run: npm run check
