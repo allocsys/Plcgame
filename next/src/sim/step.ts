@@ -22,7 +22,7 @@ import { updateMood } from "./mood.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith, updateRelations } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
-import { STANCES } from "../rules/companions.ts";
+import { HERO_IDLE_STEPS, STANCES } from "../rules/companions.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
 
@@ -129,6 +129,10 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
     reject(events, command, "actor is dead");
     return;
   }
+  // Hero autonomy (#8): any command to the hero is the player's hand
+  // on the controls, so the idle delay starts over (a stop clears his
+  // auto task and he stays put for the delay).
+  if (actor.id === state.actors[0]?.id) actor.decideStep = state.step + HERO_IDLE_STEPS;
   switch (command.kind) {
     case "moveTo": {
       if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) {
