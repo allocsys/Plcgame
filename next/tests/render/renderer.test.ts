@@ -1,0 +1,69 @@
+// Renderer composite test (S1-T9): a warm frame blits the sea and the
+// composited scene once each, plus only the front bands intersecting the
+// hero rect for occlusion — never every band. A fake canvas records the
+// drawImage calls; all other context methods are no-ops.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Renderer } from "../../src/render/renderer.ts";
+import { createState } from "../../src/sim/state.ts";
+
+interface FakeCanvas {
+  width: number;
+  height: number;
+  blits: number;
+  getContext: () => unknown;
+}
+
+function fakeCanvas(width: number, height: number): FakeCanvas {
+  const canvas: FakeCanvas = {
+    width,
+    height,
+    blits: 0,
+    getContext: () =>
+      new Proxy(
+        {
+          createLinearGradient: () => ({ addColorStop: () => undefined }),
+          drawImage: () => {
+            canvas.blits += 1;
+          },
+        } as Record<string, unknown>,
+        {
+          get: (target, prop) =>
+            prop in target ? target[prop as string] : () => undefined,
+          set: () => true,
+        },
+      ),
+  };
+  return canvas;
+}
+
+test("warm frame is one scene blit plus small occlusion repaint", () => {
+  const state = createState(7);
+  const hero = state.actors[0] as { id: number; x: number; y: number; facing: number };
+  const main = fakeCanvas(0, 0);
+  let made = 0;
+  const renderer = new Renderer(
+    main as unknown as HTMLCanvasElement,
+    (width, height) => {
+      made += 1;
+      return fakeCanvas(width, height) as unknown as HTMLCanvasElement;
+    },
+  );
+  renderer.resize(390, 844, 2);
+  const input = {
+    prev: { [hero.id]: { x: hero.x, y: hero.y, facing: hero.facing } },
+    curr: state,
+    alpha: 0.5,
+    manual: null,
+    time: 1,
+  };
+  assert.ok(renderer.draw(input), "first frame draws");
+  const madeAfterWarm = made;
+  assert.ok(madeAfterWarm > 10, "cache built band canvases plus scene");
+  main.blits = 0;
+  assert.ok(renderer.draw(input), "second frame draws");
+  assert.equal(made, madeAfterWarm, "warm frame builds no canvases");
+  // Scene (sea baked in) + front bands over the hero rect only. The
+  // pre-S1-T9 renderer blitted all 47 bands here.
+  assert.ok(main.blits >= 1 && main.blits <= 15, `warm frame blits: ${main.blits}`);
+});

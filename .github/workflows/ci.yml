@@ -28,7 +28,8 @@ jobs:
     # Draft PRs wait until they are marked ready.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 15, not 10: the perf gate adds a 60 s throttled run plus a Vite build.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,3 +48,18 @@ jobs:
       - name: Check next (typecheck, tests, boundary)
         working-directory: next
         run: npm run check
+      # Perf gate (S1-T9, plan.md 12.9): playwright-core drives a system
+      # Chrome. The runner image ships google-chrome; fall back to
+      # playwright's Chromium download if it ever stops doing so.
+      - name: Locate Chrome for the perf gate
+        run: |
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
+          if [ -n "$chrome" ]; then
+            echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+            "$chrome" --version
+          else
+            cd next && npx playwright-core install --with-deps chromium
+          fi
+      - name: Perf gate next (throttled headless Chrome)
+        working-directory: next
+        run: npm run perf

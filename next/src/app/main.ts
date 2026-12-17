@@ -48,9 +48,22 @@ function clockText(stepCount: number): string {
   return `Day ${day} · ${hh}:${mm}`;
 }
 
-function snapshotActors(state: ReturnType<typeof createState>): Record<number, ActorSnapshot> {
-  const snap: Record<number, ActorSnapshot> = {};
-  for (const actor of state.actors) snap[actor.id] = { x: actor.x, y: actor.y, facing: actor.facing };
+// Reused snapshot objects, mutated per step: interpolation only reads the
+// previous positions, so the frame loop allocates nothing here (S1-T9).
+function snapshotActors(
+  state: ReturnType<typeof createState>,
+  snap: Record<number, ActorSnapshot>,
+): Record<number, ActorSnapshot> {
+  for (const actor of state.actors) {
+    const existing = snap[actor.id];
+    if (existing) {
+      existing.x = actor.x;
+      existing.y = actor.y;
+      existing.facing = actor.facing;
+    } else {
+      snap[actor.id] = { x: actor.x, y: actor.y, facing: actor.facing };
+    }
+  }
   return snap;
 }
 
@@ -70,9 +83,10 @@ function main(): void {
 
   let manual: Camera | null = null;
   let lastFrame: FrameInfo | null = null;
-  let prev = snapshotActors(state);
+  const prev = snapshotActors(state, {});
   const loop = createLoopState();
   let hudAt = 0;
+  let hudHtml = "";
 
   const setManual = (cam: Camera | null): void => {
     manual = cam;
@@ -108,6 +122,14 @@ function main(): void {
     else pauseLoop(loop);
   });
 
+  // Per-step sim timings for the perf gate (S1-T9), in a fixed ring buffer:
+  // two performance.now() calls per sim step, no allocation in the loop.
+  const SIM_SAMPLES = 8192;
+  const simStepMs = new Float64Array(SIM_SAMPLES);
+  const drawMs = new Float64Array(SIM_SAMPLES);
+  let simSampleCount = 0;
+  let drawSampleCount = 0;
+
   const frame = (nowMs: number): void => {
     requestAnimationFrame(frame);
     const { steps, alpha } = frameAdvance(loop, nowMs);
@@ -116,9 +138,13 @@ function main(): void {
       if (command) enqueueCommand(queue, command);
     }
     for (let n = 0; n < steps; n++) {
-      prev = snapshotActors(state);
+      snapshotActors(state, prev);
+      const started = performance.now();
       step(state, n === 0 ? drainCommands(queue) : []);
+      simStepMs[simSampleCount % SIM_SAMPLES] = performance.now() - started;
+      simSampleCount += 1;
     }
+    const drawStarted = performance.now();
     lastFrame = renderer.draw({
       prev,
       curr: state,
@@ -126,11 +152,18 @@ function main(): void {
       manual,
       time: nowMs / 1000,
     });
-    // HUD a few times a second, never per frame (plan.md 9.1).
+    drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
+    drawSampleCount += 1;
+    // HUD a few times a second, never per frame (plan.md 9.1), and only
+    // rewritten when the text actually changes.
     if (clock && nowMs - hudAt > 250) {
       hudAt = nowMs;
       const hint = scenario ? "Walking scenario" : "Tap ground to walk";
-      clock.innerHTML = `${clockText(state.step)}<span class="hint">${hint}</span>`;
+      const html = `${clockText(state.step)}<span class="hint">${hint}</span>`;
+      if (html !== hudHtml) {
+        hudHtml = html;
+        clock.innerHTML = html;
+      }
     }
   };
   requestAnimationFrame(frame);
@@ -149,6 +182,31 @@ function main(): void {
       return hero ? { x: hero.x, y: hero.y, order: hero.order?.kind ?? null } : null;
     },
     hash: () => hashState(state),
+    perf: {
+      // Sim step durations since the last reset, oldest first.
+      simStepMs: (): number[] => {
+        const count = Math.min(simSampleCount, SIM_SAMPLES);
+        const out: number[] = [];
+        for (let i = 0; i < count; i++) {
+          out.push(simStepMs[(simSampleCount - count + i) % SIM_SAMPLES] as number);
+        }
+        return out;
+      },
+      // Renderer.draw durations since the last reset (JS-side only; raster
+      // and compositing happen after it returns).
+      drawMs: (): number[] => {
+        const count = Math.min(drawSampleCount, SIM_SAMPLES);
+        const out: number[] = [];
+        for (let i = 0; i < count; i++) {
+          out.push(drawMs[(drawSampleCount - count + i) % SIM_SAMPLES] as number);
+        }
+        return out;
+      },
+      reset: (): void => {
+        simSampleCount = 0;
+        drawSampleCount = 0;
+      },
+    },
   };
   (window as unknown as { __plcgame: typeof debug }).__plcgame = debug;
 }
