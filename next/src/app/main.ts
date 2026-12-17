@@ -65,6 +65,7 @@ async function main(): Promise<void> {
   const freshGame = boot.freshGame; // creation sheet on a new island (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
   const queue = createCommandQueue(); const renderer = new Renderer(canvas);
+  renderer.adapt = params.get("adapt") !== "0";
   const scenario = scenarioName === "walk" ? createWalkScenario(state)
     : scenarioName === "sleep" ? createSleepScenario(state)
     : scenarioName === "weather" ? createWeatherScenario(state)
@@ -266,6 +267,9 @@ async function main(): Promise<void> {
   const simStepMs = new Float64Array(SIM_SAMPLES);
   const drawMs = new Float64Array(SIM_SAMPLES);
   let simSampleCount = 0; let drawSampleCount = 0;
+  // Lowest pixel ratio since boot (never reset): adaptive resolution
+  // dropping at any point means the full-resolution draw missed frames.
+  let minRatio = Number.POSITIVE_INFINITY;
 
   const frame = (nowMs: number): void => {
     requestAnimationFrame(frame);
@@ -299,6 +303,7 @@ async function main(): Promise<void> {
     });
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
+    minRatio = Math.min(minRatio, renderer.ratio);
     // HUD a few times a second, never per frame (plan.md 9.1); event
     // messages update it at once through pushEvents above.
     if (nowMs - hudAt > 250) {
@@ -365,6 +370,8 @@ async function main(): Promise<void> {
         return out;
       },
       reset: (): void => { simSampleCount = 0; drawSampleCount = 0; },
+      // Pixel ratio now and the lowest since boot.
+      pixelRatio: (): { now: number; min: number } => ({ now: renderer.ratio, min: minRatio }),
     },
   };
   (window as unknown as { __plcgame: typeof debug }).__plcgame = debug;

@@ -86,3 +86,13 @@ jobs:
         env:
           PERF_SCENARIOS: ${{ matrix.scenario }}
         run: npm run perf
+      # Same scenario with adaptive resolution off; budgets come from the
+      # fullRes block of perf-budget.json.
+      - name: Perf gate next at full resolution (${{ matrix.scenario }})
+        if: ${{ !cancelled() }}
+        working-directory: next
+        env:
+          PERF_SCENARIOS: ${{ matrix.scenario }}
+          PERF_ADAPT: "0"
+          PERF_SKIP_BUILD: "1"
+        run: npm run perf
