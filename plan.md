@@ -212,12 +212,12 @@ Planned for later: a long-running server (Vercel serverless cannot hold real-tim
 | Frame rate | 60 fps on a mid-range Android phone |
 | Sim step | about 10 ms or less per frame, worst case including catch-up steps |
 | Render | about 6 ms or less per frame |
-| Allocation in the steady-state loop | none (pooled entities, typed arrays, spatial hash for nearby queries, reused path buffers) |
+| Allocation in the steady-state loop | bounded: retained heap growth stays under 5 MB over 60 s of play (checked in CI). Entity lookups use a derived kind and grid index (`sim/spatial.ts`), not saved. State stays plain JSON, so there are no typed arrays or pooled entities; A* buffers are plain arrays on the actor's resumable search, allocated per search. |
 | HUD DOM updates | a few times a second, never per frame |
 
 - Fixed timestep with interpolation: a slow frame never changes game behaviour.
 - A performance gate in CI (from Slice 1) runs a scripted scenario in throttled headless Chrome and fails the PR when frame times exceed the budget (specification in section 12.9). Throttled Chrome is an approximation, so a real-phone check backs it up.
-- A steady-state allocation check bounds heap growth over a long run.
+- A steady-state allocation check bounds heap growth over a long run. It measures retained heap, not zero allocation. Typed arrays and entity pooling were dropped from the design (#254): state has to round-trip through JSON for saves, hashing and the resumable path search (6.2, 12.7), and measured sim step time (p95 about 1 ms) and heap growth (under 1 MB per minute) leave no problem to solve. Revisit if a larger world or a server tick shows one.
 
 ### 9.2 No reliance on the deployment
 
