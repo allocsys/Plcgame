@@ -47,6 +47,26 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+// A plain {name: number} record (pack, gear wear, skill xp):
+// junk entries drop instead of poisoning the sim with NaN.
+function cleanNumberRecord(value: unknown): Record<string, number> {
+  if (!isRecord(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (isFiniteNumber(entry)) out[key] = entry;
+  }
+  return out;
+}
+
+function cleanStats(value: unknown): ReturnType<typeof defaultStats> {
+  const base = defaultStats();
+  if (!isRecord(value)) return base;
+  for (const key of Object.keys(base) as (keyof typeof base)[]) {
+    if (isFiniteNumber(value[key])) base[key] = value[key] as number;
+  }
+  return base;
+}
+
 // Enough shape checking that a corrupt or foreign save is refused with
 // a message instead of crashing the first step. Fields the sim reads
 // every step are checked; the rest is plain data the step tolerates.
@@ -55,15 +75,37 @@ function stateShapeProblem(state: Record<string, unknown>): string | null {
   for (const field of ["seed", "rng", "step", "nextId"]) {
     if (!isFiniteNumber(state[field])) return `state.${field} is missing or not a number`;
   }
+  if (!Number.isInteger(state.step) || (state.step as number) < 0) {
+    return "state.step is not a whole step count";
+  }
+  if (!Number.isInteger(state.nextId) || (state.nextId as number) < 1) {
+    return "state.nextId is malformed";
+  }
   const world = state.world;
   if (!isRecord(world)) return "state.world is missing";
-  if (!isFiniteNumber(world.width) || !isFiniteNumber(world.height)) return "state.world size is missing";
+  if (!Number.isInteger(world.width) || !Number.isInteger(world.height) ||
+      (world.width as number) < 1 || (world.height as number) < 1) {
+    return "state.world size is missing";
+  }
   if (!Array.isArray(world.tiles) || world.tiles.some((row) => typeof row !== "string")) {
     return "state.world.tiles is not a list of rows";
   }
   if (world.tiles.length !== world.height) return "state.world.tiles does not match its height";
+  if (world.tiles.some((row) => (row as string).length !== world.width)) {
+    return "state.world.tiles does not match its width";
+  }
+  if (!Array.isArray(world.start) || world.start.length !== 2 ||
+      !world.start.every((n) => isFiniteNumber(n))) {
+    return "state.world.start is malformed";
+  }
   for (const field of ["players", "actors", "entities"]) {
     if (!Array.isArray(state[field])) return `state.${field} is not a list`;
+  }
+  for (const player of state.players as unknown[]) {
+    if (!isRecord(player) || !isFiniteNumber(player.id) ||
+        !isFiniteNumber(player.actorId) || !Array.isArray(player.companionIds)) {
+      return "a player slot is malformed";
+    }
   }
   const actors = state.actors as unknown[];
   if (!actors.length) return "state has no actors";
@@ -79,16 +121,40 @@ function stateShapeProblem(state: Record<string, unknown>): string | null {
     if (!isRecord(actor.inv) || !Array.isArray(actor.stacks) || !isRecord(actor.water)) {
       return "an actor's pack is malformed";
     }
+    if (Object.values(actor.inv).some((n) => !isFiniteNumber(n) || n < 0)) {
+      return "an actor's pack holds a malformed count";
+    }
+    for (const stack of actor.stacks as unknown[]) {
+      if (!isRecord(stack) || typeof stack.item !== "string" ||
+          !isFiniteNumber(stack.count) || !isFiniteNumber(stack.stockedStep)) {
+        return "an actor's pack holds a malformed stack";
+      }
+    }
+    for (const field of ["clean", "dirty", "risk"]) {
+      if (!isFiniteNumber(actor.water[field])) return "an actor's water is malformed";
+    }
   }
   for (const entity of state.entities as unknown[]) {
-    if (!isRecord(entity) || !isFiniteNumber(entity.id) || typeof entity.kind !== "string") {
+    if (!isRecord(entity) || !isFiniteNumber(entity.id) || typeof entity.kind !== "string" ||
+        !isFiniteNumber(entity.x) || !isFiniteNumber(entity.y)) {
       return "an entity is malformed";
     }
   }
   return null;
 }
 
+// Never throws (S6-T3): any damage the shape check and the
+// cleaners did not foresee still refuses safely with a reason,
+// so boot can fall back and leave the stored text untouched.
 export function parseSave(text: string): LoadResult {
+  try {
+    return parseSaveInner(text);
+  } catch {
+    return { ok: false, reason: "the save is damaged" };
+  }
+}
+
+function parseSaveInner(text: string): LoadResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -105,34 +171,64 @@ export function parseSave(text: string): LoadResult {
   if (!isRecord(parsed.state)) return { ok: false, reason: "the save has no state" };
   const problem = stateShapeProblem(parsed.state);
   if (problem) return { ok: false, reason: problem };
+  if (parsed.seed !== parsed.state.seed) {
+    return { ok: false, reason: "the save seed does not match its state" };
+  }
   const state = parsed.state as unknown as SimState;
   // Backfill fields added since the save was written (wet S3-T1,
   // animal fields S3-T2) so an older v1 save still steps cleanly.
   for (const actor of state.actors) {
     if (typeof actor.wet !== "number") actor.wet = 0;
     if (typeof actor.injury !== "number") actor.injury = 0;
-    if (!actor.worn) actor.worn = { body: "shirt", head: null };
-    if (!actor.gearWear) actor.gearWear = {};
+    if (typeof actor.illness !== "number") actor.illness = 0;
+    if (typeof actor.facing !== "number") actor.facing = 0;
+    if (typeof actor.speed !== "number" || !(actor.speed > 0)) actor.speed = 2;
+    if (typeof actor.asleep !== "boolean") actor.asleep = false;
+    if (typeof actor.dead !== "boolean") actor.dead = false;
+    if (!isRecord(actor.worn) ||
+        (typeof actor.worn.body !== "string" && actor.worn.body !== null) ||
+        (typeof actor.worn.head !== "string" && actor.worn.head !== null)) {
+      actor.worn = { body: "shirt", head: null };
+    }
+    actor.gearWear = cleanNumberRecord(actor.gearWear);
+    actor.skillXp = cleanNumberRecord(actor.skillXp);
+    actor.keptProgress = cleanNumberRecord(actor.keptProgress);
+    // A half-finished order/action survives only if it is whole;
+    // junk here would crash the first step, so it drops to idle.
+    if (!isRecord(actor.order) || typeof actor.order.kind !== "string") actor.order = null;
+    if (!isRecord(actor.action) || typeof actor.action.actionId !== "string" ||
+        !isFiniteNumber(actor.action.progressSteps) ||
+        !isFiniteNumber(actor.action.totalSteps) || actor.action.totalSteps < 1) {
+      actor.action = null;
+    }
+    if (!Array.isArray(actor.path)) actor.path = [];
+    actor.path = actor.path.filter((w) => isRecord(w) &&
+      isFiniteNumber(w.x) && isFiniteNumber(w.y));
+    if (typeof actor.pathIndex !== "number") actor.pathIndex = 0;
+    actor.pathIndex = Math.min(actor.path.length, Math.max(0, Math.floor(actor.pathIndex)));
+    if (!isRecord(actor.search)) actor.search = null;
     actor.tools = cleanTools(actor.tools);
     if (typeof actor.campSense !== "number") actor.campSense = 0;
     // Companion fields (Slice 4).
     if (typeof actor.name !== "string") actor.name = actor.kind === "hero" ? "You" : "Companion";
     if (typeof actor.background !== "string") actor.background = "";
     if (!Array.isArray(actor.traits)) actor.traits = [];
+    actor.traits = actor.traits.filter((t) => typeof t === "string");
     if (!["follow", "work", "guard"].includes(actor.stance)) actor.stance = "follow";
     if (!Array.isArray(actor.queue)) actor.queue = [];
-    if (actor.task === undefined) actor.task = null;
+    actor.queue = actor.queue.filter((job) => isRecord(job) && typeof job.kind === "string");
+    if (!isRecord(actor.task)) actor.task = null;
     if (typeof actor.decideStep !== "number") actor.decideStep = 0;
     if (typeof actor.lastFailKey !== "string") actor.lastFailKey = "";
     if (typeof actor.lastFailStep !== "number") actor.lastFailStep = -9999;
     // Relation/mood fields (S4-T3): an older save starts fresh.
     if (typeof actor.age !== "number") actor.age = 30;
-    if (!actor.stats) actor.stats = defaultStats();
+    actor.stats = cleanStats(actor.stats);
     actor.rel = cleanRel(actor.rel,
       { traits: actor.traits, background: actor.background, stats: actor.stats }, null);
     if (typeof actor.mood !== "number") actor.mood = MOOD_START;
     if (typeof actor.askWaitStep !== "number") actor.askWaitStep = 0;
-    if (actor.counter === undefined) actor.counter = null;
+    if (!isRecord(actor.counter)) actor.counter = null;
     if (typeof actor.fate !== "string") actor.fate = "";
     if (typeof actor.fateStep !== "number") actor.fateStep = 0;
     // Mood/endings fields (S6-T1 part B).
@@ -144,26 +240,66 @@ export function parseSave(text: string): LoadResult {
   }
   state.conduct = cleanConduct(state.conduct);
   state.ration = cleanRation(state.ration);
-  if (state.crisis === undefined) state.crisis = null;
+  if (!isRecord(state.crisis)) state.crisis = null;
   // Director state (Slice 5): older saves start with no beats;
   // pending beats re-validate against the loaded step.
   state.director = cleanDirector(state.director, state.step);
-  if (state.newcomer === undefined) state.newcomer = null;
+  if (!isRecord(state.newcomer)) state.newcomer = null;
   if (state.newcomer) {
     const n = state.newcomer;
+    if (typeof n.name !== "string") n.name = "Stranger";
+    if (typeof n.background !== "string") n.background = "";
+    if (!Array.isArray(n.traits)) n.traits = [];
+    n.traits = n.traits.filter((t) => typeof t === "string");
+    if (typeof n.x !== "number" || typeof n.y !== "number") {
+      const hero = state.actors[0] as (typeof state.actors)[number];
+      n.x = hero.x; n.y = hero.y;
+    }
+    if (typeof n.arrivedStep !== "number") n.arrivedStep = state.step;
+    if (typeof n.leavesStep !== "number") n.leavesStep = state.step;
+    if (typeof n.askWaitStep !== "number") n.askWaitStep = 0;
+    if (typeof n.counter !== "boolean") n.counter = false;
     if (typeof n.age !== "number") n.age = 30;
-    if (!n.stats) n.stats = defaultStats();
+    n.stats = cleanStats(n.stats);
     n.rel = cleanRel(n.rel,
       { traits: n.traits, background: n.background, stats: n.stats }, null);
     if (typeof n.mood !== "number") n.mood = MOOD_START;
   }
-  if (!state.dog) {
+  if (!isRecord(state.dog)) {
     state.dog = { state: "wild", trust: 0, hunger: 55, hp: 10, injury: 0,
       name: "Bracken", following: false, seen: false, fedDay: 0, feeds: 0, goneAtStep: 0 };
+  } else {
+    const dog = state.dog;
+    if (!["wild", "taming", "tamed", "gone", "dead"].includes(dog.state)) dog.state = "wild";
+    for (const field of ["trust", "hunger", "hp", "injury", "fedDay", "feeds", "goneAtStep"] as const) {
+      if (typeof dog[field] !== "number") dog[field] = field === "hunger" ? 55 : field === "hp" ? 10 : 0;
+    }
+    if (typeof dog.name !== "string") dog.name = "Bracken";
+    if (typeof dog.following !== "boolean") dog.following = false;
+    if (typeof dog.seen !== "boolean") dog.seen = false;
   }
-  if (!state.predators) state.predators = { signDay: 0, met: false, cooldownUntilStep: 0 };
+  if (!isRecord(state.predators)) {
+    state.predators = { signDay: 0, met: false, cooldownUntilStep: 0 };
+  } else {
+    if (typeof state.predators.signDay !== "number") state.predators.signDay = 0;
+    if (typeof state.predators.met !== "boolean") state.predators.met = false;
+    if (typeof state.predators.cooldownUntilStep !== "number") {
+      state.predators.cooldownUntilStep = 0;
+    }
+  }
   for (const entity of state.entities) {
-    if (entity.species === undefined) entity.species = null;
+    if (typeof entity.tile !== "string") entity.tile = "";
+    if (typeof entity.lit !== "boolean") entity.lit = false;
+    if (typeof entity.fuelSteps !== "number") entity.fuelSteps = 0;
+    if (typeof entity.item !== "string") entity.item = null;
+    if (typeof entity.count !== "number") entity.count = 0;
+    if (!isRecord(entity.stocks)) entity.stocks = {};
+    for (const [act, stock] of Object.entries(entity.stocks)) {
+      if (!isRecord(stock) || !isFiniteNumber(stock.left) || !isFiniteNumber(stock.atStep)) {
+        delete entity.stocks[act];
+      }
+    }
+    if (typeof entity.species !== "string") entity.species = null;
     if (typeof entity.homeX !== "number") entity.homeX = entity.x;
     if (typeof entity.homeY !== "number") entity.homeY = entity.y;
     if (typeof entity.heading !== "number") entity.heading = 0;
@@ -180,6 +316,9 @@ export function parseSave(text: string): LoadResult {
     if (typeof entity.plantedStep !== "number") entity.plantedStep = -1;
     if (typeof entity.doneStep !== "number") entity.doneStep = -1;
     if (!Array.isArray(entity.stored)) entity.stored = [];
+    entity.stored = entity.stored.filter((stack) => isRecord(stack) &&
+      typeof stack.item === "string" && isFiniteNumber(stack.count) &&
+      isFiniteNumber(stack.stockedStep) && isFiniteNumber(stack.storedStep));
     if (typeof entity.seen !== "boolean") entity.seen = false;
     if (typeof entity.looted !== "boolean") entity.looted = false;
     // Drying/raft/signal (S6-T1 part B).
@@ -245,6 +384,5 @@ export function parseSave(text: string): LoadResult {
     esc.milestones = cleanMilestones(
       Object.entries(facts).map(([kind, d]) => ({ kind, day: d })), day);
   }
-  if (parsed.seed !== state.seed) return { ok: false, reason: "the save seed does not match its state" };
   return { ok: true, state };
 }
