@@ -38,6 +38,7 @@ export function createCapacitorStorage(
   plugin: PreferencesPlugin,
   fallback: StorageAdapter,
 ): StorageAdapter {
+  let nativeOk = true;
   return {
     async get(key) {
       try {
@@ -51,7 +52,9 @@ export function createCapacitorStorage(
     async set(key, value) {
       try {
         await plugin.set({ key, value });
+        nativeOk = true;
       } catch {
+        nativeOk = false;
         await fallback.set(key, value);
       }
     },
@@ -63,6 +66,9 @@ export function createCapacitorStorage(
       }
       await fallback.remove(key);
     },
+    // Durable while native writes work; after a failure only as durable as
+    // the webview fallback says it is.
+    persistent: () => nativeOk || fallback.persistent?.() !== false,
   };
 }
 
