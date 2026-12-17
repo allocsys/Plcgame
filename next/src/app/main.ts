@@ -59,7 +59,7 @@ async function main(): Promise<void> {
 
   // ?seed= only seeds a new island; a stored save always loads (#246).
   const boot = await bootFromParams(platform.storage, params, inScenario);
-  let state: SimState = boot.state;
+  const state: SimState = boot.state;
   const loadNotice = boot.notice;
   const saveBlocked = boot.saveBlocked;
   const freshGame = boot.freshGame; // creation sheet on a new island (S6-T1 part B)
