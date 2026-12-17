@@ -1,16 +1,16 @@
 # Plan: real-time overhaul
 
-Status: draft v5, 2026-12-17. Owner: the user.
+Status: draft v6, 2026-12-17. Owner: the user.
 
 ## 1. Goal
 
-A continuous, real-time survival game in the spirit of Don't Starve: fluid movement and actions, no stagger between steps, no pause. The game logic and core mechanics are kept. The story layer is kept as a director that makes few, large decisions and never blocks the game. The game stays smooth on phones, plays offline and is packaged as an APK later. It ships solo first, shaped so multiplayer can be added later without rewriting the sim.
+A continuous, real-time survival game in the spirit of Don't Starve: fluid movement and actions, no stagger between steps, no in-game pause. The game logic and core mechanics are kept. The story layer is kept as a director that makes few, large decisions and never blocks the game. The game stays smooth on phones, plays offline and is packaged as an APK later. It ships solo first, shaped so multiplayer can be added later without rewriting the sim.
 
 ## 2. Decisions
 
 1. A full rewrite of the run loop, keeping the logic and core mechanics.
 2. Free movement in a continuous world (not tile to tile).
-3. No pause. Menus, inventory, crafting and dialogue never stop the world.
+3. No in-game pause: menus, inventory, crafting and dialogue never stop the world. In solo, hiding the app or locking the phone pauses the game. On a multiplayer server (later) the world keeps running and anything that can happen does.
 4. Tap to move stays. Tapping ground walks there; tapping a thing walks to it and acts on it.
 5. The story layer stays as a director of scenarios and events: fewer calls, bigger decisions, never blocking.
 6. The isometric canvas look stays.
@@ -110,7 +110,7 @@ A new order replaces the actor's current one. Commands are validated; an invalid
 - Every action is a state with a duration in game time (for example, chop). Progress is part of state and is drawn as a ring.
 - An action is interrupted by a new move or action order, a danger event (predator, critical need) or the target disappearing. Whether partial progress is kept is a data field per action, and an event is emitted.
 - No lock exists. The player can always move, open a menu, queue or change orders.
-- Costs, chances, hauls and times come from the ported rules (section 8).
+- The logic for costs, chances and hauls comes from the ported rules (section 8). Their numbers, and all action times, are retuned for real time (12.3).
 
 ### 6.5 Movement and pathfinding
 
@@ -132,7 +132,7 @@ Needs, items, recipes and costs, weather and seasons, animals and depletion, spo
 
 ### 6.8 Director (story layer)
 
-- Runs rarely: at dawn, at dusk and on a big event (a death, a first discovery, a ship sighting), capped at 2 calls per in-game day.
+- Runs rarely, capped at 2 calls per in-game day: one scheduled call at dawn (its beats cover the whole day, dusk included) and one reserved for the first big event of the day (a death, a first discovery, a ship sighting). Later big events that day use the fallback table. An unused event call does not carry over.
 - One call returns a small structured batch of beats (what, trigger, game time) plus optional narration. The game validates every beat against a schema and the rules (unknown items, impossible triggers and out-of-range numbers are dropped) and schedules them on its own clock.
 - A built-in fallback table covers a late, missing or failed call. The game is fully playable with no key and no network; the director is an optional plugin behind one interface (`Director.plan(summary) -> Promise<BeatBatch>`). Keys and endpoints are configuration.
 - Narration appears when it arrives and never holds anything up. The sim never awaits a promise.
@@ -148,7 +148,7 @@ Needs, items, recipes and costs, weather and seasons, animals and depletion, spo
 ### 6.10 Platform and lifecycle
 
 - Storage, audio, haptics and app lifecycle sit behind small adapter interfaces in `platform/`, with browser and Capacitor implementations. The sim and rules never touch them.
-- When the app is hidden or the phone locks, the loop stops. On return it fast-forwards a capped amount of game time (cap: 2 game hours) through the same step function, so the result is deterministic.
+- In solo, when the app is hidden or the phone locks, the loop stops and the game is paused. On return no game time has passed.
 
 ## 7. Solo first, multiplayer later
 
@@ -253,7 +253,7 @@ Contents:
 - Interact-by-tap on trees, water, berries and fire.
 - HUD (HTML and CSS) showing needs, inventory, the current action with a progress ring, and a craft panel; menus and crafting open without stopping the world.
 - Versioned save and load, autosave off the hot path.
-- The balance harness and reference bots (12.3).
+- The phone HUD layout (12.15) and sleep (12.16).
 
 Acceptance:
 - No busy lock exists in `next/`.
@@ -268,7 +268,7 @@ Out of scope: weather, animals, buildings beyond the campfire, companions, direc
 
 Goal: day and night, weather and seasons, predators that chase.
 
-Contents: daylight and temperature curves; weather and seasons ported (derived from seed and clock); animals and depletion; traps; clothing, wetness and gear effects; night predators and the dog as chasing and fleeing entities; weather, season and animal rendering in the dynamic layer.
+Contents: daylight and temperature curves; weather and seasons ported (derived from seed and clock); animals and depletion; traps; clothing, wetness and gear effects; night predators and the dog as chasing and fleeing entities; weather, season and animal rendering in the dynamic layer; the balance harness and calibration (12.3).
 
 Acceptance:
 - Weather and seasons match the old tables for the same seed and day (test).
@@ -331,12 +331,15 @@ Server, protocol, snapshots, prediction, interest management, and a Rust/WASM de
 | 11.4 | New folder name | `next/` |
 | 11.5 | Real length of a game day | 15 minutes (`DAY_SECONDS = 900`) |
 | 11.6 | Autosave cadence | Every 30 s real time and when the app is hidden |
-| 11.7 | Director cadence and cap | Dawn, dusk and big events; at most 2 calls per in-game day |
+| 11.7 | Director cadence and cap | One call at dawn, one reserved for a big event; at most 2 calls per in-game day |
 | 11.8 | Test runner | Node's built-in runner |
 | 11.9 | Permadeath with legacy | Not carried over unless asked later |
 | 11.10 | Multiplayer shape (later): small co-op or large persistent world | Undecided; decides TypeScript server versus Rust |
 | 11.11 | Companions in multiplayer: AI or other players' characters | Undecided; the player-slot design allows either |
 | 11.12 | Old art and tile art | All of it ported |
+| 11.13 | Sleep | Normal speed while anyone is awake; faster when everyone sleeps (12.16) |
+| 11.14 | Tapping a thing that supports several actions | A tap does the most obvious action; a long press shows the others |
+| 11.15 | App hidden or phone locked | Solo pauses; a multiplayer server keeps running |
 
 ## 12. Concrete specs
 
@@ -352,16 +355,16 @@ Numbers are starting values kept in named constants (one `constants.ts` per syst
 ### 12.2 Rescaling rates
 
 - Anything the old code expresses per tick as a game-hour rate (need drain, regrowth, spoilage life, fire burn time, wetness, weather change, conditions) converts as `perStep = perTick / STEPS_PER_OLD_TICK`, and durations in steps as `ticks * STEPS_PER_OLD_TICK`. This lives in one module (`rules/time-scale.ts`) with tests.
-- Action durations (how long an actor spends working) use the economy rule in 12.3.
+- Action durations (how long an actor spends working) are set for the new game (12.3, 12.5).
 
 ### 12.3 Economy and balance harness
 
-In the old game a day had 24 ticks of work and an action cost 1 to 3 ticks. In real time an action takes seconds, so a player can do many more actions per day. The rules that keep survival balance:
+Sleep, actions and every other task are tuned for the new game. The old numbers are a starting point, not a target, and the old game is not used as a balance baseline.
 
-1. Per-action yields, odds and costs stay as in the old game.
-2. Per-action duration in steps is `oldTicks * ACTION_STEPS_PER_OLD_TICK`, starting at 60 (3 real seconds per old tick). Skill and condition scaling use the old formulas (each skill level takes 5% off time, never below half).
-3. Scarcity comes from the ported depletion and regrowth (rescaled by 12.2) and from walking time.
-4. The balance harness runs the old engine headless in Node with an idle policy on 50 fixed seeds and records the day of death in `next/tools/baseline.json`. The new sim with an idle bot on the same seeds has a median day of death within 1 day of the old one. A simple reference bot (satisfies the lowest need, otherwise gathers wood and forages) survives to day 7 on at least 70% of 50 seeds and averages below 85% on each need. The calibration knobs are `ACTION_STEPS_PER_OLD_TICK` (range 20 to 300) and walk speed (range 1.5 to 3.0 tiles per second).
+1. Every action has its own duration. Durations, yields, costs, need rates and regrowth are named constants and can each be changed.
+2. Skill and condition scaling keep the old formulas.
+3. Scarcity comes from depletion and regrowth, walking time and action time.
+4. Starting targets, checked from Slice 3 by headless bots on 50 fixed seeds and adjustable by the owner: an idle bot dies on day 2 to 4; a reference bot (satisfies the lowest need, otherwise gathers wood and forages) survives to day 7 on at least 70% of seeds; that bot spends 40% to 70% of waking time on keeping itself alive, which leaves time to build and explore.
 5. The bots are tests and tools under `next/tools/` and `next/tests/`, not features.
 
 ### 12.4 Movement
@@ -372,9 +375,19 @@ In the old game a day had 24 ticks of work and an action cost 1 to 3 ticks. In r
 - No collision between actors in Slices 1 to 4.
 - Pathfinding budget: at most 2,000 node expansions per sim step; longer searches continue on the next step. A path is recomputed only when the target or the blocking tiles change.
 
-### 12.5 Action durations (real seconds at base skill, starting values)
+### 12.5 Action durations
 
-Forage 3, drink 2, eat 3, stoke 1.5, gather stones 5, fish 8, chop 6, light fire 5, craft a simple item 4, build a shelter 20. These are the targets `ACTION_STEPS_PER_OLD_TICK` should produce; the old ratios between actions are kept.
+Starting values in real seconds at base skill, to be tuned one by one. The old tick costs are listed for reference only.
+
+| Action | Old ticks | Seconds |
+| --- | --- | --- |
+| drink, eat, stoke, fill | 1 | 3 |
+| forage, gather stones, dig, boil, cook | 2 | 6 |
+| chop, fish, light fire | 3 | 9 |
+| hunt | 4 | 12 |
+| build a shelter | 6 | 18 |
+
+Sleep has no fixed duration (12.16).
 
 ### 12.6 Camera and rendering
 
@@ -437,6 +450,25 @@ Matches the old code: 2 spaces, double quotes, semicolons. Files kebab-case; typ
 
 The fonts loaded by the old `index.html` and `view/style.css` are bundled as assets (for example pinned `@fontsource` packages or font files with their licences), each with a real fallback stack. Nothing is fetched from a font CDN at run time.
 
+### 12.14 Predators
+
+Logical defaults, tuned after the plan is finished. They hunt only at night, from day 3, and the first at-risk night only shows tracks and a howl. Notice radius 6 tiles; chase speed 2.4 tiles per second (the hero walks at 2.0, so fire, shelter or company is the way out, not running); they give up beyond 10 tiles or after 15 s. A lit fire keeps them 3 tiles away. Shelter, torch, dog, company, raw food, terrain and weather change the risk as in `engine/actors/predators.js`, and damage is ported from it. A predator within the notice radius wakes sleepers.
+
+### 12.15 Phone HUD layout
+
+A redesign for portrait phones, not a port of the old HUD. The world fills the screen and the HUD sits on top of it.
+
+- Top: day, clock and weather on one line, with a speed mark while time runs fast. Need bars sit below it, compact, with a warning state.
+- Left edge: party strip (from Slice 4).
+- Above the bottom bar: the current action with its progress ring and a stop button; short messages appear here too.
+- Bottom bar, within thumb reach: Bag, Craft, Party, Journal, Menu.
+- Sheets slide up from the bottom, cover at most 55% of the height and close with a swipe, so the world stays visible and running.
+- Touch targets are at least 44 px, safe-area insets are respected, and nothing relies on hover. Landscape comes later.
+
+### 12.16 Sleep
+
+While any character is awake, time is normal. When every living character is asleep (all players' characters and companions), time runs at `SLEEP_TIME_SCALE = 8`, so 8 game hours take about 37 s. Needs, weather, fire and predators follow the same clock. An actor sleeps until rested, woken by danger or critical need, or given an order; one awake actor returns time to normal. Speed-up means more sim steps per real second, never longer steps, so the sim stays deterministic. The catch-up cap in 6.6 scales with it, and the performance gate includes a sleeping scenario.
+
 ## 13. Task board
 
 ### Slice 1
@@ -447,7 +479,7 @@ The fonts loaded by the old `index.html` and `view/style.css` are bundled as ass
 - S1-T4 Pathfinding, steering and `moveTo` with the budget in 12.4.
 - S1-T5 Boundary, import-cycle and undefined-name checks for `next/`.
 - S1-T6 Renderer port with interpolation, static-layer cache, camera functions and tap-to-world mapping.
-- S1-T7 App wiring: `requestAnimationFrame` loop, input, lifecycle (hide, show, capped fast-forward), tap-to-move.
+- S1-T7 App wiring: `requestAnimationFrame` loop, input, lifecycle (hidden pauses, show resumes), tap-to-move.
 - S1-T8 Platform adapters and bundled fonts (12.13).
 - S1-T9 Performance gate and allocation check (12.9).
 - S1-T10 Capacitor build (12.11).
@@ -455,14 +487,14 @@ The fonts loaded by the old `index.html` and `view/style.css` are bundled as ass
 
 ### Slice 2
 
-- S2-T1 `rules/time-scale.ts` (12.2) with tests and the action-time function (12.3).
+- S2-T1 `rules/time-scale.ts` (12.2) with tests and the action duration table (12.3, 12.5).
 - S2-T2 Timed action system.
 - S2-T3 Needs and health ported with tests, rescaled.
 - S2-T4 Items, recipes, fire, water, food basics and spoilage ported with tests.
-- S2-T5 Entities and interact-by-tap (trees, water, berries, fire, items on the ground).
-- S2-T6 HUD (needs, inventory, current action with progress ring, craft panel).
+- S2-T5 Entities and interact-by-tap (trees, water, berries, fire, items on the ground): a tap does the most obvious action, a long press lists the others.
+- S2-T6 Phone HUD to the layout in 12.15 (needs, inventory, current action with progress ring, craft panel).
 - S2-T7 Versioned save, load and autosave.
-- S2-T8 Balance harness and bots (12.3) and calibration.
+- S2-T8 Sleep and the all-asleep speed-up (12.16).
 
 ### Slice 3
 
@@ -471,6 +503,7 @@ The fonts loaded by the old `index.html` and `view/style.css` are bundled as ass
 - S3-T3 Traps, clothing, wetness and gear effects ported.
 - S3-T4 Night predators and the dog as chasing and fleeing entities, with the one-night guarantee tested.
 - S3-T5 Weather, season and animal rendering in the dynamic layer; performance scenarios extended.
+- S3-T6 Balance harness, reference and idle bots, and tuning to the targets (12.3).
 
 ### Slice 4
 
