@@ -5,7 +5,7 @@
 // explicitly started.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AUTOSAVE_MS, bootState, createAutosave } from "../../src/app/autosave.ts";
+import { AUTOSAVE_MS, bootFromParams, bootState, createAutosave } from "../../src/app/autosave.ts";
 import { createMemoryStorage } from "../../src/platform/memory-storage.ts";
 import type { StorageAdapter } from "../../src/platform/types.ts";
 import { SAVE_KEY, SAVE_VERSION, parseSave, serializeSave } from "../../src/sim/save.ts";
@@ -58,6 +58,70 @@ test("boot: newer and corrupt saves block autosave and stay untouched", async ()
     assert.equal(restarted.saveBlocked, false);
     assert.equal(await storage.get(SAVE_KEY), null);
   }
+});
+
+test("boot from URL: ?seed= never skips a stored save (#246)", async () => {
+  const played = createState(7);
+  for (let n = 0; n < 100; n++) step(played, []);
+  const stored = serializeSave(played);
+  const storage = createMemoryStorage({ [SAVE_KEY]: stored });
+
+  // A seed in the URL, a real save in storage: the save wins.
+  const boot = await bootFromParams(storage, new URLSearchParams("seed=5"), false);
+  assert.equal(boot.freshGame, false);
+  assert.equal(boot.saveBlocked, false);
+  assert.equal(boot.state.seed, 7);
+  assert.equal(boot.state.step, played.step);
+  assert.equal(await storage.get(SAVE_KEY), stored, "save untouched at boot");
+
+  // Autosave from that boot writes the loaded game, not a fresh island.
+  const autosave = createAutosave({
+    storage, getState: () => boot.state, blocked: boot.saveBlocked, startMs: 0,
+  });
+  assert.equal(autosave.saveNow(), true);
+  const after = parseSave((await storage.get(SAVE_KEY)) as string);
+  assert.ok(after.ok && after.state.seed === 7 && after.state.step === played.step);
+});
+
+test("boot from URL: seed seeds a new island; new=1 replaces the save", async () => {
+  // No save: the seed is used and character creation shows.
+  const empty = createMemoryStorage();
+  const seeded = await bootFromParams(empty, new URLSearchParams("seed=5"), false);
+  assert.equal(seeded.freshGame, true);
+  assert.equal(seeded.state.seed, 5);
+
+  // Seeded new game, then autosave, then a refresh of the same URL
+  // resumes it instead of starting over.
+  const autosave = createAutosave({ storage: empty, getState: () => seeded.state, startMs: 0 });
+  assert.equal(autosave.saveNow(), true);
+  for (let n = 0; n < 50; n++) step(seeded.state, []);
+  assert.equal(autosave.saveNow(), true);
+  const resumed = await bootFromParams(empty, new URLSearchParams("seed=5"), false);
+  assert.equal(resumed.freshGame, false);
+  assert.equal(resumed.state.step, seeded.state.step);
+
+  // ?new=1 is the explicit restart, and may carry a seed.
+  const restarted = await bootFromParams(empty, new URLSearchParams("new=1&seed=9"), false);
+  assert.equal(restarted.freshGame, true);
+  assert.equal(restarted.state.seed, 9);
+  assert.equal(await empty.get(SAVE_KEY), null);
+});
+
+test("boot from URL: a blocked save stays blocked whatever the seed", async () => {
+  const stored = JSON.stringify({ version: SAVE_VERSION + 1, seed: 7, state: {} });
+  const storage = createMemoryStorage({ [SAVE_KEY]: stored });
+  const boot = await bootFromParams(storage, new URLSearchParams("seed=5"), false);
+  assert.equal(boot.saveBlocked, true);
+  assert.equal(await storage.get(SAVE_KEY), stored);
+});
+
+test("boot from URL: scenarios use the seed and never read or write storage", async () => {
+  const stored = serializeSave(createState(7));
+  const storage = createMemoryStorage({ [SAVE_KEY]: stored });
+  const boot = await bootFromParams(storage, new URLSearchParams("scenario=walk&seed=5"), true);
+  assert.equal(boot.state.seed, 5);
+  assert.equal(boot.freshGame, false);
+  assert.equal(await storage.get(SAVE_KEY), stored);
 });
 
 test("autosave: writes on the 30s interval and on demand, not before", async () => {
