@@ -16,8 +16,10 @@ import { buildDynamicItems } from "./dynamic-items.ts";
 import { repaintOcclusion } from "./occlusion.ts";
 import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
-import { drawSeaSparkle, drawSparkles, drawTile } from "./terrain.ts";
-import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
+import { drawSeaSparkle, drawSparkles } from "./terrain.ts";
+import { paintDirect } from "./direct-paint.ts";
+import { TintLayers } from "./tint-layers.ts";
+import type { BandCache, MakeCanvas } from "./static-cache.ts";
 import { buildStaticCache, layerScaleFor, sliceBuild, staticCacheSteps } from "./static-cache.ts";
 
 export type { MakeCanvas } from "./static-cache.ts";
@@ -55,12 +57,7 @@ export interface DrawInput {
 }
 
 
-interface Layers {
-  cache: BandCache;
-  tintedScene: HTMLCanvasElement | null;
-  tintedKey: string;
-  tintedBands: Map<number, HTMLCanvasElement>;
-}
+interface Layers { cache: BandCache; tint: TintLayers }
 
 const defaultMakeCanvas: MakeCanvas = (width, height) => {
   const canvas = document.createElement("canvas");
@@ -79,11 +76,8 @@ export class Renderer {
   private pixelRatio = 1;
   private cache: BandCache | null = null;
   private cacheFailed = false;
-  // Tinted copy of the static scene (sky tint baked in), rebuilt
-  // only when the tint bucket or scene changes.
-  private tintedScene: HTMLCanvasElement | null = null;
-  private tintedKey = "";
-  private tintedBands = new Map<number, HTMLCanvasElement>();
+  // Sky-tinted copies of the scene and bands for the current cache.
+  private tint = new TintLayers();
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
   private lastBackingZoom = 0;
   private stableZoomFrames = 0;
@@ -95,8 +89,10 @@ export class Renderer {
   private sparkleWater: [number, number][] = [];
   private basePixelRatio = 1;
   private adaptive = new AdaptiveRatio();
-  // Raise in progress: cache built a slice per frame at the old ratio.
-  private raise: { ratio: number; key?: string; steps?: Generator<void, BandCache> } | null = null;
+  // Raise in progress: cache built a slice per frame at the old ratio,
+  // then its tinted layers warmed a few per frame before the swap.
+  private raise: { ratio: number; key?: string; steps?: Generator<void, BandCache>;
+    built?: BandCache; warm?: TintLayers } | null = null;
   // The layers from the other side of a raise, kept so dropping back
   // (or raising again) swaps them in without rebuilding.
   private spare: Layers | null = null;
@@ -164,7 +160,8 @@ export class Renderer {
         )
       : follow;
 
-    if (this.raise) this.advanceRaise(v, rows, cam.zoom);
+    const tint = skyTintForState(input.curr, input.time);
+    if (this.raise) this.advanceRaise(v, rows, cam.zoom, tint);
     const dpr = this.pixelRatio;
     const viewport: ViewportRect = {
       x: -cam.tx / cam.zoom,
@@ -173,7 +170,6 @@ export class Renderer {
       height: this.cssHeight / cam.zoom,
     };
     const cache = this.cacheFailed ? null : this.ensureCache(v, rows, dpr * cam.zoom);
-    const tint = skyTintForState(input.curr, input.time);
     x.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.tx, dpr * cam.ty);
     this.paintSea(x, v, viewport, cache !== null, tint);
     this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr, cache, tint);
@@ -211,28 +207,6 @@ export class Renderer {
     for (const [sx, sy, sw, sh] of strips) x.fillRect(sx, sy, sw, sh);
   }
 
-  // The static scene with the sky tint baked in, rebuilt only when
-  // the tint bucket or the scene itself changes.
-  private sceneWithTint(cache: BandCache, tint: string | null): HTMLCanvasElement {
-    if (!tint) return cache.scene;
-    const key = `${cache.key}|${tint}`;
-    if (this.tintedScene && this.tintedKey === key) return this.tintedScene;
-    this.tintedBands.clear();
-    try {
-      const canvas = this.makeCanvas(cache.scene.width, cache.scene.height);
-      const cx = canvas.getContext("2d");
-      if (!cx) return cache.scene;
-      cx.drawImage(cache.scene, 0, 0);
-      cx.fillStyle = tint;
-      cx.fillRect(0, 0, canvas.width, canvas.height);
-      this.tintedScene = canvas;
-      this.tintedKey = key;
-      return canvas;
-    } catch {
-      return cache.scene;
-    }
-  }
-
   private paintWorld(
     x: CanvasRenderingContext2D, v: IsoView, rows: string[], input: DrawInput,
     heroAt: ReturnType<typeof interpolateActor> | null, vp: ViewportRect,
@@ -250,7 +224,7 @@ export class Renderer {
       // No offscreen canvas here: paint directly, culled to the
       // viewport, with the tint as a plain fill (fallback path).
       drawSeaSparkle(x, v, rows, vp, t);
-      this.paintDirect(x, v, rows, vp, items);
+      paintDirect(x, v, rows, vp, items);
       if (tint) {
         x.fillStyle = tint;
         x.fillRect(vp.x - 2, vp.y - 2, vp.width + 4, vp.height + 4);
@@ -258,7 +232,7 @@ export class Renderer {
       sky();
       return;
     }
-    const scene = this.sceneWithTint(cache, tint);
+    const scene = this.tint.sceneWith(this.makeCanvas, cache, tint);
     const sc = cache.scale;
     // One blit of the static picture, clipped to the viewport:
     // 1:1 integer-aligned at exact backing scale, else filtered.
@@ -300,54 +274,12 @@ export class Renderer {
     }
     if (sparkleTiles.length) drawSparkles(x, v, rows, sparkleTiles, t);
     for (const item of items) item.draw();
-    // Occlusion bands get the scene's baked tint, lazily per band.
-    repaintOcclusion(x, cache, items, (bandIdx, band) => {
-      if (!tint) return band.canvas;
-      let canvas = this.tintedBands.get(bandIdx);
-      if (!canvas) {
-        try {
-          canvas = this.makeCanvas(band.canvas.width, band.canvas.height);
-          const cx = canvas.getContext("2d");
-          if (!cx) return band.canvas;
-          cx.drawImage(band.canvas, 0, 0);
-          cx.globalCompositeOperation = "source-atop";
-          cx.fillStyle = tint;
-          cx.fillRect(0, 0, canvas.width, canvas.height);
-          this.tintedBands.set(bandIdx, canvas);
-        } catch {
-          return band.canvas;
-        }
-      }
-      return canvas;
-    });
+    // Occlusion bands get the scene's baked tint.
+    repaintOcclusion(x, cache, items, (i, band) => this.tint.band(this.makeCanvas, i, band, tint));
     sky();
   }
 
-  private paintDirect(
-    x: CanvasRenderingContext2D, v: IsoView, rows: string[], vp: ViewportRect,
-    items: { band: number; draw: () => void }[],
-  ): void {
-    const w = (rows[0] as string).length;
-    const h = rows.length;
-    let next = 0;
-    for (let band = 0; band <= w + h - 2; band++) {
-      const i0 = Math.max(0, band - (h - 1));
-      const i1 = Math.min(w - 1, band);
-      for (let i = i0; i <= i1; i++) {
-        const j = band - i;
-        const cx = v.ox + ((i - j) * v.tw) / 2;
-        const cy = v.oy + ((i + j + 1) * v.th) / 2;
-        if (cx + v.tw < vp.x || cx - v.tw > vp.x + vp.width || cy + v.th * 1.5 < vp.y || cy - v.th * 2.5 > vp.y + vp.height) continue;
-        drawTile(x, v, rows, i, j, 0, "static");
-      }
-      while (next < items.length && (items[next] as { band: number }).band <= band) {
-        (items[next] as { draw: () => void }).draw();
-        next += 1;
-      }
-    }
-  }
-
-  // Build/reuse static bands + scene; null when offscreen fails.
+  // Geometry key, recomputed only when the rows array changes.
   private geometry(v: IsoView, rows: string[]): string {
     if (this.geometryRows !== rows) {
       this.geometryRows = rows;
@@ -357,7 +289,7 @@ export class Renderer {
   }
 
   // Advance the raise; swap ratio and cache together when complete.
-  private advanceRaise(v: IsoView, rows: string[], zoom: number): void {
+  private advanceRaise(v: IsoView, rows: string[], zoom: number, tint: string | null): void {
     const raise = this.raise;
     if (!raise) return;
     if (this.cacheFailed || !this.cache) {
@@ -372,18 +304,28 @@ export class Renderer {
       this.lastBackingZoom = raise.ratio * zoom;
       return;
     }
-    if (!raise.steps || raise.key !== key) {
-      raise.key = key;
-      raise.steps = staticCacheSteps(this.makeCanvas, v, rows, key, scale);
-    }
+    if (raise.key !== key) raise.built = raise.steps = undefined;
     try {
-      const built = sliceBuild(raise.steps, this.now);
-      if (!built) return;
+      if (!raise.built) {
+        if (!raise.steps) {
+          raise.key = key;
+          raise.steps = staticCacheSteps(this.makeCanvas, v, rows, key, scale);
+        }
+        const built = sliceBuild(raise.steps, this.now);
+        if (built) {
+          raise.built = built;
+          raise.warm = new TintLayers();
+        }
+        return;
+      }
+      // Warm the tinted layers a few per frame: the swap frame only blits.
+      const warm = raise.warm;
+      if (!warm || !warm.warm(this.makeCanvas, raise.built, tint, 8)) return;
+      const done = raise.built;
       this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
       this.spare = this.layers(this.cache);
-      this.cache = built;
-      this.tintedScene = null;
-      this.tintedBands = new Map();
+      this.cache = done;
+      this.tint = warm;
       this.lastBackingZoom = raise.ratio * zoom;
     } catch {
       // Out of canvas memory: stay at the current ratio.
@@ -392,7 +334,7 @@ export class Renderer {
   }
 
   private layers(cache: BandCache): Layers {
-    return { cache, tintedScene: this.tintedScene, tintedKey: this.tintedKey, tintedBands: this.tintedBands };
+    return { cache, tint: this.tint };
   }
 
   // Exchange the current layers with the spare ones.
@@ -400,9 +342,7 @@ export class Renderer {
     const next = this.spare as Layers;
     this.spare = this.cache ? this.layers(this.cache) : null;
     this.cache = next.cache;
-    this.tintedScene = next.tintedScene;
-    this.tintedKey = next.tintedKey;
-    this.tintedBands = next.tintedBands;
+    this.tint = next.tint;
     return next.cache;
   }
 
