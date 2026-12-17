@@ -7,6 +7,7 @@
 // never corrupts data: parseSave only reads, and the caller keeps the
 // stored text untouched when it refuses.
 import { MOOD_START, cleanRel, defaultStats } from "../rules/bonds.ts";
+import { cleanDirector } from "../rules/beats.ts";
 import { cleanConduct, cleanRation } from "../rules/conduct.ts";
 import { STATE_VERSION } from "./constants.ts";
 import type { SimState } from "./state.ts";
@@ -128,6 +129,9 @@ export function parseSave(text: string): LoadResult {
   state.conduct = cleanConduct(state.conduct);
   state.ration = cleanRation(state.ration);
   if (state.crisis === undefined) state.crisis = null;
+  // Director state (Slice 5): older saves start with no beats;
+  // pending beats re-validate against the loaded step.
+  state.director = cleanDirector(state.director, state.step);
   if (state.newcomer === undefined) state.newcomer = null;
   if (state.newcomer) {
     const n = state.newcomer;

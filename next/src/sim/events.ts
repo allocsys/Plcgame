@@ -1,3 +1,4 @@
+import type { BeatKind } from "../rules/beats.ts";
 import type { DeathCause, NeedName } from "../rules/needs.ts";
 import type { ActionId, ActorId, EntityId, ItemId } from "./state.ts";
 
@@ -72,4 +73,14 @@ export type SimEvent =
   // companion gone (deserted/dismissed), rations changed.
   | { type: "proposalAnswered"; actor: ActorId; outcome: string; reasons: string[] }
   | { type: "companionLeft"; actor: ActorId; name: string }
-  | { type: "rationSet"; policy: string };
+  | { type: "rationSet"; policy: string }
+  // Director (Slice 5): a beat was scheduled, dropped by validation,
+  // expired unfired, or fired (narration is the line for the feed
+  // and journal); narration is a batch line arriving on its own.
+  // None of these ever block a step (plan.md 6.8).
+  | { type: "beatScheduled"; beatId: string; kind: BeatKind }
+  | { type: "beatDropped"; kind: string; reason: string }
+  | { type: "beatExpired"; beatId: string; kind: BeatKind }
+  | { type: "beatFired"; beatId: string; kind: BeatKind; narration: string }
+  | { type: "narration"; text: string; source: string }
+  | { type: "directorCall"; slot: "dawn" | "event"; day: number };

@@ -1,16 +1,11 @@
-// App wiring (S1-T7, interact S2-T5, HUD/save/sleep S2-T6..T8): the
-// only place that knows every layer. It owns the requestAnimationFrame
-// loop (fixed sim steps per frame, render interpolation between the
-// last two states; more steps per frame while everyone sleeps), tap-
-// to-move and tap-to-interact, the long-press entity menu, drag/pinch/
-// wheel camera, lifecycle pause/resume, the phone HUD and autosave.
-// The sim only ever sees commands; the renderer and HUD only read state.
-//
-// URL hooks: ?seed=N starts a new game on that island (default: load
-// the autosave, else a random-ish seed chosen here in the app layer
-// where Date/Math.random are allowed), ?new=1 clears the save and
-// starts fresh, and ?scenario=walk|sleep|weather runs a scripted scenario for
-// the perf gate (scenarios never load or write the save).
+// App wiring (S1-T7, HUD/save/sleep S2, director S5): the only place
+// that knows every layer. Owns the rAF loop (fixed sim steps, render
+// interpolation, faster while everyone sleeps), tap/long-press input,
+// camera, lifecycle pause, HUD, autosave and the story director.
+// The sim only ever sees commands; renderer/HUD only read state.
+// URL hooks: ?seed=N new game, ?new=1 clears the save, ?scenario=
+// walk|sleep|weather|night|party runs the perf-gate scenarios
+// (scenarios never load/write the save and run director-free).
 import "@fontsource/alegreya/600.css";
 import "@fontsource/alegreya/700.css";
 import "@fontsource/alegreya-sans/400.css";
@@ -18,6 +13,7 @@ import "@fontsource/alegreya-sans/500.css";
 import "@fontsource/alegreya-sans/700.css";
 import "./style.css";
 
+import { createDirectorController } from "../director/controller.ts";
 import { createBrowserPlatform } from "../platform/browser.ts";
 import type { Camera, Point } from "../render/iso.ts";
 import { screenToTile, toScreen } from "../render/iso.ts";
@@ -107,14 +103,16 @@ async function main(): Promise<void> {
   const heroId = (): number => state.actors[0]?.id ?? 0; // follows a takeover
   const queue = createCommandQueue();
   const renderer = new Renderer(canvas);
-  const scenario = scenarioName === "walk"
-    ? createWalkScenario(state)
-    : scenarioName === "sleep"
-      ? createSleepScenario(state)
-      : scenarioName === "weather"
-        ? createWeatherScenario(state)
-        : scenarioName === "night" ? createNightScenario(state)
-          : scenarioName === "party" ? createPartyScenario(state) : null;
+  const scenario = scenarioName === "walk" ? createWalkScenario(state)
+    : scenarioName === "sleep" ? createSleepScenario(state)
+    : scenarioName === "weather" ? createWeatherScenario(state)
+    : scenarioName === "night" ? createNightScenario(state)
+    : scenarioName === "party" ? createPartyScenario(state) : null;
+  // Story director (Slice 5): fallback table only for now (no key);
+  // scenarios stay director-free so the perf gate is unchanged.
+  const director = inScenario ? null : createDirectorController({
+    enqueue: (command) => enqueueCommand(queue, command), getState: () => state,
+  });
 
   const saveNow = (): void => {
     if (inScenario || saveBlocked) return;
@@ -300,6 +298,7 @@ async function main(): Promise<void> {
       const command = scenario.nextCommand(state);
       if (command) enqueueCommand(queue, command);
     }
+    const frameEvents: ReturnType<typeof step> | null = director ? [] : null;
     for (let n = 0; n < steps; n++) {
       snapshotActors(state, prev);
       const started = performance.now();
@@ -307,7 +306,9 @@ async function main(): Promise<void> {
       simStepMs[simSampleCount % SIM_SAMPLES] = performance.now() - started;
       simSampleCount += 1;
       if (events.length) hud.pushEvents(events);
+      frameEvents?.push(...events);
     }
+    director?.tick(frameEvents ?? []); // never blocks; beats land as commands
     if (nowMs >= autosaveAt) {
       autosaveAt = nowMs + AUTOSAVE_MS;
       saveNow();
@@ -334,12 +335,8 @@ async function main(): Promise<void> {
 
   // Debug/perf handle for the gate and screenshots; read-only.
   const debug = {
-    get step() {
-      return state.step;
-    },
-    get seed() {
-      return state.seed;
-    },
+    get step() { return state.step; },
+    get seed() { return state.seed; },
     hero: () => {
       const hero = state.actors[0];
       return hero
@@ -352,19 +349,22 @@ async function main(): Promise<void> {
           }
         : null;
     },
-    entities: (kind?: string) =>
-      state.entities
-        .filter((e) => !kind || e.kind === kind)
-        .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, lit: e.lit, fuelSteps: e.fuelSteps })),
+    entities: (kind?: string) => state.entities.filter((e) => !kind || e.kind === kind)
+      .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, lit: e.lit, fuelSteps: e.fuelSteps })),
     party: () => state.actors.map((a) => ({
       id: a.id, name: a.name, kind: a.kind, stance: a.stance, queue: a.queue.length,
       task: a.task ? `${a.task.act} — ${a.task.reason}` : null, x: a.x, y: a.y, dead: a.dead,
     })),
     command: (command: Command): void => enqueueCommand(queue, command),
+    director: () => ({
+      pending: director?.pending ?? false,
+      beats: state.director.beats.map((b) => ({ id: b.id, kind: b.kind, fireStep: b.fireStep })),
+      journal: state.director.journal.map((entry) => entry.text),
+      calls: { day: state.director.callDay, dawn: state.director.dawnCalls, event: state.director.eventCalls },
+    }),
     hash: () => hashState(state),
     timeScale: () => timeScaleFor(state),
-    openSheet: (name: "bag" | "craft" | "party" | "journal" | "menu" | null) =>
-      hud.openSheet(name),
+    openSheet: (name: "bag" | "craft" | "party" | "journal" | "menu" | null) => hud.openSheet(name),
     saveText: () => serializeSave(state),
     perf: {
       // Sim step durations since the last reset, oldest first.
@@ -386,10 +386,7 @@ async function main(): Promise<void> {
         }
         return out;
       },
-      reset: (): void => {
-        simSampleCount = 0;
-        drawSampleCount = 0;
-      },
+      reset: (): void => { simSampleCount = 0; drawSampleCount = 0; },
     },
   };
   (window as unknown as { __plcgame: typeof debug }).__plcgame = debug;

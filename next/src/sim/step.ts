@@ -17,6 +17,10 @@ import {
   acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance,
   dismissCompanion, enqueueJob, propose,
 } from "./party-orders.ts";
+import {
+  applyDirectorCall, applyNarrate, applyScheduleBeats, updateDirector,
+} from "./beats.ts";
+import type { BeatTriggerKind } from "../rules/beats.ts";
 import { dailyExtremes, expireCrisis, resolveCrisis } from "./crisis.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith, updateRelations } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
@@ -31,7 +35,12 @@ import { findActor, findEntity } from "./state.ts";
 // exists: a valid new order always replaces the old one at once.
 export function step(state: SimState, commands: Command[]): SimEvent[] {
   const events: SimEvent[] = [];
+  let directorTriggers: BeatTriggerKind[] | null = null;
   for (const command of commands) {
+    if (command.kind === "directorTrigger" &&
+        ["discovery", "ship", "bigEvent"].includes(command.trigger)) {
+      (directorTriggers ??= []).push(command.trigger);
+    }
     applyCommand(state, command, events);
   }
   // Companions decide, then everyone advances in parallel on the
@@ -50,9 +59,14 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   expireCrisis(state, events);
   updateArrivals(state, events);
   promoteNext(state, events);
+  // Beats fire last, on the sim clock and this step's big events,
+  // so a beat can react to what just happened (Slice 5).
+  updateDirector(state, events, directorTriggers ?? NO_TRIGGERS);
   state.step += 1;
   return events;
 }
+
+const NO_TRIGGERS: readonly BeatTriggerKind[] = [];
 
 function reject(events: SimEvent[], command: { kind: unknown; actor?: unknown }, reason: string): void {
   const actor = typeof command.actor === "number" ? command.actor : null;
@@ -74,6 +88,31 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function applyCommand(state: SimState, command: Command, events: SimEvent[]): void {
+  // Director commands have no actor (Slice 5); handle them before
+  // the actor lookup so they work even with the hero down.
+  if (command.kind === "scheduleBeats") {
+    applyScheduleBeats(state, command.beats, command.source, events);
+    return;
+  }
+  if (command.kind === "directorCall") {
+    if (command.slot !== "dawn" && command.slot !== "event") {
+      reject(events, command, "directorCall slot must be dawn or event");
+      return;
+    }
+    applyDirectorCall(state, command.slot, events);
+    return;
+  }
+  if (command.kind === "narrate") {
+    applyNarrate(state, command.text, command.source, events);
+    return;
+  }
+  if (command.kind === "directorTrigger") {
+    if (!["discovery", "ship", "bigEvent"].includes(command.trigger)) {
+      reject(events, command, `unknown director trigger ${String(command.trigger)}`);
+      return;
+    }
+    return; // collected by step() for updateDirector
+  }
   const actor = findActor(state, command.actor);
   if (!actor) {
     reject(events, command, `unknown actor ${String(command.actor)}`);

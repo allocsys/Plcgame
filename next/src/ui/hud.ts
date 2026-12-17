@@ -16,7 +16,7 @@ import type { SimEvent } from "../sim/events.ts";
 import type { SimState } from "../sim/state.ts";
 import {
   actionModel, bagModel, clockModel, craftModel, eventMessage,
-  needBars, pushMessage, visibleMessages,
+  journalModel, needBars, pushMessage, visibleMessages,
 } from "./model.ts";
 import {
   partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
@@ -187,7 +187,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet,
       sheet === "bag" ? bagModel(hero) : null,
       sheet === "craft" ? craftModel(state, hero) : null,
-      sheet === "journal" ? feed : null,
+      sheet === "journal" ? journalModel(state, feed) : null,
       sheet === "menu" ? [state.seed, saveNote] : null,
       sheet === "party" ? partySheetSignature(state) : null,
     ]);
@@ -226,8 +226,9 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     } else if (sheet === "party") {
       renderPartySheet(sheetBody, state, heroId, cb.onCommand, rowButton);
     } else if (sheet === "journal") {
-      if (!feed.length) sheetBody.append(el("p", "hud-empty", "Nothing yet."));
-      for (const line of [...feed].reverse()) sheetBody.append(el("p", "hud-journal-line", line));
+      const lines = journalModel(state, feed);
+      if (!lines.length) sheetBody.append(el("p", "hud-empty", "Nothing yet."));
+      for (const line of lines) sheetBody.append(el("p", "hud-journal-line", line));
     } else if (sheet === "menu") {
       sheetBody.append(el("p", "hud-empty", `Island seed ${state.seed} · ${saveNote}`));
       const seedRow = el("div", "hud-row");
@@ -242,6 +243,10 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheetBody.append(seedRow);
       sheetBody.append(el("p", "hud-empty",
         "Tap ground to walk, tap a thing to use it, long-press for more. Menus never pause the world."));
+      // Story director (Slice 5): fallback table only until the
+      // provider/key settings land in the next chunk.
+      sheetBody.append(el("p", "hud-empty",
+        "Story director: built-in fallback table (no key needed). Provider settings come later."));
     }
   }
 

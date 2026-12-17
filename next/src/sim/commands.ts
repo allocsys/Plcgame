@@ -1,3 +1,4 @@
+import type { BeatInput } from "../rules/beats.ts";
 import type { RationPolicy } from "../rules/conduct.ts";
 import type { Stance } from "../rules/companions.ts";
 import type { ProposalKind } from "../rules/persuasion.ts";
@@ -41,7 +42,16 @@ export type Command =
   | { kind: "shareFood"; actor: ActorId }
   | { kind: "dismiss"; actor: ActorId }
   | { kind: "ration"; actor: ActorId; policy: RationPolicy }
-  | { kind: "crisis"; actor: ActorId; choice: "confront" | "share" | "letGo" };
+  | { kind: "crisis"; actor: ActorId; choice: "confront" | "share" | "letGo" }
+  // Director (Slice 5): no actor -- the story layer is not a
+  // character. scheduleBeats is re-validated by the sim (malformed
+  // beats drop with an event); directorCall claims one of the day's
+  // two call slots; narrate lands a journal line. All are applied
+  // at the start of a step like every other command.
+  | { kind: "scheduleBeats"; beats: BeatInput[]; source?: string }
+  | { kind: "directorCall"; slot: "dawn" | "event" }
+  | { kind: "narrate"; text: string; source?: string }
+  | { kind: "directorTrigger"; trigger: "discovery" | "ship" | "bigEvent" };
 
 export type CommandKind = Command["kind"];
 
