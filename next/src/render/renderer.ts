@@ -5,7 +5,14 @@
 // of 2. It reads state and draws it; it holds no game logic and changes no
 // state. Terrain and tile detail (trees, rocks, palms) bake into the
 // bands at t=0; water sparkle, the target marker and the hero repaint per
-// frame between bands, so front tiles still occlude him exactly.
+// frame, so front tiles still occlude him exactly.
+//
+// Per frame the static picture is one blit of a pre-composited scene canvas
+// (S1-T9: blitting every overlapping band each frame cost ~24 ms of
+// software-canvas time at phone size, 96% of draw). Occlusion stays exact
+// where it can be seen: after the hero and marker are drawn, the bands in
+// front of each are repainted clipped to that sprite's rect, so a tree in
+// front still covers him and nothing outside the rect is touched.
 import type { SimState } from "../sim/state.ts";
 import { drawHero, drawRing, drawTargetMarker } from "./figure.ts";
 import type { Camera, IsoView } from "./iso.ts";
@@ -17,6 +24,11 @@ import { interpolateActor } from "./interpolate.ts";
 import { ell, jitter, up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 import { drawSparkle, drawTile } from "./terrain.ts";
+import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
+import { buildStaticCache, layerScaleFor } from "./static-cache.ts";
+
+export type { MakeCanvas } from "./static-cache.ts";
+export { layerScaleFor } from "./static-cache.ts";
 
 // Room above the island picture for trees and the hero, as the old map used.
 const LIFT = 34;
@@ -52,22 +64,6 @@ export interface DrawInput {
   time: number;
 }
 
-interface Band {
-  canvas: HTMLCanvasElement;
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-  water: [number, number][];
-}
-
-interface BandCache {
-  key: string;
-  scale: number;
-  bands: Band[];
-}
-
-export type MakeCanvas = (width: number, height: number) => HTMLCanvasElement;
 
 const defaultMakeCanvas: MakeCanvas = (width, height) => {
   const canvas = document.createElement("canvas");
@@ -76,12 +72,6 @@ const defaultMakeCanvas: MakeCanvas = (width, height) => {
   return canvas;
 };
 
-// Render static layers near backing resolution, bucketed so a gliding zoom
-// does not rebuild them every frame (old scene.js scale bucketing).
-export function layerScaleFor(want: number): number {
-  const w = Number.isFinite(want) && want > 0 ? want : 1;
-  return Math.min(4, Math.max(0.25, Math.pow(2, Math.round(Math.log2(w) * 8) / 8)));
-}
 
 export class Renderer {
   private canvas: HTMLCanvasElement;
@@ -92,6 +82,9 @@ export class Renderer {
   private pixelRatio = 1;
   private cache: BandCache | null = null;
   private cacheFailed = false;
+  // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
+  private lastBackingZoom = 0;
+  private stableZoomFrames = 0;
 
   constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
     this.canvas = canvas;
@@ -155,7 +148,7 @@ export class Renderer {
       width: this.cssWidth / cam.zoom,
       height: this.cssHeight / cam.zoom,
     };
-    this.paintWorld(x, v, rows, input, heroAt, viewport, dpr * cam.zoom);
+    this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr);
     return {
       cam,
       followZoom,
@@ -168,10 +161,34 @@ export class Renderer {
     };
   }
 
-  // The sea beyond the island picture, in screen space.
+  // The sea beyond the island picture, in screen space. The gradient is
+  // cached in an offscreen canvas at backing size and blitted 1:1: a
+  // full-screen gradient fill every frame cost as much raster time as the
+  // scene blit itself in the S1-T9 gate. Rebuilt only on resize.
+  private seaCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+
   private paintSea(x: CanvasRenderingContext2D): void {
     const bw = this.canvas.width;
     const bh = this.canvas.height;
+    const key = `${bw}x${bh}`;
+    if (this.seaCache?.key !== key) {
+      const canvas = this.makeCanvas(bw, bh);
+      const sx = canvas.getContext("2d");
+      if (sx && typeof sx.createLinearGradient === "function") {
+        const grad = sx.createLinearGradient(0, 0, 0, bh);
+        grad.addColorStop(0, "#2a5f8a");
+        grad.addColorStop(1, "#173a5c");
+        sx.fillStyle = grad;
+        sx.fillRect(0, 0, bw, bh);
+        this.seaCache = { key, canvas };
+      } else {
+        this.seaCache = null;
+      }
+    }
+    if (this.seaCache) {
+      x.drawImage(this.seaCache.canvas, 0, 0);
+      return;
+    }
     const grad = x.createLinearGradient(0, 0, 0, bh);
     grad.addColorStop(0, "#2a5f8a");
     grad.addColorStop(1, "#173a5c");
@@ -181,67 +198,89 @@ export class Renderer {
 
   private paintWorld(
     x: CanvasRenderingContext2D, v: IsoView, rows: string[], input: DrawInput,
-    heroAt: ReturnType<typeof interpolateActor> | null, vp: ViewportRect, backingZoom: number,
+    heroAt: ReturnType<typeof interpolateActor> | null, vp: ViewportRect,
+    cam: Camera, dpr: number,
   ): void {
+    const backingZoom = dpr * cam.zoom;
     const s = v.tw / TW;
     const t = input.time;
     const hero = input.curr.actors[0];
     this.paintSeaSparkle(x, vp, t);
-    // Dynamic items in painter order, interleaved with the static bands.
-    interface Item { band: number; draw: () => void }
+    // Dynamic items in painter order. Each carries the world-px rect it can
+    // paint into, for the front-band occlusion repaint below.
+    interface Item {
+      band: number;
+      rect: { x: number; y: number; width: number; height: number };
+      draw: () => void;
+    }
     const items: Item[] = [];
     if (hero?.order?.kind === "moveTo") {
       const target = hero.order;
       const band = Math.floor(target.x) + Math.floor(target.y);
+      const p = toScreen(v, target.x, target.y);
+      const py = p.y - up(rows, Math.floor(target.x), Math.floor(target.y));
       items.push({
         band,
-        draw: () => {
-          const p = toScreen(v, target.x, target.y);
-          const ti = Math.floor(target.x);
-          const tj = Math.floor(target.y);
-          drawTargetMarker(x, { x: p.x, y: p.y - up(rows, ti, tj) }, s, t);
-        },
+        rect: { x: p.x - 8 * s, y: py - 5 * s, width: 16 * s, height: 10 * s },
+        draw: () => drawTargetMarker(x, { x: p.x, y: py }, s, t),
       });
     }
     if (hero && heroAt) {
       const ti = Math.floor(heroAt.x);
       const tj = Math.floor(heroAt.y);
+      const p = toScreen(v, heroAt.x, heroAt.y);
+      const py = p.y - up(rows, ti, tj);
       items.push({
         band: ti + tj,
+        // Sprite plus the tile ring under it (figure.ts proportions).
+        rect: { x: p.x - 18 * s, y: py - 20 * s, width: 36 * s, height: 30 * s },
         draw: () => {
           drawRing(x, v, rows, ti, tj, "#e8b04a", t);
-          const p = toScreen(v, heroAt.x, heroAt.y);
-          drawHero(
-            x, { x: p.x, y: p.y - up(rows, ti, tj) }, s, t,
-            heroAt.moving ? "walk" : "idle", heroAt.facing,
-          );
+          drawHero(x, { x: p.x, y: py }, s, t, heroAt.moving ? "walk" : "idle", heroAt.facing);
         },
       });
     }
     items.sort((a, b) => a.band - b.band);
 
-    const bands = this.cacheFailed ? null : this.ensureBands(v, rows, backingZoom);
-    if (!bands) {
+    const cache = this.cacheFailed ? null : this.ensureCache(v, rows, backingZoom);
+    if (!cache) {
       // No offscreen canvas here: paint directly, culled to the viewport.
       this.paintDirect(x, v, rows, vp, items);
       return;
     }
-    let next = 0;
-    const drawItemsUpTo = (band: number): void => {
-      while (next < items.length && (items[next] as Item).band <= band) {
-        (items[next] as Item).draw();
-        next += 1;
+    const sc = cache.scale;
+    // One blit of the composited static picture, clipped to the viewport.
+    // At exact backing scale (the steady state) it is a 1:1 integer-aligned
+    // copy in device space, no resampling filter per pixel; while a pinch
+    // zoom is still settling the cache scale lags and this falls back to a
+    // filtered world-space blit for a few frames.
+    if (Math.abs(sc - backingZoom) < 1e-9) {
+      const offsetX = Math.round(dpr * cam.tx);
+      const offsetY = Math.round(dpr * cam.ty);
+      const sx = Math.max(0, -offsetX);
+      const sy = Math.max(0, -offsetY);
+      const sw = Math.min(cache.scene.width - sx, this.canvas.width - (offsetX + sx));
+      const sh = Math.min(cache.scene.height - sy, this.canvas.height - (offsetY + sy));
+      if (sw > 0 && sh > 0) {
+        x.save();
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.drawImage(cache.scene, sx, sy, sw, sh, offsetX + sx, offsetY + sy, sw, sh);
+        x.restore();
       }
-    };
-    const sc = (this.cache as BandCache).scale;
-    bands.forEach((band, bandIdx) => {
-      const dx = Math.max(band.x0, vp.x);
-      const dy = Math.max(band.y0, vp.y);
-      const dw = Math.min(band.x1, vp.x + vp.width) - dx;
-      const dh = Math.min(band.y1, vp.y + vp.height) - dy;
+    } else {
+      const dx = Math.max(0, vp.x);
+      const dy = Math.max(0, vp.y);
+      const dw = Math.min(v.width, vp.x + vp.width) - dx;
+      const dh = Math.min(v.height, vp.y + vp.height) - dy;
       if (dw > 0 && dh > 0) {
-        x.drawImage(band.canvas, (dx - band.x0) * sc, (dy - band.y0) * sc, dw * sc, dh * sc, dx, dy, dw, dh);
+        x.drawImage(cache.scene, dx * sc, dy * sc, dw * sc, dh * sc, dx, dy, dw, dh);
       }
+    }
+    // Water sparkle over the static picture. Before S1-T9 a front tile
+    // could cover a sparkle; now only the occlusion repaint below can, and
+    // only inside a sprite rect. A 2 px glint over a trunk edge is the
+    // accepted price of the single blit.
+    for (const band of cache.bands) {
       for (const [i, j] of band.water) {
         const cx = v.ox + ((i - j) * v.tw) / 2;
         const cy = v.oy + ((i + j + 1) * v.th) / 2;
@@ -249,9 +288,27 @@ export class Renderer {
           drawSparkle(x, v, rows, i, j, t);
         }
       }
-      drawItemsUpTo(bandIdx);
-    });
-    drawItemsUpTo(Number.POSITIVE_INFINITY);
+    }
+    for (const item of items) item.draw();
+    // Occlusion repaint: bands in front of each sprite, clipped to its
+    // rect, so front trees and rocks still cover the hero and marker.
+    for (const item of items) {
+      x.save();
+      x.beginPath();
+      x.rect(item.rect.x, item.rect.y, item.rect.width, item.rect.height);
+      x.clip();
+      for (let bandIdx = item.band + 1; bandIdx < cache.bands.length; bandIdx++) {
+        const band = cache.bands[bandIdx] as Band;
+        const bx = Math.max(band.x0, item.rect.x);
+        const by = Math.max(band.y0, item.rect.y);
+        const bw = Math.min(band.x1, item.rect.x + item.rect.width) - bx;
+        const bh = Math.min(band.y1, item.rect.y + item.rect.height) - by;
+        if (bw > 0 && bh > 0) {
+          x.drawImage(band.canvas, (bx - band.x0) * sc, (by - band.y0) * sc, bw * sc, bh * sc, bx, by, bw, bh);
+        }
+      }
+      x.restore();
+    }
   }
 
   // Sparkle on the open sea beyond the island picture, in world space so
@@ -297,41 +354,31 @@ export class Renderer {
     }
   }
 
-  // Build (or reuse) the static bands. Rebuilt only when the island, the
-  // view geometry or the backing-scale bucket changes; time, camera and
-  // the hero never rebuild. Returns null when offscreen canvases fail, so
-  // the caller paints directly and does not retry every frame.
-  private ensureBands(v: IsoView, rows: string[], backingZoom: number): Band[] | null {
+  // Build (or reuse) the static bands and the composited scene. Rebuilt
+  // only when the island, the view geometry or the backing-scale bucket
+  // changes; time, camera and the hero never rebuild. Returns null when
+  // offscreen canvases fail, so the caller paints directly and does not
+  // retry every frame.
+  private ensureCache(v: IsoView, rows: string[], backingZoom: number): BandCache | null {
+    // Settle policy: rebuild at the exact backing scale immediately when
+    // the island/geometry changes or the zoom jumps, but during a pinch
+    // (zoom changing every frame) keep the stale scale and its filtered
+    // blit until the zoom has been stable for a few frames.
+    if (backingZoom === this.lastBackingZoom) this.stableZoomFrames += 1;
+    else {
+      this.lastBackingZoom = backingZoom;
+      this.stableZoomFrames = 0;
+    }
+    const geometry = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
+    if (this.cache && this.cache.key.startsWith(`${geometry}|`)) {
+      const drift = Math.abs(this.cache.scale / layerScaleFor(backingZoom) - 1);
+      if (drift < 1e-9) return this.cache;
+      if (drift <= 0.08 && this.stableZoomFrames < 15) return this.cache;
+    }
     const scale = layerScaleFor(backingZoom);
-    const key = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height, scale].join("|");
-    if (this.cache?.key === key) return this.cache.bands;
     try {
-      const w = (rows[0] as string).length;
-      const h = rows.length;
-      const s = v.tw / TW;
-      const bands: Band[] = [];
-      for (let band = 0; band <= w + h - 2; band++) {
-        const i0 = Math.max(0, band - (h - 1));
-        const i1 = Math.min(w - 1, band);
-        const cy = v.oy + ((band + 1) * v.th) / 2;
-        const x0 = Math.max(0, v.ox + ((2 * i0 - band) * v.tw) / 2 - v.tw / 2 - 3 * s);
-        const x1 = Math.min(v.width, v.ox + ((2 * i1 - band) * v.tw) / 2 + v.tw / 2 + 3 * s);
-        const y0 = Math.max(0, cy - 36 * s);
-        const y1 = Math.min(v.height, cy + 13 * s);
-        const canvas = this.makeCanvas(Math.ceil((x1 - x0) * scale), Math.ceil((y1 - y0) * scale));
-        const bx = canvas.getContext("2d");
-        if (!bx || typeof bx.setTransform !== "function") throw new Error("no offscreen canvas");
-        bx.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
-        const water: [number, number][] = [];
-        for (let i = i0; i <= i1; i++) {
-          const j = band - i;
-          drawTile(bx, v, rows, i, j, 0, "static");
-          if (rows[j]?.[i] === "W") water.push([i, j]);
-        }
-        bands.push({ canvas, x0, y0, x1, y1, water });
-      }
-      this.cache = { key, scale, bands };
-      return bands;
+      this.cache = buildStaticCache(this.makeCanvas, v, rows, `${geometry}|${scale}`, scale);
+      return this.cache;
     } catch {
       this.cacheFailed = true;
       this.cache = null;

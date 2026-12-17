@@ -1,0 +1,75 @@
+// The static-layer cache (S1-T6 bands, S1-T9 composited scene): terrain
+// and tile detail baked at t=0 into one offscreen canvas per diagonal band
+// plus one composited scene canvas of the whole island picture, all at
+// exact backing scale. Per frame the renderer blits the scene once and
+// repaints only the bands in front of a sprite, clipped to its rect, so
+// occlusion stays exact without blitting every overlapping band.
+import type { IsoView } from "./iso.ts";
+import { TW } from "./iso.ts";
+import { drawTile } from "./terrain.ts";
+
+export interface Band {
+  canvas: HTMLCanvasElement;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  water: [number, number][];
+}
+
+export interface BandCache {
+  key: string;
+  scale: number;
+  bands: Band[];
+  scene: HTMLCanvasElement;
+}
+
+export type MakeCanvas = (width: number, height: number) => HTMLCanvasElement;
+
+// Static layers render at exact backing resolution so the per-frame scene
+// blit is a 1:1 copy with no resampling filter (S1-T9). The old bucketing
+// (nearest 1/8 octave, from scene.js) forced a filtered blit every frame,
+// which software canvas raster pays for per pixel. Rebuilds during a pinch
+// are avoided by the renderer's settle policy, not by bucketing.
+export function layerScaleFor(want: number): number {
+  const w = Number.isFinite(want) && want > 0 ? want : 1;
+  return Math.min(4, Math.max(0.25, w));
+}
+
+// Paint every tile once into its band and once into the scene, in painter
+// order. Throws when offscreen canvases are unavailable; the renderer
+// catches and falls back to painting directly.
+export function buildStaticCache(
+  makeCanvas: MakeCanvas, v: IsoView, rows: string[], key: string, scale: number,
+): BandCache {
+  const w = (rows[0] as string).length;
+  const h = rows.length;
+  const s = v.tw / TW;
+  const scene = makeCanvas(Math.ceil(v.width * scale), Math.ceil(v.height * scale));
+  const sx = scene.getContext("2d");
+  if (!sx || typeof sx.setTransform !== "function") throw new Error("no offscreen canvas");
+  sx.setTransform(scale, 0, 0, scale, 0, 0);
+  const bands: Band[] = [];
+  for (let band = 0; band <= w + h - 2; band++) {
+    const i0 = Math.max(0, band - (h - 1));
+    const i1 = Math.min(w - 1, band);
+    const cy = v.oy + ((band + 1) * v.th) / 2;
+    const x0 = Math.max(0, v.ox + ((2 * i0 - band) * v.tw) / 2 - v.tw / 2 - 3 * s);
+    const x1 = Math.min(v.width, v.ox + ((2 * i1 - band) * v.tw) / 2 + v.tw / 2 + 3 * s);
+    const y0 = Math.max(0, cy - 36 * s);
+    const y1 = Math.min(v.height, cy + 13 * s);
+    const canvas = makeCanvas(Math.ceil((x1 - x0) * scale), Math.ceil((y1 - y0) * scale));
+    const bx = canvas.getContext("2d");
+    if (!bx || typeof bx.setTransform !== "function") throw new Error("no offscreen canvas");
+    bx.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
+    const water: [number, number][] = [];
+    for (let i = i0; i <= i1; i++) {
+      const j = band - i;
+      drawTile(bx, v, rows, i, j, 0, "static");
+      drawTile(sx, v, rows, i, j, 0, "static");
+      if (rows[j]?.[i] === "W") water.push([i, j]);
+    }
+    bands.push({ canvas, x0, y0, x1, y1, water });
+  }
+  return { key, scale, bands, scene };
+}
