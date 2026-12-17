@@ -6,7 +6,8 @@
 // viewport with 4x CPU throttling. Each scripted scenario runs after a warm-up
 // while requestAnimationFrame deltas and per-step sim times are recorded;
 // the allocation check forces GC before and after and bounds retained heap
-// growth. Budgets live in ../perf-budget.json. Exit code is nonzero when any
+// growth. Budgets live in ../perf-budget.json (minPixelRatio is the lowest
+// adaptive-resolution ratio a run may drop to). Exit code is nonzero when any
 // budget is exceeded, and the measured numbers are always printed.
 //
 // Env overrides: PERF_SECONDS (run length, default from the budget file),
