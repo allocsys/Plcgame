@@ -32,6 +32,12 @@ test("duration table matches plan.md 12.5", () => {
     fire: 9,
     hunt: 12,
     shelter: 18,
+    // No 12.5 row: make takes the long tier (old 3 ticks), pickup and
+    // light the quick tier, treat the short tier (old 2 ticks).
+    make: 9,
+    pickup: 3,
+    light: 3,
+    treat: 6,
   };
   assert.deepEqual(Object.keys(ACTION_DEFS).sort(), Object.keys(expected).sort());
   for (const [id, seconds] of Object.entries(expected)) {

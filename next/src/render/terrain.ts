@@ -4,7 +4,7 @@
 // shimmer); the static-layer cache paints at t=0 with mode "static", which
 // skips the water sparkle that is repainted per frame over the blit.
 import type { IsoView } from "./iso.ts";
-import { TW, diamond, order, toScreen } from "./iso.ts";
+import { TW, diamond, order, pick, toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
 import { codeAt, ell, j2, jitter, line, lookOf, poly, shade, sparkleColor, up } from "./paint.ts";
 
@@ -261,5 +261,31 @@ export function drawTerrain(
     }
     drawTile(x, v, rows, i, j, t);
     if (after) after(i, j);
+  }
+}
+
+// Sparkle on the open sea beyond the island picture, in world space so
+// it pans with the camera. A coarse jittered grid over the viewport;
+// the island bands paint over the middle of it. The scene is opaque
+// (sea baked in), so sparkle paints over it; glints stay off land.
+export function drawSeaSparkle(
+  x: Ctx, v: IsoView, rows: string[], vp: ViewportRect, t: number,
+): void {
+  const spacing = 44;
+  const i0 = Math.floor(vp.x / spacing);
+  const i1 = Math.ceil((vp.x + vp.width) / spacing);
+  const j0 = Math.floor(vp.y / spacing);
+  const j1 = Math.ceil((vp.y + vp.height) / spacing);
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      const ph = (t * 0.3 + jitter(i, j)) % 1;
+      const sx = i * spacing + jitter(i * 3, j) * 26 + ph * 8;
+      const sy = j * spacing + jitter(i, j * 3) * 26;
+      // The scene is opaque now (sea baked in), so sparkle paints over
+      // it; keep glints off land tiles.
+      const tile = pick(v, rows[0]?.length ?? 0, rows.length, sx, sy);
+      if (tile && codeAt(rows, tile.i, tile.j) !== "W") continue;
+      ell(x, sx, sy, 3.2 - ph * 1.6, 1, sparkleColor(0.34 * (1 - ph)));
+    }
   }
 }

@@ -1,6 +1,7 @@
-// Pointer input (S1-T7): tap ground to walk there, drag to pan, pinch or
-// wheel to zoom, double-tap (or the Follow button) to return to the follow
-// camera. Thresholds and camera math are the old map's, ported as pure
+// Pointer input (S1-T7, long press S2-T5): tap ground to walk there or
+// a thing to act on it, long-press a thing for its other actions, drag
+// to pan, pinch or wheel to zoom, double-tap (or the Follow button) to
+// return to the follow camera. Thresholds and camera math are the old map's, ported as pure
 // functions in render/iso.ts (plan.md 12.6); this module only turns DOM
 // pointer events into camera changes and taps. All coordinates are CSS px
 // relative to the canvas.
@@ -15,12 +16,16 @@ export interface InputHooks {
   getManual(): Camera | null;
   // A tap at canvas CSS px.
   onTap(point: Point): void;
+  // A long press (held still past LONG_PRESS_MS) at canvas CSS px.
+  // The world keeps running while the menu it opens is up.
+  onLongPress(point: Point): void;
   // Manual camera changed; null means back to following.
   onManual(cam: Camera | null): void;
   // First pointer down, for audio unlock and the like.
   onGestureStart(): void;
 }
 
+export const LONG_PRESS_MS = 450;
 const DOUBLE_MS = 320;
 const DOUBLE_PX = 44;
 
@@ -30,7 +35,7 @@ interface TrackedPointer {
 }
 
 type Gesture =
-  | { kind: "maybe"; id: number; at: number; from: Point; start: Camera }
+  | { kind: "maybe"; id: number; at: number; from: Point; start: Camera; longPressed?: boolean }
   | { kind: "pan"; id: number; from: Point; start: Camera }
   | { kind: "pinch"; a0: Point; b0: Point; start: Camera };
 
@@ -38,6 +43,11 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
   const pointers = new Map<number, TrackedPointer>();
   let gesture: Gesture | null = null;
   let lastTap: { at: number; point: Point } | null = null;
+  let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+  const cancelLongPress = (): void => {
+    if (longPressTimer !== null) clearTimeout(longPressTimer);
+    longPressTimer = null;
+  };
 
   const pointAt = (e: PointerEvent | WheelEvent): Point => {
     const rect = canvas.getBoundingClientRect();
@@ -60,8 +70,20 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
     const p = pointAt(e);
     pointers.set(e.pointerId, p);
     if (pointers.size === 1) {
-      gesture = { kind: "maybe", id: e.pointerId, at: performance.now(), from: p, start: cam };
+      const maybe: Gesture = { kind: "maybe", id: e.pointerId, at: performance.now(), from: p, start: cam };
+      gesture = maybe;
+      // Held still past the threshold: a long press, not a tap. Any
+      // move past TAP_PX, second finger or release cancels it below.
+      cancelLongPress();
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null;
+        if (gesture === maybe && !maybe.longPressed) {
+          maybe.longPressed = true;
+          hooks.onLongPress({ ...maybe.from });
+        }
+      }, LONG_PRESS_MS);
     } else if (pointers.size === 2) {
+      cancelLongPress();
       // A second finger turns a maybe-tap or a pan into a pinch.
       const [a, b] = [...pointers.values()] as [TrackedPointer, TrackedPointer];
       gesture = { kind: "pinch", a0: { ...a }, b0: { ...b }, start: cam };
@@ -80,6 +102,7 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
       hooks.onManual(pinchCam(gesture.start, gesture.a0, gesture.b0, a, b, frame.followZoom, frame.fitZoom, ww, wh, vw, vh));
     } else if (gesture.kind === "maybe" || gesture.kind === "pan") {
       if (gesture.kind === "maybe" && Math.hypot(p.x - gesture.from.x, p.y - gesture.from.y) < TAP_PX) return;
+      cancelLongPress(); // it is a drag now, not a press
       if (gesture.kind === "maybe") {
         gesture = { kind: "pan", id: gesture.id, from: gesture.from, start: gesture.start };
         canvas.style.cursor = "grabbing";
@@ -90,6 +113,7 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
 
   const endPointer = (e: PointerEvent, cancelled: boolean): void => {
     if (!pointers.has(e.pointerId)) return;
+    cancelLongPress();
     pointers.delete(e.pointerId);
     if (gesture?.kind === "pinch") {
       if (pointers.size === 1) {
@@ -109,7 +133,7 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
     const g = gesture;
     gesture = null;
     canvas.style.cursor = "";
-    if (g.kind !== "maybe" || cancelled) return; // a pan never walks
+    if (g.kind !== "maybe" || cancelled || g.longPressed) return; // a pan or long press never taps
     const p = pointAt(e);
     const now = performance.now();
     if (!isTap(p.x - g.from.x, p.y - g.from.y, now - g.at)) return;
@@ -155,6 +179,7 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
   canvas.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("contextmenu", onContextMenu);
   return () => {
+    cancelLongPress();
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);

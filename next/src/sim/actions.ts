@@ -5,40 +5,25 @@
 // interrupts the action, banking or discarding partial progress per the
 // action def, and an event says which happened.
 //
-// Effects are deliberately minimal in this chunk: drink/boil/eat restore
-// needs at the old amounts, everything else completes with its event only.
-// Real yields, costs and chances plug into ACTION_EFFECTS in S2-T4/T5
-// without touching the system.
+// Effects live in sim/effects.ts (yields, costs, chances) and start
+// validation in sim/validate.ts; this module is the timing system.
 
 import type { ActionDef, PaceInputs } from "../rules/actions.ts";
-import { actionDef, actionDurationSteps, skillLevelFromXp } from "../rules/actions.ts";
-import { DRINK_GAIN, EAT_GAIN, clampNeed } from "../rules/needs.ts";
-import { INTERACT_REACH } from "./constants.ts";
+import {
+  XP_FAILURE,
+  XP_SUCCESS,
+  actionDef,
+  actionDurationSteps,
+  skillLevelFromXp,
+} from "../rules/actions.ts";
+import { ACTION_EFFECTS } from "./effects.ts";
 import type { InterruptReason, SimEvent } from "./events.ts";
 import type { ActionState, ActorId, ActorState, EntityId, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
+import { validateAction } from "./validate.ts";
 
-// What a completed action does. The table is the one place S2-T4/T5 add
-// yields; an action with no entry completes with its event only.
-export type ActionEffect = (
-  state: SimState,
-  actor: ActorState,
-  action: ActionState,
-  events: SimEvent[],
-) => void;
-
-export const ACTION_EFFECTS: Readonly<Record<string, ActionEffect>> = {
-  drink: (_state, actor) => {
-    actor.needs.thirst = clampNeed(actor.needs.thirst + DRINK_GAIN);
-  },
-  // Old boil ends in a drink of the boiled water.
-  boil: (_state, actor) => {
-    actor.needs.thirst = clampNeed(actor.needs.thirst + DRINK_GAIN);
-  },
-  eat: (_state, actor) => {
-    actor.needs.hunger = clampNeed(actor.needs.hunger + EAT_GAIN);
-  },
-};
+export { ACTION_EFFECTS } from "./effects.ts";
+export { validateAction } from "./validate.ts";
 
 function keptKey(actionId: string, targetId: EntityId | null): string {
   return targetId === null ? actionId : `${actionId}:${targetId}`;
@@ -60,25 +45,6 @@ export type StartActionResult =
   | { ok: true; action: ActionState }
   | { ok: false; reason: string };
 
-// Why an action cannot start, or null when it can. Checked before the
-// current action is interrupted, so a rejected order never costs progress.
-export function validateAction(
-  state: SimState,
-  actor: ActorState,
-  actionId: string,
-  targetId: EntityId | undefined,
-): string | null {
-  if (!actionDef(actionId)) return `unknown action ${actionId}`;
-  if (actor.dead) return "actor is dead";
-  if (targetId !== undefined) {
-    const entity = findEntity(state, targetId);
-    if (!entity) return `unknown target entity ${targetId}`;
-    const distance = Math.hypot(entity.x - actor.x, entity.y - actor.y);
-    if (distance > INTERACT_REACH) return "target is out of reach";
-  }
-  return null;
-}
-
 // Start a timed action, resuming banked progress when the def keeps it.
 // The caller validates first and interrupts any current action.
 export function startAction(
@@ -87,8 +53,9 @@ export function startAction(
   actionId: string,
   targetId: EntityId | undefined,
   events: SimEvent[],
+  item: string | null = null,
 ): StartActionResult {
-  const reason = validateAction(state, actor, actionId, targetId);
+  const reason = validateAction(state, actor, actionId, targetId, item);
   if (reason) return { ok: false, reason };
   const action = actionDef(actionId) as ActionDef;
   const target = targetId ?? null;
@@ -101,6 +68,7 @@ export function startAction(
   const running: ActionState = {
     actionId,
     targetId: target,
+    item,
     progressSteps: resumedSteps,
     totalSteps,
     keepProgress: action.keepProgress,
@@ -150,7 +118,9 @@ export function dangerInterrupt(state: SimState, actorId: ActorId, events: SimEv
   const actor = findActor(state, actorId);
   if (!actor || actor.dead) return false;
   const interrupted = interruptAction(actor, "danger", events);
-  if (interrupted && actor.order?.kind === "doAction") actor.order = null;
+  if (interrupted && actor.order && actor.order.kind !== "moveTo" && actor.order.kind !== "say") {
+    actor.order = null;
+  }
   return interrupted;
 }
 
@@ -163,18 +133,30 @@ export function updateActions(state: SimState, events: SimEvent[]): void {
     if (!running || actor.dead) continue;
     if (running.targetId !== null && !findEntity(state, running.targetId)) {
       interruptAction(actor, "targetGone", events);
-      if (actor.order?.kind === "doAction") actor.order = null;
+      if (actor.order?.kind === "doAction" || actor.order?.kind === "interact") actor.order = null;
       continue;
     }
     running.progressSteps += 1;
     if (running.progressSteps < running.totalSteps) continue;
     actor.action = null;
     delete actor.keptProgress[keptKey(running.actionId, running.targetId)];
-    if (actor.order?.kind === "doAction") actor.order = null;
+    if (
+      actor.order?.kind === "doAction" || actor.order?.kind === "interact" ||
+      actor.order?.kind === "use" || actor.order?.kind === "craft"
+    ) {
+      actor.order = null;
+    }
     const effect = Object.hasOwn(ACTION_EFFECTS, running.actionId)
       ? ACTION_EFFECTS[running.actionId]
       : undefined;
-    if (effect) effect(state, actor, running, events);
+    const ok = effect ? effect(state, actor, running, events) : true;
+    // Doing teaches (old train): success more than failure.
+    const def = actionDef(running.actionId);
+    if (def) {
+      for (const skill of def.trains) {
+        actor.skillXp[skill] = (actor.skillXp[skill] ?? 0) + (ok ? XP_SUCCESS : XP_FAILURE);
+      }
+    }
     events.push({
       type: "actionCompleted",
       actor: actor.id,

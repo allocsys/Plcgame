@@ -128,6 +128,7 @@ test("an order wakes a collapsed actor at once", () => {
   actor.needs.energy = 0;
   run(state, 1);
   assert.equal(actor.asleep, true);
+  actor.water.clean = 1;
   const events = step(state, [{ kind: "doAction", actor: actor.id, action: "drink" }]);
   assert.ok(events.some((e) => e.type === "woke"));
   assert.equal(actor.asleep, false);

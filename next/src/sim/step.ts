@@ -1,4 +1,8 @@
 import { interruptAction, startAction, updateActions, validateAction } from "./actions.ts";
+import { updateFires } from "./fire.ts";
+import { approachPoint, updateInteract } from "./interact.ts";
+import { updateSpoilage } from "./inventory.ts";
+import { craftAction, useAction } from "./validate.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { clearMovement, startMove, updateMovement } from "./movement.ts";
@@ -16,8 +20,11 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   for (const command of commands) {
     applyCommand(state, command, events);
   }
+  updateInteract(state, events);
   updateMovement(state, events);
   updateActions(state, events);
+  updateFires(state, events);
+  updateSpoilage(state, events);
   updateNeeds(state, events);
   state.step += 1;
   return events;
@@ -77,12 +84,28 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
       return;
     }
     case "interact": {
-      if (!findEntity(state, command.target)) {
+      const entity = findEntity(state, command.target);
+      if (!entity) {
         reject(events, command, `unknown target entity ${String(command.target)}`);
         return;
       }
+      if (command.action !== undefined && !isNonEmptyString(command.action)) {
+        reject(events, command, "interact action needs an action id");
+        return;
+      }
+      const approach = approachPoint(state, actor, entity);
+      if (!approach) {
+        reject(events, command, "target cannot be reached");
+        return;
+      }
       wakeActor(actor, events);
-      setOrder(actor, { kind: "interact", target: command.target }, events);
+      const order: Order = command.action
+        ? { kind: "interact", target: command.target, action: command.action, x: approach.x, y: approach.y }
+        : { kind: "interact", target: command.target, x: approach.x, y: approach.y };
+      setOrder(actor, order, events);
+      // Walk there; updateInteract starts the action in reach. When
+      // already in reach it starts this same step, before movement.
+      startMove(state, actor, approach.x, approach.y);
       return;
     }
     case "doAction": {
@@ -116,8 +139,19 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, "use needs an item id");
         return;
       }
+      const use = useAction(command.item);
+      if (!use) {
+        reject(events, command, `${command.item} has no direct use`);
+        return;
+      }
+      const reason = validateAction(state, actor, use.action, undefined, use.item);
+      if (reason) {
+        reject(events, command, reason);
+        return;
+      }
       wakeActor(actor, events);
       setOrder(actor, { kind: "use", item: command.item }, events);
+      startAction(state, actor, use.action, undefined, events, use.item);
       return;
     }
     case "craft": {
@@ -125,8 +159,19 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, "craft needs a recipe id");
         return;
       }
+      const craft = craftAction(command.recipe);
+      if (!craft) {
+        reject(events, command, `unknown recipe ${command.recipe}`);
+        return;
+      }
+      const reason = validateAction(state, actor, craft.action, undefined, craft.item);
+      if (reason) {
+        reject(events, command, reason);
+        return;
+      }
       wakeActor(actor, events);
       setOrder(actor, { kind: "craft", recipe: command.recipe }, events);
+      startAction(state, actor, craft.action, undefined, events, craft.item);
       return;
     }
     case "say": {

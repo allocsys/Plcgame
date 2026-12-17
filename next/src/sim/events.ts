@@ -1,5 +1,5 @@
 import type { DeathCause, NeedName } from "../rules/needs.ts";
-import type { ActionId, ActorId, EntityId } from "./state.ts";
+import type { ActionId, ActorId, EntityId, ItemId } from "./state.ts";
 
 // Plain-data events a step returns for the HUD, log, sound and narration.
 // The sim never calls the UI (plan.md 6.2).
@@ -39,4 +39,16 @@ export type SimEvent =
   // the collapse ending (or an order waking them).
   | { type: "collapsed"; actor: ActorId }
   | { type: "woke"; actor: ActorId }
-  | { type: "actorDied"; actor: ActorId; cause: DeathCause };
+  | { type: "actorDied"; actor: ActorId; cause: DeathCause }
+  // Items, fire and sickness (S2-T4/T5). A failed roll or a refused
+  // effect is actionFailed; interactFailed is an interact order that
+  // could not start its action on arrival (target gone, no wood...).
+  | { type: "itemGained"; actor: ActorId; item: ItemId; count: number }
+  | { type: "itemConsumed"; actor: ActorId; item: ItemId; count: number }
+  | { type: "foodRotted"; actor: ActorId; item: ItemId; count: number }
+  | { type: "actionFailed"; actor: ActorId; action: ActionId; target: EntityId | null; reason: string }
+  | { type: "interactFailed"; actor: ActorId; target: EntityId; reason: string }
+  | { type: "fireLit"; actor: ActorId; entity: EntityId }
+  | { type: "fireOut"; entity: EntityId }
+  | { type: "actorSick"; actor: ActorId; cause: string; illness: number }
+  | { type: "illnessEased"; actor: ActorId; illness: number };

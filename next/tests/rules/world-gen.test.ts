@@ -88,8 +88,9 @@ test("createState builds the generated island and spawns the hero on the start t
     assert.deepEqual(state.world.start, expected.start);
     assert.equal(state.world.width, 24);
     assert.equal(state.world.height, 24);
-    assert.equal(state.world.stocks.length, 24 * 24);
-    assert.ok(state.world.stocks.every((stock) => stock === 0));
+    // Entities spawn from the terrain (S2-T5): trees on forest tiles.
+    const forestTiles = expected.rows.join("").split("F").length - 1;
+    assert.equal(state.entities.filter((e) => e.kind === "tree").length, forestTiles);
     const hero = state.actors[0] as ActorState;
     assert.equal(hero.x, expected.start[0] + 0.5);
     assert.equal(hero.y, expected.start[1] + 0.5);

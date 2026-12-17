@@ -4,7 +4,7 @@ import { passable } from "../../src/rules/terrain.ts";
 import { actionProgress, dangerInterrupt } from "../../src/sim/actions.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
+import { createState, makeEntity } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
 function hero(state: SimState): ActorState {
@@ -21,6 +21,39 @@ function doAction(state: SimState, action: string, target?: number): SimEvent[] 
   return step(state, [command]);
 }
 
+// Actions validate their context now (S2-T4): chop and hunt need a
+// forest, fish needs water beside the hero.
+function placeOn(state: SimState, code: string): void {
+  const actor = hero(state);
+  for (let y = 0; y < state.world.height; y++) {
+    for (let x = 0; x < state.world.width; x++) {
+      if (state.world.tiles[y]?.[x] === code) {
+        actor.x = x + 0.5;
+        actor.y = y + 0.5;
+        return;
+      }
+    }
+  }
+  throw new Error(`no ${code} tile`);
+}
+
+function placeNearWater(state: SimState): void {
+  const actor = hero(state);
+  for (let y = 0; y < state.world.height; y++) {
+    for (let x = 0; x < state.world.width; x++) {
+      const near = [[0, -1], [1, 0], [0, 1], [-1, 0]].some(
+        ([a, b]) => state.world.tiles[y + (b ?? 0)]?.[x + (a ?? 0)] === "W",
+      );
+      if (near && state.world.tiles[y]?.[x] !== "W") {
+        actor.x = x + 0.5;
+        actor.y = y + 0.5;
+        return;
+      }
+    }
+  }
+  throw new Error("no shore tile");
+}
+
 function run(state: SimState, steps: number): SimEvent[] {
   const events: SimEvent[] = [];
   for (let i = 0; i < steps; i++) events.push(...step(state, []));
@@ -31,6 +64,7 @@ test("an action completes in exactly its duration in steps (drink: 3s = 60)", ()
   const state = createState(7);
   const actor = hero(state);
   actor.needs.thirst = 10;
+  actor.water.clean = 1; // carried clean water, drunk first
   const started = doAction(state, "drink");
   assert.ok(started.some((e) => e.type === "actionStarted" && e.totalSteps === 60));
   assert.equal(actor.action?.progressSteps, 1); // the starting step counts
@@ -51,6 +85,8 @@ test("eat restores hunger through the effect table", () => {
   const state = createState(7);
   const actor = hero(state);
   actor.needs.hunger = 20;
+  actor.inv = { cooked: 1 };
+  actor.stacks = [{ item: "cooked", count: 1, stockedStep: 0 }];
   doAction(state, "eat");
   run(state, 59);
   assert.ok(actor.needs.hunger > 59 && actor.needs.hunger <= 60, String(actor.needs.hunger));
@@ -60,6 +96,7 @@ test("skill shortens a worky action in the sim (building 10: chop at half time)"
   const state = createState(7);
   const actor = hero(state);
   actor.skillXp = { building: 1000 }; // level 10
+  placeOn(state, "F");
   const events = doAction(state, "chop");
   assert.ok(events.some((e) => e.type === "actionStarted" && e.totalSteps === 90));
   run(state, 89);
@@ -69,6 +106,7 @@ test("skill shortens a worky action in the sim (building 10: chop at half time)"
 test("a new move order interrupts mid-action and banks kept progress", () => {
   const state = createState(7);
   const actor = hero(state);
+  placeOn(state, "F");
   doAction(state, "chop"); // 180 steps, keepProgress
   run(state, 49); // 50 steps of progress
   // A passable neighbouring tile centre to walk to.
@@ -101,6 +139,7 @@ test("a new move order interrupts mid-action and banks kept progress", () => {
 test("interrupted fleeting work discards its progress (fish)", () => {
   const state = createState(7);
   const actor = hero(state);
+  placeNearWater(state);
   doAction(state, "fish");
   run(state, 29);
   const events = step(state, [{ kind: "stop", actor: actor.id }]);
@@ -118,6 +157,7 @@ test("a new action order interrupts the old one; no lock anywhere", () => {
   const actor = hero(state);
   doAction(state, "shelter");
   run(state, 10);
+  actor.water.clean = 1;
   const events = doAction(state, "drink");
   assert.ok(
     events.some((e) => e.type === "actionInterrupted" && e.action === "shelter" && e.kept),
@@ -128,6 +168,7 @@ test("a new action order interrupts the old one; no lock anywhere", () => {
 test("invalid actions are rejected and never interrupt running work", () => {
   const state = createState(7);
   const actor = hero(state);
+  placeOn(state, "F");
   doAction(state, "chop");
   run(state, 10);
   for (const bad of ["teleport", ""]) {
@@ -143,7 +184,7 @@ test("invalid actions are rejected and never interrupt running work", () => {
 test("a target must be within reach to start, and vanishing interrupts", () => {
   const state = createState(7);
   const actor = hero(state);
-  state.entities.push({ id: 900, kind: "tree", x: actor.x + 5, y: actor.y });
+  state.entities = [makeEntity(900, "tree", actor.x + 5, actor.y, "F")];
   const far = doAction(state, "chop", 900);
   assert.ok(far.some((e) => e.type === "commandRejected" && e.reason.includes("reach")));
   assert.equal(actor.action, null);
@@ -166,6 +207,7 @@ test("a target must be within reach to start, and vanishing interrupts", () => {
 test("danger interrupts work through the placeholder hook (predators, Slice 3)", () => {
   const state = createState(7);
   const actor = hero(state);
+  placeOn(state, "F");
   doAction(state, "hunt");
   run(state, 10);
   const events: SimEvent[] = [];

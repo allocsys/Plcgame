@@ -22,8 +22,8 @@ function stateWith(rows: string[], heroTileX: number, heroTileY: number): SimSta
     height: rows.length,
     tiles: rows,
     start: [heroTileX, heroTileY],
-    stocks: new Array<number>(width * rows.length).fill(0),
   };
+  state.entities = [];
   const hero = heroOf(state);
   hero.x = heroTileX + 0.5;
   hero.y = heroTileY + 0.5;

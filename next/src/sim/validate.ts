@@ -1,0 +1,217 @@
+// Why an action cannot start, or null when it can. Checked before
+// the current action is interrupted, so a rejected order never costs
+// progress (plan.md 6.3). The checks are the old acts' refusals
+// (engine/run/acts-*.js) as plain reasons: wrong ground, spent stock,
+// missing materials, no fire, no water, nothing to eat.
+
+import { actionDef } from "../rules/actions.ts";
+import { SPENT_MSG, reachFor, stockSpent } from "../rules/entities.ts";
+import { WOOD, canStokeFuel } from "../rules/fire.ts";
+import {
+  canBoil,
+  costMissing,
+  isFood,
+  itemDef,
+  recipeDef,
+  recipeMissing,
+  waterCap,
+} from "../rules/items.ts";
+import {
+  distanceTo,
+  nearLitFire,
+  nearTileCode,
+  stockEntityFor,
+  tileCodeAt,
+  waterSourceAt,
+} from "./context.ts";
+import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
+import type { ActorState, EntityId, SimState } from "./state.ts";
+import { findEntity } from "./state.ts";
+
+// Which entity kinds each targeted action accepts.
+const TARGET_KINDS: Readonly<Record<string, readonly string[]>> = {
+  chop: ["tree"],
+  forage: ["bush", "tree", "swamp"],
+  hunt: ["tree"],
+  gather: ["rocks"],
+  dig: ["swamp", "water"],
+  fish: ["water"],
+  drink: ["water", "swamp"],
+  fill: ["water", "swamp"],
+  stoke: ["campfire"],
+  cook: ["campfire"],
+  boil: ["campfire"],
+  fire: ["campfire"],
+  pickup: ["item"],
+};
+
+function missingText(missing: { item: string; n: number }[]): string {
+  return missing.map((m) => `${m.n} more ${m.item}`).join(" and ");
+}
+
+export function validateAction(
+  state: SimState,
+  actor: ActorState,
+  actionId: string,
+  targetId: EntityId | undefined,
+  item: string | null = null,
+): string | null {
+  if (!actionDef(actionId)) return `unknown action ${actionId}`;
+  if (actor.dead) return "actor is dead";
+  const target = targetId !== undefined ? findEntity(state, targetId) : undefined;
+  if (targetId !== undefined) {
+    if (!target) return `unknown target entity ${targetId}`;
+    const kinds = TARGET_KINDS[actionId];
+    if (!kinds) return `${actionId} takes no target`;
+    if (!kinds.includes(target.kind)) return `cannot ${actionId} a ${target.kind}`;
+    if (distanceTo(actor, target) > reachFor(target.kind)) return "target is out of reach";
+  }
+  // Spent ground refuses before anything else (old perform()).
+  const stockEntity = stockEntityFor(state, actor, actionId, targetId ?? null);
+  const stock = stockEntity?.stocks[actionId];
+  if (stock && stockSpent(stock, actionId, state.step)) {
+    return SPENT_MSG[actionId] ?? "nothing left here";
+  }
+
+  const code = tileCodeAt(state, actor.x, actor.y);
+  const fire = target?.kind === "campfire" && target.lit
+    ? target
+    : nearLitFire(state, actor.x, actor.y);
+  switch (actionId) {
+    case "chop":
+      return target || code === "F" ? null : "You need a forest to gather wood.";
+    case "forage":
+      return target || code === "G" || code === "F" || code === "M" || code === "H"
+        ? null
+        : "Nothing to forage here.";
+    case "hunt":
+      return target || code === "F" ? null : "There is nothing to hunt here.";
+    case "gather":
+      return target || code === "R" || code === "H"
+        ? null
+        : "There are no loose stones here. Try the rocks or the hills.";
+    case "dig":
+      return target || code === "M" || (code === "S" && nearTileCode(state, actor.x, actor.y, "W"))
+        ? null
+        : "There is no clay to dig here. Try a swamp, or wet sand beside water.";
+    case "fish":
+      return target || nearTileCode(state, actor.x, actor.y, "W")
+        ? null
+        : "There is no water next to you.";
+    case "drink": {
+      if (waterSourceAt(state, actor, targetId ?? null)) return null;
+      if (actor.water.clean > 0 || actor.water.dirty > 0) return null;
+      return "There is no water next to you.";
+    }
+    case "fill": {
+      const cap = waterCap(actor.inv);
+      if (!cap) return "You need a flask, a pot or a turtle shell to carry water in. Make one first.";
+      if (!waterSourceAt(state, actor, targetId ?? null)) return "There is no water here to fill from.";
+      if (actor.water.clean + actor.water.dirty >= cap) return "Your containers are already full.";
+      return null;
+    }
+    case "boil": {
+      if (actor.water.dirty > 0 && fire) {
+        return canBoil(actor.inv) ? null : "You need a pot or a bamboo flask to boil carried water.";
+      }
+      if (waterSourceAt(state, actor, targetId ?? null)) {
+        return fire ? null : "You need a fire next to you to boil water.";
+      }
+      if (actor.water.clean > 0) return null; // already boiled
+      if (actor.water.dirty > 0) return "You need a fire next to you to boil water.";
+      return "There is no water next to you.";
+    }
+    case "eat": {
+      const food = item ?? bestFood(actor);
+      if (!food) return "You have nothing to eat.";
+      if (!isFood(food)) return `You cannot eat ${food}.`;
+      if (countOf(actor, food) < 1) return `You have no ${foodName(food)}.`;
+      return null;
+    }
+    case "cook": {
+      if (item) {
+        const recipe = recipeDef(item);
+        if (!recipe) return `unknown recipe ${item}`;
+        if (recipe.fire && !fire) return `You need a fire next to you to cook ${recipe.name}.`;
+        const missing = recipeMissing(actor.inv, item);
+        if (missing.length) return `You need ${missingText(missing)} for ${recipe.name}.`;
+        if (recipe.vessel && !canBoil(actor.inv)) {
+          return `You need a pot or a bamboo flask to boil ${recipe.name} in.`;
+        }
+        if (
+          recipe.water &&
+          actor.water.clean + actor.water.dirty < recipe.water &&
+          !waterSourceAt(state, actor, null)
+        ) {
+          return `You need water for ${recipe.name}: carry some, or cook beside a source.`;
+        }
+        return null;
+      }
+      if (!fire) return "You need a fire next to you.";
+      if (!rawCount(actor)) return "You have nothing raw to cook.";
+      return null;
+    }
+    case "fire": {
+      if (code === "W") return "You cannot light a fire on water.";
+      if (target?.lit) return "A fire is already burning here.";
+      if (!target && fire) return "A fire is already burning here.";
+      if (countOf(actor, "wood") < WOOD.fire) return `You need ${WOOD.fire} wood.`;
+      return null;
+    }
+    case "stoke": {
+      if (!fire) return "There is no fire next to you.";
+      if (countOf(actor, "wood") < WOOD.stoke) return `You need ${WOOD.stoke} wood.`;
+      if (!canStokeFuel(fire.fuelSteps)) return "The fire is already burning well.";
+      return null;
+    }
+    case "make": {
+      const def = item ? itemDef(item) : undefined;
+      if (!item || !def?.make) return `You do not know how to make ${item ?? "that"}.`;
+      if (def.bench) return `${def.name} needs a workbench: stand at one to make it.`;
+      if (def.mortar) return `You need a mortar to grind ${def.name.toLowerCase()}.`;
+      if (def.holds && countOf(actor, item) > 0) return `You already have a ${def.name.toLowerCase()}.`;
+      const missing = costMissing(actor.inv, def.make);
+      if (missing.length) return `You need ${missingText(missing)} for ${def.name.toLowerCase()}.`;
+      return null;
+    }
+    case "light": {
+      if (actor.torchUntilStep > state.step) return "Your torch is already burning.";
+      if (countOf(actor, "torch") < 1) return "You have no torch to light. Make one from wood and leaves.";
+      return null;
+    }
+    case "treat": {
+      if (actor.illness <= 0) return "You need no treatment.";
+      const remedy = item ?? (countOf(actor, "medicine") > 0 ? "medicine" : "herbs");
+      if (remedy !== "medicine" && remedy !== "herbs") return `You cannot treat with ${remedy}.`;
+      if (countOf(actor, remedy) < 1) return "You have no herbs or medicine.";
+      return null;
+    }
+    case "pickup": {
+      if (!target?.item || target.count < 1) return "There is nothing to pick up.";
+      return null;
+    }
+    default:
+      // shelter and any future placeholder: no context checks yet.
+      return null;
+  }
+}
+
+// What a craft command starts: a food recipe cooks, a worked good is
+// made, and "campfire" lights a fire (the old craft panel's first
+// entry). Null when the recipe is unknown.
+export function craftAction(recipe: string): { action: string; item: string | null } | null {
+  if (recipe === "campfire") return { action: "fire", item: null };
+  if (recipeDef(recipe)) return { action: "cook", item: recipe };
+  if (itemDef(recipe)?.make) return { action: "make", item: recipe };
+  return null;
+}
+
+// What a use command starts for an item, or null when the item has
+// no direct use.
+export function useAction(item: string): { action: string; item: string } | null {
+  if (isFood(item)) return { action: "eat", item };
+  if (item === "torch") return { action: "light", item };
+  if (item === "herbs" || item === "medicine") return { action: "treat", item };
+  return null;
+}
+
