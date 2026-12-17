@@ -48,9 +48,22 @@ function clockText(stepCount: number): string {
   return `Day ${day} · ${hh}:${mm}`;
 }
 
-function snapshotActors(state: ReturnType<typeof createState>): Record<number, ActorSnapshot> {
-  const snap: Record<number, ActorSnapshot> = {};
-  for (const actor of state.actors) snap[actor.id] = { x: actor.x, y: actor.y, facing: actor.facing };
+// Reused snapshot objects, mutated per step: interpolation only reads the
+// previous positions, so the frame loop allocates nothing here (S1-T9).
+function snapshotActors(
+  state: ReturnType<typeof createState>,
+  snap: Record<number, ActorSnapshot>,
+): Record<number, ActorSnapshot> {
+  for (const actor of state.actors) {
+    const existing = snap[actor.id];
+    if (existing) {
+      existing.x = actor.x;
+      existing.y = actor.y;
+      existing.facing = actor.facing;
+    } else {
+      snap[actor.id] = { x: actor.x, y: actor.y, facing: actor.facing };
+    }
+  }
   return snap;
 }
 
@@ -70,9 +83,10 @@ function main(): void {
 
   let manual: Camera | null = null;
   let lastFrame: FrameInfo | null = null;
-  let prev = snapshotActors(state);
+  const prev = snapshotActors(state, {});
   const loop = createLoopState();
   let hudAt = 0;
+  let hudHtml = "";
 
   const setManual = (cam: Camera | null): void => {
     manual = cam;
@@ -124,7 +138,7 @@ function main(): void {
       if (command) enqueueCommand(queue, command);
     }
     for (let n = 0; n < steps; n++) {
-      prev = snapshotActors(state);
+      snapshotActors(state, prev);
       const started = performance.now();
       step(state, n === 0 ? drainCommands(queue) : []);
       simStepMs[simSampleCount % SIM_SAMPLES] = performance.now() - started;
@@ -140,11 +154,16 @@ function main(): void {
     });
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
-    // HUD a few times a second, never per frame (plan.md 9.1).
+    // HUD a few times a second, never per frame (plan.md 9.1), and only
+    // rewritten when the text actually changes.
     if (clock && nowMs - hudAt > 250) {
       hudAt = nowMs;
       const hint = scenario ? "Walking scenario" : "Tap ground to walk";
-      clock.innerHTML = `${clockText(state.step)}<span class="hint">${hint}</span>`;
+      const html = `${clockText(state.step)}<span class="hint">${hint}</span>`;
+      if (html !== hudHtml) {
+        hudHtml = html;
+        clock.innerHTML = html;
+      }
     }
   };
   requestAnimationFrame(frame);

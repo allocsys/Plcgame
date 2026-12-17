@@ -126,3 +126,14 @@ export function spot(v: IsoView, rows: string[], i: number, j: number): Point {
 export function pt(p: Point, s: number, dx: number, dy: number): Point {
   return { x: p.x + dx * s, y: p.y + dy * s };
 }
+
+// Prebuilt sparkle colours by alpha step, so per-frame sparkle painting
+// allocates no strings (S1-T9 allocation check / GC hitches).
+const SPARKLE_STEPS = 32;
+export const SPARKLE_COLORS: string[] = Array.from({ length: SPARKLE_STEPS + 1 }, (_, k) =>
+  `rgba(190,225,250,${(k / SPARKLE_STEPS).toFixed(3)})`,
+);
+export function sparkleColor(alpha: number): string {
+  const k = Math.max(0, Math.min(SPARKLE_STEPS, Math.round(alpha * SPARKLE_STEPS)));
+  return SPARKLE_COLORS[k] as string;
+}

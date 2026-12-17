@@ -6,7 +6,7 @@
 import type { IsoView } from "./iso.ts";
 import { TW, diamond, order, toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
-import { codeAt, ell, j2, jitter, line, lookOf, poly, shade, up } from "./paint.ts";
+import { codeAt, ell, j2, jitter, line, lookOf, poly, shade, sparkleColor, up } from "./paint.ts";
 
 // A pine: trunk, three layered skirts, a lit edge. Sway leans the crown.
 function pine(x: Ctx, cx: number, by: number, s: number, jt: number, sway: number): void {
@@ -95,7 +95,7 @@ export function drawSparkle(x: Ctx, v: IsoView, rows: string[], i: number, j: nu
     const ph = (t * 0.35 + j2(i, j, n)) % 1;
     const sx = mx + (j2(i, j, n + 2) - 0.5) * 18 * u + ph * 6 * u;
     const sy = my + (j2(i, j, n + 6) - 0.5) * 7 * u;
-    ell(x, sx, sy, (2.6 - ph * 1.4) * u, 0.8 * u, "rgba(190,225,250," + (0.5 * (1 - ph)).toFixed(3) + ")");
+    ell(x, sx, sy, (2.6 - ph * 1.4) * u, 0.8 * u, sparkleColor(0.5 * (1 - ph)));
   }
 }
 

@@ -21,7 +21,7 @@ import {
 } from "./iso.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
-import { codeAt, ell, jitter, up } from "./paint.ts";
+import { codeAt, ell, jitter, sparkleColor, up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 import { drawSparkle, drawTile } from "./terrain.ts";
 import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
@@ -324,7 +324,7 @@ export class Renderer {
         // it; keep glints off land tiles.
         const tile = pick(v, rows[0]?.length ?? 0, rows.length, sx, sy);
         if (tile && codeAt(rows, tile.i, tile.j) !== "W") continue;
-        ell(x, sx, sy, 3.2 - ph * 1.6, 1, `rgba(190,225,250,${(0.34 * (1 - ph)).toFixed(3)})`);
+        ell(x, sx, sy, 3.2 - ph * 1.6, 1, sparkleColor(0.34 * (1 - ph)));
       }
     }
   }

@@ -222,8 +222,8 @@ async function main() {
       const summary =
         `frames n=${result.frames} p50=${fmt(result.frameP50)} p95=${fmt(result.frameP95)} ` +
         `p99=${fmt(result.frameP99)} max=${fmt(result.frameMax)}; ` +
-        `sim p95=${fmt(result.simP95)}; retained=${(retained / 1048576).toFixed(2)} MB; ` +
-        `draw p95=${fmt(percentile(draws, 95))}`;
+        `sim p95=${fmt(result.simP95)} max=${fmt(result.simMax)}; retained=${(retained / 1048576).toFixed(2)} MB; ` +
+        `draw p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`;
       console.log(
         failures.length
           ? `::error title=Perf gate failed::${summary}; ${failures.join("; ")}`
