@@ -325,3 +325,73 @@ test("reload mid-flight: the claimed slot gets the fallback once, with no new ca
   assert.equal(h.queue.length, 0, "a settled slot is not covered again");
   await new Promise((resolve) => setTimeout(resolve, 80));
 });
+
+function fakeVisibility(initial = true) {
+  let visible = initial;
+  const listeners = new Set<(visible: boolean) => void>();
+  return {
+    isVisible: (): boolean => visible,
+    onChange(listener: (visible: boolean) => void): () => void {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    set(next: boolean): void {
+      visible = next;
+      for (const listener of [...listeners]) listener(next);
+    },
+    count: (): number => listeners.size,
+  };
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("the call timeout counts visible time only (#251)", async () => {
+  const h = harness();
+  const vis = fakeVisibility();
+  const hang: Director = {
+    name: "hang",
+    plan: () => new Promise<BeatBatch>(() => undefined),
+  };
+  const director = createDirectorController({
+    director: hang, timeoutMs: 60, visibility: vis,
+    enqueue: (command) => h.queue.push(command),
+    getState: () => h.state,
+  });
+  director.tick([]);
+  vis.set(false);
+  await sleep(150); // well past the timeout, but all of it hidden
+  assert.equal(director.pending, true, "hidden time does not count");
+  h.run(2);
+  assert.equal(h.state.director.journal.length, 0, "no fallback while hidden");
+  vis.set(true);
+  await sleep(150);
+  await flush();
+  assert.equal(director.pending, false);
+  h.run(2);
+  assert.ok(h.state.director.journal.length >= 1, "fallback once visible time ran out");
+  assert.equal(vis.count(), 0, "visibility listener released");
+});
+
+test("a call started while hidden waits to be shown; an answer still lands (#251)", async () => {
+  const h = harness();
+  const vis = fakeVisibility(false);
+  let release: (batch: BeatBatch) => void = () => undefined;
+  const slow: Director = {
+    name: "slow",
+    plan: () => new Promise<BeatBatch>((resolve) => { release = resolve; }),
+  };
+  const director = createDirectorController({
+    director: slow, timeoutMs: 20, visibility: vis,
+    enqueue: (command) => h.queue.push(command),
+    getState: () => h.state,
+  });
+  director.tick([]);
+  await sleep(80);
+  assert.equal(director.pending, true, "no clock runs while hidden");
+  release({ narration: "Hidden answer.", beats: [] });
+  await flush();
+  assert.equal(director.pending, false);
+  h.run(2);
+  assert.ok(h.state.director.journal.some((entry) => entry.text === "Hidden answer."));
+  assert.equal(vis.count(), 0, "visibility listener released");
+});

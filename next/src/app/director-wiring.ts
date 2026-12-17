@@ -5,7 +5,7 @@
 // stay director-free so the perf gate is unchanged.
 
 import { createDirectorController } from "../director/controller.ts";
-import type { DirectorController } from "../director/controller.ts";
+import type { DirectorController, VisibilitySource } from "../director/controller.ts";
 import { cleanConfig, directorReady, loadConfig, saveConfig } from "../director/config.ts";
 import type { DirectorConfig } from "../director/config.ts";
 import { createProviderDirector, providerTimeoutMs } from "../director/providers.ts";
@@ -24,6 +24,8 @@ export async function createDirectorWiring(deps: {
   storage: StorageAdapter;
   enqueue(command: Command): void;
   getState(): SimState;
+  // Platform lifecycle: the call timeout counts visible time only.
+  visibility?: VisibilitySource;
 }): Promise<DirectorWiring> {
   let config = await loadConfig(deps.storage);
   let director: Director | null = null;
@@ -40,6 +42,7 @@ export async function createDirectorWiring(deps: {
     },
     enqueue: deps.enqueue,
     getState: deps.getState,
+    visibility: deps.visibility,
   });
   return {
     controller,
