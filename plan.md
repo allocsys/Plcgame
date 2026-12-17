@@ -400,15 +400,15 @@ Sleep, actions and every other task are tuned for the new game. The old numbers 
 
 ### 12.5 Action durations
 
-Starting values in real seconds at base skill, to be tuned one by one. The old tick costs are listed for reference only.
+Real seconds at base skill, tuned from the starting values (3/6/9/12/18) to the 12.3 targets and confirmed by the owner's phone play-test on 2026-12-17. The old tick costs are listed for reference only.
 
 | Action | Old ticks | Seconds |
 | --- | --- | --- |
-| drink, eat, stoke, fill | 1 | 3 |
-| forage, gather stones, dig, boil, cook | 2 | 6 |
-| chop, fish, light fire | 3 | 9 |
-| hunt | 4 | 12 |
-| build a shelter | 6 | 18 |
+| drink, eat, stoke, fill | 1 | 7 |
+| forage, gather stones, dig, boil, cook | 2 | 20 |
+| chop, fish, light fire | 3 | 26 |
+| hunt | 4 | 36 |
+| build a shelter | 6 | 52 |
 
 Sleep has no fixed duration (12.16).
 
