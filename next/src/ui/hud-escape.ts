@@ -63,9 +63,17 @@ export function createEscapePanel(
     return row;
   }
 
+  let lastKey = "";
   function update(state: SimState): void {
     const hero = state.actors[0];
     if (!hero) return;
+    // Throttle: status/panel rebuild at most once a sim-second
+    // unless the escape state itself changed (perf gate).
+    const key = [Math.floor(state.step / 20), state.escape.signalDays.length,
+      state.escape.rescue?.untilStep ?? 0, state.escape.over,
+      state.entities.some((e) => e.kind === "raft")].join("|");
+    if (key === lastKey) return;
+    lastKey = key;
     const model = escapeModel(state);
     const mood = moodModel(state, hero);
     const fx = mood.effects.map((e) => e.label).join(", ");
