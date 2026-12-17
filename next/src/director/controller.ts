@@ -73,6 +73,59 @@ function recentLine(event: SimEvent): string | null {
   }
 }
 
+// Where the app is visible or not (the platform LifecycleAdapter
+// fits). Solo play is paused while hidden, so the call timeout
+// must not run then either (#251).
+export interface VisibilitySource {
+  isVisible(): boolean;
+  onChange(listener: (visible: boolean) => void): () => void;
+}
+
+// A timeout that only counts visible time: hiding the app stops
+// the clock, showing it resumes with what was left. Without a
+// visibility source it is a plain timeout. Returns a cancel.
+export function visibleTimeout(
+  ms: number, onTimeout: () => void, visibility?: VisibilitySource,
+): () => void {
+  if (!visibility) {
+    const plain = setTimeout(onTimeout, ms);
+    return () => clearTimeout(plain);
+  }
+  let remaining = ms;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let startedAt = 0;
+  let done = false;
+  const run = (): void => {
+    startedAt = Date.now();
+    timer = setTimeout(() => {
+      timer = null;
+      done = true;
+      onTimeout();
+    }, remaining);
+  };
+  const pause = (): void => {
+    if (timer === null) return;
+    clearTimeout(timer);
+    timer = null;
+    remaining = Math.max(0, remaining - (Date.now() - startedAt));
+  };
+  if (visibility.isVisible()) run();
+  const off = visibility.onChange((visible) => {
+    if (done) return;
+    if (visible) {
+      if (timer === null) run();
+    } else {
+      pause();
+    }
+  });
+  return () => {
+    done = true;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    off();
+  };
+}
+
 export interface DirectorControllerDeps {
   // Null/absent = fallback table only (no key, offline). A
   // getter lets Menu settings swap providers without a restart.
@@ -80,6 +133,9 @@ export interface DirectorControllerDeps {
   enqueue(command: Command): void;
   getState(): SimState;
   timeoutMs?: number;
+  // Absent = always counts (tests, tools). The app passes the
+  // platform lifecycle so a backgrounded call is not timed out.
+  visibility?: VisibilitySource;
 }
 
 export interface DirectorController {
@@ -196,16 +252,16 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
       void Promise.resolve().then(() => settle(flight, summary, fallbackBatch(summary), "fallback"));
       return;
     }
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelTimeout = (): void => undefined;
     const timedOut = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("director timed out")), timeoutMs());
+      cancelTimeout = visibleTimeout(
+        timeoutMs(), () => reject(new Error("director timed out")), deps.visibility,
+      );
     });
     void Promise.race([director.plan(summary), timedOut])
       .then((batch) => settle(flight, summary, batch, director.name))
       .catch(() => settle(flight, summary, null, director.name))
-      .finally(() => {
-        if (timer !== null) clearTimeout(timer);
-      });
+      .finally(cancelTimeout);
   }
 
   function fallbackEvent(bigEvent: string): void {
@@ -257,9 +313,11 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
     sayInFlight = true;
     const state = deps.getState();
     const summary = buildSummary(state, { reason: "bigEvent", recentEvents: recent });
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelTimeout = (): void => undefined;
     const timedOut = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("say timed out")), timeoutMs());
+      cancelTimeout = visibleTimeout(
+        timeoutMs(), () => reject(new Error("say timed out")), deps.visibility,
+      );
     });
     void Promise.race([director.say(line, summary), timedOut])
       .then((narration) => {
@@ -273,7 +331,7 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
       .catch(() => undefined) // the echo stands; no error spam
       .finally(() => {
         sayInFlight = false;
-        if (timer !== null) clearTimeout(timer);
+        cancelTimeout();
       });
   }
 
