@@ -140,6 +140,14 @@ async function main() {
       };
       requestAnimationFrame(tick);
       window.__perfFrames = frames;
+      // Clear samples and the last timestamp together: clearing only the
+      // array leaves the first recorded delta spanning the reset itself
+      // (GC + CDP round trip), which showed up as a 116-200 ms "frame" at
+      // index 0 in every CI run while sim/draw max stayed under 6 ms.
+      window.__perfReset = () => {
+        frames.length = 0;
+        last = null;
+      };
     });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: budget.cpuThrottleRate });
@@ -154,7 +162,7 @@ async function main() {
     await page.waitForTimeout(budget.warmupSeconds * 1000);
     const heapBefore = await heapUsedBytes(cdp);
     const stepBefore = await page.evaluate(() => {
-      window.__perfFrames.length = 0;
+      window.__perfReset();
       window.__plcgame.perf.reset();
       return window.__plcgame.step;
     });
