@@ -164,7 +164,16 @@ test("spoilage: berries rot after three days with an event; fresh stock stays", 
     { item: "berries", count: 2, stockedStep: 0 },
     { item: "berries", count: 1, stockedStep: 72 * STEPS_PER_OLD_TICK - 10 },
   ];
-  const events = run(state, 72 * STEPS_PER_OLD_TICK + 1);
+  // Keep the hero alive across three days (mood drain, S6-T1
+  // part B, kills an idle hero of thirst before day 3).
+  const events: SimEvent[] = [];
+  for (let i = 0; i < 72 * STEPS_PER_OLD_TICK + 1; i++) {
+    if (i % 1000 === 0) {
+      actor.needs.hunger = 95; actor.needs.thirst = 95;
+      actor.needs.warmth = 95; actor.needs.energy = 95;
+    }
+    events.push(...run(state, 1));
+  }
   const rotted = events.filter((e) => e.type === "foodRotted");
   assert.equal(rotted.length, 1);
   assert.ok(rotted[0]?.type === "foodRotted" && rotted[0].count === 2);

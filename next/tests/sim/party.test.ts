@@ -189,6 +189,7 @@ test("guard stance keeps camp and tends the fire", () => {
     homeX: hero.x, homeY: hero.y, heading: 0, animalMode: "", modeSteps: 0,
     setStep: 0, usesLeft: 0, hut: false, cap: 1, ins: 0, level: 0,
     plantedStep: -1, doneStep: -1, stored: [], seen: false, looted: false,
+    drying: [], hull: 100, size: 1, signal: false,
   };
   state.entities.push(fire);
   a.x = hero.x;
@@ -210,6 +211,7 @@ test("camp sense: no second fire while one burns in range", () => {
     homeX: hero.x, homeY: hero.y, heading: 0, animalMode: "", modeSteps: 0,
     setStep: 0, usesLeft: 0, hut: false, cap: 1, ins: 0, level: 0,
     plantedStep: -1, doneStep: -1, stored: [], seen: false, looted: false,
+    drying: [], hull: 100, size: 1, signal: false,
   };
   state.entities.push(fire);
   a.inv.wood = 6;

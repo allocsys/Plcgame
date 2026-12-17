@@ -113,7 +113,7 @@ test("firepit then hearth then fireplace: costs, burn and stoke grow", () => {
   actor.inv.clay = 4;
   actor.inv.bricks = 10;
   actor.inv.planks = 2;
-  actor.inv.wood = 4;
+  actor.inv.wood = 12;
   craft(state, "firepit");
   const pit = state.entities.find((e) => e.kind === "firepit");
   assert.ok(pit);
@@ -124,9 +124,13 @@ test("firepit then hearth then fireplace: costs, burn and stoke grow", () => {
   assert.equal(pit.level, 3);
   const maxed = craft(state, "hearth");
   assert.ok(maxed.some((e) => e.type === "commandRejected"));
-  // Lighting in the fireplace burns the level-3 span.
-  craft(state, "campfire");
-  const fire = state.entities.find((e) => e.kind === "campfire");
+  // Lighting in the fireplace burns the level-3 span (retry:
+  // tinder can fail its roll).
+  let fire = state.entities.find((e) => e.kind === "campfire");
+  for (let i = 0; i < 6 && !fire?.lit; i++) {
+    craft(state, "campfire");
+    fire = state.entities.find((e) => e.kind === "campfire");
+  }
   assert.ok(fire?.lit);
   assert.ok(fire.fuelSteps > 12 * 750, `long burn ${fire.fuelSteps}`);
 });
