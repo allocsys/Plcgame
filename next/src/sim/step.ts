@@ -1,19 +1,24 @@
+import { interruptAction, startAction, updateActions, validateAction } from "./actions.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { clearMovement, startMove, updateMovement } from "./movement.ts";
+import { updateNeeds, wakeActor } from "./needs.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
 
 // One fixed sim step: validate and apply this step's commands, advance
-// movement, then advance the step counter. Timed actions consume the other
-// orders from Slice 2. An invalid command is dropped with an explanatory
-// event, never a crash (plan.md 6.3).
+// movement, timed actions and needs, then advance the step counter. An
+// invalid command is dropped with an explanatory event, never a crash, and
+// never interrupts work already under way (plan.md 6.3, 6.4). No lock
+// exists: a valid new order always replaces the old one at once.
 export function step(state: SimState, commands: Command[]): SimEvent[] {
   const events: SimEvent[] = [];
   for (const command of commands) {
     applyCommand(state, command, events);
   }
   updateMovement(state, events);
+  updateActions(state, events);
+  updateNeeds(state, events);
   state.step += 1;
   return events;
 }
@@ -23,9 +28,10 @@ function reject(events: SimEvent[], command: { kind: unknown; actor?: unknown },
   events.push({ type: "commandRejected", actor, commandKind: String(command.kind), reason });
 }
 
-// A new order replaces the old one and halts any walk in progress; moveTo
-// then starts its own path search.
+// A new order replaces the old one: it interrupts any timed action (banking
+// progress per the action def) and halts any walk in progress.
 function setOrder(actor: ActorState, order: Order, events: SimEvent[]): void {
+  interruptAction(actor, "newOrder", events);
   actor.order = order;
   clearMovement(actor);
   events.push({ type: "orderSet", actor: actor.id, orderKind: order.kind });
@@ -41,12 +47,18 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
     reject(events, command, `unknown actor ${String(command.actor)}`);
     return;
   }
+  if (actor.dead) {
+    reject(events, command, "actor is dead");
+    return;
+  }
   switch (command.kind) {
     case "moveTo": {
       if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) {
         reject(events, command, "moveTo target is not finite");
         return;
       }
+      wakeActor(actor, events);
+      interruptAction(actor, "newOrder", events);
       if (!startMove(state, actor, command.x, command.y)) {
         // Target tile is outside the island or impassable: stop and report.
         actor.order = null;
@@ -69,6 +81,7 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, `unknown target entity ${String(command.target)}`);
         return;
       }
+      wakeActor(actor, events);
       setOrder(actor, { kind: "interact", target: command.target }, events);
       return;
     }
@@ -77,18 +90,22 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, "doAction needs an action id");
         return;
       }
-      if (command.target !== undefined && !findEntity(state, command.target)) {
-        reject(events, command, `unknown target entity ${String(command.target)}`);
+      const reason = validateAction(state, actor, command.action, command.target);
+      if (reason) {
+        reject(events, command, reason);
         return;
       }
+      wakeActor(actor, events);
       const order: Order =
         command.target === undefined
           ? { kind: "doAction", action: command.action }
           : { kind: "doAction", action: command.action, target: command.target };
       setOrder(actor, order, events);
+      startAction(state, actor, command.action, command.target, events);
       return;
     }
     case "stop": {
+      interruptAction(actor, "stopped", events);
       actor.order = null;
       clearMovement(actor);
       events.push({ type: "orderCleared", actor: actor.id });
@@ -99,6 +116,7 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, "use needs an item id");
         return;
       }
+      wakeActor(actor, events);
       setOrder(actor, { kind: "use", item: command.item }, events);
       return;
     }
@@ -107,6 +125,7 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, "craft needs a recipe id");
         return;
       }
+      wakeActor(actor, events);
       setOrder(actor, { kind: "craft", recipe: command.recipe }, events);
       return;
     }
@@ -115,6 +134,7 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
         reject(events, command, "say needs text");
         return;
       }
+      wakeActor(actor, events);
       setOrder(actor, { kind: "say", text: command.text }, events);
       return;
     }

@@ -1,3 +1,5 @@
+import type { NeedsState } from "../rules/needs.ts";
+import { startingNeeds } from "../rules/needs.ts";
 import { genWorld } from "../rules/world-gen.ts";
 import { HERO_SPEED, STATE_VERSION } from "./constants.ts";
 import type { PathSearchState, Waypoint } from "./pathfinding.ts";
@@ -16,7 +18,7 @@ export type ItemId = string;
 export type RecipeId = string;
 
 // What an actor is currently ordered to do. A new order replaces the old one.
-// moveTo is consumed by movement (S1-T4); timed actions arrive in Slice 2.
+// moveTo is consumed by movement; doAction runs as a timed action (6.4).
 export type Order =
   | { kind: "moveTo"; x: number; y: number }
   | { kind: "interact"; target: EntityId }
@@ -44,6 +46,17 @@ export interface PlayerState {
   companionIds: ActorId[];
 }
 
+// A timed action in progress (plan.md 6.4): progress is part of state and
+// is drawn as a ring. keepProgress is copied from the action def at start
+// so an interrupted action knows whether its progress is banked.
+export interface ActionState {
+  actionId: ActionId;
+  targetId: EntityId | null;
+  progressSteps: number;
+  totalSteps: number;
+  keepProgress: boolean;
+}
+
 export interface ActorState {
   id: ActorId;
   playerId: PlayerId | null;
@@ -60,6 +73,22 @@ export interface ActorState {
   path: Waypoint[];
   pathIndex: number;
   search: PathSearchState | null;
+  // Timed action in progress, or null. Banked partial progress from
+  // interrupted keepProgress actions, keyed "actionId" or "actionId:targetId";
+  // starting that action again resumes from the banked steps.
+  action: ActionState | null;
+  keptProgress: Record<string, number>;
+  // Hunger/thirst/warmth/energy/hp (rules/needs.ts), drained every step.
+  needs: NeedsState;
+  // Skill xp by skill name (rules/actions.ts derives levels); empty at start.
+  skillXp: Record<string, number>;
+  // Asleep (collapse now, proper sleep in S2-T8) and, for a collapse, the
+  // steps left before waking. Dead actors take no orders and do not drain.
+  asleep: boolean;
+  collapseStepsLeft: number;
+  // Steps of wake grace left before zero energy collapses them again.
+  collapseGraceSteps: number;
+  dead: boolean;
 }
 
 export interface EntityState {
@@ -128,6 +157,14 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     path: [],
     pathIndex: 0,
     search: null,
+    action: null,
+    keptProgress: {},
+    needs: startingNeeds(),
+    skillXp: {},
+    asleep: false,
+    collapseStepsLeft: 0,
+    collapseGraceSteps: 0,
+    dead: false,
   });
   return state;
 }
