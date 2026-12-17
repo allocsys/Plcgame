@@ -1,6 +1,21 @@
 # Plan: real-time overhaul
 
-Status: draft v6, 2026-12-17. Owner: the user.
+Status: finished, 2026-12-17. Owner: the user.
+
+All six slices shipped and the cutover (S6-T5/T6, `next/CUTOVER.md`) merged
+the new real-time game in as the main entry at the site root and deleted the
+old turn-based code (git history is the rollback). Slice summary: 1 —
+foundation/sim core, island, pathfinding, renderer, perf gate, Capacitor,
+preview deploy; 2 — timed actions, needs, items/fire/water/food, HUD, saves,
+sleep; 3 — daylight/weather/seasons, animals/depletion, traps/clothing,
+predators/dog, balance harness; 4 — companions (autonomy, queues, delegation,
+stances, bonds/conduct, party HUD); 5 — story director (beats, fallback,
+provider router, memory/journal, call cap); 6 — parity ports (tools/workbench,
+buildings, sites, drying/curing, mood/dreams/omens, raft/rescue), parity
+checklist, save guards, balance pass, cutover. Old saves do not carry over
+(6.9). Slice 7 (multiplayer) remains later/outside this overhaul and gets its
+own plan. Sections below are the plan as written; section 3 describes the repo
+as it was before the overhaul.
 
 ## 1. Goal
 
@@ -311,11 +326,11 @@ Contents:
 - Save polish and guards for unknown and newer versions.
 - A balance pass with the harness.
 - A written cutover plan in `next/CUTOVER.md` (what changes, in what order, how to roll back).
-- A draft PR removing the old run loop and now-dead old code.
+- A draft PR removing the old run loop and now-dead old code. (Done: merged as the cutover, see `next/CUTOVER.md`.)
 
 Parity checklist: needs and deprivation; weather and seasons; animals and depletion; items, recipes, tools and wear; buildings; clothing and wetness; spoilage and drying; traps; exploration sites; dog; night predators; mood, dreams, omens and milestones; party, bonds, conduct, stances, queues, delegation; story memory and journal; rescue and raft endings.
 
-Cutover: the new game becomes the main entry when the user decides. Until then both exist. Old code is deleted after cutover is merged and stable. Permadeath with legacy is not part of the overhaul.
+Cutover: the new game becomes the main entry when the user decides. Until then both exist. Old code is deleted after cutover is merged and stable. Permadeath with legacy is not part of the overhaul. (Executed 2026-12-17 on the user's decision: new game at root, old code deleted in the same PR, rollback = revert that PR.)
 
 ### Slice 7 (later, outside this overhaul). Multiplayer
 

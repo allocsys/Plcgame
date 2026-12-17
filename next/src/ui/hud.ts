@@ -271,6 +271,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheetBody.append(seedRow);
       sheetBody.append(el("p", "hud-empty",
         "Tap ground to walk, tap a thing to use it, long-press for more. Menus never pause the world."));
+      sheetBody.append(el("p", "hud-empty",
+        "Saves from the old turn-based game don't carry over."));
       renderAiSettings(sheetBody, cb.directorConfig(), (config) => {
         cb.onDirectorConfig(config);
         menuNonce += 1; // rebuild with the saved status line

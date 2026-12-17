@@ -4,10 +4,7 @@
 // and predator wake/fire deterrence run through the real sim.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GARMENTS as OLD_GARMENTS } from "../../../engine/items/clothing.js";
-import { MAX_TRAPS as OLD_MAX_TRAPS, TRAPS as OLD_TRAPS } from "../../../engine/items/traps.js";
-import { PREDATORS as OLD_PREDATORS } from "../../../engine/actors/predators.js";
-import { DOG as OLD_DOG, DOG_FOOD as OLD_DOG_FOOD } from "../../../engine/actors/dog.js";
+import { OLD } from "../old-parity.ts";
 import { GARMENTS, MAX_TRAPS, TRAPS, clothesShare, trapOutcome } from "../../src/rules/gear.ts";
 import { DOG, DOG_FOOD, PREDATORS, predatorOdds, predatorRiskPerTick } from "../../src/rules/predators.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
@@ -47,7 +44,7 @@ function placePredator(state: SimState, x: number, y: number, mode = "chase"): E
 
 test("equality: garments, traps, predator and dog tables match the old engine", () => {
   for (const [id, def] of Object.entries(GARMENTS)) {
-    const old = OLD_GARMENTS[id];
+    const old = OLD.garments[id];
     assert.ok(old, id);
     assert.equal(def.slot, old.slot, id);
     assert.equal(def.warm, old.warm, id);
@@ -55,9 +52,9 @@ test("equality: garments, traps, predator and dog tables match the old engine", 
     assert.equal(def.life, old.life, id);
     assert.deepEqual(def.make, old.make, id);
   }
-  assert.equal(Object.keys(GARMENTS).length, Object.keys(OLD_GARMENTS).length);
+  assert.equal(Object.keys(GARMENTS).length, Object.keys(OLD.garments).length);
   for (const [id, def] of Object.entries(TRAPS)) {
-    const old = OLD_TRAPS[id];
+    const old = OLD.traps[id];
     assert.ok(old, id);
     assert.deepEqual(def.make, old.make, id);
     assert.equal(def.uses, old.uses, id);
@@ -65,12 +62,12 @@ test("equality: garments, traps, predator and dog tables match the old engine", 
     assert.equal(def.food, old.food, id);
     assert.equal(def.stock, old.stock, id);
   }
-  assert.equal(MAX_TRAPS, OLD_MAX_TRAPS);
-  assert.deepEqual({ ...PREDATORS }, OLD_PREDATORS);
+  assert.equal(MAX_TRAPS, OLD.maxTraps);
+  assert.deepEqual({ ...PREDATORS }, OLD.predators);
   for (const k of ["fromDay", "byDay", "tameAt", "leaveAt", "hp", "wake", "pred"] as const) {
-    assert.equal(DOG[k], OLD_DOG[k], k);
+    assert.equal(DOG[k], OLD.dog[k], k);
   }
-  assert.deepEqual({ ...DOG_FOOD }, OLD_DOG_FOOD);
+  assert.deepEqual({ ...DOG_FOOD }, OLD.dogFood);
 });
 
 test("predator risk: fire blocks, raw food draws, torch/dog/company/weather bend it", () => {

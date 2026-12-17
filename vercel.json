@@ -2,8 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "cd next && npm ci",
-  "buildCommand": "cd next && npm run build && cd .. && node scripts/assemble-preview.mjs dist-preview",
-  "outputDirectory": "dist-preview",
+  "buildCommand": "cd next && npm run build",
+  "outputDirectory": "next/dist",
   "git": {
     "deploymentEnabled": {
       "**": false,
