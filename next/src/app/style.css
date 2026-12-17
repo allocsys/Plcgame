@@ -1,0 +1,81 @@
+/* Slice 1 shell (S1-T7): the world fills the screen, a minimal HUD pill
+   sits on top. Palette and font stacks are the old game's (view/style.css
+   and view/hud.css); the fonts themselves are bundled via @fontsource
+   (plan.md 12.13), with real fallback stacks and no CDN fetch. */
+:root {
+  --bg: #0a120e;
+  --ink: #f0e7d3;
+  --mute: #9db3a4;
+  --lamp: #e8b04a;
+  --glass: rgba(10, 18, 14, 0.8);
+  --serif: Alegreya, Palatino, Georgia, serif;
+  --ui: "Alegreya Sans", system-ui, -apple-system, sans-serif;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 var(--ui);
+  overflow: hidden;
+  position: fixed;
+  inset: 0;
+}
+#game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#hud {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: calc(env(safe-area-inset-left) + 12px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+#clock {
+  background: var(--glass);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 99px;
+  padding: 7px 14px;
+  font: 600 15px var(--serif);
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 8px #000;
+  white-space: nowrap;
+}
+#clock .hint {
+  display: block;
+  font: 500 12px var(--ui);
+  color: var(--mute);
+  letter-spacing: 0;
+}
+#follow {
+  margin-left: auto;
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: var(--glass);
+  border: 1px solid rgba(232, 176, 74, 0.4);
+  color: var(--lamp);
+  font: 700 14px var(--ui);
+  cursor: pointer;
+}
+#follow[hidden] {
+  display: none;
+}

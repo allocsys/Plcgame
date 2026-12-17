@@ -1,0 +1,85 @@
+// Scripted scenarios selected by URL (plan.md 12.9): ?scenario=walk keeps
+// the hero walking between far-apart passable tiles so the performance
+// gate (S1-T9) and screenshots exercise movement, pathfinding and the
+// follow camera without a finger on the screen. Deterministic for a given
+// island: targets are derived from the tile grid alone.
+import { passable } from "../rules/terrain.ts";
+import type { Command } from "../sim/commands.ts";
+import type { SimState } from "../sim/state.ts";
+
+export interface WalkTarget {
+  x: number;
+  y: number;
+}
+
+// The passable tile centre nearest to a grid point, searching outward in
+// rings. Null only when the island has no passable tile at all.
+export function nearestPassable(state: SimState, gx: number, gy: number): WalkTarget | null {
+  const { width, height } = state.world;
+  const cx = Math.max(0, Math.min(width - 1, Math.round(gx)));
+  const cy = Math.max(0, Math.min(height - 1, Math.round(gy)));
+  for (let ring = 0; ring <= Math.max(width, height); ring++) {
+    let best: WalkTarget | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (let j = cy - ring; j <= cy + ring; j++) {
+      for (let i = cx - ring; i <= cx + ring; i++) {
+        if (Math.max(Math.abs(i - cx), Math.abs(j - cy)) !== ring) continue;
+        if (!passable(state.world, i, j)) continue;
+        const d = Math.hypot(i - gx, j - gy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { x: i + 0.5, y: j + 0.5 };
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+// Four spread-out walking targets: near the island's land corners, so the
+// hero crosses the island instead of pacing one beach.
+export function walkTargets(state: SimState): WalkTarget[] {
+  const { width, height } = state.world;
+  const probes: [number, number][] = [
+    [width * 0.15, height * 0.15],
+    [width * 0.85, height * 0.2],
+    [width * 0.8, height * 0.85],
+    [width * 0.2, height * 0.8],
+  ];
+  const targets: WalkTarget[] = [];
+  for (const [gx, gy] of probes) {
+    const target = nearestPassable(state, gx, gy);
+    if (target && !targets.some((t) => t.x === target.x && t.y === target.y)) targets.push(target);
+  }
+  return targets;
+}
+
+export interface WalkScenario {
+  // The next moveTo to enqueue, or null while the hero is still walking.
+  // Call once per frame; it issues a new leg whenever the hero is idle,
+  // and re-issues periodically if a leg somehow stalls.
+  nextCommand(state: SimState): Command | null;
+}
+
+// Re-issue a leg at most this often (sim steps) even if the hero looks
+// busy, so a failed path cannot stall the scenario forever.
+const REISSUE_STEPS = 600; // 30 s at 20 steps/s
+
+export function createWalkScenario(state: SimState): WalkScenario {
+  const targets = walkTargets(state);
+  let next = 0;
+  let lastIssuedStep = -REISSUE_STEPS;
+  return {
+    nextCommand(current) {
+      const hero = current.actors[0];
+      if (!hero || !targets.length) return null;
+      const idle = hero.order === null;
+      if (!idle && current.step - lastIssuedStep < REISSUE_STEPS) return null;
+      const target = targets[next % targets.length] as WalkTarget;
+      next += 1;
+      lastIssuedStep = current.step;
+      return { kind: "moveTo", actor: hero.id, x: target.x, y: target.y };
+    },
+  };
+}
