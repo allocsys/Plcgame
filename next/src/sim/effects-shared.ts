@@ -48,3 +48,8 @@ export function maybeSicken(
 export function hpShare(actor: ActorState): number {
   return actor.needs.maxHp > 0 ? actor.needs.hp / actor.needs.maxHp : 1;
 }
+
+// A plain log line for the HUD feed (old notes).
+export function note(events: SimEvent[], actor: ActorState | null, text: string): void {
+  events.push({ type: "note", actor: actor?.id ?? null, text });
+}

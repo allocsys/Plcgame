@@ -34,6 +34,7 @@ import { interruptAction } from "./actions.ts";
 import { clothesShare, garmentDef, garmentWearPerTick } from "../rules/gear.ts";
 import { CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
 import { nearLitFire } from "./context.ts";
+import { coverFor } from "./camp.ts";
 import { nextFloat } from "./rng.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -44,6 +45,7 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
   const wx = wxAtStep(state.seed, state.step);
   const nearFire = nearLitFire(state, actor.x, actor.y) !== null;
   const clothes = clothesShare(actor.worn, actor.gearWear);
+  const cover = coverFor(state, actor);
   return {
     sleeping: actor.asleep,
     moving:
@@ -53,15 +55,19 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
     chill: wx.chill,
     weatherThirstMul: wx.thirst,
     weatherRestMul: wx.rest,
-    wetChill: wetChill(actor.wet ?? 0),
+    wetChill: wetChill(actor.wet ?? 0, cover.wetChillShare),
     clothingWarm: clothes.warm,
     injury: actor.injury,
-    overheating: overheatingAt(state.seed, state.step, { nearFire, clothingWarm: clothes.warm }),
+    overheating: overheatingAt(state.seed, state.step,
+      { nearFire, clothingWarm: clothes.warm, sheltered: cover.sheltered }),
     nearFire,
     torchLit: actor.torchUntilStep > state.step,
     illness: actor.illness,
-    // Sleep is rough ground (the default) until beds and shelter land
-    // with buildings and restQuality comes from where they sleep.
+    // Cover (S6-T1): shelter/hut/cave warmth, rest and weather
+    // shares, capacity enforced in coverFor.
+    sheltered: cover.sheltered,
+    coverKeeps: cover.coverKeeps,
+    restQuality: cover.restQuality,
   };
 }
 
@@ -93,6 +99,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     // keep only half out (rules/gear.ts wearFactor), never nothing.
     const wearRate = garmentWearPerTick({
       asleep: actor.asleep, working: actor.action !== null, weatherWet: wx.wet,
+      sheltered: inputs.sheltered,
     });
     if (wearRate > 0) {
       for (const slot of ["body", "head"] as const) {

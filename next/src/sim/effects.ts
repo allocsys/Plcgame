@@ -39,7 +39,18 @@ import { afterTake, fleeFrom, isAnimal } from "./animals.ts";
 import { actorSkillLevel, nearLitFire, stockEntityFor, tileCodeAt } from "./context.ts";
 import { boil, cook, drink, eat, fill } from "./effects-food.ts";
 import { GEAR_EFFECTS } from "./effects-gear.ts";
-import { GEAR_TOOLS } from "../rules/gear.ts";
+import { garmentDef } from "../rules/gear.ts";
+import {
+  garmentMake, hasTool, toolChanceBonus, toolDef, toolPlentyBonus, useTool,
+} from "../rules/tools.ts";
+import { benchNear, fireLevelNear } from "./camp.ts";
+import { BUILD_EFFECTS } from "./effects-build.ts";
+import { inspect, repair, search } from "./effects-craft.ts";
+import { chop, dig, fish, forage, gather, hunt } from "./effects-gather.ts";
+import { rollPlain, wearTools } from "./effects-roll.ts";
+import { note } from "./effects-shared.ts";
+import { ticksToSteps } from "../rules/time-scale.ts";
+import { FIRE_LEVELS } from "../rules/fire.ts";
 import type { ActionEffect } from "./effects-shared.ts";
 import { fail } from "./effects-shared.ts";
 import { addItem, countOf, removeItem } from "./inventory.ts";
@@ -48,187 +59,6 @@ import type { ActionState, ActorState, EntityState, SimState } from "./state.ts"
 import { allocateId, findEntity, makeEntity } from "./state.ts";
 
 export type { ActionEffect } from "./effects-shared.ts";
-
-// The success roll, carrying the luck: the best slice of a success is
-// a stroke of luck (+1 haul), as in the old perform(). One draw.
-interface Roll {
-  ok: boolean;
-  bonus: number;
-  plenty: number;
-}
-
-// Sky inputs shared by every roll (old chance()/plenty()).
-function skyInputs(state: SimState, actor: ActorState, actionId: string): ChanceInputs {
-  const wx = wxAtStep(state.seed, state.step);
-  const season = SEASONS[seasonAtStep(state.step)];
-  const lit = nearLitFire(state, actor.x, actor.y) !== null || actor.torchUntilStep > state.step;
-  const seasonMul =
-    actionId === "forage" ? season.forage
-    : actionId === "fish" ? season.fish
-    : actionId === "hunt" ? season.hunt
-    : 1;
-  return {
-    weatherWork: wx.work,
-    sight: wx.sight,
-    gloom: lit ? 0 : 1 - daylightAtStep(state.step),
-    seasonMul,
-    fortune: fortuneOfDay(state.seed, dayAtStep(state.step)),
-    fireBonus: wx.fire,
-    wetWood: isRaining(wx.code),
-    windfall: actionId === "chop" && windfallAtStep(state.seed, state.step),
-    moodOdds: moodOdds(actor.mood),
-  };
-}
-
-function rollGather(
-  state: SimState,
-  actor: ActorState,
-  action: ActionState,
-  placeChance = 0,
-  placePlenty = 0,
-): Roll {
-  const def = actionDef(action.actionId) as ActionDef;
-  const entity = stockEntityFor(state, actor, action.actionId, action.targetId);
-  const stock = entity?.stocks[action.actionId];
-  const thinned = stock ? thinnedShare(stock, action.actionId, state.step) : 0;
-  const inputs: ChanceInputs = {
-    skillLevel: actorSkillLevel(actor, def.skill),
-    thinned,
-    warmth: actor.needs.warmth,
-    ...skyInputs(state, actor, action.actionId),
-  };
-  const chance = successChance(def, { ...inputs, placeBonus: placeChance });
-  const u = nextFloat(state);
-  const ok = u < chance;
-  if (ok && entity && stock) takeStock(stock, action.actionId, state.step);
-  return {
-    ok,
-    bonus: ok && u < chance * CRIT ? 1 : 0,
-    plenty: plentyFactor({ ...inputs, placeBonus: placePlenty }, action.actionId),
-  };
-}
-
-function rollPlain(state: SimState, actor: ActorState, action: ActionState): boolean {
-  const def = actionDef(action.actionId) as ActionDef;
-  const chance = successChance(def, {
-    skillLevel: actorSkillLevel(actor, def.skill),
-    warmth: actor.needs.warmth,
-    ...skyInputs(state, actor, action.actionId),
-  });
-  return nextFloat(state) < chance;
-}
-
-const chop: ActionEffect = (state, actor, action, events) => {
-  const building = actorSkillLevel(actor, "building");
-  const roll = rollGather(state, actor, action);
-  if (!roll.ok) return fail(actor, action, events, "You find no usable wood.");
-  const n = haul(2 + (building >= 4 ? 1 : 0), roll.plenty) + roll.bonus;
-  addItem(state, actor, "wood", n, events);
-  return true;
-};
-
-const forage: ActionEffect = (state, actor, action, events) => {
-  const code = tileCodeAt(state, actor.x, actor.y);
-  const target = findEntity(state, action.targetId ?? -1);
-  const animal = target && isAnimal(target) ? target : null;
-  // Crabs on the shore: easy small food, foraged not hunted (old).
-  if (animal?.species === "crab") {
-    const roll = rollGather(state, actor, action, 0.15, 0.15);
-    if (!roll.ok) {
-      fleeFrom(animal, actor.x, actor.y);
-      return fail(actor, action, events, "The crabs scuttle out of reach.");
-    }
-    addItem(state, actor, "crab", haul(1, roll.plenty) + roll.bonus, events);
-    afterTake(state, animal, actor, "forage");
-    return true;
-  }
-  const forest = code === "F" || target?.kind === "tree" || animal?.species === "bird";
-  const roll = rollGather(state, actor, action, forest ? 0.15 : 0, forest ? 0.1 : 0);
-  if (!roll.ok) return fail(actor, action, events, "You find nothing edible.");
-  const foraging = actorSkillLevel(actor, "foraging");
-  const berries =
-    haul(1 + Math.floor(nextFloat(state) * 3) + (foraging >= 4 ? 1 : 0), roll.plenty) + roll.bonus;
-  addItem(state, actor, "berries", berries, events);
-  if (nextFloat(state) < (code === "M" ? 0.4 : forest ? 0.2 : 0)) {
-    addItem(state, actor, "herbs", 1, events);
-  }
-  const leaves = forest ? 2 : code === "M" ? 0 : 1;
-  if (leaves) addItem(state, actor, "leaves", leaves, events);
-  if (forest && !countOf(actor, "flask") && !countOf(actor, "bamboo") && nextFloat(state) < 0.45) {
-    addItem(state, actor, "bamboo", 1, events);
-  }
-  // A nest overhead: eggs by season, a feather or two (old forage).
-  if (animal?.species === "bird") {
-    const eggsChance = SEASONS[seasonAtStep(state.step)].eggs;
-    if (nextFloat(state) < eggsChance) {
-      addItem(state, actor, "eggs", 1 + (nextFloat(state) < 0.25 ? 1 : 0), events);
-    }
-    if (nextFloat(state) < 0.4) addItem(state, actor, "feathers", 1, events);
-    fleeFrom(animal, actor.x, actor.y);
-  }
-  return true;
-};
-
-const gather: ActionEffect = (state, actor, action, events) => {
-  const roll = rollGather(state, actor, action);
-  if (!roll.ok) return fail(actor, action, events, "You find no stones worth carrying.");
-  const n = haul(2 + Math.floor(nextFloat(state) * 2), roll.plenty) + roll.bonus;
-  addItem(state, actor, "stones", n, events);
-  return true;
-};
-
-const dig: ActionEffect = (state, actor, action, events) => {
-  const roll = rollGather(state, actor, action);
-  if (!roll.ok) return fail(actor, action, events, "You find no clay worth carrying.");
-  addItem(state, actor, "clay", haul(1, roll.plenty) + roll.bonus, events);
-  return true;
-};
-
-const fish: ActionEffect = (state, actor, action, events) => {
-  const target = findEntity(state, action.targetId ?? -1);
-  const shoal = target && isAnimal(target) && target.species === "fish" ? target : null;
-  // A shoal beside you: +0.2 chance, +0.25 plenty (old conditions).
-  const roll = rollGather(state, actor, action, shoal ? 0.2 : 0, shoal ? 0.25 : 0);
-  if (!roll.ok) return fail(actor, action, events, "Nothing bites.");
-  addItem(state, actor, "fish", haul(1, roll.plenty) + roll.bonus, events);
-  if (shoal) afterTake(state, shoal, actor, "fish");
-  return true;
-};
-
-// Hunt (S3-T2): a targeted animal at its species odds/yield (old
-// ANIMALS hunt/meat/hide/shell/feathers), or forest small game at
-// the old base odds. Boar charges and snake bites wound in the old
-// game; injury state ports with conditions, so here a failed boar
-// hunt only bolts the boar and a snake bite can sicken (venom).
-const hunt: ActionEffect = (state, actor, action, events) => {
-  const target = findEntity(state, action.targetId ?? -1);
-  const prey = target && isAnimal(target) ? target : null;
-  const def = prey ? animalDef(prey.species) : undefined;
-  if (prey && prey.animalMode === "gone") {
-    return fail(actor, action, events, "The game has moved off from here.");
-  }
-  const roll = rollGather(state, actor, action, def?.hunt ?? 0, prey ? 0.15 : 0);
-  if (!roll.ok) {
-    if (prey) fleeFrom(prey, actor.x, actor.y);
-    if (prey?.species === "snake" && def?.bite && nextFloat(state) < def.bite.lose) {
-      if (nextFloat(state) < 0.5 && actor.illness < 3) actor.illness += 1;
-      return fail(actor, action, events, "The snake strikes before you can finish it.");
-    }
-    if (prey?.species === "boar") {
-      return fail(actor, action, events, "The boar crashes off through the trees.");
-    }
-    return fail(actor, action, events, "The game escapes.");
-  }
-  addItem(state, actor, "meat", haul(def?.meat ?? 1, roll.plenty) + roll.bonus, events);
-  if (def?.hide) addItem(state, actor, "hides", 1, events);
-  if (def?.shell) addItem(state, actor, "shell", 1, events);
-  if (def?.feathers) addItem(state, actor, "feathers", def.feathers, events);
-  if (prey?.species === "snake" && def?.bite && nextFloat(state) < def.bite.win) {
-    if (nextFloat(state) < 0.5 && actor.illness < 3) actor.illness += 1;
-  }
-  if (prey) afterTake(state, prey, actor, "hunt");
-  return true;
-};
 
 const fire: ActionEffect = (state, actor, action, events) => {
   if (nearLitFire(state, actor.x, actor.y)) {
@@ -254,7 +84,9 @@ const fire: ActionEffect = (state, actor, action, events) => {
     state.entities.push(campfire);
   }
   campfire.lit = true;
-  campfire.fuelSteps = FIRE_BURN_STEPS;
+  const level = fireLevelNear(state, campfire.x, campfire.y);
+  campfire.level = level;
+  campfire.fuelSteps = ticksToSteps(FIRE_LEVELS[level]?.ticks ?? 8);
   events.push({ type: "fireLit", actor: actor.id, entity: campfire.id });
   return true;
 };
@@ -266,28 +98,75 @@ const stoke: ActionEffect = (state, actor, action, events) => {
     : nearLitFire(state, actor.x, actor.y);
   if (!campfire) return fail(actor, action, events, "There is no fire next to you.");
   if (countOf(actor, "wood") < WOOD.stoke) return fail(actor, action, events, `You need ${WOOD.stoke} wood.`);
-  if (!canStokeFuel(campfire.fuelSteps)) return fail(actor, action, events, "The fire is already burning well.");
+  const level = fireLevelNear(state, campfire.x, campfire.y);
+  if (!canStokeFuel(campfire.fuelSteps, level)) return fail(actor, action, events, "The fire is already burning well.");
   removeItem(actor, "wood", WOOD.stoke, events);
-  campfire.fuelSteps = stokedFuelSteps(campfire.fuelSteps);
+  campfire.fuelSteps = stokedFuelSteps(campfire.fuelSteps, level);
   return true;
 };
 
 const make: ActionEffect = (state, actor, action, events) => {
-  const def = action.item ? itemDef(action.item) : undefined;
-  if (!action.item || !def?.make) return fail(actor, action, events, "You do not know what to make.");
+  const item = action.item;
+  if (!item) return fail(actor, action, events, "You do not know what to make.");
+  const tool = toolDef(item);
+  if (tool) {
+    if (hasTool(actor.tools, item)) return fail(actor, action, events, `You already have a ${tool.name}.`);
+    if (tool.bench && !benchNear(state, actor)) {
+      return fail(actor, action, events, `A ${tool.name} needs a workbench: stand at one to make it.`);
+    }
+    for (const [m, n] of Object.entries(tool.make)) {
+      if (countOf(actor, m) < n) return fail(actor, action, events, `You need ${n} ${m} for a ${tool.name}.`);
+    }
+    for (const [m, n] of Object.entries(tool.make)) removeItem(actor, m, n, events);
+    actor.tools[item] = tool.uses;
+    note(events, actor, `You make a ${tool.name} (${tool.info}; ${tool.uses} uses).`);
+    return true;
+  }
+  const garment = garmentDef(item);
+  if (garment?.make) {
+    if (actor.worn[garment.slot] === item || countOf(actor, item) > 0) {
+      return fail(actor, action, events, `You already have a ${garment.name}.`);
+    }
+    const recipe = garmentMake(actor.tools, item) ?? garment.make;
+    for (const [m, n] of Object.entries(recipe)) {
+      if (countOf(actor, m) < n) return fail(actor, action, events, `You need ${n} ${m} for a ${garment.name}.`);
+    }
+    for (const [m, n] of Object.entries(recipe)) removeItem(actor, m, n, events);
+    wearTools(actor, ["needle"], events);
+    actor.inv[item] = 1;
+    actor.gearWear[item] = garment.life;
+    // Put it on when it beats what is worn (old make).
+    const worse = garmentDef(actor.worn[garment.slot]);
+    if (!worse || garment.warm + garment.rain > worse.warm + worse.rain) {
+      const old = actor.worn[garment.slot];
+      if (old && old !== "shirt") actor.inv[old] = 1;
+      delete actor.inv[item];
+      actor.worn[garment.slot] = item;
+      note(events, actor, `You make a ${garment.name} and put it on.`);
+    } else {
+      note(events, actor, `You make a ${garment.name} and keep it in your pack.`);
+    }
+    return true;
+  }
+  const def = itemDef(item);
+  if (!def?.make) return fail(actor, action, events, "You do not know what to make.");
+  if (def.bench && !benchNear(state, actor)) {
+    return fail(actor, action, events, `${def.name} needs a workbench: stand at one to make it.`);
+  }
+  if (def.mortar && !hasTool(actor.tools, "mortar")) {
+    return fail(actor, action, events, `You need a mortar to grind ${def.name.toLowerCase()}.`);
+  }
+  if (def.holds && countOf(actor, item) > 0) {
+    return fail(actor, action, events, `You already have a ${def.name.toLowerCase()}.`);
+  }
   for (const [m, n] of Object.entries(def.make)) {
     if (countOf(actor, m) < n) {
       return fail(actor, action, events, `You need ${n} ${m} for ${def.name.toLowerCase()}.`);
     }
   }
   for (const [m, n] of Object.entries(def.make)) removeItem(actor, m, n, events);
-  const tool = GEAR_TOOLS[action.item];
-  if (tool) {
-    actor.tools[action.item] = tool.uses; // held gear, not pack stock
-    events.push({ type: "note", actor: actor.id, text: `You make a ${tool.name}.` });
-    return true;
-  }
-  addItem(state, actor, action.item, def.yields ?? 1, events);
+  if (def.mortar) wearTools(actor, ["mortar"], events);
+  addItem(state, actor, item, def.yields ?? 1, events);
   return true;
 };
 
@@ -348,7 +227,9 @@ export const ACTION_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   treat,
   pickup,
   ...GEAR_EFFECTS,
-  // shelter: buildings beyond the campfire are out of Slice 2 scope;
-  // the timed action stands, its effect lands with buildings.
+  ...BUILD_EFFECTS,
+  search,
+  repair,
+  inspect,
 };
 

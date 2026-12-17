@@ -187,7 +187,8 @@ test("guard stance keeps camp and tends the fire", () => {
     id: 9001, kind: "campfire", x: hero.x, y: hero.y, tile: "", stocks: {},
     lit: true, fuelSteps: 1200, item: null, count: 0, species: null,
     homeX: hero.x, homeY: hero.y, heading: 0, animalMode: "", modeSteps: 0,
-    setStep: 0, usesLeft: 0,
+    setStep: 0, usesLeft: 0, hut: false, cap: 1, ins: 0, level: 0,
+    plantedStep: -1, doneStep: -1, stored: [], seen: false, looted: false,
   };
   state.entities.push(fire);
   a.x = hero.x;
@@ -207,7 +208,8 @@ test("camp sense: no second fire while one burns in range", () => {
     id: 9002, kind: "campfire", x: hero.x, y: hero.y, tile: "", stocks: {},
     lit: true, fuelSteps: 5000, item: null, count: 0, species: null,
     homeX: hero.x, homeY: hero.y, heading: 0, animalMode: "", modeSteps: 0,
-    setStep: 0, usesLeft: 0,
+    setStep: 0, usesLeft: 0, hut: false, cap: 1, ins: 0, level: 0,
+    plantedStep: -1, doneStep: -1, stored: [], seen: false, looted: false,
   };
   state.entities.push(fire);
   a.inv.wood = 6;

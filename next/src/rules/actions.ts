@@ -133,6 +133,27 @@ export const ACTION_DEFS: Readonly<Record<string, ActionDef>> = {
   feeddog: def("feeddog", QUICK_ACTION_SECONDS, 1, null, false, false),
   dogstay: def("dogstay", QUICK_ACTION_SECONDS, 1, null, false, false),
   dogfollow: def("dogfollow", QUICK_ACTION_SECONDS, 1, null, false, false),
+  // Tools, buildings and sites (S6-T1; old ticks from
+  // acts-build/acts-craft/acts-stores/acts-escape, seconds at
+  // roughly the shelter tier's 52s/6 ticks for building work).
+  repair: def("repair", SHORT_ACTION_SECONDS, 2, "crafting", true, true, null, ["crafting"]),
+  search: def("search", LONG_ACTION_SECONDS, 3, "foraging", true, false, null, ["foraging"]),
+  hut: def("hut", 72, 8, "building", true, true, null, ["building"]),
+  expand: def("expand", 45, 5, "building", true, true, null, ["building"]),
+  insulate: def("insulate", 45, 5, "building", true, true, null, ["building"]),
+  storage: def("storage", SHELTER_SECONDS, 6, "building", true, true, null, ["building"]),
+  stash: def("stash", QUICK_ACTION_SECONDS, 1, null, true, false),
+  retrieve: def("retrieve", QUICK_ACTION_SECONDS, 1, null, true, false),
+  firepit: def("firepit", 36, 4, "building", true, true, null, ["building"]),
+  hearth: def("hearth", SHELTER_SECONDS, 6, "building", true, true, null, ["building"]),
+  lookout: def("lookout", 72, 8, "building", true, true, null, ["building"]),
+  climb: def("climb", SHORT_ACTION_SECONDS, 2, "foraging", true, false, null, ["foraging"]),
+  garden: def("garden", 45, 5, "building", true, true, null, ["building"]),
+  bench: def("bench", 45, 5, "building", true, true, null, ["building"]),
+  rack: def("rack", 36, 4, "building", true, true, null, ["building"]),
+  plant: def("plant", SHORT_ACTION_SECONDS, 2, "foraging", true, true, null, ["foraging"]),
+  harvest: def("harvest", SHORT_ACTION_SECONDS, 2, "foraging", true, false, null, ["foraging"]),
+  inspect: def("inspect", QUICK_ACTION_SECONDS, 1, null, false, false),
 };
 
 export function actionDef(id: string): ActionDef | undefined {

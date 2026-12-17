@@ -12,7 +12,7 @@ import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 export type Command =
   | { kind: "moveTo"; actor: ActorId; x: number; y: number }
   | { kind: "interact"; actor: ActorId; target: EntityId; action?: ActionId }
-  | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId }
+  | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId; item?: string }
   | { kind: "stop"; actor: ActorId }
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "craft"; actor: ActorId; recipe: RecipeId }

@@ -34,12 +34,15 @@ export const TORCH_TICKS = 10;
 // Fireplace levels: 0 a bare campfire, 1 the stone firepit, 2 a clay
 // hearth, 3 a stone fireplace. drainShare is weather's share of the
 // burn (Slice 3); stoke is what one log adds at that level.
-export const FIRE_LEVELS = [
+export const FIRE_LEVELS: readonly {
+  name: string; ticks: number; drainShare: number; stoke: number;
+  make?: Record<string, number>;
+}[] = [
   { name: "campfire", ticks: 8, drainShare: 1, stoke: 4 },
   { name: "stone firepit", ticks: 12, drainShare: 0.5, stoke: 5 },
-  { name: "clay hearth", ticks: 18, drainShare: 0.25, stoke: 6 },
-  { name: "stone fireplace", ticks: 26, drainShare: 0, stoke: 8 },
-] as const;
+  { name: "clay hearth", ticks: 18, drainShare: 0.25, stoke: 6, make: { clay: 4, bricks: 2 } },
+  { name: "stone fireplace", ticks: 26, drainShare: 0, stoke: 8, make: { bricks: 4, stones: 4, planks: 2 } },
+];
 
 export const FIRE_BURN_STEPS = ticksToSteps(FIRE_TICKS);
 export const STOKE_STEPS = ticksToSteps(STOKE_TICKS);
@@ -47,13 +50,13 @@ export const TORCH_STEPS = ticksToSteps(TORCH_TICKS);
 
 // Fuel after stoking one log: capped at a full fire (old stokeFire).
 export function stokedFuelSteps(fuelSteps: number, level = 0): number {
-  const def = FIRE_LEVELS[level] ?? FIRE_LEVELS[0];
+  const def = FIRE_LEVELS[level] ?? (FIRE_LEVELS[0] as (typeof FIRE_LEVELS)[number]);
   return Math.min(ticksToSteps(def.ticks), fuelSteps + ticksToSteps(def.stoke));
 }
 
 // Whether stoking is worth a log: the fire must have room for most of
 // it (old stokeFire's cap - 5 rule).
 export function canStokeFuel(fuelSteps: number, level = 0): boolean {
-  const def = FIRE_LEVELS[level] ?? FIRE_LEVELS[0];
+  const def = FIRE_LEVELS[level] ?? (FIRE_LEVELS[0] as (typeof FIRE_LEVELS)[number]);
   return fuelSteps < ticksToSteps(def.ticks - STOKE_SPILL_TICKS);
 }

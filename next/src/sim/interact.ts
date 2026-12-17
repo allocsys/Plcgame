@@ -94,9 +94,25 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       species: entity.species,
       dogFollowing: state.dog.following,
       dogTamed: state.dog.state === "tamed",
+      hut: entity.hut, cap: entity.cap, ins: entity.ins,
+      level: entity.level,
+      planted: entity.plantedStep >= 0,
+      ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
+      looted: entity.looted,
     });
     if (!action) {
       failOrder(actor, order.target, `nothing to do with a ${entity.kind}`, events);
+      continue;
+    }
+    if (action === "sleep") {
+      // Sleep where the shelter/cave is (capacity judged by cover).
+      clearMovement(actor);
+      actor.order = { kind: "sleep" };
+      actor.collapseStepsLeft = 0;
+      if (!actor.asleep) {
+        actor.asleep = true;
+        events.push({ type: "fellAsleep", actor: actor.id });
+      }
       continue;
     }
     const reason = validateAction(state, actor, action, entity.id);
