@@ -49,6 +49,15 @@ export function buildStaticCache(
   const sx = scene.getContext("2d");
   if (!sx || typeof sx.setTransform !== "function") throw new Error("no offscreen canvas");
   sx.setTransform(scale, 0, 0, scale, 0, 0);
+  // Bake the sea gradient into the scene so it is opaque and the frame
+  // needs one blit, not a sea fill plus a scene blit (S1-T9). The
+  // gradient is world-anchored over the picture height; the renderer
+  // fills the viewport strips outside the picture with the same gradient.
+  const grad = sx.createLinearGradient(0, 0, 0, v.height);
+  grad.addColorStop(0, "#2a5f8a");
+  grad.addColorStop(1, "#173a5c");
+  sx.fillStyle = grad;
+  sx.fillRect(0, 0, v.width, v.height);
   const bands: Band[] = [];
   for (let band = 0; band <= w + h - 2; band++) {
     const i0 = Math.max(0, band - (h - 1));

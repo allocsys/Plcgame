@@ -211,6 +211,20 @@ async function main() {
       failures.push(
         `retained heap ${(retained / 1048576).toFixed(2)} MB > ${(budget.retainedHeapMaxBytes / 1048576).toFixed(2)} MB`,
       );
+    // In CI, also emit the numbers as a workflow annotation so they are
+    // readable through the API without downloading job logs.
+    if (process.env.GITHUB_ACTIONS) {
+      const summary =
+        `frames n=${result.frames} p50=${fmt(result.frameP50)} p95=${fmt(result.frameP95)} ` +
+        `p99=${fmt(result.frameP99)} max=${fmt(result.frameMax)}; ` +
+        `sim p95=${fmt(result.simP95)}; retained=${(retained / 1048576).toFixed(2)} MB; ` +
+        `draw p95=${fmt(percentile(draws, 95))}`;
+      console.log(
+        failures.length
+          ? `::error title=Perf gate failed::${summary}; ${failures.join("; ")}`
+          : `::notice title=Perf gate passed::${summary}`,
+      );
+    }
     if (failures.length) {
       console.error(`perf gate FAILED:\n- ${failures.join("\n- ")}`);
       process.exitCode = 1;

@@ -17,11 +17,11 @@ import type { SimState } from "../sim/state.ts";
 import { drawHero, drawRing, drawTargetMarker } from "./figure.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import {
-  TW, capPixelRatio, clampCam, clampZoom, toScreen, view, zoomFor,
+  TW, capPixelRatio, clampCam, clampZoom, pick, toScreen, view, zoomFor,
 } from "./iso.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
-import { ell, jitter, up } from "./paint.ts";
+import { codeAt, ell, jitter, up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 import { drawSparkle, drawTile } from "./terrain.ts";
 import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
@@ -88,7 +88,10 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
+    // Opaque canvas: the sea paints every pixel each frame, and alpha:false
+    // lets the compositor skip blending the whole surface (S1-T9: missed
+    // frames 27% -> 10% throttled).
+    this.ctx = canvas.getContext("2d", { alpha: false });
     this.makeCanvas = makeCanvas;
   }
 
@@ -139,16 +142,16 @@ export class Renderer {
       : follow;
 
     const dpr = this.pixelRatio;
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    this.paintSea(x);
-    x.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.tx, dpr * cam.ty);
     const viewport: ViewportRect = {
       x: -cam.tx / cam.zoom,
       y: -cam.ty / cam.zoom,
       width: this.cssWidth / cam.zoom,
       height: this.cssHeight / cam.zoom,
     };
-    this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr);
+    const cache = this.cacheFailed ? null : this.ensureCache(v, rows, dpr * cam.zoom);
+    x.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.tx, dpr * cam.ty);
+    this.paintSea(x, v, viewport, cache !== null);
+    this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr, cache);
     return {
       cam,
       followZoom,
@@ -161,51 +164,40 @@ export class Renderer {
     };
   }
 
-  // The sea beyond the island picture, in screen space. The gradient is
-  // cached in an offscreen canvas at backing size and blitted 1:1: a
-  // full-screen gradient fill every frame cost as much raster time as the
-  // scene blit itself in the S1-T9 gate. Rebuilt only on resize.
-  private seaCache: { key: string; canvas: HTMLCanvasElement } | null = null;
-
-  private paintSea(x: CanvasRenderingContext2D): void {
-    const bw = this.canvas.width;
-    const bh = this.canvas.height;
-    const key = `${bw}x${bh}`;
-    if (this.seaCache?.key !== key) {
-      const canvas = this.makeCanvas(bw, bh);
-      const sx = canvas.getContext("2d");
-      if (sx && typeof sx.createLinearGradient === "function") {
-        const grad = sx.createLinearGradient(0, 0, 0, bh);
-        grad.addColorStop(0, "#2a5f8a");
-        grad.addColorStop(1, "#173a5c");
-        sx.fillStyle = grad;
-        sx.fillRect(0, 0, bw, bh);
-        this.seaCache = { key, canvas };
-      } else {
-        this.seaCache = null;
-      }
-    }
-    if (this.seaCache) {
-      x.drawImage(this.seaCache.canvas, 0, 0);
-      return;
-    }
-    const grad = x.createLinearGradient(0, 0, 0, bh);
+  // The sea gradient, world-anchored over the island picture height. With
+  // the static cache it is baked into the scene canvas, so per frame only
+  // the strips of viewport outside the picture are filled; without the
+  // cache (direct painting) the whole viewport is filled under the tiles.
+  // A full-screen sea fill/blit every frame cost as much raster time as
+  // the scene blit itself in the S1-T9 gate.
+  private paintSea(
+    x: CanvasRenderingContext2D, v: IsoView, vp: ViewportRect, baked: boolean,
+  ): void {
+    const grad = x.createLinearGradient(0, 0, 0, v.height);
     grad.addColorStop(0, "#2a5f8a");
     grad.addColorStop(1, "#173a5c");
     x.fillStyle = grad;
-    x.fillRect(0, 0, bw, bh);
+    if (!baked) {
+      x.fillRect(vp.x, vp.y, vp.width, vp.height);
+      return;
+    }
+    if (vp.y < 0) x.fillRect(vp.x, vp.y, vp.width, -vp.y);
+    const below = vp.y + vp.height - v.height;
+    if (below > 0) x.fillRect(vp.x, v.height, vp.width, below);
+    if (vp.x < 0) x.fillRect(vp.x, 0, -vp.x, v.height);
+    const right = vp.x + vp.width - v.width;
+    if (right > 0) x.fillRect(v.width, 0, right, v.height);
   }
 
   private paintWorld(
     x: CanvasRenderingContext2D, v: IsoView, rows: string[], input: DrawInput,
     heroAt: ReturnType<typeof interpolateActor> | null, vp: ViewportRect,
-    cam: Camera, dpr: number,
+    cam: Camera, dpr: number, cache: BandCache | null,
   ): void {
     const backingZoom = dpr * cam.zoom;
     const s = v.tw / TW;
     const t = input.time;
     const hero = input.curr.actors[0];
-    this.paintSeaSparkle(x, vp, t);
     // Dynamic items in painter order. Each carries the world-px rect it can
     // paint into, for the front-band occlusion repaint below.
     interface Item {
@@ -242,9 +234,9 @@ export class Renderer {
     }
     items.sort((a, b) => a.band - b.band);
 
-    const cache = this.cacheFailed ? null : this.ensureCache(v, rows, backingZoom);
     if (!cache) {
       // No offscreen canvas here: paint directly, culled to the viewport.
+      this.paintSeaSparkle(x, v, rows, vp, t);
       this.paintDirect(x, v, rows, vp, items);
       return;
     }
@@ -276,6 +268,7 @@ export class Renderer {
         x.drawImage(cache.scene, dx * sc, dy * sc, dw * sc, dh * sc, dx, dy, dw, dh);
       }
     }
+    this.paintSeaSparkle(x, v, rows, vp, t);
     // Water sparkle over the static picture. Before S1-T9 a front tile
     // could cover a sparkle; now only the occlusion repaint below can, and
     // only inside a sprite rect. A 2 px glint over a trunk edge is the
@@ -314,7 +307,9 @@ export class Renderer {
   // Sparkle on the open sea beyond the island picture, in world space so
   // it pans with the camera. A coarse jittered grid over the viewport;
   // the island bands paint over the middle of it.
-  private paintSeaSparkle(x: CanvasRenderingContext2D, vp: ViewportRect, t: number): void {
+  private paintSeaSparkle(
+    x: CanvasRenderingContext2D, v: IsoView, rows: string[], vp: ViewportRect, t: number,
+  ): void {
     const spacing = 44;
     const i0 = Math.floor(vp.x / spacing);
     const i1 = Math.ceil((vp.x + vp.width) / spacing);
@@ -325,6 +320,10 @@ export class Renderer {
         const ph = (t * 0.3 + jitter(i, j)) % 1;
         const sx = i * spacing + jitter(i * 3, j) * 26 + ph * 8;
         const sy = j * spacing + jitter(i, j * 3) * 26;
+        // The scene is opaque now (sea baked in), so sparkle paints over
+        // it; keep glints off land tiles.
+        const tile = pick(v, rows[0]?.length ?? 0, rows.length, sx, sy);
+        if (tile && codeAt(rows, tile.i, tile.j) !== "W") continue;
         ell(x, sx, sy, 3.2 - ph * 1.6, 1, `rgba(190,225,250,${(0.34 * (1 - ph)).toFixed(3)})`);
       }
     }

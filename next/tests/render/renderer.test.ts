@@ -37,7 +37,7 @@ function fakeCanvas(width: number, height: number): FakeCanvas {
   return canvas;
 }
 
-test("warm frame is one sea blit, one scene blit, small occlusion repaint", () => {
+test("warm frame is one scene blit plus small occlusion repaint", () => {
   const state = createState(7);
   const hero = state.actors[0] as { id: number; x: number; y: number; facing: number };
   const main = fakeCanvas(0, 0);
@@ -59,11 +59,11 @@ test("warm frame is one sea blit, one scene blit, small occlusion repaint", () =
   };
   assert.ok(renderer.draw(input), "first frame draws");
   const madeAfterWarm = made;
-  assert.ok(madeAfterWarm > 10, "cache built band canvases plus scene and sea");
+  assert.ok(madeAfterWarm > 10, "cache built band canvases plus scene");
   main.blits = 0;
   assert.ok(renderer.draw(input), "second frame draws");
   assert.equal(made, madeAfterWarm, "warm frame builds no canvases");
-  // Sea + scene + front bands over the hero rect only. The pre-S1-T9
-  // renderer blitted all 47 bands here.
-  assert.ok(main.blits >= 2 && main.blits <= 15, `warm frame blits: ${main.blits}`);
+  // Scene (sea baked in) + front bands over the hero rect only. The
+  // pre-S1-T9 renderer blitted all 47 bands here.
+  assert.ok(main.blits >= 1 && main.blits <= 15, `warm frame blits: ${main.blits}`);
 });
