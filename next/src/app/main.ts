@@ -29,6 +29,7 @@ import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
+import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
@@ -63,6 +64,7 @@ async function main(): Promise<void> {
   // ?seed= only seeds a new island; a stored save always loads (#246).
   const boot = await bootFromParams(platform.storage, params, inScenario);
   const state: SimState = boot.state;
+  await loadMute(platform.storage, platform.audio);
   const loadNotice = boot.notice;
   const saveBlocked = boot.saveBlocked;
   const freshGame = boot.freshGame; // creation sheet on a new island (S6-T1 part B)
@@ -104,6 +106,7 @@ async function main(): Promise<void> {
         location.href = url.toString();
       });
     },
+    soundMuted: () => platform.audio.isMuted(), onMute: (m) => setMute(platform.storage, platform.audio, m),
     backupAvailable: () => boot.hasBackup,
     onRestore: () => {
       autosave.saveNow(); autosave.stop();

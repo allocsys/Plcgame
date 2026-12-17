@@ -35,6 +35,9 @@ export interface HudCallbacks {
   // The run New game replaced (#267): Menu offers a swap back while one is stored.
   backupAvailable?(): boolean;
   onRestore?(): void;
+  // Sound mute toggle in the Menu (#270).
+  soundMuted?(): boolean;
+  onMute?(muted: boolean): void;
   onFollow(): void;
   // Story director settings + free-form say (S5-T3).
   directorConfig(): DirectorConfig;
@@ -208,7 +211,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "bag" ? bagModel(hero) : null,
       sheet === "craft" ? craftModel(state, hero) : null,
       sheet === "journal" ? journalModel(state, feed) : null,
-      sheet === "menu" ? [state.seed, saveNote, menuNonce] : null,
+      sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.()] : null,
       sheet === "party" ? partySheetSignature(state) : null,
     ]);
     if (signature === sheetSignature) return;
@@ -272,6 +275,13 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         cb.onNewGame(seedInput.value.trim() && Number.isFinite(parsed) ? Math.floor(parsed) : null);
       }));
       sheetBody.append(seedRow);
+      if (cb.onMute) {
+        const muted = cb.soundMuted?.() === true;
+        const soundRow = el("div", "hud-row");
+        soundRow.append(el("span", "hud-row-main", muted ? "Sound is off" : "Sound is on"),
+          rowButton(muted ? "Unmute" : "Mute", () => cb.onMute?.(!muted)));
+        sheetBody.append(soundRow);
+      }
       if (cb.backupAvailable?.()) {
         const backupRow = el("div", "hud-row");
         backupRow.append(el("span", "hud-row-main", "Previous run kept as a backup"),
