@@ -69,9 +69,7 @@ export function entitiesOfKinds(state: SimState, kinds: readonly string[]): read
   if (only === undefined) return NONE;
   if (rest.length === 0) return entitiesOfKind(state, only);
   const index = indexOf(state);
-  const merged = new Set(kinds).size === kinds.length
-    ? kinds.flatMap((kind) => index.byKind.get(kind) ?? NONE)
-    : [...new Set(kinds)].flatMap((kind) => index.byKind.get(kind) ?? NONE);
+  const merged = [...new Set(kinds)].flatMap((kind) => index.byKind.get(kind) ?? NONE);
   return merged.sort((a, b) => (index.order.get(a) ?? 0) - (index.order.get(b) ?? 0));
 }
 
