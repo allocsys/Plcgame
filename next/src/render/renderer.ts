@@ -1,18 +1,8 @@
-// The canvas renderer (S1-T6, plan.md 6.6): ported isometric painter with
-// the static-layer cache (one offscreen canvas per diagonal band, as in the
-// old view/iso/scene.js), interpolation between the last two sim states,
-// a camera that follows the hero, viewport culling and a pixel-ratio cap
-// of 2. It reads state and draws it; it holds no game logic and changes no
-// state. Terrain and tile detail (trees, rocks, palms) bake into the
-// bands at t=0; water sparkle, the target marker and the hero repaint per
-// frame, so front tiles still occlude him exactly.
-//
-// Per frame the static picture is one blit of a pre-composited scene canvas
-// (S1-T9: blitting every overlapping band each frame cost ~24 ms of
-// software-canvas time at phone size, 96% of draw). Occlusion stays exact
-// where it can be seen: after the hero and marker are drawn, the bands in
-// front of each are repainted clipped to that sprite's rect, so a tree in
-// front still covers him and nothing outside the rect is touched.
+// Canvas renderer (S1-T6, plan.md 6.6): isometric painter, static
+// band cache, interpolation, follow camera, viewport culling,
+// pixel-ratio cap 2. Reads state, holds no game logic. Per frame
+// the static picture is one scene blit (S1-T9); front bands repaint
+// clipped to sprite rects so trees still occlude the hero.
 import type { SimState } from "../sim/state.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import {
@@ -32,13 +22,9 @@ import { buildStaticCache, layerScaleFor } from "./static-cache.ts";
 export type { MakeCanvas } from "./static-cache.ts";
 export { layerScaleFor } from "./static-cache.ts";
 
-// Room above the island picture for trees and the hero, as the old map used.
-const LIFT = 34;
-
-// World px across the viewport at follow zoom. The old map was a panel
-// above a sheet and used zoomFor's 420 default; the new world fills the
-// screen (plan.md 12.15), so follow sits closer and the hero reads at
-// phone size instead of leaving sea bands above and below the island.
+const LIFT = 34; // room above the island for trees/hero
+// World px across the viewport at follow zoom (plan.md 12.15:
+// the world fills the screen, hero reads at phone size).
 const FOLLOW_TARGET_PX = 240;
 
 
@@ -99,19 +85,19 @@ export class Renderer {
   private geometryKey = "";
   private sparkleCache: BandCache | null = null;
   private sparkleWater: [number, number][] = [];
-  // Adaptive resolution: if frames keep missing vsync (slow phone,
-  // software canvas), step the pixel ratio down 2 -> 1.5 -> 1.25
-  // -> 1 so the world stays fluid; a fast phone never leaves 2.
+  // Adaptive resolution: sustained vsync misses step the pixel
+  // ratio down (2 -> 1.5/1.25/1); a fast phone never leaves 2.
   private basePixelRatio = 1;
   private adaptiveCap = Number.POSITIVE_INFINITY;
   private lastDrawAt = 0;
-  private slowFrames = 0;
+  private emaDelta = 0;
+  private overFrames = 0;
+  private adaptCooldown = 0;
 
   constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas) {
     this.canvas = canvas;
-    // Opaque canvas: the sea paints every pixel each frame, and alpha:false
-    // lets the compositor skip blending the whole surface (S1-T9: missed
-    // frames 27% -> 10% throttled).
+    // Opaque canvas (sea paints every pixel): alpha:false skips
+    // compositor blending (S1-T9: missed frames 27% -> 10%).
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.makeCanvas = makeCanvas;
   }
@@ -189,13 +175,28 @@ export class Renderer {
   private adaptResolution(time: number): void {
     if (this.lastDrawAt > 0) {
       const delta = time - this.lastDrawAt;
-      // Slow frames count double: intermittent misses adapt down.
-      if (delta > 0.025 && delta < 0.25) this.slowFrames += 2;
-      else if (this.slowFrames > 0) this.slowFrames -= 1;
-      if (this.slowFrames >= 30 && this.pixelRatio > 1) {
-        this.slowFrames = 0;
-        this.adaptiveCap = this.pixelRatio > 1.5 ? 1.5 : this.pixelRatio > 1.25 ? 1.25 : 1;
-        this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      if (delta > 0.004 && delta < 0.25) {
+        // EMA of frame time: a 5-10% vsync-miss rate (camp/party
+        // on CI, draw p95 13-19 ms) settles the EMA above 17.5 ms
+        // while a clean 60 fps phone sits at 16.7 and never adapts.
+        // The old slow-frame counter needed a >33% miss rate, so
+        // it never fired in exactly the marginal case it exists for.
+        this.emaDelta = this.emaDelta > 0
+          ? this.emaDelta * 0.92 + delta * 0.08
+          : delta;
+        if (this.adaptCooldown > 0) this.adaptCooldown -= 1;
+        else if (this.emaDelta > 0.0175 && this.pixelRatio > 1) {
+          // Sustained, not one stall: ~0.75 s over the line.
+          this.overFrames += 1;
+          if (this.overFrames >= 45) {
+            this.overFrames = 0;
+            this.adaptCooldown = 240;
+            this.adaptiveCap = this.emaDelta > 0.024 ? 1
+              : this.emaDelta > 0.02 ? 1.25 : 1.5;
+            this.emaDelta = 0;
+            this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+          }
+        } else this.overFrames = 0;
       }
     }
     this.lastDrawAt = time;

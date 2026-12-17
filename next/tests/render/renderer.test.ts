@@ -69,3 +69,41 @@ test("warm frame is one scene blit plus small occlusion repaint", () => {
   // repaint with animals was 89 before the per-band grouping.
   assert.ok(main.blits >= 1 && main.blits <= 25, `warm frame blits: ${main.blits}`);
 });
+
+test("adaptive resolution steps down on sustained vsync misses, not on clean 60fps", () => {
+  const state = createState(7);
+  const hero = state.actors[0] as { id: number; x: number; y: number; facing: number };
+  const run = (frameMs: number, frames: number): number => {
+    const main = fakeCanvas(0, 0);
+    const renderer = new Renderer(
+      main as unknown as HTMLCanvasElement,
+      (width, height) => fakeCanvas(width, height) as unknown as HTMLCanvasElement,
+    );
+    renderer.resize(390, 844, 2);
+    for (let n = 0; n < frames; n++) {
+      renderer.draw({
+        prev: { [hero.id]: { x: hero.x, y: hero.y, facing: hero.facing } },
+        curr: state, alpha: 0.5, manual: null, time: 1 + (n * frameMs) / 1000,
+      });
+    }
+    return main.width;
+  };
+  assert.equal(run(16.7, 300), 780, "clean 60fps keeps full pixel ratio");
+  assert.ok(run(33.4, 300) < 780, "sustained 30fps steps the ratio down");
+  // A marginal ~10% miss rate (the camp/party CI shape) adapts too.
+  const main = fakeCanvas(0, 0);
+  const renderer = new Renderer(
+    main as unknown as HTMLCanvasElement,
+    (width, height) => fakeCanvas(width, height) as unknown as HTMLCanvasElement,
+  );
+  renderer.resize(390, 844, 2);
+  let time = 1;
+  for (let n = 0; n < 600; n++) {
+    time += (n % 10 === 9 ? 33.4 : 16.7) / 1000;
+    renderer.draw({
+      prev: { [hero.id]: { x: hero.x, y: hero.y, facing: hero.facing } },
+      curr: state, alpha: 0.5, manual: null, time,
+    });
+  }
+  assert.ok(main.width < 780, `10% miss rate adapts (width ${main.width})`);
+});
