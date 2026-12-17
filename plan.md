@@ -1,6 +1,6 @@
 # Plan: real-time overhaul
 
-Status: draft v5, 2026-12-17. Owner: the user.
+Status: draft v6, 2026-12-17. Owner: the user.
 
 ## 1. Goal
 
@@ -132,7 +132,7 @@ Needs, items, recipes and costs, weather and seasons, animals and depletion, spo
 
 ### 6.8 Director (story layer)
 
-- Runs rarely: at dawn, at dusk and on a big event (a death, a first discovery, a ship sighting), capped at 2 calls per in-game day.
+- Runs rarely, capped at 2 calls per in-game day: one scheduled call at dawn (its beats cover the whole day, dusk included) and one reserved for the first big event of the day (a death, a first discovery, a ship sighting). Later big events that day use the fallback table. An unused event call does not carry over.
 - One call returns a small structured batch of beats (what, trigger, game time) plus optional narration. The game validates every beat against a schema and the rules (unknown items, impossible triggers and out-of-range numbers are dropped) and schedules them on its own clock.
 - A built-in fallback table covers a late, missing or failed call. The game is fully playable with no key and no network; the director is an optional plugin behind one interface (`Director.plan(summary) -> Promise<BeatBatch>`). Keys and endpoints are configuration.
 - Narration appears when it arrives and never holds anything up. The sim never awaits a promise.
@@ -253,7 +253,7 @@ Contents:
 - Interact-by-tap on trees, water, berries and fire.
 - HUD (HTML and CSS) showing needs, inventory, the current action with a progress ring, and a craft panel; menus and crafting open without stopping the world.
 - Versioned save and load, autosave off the hot path.
-- The balance harness and reference bots (12.3).
+- The rate check in 12.3.
 
 Acceptance:
 - No busy lock exists in `next/`.
@@ -268,7 +268,7 @@ Out of scope: weather, animals, buildings beyond the campfire, companions, direc
 
 Goal: day and night, weather and seasons, predators that chase.
 
-Contents: daylight and temperature curves; weather and seasons ported (derived from seed and clock); animals and depletion; traps; clothing, wetness and gear effects; night predators and the dog as chasing and fleeing entities; weather, season and animal rendering in the dynamic layer.
+Contents: daylight and temperature curves; weather and seasons ported (derived from seed and clock); animals and depletion; traps; clothing, wetness and gear effects; night predators and the dog as chasing and fleeing entities; weather, season and animal rendering in the dynamic layer; the balance harness and calibration (12.3).
 
 Acceptance:
 - Weather and seasons match the old tables for the same seed and day (test).
@@ -331,12 +331,15 @@ Server, protocol, snapshots, prediction, interest management, and a Rust/WASM de
 | 11.4 | New folder name | `next/` |
 | 11.5 | Real length of a game day | 15 minutes (`DAY_SECONDS = 900`) |
 | 11.6 | Autosave cadence | Every 30 s real time and when the app is hidden |
-| 11.7 | Director cadence and cap | Dawn, dusk and big events; at most 2 calls per in-game day |
+| 11.7 | Director cadence and cap | One call at dawn, one reserved for a big event; at most 2 calls per in-game day |
 | 11.8 | Test runner | Node's built-in runner |
 | 11.9 | Permadeath with legacy | Not carried over unless asked later |
 | 11.10 | Multiplayer shape (later): small co-op or large persistent world | Undecided; decides TypeScript server versus Rust |
 | 11.11 | Companions in multiplayer: AI or other players' characters | Undecided; the player-slot design allows either |
 | 11.12 | Old art and tile art | All of it ported |
+| 11.13 | Sleep with no pause: its length in real time and what the player can do meanwhile | Undecided; needed before S2-T2. The rule in 12.3 does not apply to sleep |
+| 11.14 | Tapping a thing that supports several actions: which is the default and how others are chosen | Undecided; needed before S2-T5 |
+| 11.15 | Time passing while the app is hidden: whether it can injure or kill | Undecided; needed before S1-T7 |
 
 ## 12. Concrete specs
 
@@ -356,13 +359,16 @@ Numbers are starting values kept in named constants (one `constants.ts` per syst
 
 ### 12.3 Economy and balance harness
 
-In the old game a day had 24 ticks of work and an action cost 1 to 3 ticks. In real time an action takes seconds, so a player can do many more actions per day. The rules that keep survival balance:
+In the old game a day has 24 ticks and an action costs 1 to 8 ticks (walking to a place is counted separately). At 3 real seconds per old tick a 15 minute day holds about 300 ticks of work, 12.5 times as many, while needs drain at the same rate per day. Survival gets much easier unless something limits it. The rules that keep the balance:
 
 1. Per-action yields, odds and costs stay as in the old game.
-2. Per-action duration in steps is `oldTicks * ACTION_STEPS_PER_OLD_TICK`, starting at 60 (3 real seconds per old tick). Skill and condition scaling use the old formulas (each skill level takes 5% off time, never below half).
-3. Scarcity comes from the ported depletion and regrowth (rescaled by 12.2) and from walking time.
-4. The balance harness runs the old engine headless in Node with an idle policy on 50 fixed seeds and records the day of death in `next/tools/baseline.json`. The new sim with an idle bot on the same seeds has a median day of death within 1 day of the old one. A simple reference bot (satisfies the lowest need, otherwise gathers wood and forages) survives to day 7 on at least 70% of 50 seeds and averages below 85% on each need. The calibration knobs are `ACTION_STEPS_PER_OLD_TICK` (range 20 to 300) and walk speed (range 1.5 to 3.0 tiles per second).
-5. The bots are tests and tools under `next/tools/` and `next/tests/`, not features.
+2. Per-action duration in steps is `oldTicks * ACTION_STEPS_PER_OLD_TICK`, starting at 60 (3 real seconds per old tick). Skill and condition scaling use the old formulas. Sleep is excluded (11.13).
+3. Scarcity comes from the ported depletion and regrowth (rescaled by 12.2), from walking time and from action time.
+4. Calibration knobs: `ACTION_STEPS_PER_OLD_TICK` (20 to 750, where 750 matches the old action economy), walk speed (1.5 to 3.0 tiles per second) and `REGROWTH_SCALE` (0.25 to 2, a multiplier on regrowth speed).
+5. Slice 2 check (rates only): with no actions and matching conditions, the time for each need to reach each threshold is within 1% of the old rates after rescaling. This tests 12.2 and uses no knobs.
+6. Slice 3 check (balance, once weather, animals and predators are ported): the same reference bot policy (satisfies the lowest need, otherwise gathers wood and forages) drives both the old engine and the new sim headless on the same 50 seeds. The old results are recorded in `next/tools/baseline.json`. The knobs are tuned until, against that baseline, the median day of death (capped at day 30) is within 1 day, and the median food and water gathered per day are within 25%. An idle bot on the same seeds also has a median day of death within 1 day.
+7. If the knobs cannot meet the check inside their ranges, the result is written up and yields or costs are changed only with the owner's agreement.
+8. The bots are tests and tools under `next/tools/` and `next/tests/`, not features.
 
 ### 12.4 Movement
 
@@ -372,9 +378,19 @@ In the old game a day had 24 ticks of work and an action cost 1 to 3 ticks. In r
 - No collision between actors in Slices 1 to 4.
 - Pathfinding budget: at most 2,000 node expansions per sim step; longer searches continue on the next step. A path is recomputed only when the target or the blocking tiles change.
 
-### 12.5 Action durations (real seconds at base skill, starting values)
+### 12.5 Action durations
 
-Forage 3, drink 2, eat 3, stoke 1.5, gather stones 5, fish 8, chop 6, light fire 5, craft a simple item 4, build a shelter 20. These are the targets `ACTION_STEPS_PER_OLD_TICK` should produce; the old ratios between actions are kept.
+Derived from the old tick costs (`engine/data/acts-*.js`) at the starting value of 3 real seconds per old tick, at base skill and normal conditions. They change with `ACTION_STEPS_PER_OLD_TICK` and are not tuned one by one.
+
+| Action | Old ticks | Seconds |
+| --- | --- | --- |
+| drink, eat, stoke, fill | 1 | 3 |
+| forage, gather stones, dig, boil, cook | 2 | 6 |
+| chop, fish, light fire | 3 | 9 |
+| hunt | 4 | 12 |
+| build a shelter | 6 | 18 |
+
+Sleep is 8 old ticks and is decided separately (11.13).
 
 ### 12.6 Camera and rendering
 
@@ -462,7 +478,7 @@ The fonts loaded by the old `index.html` and `view/style.css` are bundled as ass
 - S2-T5 Entities and interact-by-tap (trees, water, berries, fire, items on the ground).
 - S2-T6 HUD (needs, inventory, current action with progress ring, craft panel).
 - S2-T7 Versioned save, load and autosave.
-- S2-T8 Balance harness and bots (12.3) and calibration.
+- S2-T8 Need rate check against the old rates (12.3, item 5).
 
 ### Slice 3
 
@@ -471,6 +487,7 @@ The fonts loaded by the old `index.html` and `view/style.css` are bundled as ass
 - S3-T3 Traps, clothing, wetness and gear effects ported.
 - S3-T4 Night predators and the dog as chasing and fleeing entities, with the one-night guarantee tested.
 - S3-T5 Weather, season and animal rendering in the dynamic layer; performance scenarios extended.
+- S3-T6 Balance harness, reference and idle bots, old-engine baseline and calibration (12.3).
 
 ### Slice 4
 
