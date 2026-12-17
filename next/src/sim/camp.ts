@@ -13,6 +13,7 @@ import {
 import { CAMP_RANGE } from "../rules/companions.ts";
 import { FIRE_LEVELS } from "../rules/fire.ts";
 import { skillLevelFromXp } from "../rules/actions.ts";
+import { entitiesOfKind } from "./spatial.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { livingParty } from "./state.ts";
 
@@ -22,13 +23,12 @@ const tileOf = (e: { x: number; y: number }): [number, number] =>
   [Math.floor(e.x), Math.floor(e.y)];
 
 export function buildingsOf(state: SimState, kind: string): EntityState[] {
-  return state.entities.filter((e) => e.kind === kind);
+  return entitiesOfKind(state, kind).slice();
 }
 export function buildingOnTile(
   state: SimState, kind: string, i: number, j: number,
 ): EntityState | null {
-  return state.entities.find((e) => {
-    if (e.kind !== kind) return false;
+  return entitiesOfKind(state, kind).find((e) => {
     const [x, y] = tileOf(e);
     return x === i && y === j;
   }) ?? null;
@@ -40,8 +40,7 @@ export function buildingNear(
 ): EntityState | null {
   let best: EntityState | null = null;
   let bestDist = range;
-  for (const e of state.entities) {
-    if (e.kind !== kind) continue;
+  for (const e of entitiesOfKind(state, kind)) {
     const d = Math.hypot(e.x - x, e.y - y);
     if (d <= bestDist) { best = e; bestDist = d; }
   }
