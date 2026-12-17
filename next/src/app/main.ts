@@ -7,7 +7,7 @@ import "./style.css";
 
 import { DEFAULT_CONFIG } from "../director/config.ts";
 import { createDirectorWiring } from "./director-wiring.ts";
-import { createBrowserPlatform } from "../platform/browser.ts";
+import { playEventSounds, selectPlatform } from "../platform/index.ts";
 import type { Camera, Point } from "../render/iso.ts";
 import { screenToTile, toScreen } from "../render/iso.ts";
 import { up } from "../render/paint.ts";
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   if (!canvas || !hudRoot) return;
 
   const params = new URLSearchParams(location.search);
-  const platform = createBrowserPlatform();
+  const platform = selectPlatform();
   const scenarioName = params.get("scenario");
   const inScenario = ["walk", "sleep", "weather", "night", "party", "camp", "raft"].includes(scenarioName ?? "");
 
@@ -288,7 +288,7 @@ async function main(): Promise<void> {
       const events = step(state, n === 0 ? drainCommands(queue) : []);
       simStepMs[simSampleCount % SIM_SAMPLES] = performance.now() - started;
       simSampleCount += 1;
-      if (events.length) hud.pushEvents(events);
+      if (events.length) { hud.pushEvents(events); playEventSounds(platform.audio, events, heroId()); }
       frameEvents?.push(...events);
     }
     director?.tick(frameEvents ?? []); // never blocks; beats land as commands

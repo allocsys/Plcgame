@@ -3,6 +3,7 @@
 // haptics and visibility lifecycle. Every browser global is feature-checked
 // so the game still runs where one is missing, and each factory takes its
 // dependency as an optional argument so tests can pass fakes.
+import { createWebAudioAdapter } from "./audio.ts";
 import { createMemoryStorage } from "./memory-storage.ts";
 import type {
   AudioAdapter, HapticsAdapter, LifecycleAdapter, LifecycleListener, Platform, StorageAdapter,
@@ -62,8 +63,8 @@ export function createLocalStorageAdapter(
 }
 
 // Silent audio stub: tracks mute, accepts play requests, makes no sound.
-// The interface is the contract; WebAudio synthesis arrives with the first
-// sounds. unlock() is where that context will be created/resumed.
+// The browser platform uses the WebAudio adapter (audio.ts); the stub stays
+// for tests and as a no-sound fallback.
 export function createAudioStub(): AudioAdapter {
   let muted = false;
   return {
@@ -133,7 +134,7 @@ export function createVisibilityLifecycle(
 export function createBrowserPlatform(): Platform {
   return {
     storage: createLocalStorageAdapter(),
-    audio: createAudioStub(),
+    audio: createWebAudioAdapter(),
     haptics: createHaptics(),
     lifecycle: createVisibilityLifecycle(),
   };
