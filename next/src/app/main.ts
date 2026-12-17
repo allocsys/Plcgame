@@ -9,11 +9,8 @@ import { DEFAULT_CONFIG } from "../director/config.ts";
 import { createDirectorWiring } from "./director-wiring.ts";
 import { playEventSounds, selectPlatform } from "../platform/index.ts";
 import type { Camera, Point } from "../render/iso.ts";
-import { screenToTile, toScreen } from "../render/iso.ts";
-import { up } from "../render/paint.ts";
-import { actionsFor } from "../rules/entities.ts";
+import { screenToTile } from "../render/iso.ts";
 import type { Command } from "../sim/commands.ts";
-import { rawCount } from "../sim/inventory.ts";
 import type { ActorSnapshot } from "../render/interpolate.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
@@ -33,6 +30,8 @@ import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
+import { companionWheel, selfWheel } from "../ui/wheel-model.ts";
+import { entityWheelFor, pickActorAt, pickEntityAt } from "./pick.ts";
 function snapshotActors(
   state: ReturnType<typeof createState>,
   snap: Record<number, ActorSnapshot>,
@@ -53,7 +52,6 @@ function snapshotActors(
 async function main(): Promise<void> {
   const canvas = document.getElementById("game") as HTMLCanvasElement | null;
   const hudRoot = document.getElementById("hud");
-  const menu = document.getElementById("entity-menu");
   if (!canvas || !hudRoot) return;
 
   const params = new URLSearchParams(location.search);
@@ -138,105 +136,25 @@ async function main(): Promise<void> {
   const setManual = (cam: Camera | null): void => {
     manual = cam;
     hud.setFollowVisible(cam !== null);
-    if (menu) menu.hidden = true; // the world moved under the menu
+    hud.closeWheel(); // the world moved under the wheel
   };
 
-  // within a thumb's radius, front-most winning near-ties. Pick
-  // centres sit where the thing is drawn (a tree's canopy, not its
-  const PICK_LIFT: Record<string, number> = {
-    tree: 12, bush: 4, rocks: 6, water: 0, swamp: 2, campfire: 4, item: 3, animal: 4,
-    trap: 3, dog: 5, shelter: 8, rack: 6, storage: 2, firepit: 3,
-    lookout: 14, garden: 2, bench: 5, site: 6, bed: 3, raft: 6,
-  };
-  const PICK_RADIUS_PX = 40;
-  const pickEntity = (point: Point): number | null => {
-    if (!lastFrame) return null;
-    const { cam, view } = lastFrame;
-    let best: number | null = null;
-    let bestDist = PICK_RADIUS_PX;
-    let bestDepth = -1;
-    for (const entity of state.entities) {
-      if (entity.kind === "animal" && entity.animalMode === "gone") continue;
-      if (entity.kind === "predator") continue; // not tappable; run or find fire
-      if (entity.kind === "site" && !entity.seen) continue; // unfound
-      const p = toScreen(view, entity.x, entity.y);
-      const lift = up(state.world.tiles, Math.floor(entity.x), Math.floor(entity.y)) +
-        (PICK_LIFT[entity.kind] ?? 0);
-      const sx = p.x * cam.zoom + cam.tx;
-      const sy = (p.y - lift) * cam.zoom + cam.ty;
-      const dist = Math.hypot(sx - point.x, sy - point.y);
-      const depth = entity.x + entity.y;
-      if (dist < bestDist - 6 || (dist <= bestDist && depth > bestDepth)) {
-        if (dist <= PICK_RADIUS_PX) {
-          best = entity.id;
-          bestDist = Math.min(bestDist, dist);
-          bestDepth = depth;
-        }
-      }
-    }
-    return best;
+  const pickEntity = (point: Point): number | null =>
+    lastFrame ? pickEntityAt(state, lastFrame, point) : null;
+  const pickActor = (point: Point): number | null =>
+    lastFrame ? pickActorAt(state, lastFrame, point) : null;
+
+  // Long-press a thing: its actions as a radial wheel. The world
+  // keeps running while it is open.
+  const showEntityWheel = (entityId: number, point: Point): void => {
+    const wheel = entityWheelFor(state, entityId, heroId());
+    if (wheel) hud.openWheel(wheel, point);
   };
 
-  const KIND_NAMES: Record<string, string> = {
-    tree: "Trees", bush: "Berry bush", rocks: "Rocks", water: "Water",
-    swamp: "Swamp", campfire: "Campfire", item: "On the ground",
-    trap: "Trap", dog: "Dog", shelter: "Shelter", rack: "Drying rack",
-    storage: "Storage pit", firepit: "Firepit", lookout: "Lookout",
-    garden: "Garden plot", bench: "Workbench", site: "Found place",
-    bed: "Bed of leaves", raft: "Raft",
-  };
-
-  // The long-press menu: the entity's actions (obvious first), each a
-  // button issuing an interact order with that action. The world
-  const showMenu = (entityId: number, point: Point): void => {
-    if (!menu) return;
-    const entity = state.entities.find((e) => e.id === entityId);
-    const hero = state.actors[0];
-    if (!entity || !hero) return;
-    const actions = actionsFor(entity.kind, {
-      lit: entity.lit,
-      hasRaw: rawCount(hero) > 0,
-      hasDirtyWater: hero.water.dirty > 0,
-      item: entity.item,
-      species: entity.species,
-      dogFollowing: state.dog.following,
-      dogTamed: state.dog.state === "tamed",
-      hut: entity.hut, cap: entity.cap, ins: entity.ins,
-      level: entity.level,
-      planted: entity.plantedStep >= 0,
-      ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
-      looted: entity.looted,
-      dryingReady: entity.drying.some((b) => state.step >= b.doneStep),
-      dryingCount: entity.drying.length,
-      hull: entity.hull, size: entity.size,
-    });
-    if (!actions.length) return;
-    menu.replaceChildren();
-    const title = document.createElement("div");
-    title.className = "menu-title";
-    title.textContent = (entity.kind === "animal" || entity.kind === "site") && entity.species
-      ? entity.species[0]?.toUpperCase() + entity.species.slice(1)
-      : entity.kind === "shelter" && entity.hut ? "Hut"
-      : KIND_NAMES[entity.kind] ?? entity.kind;
-    menu.append(title);
-    for (const { action, label } of actions) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.addEventListener("click", () => {
-        menu.hidden = true;
-        enqueueCommand(queue, { kind: "interact", actor: heroId(), target: entityId, action });
-        platform.haptics.tap();
-      });
-      menu.append(button);
-    }
-    menu.hidden = false;
-    const width = menu.offsetWidth;
-    const height = menu.offsetHeight;
-    const left = Math.max(8, Math.min(window.innerWidth - width - 8, point.x - width / 2));
-    const above = point.y - height - 14;
-    menu.style.left = `${left}px`;
-    menu.style.top = `${above >= 8 ? above : Math.min(window.innerHeight - height - 8, point.y + 14)}px`;
+  const showActorWheel = (actorId: number, point: Point): void => {
+    const actor = state.actors.find((a) => a.id === actorId);
+    if (!actor) return;
+    hud.openWheel(actor === state.actors[0] ? selfWheel(actor) : companionWheel(actor), point);
   };
 
   const resize = (): void =>
@@ -250,7 +168,14 @@ async function main(): Promise<void> {
     getManual: () => manual,
     onTap: (point) => {
       if (!lastFrame) return;
-      if (menu) menu.hidden = true;
+      hud.closeWheel();
+      const actorId = pickActor(point);
+      if (actorId !== null) {
+        // Tap yourself or a companion: the radial wheel (todo #7).
+        showActorWheel(actorId, point);
+        platform.haptics.tap();
+        return;
+      }
       const entityId = pickEntity(point);
       if (entityId !== null) {
         // Tap a thing: walk to it and do the obvious action (11.14).
@@ -264,7 +189,7 @@ async function main(): Promise<void> {
     onLongPress: (point) => {
       const entityId = pickEntity(point);
       if (entityId !== null) {
-        showMenu(entityId, point);
+        showEntityWheel(entityId, point);
         platform.haptics.tap();
       }
     },
