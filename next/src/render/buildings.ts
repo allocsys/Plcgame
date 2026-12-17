@@ -277,8 +277,7 @@ function drawSite(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): v
   }
 }
 
-// One entry for dynamic-items: kind + look from the entity.
-export function drawBuilding(
+function paintBuilding(
   x: Ctx, p: Point, s: number, t: number, kind: string, look: BuildingLook,
 ): void {
   switch (kind) {
@@ -300,3 +299,40 @@ export function drawBuilding(
 export const BUILDING_DRAW_KINDS: readonly string[] = [
   "shelter", "storage", "firepit", "lookout", "garden", "bench", "rack", "site",
 ];
+
+// Buildings are still life: paint each look once to an offscreen
+// sprite and blit it per frame (the camp perf scenario showed
+// path-painting seven buildings a frame blowing the frame budget
+// under 4x CPU throttle). Pennant/bubble motion survives as four
+// quantized phases. Sprite box covers the lookout flag to the
+// garden fence at the current scale.
+const spriteCache = new Map<string, HTMLCanvasElement>();
+const SPRITE_W = 48;
+const SPRITE_H = 46;
+const SPRITE_OX = 24;
+const SPRITE_OY = 34;
+
+export function drawBuilding(
+  x: Ctx, p: Point, s: number, t: number, kind: string, look: BuildingLook,
+): void {
+  const phase = Math.floor(t * 2) % 4;
+  const key = [kind, look.hut ? 1 : 0, look.cap ?? 1, look.ins ?? 0,
+    look.level ?? 0, look.planted ? 1 : 0, look.ripe ? 1 : 0,
+    look.looted ? 1 : 0, look.species ?? "", s.toFixed(2), phase].join("|");
+  let sprite = spriteCache.get(key);
+  if (!sprite) {
+    if (spriteCache.size > 128) spriteCache.clear();
+    sprite = document.createElement("canvas");
+    sprite.width = Math.ceil(SPRITE_W * s);
+    sprite.height = Math.ceil(SPRITE_H * s);
+    const sx = sprite.getContext("2d");
+    if (!sx) {
+      paintBuilding(x, p, s, t, kind, look);
+      return;
+    }
+    paintBuilding(sx, { x: SPRITE_OX * s, y: SPRITE_OY * s }, s,
+      phase / 2, kind, look);
+    spriteCache.set(key, sprite);
+  }
+  x.drawImage(sprite, p.x - SPRITE_OX * s, p.y - SPRITE_OY * s);
+}
