@@ -39,7 +39,8 @@ test("bag: pack order, counts, use labels, carried water", () => {
   hero.inv = { berries: 3, wood: 5, torch: 1 };
   hero.water = { clean: 2, dirty: 1, risk: 0 };
   const bag = bagModel(hero);
-  assert.deepEqual(bag.rows.map((r) => r.item), ["wood", "berries", "torch"]);
+  // Pack order, then the worn shirt (S3-T3).
+  assert.deepEqual(bag.rows.map((r) => r.item), ["wood", "berries", "torch", "shirt"]);
   assert.equal(bag.rows.find((r) => r.item === "berries")?.useLabel, "Eat");
   assert.equal(bag.rows.find((r) => r.item === "torch")?.useLabel, "Light");
   assert.equal(bag.rows.find((r) => r.item === "wood")?.useLabel, null);

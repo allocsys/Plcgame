@@ -206,7 +206,8 @@ test("sim: rain soaks the hero, drains a fire faster, and chill bends warmth", (
   hero.x = campfire.x;
   hero.y = campfire.y;
   for (let i = 0; i < STEPS_PER_OLD_TICK; i++) step(state, []);
-  // One game hour of rain: wet +8, fire burned 2 ticks of fuel.
-  assert.ok(Math.abs(hero.wet - 8) < 0.01, `wet ${hero.wet}`);
+  // One game hour of rain: wet +8 shed by the shirt's rain share
+  // (0.05, S3-T3) = 7.6, fire burned 2 ticks of fuel.
+  assert.ok(Math.abs(hero.wet - 7.6) < 0.01, `wet ${hero.wet}`);
   assert.ok(Math.abs(campfire.fuelSteps - (15000 - 2 * STEPS_PER_OLD_TICK)) < 1, `fuel ${campfire.fuelSteps}`);
 });

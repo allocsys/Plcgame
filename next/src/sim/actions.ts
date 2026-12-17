@@ -43,6 +43,7 @@ export function actionProgress(actor: ActorState): number | null {
 function paceInputs(state: SimState, actor: ActorState): PaceInputs {
   const lit = nearLitFire(state, actor.x, actor.y) !== null || actor.torchUntilStep > state.step;
   return {
+    injury: actor.injury,
     warmth: actor.needs.warmth,
     weatherWork: wxAtStep(state.seed, state.step).work,
     gloom: lit ? 0 : 1 - daylightAtStep(state.step),

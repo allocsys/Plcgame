@@ -36,6 +36,8 @@ import { animalDef } from "../rules/animals.ts";
 import { afterTake, fleeFrom, isAnimal } from "./animals.ts";
 import { actorSkillLevel, nearLitFire, stockEntityFor, tileCodeAt } from "./context.ts";
 import { boil, cook, drink, eat, fill } from "./effects-food.ts";
+import { GEAR_EFFECTS } from "./effects-gear.ts";
+import { GEAR_TOOLS } from "../rules/gear.ts";
 import type { ActionEffect } from "./effects-shared.ts";
 import { fail } from "./effects-shared.ts";
 import { addItem, countOf, removeItem } from "./inventory.ts";
@@ -276,6 +278,12 @@ const make: ActionEffect = (state, actor, action, events) => {
     }
   }
   for (const [m, n] of Object.entries(def.make)) removeItem(actor, m, n, events);
+  const tool = GEAR_TOOLS[action.item];
+  if (tool) {
+    actor.tools[action.item] = tool.uses; // held gear, not pack stock
+    events.push({ type: "note", actor: actor.id, text: `You make a ${tool.name}.` });
+    return true;
+  }
   addItem(state, actor, action.item, def.yields ?? 1, events);
   return true;
 };
@@ -297,10 +305,11 @@ const treat: ActionEffect = (state, actor, action, events) => {
   const remedy = action.item === "medicine" || action.item === "herbs"
     ? action.item
     : countOf(actor, "medicine") > 0 ? "medicine" : "herbs";
-  if (actor.illness <= 0) return fail(actor, action, events, "You need no treatment.");
+  if (actor.illness <= 0 && actor.injury <= 0) return fail(actor, action, events, "You need no treatment.");
   if (countOf(actor, remedy) < 1) return fail(actor, action, events, "You have no herbs or medicine.");
   removeItem(actor, remedy, 1, events);
-  actor.illness -= 1;
+  if (actor.illness > 0) actor.illness -= 1;
+  if (actor.injury > 0) actor.injury -= 1;
   if (remedy === "medicine") {
     actor.needs.hp = Math.min(actor.needs.maxHp, actor.needs.hp + 1);
   }
@@ -335,6 +344,7 @@ export const ACTION_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   light,
   treat,
   pickup,
+  ...GEAR_EFFECTS,
   // shelter: buildings beyond the campfire are out of Slice 2 scope;
   // the timed action stands, its effect lands with buildings.
 };

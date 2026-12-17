@@ -70,7 +70,7 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       // A living target moves: re-approach it (throttled) instead of
       // failing at the spot it used to stand. Static things keep the
       // old fail-on-arrival.
-      if (isAnimal(entity)) {
+      if (isAnimal(entity) || entity.kind === "dog") {
         const stale = Math.hypot(entity.x - (order.x ?? entity.x), entity.y - (order.y ?? entity.y)) > 1;
         if ((order.arrived || stale) && state.step - (order.repathStep ?? -999) >= 20) {
           const approach = approachPoint(state, actor, entity);
@@ -92,6 +92,8 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       hasDirtyWater: actor.water.dirty > 0,
       item: entity.item,
       species: entity.species,
+      dogFollowing: state.dog.following,
+      dogTamed: state.dog.state === "tamed",
     });
     if (!action) {
       failOrder(actor, order.target, `nothing to do with a ${entity.kind}`, events);

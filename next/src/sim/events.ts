@@ -55,4 +55,7 @@ export type SimEvent =
   | { type: "fireLit"; actor: ActorId; entity: EntityId }
   | { type: "fireOut"; entity: EntityId }
   | { type: "actorSick"; actor: ActorId; cause: string; illness: number }
-  | { type: "illnessEased"; actor: ActorId; illness: number };
+  | { type: "illnessEased"; actor: ActorId; illness: number }
+  // A plain log line (predator sign, the dog, a trap catch): the
+  // old game's notes, for the HUD feed and narration.
+  | { type: "note"; actor: ActorId | null; text: string };

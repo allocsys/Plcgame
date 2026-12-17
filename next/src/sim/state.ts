@@ -4,6 +4,9 @@ import { fullStock, spawnEntities } from "../rules/entities.ts";
 import type { NeedsState } from "../rules/needs.ts";
 import { startingNeeds } from "../rules/needs.ts";
 import { genWorld } from "../rules/world-gen.ts";
+import type { WornState } from "../rules/gear.ts";
+import { GARMENTS } from "../rules/gear.ts";
+import { dogName } from "../rules/predators.ts";
 import { HERO_SPEED, STATE_VERSION } from "./constants.ts";
 import type { PathSearchState, Waypoint } from "./pathfinding.ts";
 import { normalizeSeed } from "./rng.ts";
@@ -93,6 +96,14 @@ export interface ActorState {
   // Illness severity 0..3 (old s.illness); sick rolls raise it, sleep
   // lowers it. Full conditions land in Slice 3.
   illness: number;
+  // Injury severity 0..3 (old s.injury): predators/boars raise it,
+  // >=2 bleeds, treatment and rest lower it. Never direct HP loss.
+  injury: number;
+  // Worn garments by slot, wear left per garment in old ticks, and
+  // gear tool uses left (spear/bow; rules/gear.ts, S3-T3).
+  worn: WornState;
+  gearWear: Record<string, number>;
+  tools: Record<string, number>;
   // Wetness 0..100 (old s.wet): rain soaks, fire/dry air dries;
   // wet clothes pull warmth away (rules/weather.ts WET).
   wet: number;
@@ -147,6 +158,10 @@ export interface EntityState {
   // behaviour mode (graze/wander/flee/gone) with its step timer.
   // Null/zero on everything that is not an animal.
   species: string | null;
+  // Trap (S3-T3): step it was last set/checked, checks it stands.
+  // Predator/dog reuse animalMode/modeSteps/heading/home.
+  setStep: number;
+  usesLeft: number;
   homeX: number;
   homeY: number;
   heading: number;
@@ -165,7 +180,34 @@ export function makeEntity(
   return {
     id, kind, x, y, tile, stocks, lit: false, fuelSteps: 0, item: null, count: 0,
     species: null, homeX: x, homeY: y, heading: 0, animalMode: "", modeSteps: 0,
+    setStep: 0, usesLeft: 0,
   };
+}
+
+// The dog (old s.dog, S3-T4): one per island, drawn to camp from
+// day 3, tamed by feeding. Position lives on its entity (kind
+// "dog"); this is the bond/body state. hunger is fullness 0..100.
+export interface DogState {
+  state: "wild" | "taming" | "tamed" | "gone" | "dead";
+  trust: number;
+  hunger: number;
+  hp: number;
+  injury: number;
+  name: string;
+  following: boolean;
+  seen: boolean;
+  fedDay: number;
+  feeds: number;
+  goneAtStep: number;
+}
+
+// Night predators (old s.predators): signDay is the day warning
+// tracks were found (0 = not yet; that night nothing closes in),
+// met whether one has closed in, cooldownUntilStep spaces hunts.
+export interface PredatorState {
+  signDay: number;
+  met: boolean;
+  cooldownUntilStep: number;
 }
 
 export interface SimState {
@@ -177,6 +219,8 @@ export interface SimState {
   players: PlayerState[];
   actors: ActorState[];
   entities: EntityState[];
+  dog: DogState;
+  predators: PredatorState;
   nextId: number;
 }
 
@@ -209,6 +253,12 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     players: [],
     actors: [],
     entities: [],
+    dog: {
+      state: "wild", trust: 0, hunger: 55, hp: 10, injury: 0,
+      name: dogName(normalized), following: false, seen: false,
+      fedDay: 0, feeds: 0, goneAtStep: 0,
+    },
+    predators: { signDay: 0, met: false, cooldownUntilStep: 0 },
     nextId: 1,
   };
   const playerId = allocateId(state);
@@ -227,6 +277,10 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     stacks: [],
     water: { clean: 0, dirty: 0, risk: 0 },
     illness: 0,
+    injury: 0,
+    worn: { body: "shirt", head: null },
+    gearWear: { shirt: GARMENTS.shirt?.life ?? 480 },
+    tools: {},
     wet: 0,
     torchUntilStep: 0,
     path: [],

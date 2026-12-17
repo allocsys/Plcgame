@@ -96,7 +96,18 @@ export function parseSave(text: string): LoadResult {
   const state = parsed.state as unknown as SimState;
   // Backfill fields added since the save was written (wet S3-T1,
   // animal fields S3-T2) so an older v1 save still steps cleanly.
-  for (const actor of state.actors) if (typeof actor.wet !== "number") actor.wet = 0;
+  for (const actor of state.actors) {
+    if (typeof actor.wet !== "number") actor.wet = 0;
+    if (typeof actor.injury !== "number") actor.injury = 0;
+    if (!actor.worn) actor.worn = { body: "shirt", head: null };
+    if (!actor.gearWear) actor.gearWear = {};
+    if (!actor.tools) actor.tools = {};
+  }
+  if (!state.dog) {
+    state.dog = { state: "wild", trust: 0, hunger: 55, hp: 10, injury: 0,
+      name: "Bracken", following: false, seen: false, fedDay: 0, feeds: 0, goneAtStep: 0 };
+  }
+  if (!state.predators) state.predators = { signDay: 0, met: false, cooldownUntilStep: 0 };
   for (const entity of state.entities) {
     if (entity.species === undefined) entity.species = null;
     if (typeof entity.homeX !== "number") entity.homeX = entity.x;
@@ -104,6 +115,8 @@ export function parseSave(text: string): LoadResult {
     if (typeof entity.heading !== "number") entity.heading = 0;
     if (typeof entity.animalMode !== "string") entity.animalMode = "";
     if (typeof entity.modeSteps !== "number") entity.modeSteps = 0;
+    if (typeof entity.setStep !== "number") entity.setStep = 0;
+    if (typeof entity.usesLeft !== "number") entity.usesLeft = 0;
   }
   if (parsed.seed !== state.seed) return { ok: false, reason: "the save seed does not match its state" };
   return { ok: true, state };
