@@ -33,6 +33,7 @@ import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
+import { companionWheel, entityWheel, selfWheel } from "../ui/wheel-model.ts";
 function snapshotActors(
   state: ReturnType<typeof createState>,
   snap: Record<number, ActorSnapshot>,
@@ -53,7 +54,6 @@ function snapshotActors(
 async function main(): Promise<void> {
   const canvas = document.getElementById("game") as HTMLCanvasElement | null;
   const hudRoot = document.getElementById("hud");
-  const menu = document.getElementById("entity-menu");
   if (!canvas || !hudRoot) return;
 
   const params = new URLSearchParams(location.search);
@@ -138,7 +138,7 @@ async function main(): Promise<void> {
   const setManual = (cam: Camera | null): void => {
     manual = cam;
     hud.setFollowVisible(cam !== null);
-    if (menu) menu.hidden = true; // the world moved under the menu
+    hud.closeWheel(); // the world moved under the wheel
   };
 
   // within a thumb's radius, front-most winning near-ties. Pick
@@ -177,6 +177,29 @@ async function main(): Promise<void> {
     return best;
   };
 
+  // Actors are picked tighter than things (a thumb near the hero still
+  // walks); the hero and companions open their wheel on a tap.
+  const PICK_ACTOR_PX = 34;
+  const pickActor = (point: Point): number | null => {
+    if (!lastFrame) return null;
+    const { cam, view } = lastFrame;
+    let best: number | null = null;
+    let bestDist = PICK_ACTOR_PX;
+    for (const actor of state.actors) {
+      if (actor.fate === "deserted") continue;
+      const p = toScreen(view, actor.x, actor.y);
+      const lift = up(state.world.tiles, Math.floor(actor.x), Math.floor(actor.y)) + 10;
+      const sx = p.x * cam.zoom + cam.tx;
+      const sy = (p.y - lift) * cam.zoom + cam.ty;
+      const dist = Math.hypot(sx - point.x, sy - point.y);
+      if (dist <= bestDist) {
+        best = actor.id;
+        bestDist = dist;
+      }
+    }
+    return best;
+  };
+
   const KIND_NAMES: Record<string, string> = {
     tree: "Trees", bush: "Berry bush", rocks: "Rocks", water: "Water",
     swamp: "Swamp", campfire: "Campfire", item: "On the ground",
@@ -188,8 +211,7 @@ async function main(): Promise<void> {
 
   // The long-press menu: the entity's actions (obvious first), each a
   // button issuing an interact order with that action. The world
-  const showMenu = (entityId: number, point: Point): void => {
-    if (!menu) return;
+  const showEntityWheel = (entityId: number, point: Point): void => {
     const entity = state.entities.find((e) => e.id === entityId);
     const hero = state.actors[0];
     if (!entity || !hero) return;
@@ -211,32 +233,17 @@ async function main(): Promise<void> {
       hull: entity.hull, size: entity.size,
     });
     if (!actions.length) return;
-    menu.replaceChildren();
-    const title = document.createElement("div");
-    title.className = "menu-title";
-    title.textContent = (entity.kind === "animal" || entity.kind === "site") && entity.species
+    const title = (entity.kind === "animal" || entity.kind === "site") && entity.species
       ? entity.species[0]?.toUpperCase() + entity.species.slice(1)
       : entity.kind === "shelter" && entity.hut ? "Hut"
       : KIND_NAMES[entity.kind] ?? entity.kind;
-    menu.append(title);
-    for (const { action, label } of actions) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.addEventListener("click", () => {
-        menu.hidden = true;
-        enqueueCommand(queue, { kind: "interact", actor: heroId(), target: entityId, action });
-        platform.haptics.tap();
-      });
-      menu.append(button);
-    }
-    menu.hidden = false;
-    const width = menu.offsetWidth;
-    const height = menu.offsetHeight;
-    const left = Math.max(8, Math.min(window.innerWidth - width - 8, point.x - width / 2));
-    const above = point.y - height - 14;
-    menu.style.left = `${left}px`;
-    menu.style.top = `${above >= 8 ? above : Math.min(window.innerHeight - height - 8, point.y + 14)}px`;
+    hud.openWheel(entityWheel(title, actions, heroId(), entityId), point);
+  };
+
+  const showActorWheel = (actorId: number, point: Point): void => {
+    const actor = state.actors.find((a) => a.id === actorId);
+    if (!actor) return;
+    hud.openWheel(actor === state.actors[0] ? selfWheel(actor) : companionWheel(actor), point);
   };
 
   const resize = (): void =>
@@ -250,7 +257,14 @@ async function main(): Promise<void> {
     getManual: () => manual,
     onTap: (point) => {
       if (!lastFrame) return;
-      if (menu) menu.hidden = true;
+      hud.closeWheel();
+      const actorId = pickActor(point);
+      if (actorId !== null) {
+        // Tap yourself or a companion: the radial wheel (todo #7).
+        showActorWheel(actorId, point);
+        platform.haptics.tap();
+        return;
+      }
       const entityId = pickEntity(point);
       if (entityId !== null) {
         // Tap a thing: walk to it and do the obvious action (11.14).
@@ -264,7 +278,7 @@ async function main(): Promise<void> {
     onLongPress: (point) => {
       const entityId = pickEntity(point);
       if (entityId !== null) {
-        showMenu(entityId, point);
+        showEntityWheel(entityId, point);
         platform.haptics.tap();
       }
     },
