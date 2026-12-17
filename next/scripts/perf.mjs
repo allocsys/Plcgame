@@ -177,6 +177,36 @@ async function runScenario(browser, port, scenario) {
       };
       requestAnimationFrame(tick);
       window.__perfFrames = frames;
+      // TEMPORARY diagnostic (#245): log canvas calls slower than 20 ms.
+      const slow = [];
+      window.__perfSlow = slow;
+      const note = (what, t0, extra) => {
+        const d = performance.now() - t0;
+        if (d > 20 && slow.length < 60) slow.push(`t=${(t0 / 1000).toFixed(1)}s ${what} ${d.toFixed(0)}ms ${extra}`);
+      };
+      const ctxProto = CanvasRenderingContext2D.prototype;
+      for (const name of ["drawImage", "fillRect", "fill", "stroke", "putImageData", "getImageData"]) {
+        const orig = ctxProto[name];
+        ctxProto[name] = function (...args) {
+          const t0 = performance.now();
+          const out = orig.apply(this, args);
+          note(name, t0, `canvas=${this.canvas.width}x${this.canvas.height} src=${args[0] && args[0].width}x${args[0] && args[0].height}`);
+          return out;
+        };
+      }
+      for (const prop of ["width", "height"]) {
+        const desc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, prop);
+        Object.defineProperty(HTMLCanvasElement.prototype, prop, {
+          get: desc.get,
+          set(value) {
+            const t0 = performance.now();
+            desc.set.call(this, value);
+            note(`canvas.${prop}=${value}`, t0, `was ${this.width}x${this.height}`);
+          },
+          configurable: true,
+          enumerable: true,
+        });
+      }
       // Clear samples and the last timestamp together: clearing only the
       // array leaves the first recorded delta spanning the reset itself
       // (GC + CDP round trip), which showed up as a 116-200 ms "frame" at
@@ -216,6 +246,7 @@ async function runScenario(browser, port, scenario) {
       frames: window.__perfFrames.slice(),
       simSteps: window.__plcgame.perf.simStepMs(),
       draws: window.__plcgame.perf.drawMs(),
+      slow: window.__perfSlow.slice(),
       step: window.__plcgame.step,
       hero: window.__plcgame.hero(),
     }));
@@ -259,6 +290,7 @@ async function runScenario(browser, port, scenario) {
         `p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`,
     );
     console.log(`game steps advanced: ${result.gameSteps} in ${seconds}s, hero=${JSON.stringify(sample.hero)}`);
+    for (const line of sample.slow) console.log(`slow: ${line}`);
 
     // Frame budgets get a small tolerance for rAF timestamp quantization:
     // at a perfect 60 fps the vsync interval is 16.666... ms and recorded
