@@ -9,6 +9,8 @@ import { GARMENTS } from "../rules/gear.ts";
 import { dogName } from "../rules/predators.ts";
 import type { CharStats, RelState } from "../rules/bonds.ts";
 import { MOOD_START, defaultStats, startRel } from "../rules/bonds.ts";
+import type { DirectorState } from "../rules/beats.ts";
+import { startDirector } from "../rules/beats.ts";
 import type { ConductState, CrisisState, RationPolicy } from "../rules/conduct.ts";
 import { startConduct } from "../rules/conduct.ts";
 import type { ArrivalKind, Stance } from "../rules/companions.ts";
@@ -249,6 +251,9 @@ export interface SimState {
   conduct: ConductState;
   ration: RationPolicy;
   crisis: CrisisState | null;
+  // Story director (Slice 5): pending beats, narration journal and
+  // per-day call counters, all plain data (rules/beats.ts).
+  director: DirectorState;
   nextId: number;
 }
 
@@ -322,6 +327,7 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     conduct: startConduct(),
     ration: "equal",
     crisis: null,
+    director: startDirector(),
     nextId: 1,
   };
   const playerId = allocateId(state);

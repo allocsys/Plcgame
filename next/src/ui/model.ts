@@ -248,6 +248,20 @@ export function visibleMessages(feed: string[]): string[] {
   return feed.slice(-FEED_VISIBLE);
 }
 
+// Journal sheet (Slice 5): the director's narration journal from
+// sim state (persisted in the save), newest first, with the
+// ephemeral message feed after it. Narration never blocks play;
+// it just lands here and in the feed when it arrives/fires.
+export function journalModel(state: SimState, feed: string[]): string[] {
+  const journal = state.director?.journal ?? [];
+  const entries = [...journal].reverse()
+    .map((entry) => `Day ${entry.day} — ${entry.text}`);
+  // Narration lands in both the journal and the feed; show it once.
+  const journaled = new Set(journal.map((entry) => entry.text));
+  const rest = [...feed].reverse().filter((line) => !journaled.has(line));
+  return [...entries, ...rest];
+}
+
 const NEED_LOW_TEXT: Record<string, string> = {
   hunger: "Hungry — find food",
   thirst: "Thirsty — find water",
@@ -324,6 +338,17 @@ export function eventMessage(event: SimEvent): string | null {
       return `You are ${event.name} now. The party carries on.`;
     case "actionCompleted":
       return event.action === "drink" ? "You drink." : null;
+    // Director narration (Slice 5): shown when it arrives/fires,
+    // never blocking. Scheduling/drops/expiry stay off the feed.
+    case "narration":
+      return event.text;
+    case "beatFired":
+      return event.narration || null;
+    case "beatScheduled":
+    case "beatDropped":
+    case "beatExpired":
+    case "directorCall":
+      return null;
     default:
       return null;
   }
