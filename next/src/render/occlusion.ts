@@ -14,7 +14,12 @@ export interface OcclusionItem {
   rect: { x: number; y: number; width: number; height: number };
 }
 
-export function repaintOcclusion(x: Ctx, cache: BandCache, items: OcclusionItem[]): void {
+export function repaintOcclusion(
+  x: Ctx,
+  cache: BandCache,
+  items: OcclusionItem[],
+  bandCanvas: (bandIdx: number, band: Band) => HTMLCanvasElement = (_i, band) => band.canvas,
+): void {
   const sc = cache.scale;
   for (let bandIdx = 1; bandIdx < cache.bands.length; bandIdx++) {
     const band = cache.bands[bandIdx] as Band;
@@ -43,7 +48,7 @@ export function repaintOcclusion(x: Ctx, cache: BandCache, items: OcclusionItem[
     x.beginPath();
     for (const r of rects) x.rect(r.x, r.y, r.width, r.height);
     x.clip();
-    x.drawImage(band.canvas, (bx - band.x0) * sc, (by - band.y0) * sc, bw * sc, bh * sc, bx, by, bw, bh);
+    x.drawImage(bandCanvas(bandIdx, band), (bx - band.x0) * sc, (by - band.y0) * sc, bw * sc, bh * sc, bx, by, bw, bh);
     x.restore();
   }
 }

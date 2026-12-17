@@ -78,9 +78,41 @@ export interface SkyInput {
   scale: number;
 }
 
-// Paint the sky over viewport vp (world px). Particles are placed
-// over the island picture (width/height) and culled to vp, exactly
-// as the old painter placed them over v.width/v.height.
+// The composited sky tint (season + weather + lightning + night)
+// as one rgba() fill, or null for a clear spring day. Darkness is
+// quantized so the renderer can bake the tint into a copy of the
+// static scene and rebuild only when the bucket changes: a
+// full-viewport alpha fill every frame doubles raster cost and
+// broke the perf gate (S3-T1 CI), a baked tint costs nothing.
+export function skyTint(code: WeatherCode, season: SeasonName, dark: number, t: number): string | null {
+  const layers: Rgba[] = [SEASON_TINT[season]];
+  const wxTint = WX_TINT[code];
+  if (wxTint) layers.push(wxTint);
+  if (code === "thunder" || code === "storm") {
+    const ph = t % (code === "thunder" ? 7 : 11);
+    const a = ph < 0.09 ? 0.22 : ph > 0.16 && ph < 0.24 ? 0.14 : 0;
+    if (a) layers.push([225, 235, 255, a]);
+  }
+  const quantizedDark = Math.round(dark / 0.02) * 0.02;
+  if (quantizedDark > 0) {
+    layers.push([NIGHT_TINT[0], NIGHT_TINT[1], NIGHT_TINT[2], NIGHT_TINT[3] * quantizedDark]);
+  }
+  return composite(layers);
+}
+
+export function skyTintForState(state: SimState, time: number): string | null {
+  return skyTint(
+    weatherCodeAtStep(state.seed, state.step),
+    seasonAtStep(state.step),
+    1 - daylightAtStep(state.step),
+    time,
+  );
+}
+
+// Paint the sky particles/glow over viewport vp (world px); the
+// tint itself is baked by the renderer (skyTint above). Particles
+// are placed over the island picture and culled to vp, exactly as
+// the old painter placed them over v.width/v.height.
 export function drawSky(
   x: Ctx,
   vp: ViewportRect,
@@ -89,21 +121,6 @@ export function drawSky(
   sky: SkyInput,
 ): void {
   const { code, season, dark, time: t } = sky;
-  const layers: Rgba[] = [SEASON_TINT[season]];
-  const wxTint = WX_TINT[code];
-  if (wxTint) layers.push(wxTint);
-  // Lightning: a brief double flash every few seconds (old weatherFx).
-  if (code === "thunder" || code === "storm") {
-    const ph = t % (code === "thunder" ? 7 : 11);
-    const a = ph < 0.09 ? 0.22 : ph > 0.16 && ph < 0.24 ? 0.14 : 0;
-    if (a) layers.push([225, 235, 255, a]);
-  }
-  if (dark > 0) layers.push([NIGHT_TINT[0], NIGHT_TINT[1], NIGHT_TINT[2], NIGHT_TINT[3] * dark]);
-  const fill = composite(layers);
-  if (fill) {
-    x.fillStyle = fill;
-    x.fillRect(vp.x - 2, vp.y - 2, vp.width + 4, vp.height + 4);
-  }
 
   const vis = (cx: number, cy: number, r: number): boolean =>
     cx + r >= vp.x && cx - r <= vp.x + vp.width && cy + r >= vp.y && cy - r <= vp.y + vp.height;
@@ -201,8 +218,8 @@ export function drawSky(
   }
 }
 
-// The sky for a sim state: code/season/darkness derived from seed +
-// step, fire and torch glow points from the entities/hero.
+// Sky particles for a sim state: code/season/darkness derived from
+// seed + step, fire and torch glow points from the entities/hero.
 export function drawSkyForState(
   x: Ctx,
   vp: ViewportRect,
