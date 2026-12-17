@@ -7,7 +7,7 @@ import { callStatus, createDirectorController } from "../../src/director/control
 import { fallbackBatch, fallbackDirector } from "../../src/director/fallback.ts";
 import { SUMMARY_MAX_CHARS, buildSummary } from "../../src/director/summary.ts";
 import type { BeatBatch, Director, DirectorSummary } from "../../src/director/types.ts";
-import { validateBeats } from "../../src/rules/beats.ts";
+import { cleanDirector, validateBeats } from "../../src/rules/beats.ts";
 import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
@@ -301,4 +301,27 @@ test("a held big event whose day ends gets a fallback beat", async () => {
   director.tick([]);
   assert.ok(h.queue.some((c) => c.kind === "narrate" && c.source === "fallback"));
   assert.ok(h.queue.some((c) => c.kind === "directorCall" && c.slot === "dawn"));
+});
+
+test("reload mid-flight: the claimed slot gets the fallback once, with no new call", async () => {
+  const h = harness();
+  let calls = 0;
+  const hang: Director = {
+    name: "hang",
+    plan: () => { calls += 1; return new Promise<BeatBatch>(() => undefined); },
+  };
+  controller(h, hang, 50).tick([]);
+  h.run(2);
+  assert.equal(h.state.director.dawnOpen, true);
+  h.state.director = cleanDirector(JSON.parse(JSON.stringify(h.state.director)), h.state.step);
+  const reloaded = controller(h, hang, 50);
+  reloaded.tick([]);
+  assert.equal(calls, 1);
+  assert.ok(h.queue.some((c) => c.kind === "narrate" && c.source === "fallback"));
+  h.run(2);
+  assert.equal(h.state.director.dawnOpen, false);
+  assert.ok(h.state.director.beats.length >= 1);
+  controller(h, hang, 50).tick([]);
+  assert.equal(h.queue.length, 0, "a settled slot is not covered again");
+  await new Promise((resolve) => setTimeout(resolve, 80));
 });

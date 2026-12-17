@@ -14,7 +14,7 @@ import { updatePredatorsAndDog } from "./predators.ts";
 import { dismissNewcomer, inviteNewcomer, promoteNext, recruitCandidate, updateArrivals } from "./companions.ts";
 import { updateCompanions } from "./party-decide.ts";
 import { acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance, dismissCompanion, enqueueJob, propose } from "./party-orders.ts";
-import { applyDirectorCall, applyNarrate, applyScheduleBeats, updateDirector } from "./beats.ts";
+import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeats, updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
 import { dailyExtremes, expireCrisis, resolveCrisis } from "./crisis.ts";
 import { updateEscape } from "./escape.ts";
@@ -103,6 +103,10 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
       return;
     }
     applyDirectorCall(state, command.slot, events);
+    return;
+  }
+  if (command.kind === "directorSettle") {
+    applyDirectorSettle(state, command.slot);
     return;
   }
   if (command.kind === "narrate") {

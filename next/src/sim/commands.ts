@@ -51,6 +51,7 @@ export type Command =
   // at the start of a step like every other command.
   | { kind: "scheduleBeats"; beats: BeatInput[]; source?: string }
   | { kind: "directorCall"; slot: "dawn" | "event" }
+  | { kind: "directorSettle"; slot: "dawn" | "event" }
   | { kind: "narrate"; text: string; source?: string }
   | { kind: "directorTrigger"; trigger: "discovery" | "ship" | "bigEvent" }
   // Escape + creation (S6-T1 part B): launch asks consent and

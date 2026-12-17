@@ -104,6 +104,10 @@ export interface DirectorState {
   callDay: number;
   dawnCalls: number;
   eventCalls: number;
+  // Claimed today but no answer or fallback has landed yet; after
+  // a reload the controller covers these with the fallback table.
+  dawnOpen: boolean;
+  eventOpen: boolean;
   nextBeat: number;
   shipSightings: number;
   lastShipStep: number;
@@ -112,6 +116,7 @@ export interface DirectorState {
 export function startDirector(): DirectorState {
   return {
     beats: [], journal: [], callDay: 0, dawnCalls: 0, eventCalls: 0,
+    dawnOpen: false, eventOpen: false,
     nextBeat: 1, shipSightings: 0, lastShipStep: -1,
   };
 }
@@ -364,6 +369,8 @@ export function cleanDirector(value: unknown, step: number): DirectorState {
   fresh.callDay = int(value.callDay, 100000);
   fresh.dawnCalls = int(value.dawnCalls, 2);
   fresh.eventCalls = int(value.eventCalls, 2);
+  fresh.dawnOpen = value.dawnOpen === true;
+  fresh.eventOpen = value.eventOpen === true;
   fresh.nextBeat = Math.max(1, int(value.nextBeat, 1000000));
   fresh.shipSightings = int(value.shipSightings, 100000);
   fresh.lastShipStep = Number.isInteger(value.lastShipStep)
