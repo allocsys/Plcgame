@@ -74,7 +74,7 @@ export { wakeActor } from "./sleep.ts";
 
 export function updateNeeds(state: SimState, events: SimEvent[]): void {
   for (const actor of state.actors) {
-    if (actor.dead) continue;
+    if (actor.dead || actor.fate === "deserted") continue; // gone: not simulated
     const needs = actor.needs;
     const before = { ...needs };
     const inputs = needsInputs(state, actor);

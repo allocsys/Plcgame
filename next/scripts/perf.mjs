@@ -185,6 +185,11 @@ async function runScenario(browser, port, scenario) {
     });
 
     await page.waitForTimeout(budget.warmupSeconds * 1000);
+    // Full-party scenario also runs with the party sheet open, so
+    // sheet rebuilds are inside the frame budget (S4-T5).
+    if (scenario === "party") {
+      await page.evaluate(() => window.__plcgame.openSheet("party"));
+    }
     const heapBefore = await heapUsedBytes(cdp);
     const stepBefore = await page.evaluate(() => {
       window.__perfReset();

@@ -121,3 +121,41 @@ export function updateSpoilage(state: SimState, events: SimEvent[]): void {
     }
   }
 }
+
+// Ready-to-eat portions carried (old ready list: edible, not raw).
+export function readyFoodCount(actor: ActorState): number {
+  return FOOD.reduce((n, k) => n + (itemDef(k)?.eat?.cooksTo ? 0 : countOf(actor, k)), 0);
+}
+export function readyFoodItem(actor: ActorState, prefer?: string | null): string | null {
+  if (prefer && countOf(actor, prefer) > 0 && itemDef(prefer)?.eat &&
+      !itemDef(prefer)?.eat?.cooksTo) return prefer;
+  return FOOD.find((k) => !itemDef(k)?.eat?.cooksTo && countOf(actor, k) > 0) ?? null;
+}
+
+// Move portions between packs, oldest batches first, keeping
+// their stocked step (a share never freshens old food). Silent:
+// the caller notes the share. Returns how many moved.
+export function transferItem(
+  from: ActorState, to: ActorState, item: string, n: number,
+): number {
+  const move = Math.max(0, Math.min(n, countOf(from, item),
+    INV_CAP - countOf(to, item)));
+  if (!move) return 0;
+  from.inv[item] = countOf(from, item) - move;
+  if ((from.inv[item] ?? 0) <= 0) delete from.inv[item];
+  to.inv[item] = countOf(to, item) + move;
+  let left = move;
+  for (const stack of from.stacks) {
+    if (left <= 0) break;
+    if (stack.item !== item) continue;
+    const got = Math.min(stack.count, left);
+    stack.count -= got;
+    left -= got;
+    const same = to.stacks.find((s) => s.item === item && s.stockedStep === stack.stockedStep);
+    if (same) same.count += got;
+    else to.stacks.push({ item, count: got, stockedStep: stack.stockedStep });
+  }
+  from.stacks = from.stacks.filter((s) => s.count > 0);
+  to.stacks.sort((a, b) => a.stockedStep - b.stockedStep);
+  return move;
+}

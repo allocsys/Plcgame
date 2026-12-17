@@ -175,9 +175,11 @@ export function createNightScenario(state: SimState): WalkScenario {
 
 // Perf/screenshot fixture (Slice 4, S4-T5): a full party -- hero
 // walking legs, one companion working the camp, one following and
-// lending a hand -- with a lit campfire at the start tile. The
-// frame budget must hold with everyone deciding, pathing and
-// acting in parallel.
+// lending a hand -- with a lit campfire, queued jobs, food to
+// share under need rationing and varied bond/mood, so relations,
+// mood and the party sheet all run live. The frame budget must
+// hold with everyone deciding, pathing and acting in parallel;
+// the perf gate also opens the party sheet for this scenario.
 export function createPartyScenario(state: SimState): WalkScenario {
   const hero = state.actors[0];
   if (hero) {
@@ -186,6 +188,7 @@ export function createPartyScenario(state: SimState): WalkScenario {
     hero.needs.warmth = 95;
     hero.needs.energy = 95;
     hero.inv.wood = 6;
+    hero.inv.berries = 6;
     const fire = makeEntity(allocateId(state), "campfire", hero.x, hero.y);
     fire.lit = true;
     fire.fuelSteps = 5000;
@@ -197,16 +200,24 @@ export function createPartyScenario(state: SimState): WalkScenario {
   recruitCandidate(state, 0, events);
   recruitCandidate(state, 1, events);
   const [worker, follower] = state.actors.slice(1);
+  state.ration = "need";
   if (worker) {
     worker.stance = "work";
     worker.inv.wood = 4;
+    worker.inv.berries = 2;
     worker.needs.hunger = 70;
     worker.needs.thirst = 70;
+    worker.queue = [{ kind: "do", action: "chop" }, { kind: "do", action: "forage" }];
+    worker.rel.bond = 68;
+    worker.mood = 70;
   }
   if (follower) {
     follower.stance = "follow";
-    follower.needs.hunger = 80;
+    follower.needs.hunger = 55;
     follower.needs.thirst = 80;
+    follower.queue = [{ kind: "do", action: "fish" }];
+    follower.rel.grievance = 10;
+    follower.mood = 45;
   }
   return createWalkScenario(state);
 }

@@ -1,15 +1,21 @@
 // Getting companions and losing the hero (plan.md Slice 4,
-// S4-T1): the starting candidate pool picks, arrivals, the
-// simplified join persuasion roll, and the death takeover. The
-// decision loop that runs companions once they are in the party is
-// sim/party-ai.ts. Ported simplified from engine/actors/gen.js and
-// actor.js promoteNext; bonds/conduct land in S4-T3.
+// S4-T1/T3): the starting candidate pool picks, arrivals, the
+// full join persuasion roll, and the death takeover. The
+// decision loop is sim/party-decide.ts. Ported from
+// engine/actors/gen.js and actor.js promoteNext.
 
+import { MOOD_START, startRel } from "../rules/bonds.ts";
 import {
-  ARRIVALS, ASK_WAIT_STEPS, BACKGROUNDS, COUNTER_BAND, DECISION_INTERVAL_STEPS,
+  ARRIVALS, ASK_WAIT_STEPS, BACKGROUNDS, DECISION_INTERVAL_STEPS,
   NEWCOMER_STAYS_STEPS, PARTY_CAP, PICK_CAP, arrivalChance, candidatePool,
-  generateCandidate, joinAcceptChance,
+  generateCandidate,
 } from "../rules/companions.ts";
+import {
+  COUNTER_BAND, acceptChance, makeProposal, persuasionReasons,
+  persuasionTerms,
+} from "../rules/persuasion.ts";
+import { weatherCodeAtStep } from "../rules/weather.ts";
+import { applyRelEvent, heroPerson, personOf } from "./relations.ts";
 import type { ArrivalKind, Candidate, Stance } from "../rules/companions.ts";
 import { passable } from "../rules/terrain.ts";
 import { STEPS_PER_DAY, dayAtStep } from "../rules/time-scale.ts";
@@ -56,6 +62,13 @@ export function addCompanion(
   );
   actor.background = candidate.background;
   actor.traits = [...candidate.traits];
+  actor.age = candidate.age;
+  actor.stats = { ...candidate.stats };
+  actor.rel = startRel(
+    { traits: actor.traits, background: actor.background, stats: actor.stats },
+    heroPerson(state),
+  );
+  actor.mood = MOOD_START;
   actor.skillXp = { ...(BACKGROUNDS[candidate.background]?.xp ?? {}) };
   actor.stance = stance;
   // Stagger first decisions so the party never decides in one step.
@@ -108,8 +121,12 @@ export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent
   state.newcomer = {
     kind,
     name: candidate.name,
+    age: candidate.age,
     background: candidate.background,
     traits: candidate.traits,
+    stats: candidate.stats,
+    rel: startRel(candidate, heroPerson(state)),
+    mood: MOOD_START,
     x: spot.x,
     y: spot.y,
     arrivedStep: state.step,
@@ -121,10 +138,12 @@ export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent
   return true;
 }
 
-// Invite the waiting newcomer: the simplified persuasion roll
-// (rules/companions.ts). Accept joins in work stance with the
-// arrival needs and pack; a counter joins on their terms (guard)
-// when invited again; a refusal waits, then moves on.
+// Invite the waiting newcomer: the full persuasion roll (old
+// talk.js join: traits, backgrounds, stats, relation, mood).
+// Accept joins in work stance with arrival needs/pack and the
+// provisional relation; a counter joins on their terms (guard,
+// or their need-first counter) when invited again; a refusal
+// costs relation, waits, then they move on.
 export function inviteNewcomer(state: SimState, events: SimEvent[]): JoinResult {
   const newcomer = state.newcomer;
   const hero = heroOf(state);
@@ -137,15 +156,39 @@ export function inviteNewcomer(state: SimState, events: SimEvent[]): JoinResult 
     return { reason: `${newcomer.name} has just answered; give them a moment` };
   }
   const def = ARRIVALS[newcomer.kind];
-  const needs = { hunger: def.hunger, thirst: def.thirst, warmth: 80, energy: def.energy };
   if (!newcomer.counter) {
-    const chance = joinAcceptChance(newcomer.traits, needs, 0);
+    const proposal = makeProposal("join") as NonNullable<ReturnType<typeof makeProposal>>;
+    const weather = weatherCodeAtStep(state.seed, state.step);
+    const input = {
+      hero: heroPerson(state),
+      companion: {
+        traits: newcomer.traits, background: newcomer.background, stats: newcomer.stats,
+      },
+      rel: newcomer.rel,
+      mood: newcomer.mood,
+      needs: { hunger: def.hunger, thirst: def.thirst, warmth: 80, energy: def.energy },
+      hurt: 0,
+      conduct: state.conduct,
+      proposal,
+      storm: weather === "storm" || weather === "thunder",
+    };
+    const terms = persuasionTerms(input);
+    const chance = acceptChance(terms);
     const roll = nextFloat(state);
     if (roll >= chance) {
       const counter = roll < chance + COUNTER_BAND;
       newcomer.counter = counter;
       newcomer.askWaitStep = state.step + ASK_WAIT_STEPS;
+      // The refusal cost lands on the provisional relation.
+      const holder = { rel: newcomer.rel } as ActorState;
+      applyRelEvent(holder, "refusal", counter ? 0.5 : 1);
+      newcomer.rel = holder.rel;
+      const reasons = persuasionReasons(input, terms.fit);
       events.push({ type: "companionRefused", name: newcomer.name, counter });
+      if (reasons.length) {
+        events.push({ type: "note", actor: null,
+          text: `${newcomer.name} ${counter ? "counters" : "refuses"} — ${reasons.join("; ")}.` });
+      }
       return { refused: true, reason: counter
         ? `${newcomer.name} will camp at the edge first; invite again to accept`
         : `${newcomer.name} will not join yet` };
@@ -154,6 +197,8 @@ export function inviteNewcomer(state: SimState, events: SimEvent[]): JoinResult 
   const stance: Stance = newcomer.counter ? "guard" : "work";
   const actor = addCompanion(state, newcomer, newcomer.x, newcomer.y, stance, events);
   if (!actor) return { reason: "the party is full" };
+  actor.rel = { ...newcomer.rel };
+  actor.mood = newcomer.mood;
   actor.needs.hunger = def.hunger;
   actor.needs.thirst = def.thirst;
   actor.needs.energy = def.energy;
@@ -191,7 +236,7 @@ export function updateArrivals(state: SimState, events: SimEvent[]): void {
 export function promoteNext(state: SimState, events: SimEvent[]): ActorState | null {
   const hero = heroOf(state);
   if (!hero || !hero.dead) return null;
-  const index = state.actors.findIndex((a) => !a.dead);
+  const index = state.actors.findIndex((a) => !a.dead && a.fate !== "deserted");
   if (index < 0) return null;
   const [next] = state.actors.splice(index, 1) as [ActorState];
   state.actors.unshift(next);
@@ -201,11 +246,26 @@ export function promoteNext(state: SimState, events: SimEvent[]): ActorState | n
   next.queue = [];
   next.order = null;
   next.stance = "follow";
+  next.counter = null;
   clearMovement(next);
+  // A new leader is read afresh (old promoteNext): their own rel
+  // resets, the rest re-read toward them, grievance halved.
+  next.rel = startRel(personOf(next), null);
+  for (const actor of state.actors.slice(1)) {
+    if (actor.dead || actor.fate === "deserted") continue;
+    const old = actor.rel;
+    actor.rel = {
+      ...startRel(personOf(actor), personOf(next)),
+      grievance: Math.round((old.grievance / 2) * 10) / 10,
+      together: old.together,
+      meals: old.meals,
+    };
+  }
   const player = state.players[0];
   if (player) {
     player.actorId = next.id;
-    player.companionIds = state.actors.slice(1).filter((a) => !a.dead).map((a) => a.id);
+    player.companionIds = state.actors.slice(1)
+      .filter((a) => !a.dead && a.fate !== "deserted").map((a) => a.id);
   }
   events.push({ type: "tookOver", actor: next.id, name: next.name });
   return next;

@@ -296,7 +296,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     const partySig = partyStripSignature(state);
     if (partySig !== partyText) {
       partyText = partySig;
-      renderPartyStrip(partyStrip, state);
+      renderPartyStrip(partyStrip, state, () => openSheet("party"));
     }
     const visible = visibleMessages(feed).join("\n");
     if (visible !== messageText) {

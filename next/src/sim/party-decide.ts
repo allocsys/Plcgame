@@ -1,18 +1,18 @@
-// Companion decision loop and delegation (plan.md Slice 4, S4-T2):
-// ranked candidate jobs per stance (old planning/party.js
+// Companion decision loop (plan.md Slice 4, S4-T2): ranked
+// candidate jobs per stance (old planning/party.js
 // candidatesFor, simplified to the acts and entities that exist),
-// urgent needs first between jobs, the work queue, and the hero's
-// delegation orders (old actors/delegate.js shareOutJobs ranking).
-// Job building, claims and assignment live in sim/party-ai.ts.
+// urgent needs first between jobs, and the work queue. Job
+// building/claims live in sim/party-ai.ts; the hero's orders and
+// persuasion live in sim/party-orders.ts.
 
 import { actionDef, skillLevelFromXp } from "../rules/actions.ts";
 import {
-  DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, LENDING, QUEUE_MAX, TOGETHER_ACTS,
+  DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, LENDING,
 } from "../rules/companions.ts";
-import type { Stance } from "../rules/companions.ts";
 import { FIRE_LOW, WOOD } from "../rules/fire.ts";
 import { itemDef, waterCap } from "../rules/items.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
+import { moodFollowWillingness } from "../rules/bonds.ts";
 import { daylightAtStep } from "../rules/weather.ts";
 import { interruptAction } from "./actions.ts";
 import { nearLitFire } from "./context.ts";
@@ -22,7 +22,7 @@ import { clearMovement } from "./movement.ts";
 import type { Job } from "./party-ai.ts";
 import {
   assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood,
-  targetFor, taskLabel, worstNeed,
+  taskLabel,
 } from "./party-ai.ts";
 import type { ActorState, QueuedJob, SimState } from "./state.ts";
 import { companionsOf, heroOf, livingParty } from "./state.ts";
@@ -31,7 +31,7 @@ import { companionsOf, heroOf, livingParty } from "./state.ts";
 // urgent needs above it (old candidatesFor order score 92).
 export const ORDER_SCORE = 92;
 
-const skillOf = (actor: ActorState, act: string): number => {
+export const skillOf = (actor: ActorState, act: string): number => {
   const skill = actionDef(act)?.skill;
   return skill ? skillLevelFromXp(actor.skillXp[skill]) : 0;
 };
@@ -106,8 +106,11 @@ function candidates(state: SimState, actor: ActorState): Job[] {
         }
       } else if (heroAct === "fire" || heroAct === "stoke" || heroAct === "shelter") {
         job("chop", 68, LENDING, nearHero);
-      } else if (hero.asleep || needs.energy < 45) {
-        add({ act: "sleep", score: 60, reason: `resting beside ${hero.name}` });
+      } else if (hero.asleep || needs.energy < 45 || actor.mood < 35) {
+        // Low spirits rest beside the hero instead of odd jobs
+        // (old mood followWillingness, S4-T3).
+        add({ act: "sleep", score: 60 + (1 - moodFollowWillingness(actor.mood)) * 10,
+          reason: `resting beside ${hero.name}` });
       } else if (!heroMoving) {
         // Odd jobs close by, only what the party is short of.
         if (rawCount(actor) > 0 && nearLitFire(state, actor.x, actor.y)) job("cook", 62, LENDING, nearHero);
@@ -288,96 +291,4 @@ export function updateCompanions(state: SimState, events: SimEvent[]): void {
       actor.queue = [];
     }
   }
-}
-
-// ---- Delegation (the hero's orders) ----
-
-export function enqueueJob(
-  state: SimState, actor: ActorState, entry: QueuedJob, events: SimEvent[],
-): string | null {
-  if (actor.queue.length >= QUEUE_MAX) return `${actor.name}'s queue is full`;
-  actor.queue.push(entry);
-  events.push({ type: "jobQueued", actor: actor.id,
-    action: entry.kind === "do" ? entry.action : entry.kind });
-  // Idle companions take it up at once (urgent needs still first);
-  // a task under way is not interrupted.
-  if (!engaged(actor) && !actor.asleep) actor.decideStep = Math.min(actor.decideStep, state.step);
-  return null;
-}
-
-// Order one companion to do an act now, or queue it. A direct order
-// replaces current work; the queue behind it is kept.
-export function applyDelegate(
-  state: SimState, actor: ActorState, action: string,
-  opts: { target?: number; queue?: boolean; together?: boolean },
-  events: SimEvent[],
-): string | null {
-  if (opts.queue) {
-    return enqueueJob(state, actor,
-      opts.target === undefined ? { kind: "do", action } : { kind: "do", action, target: opts.target },
-      events);
-  }
-  const job = jobForAct(state, actor, action, ORDER_SCORE, "as you asked",
-    { target: opts.target, ordered: true, together: opts.together });
-  if (!job) return `${actor.name} can't ${taskLabel(action)} here`;
-  if (!assignJob(state, actor, job, events)) return `${actor.name} can't get to that`;
-  events.push({ type: "note", actor: actor.id, text: `${actor.name}: ${taskLabel(job.act)} — as you asked.` });
-  return null;
-}
-
-// Everyone do X: gather acts share one spot (the hero's nearest),
-// claims waived; camp-sense acts still redirect (no second fire).
-export function applyDelegateAll(
-  state: SimState, action: string, target: number | undefined, events: SimEvent[],
-): string | null {
-  const crew = companionsOf(state);
-  if (!crew.length) return "no companions to order";
-  const hero = heroOf(state);
-  let shared = target;
-  if (shared === undefined && TOGETHER_ACTS.includes(action) && hero) {
-    shared = targetFor(state, hero, action, { together: true })?.id;
-  }
-  let done = 0;
-  for (const actor of crew) {
-    if (!applyDelegate(state, actor, action, { target: shared, together: true }, events)) done += 1;
-  }
-  return done ? null : `nobody can ${taskLabel(action)} here`;
-}
-
-// Share a list of jobs out (old delegate.js): each job to the
-// best-placed companion -- least already lined up, then skill,
-// then how well off they are. A second job queues.
-export function applyShareJobs(state: SimState, actions: string[], events: SimEvent[]): string | null {
-  const crew = companionsOf(state);
-  if (!crew.length) return "no companions to share jobs with";
-  const load = (a: ActorState): number => a.queue.length + (engaged(a) ? 1 : 0);
-  let done = 0;
-  for (const action of actions) {
-    const ranked = [...crew].sort((a, b) =>
-      load(a) - load(b) || skillOf(b, action) - skillOf(a, action) ||
-      worstNeed(b) - worstNeed(a) || a.id - b.id);
-    for (const actor of ranked) {
-      const reason = load(actor) > 0
-        ? enqueueJob(state, actor, { kind: "do", action }, events)
-        : applyDelegate(state, actor, action, {}, events);
-      if (!reason) { done += 1; break; }
-    }
-  }
-  return done ? null : "nobody could take those jobs";
-}
-
-// A stance change (or split: work apart) is a change of plan: the
-// queue is cleared and current work dropped, then the decision
-// loop re-decides under the new stance at once.
-export function applyStance(
-  state: SimState, actor: ActorState, stance: Stance, events: SimEvent[],
-): void {
-  actor.queue = [];
-  interruptAction(actor, "newOrder", events);
-  actor.order = null;
-  actor.task = null;
-  clearMovement(actor);
-  actor.stance = stance;
-  actor.decideStep = state.step;
-  events.push({ type: "stanceSet", actor: actor.id, stance });
 }

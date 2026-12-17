@@ -67,4 +67,9 @@ export type SimEvent =
   | { type: "companionRefused"; name: string; counter: boolean }
   | { type: "stanceSet"; actor: ActorId; stance: string }
   | { type: "jobQueued"; actor: ActorId; action: string }
-  | { type: "tookOver"; actor: ActorId; name: string };
+  | { type: "tookOver"; actor: ActorId; name: string }
+  // Bonds/conduct/persuasion (S4-T3): a proposal answered, a
+  // companion gone (deserted/dismissed), rations changed.
+  | { type: "proposalAnswered"; actor: ActorId; outcome: string; reasons: string[] }
+  | { type: "companionLeft"; actor: ActorId; name: string }
+  | { type: "rationSet"; policy: string };

@@ -16,7 +16,12 @@ import {
   actionDurationSteps,
   skillLevelFromXp,
 } from "../rules/actions.ts";
+import { moodPace } from "../rules/bonds.ts";
 import { daylightAtStep, wxAtStep } from "../rules/weather.ts";
+import {
+  applyRelEvent, applySharedMeal, mealSnapshot, recordConduct,
+} from "./relations.ts";
+import { companionsOf, heroOf } from "./state.ts";
 import { nearLitFire } from "./context.ts";
 import { ACTION_EFFECTS } from "./effects.ts";
 import type { InterruptReason, SimEvent } from "./events.ts";
@@ -37,9 +42,9 @@ export function actionProgress(actor: ActorState): number | null {
   return Math.min(1, actor.action.progressSteps / actor.action.totalSteps);
 }
 
-// Pace inputs: live warmth strains work below LOW; weather work and
-// unlit gloom slow outdoor jobs (S3-T1, old pace()). Mood, stiffness
-// and traits join as they port.
+// Pace inputs: live warmth strains work below LOW; weather work
+// and unlit gloom slow outdoor jobs (S3-T1, old pace()); mood
+// bends work time by band (S4-T3, old Mood.modifiers().pace).
 function paceInputs(state: SimState, actor: ActorState): PaceInputs {
   const lit = nearLitFire(state, actor.x, actor.y) !== null || actor.torchUntilStep > state.step;
   return {
@@ -47,6 +52,7 @@ function paceInputs(state: SimState, actor: ActorState): PaceInputs {
     warmth: actor.needs.warmth,
     weatherWork: wxAtStep(state.seed, state.step).work,
     gloom: lit ? 0 : 1 - daylightAtStep(state.step),
+    moodPaceMul: moodPace(actor.mood),
   };
 }
 
@@ -158,7 +164,22 @@ export function updateActions(state: SimState, events: SimEvent[]): void {
     const effect = Object.hasOwn(ACTION_EFFECTS, running.actionId)
       ? ACTION_EFFECTS[running.actionId]
       : undefined;
+    // Shared-meal snapshot before eating/drinking spends anything
+    // (S4-T3 rationing judges pre-meal needs and pool).
+    const meal = running.actionId === "eat" || running.actionId === "drink"
+      ? mealSnapshot(state, actor, running.actionId === "eat" ? "hunger" : "thirst")
+      : null;
     const ok = effect ? effect(state, actor, running, events) : true;
+    if (ok && meal) applySharedMeal(state, actor, running.actionId, meal, events);
+    // An ordered job's outcome is relation (old planWorked/Failed);
+    // the hero hunting themselves is conduct the party credits.
+    if (actor.task?.ordered && actor.task.act === running.actionId) {
+      applyRelEvent(actor, ok ? "planWorked" : "planFailed", 0.7);
+    }
+    if (ok && running.actionId === "hunt" && actor === heroOf(state) &&
+        companionsOf(state).length) {
+      recordConduct(state, "riskyJobSelf", {}, events);
+    }
     // Doing teaches (old train): success more than failure.
     const def = actionDef(running.actionId);
     if (def) {
