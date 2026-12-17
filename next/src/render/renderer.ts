@@ -55,6 +55,13 @@ export interface DrawInput {
 }
 
 
+interface Layers {
+  cache: BandCache;
+  tintedScene: HTMLCanvasElement | null;
+  tintedKey: string;
+  tintedBands: Map<number, HTMLCanvasElement>;
+}
+
 const defaultMakeCanvas: MakeCanvas = (width, height) => {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -90,6 +97,9 @@ export class Renderer {
   private adaptive = new AdaptiveRatio();
   // Raise in progress: cache built a slice per frame at the old ratio.
   private raise: { ratio: number; key?: string; steps?: Generator<void, BandCache> } | null = null;
+  // The layers from the other side of a raise, kept so dropping back
+  // (or raising again) swaps them in without rebuilding.
+  private spare: Layers | null = null;
   private now: () => number;
 
   constructor(canvas: HTMLCanvasElement, makeCanvas: MakeCanvas = defaultMakeCanvas,
@@ -356,6 +366,12 @@ export class Renderer {
     }
     const scale = layerScaleFor(raise.ratio * zoom);
     const key = `${this.geometry(v, rows)}|${scale}`;
+    if (this.spare?.cache.key === key) {
+      this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      this.swapSpare();
+      this.lastBackingZoom = raise.ratio * zoom;
+      return;
+    }
     if (!raise.steps || raise.key !== key) {
       raise.key = key;
       raise.steps = staticCacheSteps(this.makeCanvas, v, rows, key, scale);
@@ -364,12 +380,30 @@ export class Renderer {
       const built = sliceBuild(raise.steps, this.now);
       if (!built) return;
       this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
+      this.spare = this.layers(this.cache);
       this.cache = built;
+      this.tintedScene = null;
+      this.tintedBands = new Map();
       this.lastBackingZoom = raise.ratio * zoom;
     } catch {
       // Out of canvas memory: stay at the current ratio.
       this.raise = null;
     }
+  }
+
+  private layers(cache: BandCache): Layers {
+    return { cache, tintedScene: this.tintedScene, tintedKey: this.tintedKey, tintedBands: this.tintedBands };
+  }
+
+  // Exchange the current layers with the spare ones.
+  private swapSpare(): BandCache {
+    const next = this.spare as Layers;
+    this.spare = this.cache ? this.layers(this.cache) : null;
+    this.cache = next.cache;
+    this.tintedScene = next.tintedScene;
+    this.tintedKey = next.tintedKey;
+    this.tintedBands = next.tintedBands;
+    return next.cache;
   }
 
   private ensureCache(v: IsoView, rows: string[], backingZoom: number): BandCache | null {
@@ -387,6 +421,8 @@ export class Renderer {
       if (drift <= 0.08 && this.stableZoomFrames < 15) return this.cache;
     }
     const scale = layerScaleFor(backingZoom);
+    if (this.spare?.cache.key === `${geometry}|${scale}`) return this.swapSpare();
+    this.spare = null;
     try {
       this.cache = buildStaticCache(this.makeCanvas, v, rows, `${geometry}|${scale}`, scale);
       return this.cache;

@@ -174,3 +174,33 @@ test("a ratio raise builds its cache over several frames", () => {
   assert.ok(building > 20, `spread over frames (${building})`);
   assert.ok(worst <= 2, `at most a band per frame (${worst})`);
 });
+
+test("a raise that does not hold drops back without rebuilding", () => {
+  const state = createState(7);
+  const hero = state.actors[0] as { id: number; x: number; y: number; facing: number };
+  const main = fakeCanvas(0, 0);
+  let made = 0;
+  const renderer = new Renderer(
+    main as unknown as HTMLCanvasElement,
+    (width, height) => { made += 1; return fakeCanvas(width, height) as unknown as HTMLCanvasElement; },
+  );
+  renderer.resize(390, 844, 2);
+  let time = 1;
+  const run = (frameMs: number, seconds: number): number => {
+    for (const end = time + seconds; time < end;) {
+      time += frameMs / 1000;
+      renderer.draw({
+        prev: { [hero.id]: { x: hero.x, y: hero.y, facing: hero.facing } },
+        curr: state, alpha: 0.5, manual: null, time,
+      });
+    }
+    return main.width;
+  };
+  run(33.4, 4);
+  assert.equal(run(16.7, 16), 488, "raised one step");
+  const built = made;
+  assert.equal(run(33.4, 4), 390, "back one step");
+  assert.ok(made - built < 10, `no cache rebuild (${made - built} canvases)`);
+  assert.equal(run(16.7, 28), 488, "raises again");
+  assert.ok(made - built < 20, `from the kept layers (${made - built} canvases)`);
+});

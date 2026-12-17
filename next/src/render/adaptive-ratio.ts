@@ -49,10 +49,12 @@ export class AdaptiveRatio {
   private stepDown(ratio: number): boolean {
     const target = this.emaDelta > 0.024 ? 1 : this.emaDelta > 0.02 ? 1.25 : 1.5;
     const below = RATIO_STEPS.filter((r) => r < ratio).pop() ?? 1;
-    // A raise that did not hold: wait twice as long next time.
-    if (this.steppedUp) this.recoverAfter *= 2;
+    if (!this.steppedUp) return this.settle(Math.min(target, below));
+    // A raise that did not hold: go back one step only (the ratio that
+    // was working, whose layers are still around) and wait twice as long.
+    this.recoverAfter *= 2;
     this.steppedUp = false;
-    return this.settle(Math.min(target, below));
+    return this.settle(below);
   }
 
   private stepUp(ratio: number): boolean {
