@@ -1,0 +1,229 @@
+// Performance gate (S1-T9, plan.md 12.9): builds the Vite bundle, serves it
+// statically, and drives it in headless Chrome (playwright-core + a system
+// Chrome, never a downloaded browser unless CI installed one) at a phone
+// viewport with 4x CPU throttling. A scripted scenario runs after a warm-up
+// while requestAnimationFrame deltas and per-step sim times are recorded;
+// the allocation check forces GC before and after and bounds retained heap
+// growth. Budgets live in ../perf-budget.json. Exit code is nonzero when any
+// budget is exceeded, and the measured numbers are always printed.
+//
+// Env overrides: PERF_SECONDS (run length, default from the budget file),
+// PERF_SKIP_BUILD=1 (reuse an existing dist/), CHROME_PATH (Chrome binary).
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const budget = JSON.parse(readFileSync(join(root, "perf-budget.json"), "utf8"));
+const seconds = Number(process.env.PERF_SECONDS ?? budget.seconds);
+if (!Number.isFinite(seconds) || seconds <= 0) {
+  console.error(`PERF_SECONDS must be a positive number, got ${process.env.PERF_SECONDS}`);
+  process.exit(2);
+}
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+};
+
+function serveStatic(dir) {
+  const server = createServer((req, res) => {
+    const urlPath = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+    const rel = normalize(urlPath === "/" ? "index.html" : urlPath.slice(1));
+    if (rel.startsWith("..")) {
+      res.writeHead(403).end();
+      return;
+    }
+    const file = join(dir, rel);
+    if (!existsSync(file)) {
+      res.writeHead(404).end("not found");
+      return;
+    }
+    res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
+    res.end(readFileSync(file));
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve({ server, port: server.address().port }));
+  });
+}
+
+function chromePath() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    join(process.env.HOME ?? "", ".cache/ms-playwright/chromium-1255/chrome-linux64/chrome"),
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ].filter(Boolean);
+  for (const candidate of candidates) if (existsSync(candidate)) return candidate;
+  // Last resort: wherever playwright-core expects its own Chromium (CI may
+  // have installed it); launch() reports a clear error if it is absent.
+  return chromium.executablePath();
+}
+
+const percentile = (sorted, p) =>
+  sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] : 0;
+const fmt = (ms) => `${ms.toFixed(2)} ms`;
+
+async function heapUsedBytes(cdp) {
+  await cdp.send("HeapProfiler.collectGarbage");
+  const { metrics } = await cdp.send("Performance.getMetrics");
+  const metric = metrics.find((m) => m.name === "JSHeapUsedSize");
+  if (!metric) throw new Error("JSHeapUsedSize metric missing from Performance.getMetrics");
+  return metric.value;
+}
+
+async function main() {
+  if (process.env.PERF_SKIP_BUILD !== "1") {
+    execFileSync(join(root, "node_modules/.bin/vite"), ["build"], { cwd: root, stdio: "inherit" });
+  }
+  const dist = join(root, "dist");
+  if (!existsSync(join(dist, "index.html"))) {
+    console.error("dist/index.html missing; run npm run build first");
+    process.exit(2);
+  }
+  const { server, port } = await serveStatic(dist);
+  const url = `http://127.0.0.1:${port}/?scenario=${budget.scenario}&seed=${budget.seed}`;
+  const executablePath = chromePath();
+  console.log(`perf: ${url}`);
+  console.log(
+    `perf: chrome=${executablePath} viewport=${budget.viewport.width}x${budget.viewport.height}` +
+      `@${budget.viewport.deviceScaleFactor} cpuThrottle=${budget.cpuThrottleRate}x ` +
+      `warmup=${budget.warmupSeconds}s run=${seconds}s`,
+  );
+  const browser = await chromium.launch({
+    executablePath,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: budget.viewport.width, height: budget.viewport.height },
+      deviceScaleFactor: budget.viewport.deviceScaleFactor,
+      isMobile: true,
+      hasTouch: true,
+    });
+    page.on("pageerror", (error) => console.error(`pageerror: ${error.message}`));
+    // Independent rAF delta recorder, installed before the game loads.
+    await page.addInitScript(() => {
+      const frames = [];
+      let last = null;
+      const tick = (now) => {
+        if (last !== null) frames.push(now - last);
+        last = now;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      window.__perfFrames = frames;
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: budget.cpuThrottleRate });
+    await cdp.send("Performance.enable");
+    await cdp.send("HeapProfiler.enable");
+
+    await page.goto(url, { waitUntil: "load" });
+    await page.waitForFunction(() => window.__plcgame && window.__plcgame.step > 0, null, {
+      timeout: 30000,
+    });
+
+    await page.waitForTimeout(budget.warmupSeconds * 1000);
+    const heapBefore = await heapUsedBytes(cdp);
+    const stepBefore = await page.evaluate(() => {
+      window.__perfFrames.length = 0;
+      window.__plcgame.perf.reset();
+      return window.__plcgame.step;
+    });
+
+    await page.waitForTimeout(seconds * 1000);
+
+    const heapAfter = await heapUsedBytes(cdp);
+    const sample = await page.evaluate(() => ({
+      frames: window.__perfFrames.slice(),
+      simSteps: window.__plcgame.perf.simStepMs(),
+      draws: window.__plcgame.perf.drawMs(),
+      step: window.__plcgame.step,
+      hero: window.__plcgame.hero(),
+    }));
+
+    const frames = sample.frames.slice().sort((a, b) => a - b);
+    const simSteps = sample.simSteps.slice().sort((a, b) => a - b);
+    const retained = heapAfter - heapBefore;
+    const result = {
+      frames: frames.length,
+      frameP50: percentile(frames, 50),
+      frameP95: percentile(frames, 95),
+      frameP99: percentile(frames, 99),
+      frameMax: frames.length ? frames[frames.length - 1] : 0,
+      simSteps: simSteps.length,
+      simP50: percentile(simSteps, 50),
+      simP95: percentile(simSteps, 95),
+      simMax: simSteps.length ? simSteps[simSteps.length - 1] : 0,
+      heapBefore,
+      heapAfter,
+      retained,
+      gameSteps: sample.step - stepBefore,
+    };
+    console.log(
+      `frames: n=${result.frames} p50=${fmt(result.frameP50)} p95=${fmt(result.frameP95)} ` +
+        `(budget ${fmt(budget.frameP95Ms)}) p99=${fmt(result.frameP99)} ` +
+        `(budget ${fmt(budget.frameP99Ms)}) max=${fmt(result.frameMax)} ` +
+        `(budget ${fmt(budget.frameMaxMs)})`,
+    );
+    console.log(
+      `sim steps: n=${result.simSteps} p50=${fmt(result.simP50)} p95=${fmt(result.simP95)} ` +
+        `(budget ${fmt(budget.simStepP95Ms)}) max=${fmt(result.simMax)}`,
+    );
+    console.log(
+      `heap: before=${(heapBefore / 1048576).toFixed(2)} MB after=${(heapAfter / 1048576).toFixed(2)} MB ` +
+        `retained=${(retained / 1048576).toFixed(2)} MB ` +
+        `(budget ${(budget.retainedHeapMaxBytes / 1048576).toFixed(2)} MB)`,
+    );
+    const draws = sample.draws.slice().sort((a, b) => a - b);
+    console.log(
+      `draw (JS side, info only): n=${draws.length} p50=${fmt(percentile(draws, 50))} ` +
+        `p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`,
+    );
+    console.log(`game steps advanced: ${result.gameSteps} in ${seconds}s, hero=${JSON.stringify(sample.hero)}`);
+
+    const failures = [];
+    if (!frames.length) failures.push("no frames recorded");
+    if (!simSteps.length) failures.push("no sim steps recorded");
+    if (result.gameSteps <= 0) failures.push("sim did not advance");
+    if (result.frameP95 > budget.frameP95Ms)
+      failures.push(`frame p95 ${fmt(result.frameP95)} > ${fmt(budget.frameP95Ms)}`);
+    if (result.frameP99 > budget.frameP99Ms)
+      failures.push(`frame p99 ${fmt(result.frameP99)} > ${fmt(budget.frameP99Ms)}`);
+    if (result.frameMax > budget.frameMaxMs)
+      failures.push(`frame max ${fmt(result.frameMax)} > ${fmt(budget.frameMaxMs)}`);
+    if (result.simP95 > budget.simStepP95Ms)
+      failures.push(`sim step p95 ${fmt(result.simP95)} > ${fmt(budget.simStepP95Ms)}`);
+    if (retained > budget.retainedHeapMaxBytes)
+      failures.push(
+        `retained heap ${(retained / 1048576).toFixed(2)} MB > ${(budget.retainedHeapMaxBytes / 1048576).toFixed(2)} MB`,
+      );
+    if (failures.length) {
+      console.error(`perf gate FAILED:\n- ${failures.join("\n- ")}`);
+      process.exitCode = 1;
+    } else {
+      console.log("perf gate PASSED");
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(`perf gate error: ${error.stack ?? error}`);
+  process.exit(2);
+});
