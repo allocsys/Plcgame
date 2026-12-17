@@ -11,7 +11,23 @@ import {
 } from "../director/config.ts";
 import type { DirectorConfig, ProviderId } from "../director/config.ts";
 import type { SimState } from "../sim/state.ts";
+import { escapeModel, moodModel } from "./escape-model.ts";
 import { journalModel } from "./model.ts";
+
+// Signals, ship, mood, raft and milestones: the Journal head.
+export function statusLines(state: SimState): string[] {
+  const hero = state.actors[0];
+  if (!hero) return [];
+  const model = escapeModel(state);
+  const mood = moodModel(state, hero);
+  const fx = mood.effects.map((e) => e.label).join(", ");
+  return [
+    `Signals ${model.signals}/${model.signalsNeeded} · ${model.shipText}`,
+    `Mood ${mood.band} ${mood.value}${fx ? ` (${fx})` : ""}`,
+    ...(model.raft ? [`Raft hull ${model.raft.hull}, room ${model.raft.capacity}`] : []),
+    `Milestones ${model.milestonesDone}/${model.milestonesTotal}`,
+  ];
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, text?: string,
@@ -117,6 +133,7 @@ export function renderJournal(
   onSay: (text: string) => void,
   rowButton: RowButton,
 ): void {
+  for (const line of statusLines(state)) body.append(el("p", "hud-empty", line));
   const lines = journalModel(state, feed);
   if (!lines.length) body.append(el("p", "hud-empty", "Nothing yet."));
   for (const line of lines) body.append(el("p", "hud-journal-line", line));
