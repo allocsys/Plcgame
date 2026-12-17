@@ -1,0 +1,2577 @@
+{
+  "generatedFrom": "tools/balance-run.ts --write",
+  "runtimeMs": 126593,
+  "summary": {
+    "seeds": 50,
+    "idleDeathDays": [
+      3,
+      2,
+      3,
+      2,
+      3,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      3,
+      2
+    ],
+    "idleMedianDeathDay": 2,
+    "idleMinDeathDay": 2,
+    "idleMaxDeathDay": 3,
+    "referenceSurvived": 49,
+    "referenceSurvivalShare": 0.98,
+    "meanSurvivalShare": 0.5055164601150155,
+    "minSurvivalShare": 0.3772906054548972,
+    "maxSurvivalShare": 0.8202624396082381,
+    "categoryShares": {
+      "need": 0.09262022573048971,
+      "gather": 0.3293838088068645,
+      "fire": 0.08200451675297434,
+      "other": 0.4959914487096713
+    }
+  },
+  "idle": [
+    {
+      "seed": 1,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36762,
+      "stepsRun": 36762,
+      "wakingSteps": 36762,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36762
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 92.47066669510731,
+        "energy": 28.730000000055725,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 2,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 80.97516620325747,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 3,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36762,
+      "stepsRun": 36762,
+      "wakingSteps": 36762,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36762
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 90.5423406791061,
+        "energy": 28.730000000055725,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 4,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 5,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36263,
+      "stepsRun": 36263,
+      "wakingSteps": 36263,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36263
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 76.50235533392467,
+        "energy": 29.561666666721635,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 6,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36762,
+      "stepsRun": 36762,
+      "wakingSteps": 36762,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36762
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 92.47066669510731,
+        "energy": 28.730000000055725,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 7,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 48.16509029808624,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 8,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 9,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 25.166282970650553,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 10,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 50.72499198460506,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 11,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 48.16509029808624,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 12,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 13,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 48.16509029808624,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 14,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 84.68721834236528,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 15,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 16,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 87.37140310281308,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 17,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 18,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 19,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 20,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36263,
+      "stepsRun": 36263,
+      "wakingSteps": 36263,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36263
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 74.78075617866595,
+        "energy": 29.561666666721635,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 21,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 22,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 31798,
+      "stepsRun": 31798,
+      "wakingSteps": 31798,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 31798
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 7.924533333338141,
+        "thirst": 0,
+        "warmth": 98.37006639407313,
+        "energy": 37.00333333338153,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 23,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 24,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 23.883748738946878,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 25,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 25.166282970650553,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 26,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 27,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 83.10931550042821,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 28,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 50.72499198460506,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 29,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36263,
+      "stepsRun": 36263,
+      "wakingSteps": 36263,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36263
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 78.09598725036966,
+        "energy": 29.561666666721635,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 30,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 80.97516620325747,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 31,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 80.27306198352866,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 32,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 33,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 34,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36762,
+      "stepsRun": 36762,
+      "wakingSteps": 36762,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36762
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 90.5423406791061,
+        "energy": 28.730000000055725,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 35,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 25.166282970650553,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 36,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 37,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36762,
+      "stepsRun": 36762,
+      "wakingSteps": 36762,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36762
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 96.34977361540986,
+        "energy": 28.730000000055725,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 38,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 48.16509029808624,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 39,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 48.16509029808624,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 40,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 31798,
+      "stepsRun": 31798,
+      "wakingSteps": 31798,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 31798
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 7.924533333338141,
+        "thirst": 0,
+        "warmth": 98.37006639407313,
+        "energy": 37.00333333338153,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 41,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 42,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 22.610183339243257,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 43,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 44,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 89.98615650133159,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 45,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36762,
+      "stepsRun": 36762,
+      "wakingSteps": 36762,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36762
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 42.63669646222053,
+        "energy": 28.730000000055725,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 46,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 87.37140310281308,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 47,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 35813,
+      "stepsRun": 35813,
+      "wakingSteps": 35813,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 35813
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 86.07499945243657,
+        "energy": 30.311666666720953,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 48,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 31798,
+      "stepsRun": 31798,
+      "wakingSteps": 31798,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 31798
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 7.924533333338141,
+        "thirst": 0,
+        "warmth": 98.3519718340734,
+        "energy": 37.00333333338153,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 49,
+      "survived": false,
+      "deathDay": 3,
+      "deathStep": 36762,
+      "stepsRun": 36762,
+      "wakingSteps": 36762,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 36762
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 0,
+        "thirst": 0,
+        "warmth": 92.47066669510731,
+        "energy": 28.730000000055725,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    },
+    {
+      "seed": 50,
+      "survived": false,
+      "deathDay": 2,
+      "deathStep": 31798,
+      "stepsRun": 31798,
+      "wakingSteps": 31798,
+      "sleepSteps": 0,
+      "categorySteps": {
+        "need": 0,
+        "gather": 0,
+        "fire": 0,
+        "other": 31798
+      },
+      "survivalShare": 0,
+      "finalNeeds": {
+        "hunger": 7.924533333338141,
+        "thirst": 0,
+        "warmth": 98.3519718340734,
+        "energy": 37.00333333338153,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 0
+    }
+  ],
+  "reference": [
+    {
+      "seed": 1,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 77397,
+      "sleepSteps": 48603,
+      "categorySteps": {
+        "need": 6735,
+        "gather": 23318,
+        "fire": 6161,
+        "other": 41183
+      },
+      "survivalShare": 0.4678992725816246,
+      "finalNeeds": {
+        "hunger": 39.550266666739915,
+        "thirst": 55.240580000153194,
+        "warmth": 78.53486124206357,
+        "energy": 93.19900000003818,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 179
+    },
+    {
+      "seed": 2,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74302,
+      "sleepSteps": 51698,
+      "categorySteps": {
+        "need": 6813,
+        "gather": 28321,
+        "fire": 5341,
+        "other": 33827
+      },
+      "survivalShare": 0.5447363462625502,
+      "finalNeeds": {
+        "hunger": 43.00013333339133,
+        "thirst": 61.78729434666722,
+        "warmth": 97.62902237274716,
+        "energy": 94.54920000002275,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 135
+    },
+    {
+      "seed": 3,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 77401,
+      "sleepSteps": 48599,
+      "categorySteps": {
+        "need": 6694,
+        "gather": 21851,
+        "fire": 3864,
+        "other": 44992
+      },
+      "survivalShare": 0.4187155204713117,
+      "finalNeeds": {
+        "hunger": 39.516266666740066,
+        "thirst": 59.530536564537485,
+        "warmth": 100,
+        "energy": 97.90866666669828,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 147
+    },
+    {
+      "seed": 4,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75371,
+      "sleepSteps": 50629,
+      "categorySteps": {
+        "need": 7579,
+        "gather": 24187,
+        "fire": 4469,
+        "other": 39136
+      },
+      "survivalShare": 0.48075519762242774,
+      "finalNeeds": {
+        "hunger": 41.828266666729846,
+        "thirst": 58.19710000015072,
+        "warmth": 100,
+        "energy": 99.28653333335365,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 164
+    },
+    {
+      "seed": 5,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 73801,
+      "sleepSteps": 52199,
+      "categorySteps": {
+        "need": 7181,
+        "gather": 26033,
+        "fire": 4856,
+        "other": 35731
+      },
+      "survivalShare": 0.5158466687443259,
+      "finalNeeds": {
+        "hunger": 38.607600000055314,
+        "thirst": 58.29672424903603,
+        "warmth": 100,
+        "energy": 97.99300000003598,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 164
+    },
+    {
+      "seed": 6,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 78080,
+      "sleepSteps": 47920,
+      "categorySteps": {
+        "need": 6873,
+        "gather": 23618,
+        "fire": 4438,
+        "other": 43151
+      },
+      "survivalShare": 0.44734887295081965,
+      "finalNeeds": {
+        "hunger": 38.78186666674331,
+        "thirst": 38.93401000005799,
+        "warmth": 93.49557632000293,
+        "energy": 94.88533333337323,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 184
+    },
+    {
+      "seed": 7,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 72505,
+      "sleepSteps": 53495,
+      "categorySteps": {
+        "need": 6509,
+        "gather": 27789,
+        "fire": 6936,
+        "other": 31271
+      },
+      "survivalShare": 0.5687056065098959,
+      "finalNeeds": {
+        "hunger": 40.03673333338233,
+        "thirst": 54.10420000024801,
+        "warmth": 100,
+        "energy": 96.81366666670372,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 132
+    },
+    {
+      "seed": 8,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75271,
+      "sleepSteps": 50729,
+      "categorySteps": {
+        "need": 6988,
+        "gather": 24634,
+        "fire": 4962,
+        "other": 38687
+      },
+      "survivalShare": 0.4860304765447516,
+      "finalNeeds": {
+        "hunger": 41.95293333339596,
+        "thirst": 42.91547000019272,
+        "warmth": 100,
+        "energy": 97.09866666669834,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 177
+    },
+    {
+      "seed": 9,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75065,
+      "sleepSteps": 50935,
+      "categorySteps": {
+        "need": 6652,
+        "gather": 23555,
+        "fire": 5185,
+        "other": 39673
+      },
+      "survivalShare": 0.47148471324851793,
+      "finalNeeds": {
+        "hunger": 42.19093333339491,
+        "thirst": 37.289850000051594,
+        "warmth": 98.78415532351812,
+        "energy": 94.86040000000934,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 177
+    },
+    {
+      "seed": 10,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75195,
+      "sleepSteps": 50805,
+      "categorySteps": {
+        "need": 6675,
+        "gather": 23318,
+        "fire": 5452,
+        "other": 39750
+      },
+      "survivalShare": 0.4713744264911231,
+      "finalNeeds": {
+        "hunger": 41.998266666729094,
+        "thirst": 50.35080000017688,
+        "warmth": 100,
+        "energy": 95.32633333336915,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 135
+    },
+    {
+      "seed": 11,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 73023,
+      "sleepSteps": 52977,
+      "categorySteps": {
+        "need": 6944,
+        "gather": 31077,
+        "fire": 7159,
+        "other": 27843
+      },
+      "survivalShare": 0.6187091738219465,
+      "finalNeeds": {
+        "hunger": 39.44853333338493,
+        "thirst": 57.81455000017814,
+        "warmth": 100,
+        "energy": 96.78246666668879,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 142
+    },
+    {
+      "seed": 12,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75787,
+      "sleepSteps": 50213,
+      "categorySteps": {
+        "need": 6644,
+        "gather": 23795,
+        "fire": 4012,
+        "other": 41336
+      },
+      "survivalShare": 0.4545766424320794,
+      "finalNeeds": {
+        "hunger": 41.374933333398516,
+        "thirst": 49.58080000021309,
+        "warmth": 100,
+        "energy": 97.74666666670282,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 177
+    },
+    {
+      "seed": 13,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 76365,
+      "sleepSteps": 49635,
+      "categorySteps": {
+        "need": 6667,
+        "gather": 25020,
+        "fire": 6025,
+        "other": 38653
+      },
+      "survivalShare": 0.49383880049761014,
+      "finalNeeds": {
+        "hunger": 40.66093333340167,
+        "thirst": 60.95034000009674,
+        "warmth": 100,
+        "energy": 96.51733333337069,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 127
+    },
+    {
+      "seed": 14,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75859,
+      "sleepSteps": 50141,
+      "categorySteps": {
+        "need": 6827,
+        "gather": 24848,
+        "fire": 4129,
+        "other": 40055
+      },
+      "survivalShare": 0.4719809119550745,
+      "finalNeeds": {
+        "hunger": 41.29900000006552,
+        "thirst": 51.659617269057605,
+        "warmth": 100,
+        "energy": 95.9986666667037,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 187
+    },
+    {
+      "seed": 15,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 72144,
+      "sleepSteps": 53856,
+      "categorySteps": {
+        "need": 6805,
+        "gather": 23532,
+        "fire": 6009,
+        "other": 35798
+      },
+      "survivalShare": 0.503797959636283,
+      "finalNeeds": {
+        "hunger": 40.499133333380286,
+        "thirst": 38.54068000013097,
+        "warmth": 23.66892360117677,
+        "energy": 93.87233333335189,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 173
+    },
+    {
+      "seed": 16,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74842,
+      "sleepSteps": 51158,
+      "categorySteps": {
+        "need": 6986,
+        "gather": 27335,
+        "fire": 5049,
+        "other": 35472
+      },
+      "survivalShare": 0.5260415274845675,
+      "finalNeeds": {
+        "hunger": 42.45613333339374,
+        "thirst": 43.474712320166496,
+        "warmth": 100,
+        "energy": 97.65366666670297,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 199
+    },
+    {
+      "seed": 17,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75845,
+      "sleepSteps": 50155,
+      "categorySteps": {
+        "need": 6753,
+        "gather": 23830,
+        "fire": 5532,
+        "other": 39730
+      },
+      "survivalShare": 0.4761685015492122,
+      "finalNeeds": {
+        "hunger": 41.27860000006561,
+        "thirst": 55.622500000158865,
+        "warmth": 100,
+        "energy": 97.71386666668829,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 151
+    },
+    {
+      "seed": 18,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75003,
+      "sleepSteps": 50997,
+      "categorySteps": {
+        "need": 6827,
+        "gather": 24848,
+        "fire": 6120,
+        "other": 37208
+      },
+      "survivalShare": 0.5039131768062611,
+      "finalNeeds": {
+        "hunger": 42.26460000006125,
+        "thirst": 54.676240000206164,
+        "warmth": 44.416575772315646,
+        "energy": 93.4833333333778,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 183
+    },
+    {
+      "seed": 19,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74825,
+      "sleepSteps": 51175,
+      "categorySteps": {
+        "need": 6944,
+        "gather": 31952,
+        "fire": 4650,
+        "other": 31279
+      },
+      "survivalShare": 0.5819712662880053,
+      "finalNeeds": {
+        "hunger": 42.46520000006036,
+        "thirst": 39.330700000227246,
+        "warmth": 100,
+        "energy": 95.64033333336901,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 201
+    },
+    {
+      "seed": 20,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74984,
+      "sleepSteps": 51016,
+      "categorySteps": {
+        "need": 6873,
+        "gather": 24774,
+        "fire": 6751,
+        "other": 36586
+      },
+      "survivalShare": 0.5120825776165582,
+      "finalNeeds": {
+        "hunger": 42.227200000061416,
+        "thirst": 54.53694000018815,
+        "warmth": 100,
+        "energy": 96.5570000000375,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 131
+    },
+    {
+      "seed": 21,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74390,
+      "sleepSteps": 51610,
+      "categorySteps": {
+        "need": 7220,
+        "gather": 26065,
+        "fire": 5558,
+        "other": 35547
+      },
+      "survivalShare": 0.522153515257427,
+      "finalNeeds": {
+        "hunger": 42.957066666724856,
+        "thirst": 51.53520000019883,
+        "warmth": 45.25020149124352,
+        "energy": 94.97646666668676,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 183
+    },
+    {
+      "seed": 22,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74070,
+      "sleepSteps": 51930,
+      "categorySteps": {
+        "need": 6990,
+        "gather": 17187,
+        "fire": 4099,
+        "other": 45794
+      },
+      "survivalShare": 0.3817469960847847,
+      "finalNeeds": {
+        "hunger": 43.295933333390025,
+        "thirst": 53.733340000134476,
+        "warmth": 89.86337001244432,
+        "energy": 95.00246666668791,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 139
+    },
+    {
+      "seed": 23,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 76326,
+      "sleepSteps": 49674,
+      "categorySteps": {
+        "need": 6719,
+        "gather": 22516,
+        "fire": 4418,
+        "other": 42673
+      },
+      "survivalShare": 0.44091135392919845,
+      "finalNeeds": {
+        "hunger": 40.76293333340122,
+        "thirst": 52.99358000019357,
+        "warmth": 100,
+        "energy": 97.86520000002142,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 174
+    },
+    {
+      "seed": 24,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 70047,
+      "sleepSteps": 55953,
+      "categorySteps": {
+        "need": 6516,
+        "gather": 29671,
+        "fire": 9758,
+        "other": 24102
+      },
+      "survivalShare": 0.6559167416163433,
+      "finalNeeds": {
+        "hunger": 42.82246666670335,
+        "thirst": 63.54719898902434,
+        "warmth": 33.33111995407665,
+        "energy": 89.84778044446138,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 143
+    },
+    {
+      "seed": 25,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 73208,
+      "sleepSteps": 52792,
+      "categorySteps": {
+        "need": 7800,
+        "gather": 20161,
+        "fire": 5334,
+        "other": 39913
+      },
+      "survivalShare": 0.4548000218555349,
+      "finalNeeds": {
+        "hunger": 39.276266666719025,
+        "thirst": 57.31160000015191,
+        "warmth": 94.05392891701729,
+        "energy": 96.01766666668794,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 152
+    },
+    {
+      "seed": 26,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75805,
+      "sleepSteps": 50195,
+      "categorySteps": {
+        "need": 7336,
+        "gather": 23178,
+        "fire": 3974,
+        "other": 41317
+      },
+      "survivalShare": 0.4549567970450498,
+      "finalNeeds": {
+        "hunger": 41.35340000006528,
+        "thirst": 49.554200000207615,
+        "warmth": 100,
+        "energy": 97.47466666670323,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 175
+    },
+    {
+      "seed": 27,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 73678,
+      "sleepSteps": 52322,
+      "categorySteps": {
+        "need": 6775,
+        "gather": 28293,
+        "fire": 11730,
+        "other": 26880
+      },
+      "survivalShare": 0.6351692499796412,
+      "finalNeeds": {
+        "hunger": 43.707333333388206,
+        "thirst": 60.73208000016006,
+        "warmth": 16.31017734297515,
+        "energy": 96.087266666681,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 144
+    },
+    {
+      "seed": 28,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74927,
+      "sleepSteps": 51073,
+      "categorySteps": {
+        "need": 6781,
+        "gather": 21270,
+        "fire": 6930,
+        "other": 39946
+      },
+      "survivalShare": 0.4668677512779105,
+      "finalNeeds": {
+        "hunger": 42.2906666667278,
+        "thirst": 50.712000000187814,
+        "warmth": 100,
+        "energy": 96.40966666670164,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 120
+    },
+    {
+      "seed": 29,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 77545,
+      "sleepSteps": 48455,
+      "categorySteps": {
+        "need": 6949,
+        "gather": 17530,
+        "fire": 4778,
+        "other": 48288
+      },
+      "survivalShare": 0.3772906054548972,
+      "finalNeeds": {
+        "hunger": 39.37686666674068,
+        "thirst": 37.51952353116931,
+        "warmth": 100,
+        "energy": 96.66900000003719,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 157
+    },
+    {
+      "seed": 30,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 76566,
+      "sleepSteps": 49434,
+      "categorySteps": {
+        "need": 7176,
+        "gather": 22468,
+        "fire": 4615,
+        "other": 42307
+      },
+      "survivalShare": 0.44744403521145154,
+      "finalNeeds": {
+        "hunger": 40.48866666673577,
+        "thirst": 52.87521373356958,
+        "warmth": 100,
+        "energy": 92.50400000007227,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 174
+    },
+    {
+      "seed": 31,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 73972,
+      "sleepSteps": 52028,
+      "categorySteps": {
+        "need": 6523,
+        "gather": 27133,
+        "fire": 6512,
+        "other": 33804
+      },
+      "survivalShare": 0.543016276428919,
+      "finalNeeds": {
+        "hunger": 38.37300000005635,
+        "thirst": 52.04900000023243,
+        "warmth": 100,
+        "energy": 96.53333333337063,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 129
+    },
+    {
+      "seed": 32,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75769,
+      "sleepSteps": 50231,
+      "categorySteps": {
+        "need": 7271,
+        "gather": 23628,
+        "fire": 5655,
+        "other": 39215
+      },
+      "survivalShare": 0.48244004804075546,
+      "finalNeeds": {
+        "hunger": 41.38740000006513,
+        "thirst": 49.59620000021116,
+        "warmth": 100,
+        "energy": 97.64933333336978,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 173
+    },
+    {
+      "seed": 33,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75185,
+      "sleepSteps": 50815,
+      "categorySteps": {
+        "need": 7106,
+        "gather": 22116,
+        "fire": 5178,
+        "other": 40785
+      },
+      "survivalShare": 0.45753807275387376,
+      "finalNeeds": {
+        "hunger": 41.99940000006242,
+        "thirst": 58.54927000015755,
+        "warmth": 93.50504455111401,
+        "energy": 98.22433333337275,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 124
+    },
+    {
+      "seed": 34,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75210,
+      "sleepSteps": 50790,
+      "categorySteps": {
+        "need": 6627,
+        "gather": 27207,
+        "fire": 4767,
+        "other": 36609
+      },
+      "survivalShare": 0.5132429198244914,
+      "finalNeeds": {
+        "hunger": 42.00280000006241,
+        "thirst": 54.011069200189226,
+        "warmth": 100,
+        "energy": 97.1186666667034,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 160
+    },
+    {
+      "seed": 35,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 72628,
+      "sleepSteps": 53372,
+      "categorySteps": {
+        "need": 6565,
+        "gather": 23608,
+        "fire": 7637,
+        "other": 34818
+      },
+      "survivalShare": 0.5205981164289255,
+      "finalNeeds": {
+        "hunger": 39.93700000004944,
+        "thirst": 58.23024500013606,
+        "warmth": 49.67048375325363,
+        "energy": 94.67733333334944,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 162
+    },
+    {
+      "seed": 36,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75020,
+      "sleepSteps": 50980,
+      "categorySteps": {
+        "need": 7210,
+        "gather": 19642,
+        "fire": 4016,
+        "other": 44152
+      },
+      "survivalShare": 0.4114636097040789,
+      "finalNeeds": {
+        "hunger": 42.24306666672801,
+        "thirst": 52.69069000017954,
+        "warmth": 100,
+        "energy": 99.157000000035,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 164
+    },
+    {
+      "seed": 37,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74585,
+      "sleepSteps": 51415,
+      "categorySteps": {
+        "need": 6825,
+        "gather": 22083,
+        "fire": 4844,
+        "other": 40833
+      },
+      "survivalShare": 0.4525306697057049,
+      "finalNeeds": {
+        "hunger": 42.72586666672588,
+        "thirst": 61.334310160214194,
+        "warmth": 38.13853846375807,
+        "energy": 95.01800000004113,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 160
+    },
+    {
+      "seed": 38,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 72640,
+      "sleepSteps": 53360,
+      "categorySteps": {
+        "need": 6465,
+        "gather": 29807,
+        "fire": 6521,
+        "other": 29847
+      },
+      "survivalShare": 0.5891106828193833,
+      "finalNeeds": {
+        "hunger": 39.883733333383006,
+        "thirst": 53.91520000024755,
+        "warmth": 100,
+        "energy": 95.56933333337011,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 137
+    },
+    {
+      "seed": 39,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 72128,
+      "sleepSteps": 53872,
+      "categorySteps": {
+        "need": 6547,
+        "gather": 35332,
+        "fire": 9711,
+        "other": 20538
+      },
+      "survivalShare": 0.7152562111801242,
+      "finalNeeds": {
+        "hunger": 40.46400000004711,
+        "thirst": 54.94693000020508,
+        "warmth": 58.25839751303933,
+        "energy": 94.93893333335419,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 154
+    },
+    {
+      "seed": 40,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74824,
+      "sleepSteps": 51176,
+      "categorySteps": {
+        "need": 6821,
+        "gather": 25348,
+        "fire": 5126,
+        "other": 37529
+      },
+      "survivalShare": 0.4984363305891158,
+      "finalNeeds": {
+        "hunger": 42.443666666727125,
+        "thirst": 40.64950000025627,
+        "warmth": 100,
+        "energy": 94.88533333337043,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 166
+    },
+    {
+      "seed": 41,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75418,
+      "sleepSteps": 50582,
+      "categorySteps": {
+        "need": 6749,
+        "gather": 19515,
+        "fire": 5562,
+        "other": 43592
+      },
+      "survivalShare": 0.4219947492641014,
+      "finalNeeds": {
+        "hunger": 41.79653333339665,
+        "thirst": 58.31267000013503,
+        "warmth": 94.1860260977807,
+        "energy": 97.83000000003955,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 175
+    },
+    {
+      "seed": 42,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 68511,
+      "sleepSteps": 57489,
+      "categorySteps": {
+        "need": 6321,
+        "gather": 26034,
+        "fire": 23842,
+        "other": 12314
+      },
+      "survivalShare": 0.8202624396082381,
+      "finalNeeds": {
+        "hunger": 39.670933333361845,
+        "thirst": 37.81559868904739,
+        "warmth": 70.67250490253168,
+        "energy": 99.21073333335289,
+        "hp": 11.271111111108196,
+        "maxHp": 20
+      },
+      "commandsIssued": 249
+    },
+    {
+      "seed": 43,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75519,
+      "sleepSteps": 50481,
+      "categorySteps": {
+        "need": 7064,
+        "gather": 22565,
+        "fire": 5682,
+        "other": 40208
+      },
+      "survivalShare": 0.467577695679233,
+      "finalNeeds": {
+        "hunger": 41.67526666673052,
+        "thirst": 49.9518000002147,
+        "warmth": 100,
+        "energy": 98.58766666670236,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 172
+    },
+    {
+      "seed": 44,
+      "survived": false,
+      "deathDay": 7,
+      "deathStep": 124599,
+      "stepsRun": 124599,
+      "wakingSteps": 75428,
+      "sleepSteps": 49171,
+      "categorySteps": {
+        "need": 7286,
+        "gather": 26820,
+        "fire": 5390,
+        "other": 35932
+      },
+      "survivalShare": 0.5236251789786286,
+      "finalNeeds": {
+        "hunger": 43.366200000066335,
+        "thirst": 58.355477333587615,
+        "warmth": 100,
+        "energy": 93.21366666669786,
+        "hp": 0,
+        "maxHp": 20
+      },
+      "commandsIssued": 184
+    },
+    {
+      "seed": 45,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 75649,
+      "sleepSteps": 50351,
+      "categorySteps": {
+        "need": 6771,
+        "gather": 22838,
+        "fire": 4873,
+        "other": 41167
+      },
+      "survivalShare": 0.45581567502544645,
+      "finalNeeds": {
+        "hunger": 41.52000000006454,
+        "thirst": 43.769400000025584,
+        "warmth": 100,
+        "energy": 96.40186666668768,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 165
+    },
+    {
+      "seed": 46,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 76652,
+      "sleepSteps": 49348,
+      "categorySteps": {
+        "need": 6886,
+        "gather": 21420,
+        "fire": 5277,
+        "other": 43069
+      },
+      "survivalShare": 0.43812294525909307,
+      "finalNeeds": {
+        "hunger": 40.401400000069486,
+        "thirst": 61.030711822346255,
+        "warmth": 46.325944335133244,
+        "energy": 92.92700000004409,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 179
+    },
+    {
+      "seed": 47,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 73214,
+      "sleepSteps": 52786,
+      "categorySteps": {
+        "need": 7740,
+        "gather": 26395,
+        "fire": 6040,
+        "other": 33039
+      },
+      "survivalShare": 0.5487338487174585,
+      "finalNeeds": {
+        "hunger": 44.289866666718964,
+        "thirst": 53.18160000019946,
+        "warmth": 42.32811137544512,
+        "energy": 95.64160000003722,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 184
+    },
+    {
+      "seed": 48,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 72738,
+      "sleepSteps": 53262,
+      "categorySteps": {
+        "need": 7523,
+        "gather": 23187,
+        "fire": 5523,
+        "other": 36505
+      },
+      "survivalShare": 0.4981302757843218,
+      "finalNeeds": {
+        "hunger": 39.810066666716665,
+        "thirst": 41.40054742245074,
+        "warmth": 53.73854905833682,
+        "energy": 94.84706666668232,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 157
+    },
+    {
+      "seed": 49,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 73121,
+      "sleepSteps": 52879,
+      "categorySteps": {
+        "need": 6954,
+        "gather": 25663,
+        "fire": 10365,
+        "other": 30139
+      },
+      "survivalShare": 0.587820188454753,
+      "finalNeeds": {
+        "hunger": 39.37600000005192,
+        "thirst": 35.816070000134744,
+        "warmth": 54.3663125152061,
+        "energy": 94.22813333335583,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 170
+    },
+    {
+      "seed": 50,
+      "survived": true,
+      "deathDay": null,
+      "deathStep": null,
+      "stepsRun": 126000,
+      "wakingSteps": 74932,
+      "sleepSteps": 51068,
+      "categorySteps": {
+        "need": 7245,
+        "gather": 23199,
+        "fire": 5289,
+        "other": 39199
+      },
+      "survivalShare": 0.4768723642769444,
+      "finalNeeds": {
+        "hunger": 42.33260000006095,
+        "thirst": 62.549392933550315,
+        "warmth": 100,
+        "energy": 96.01466666670332,
+        "hp": 20,
+        "maxHp": 20
+      },
+      "commandsIssued": 168
+    }
+  ]
+}

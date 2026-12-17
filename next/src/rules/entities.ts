@@ -23,11 +23,14 @@ export type EntityKind =
   | "trap" | "dog" | "predator";
 
 // Stock capacity and regrowth (old ticks per unit back), per act.
+// Regrowth retuned slower in S3-T6 (plan.md 12.3: forage 12->24,
+// chop 16->32, fish 8->16, hunt 24->48) so a worked-out patch sends
+// the gatherer walking; capacities keep the old values.
 export const STOCKS: Readonly<Record<string, { cap: number; back: number }>> = {
-  forage: { cap: 4, back: 12 },
-  chop: { cap: 6, back: 16 },
-  fish: { cap: 6, back: 8 },
-  hunt: { cap: 3, back: 24 },
+  forage: { cap: 4, back: 24 },
+  chop: { cap: 6, back: 32 },
+  fish: { cap: 6, back: 16 },
+  hunt: { cap: 3, back: 48 },
   gather: { cap: 6, back: 48 },
   dig: { cap: 6, back: 48 },
 };

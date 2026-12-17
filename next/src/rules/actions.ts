@@ -4,19 +4,22 @@
 // takes (engine/run/acts.js SKILL_FAST, engine/run/conditions.js pace() and
 // ticksFor()).
 //
-// Durations are real seconds at base skill, set for the new game in 12.5;
+// Durations are real seconds at base skill: the 12.5 starting values
+// (3/6/9/12/18) retuned in S3-T6 to the 12.3 balance targets, where
+// work takes long enough that keeping alive fills 40-70% of waking
+// time (tools/balance-report.md);
 // the old tick costs are kept on each def for reference only. Every number
 // is a named constant so durations can be tuned one by one (12.3).
 
 import { LOW } from "./needs.ts";
 import { secondsToSteps } from "./time-scale.ts";
 
-// Duration tiers from plan.md 12.5.
-export const QUICK_ACTION_SECONDS = 3; // drink, eat, stoke, fill (old 1 tick)
-export const SHORT_ACTION_SECONDS = 6; // forage, gather, dig, boil, cook (old 2)
-export const LONG_ACTION_SECONDS = 9; // chop, fish, light fire (old 3)
-export const HUNT_SECONDS = 12; // hunt (old 4)
-export const SHELTER_SECONDS = 18; // build a shelter (old 6)
+// Duration tiers: plan.md 12.5 starting values, retuned S3-T6.
+export const QUICK_ACTION_SECONDS = 7; // drink, eat, stoke, fill (old 1 tick)
+export const SHORT_ACTION_SECONDS = 20; // forage, gather, dig, boil, cook (old 2)
+export const LONG_ACTION_SECONDS = 26; // chop, fish, light fire (old 3)
+export const HUNT_SECONDS = 36; // hunt (old 4)
+export const SHELTER_SECONDS = 52; // build a shelter (old 6)
 
 // Each skill level takes SKILL_FAST off the time, never below half the base
 // duration (old acts.js: SKILL_FAST 0.05, ticksFor floor ceil(t/2)) and
@@ -100,19 +103,19 @@ function def(
   return { id, seconds, oldTicks, skill, worky, keepProgress, base, trains };
 }
 
-// The 12.5 table. Skill/worky from engine/data/acts-*.js: chop draws on
+// The action table. Skill/worky from engine/data/acts-*.js: chop draws on
 // building in the old tables, gather and dig on foraging.
 export const ACTION_DEFS: Readonly<Record<string, ActionDef>> = {
   drink: def("drink", QUICK_ACTION_SECONDS, 1, null, false, false),
   eat: def("eat", QUICK_ACTION_SECONDS, 1, null, false, false),
   stoke: def("stoke", QUICK_ACTION_SECONDS, 1, null, false, false),
   fill: def("fill", QUICK_ACTION_SECONDS, 1, null, false, false),
-  forage: def("forage", SHORT_ACTION_SECONDS, 2, "foraging", true, true, 0.6, ["foraging"]),
+  forage: def("forage", SHORT_ACTION_SECONDS, 2, "foraging", true, true, 0.4, ["foraging"]),
   gather: def("gather", SHORT_ACTION_SECONDS, 2, "foraging", true, true, 0.85, ["foraging"]),
   dig: def("dig", SHORT_ACTION_SECONDS, 2, "foraging", true, true, 0.85, ["foraging"]),
   boil: def("boil", SHORT_ACTION_SECONDS, 2, "cooking", true, true, null, ["cooking"]),
   cook: def("cook", SHORT_ACTION_SECONDS, 2, "cooking", true, true, null, ["cooking"]),
-  chop: def("chop", LONG_ACTION_SECONDS, 3, "building", true, true, 0.9, ["building"]),
+  chop: def("chop", LONG_ACTION_SECONDS, 3, "building", true, true, 0.65, ["building"]),
   fish: def("fish", LONG_ACTION_SECONDS, 3, "fishing", true, false, 0.5, ["fishing"]),
   fire: def("fire", LONG_ACTION_SECONDS, 3, "firemaking", true, false, 0.8, ["firemaking"]),
   hunt: def("hunt", HUNT_SECONDS, 4, "hunting", true, false, 0.35, ["hunting", "sneaking"]),

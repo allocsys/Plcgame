@@ -20,8 +20,10 @@ export const LOW = 20;
 
 // Drain and recovery per old tick. Sleep drains hunger/thirst at half rate
 // and restores energy at sleepEnergy times the rest quality; sleepRough is
-// the rest quality on bare ground (old clothing.js restQuality).
-export const RATE = { hunger: 1.2, thirst: 1.5, energy: 1, sleepEnergy: 6, sleepRough: 0.5 };
+// the rest quality on bare ground (old clothing.js restQuality). Tuned for
+// real time in S3-T6 (plan.md 12.3): the old rates (1.2/1.5/1, sleep 6)
+// left keeping alive at ~8% of waking time; see tools/balance-report.md.
+export const RATE = { hunger: 1.7, thirst: 2.1, energy: 1.25, sleepEnergy: 4, sleepRough: 0.5 };
 
 // Warmth change per old tick: day/night ambient interpolated by daylight,
 // a fire adds heat, a shelter keeps shelterKeeps of the cold out.
@@ -59,11 +61,10 @@ export const SLEEP_DRAIN_MUL = 0.5;
 // A carried torch is a little warmth in the hand (old tickOne).
 export const TORCH_WARMTH = 1;
 
-// What eating and drinking restore. DRINK_GAIN is the old DRINK constant
-// (engine/items/fire.js). EAT_GAIN is a placeholder at the old cooked-food
-// gain (engine/items/items.js: cooked eat.gain 40) until items and food
-// land in S2-T4 and the gain comes from the food actually eaten.
-export const DRINK_GAIN = 60;
+// What drinking restores: the old DRINK constant was 60, retuned in
+// S3-T6 (plan.md 12.3). EAT_GAIN is a leftover placeholder; the gain
+// comes from the food actually eaten (rules/items.ts).
+export const DRINK_GAIN = 28;
 export const EAT_GAIN = 40;
 
 export interface NeedsState {

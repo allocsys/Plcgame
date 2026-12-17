@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { RATE } from "../../src/rules/needs.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
@@ -20,18 +21,18 @@ function run(state: SimState, steps: number): SimEvent[] {
 
 const near = (a: number, b: number, eps = 1e-6): boolean => Math.abs(a - b) < eps;
 
-test("needs drain exactly the old per-tick rates over one old tick of steps", () => {
+test("needs drain exactly the RATE per-tick rates over one old tick of steps", () => {
   const state = createState(7);
   const actor = hero(state);
   run(state, STEPS_PER_OLD_TICK); // one game hour, all daylight
-  assert.ok(near(actor.needs.hunger, 80 - 1.2), String(actor.needs.hunger));
-  assert.ok(near(actor.needs.thirst, 80 - 1.5), String(actor.needs.thirst));
-  assert.ok(near(actor.needs.energy, 90 - 1), String(actor.needs.energy));
+  assert.ok(near(actor.needs.hunger, 80 - RATE.hunger), String(actor.needs.hunger));
+  assert.ok(near(actor.needs.thirst, 80 - RATE.thirst), String(actor.needs.thirst));
+  assert.ok(near(actor.needs.energy, 90 - RATE.energy), String(actor.needs.energy));
   assert.ok(near(actor.needs.warmth, 81.5), String(actor.needs.warmth)); // +1 daylight +0.5 spring temp, day 1 clear (S3-T1)
   assert.equal(actor.needs.hp, 20);
 });
 
-test("one game day drains hunger 28.8, thirst 36, energy 24; warmth dips at night", () => {
+test("one game day drains a day of RATE hunger/thirst/energy; warmth dips at night", () => {
   const state = createState(7);
   const actor = hero(state);
   let maxWarmth = actor.needs.warmth;
@@ -39,11 +40,13 @@ test("one game day drains hunger 28.8, thirst 36, energy 24; warmth dips at nigh
     step(state, []);
     maxWarmth = Math.max(maxWarmth, actor.needs.warmth);
   }
-  assert.ok(near(actor.needs.hunger, 80 - 28.8, 1e-4), String(actor.needs.hunger));
-  // Thirst is the plain 36 less the evening turn toward day 2's
-  // weather multiplier (S3-T1); energy is untouched by the sky.
-  assert.ok(actor.needs.thirst > 80 - 36 && actor.needs.thirst < 80 - 34, String(actor.needs.thirst));
-  assert.ok(near(actor.needs.energy, 90 - 24, 1e-4), String(actor.needs.energy));
+  assert.ok(near(actor.needs.hunger, 80 - RATE.hunger * 24, 1e-4), String(actor.needs.hunger));
+  // Thirst is the plain day's drain less the evening turn toward
+  // day 2's weather multiplier (S3-T1); energy is untouched by the sky.
+  const thirstDay = RATE.thirst * 24;
+  assert.ok(actor.needs.thirst > 80 - thirstDay && actor.needs.thirst < 80 - thirstDay + 3,
+    String(actor.needs.thirst));
+  assert.ok(near(actor.needs.energy, 90 - RATE.energy * 24, 1e-4), String(actor.needs.energy));
   // Day ambient +1.5/tick (spring), night -2.5: warmth peaks in the
   // day and falls well below that peak by dawn.
   assert.ok(maxWarmth > 90, String(maxWarmth));
@@ -119,11 +122,14 @@ test("exhaustion collapses the actor into sleep, then they wake rested", () => {
   );
   assert.equal(actor.asleep, true);
   assert.equal(actor.action, null);
-  // Collapse sleep is 6 old ticks on rough ground: +3 energy a tick.
+  // Collapse sleep is 6 old ticks on rough ground: sleepEnergy *
+  // sleepRough a tick (2 since S3-T6), so about 12 energy back.
   const slept = run(state, STEPS_PER_OLD_TICK * 6);
   assert.ok(slept.some((e) => e.type === "woke"));
   assert.equal(actor.asleep, false);
-  assert.ok(actor.needs.energy > 15, String(actor.needs.energy));
+  const back = RATE.sleepEnergy * RATE.sleepRough * 6;
+  assert.ok(actor.needs.energy > back - 1 && actor.needs.energy < back + 1,
+    String(actor.needs.energy));
 });
 
 test("an order wakes a collapsed actor at once", () => {

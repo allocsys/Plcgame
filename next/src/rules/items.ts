@@ -60,20 +60,22 @@ export interface ItemDef {
   mortar?: boolean;
 }
 
-// The old ITEMS table, in pack order. Words/get/ahead/ages (planner and
+// The old ITEMS table, in pack order, with eat gains retuned in
+// S3-T6 (plan.md 12.3: roughly half the old gains, so food work fills
+// its share of the day; tools/balance-report.md). Words/get/ahead/ages (planner and
 // abandoned-camp fields) return with those systems.
 export const ITEMS: Readonly<Record<string, ItemDef>> = {
   wood: { name: "Wood", icon: "wood", from: "chop" },
   stones: { name: "Stones", icon: "stones", from: "gather" },
-  berries: { name: "Berries", icon: "berries", from: "forage", eat: { gain: 10, order: 2 }, life: { gone: 72 } },
-  fish: { name: "Fish", icon: "fish", from: "fish", eat: { gain: 30, order: 5, cooksTo: "cooked" }, life: { risky: 24, gone: 72 } },
-  meat: { name: "Meat", icon: "meat", from: "hunt", eat: { gain: 35, order: 6, cooksTo: "cooked" }, life: { risky: 24, gone: 72 } },
-  crab: { name: "Crab", icon: "crab", from: "forage", eat: { gain: 18, order: 4, cooksTo: "cooked", risk: 0.45 }, life: { risky: 18, gone: 48 } },
-  eggs: { name: "Eggs", icon: "egg", from: "forage", eat: { gain: 14, order: 4, cooksTo: "cooked", risk: 0.2 }, life: { risky: 48, gone: 96 } },
-  cooked: { name: "Cooked food", icon: "pot", eat: { gain: 40, order: 1 }, life: { risky: 48, gone: 96 } },
-  stew: { name: "Stew", icon: "stew", from: "cook", eat: { gain: 62, order: 0, warmth: 5, wellFed: 48 }, life: { risky: 48, gone: 96 } },
-  soup: { name: "Soup", icon: "soup", from: "cook", eat: { gain: 52, order: 0, thirst: 20, warmth: 8, care: 24, wellFed: 36 }, life: { risky: 24, gone: 72 } },
-  dried: { name: "Dried food", icon: "dried", eat: { gain: 30, order: 3 }, life: { gone: 240 } },
+  berries: { name: "Berries", icon: "berries", from: "forage", eat: { gain: 5, order: 2 }, life: { gone: 72 } },
+  fish: { name: "Fish", icon: "fish", from: "fish", eat: { gain: 14, order: 5, cooksTo: "cooked" }, life: { risky: 24, gone: 72 } },
+  meat: { name: "Meat", icon: "meat", from: "hunt", eat: { gain: 16, order: 6, cooksTo: "cooked" }, life: { risky: 24, gone: 72 } },
+  crab: { name: "Crab", icon: "crab", from: "forage", eat: { gain: 8, order: 4, cooksTo: "cooked", risk: 0.45 }, life: { risky: 18, gone: 48 } },
+  eggs: { name: "Eggs", icon: "egg", from: "forage", eat: { gain: 7, order: 4, cooksTo: "cooked", risk: 0.2 }, life: { risky: 48, gone: 96 } },
+  cooked: { name: "Cooked food", icon: "pot", eat: { gain: 18, order: 1 }, life: { risky: 48, gone: 96 } },
+  stew: { name: "Stew", icon: "stew", from: "cook", eat: { gain: 28, order: 0, warmth: 5, wellFed: 48 }, life: { risky: 48, gone: 96 } },
+  soup: { name: "Soup", icon: "soup", from: "cook", eat: { gain: 24, order: 0, thirst: 20, warmth: 8, care: 24, wellFed: 36 }, life: { risky: 24, gone: 72 } },
+  dried: { name: "Dried food", icon: "dried", eat: { gain: 14, order: 3 }, life: { gone: 240 } },
   herbs: { name: "Herbs", icon: "herb", from: "forage" },
   leaves: { name: "Leaves", icon: "leaf", from: "forage" },
   hides: { name: "Hides", icon: "hide", from: "hunt" },
@@ -89,10 +91,10 @@ export const ITEMS: Readonly<Record<string, ItemDef>> = {
   medicine: { name: "Medicine", icon: "medicine", from: "make", make: { herbs: 2 }, mortar: true },
   rope: { name: "Rope", icon: "rope", from: "make", make: { leaves: 4 } },
   salt: { name: "Salt", icon: "salt", from: "salt" },
-  salted: { name: "Salted food", icon: "salted", eat: { gain: 32, order: 3 }, life: { gone: 480 } },
-  jam: { name: "Berry jam", icon: "jam", from: "cook", eat: { gain: 26, order: 3, wellFed: 12 }, life: { gone: 360 } },
-  trailmix: { name: "Trail mix", icon: "trailmix", from: "cook", eat: { gain: 46, order: 1, wellFed: 24 }, life: { gone: 240 } },
-  tea: { name: "Herb tea", icon: "tea", from: "cook", eat: { gain: 4, order: 8, thirst: 30, warmth: 10, care: 24 }, life: { risky: 12, gone: 36 } },
+  salted: { name: "Salted food", icon: "salted", eat: { gain: 15, order: 3 }, life: { gone: 480 } },
+  jam: { name: "Berry jam", icon: "jam", from: "cook", eat: { gain: 12, order: 3, wellFed: 12 }, life: { gone: 360 } },
+  trailmix: { name: "Trail mix", icon: "trailmix", from: "cook", eat: { gain: 21, order: 1, wellFed: 24 }, life: { gone: 240 } },
+  tea: { name: "Herb tea", icon: "tea", from: "cook", eat: { gain: 2, order: 8, thirst: 30, warmth: 10, care: 24 }, life: { risky: 12, gone: 36 } },
   torch: { name: "Torch", icon: "torch", from: "make", make: { wood: 1, leaves: 2 } },
   mirror: { name: "Signal mirror", icon: "mirror", from: "make", make: { shell: 1, stones: 2 }, bench: true },
   // Clothing, traps and the spear (S3-T3, rules/gear.ts): made like

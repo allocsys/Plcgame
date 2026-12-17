@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FIRE_BURN_STEPS } from "../../src/rules/fire.ts";
+import { STOCKS } from "../../src/rules/entities.ts";
+import { FIRE_BURN_STEPS, STOKE_STEPS } from "../../src/rules/fire.ts";
+import { ITEMS } from "../../src/rules/items.ts";
+import { DRINK_GAIN } from "../../src/rules/needs.ts";
 import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
@@ -25,13 +28,14 @@ function command(state: SimState, cmd: Command): SimEvent[] {
   return step(state, [cmd]);
 }
 
-// Run an action to completion (its duration plus slack).
+// Run an action to completion: step until idle (bound above the
+// longest retuned duration, hunt 36s = 720 steps).
 function act(state: SimState, action: string, target?: number): SimEvent[] {
   const cmd: Command = target === undefined
     ? { kind: "doAction", actor: hero(state).id, action }
     : { kind: "doAction", actor: hero(state).id, action, target };
   const events = command(state, cmd);
-  events.push(...run(state, 400));
+  for (let i = 0; i < 2000 && hero(state).action; i++) events.push(...run(state, 1));
   return events;
 }
 
@@ -75,8 +79,9 @@ test("chop yields wood and depletes the tree; regrowth refills it", () => {
   stock.atStep = state.step;
   const refused = command(state, { kind: "doAction", actor: hero(state).id, action: "chop", target: tree.id });
   assert.ok(refused.some((e) => e.type === "commandRejected" && e.reason.includes("no loose wood")));
-  // Sixteen old ticks later a unit has grown back and chopping works.
-  run(state, 16 * STEPS_PER_OLD_TICK);
+  // A regrowth interval later (32 old ticks since S3-T6) a unit has
+  // grown back and chopping works.
+  run(state, (STOCKS.chop?.back ?? 0) * STEPS_PER_OLD_TICK);
   actUntilGain(state, "chop", "wood", tree.id);
 });
 
@@ -98,13 +103,13 @@ test("craft deducts costs, yields worked goods, and rejects what cannot be paid"
   actor.inv = { bamboo: 1, leaves: 5, clay: 2 };
   const made = command(state, { kind: "craft", actor: actor.id, recipe: "flask" });
   assert.ok(made.some((e) => e.type === "actionStarted" && e.action === "make"));
-  run(state, 400);
+  run(state, 800); // make/cook durations retuned S3-T6
   assert.equal(countOf(actor, "flask"), 1);
   assert.equal(countOf(actor, "bamboo"), 0);
   assert.equal(countOf(actor, "leaves"), 4);
   // Bricks yield two.
   command(state, { kind: "craft", actor: actor.id, recipe: "bricks" });
-  run(state, 400);
+  run(state, 800); // make/cook durations retuned S3-T6
   assert.equal(countOf(actor, "bricks"), 2);
   assert.equal(countOf(actor, "clay"), 0);
   // A second flask is refused (one container of a kind), as is an
@@ -128,15 +133,20 @@ test("eat restores hunger from the actual food, oldest batch first", () => {
     { item: "cooked", count: 1, stockedStep: 0 },
     { item: "berries", count: 1, stockedStep: 10 },
   ];
-  // Best food first: cooked (+40) before berries (+10).
+  // Best food first: cooked before berries (gains retuned S3-T6).
+  const cookedGain = ITEMS.cooked?.eat?.gain ?? 0;
   command(state, { kind: "doAction", actor: actor.id, action: "eat" });
-  run(state, 100);
-  assert.ok(actor.needs.hunger > 59 && actor.needs.hunger <= 60, String(actor.needs.hunger));
+  run(state, 200);
+  assert.ok(actor.needs.hunger > 20 + cookedGain - 1 && actor.needs.hunger <= 20 + cookedGain,
+    String(actor.needs.hunger));
   assert.equal(countOf(actor, "cooked"), 0);
-  // A named food eats that food: berries +10, oldest batch goes.
+  // A named food eats that food: berries, oldest batch goes.
+  const berryGain = ITEMS.berries?.eat?.gain ?? 0;
+  const hungerBefore = actor.needs.hunger;
   command(state, { kind: "use", actor: actor.id, item: "berries" });
-  run(state, 100);
-  assert.ok(actor.needs.hunger > 68 && actor.needs.hunger <= 70, String(actor.needs.hunger));
+  run(state, 200);
+  assert.ok(actor.needs.hunger > hungerBefore + berryGain - 1 &&
+    actor.needs.hunger <= hungerBefore + berryGain, String(actor.needs.hunger));
   assert.equal(countOf(actor, "berries"), 1);
   assert.equal(actor.stacks[0]?.stockedStep, 10);
   // Nothing to eat is refused, not a free meal.
@@ -171,7 +181,7 @@ test("water: drink from the lake, fill dirty, boil carried water safe", () => {
   if (state.world.tiles[Math.floor(actor.y)]?.[Math.floor(actor.x)] === "W") actor.y = water.y - 1;
   actor.needs.thirst = 10;
   act(state, "drink", water.id);
-  assert.ok(actor.needs.thirst > 65, String(actor.needs.thirst));
+  assert.ok(actor.needs.thirst > 10 + DRINK_GAIN - 2, String(actor.needs.thirst));
   // Fill a flask: lake water is dirty at lake pollution.
   actor.inv = { flask: 1 };
   act(state, "fill", water.id);
@@ -187,7 +197,7 @@ test("water: drink from the lake, fill dirty, boil carried water safe", () => {
   act(state, "boil");
   assert.equal(actor.water.dirty, 0);
   assert.equal(actor.water.clean, 1); // boiled two, drank one
-  assert.ok(actor.needs.thirst > 65);
+  assert.ok(actor.needs.thirst > 10 + DRINK_GAIN - 2);
 });
 
 test("cook turns raw food cooked at a fire; a stew recipe combines ingredients", () => {
@@ -206,7 +216,7 @@ test("cook turns raw food cooked at a fire; a stew recipe combines ingredients",
     act(state, "fire");
   }
   command(state, { kind: "craft", actor: actor.id, recipe: "stew" });
-  run(state, 400);
+  run(state, 800); // make/cook durations retuned S3-T6
   assert.equal(countOf(actor, "stew"), 1);
   assert.equal(countOf(actor, "meat"), 0);
   assert.equal(countOf(actor, "berries"), 0);
@@ -226,14 +236,14 @@ test("fire burns in real time, stoke extends it, warmth reaches needs, out is an
   assert.ok(campfire?.lit);
   assert.ok(campfire.fuelSteps <= FIRE_BURN_STEPS);
   // A full fire refuses a log; a burnt-down one takes it and gains
-  // ten old ticks, capped.
+  // STOKE_TICKS of fuel, capped.
   const refused = command(state, { kind: "doAction", actor: actor.id, action: "stoke", target: campfire.id });
   assert.ok(refused.some((e) => e.type === "commandRejected" && e.reason.includes("burning well")));
-  campfire.fuelSteps = 100;
+  campfire.fuelSteps = 1000; // burnt down, but outlasts the stoke itself
   const woodBefore = countOf(actor, "wood");
   act(state, "stoke", campfire.id);
   assert.equal(countOf(actor, "wood"), woodBefore - 1);
-  assert.ok(campfire.fuelSteps > 100 + 9 * STEPS_PER_OLD_TICK);
+  assert.ok(campfire.fuelSteps > 1000 + STOKE_STEPS - STEPS_PER_OLD_TICK);
   // Warmth: beside the fire at night, warmth rises instead of falling.
   actor.needs.warmth = 50;
   state.step = 12 * STEPS_PER_OLD_TICK; // deep night by the spring clock
@@ -255,15 +265,15 @@ test("fire burns in real time, stoke extends it, warmth reaches needs, out is an
 test("use a torch lights carried fire; herbs ease illness", () => {
   const state = createState(7);
   const actor = hero(state);
-  actor.inv = { torch: 2, herbs: 1 };
+  actor.inv = { torch: 8, herbs: 1 }; // lighting can fail and waste one
   for (let tries = 0; tries < 8 && actor.torchUntilStep <= state.step; tries++) {
     command(state, { kind: "use", actor: actor.id, item: "torch" });
-    run(state, 100);
+    run(state, 200); // light is a 7s quick action since S3-T6
   }
   assert.ok(actor.torchUntilStep > state.step);
   actor.illness = 2;
   command(state, { kind: "use", actor: actor.id, item: "herbs" });
-  run(state, 200);
+  run(state, 500); // treat is a 20s short action since S3-T6
   assert.equal(actor.illness, 1);
   assert.equal(countOf(actor, "herbs"), 0);
   // Wood has no direct use.

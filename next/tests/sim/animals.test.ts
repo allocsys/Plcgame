@@ -49,7 +49,8 @@ function actOn(state: SimState, action: string, target: EntityState): void {
   freezeAnimals(state);
   state.rng = luckyRng();
   step(state, [{ kind: "doAction", actor: hero.id, action, target: target.id }]);
-  for (let i = 0; i < 600 && hero.action; i++) {
+  // Bound above the longest retuned duration (hunt 36s = 720 steps).
+  for (let i = 0; i < 2000 && hero.action; i++) {
     freezeAnimals(state); // flee expiry would draw rng; keep the roll lucky
     step(state, []);
   }
@@ -81,8 +82,15 @@ test("S3-T2 equality: species table and spawn spots match the old engine", () =>
   }
 });
 
-test("S3-T2 equality: depletion stocks and spent messages match the old table", () => {
-  assert.deepEqual(STOCKS, OLD_STOCKS);
+test("depletion stocks: old caps and messages, regrowth retuned S3-T6", () => {
+  // Capacities and spent messages still match the old table; the
+  // regrowth of the four food/wood acts doubled in S3-T6 (12.3), so
+  // a worked-out patch sends the gatherer walking.
+  for (const [act, old] of Object.entries(OLD_STOCKS)) {
+    assert.equal(STOCKS[act]?.cap, old.cap, act);
+    const doubled = ["forage", "chop", "fish", "hunt"].includes(act);
+    assert.equal(STOCKS[act]?.back, doubled ? old.back * 2 : old.back, act);
+  }
   assert.deepEqual(SPENT_MSG, OLD_SPENT);
 });
 
@@ -173,14 +181,15 @@ test("depletion: spent prey is gone until regrowth brings a whole unit back", ()
   actOn(state, "hunt", deer);
   assert.equal(deer.animalMode, "gone");
   assert.ok(stockSpent(stock, "hunt", state.step));
-  // Hunt stock regrows one unit per 24 old ticks (old STOCKS.hunt).
-  const backSteps = 24 * STEPS_PER_OLD_TICK;
+  // Hunt stock regrows one unit per STOCKS.hunt.back old ticks
+  // (48 since S3-T6, double the old 24).
+  const backSteps = (STOCKS.hunt?.back ?? 0) * STEPS_PER_OLD_TICK;
   state.step += backSteps - STEPS_PER_OLD_TICK;
   step(state, []);
   assert.equal(deer.animalMode, "gone", "still gone a tick early");
   state.step += STEPS_PER_OLD_TICK;
   step(state, []);
-  assert.notEqual(deer.animalMode, "gone", "back after 24 ticks of regrowth");
+  assert.notEqual(deer.animalMode, "gone", "back after a regrowth interval");
   assert.equal(deer.x, deer.homeX);
 });
 
