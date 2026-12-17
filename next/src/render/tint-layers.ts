@@ -8,6 +8,7 @@ export class TintLayers {
   key = "";
   bands = new Map<number, HTMLCanvasElement>();
   private next = 0;
+  private scratch: HTMLCanvasElement | null = null;
 
   // The scene with the tint baked in, rebuilt only when the tint
   // bucket or the scene itself changes.
@@ -75,7 +76,8 @@ export class TintLayers {
   // not on the first visible frame.
   private touch(make: MakeCanvas, source: HTMLCanvasElement): void {
     try {
-      make(1, 1).getContext("2d")?.drawImage(source, 0, 0, 1, 1, 0, 0, 1, 1);
+      this.scratch ??= make(1, 1);
+      this.scratch.getContext("2d")?.drawImage(source, 0, 0, 1, 1, 0, 0, 1, 1);
     } catch {
       // Best effort only.
     }
