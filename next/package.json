@@ -13,7 +13,8 @@
     "test": "node --experimental-strip-types --test \"tests/**/*.test.ts\"",
     "boundary": "node scripts/check.mjs",
     "perf": "node scripts/perf.mjs",
-    "check": "npm run typecheck && npm run test && npm run boundary"
+    "check": "npm run typecheck && npm run test && npm run boundary",
+    "balance": "node --experimental-strip-types tools/balance-run.ts"
   },
   "devDependencies": {
     "@capacitor/android": "9.0.0",
