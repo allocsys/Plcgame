@@ -46,11 +46,11 @@ export interface BootResult {
 
 // Runs a second copy of the save through its first steps so a save
 // that validates but crashes the sim is caught before play starts.
-function crashOnLoad(saved: string): string | null {
+function crashOnLoad(saved: string, run: typeof step): string | null {
   const copy = parseSave(saved);
   if (!copy.ok) return copy.reason;
   try {
-    for (let n = 0; n < BOOT_CHECK_STEPS; n++) step(copy.state, []);
+    for (let n = 0; n < BOOT_CHECK_STEPS; n++) run(copy.state, []);
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : "unknown error";
@@ -119,7 +119,7 @@ const blockedNotice = (why: string, backup: boolean): string =>
 
 export async function bootState(
   storage: StorageAdapter,
-  opts: { fresh: boolean; seed: number },
+  opts: { fresh: boolean; seed: number; runStep?: typeof step },
 ): Promise<BootResult> {
   if (opts.fresh) await discardSave(storage);
   const saved = opts.fresh ? null : await storage.get(SAVE_KEY);
@@ -131,7 +131,7 @@ export async function bootState(
   }
   const loaded = parseSave(saved);
   if (loaded.ok) {
-    const crash = crashOnLoad(saved);
+    const crash = crashOnLoad(saved, opts.runStep ?? step);
     if (crash === null) {
       return {
         state: loaded.state, notice: "Save loaded.", saveBlocked: false, freshGame: false, hasBackup,
