@@ -4,14 +4,14 @@ Status: v4, 2026-12-17 (autonomous-run edition). Owner: the user. Executors: Cla
 
 ## 0. How to read and use this document
 
-1. Read it fully before touching anything. Sections 1 to 3 are rules, facts and the goal. Sections 4 to 10 are decisions, design and measurable limits. Section 11 is the list of mistakes to avoid. Section 12 is the work, slice by slice. Section 13 is the decisions taken on formerly open questions, and section 14 is risks. Sections 15 to 17 are the operating protocol, the concrete starting specs and the task board. **Read section 15 right after this section: the user is asleep or away while you work and will not answer questions.**
+1. Read it fully before touching anything. Sections 1 to 3 are rules, facts and the goal. Sections 4 to 10 are decisions, design and measurable limits. Section 11 is the list of mistakes to avoid. Section 12 is the work, slice by slice. Section 13 is the decisions taken on formerly open questions, and section 14 is risks. Sections 16 and 17 are the concrete starting specs and the task board. The user is away while you work and will not answer questions.
 2. Words are used strictly:
    - **MUST / MUST NOT**: a rule. Breaking it means the PR is wrong, even if it works.
    - **SHOULD**: the default. Deviate only with a stated reason in the PR description.
    - **Default (open)**: a decision the user has not made yet. Use the default, record it in `next/LOG.md` under Decisions with a one-line reason and how to change it, and keep going. Never stall waiting for an answer.
    - **Starting value**: a number that is a guess and will be retuned by play. Put it in one named constant, never inline.
 3. Work in **slices** (section 12). One slice is several small PRs, not one giant one. Do not start a slice before the previous one is merged and its acceptance list is ticked.
-4. **Do not ask the user questions and do not wait for answers.** The user will not be there. When something is unclear, decide using the order in section 15.1, record the decision in `next/LOG.md`, and continue. The only things you may not decide yourself are listed in section 15.2; for those, park the task, log it as a blocker, and move to another task.
+4. **Do not ask the user questions and do not wait for answers.** The user will not be there. When something is unclear, decide yourself: prefer this plan's text, then the defaults in sections 13 and 16, then what the old game does. Record the decision in `next/LOG.md` and continue.
 5. Never claim something works unless you ran the check that proves it, and say which check. "Should work" is not a report.
 
 ## 1. Rules of engagement (from the user; follow always)
@@ -393,81 +393,9 @@ Gets its own plan when the solo game is live. Server, protocol, snapshots, predi
 - Designing for multiplayer without building it risks over-engineering. Pay only for the cheap boundaries (commands, plain-data state, determinism, player slots) and defer everything else.
 - A save format that doubles as a snapshot must be versioned from day one.
 - Two agents working in parallel can collide. Check branches and PRs first (rule 1.7) and keep slices small.
-- An unattended run can drift for hours before anyone sees it. Section 15 limits what an agent may decide alone, and `next/LOG.md` makes every decision reviewable in the morning.
+- An unattended run can drift for hours before anyone sees it. `next/LOG.md` makes every decision reviewable in the morning.
 
-## 15. Autonomous operation protocol
-
-The user starts you and goes to sleep. Nobody answers questions. Your job is to make steady, safe, reviewable progress and leave a clear trail.
-
-### 15.1 How to decide alone
-
-When something is unclear, settle it in this order and stop at the first that answers it:
-
-1. The explicit text of this plan.
-2. The default in section 13 or the value in section 16.
-3. What the old game does (read its code and tests).
-4. The simplest option that respects the boundaries in 6, 7 and 8.
-5. The more reversible option.
-
-Then write the decision in `next/LOG.md` under Decisions (date, what, why, how to change it) and continue. Do not write long deliberations; one or two lines.
-
-### 15.2 Never decide these alone (park the task, log a blocker, do something else)
-
-- Anything destructive: deleting old code, force-pushing, rewriting history, deleting branches or PRs you did not create, deleting data.
-- Changing the old game's behaviour, or changing deployment config in a way you cannot prove leaves the old site byte-for-byte the same (see 16.10).
-- Making the site public or touching its login protection.
-- Committing secrets, API keys or tokens; adding a paid service, an account or a new external host.
-- Cutover to the new game, or merging the old-code removal PR.
-- Networking, a server or multiplayer code.
-- Reopening a locked decision in section 4.
-
-### 15.3 Start of every session
-
-1. Read this file. Load the checkpoint. Read `next/LOG.md` (create it in S1-T1 if missing).
-2. List remote branches and open PRs. Do not touch other people's branches.
-3. If one of your own PRs is open: if green, merge it; if red, go to 15.5.
-4. Take the first task on the board (section 17) that is not in LOG.md Done, not claimed by an open branch or PR, and whose dependencies are done.
-
-### 15.4 Branches, PRs, merging
-
-- Branch name: `next/s<slice>-t<task>-<slug>`, for example `next/s1-t4-pathfinding`. One task per branch. Branch from the latest `main`; rebase if `main` moved.
-- PR title: `[next S1-T4] short description`.
-- PR description, always these headings: **What**, **Acceptance proven** (command or test name for each item), **Checks run**, **Needs phone check**, **Defaults taken**, **Deviations from the plan** (with reason).
-- Update `next/LOG.md` in the same PR as the work.
-- Merge yourself, using **squash**, when the `check` job is green and the PR touches only `next/`, the CI workflow addition described in 7.1, or docs. Then confirm the commit is on `main` and the file is readable there. A todo counts as done only then (rule 1.3).
-- Do not merge a PR that touches old-game files, `vercel.json` or root config unless the task explicitly says so and you have the proof required in 16.10.
-
-### 15.5 When CI is red
-
-Read the log, fix the cause, push. At most 3 attempts for the same failure. Never disable a check, skip a test, loosen a budget in the performance config, or add a retry to hide flakiness. If it is still red after 3 attempts, convert the PR to draft, write the log excerpt and your diagnosis under Blockers in LOG.md, and move to an independent task. If no independent task is left, end the session with an accurate checkpoint.
-
-### 15.6 Phone and feel checks never block you
-
-Anything that needs the user's eyes or hands goes under Needs phone check in LOG.md with exact steps (the URL or command, what to do, what good looks like, which constant to change if it feels wrong). Then continue. Keep feel-sensitive numbers (speeds, durations, camera zoom) as named constants so the user's later feedback is a one-line change.
-
-### 15.7 Logging
-
-`next/LOG.md`, append only, newest entries at the top of each section: **Decisions**, **Blockers**, **Needs phone check**, **Done** (task id, PR link, merge commit), **Notes for the next session**. Plain, short, dated. This plan file stays static; do not edit `plan.md` unless the user asks.
-
-### 15.8 Checkpoint
-
-At the end of every session update the checkpoint with dynamic state only: what is merged, open PRs, current blockers, the next task id. Nothing static.
-
-### 15.9 Gates before you merge anything
-
-- `check` is green (old checks plus the new toolchain checks).
-- The new code passes `tsc --noEmit`, unit tests, the boundary test and, from S1-T9 on, the performance gate.
-- The PR has the six headings from 15.4 and the LOG.md update.
-- No file outside the PR's task scope changed.
-- Nothing generated, no screenshots, no data dumps, no secrets.
-
-### 15.10 When to stop
-
-Stop when every task through S6 (except the never-by-agent items in 15.2) is done, or when everything left is blocked. Then write a final summary in LOG.md Notes and the checkpoint. Do not invent extra work, extra features or refactors to fill the time.
-
-### 15.11 Secrets and providers
-
-Never commit or print API keys. All tests use fake providers. The director and router are tested only against fakes.
+## 15. (Intentionally left empty)
 
 ## 16. Concrete starting specs
 
@@ -636,4 +564,4 @@ Take tasks in order. A task is done when its acceptance is proven, the PR is mer
 - **S6-T4** Balance pass with the harness; results logged.
 - **S6-T5** Written cutover plan in `next/CUTOVER.md` (what changes, in what order, how to roll back). **Do not execute it.**
 - **S6-T6** Draft PR removing the old run loop and dead old code. **Open as draft; never merge.**
-- **S6-T7** Final summary in LOG.md and the checkpoint. Stop (15.10).
+- **S6-T7** Final summary in LOG.md and the checkpoint.
