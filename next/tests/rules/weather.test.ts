@@ -1,20 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  SEASONS as OLD_SEASONS,
-  daylight as oldDaylight,
-  isNight as oldIsNight,
-  seasonAt as oldSeasonAt,
-  seasonDay as oldSeasonDay,
-  seasonOfDay as oldSeasonOfDay,
-} from "../../../engine/core/clock.js";
-import {
-  WEATHER as OLD_WEATHER,
-  turnNote as oldTurnNote,
-  weatherAt as oldWeatherAt,
-  weatherOfDay as oldWeatherOfDay,
-  wx as oldWx,
-} from "../../../engine/core/weather.js";
+import { OLD, sweepHash } from "../old-parity.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import {
   SEASONS,
@@ -46,7 +32,7 @@ const SEEDS = [0, 1, 2, 3, 7, 13, 42, 99, 123, 777, 2024, 31337, 100000, 1234567
 
 test("S3-T1 equality: seasons table and season-of-day match the old engine", () => {
   for (const name of ["spring", "summer", "autumn", "winter"] as const) {
-    const old = OLD_SEASONS[name];
+    const old = OLD.seasons[name];
     const mine = SEASONS[name];
     assert.ok(old);
     assert.equal(mine.temp, old.temp, name);
@@ -65,8 +51,8 @@ test("S3-T1 equality: seasons table and season-of-day match the old engine", () 
   assert.equal(SEASONS.autumn.nightFrom, 15);
   assert.equal(SEASONS.winter.nightFrom, 14);
   for (let day = 1; day <= 365; day++) {
-    assert.equal(seasonOfDay(day), oldSeasonOfDay(day), `day ${day}`);
-    assert.equal(seasonDay(day), oldSeasonDay(day), `day ${day}`);
+    assert.equal(seasonOfDay(day), OLD.seasonOfDay[day - 1], `day ${day}`);
+    assert.equal(seasonDay(day), OLD.seasonDay[day - 1], `day ${day}`);
   }
   assert.equal(seasonOfDay(1), "spring");
   assert.equal(seasonOfDay(31), "summer");
@@ -76,11 +62,9 @@ test("S3-T1 equality: seasons table and season-of-day match the old engine", () 
 });
 
 test("S3-T1 equality: daylight and night match old daylight()/isNight() at whole ticks, all seasons", () => {
-  for (let t = 0; t < 24 * 130; t++) {
-    assert.equal(daylightAtTick(t), oldDaylight(t), `tick ${t}`);
-    assert.equal(isNightAtTick(t), oldIsNight(t), `tick ${t}`);
-    assert.equal(seasonAtTick(t), oldSeasonAt(t), `tick ${t}`);
-  }
+  const sweep = Array.from({ length: 24 * 130 }, (_, t) =>
+    [daylightAtTick(t), isNightAtTick(t), seasonAtTick(t)]);
+  assert.equal(sweepHash(sweep), OLD.daylightSweepHash);
   // Spot values: full day at dawn tick 0, dark at nightFrom, ramps ~3h.
   assert.equal(daylightAtTick(0), 1);
   assert.equal(isNightAtTick(16), true); // spring night from 16
@@ -103,7 +87,7 @@ test("S3-T1 equality: weatherOfDay matches old for same seed+day (15 seeds x 200
   for (const seed of SEEDS) {
     for (let day = 1; day <= 200; day++) {
       const mine = weatherOfDay(seed, day);
-      assert.equal(mine, oldWeatherOfDay(seed, day), `seed ${seed} day ${day}`);
+      assert.equal(mine, OLD.weatherOfDay[String(seed)]?.[day - 1], `seed ${seed} day ${day}`);
       kinds.add(mine);
     }
   }
@@ -112,32 +96,32 @@ test("S3-T1 equality: weatherOfDay matches old for same seed+day (15 seeds x 200
 });
 
 test("S3-T1 equality: weatherAt and wx blend match old at whole ticks", () => {
-  for (const seed of SEEDS) {
-    for (let t = 0; t < 24 * 70; t += 1) {
-      const mine = weatherAtTick(seed, t);
-      const old = oldWeatherAt(seed, t);
-      assert.equal(mine.code, old.code, `seed ${seed} tick ${t}`);
-      assert.equal(mine.chill, old.chill, `seed ${seed} tick ${t}`);
-    }
+  const atSweep = SEEDS.map((seed) => Array.from({ length: 24 * 70 }, (_, t) => {
+    const mine = weatherAtTick(seed, t);
+    return [mine.code, mine.chill];
+  }));
+  assert.equal(sweepHash(atSweep), OLD.weatherAtHash);
+  const wxSweep = SEEDS.map((seed) => {
+    const out: number[][] = [];
     for (let t = 0; t < 24 * 70; t += 7) {
       const mine = wxAtTick(seed, t);
-      const old = oldWx({ wseed: seed, time: t });
-      for (const k of ["chill", "drain", "work", "wet", "thirst", "dry", "spoil", "sight", "rest", "pred", "fire", "bolt"] as const) {
-        assert.equal(mine[k], old[k], `seed ${seed} tick ${t} ${k}`);
-      }
+      out.push(["chill", "drain", "work", "wet", "thirst", "dry", "spoil", "sight", "rest", "pred", "fire", "bolt"]
+        .map((k) => mine[k as keyof typeof mine] as number));
     }
-  }
+    return out;
+  });
+  assert.equal(sweepHash(wxSweep), OLD.wxHash);
   // Table verbatim.
   for (const [code, def] of Object.entries(WEATHER)) {
-    const old = OLD_WEATHER[code];
+    const old = OLD.weatherTable[code];
     assert.ok(old, code);
     assert.equal(def.chill, old.chill, code);
     assert.equal(def.drain, old.drain, code);
     assert.equal(def.wet, old.wet, code);
     assert.equal(def.name, old.name, code);
   }
-  assert.equal(turnNote("clear", "rain"), oldTurnNote("clear", "rain"));
-  assert.equal(turnNote("rain", "overcast"), oldTurnNote("rain", "overcast"));
+  assert.equal(turnNote("clear", "rain"), OLD.turnNotes.clearRain);
+  assert.equal(turnNote("rain", "overcast"), OLD.turnNotes.rainOvercast);
   assert.equal(turnNote("rain", "rain"), null);
 });
 

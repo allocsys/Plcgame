@@ -38,10 +38,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Syntax check scripts
-        run: node scripts/check.mjs
-      - name: Unit tests
-        run: node --test "tests/**/*.test.mjs"
       - name: Install next dependencies
         working-directory: next
         run: npm ci

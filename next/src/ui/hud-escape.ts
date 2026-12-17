@@ -185,6 +185,8 @@ export function createCreationSheet(
     root.replaceChildren();
     const card = el("div", "hud-end-card hud-create-card");
     card.append(el("h2", "hud-end-title", "Who washes ashore?"));
+    card.append(el("p", "hud-empty",
+      "The new real-time game — saves from the old turn-based game don't carry over."));
     const name = el("input", "hud-seed");
     name.placeholder = "Name";
     name.value = sheet.name;

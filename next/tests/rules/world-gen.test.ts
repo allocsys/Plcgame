@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  TERRAIN as OLD_TERRAIN,
-  genWorld as oldGenWorld,
-  walkable as oldWalkable,
-} from "../../../engine/world/gen.js";
+import { OLD } from "../old-parity.ts";
 import {
   TERRAIN,
   TERRAIN_CODES,
@@ -27,7 +23,8 @@ const SEEDS = [
 test("S1-T3: same seed gives the same island and start as the old engine (20 seeds)", () => {
   assert.equal(SEEDS.length, 20);
   for (const seed of SEEDS) {
-    const expected = oldGenWorld(seed);
+    const expected = OLD.worlds.find((w) => w.seed === seed);
+    assert.ok(expected, `fixture world for seed ${seed}`);
     const actual = genWorld(seed);
     assert.deepEqual(actual.rows, expected.rows, `rows differ for seed ${seed}`);
     assert.deepEqual(actual.start, expected.start, `start differs for seed ${seed}`);
@@ -37,13 +34,8 @@ test("S1-T3: same seed gives the same island and start as the old engine (20 see
 });
 
 test("S1-T3: non-default sizes also match the old engine", () => {
-  for (const [seed, w, h] of [
-    [5, 12, 12],
-    [5, 48, 48],
-    [9, 30, 18],
-    [9, 100, 3],
-  ] as const) {
-    const expected = oldGenWorld(seed, w, h);
+  for (const expected of OLD.sizedWorlds) {
+    const { seed, w, h } = expected;
     const actual = genWorld(seed, w, h);
     assert.deepEqual(actual.rows, expected.rows, `rows differ for ${seed} ${w}x${h}`);
     assert.deepEqual(actual.start, expected.start);
@@ -51,9 +43,9 @@ test("S1-T3: non-default sizes also match the old engine", () => {
 });
 
 test("terrain table is ported exactly: names, passability, costs", () => {
-  assert.deepEqual(Object.keys(TERRAIN).sort(), Object.keys(OLD_TERRAIN).sort());
+  assert.deepEqual(Object.keys(TERRAIN).sort(), Object.keys(OLD.terrain).sort());
   for (const code of TERRAIN_CODES) {
-    assert.deepEqual(TERRAIN[code], OLD_TERRAIN[code], `terrain ${code} differs`);
+    assert.deepEqual(TERRAIN[code], OLD.terrain[code], `terrain ${code} differs`);
   }
   // Old cost 2 ground halves walking speed; cost 1 ground does not slow.
   const grid = { width: 7, height: 1, tiles: ["GFSRWMH"] };
@@ -68,11 +60,16 @@ test("terrain table is ported exactly: names, passability, costs", () => {
 
 test("passability matches old walkable() on every tile", () => {
   for (const seed of SEEDS.slice(0, 5)) {
-    const old = oldGenWorld(seed);
+    const old = OLD.worlds.find((w) => w.seed === seed);
+    assert.ok(old);
     const grid = { width: 24, height: 24, tiles: old.rows };
+    // Old walkable(): in bounds and terrain walk flag set.
+    const oldWalkable = (x: number, y: number): boolean =>
+      x >= 0 && y >= 0 && x < 24 && y < 24 &&
+      (OLD.terrain[old.rows[y]?.[x] ?? ""]?.walk ?? false);
     for (let y = -1; y <= 24; y++) {
       for (let x = -1; x <= 24; x++) {
-        assert.equal(passable(grid, x, y), oldWalkable(old, x, y), `seed ${seed} tile ${x},${y}`);
+        assert.equal(passable(grid, x, y), oldWalkable(x, y), `seed ${seed} tile ${x},${y}`);
       }
     }
     assert.equal(tileAt(grid, -1, 0), null);
@@ -83,7 +80,8 @@ test("passability matches old walkable() on every tile", () => {
 test("createState builds the generated island and spawns the hero on the start tile", () => {
   for (const seed of [1, 42, 123456789]) {
     const state = createState(seed);
-    const expected = oldGenWorld(seed);
+    const expected = OLD.worlds.find((w) => w.seed === seed);
+    assert.ok(expected);
     assert.deepEqual(state.world.tiles, expected.rows);
     assert.deepEqual(state.world.start, expected.start);
     assert.equal(state.world.width, 24);
@@ -100,6 +98,6 @@ test("createState builds the generated island and spawns the hero on the start t
     assert.deepEqual(hero.path, []);
     assert.equal(hero.search, null);
     // The spawn tile is walkable ground in the old engine too.
-    assert.ok(oldWalkable(expected, expected.start[0], expected.start[1]));
+    assert.ok(passable(state.world, expected.start[0], expected.start[1]));
   }
 });

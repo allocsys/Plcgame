@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ANIMALS as OLD_ANIMALS, animals as oldAnimals } from "../../../engine/world/animals.js";
-import { SPENT_MSG as OLD_SPENT, STOCKS as OLD_STOCKS } from "../../../engine/world/depletion.js";
-import { genWorld as oldGenWorld } from "../../../engine/world/gen.js";
+import { OLD } from "../old-parity.ts";
 import { ANIMALS, MAX_ANIMALS, spawnAnimals } from "../../src/rules/animals.ts";
 import { SPENT_MSG, STOCKS, stockAvailable, stockSpent } from "../../src/rules/entities.ts";
 import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
@@ -59,7 +57,7 @@ function actOn(state: SimState, action: string, target: EntityState): void {
 
 test("S3-T2 equality: species table and spawn spots match the old engine", () => {
   for (const [kind, def] of Object.entries(ANIMALS)) {
-    const old = OLD_ANIMALS[kind];
+    const old = OLD.animals[kind];
     assert.ok(old, kind);
     assert.deepEqual([...def.homes], old.homes, kind);
     assert.equal(def.spots, old.spots, kind);
@@ -69,8 +67,8 @@ test("S3-T2 equality: species table and spawn spots match the old engine", () =>
     assert.equal(def.sign, old.sign, kind);
   }
   for (const seed of [1, 2, 3, 7, 13, 42, 99, 777, 2024, 31337]) {
-    const oldWorld = oldGenWorld(seed);
-    const expected = oldAnimals({ seed, rows: oldWorld.rows });
+    const expected = OLD.animalSpawns[String(seed)];
+    assert.ok(expected, `fixture spawns for seed ${seed}`);
     const state = createState(seed);
     const mine = spawnAnimals(state.world, seed).map((a) => ({ x: a.tileX, y: a.tileY, kind: a.kind }));
     assert.deepEqual(mine, expected, `seed ${seed}`);
@@ -86,12 +84,12 @@ test("depletion stocks: old caps and messages, regrowth retuned S3-T6", () => {
   // Capacities and spent messages still match the old table; the
   // regrowth of the four food/wood acts doubled in S3-T6 (12.3), so
   // a worked-out patch sends the gatherer walking.
-  for (const [act, old] of Object.entries(OLD_STOCKS)) {
+  for (const [act, old] of Object.entries(OLD.stocks)) {
     assert.equal(STOCKS[act]?.cap, old.cap, act);
     const doubled = ["forage", "chop", "fish", "hunt"].includes(act);
     assert.equal(STOCKS[act]?.back, doubled ? old.back * 2 : old.back, act);
   }
-  assert.deepEqual(SPENT_MSG, OLD_SPENT);
+  assert.deepEqual(SPENT_MSG, OLD.spentMsg);
 });
 
 test("animals wander deterministically and flee a close hero", () => {
