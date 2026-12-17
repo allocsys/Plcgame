@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { passable } from "../../src/rules/terrain.ts";
+import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import { advanceLoop } from "../../src/sim/loop.ts";
@@ -55,20 +56,55 @@ function commandsAt(state: SimState, stepIndex: number): Command[] {
   }
 }
 
-// Runs frames of the given durations (cycling) until TOTAL_STEPS sim steps
+// A game day of timed actions and needs: work interrupted and resumed,
+// eating and drinking, a walk, then idle through the night.
+function dayCommandsAt(state: SimState, stepIndex: number): Command[] {
+  const hero = state.players[0]?.actorId ?? 0;
+  switch (stepIndex) {
+    case 0:
+      return [{ kind: "doAction", actor: hero, action: "chop" }];
+    case 100: // interrupt the chop; progress banks
+      return [{ kind: "moveTo", actor: hero, x: TARGETS[0].x, y: TARGETS[0].y }];
+    case 2000: // resume the chop from banked progress, wherever he stands
+      return [{ kind: "doAction", actor: hero, action: "chop" }];
+    case 3000:
+      return [{ kind: "doAction", actor: hero, action: "forage" }];
+    case 4000:
+      return [{ kind: "doAction", actor: hero, action: "eat" }];
+    case 5000:
+      return [{ kind: "doAction", actor: hero, action: "drink" }];
+    case 6000:
+      return [{ kind: "doAction", actor: hero, action: "shelter" }];
+    case 6100: // interrupt the shelter; progress banks
+      return [{ kind: "stop", actor: hero }];
+    case 7000:
+      return [{ kind: "doAction", actor: hero, action: "shelter" }];
+    case 9000:
+      return [{ kind: "doAction", actor: hero, action: "hunt" }];
+    default:
+      return [];
+  }
+}
+
+// Runs frames of the given durations (cycling) until totalSteps sim steps
 // have run. Long frames hit the catch-up cap and drop time, so an irregular
 // schedule needs more frames to reach the same step count.
-function runSchedule(frameMs: number[], reloadAtStep: number | null): SimState {
+function runSchedule(
+  frameMs: number[],
+  reloadAtStep: number | null,
+  totalSteps: number = TOTAL_STEPS,
+  commands: (state: SimState, stepIndex: number) => Command[] = commandsAt,
+): SimState {
   let state = createState(SEED);
   let accumulatorMs = 0;
   let frame = 0;
-  while (state.step < TOTAL_STEPS) {
+  while (state.step < totalSteps) {
     const elapsed = frameMs[frame % frameMs.length] ?? 50;
     frame += 1;
     const advance = advanceLoop(accumulatorMs, elapsed);
     accumulatorMs = advance.accumulatorMs;
-    for (let i = 0; i < advance.steps && state.step < TOTAL_STEPS; i++) {
-      step(state, commandsAt(state, state.step));
+    for (let i = 0; i < advance.steps && state.step < totalSteps; i++) {
+      step(state, commands(state, state.step));
       if (reloadAtStep !== null && state.step === reloadAtStep) {
         state = JSON.parse(JSON.stringify(state)) as SimState;
       }
@@ -104,6 +140,23 @@ test("the movement scenario really walks across the island and redirects", () =>
   // He arrived at the redirect target, not the first one.
   assert.ok(Math.hypot(hero.x - TARGETS[1].x, hero.y - TARGETS[1].y) <= 0.1);
   assert.ok(Math.hypot(hero.x - TARGETS[0].x, hero.y - TARGETS[0].y) > 5);
+});
+
+test("a game day of actions and needs replays identically across schedules and reload", () => {
+  const steady = runSchedule([50], null, STEPS_PER_DAY, dayCommandsAt);
+  const irregular = runSchedule([16, 17, 33, 7, 100, 250, 1000, 41], null, STEPS_PER_DAY, dayCommandsAt);
+  // Reload mid-shelter, with a live timed action and banked progress in state.
+  const reloaded = runSchedule([16, 33, 100], 7050, STEPS_PER_DAY, dayCommandsAt);
+  assert.equal(steady.step, STEPS_PER_DAY);
+  assert.equal(hashState(irregular), hashState(steady));
+  assert.equal(hashState(reloaded), hashState(steady));
+  assert.deepEqual(irregular, steady);
+  // The day really ran: needs drained, eat/drink landed, he survived.
+  const hero = steady.actors[0];
+  assert.ok(hero);
+  assert.equal(hero.dead, false);
+  assert.ok(hero.needs.hunger < 80 && hero.needs.thirst < 80 && hero.needs.energy < 90);
+  assert.equal(hero.action, null);
 });
 
 test("a different seed or command stream gives a different hash", () => {

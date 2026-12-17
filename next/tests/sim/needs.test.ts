@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
+import type { SimEvent } from "../../src/sim/events.ts";
+import type { ActorState, SimState } from "../../src/sim/state.ts";
+import { createState } from "../../src/sim/state.ts";
+import { step } from "../../src/sim/step.ts";
+
+function hero(state: SimState): ActorState {
+  const actor = state.actors[0];
+  assert.ok(actor);
+  return actor;
+}
+
+function run(state: SimState, steps: number): SimEvent[] {
+  const events: SimEvent[] = [];
+  for (let i = 0; i < steps; i++) events.push(...step(state, []));
+  return events;
+}
+
+const near = (a: number, b: number, eps = 1e-6): boolean => Math.abs(a - b) < eps;
+
+test("needs drain exactly the old per-tick rates over one old tick of steps", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  run(state, STEPS_PER_OLD_TICK); // one game hour, all daylight
+  assert.ok(near(actor.needs.hunger, 80 - 1.2), String(actor.needs.hunger));
+  assert.ok(near(actor.needs.thirst, 80 - 1.5), String(actor.needs.thirst));
+  assert.ok(near(actor.needs.energy, 90 - 1), String(actor.needs.energy));
+  assert.ok(near(actor.needs.warmth, 81), String(actor.needs.warmth)); // +1 daylight ambient
+  assert.equal(actor.needs.hp, 20);
+});
+
+test("one game day drains hunger 28.8, thirst 36, energy 24; warmth dips at night", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  let minWarmth = actor.needs.warmth;
+  for (let i = 0; i < STEPS_PER_DAY; i++) {
+    step(state, []);
+    minWarmth = Math.min(minWarmth, actor.needs.warmth);
+  }
+  assert.ok(near(actor.needs.hunger, 80 - 28.8, 1e-4), String(actor.needs.hunger));
+  assert.ok(near(actor.needs.thirst, 80 - 36, 1e-4), String(actor.needs.thirst));
+  assert.ok(near(actor.needs.energy, 90 - 24, 1e-4), String(actor.needs.energy));
+  // Night ambient is -3/tick: warmth falls well below its daytime peak.
+  assert.ok(minWarmth < 75, String(minWarmth));
+  assert.equal(actor.dead, false);
+});
+
+test("starvation damages hp at the old rate and kills with a cause", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  actor.needs.hunger = 0;
+  actor.needs.thirst = 100;
+  actor.needs.warmth = 100;
+  run(state, STEPS_PER_OLD_TICK);
+  assert.ok(near(actor.needs.hp, 19), String(actor.needs.hp)); // DMG.hunger 1/tick
+  const events = run(state, STEPS_PER_OLD_TICK * 25);
+  const died = events.find((e) => e.type === "actorDied");
+  assert.ok(died && died.type === "actorDied");
+  assert.equal(died.cause, "hunger");
+  assert.equal(actor.dead, true);
+  assert.equal(actor.needs.hp, 0);
+  // The dead take no orders and do not drain further.
+  const hunger = actor.needs.hunger;
+  const rejected = step(state, [{ kind: "doAction", actor: actor.id, action: "eat" }]);
+  assert.ok(rejected.some((e) => e.type === "commandRejected"));
+  run(state, 100);
+  assert.equal(actor.needs.hunger, hunger);
+});
+
+test("thirst damages twice as fast as hunger (old DMG)", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  actor.needs.thirst = 0;
+  actor.needs.hunger = 100;
+  actor.needs.warmth = 100;
+  run(state, STEPS_PER_OLD_TICK);
+  assert.ok(near(actor.needs.hp, 18), String(actor.needs.hp));
+});
+
+test("hp regenerates 1 per 3 old ticks when fed, watered and warm", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  actor.needs.hp = 10;
+  run(state, STEPS_PER_OLD_TICK * 3);
+  assert.ok(near(actor.needs.hp, 11, 1e-4), String(actor.needs.hp));
+  // Hungry actors do not regenerate.
+  actor.needs.hunger = 30;
+  run(state, STEPS_PER_OLD_TICK * 3);
+  assert.ok(near(actor.needs.hp, 11, 1e-4), String(actor.needs.hp));
+});
+
+test("crossing below LOW emits needLow once", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  actor.needs.thirst = 20.5;
+  const events = run(state, STEPS_PER_OLD_TICK); // thirst 20.5 -> 19
+  const lows = events.filter((e) => e.type === "needLow");
+  assert.equal(lows.length, 1);
+  assert.ok(lows[0]?.type === "needLow" && lows[0].need === "thirst");
+  const later = run(state, STEPS_PER_OLD_TICK);
+  assert.ok(!later.some((e) => e.type === "needLow"));
+});
+
+test("exhaustion collapses the actor into sleep, then they wake rested", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  actor.needs.energy = 0.001;
+  const first = step(state, [{ kind: "doAction", actor: actor.id, action: "chop" }]);
+  const events = [...first, ...run(state, 5)];
+  assert.ok(events.some((e) => e.type === "collapsed"));
+  assert.ok(
+    events.some((e) => e.type === "actionInterrupted" && e.reason === "collapsed" && e.kept),
+  );
+  assert.equal(actor.asleep, true);
+  assert.equal(actor.action, null);
+  // Collapse sleep is 6 old ticks on rough ground: +3 energy a tick.
+  const slept = run(state, STEPS_PER_OLD_TICK * 6);
+  assert.ok(slept.some((e) => e.type === "woke"));
+  assert.equal(actor.asleep, false);
+  assert.ok(actor.needs.energy > 15, String(actor.needs.energy));
+});
+
+test("an order wakes a collapsed actor at once", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  actor.needs.energy = 0;
+  run(state, 1);
+  assert.equal(actor.asleep, true);
+  const events = step(state, [{ kind: "doAction", actor: actor.id, action: "drink" }]);
+  assert.ok(events.some((e) => e.type === "woke"));
+  assert.equal(actor.asleep, false);
+  assert.equal(actor.action?.actionId, "drink");
+});
+
+test("death interrupts a running action", () => {
+  const state = createState(7);
+  const actor = hero(state);
+  actor.needs.hp = 0.001;
+  actor.needs.thirst = 0;
+  const first = step(state, [{ kind: "doAction", actor: actor.id, action: "chop" }]);
+  const events = [...first, ...run(state, STEPS_PER_OLD_TICK)];
+  assert.ok(events.some((e) => e.type === "actorDied"));
+  assert.ok(events.some((e) => e.type === "actionInterrupted" && e.reason === "died"));
+  assert.equal(actor.action, null);
+  assert.equal(actor.order, null);
+});
