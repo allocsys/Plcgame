@@ -11,8 +11,7 @@ Status: v4, 2026-12-17 (autonomous-run edition). Owner: the user. Executors: Cla
    - **Default (open)**: a decision the user has not made yet. Use the default, record it in `next/LOG.md` under Decisions with a one-line reason and how to change it, and keep going. Never stall waiting for an answer.
    - **Starting value**: a number that is a guess and will be retuned by play. Put it in one named constant, never inline.
 3. Work in **slices** (section 12). One slice is several small PRs, not one giant one. Do not start a slice before the previous one is merged and its acceptance list is ticked.
-4. **Do not ask the user questions and do not wait for answers.** The user will not be there. When something is unclear, decide yourself: prefer this plan's text, then the defaults in sections 13 and 16, then what the old game does. Record the decision in `next/LOG.md` and continue.
-5. Never claim something works unless you ran the check that proves it, and say which check. "Should work" is not a report.
+4. Never claim something works unless you ran the check that proves it, and say which check. "Should work" is not a report.
 
 ## 1. Rules of engagement (from the user; follow always)
 
@@ -393,7 +392,6 @@ Gets its own plan when the solo game is live. Server, protocol, snapshots, predi
 - Designing for multiplayer without building it risks over-engineering. Pay only for the cheap boundaries (commands, plain-data state, determinism, player slots) and defer everything else.
 - A save format that doubles as a snapshot must be versioned from day one.
 - Two agents working in parallel can collide. Check branches and PRs first (rule 1.7) and keep slices small.
-- An unattended run can drift for hours before anyone sees it. `next/LOG.md` makes every decision reviewable in the morning.
 
 ## 15. (Intentionally left empty)
 
