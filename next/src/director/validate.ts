@@ -65,3 +65,21 @@ export function batchFromBeats(beats: ScheduledBeat[], narration?: string): Beat
     ...(narration ? { narration } : {}),
   };
 }
+
+// Tolerant JSON extraction from provider text (S5-T3): models
+// wrap JSON in code fences or prose despite instructions, so
+// strip fences and take the outermost {...} span. Returns the
+// parsed value, or null when there is no parseable object --
+// the caller turns that into a malformed batch (dropped with an
+// event) plus fallback, never a crash.
+export function extractJson(text: string): unknown {
+  const unfenced = text.replace(/```(?:json)?/gi, " ");
+  const start = unfenced.indexOf("{");
+  const end = unfenced.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(unfenced.slice(start, end + 1)) as unknown;
+  } catch {
+    return null;
+  }
+}

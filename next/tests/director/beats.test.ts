@@ -218,5 +218,8 @@ test("narration feed and journal model surface beat lines", () => {
   assert.equal(eventMessage(fired(events)[0] as SimEvent), "A beat fires.");
   assert.equal(eventMessage({ type: "beatDropped", kind: "x", reason: "y" }), null);
   const lines = journalModel(state, ["A line arrives.", "feed line"]);
-  assert.deepEqual(lines, ["Day 1 — A beat fires.", "Day 1 — A line arrives.", "feed line"]);
+  // Memory line (S5-T4) heads the journal, then entries, then feed.
+  assert.match(lines[0] ?? "", /^Memory: Recent: Day 1: A line arrives\./);
+  assert.deepEqual(lines.slice(1),
+    ["Day 1 — A beat fires.", "Day 1 — A line arrives.", "feed line"]);
 });

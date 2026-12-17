@@ -2,6 +2,7 @@
 // events to what the phone HUD shows. No DOM here -- ui/hud.ts renders
 // this, and tests drive it without a browser. The world never pauses
 // for any of it (plan.md 2.3); there is no lock to model.
+import { buildStoryMemory } from "../director/memory.ts";
 import { WOOD } from "../rules/fire.ts";
 import { ITEMS, RECIPES, itemDef, recipeNeeds, waterCap } from "../rules/items.ts";
 import type { NeedsState } from "../rules/needs.ts";
@@ -254,12 +255,15 @@ export function visibleMessages(feed: string[]): string[] {
 // it just lands here and in the feed when it arrives/fires.
 export function journalModel(state: SimState, feed: string[]): string[] {
   const journal = state.director?.journal ?? [];
+  // Rolling story memory (S5-T4) heads the journal: the same
+  // capped line the director prompt carries.
+  const memory = buildStoryMemory(state).line;
   const entries = [...journal].reverse()
     .map((entry) => `Day ${entry.day} — ${entry.text}`);
   // Narration lands in both the journal and the feed; show it once.
   const journaled = new Set(journal.map((entry) => entry.text));
   const rest = [...feed].reverse().filter((line) => !journaled.has(line));
-  return [...entries, ...rest];
+  return [...(memory ? [`Memory: ${memory}`] : []), ...entries, ...rest];
 }
 
 const NEED_LOW_TEXT: Record<string, string> = {

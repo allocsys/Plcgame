@@ -11,6 +11,7 @@
 // events land; DOM is written only when the rendered text changes,
 // and an open sheet rebuilds only when its model signature changes,
 // so a finger mid-tap never loses its button.
+import type { DirectorConfig } from "../director/config.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimEvent } from "../sim/events.ts";
 import type { SimState } from "../sim/state.ts";
@@ -18,6 +19,7 @@ import {
   actionModel, bagModel, clockModel, craftModel, eventMessage,
   journalModel, needBars, pushMessage, visibleMessages,
 } from "./model.ts";
+import { renderAiSettings, renderJournal } from "./hud-director.ts";
 import {
   partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
 } from "./hud-party.ts";
@@ -29,6 +31,10 @@ export interface HudCallbacks {
   onCommand(command: Command): void;
   onNewGame(seed: number | null): void;
   onFollow(): void;
+  // Story director settings + free-form say (S5-T3).
+  directorConfig(): DirectorConfig;
+  onDirectorConfig(config: DirectorConfig): void;
+  onSay(text: string): void;
 }
 
 export interface Hud {
@@ -67,6 +73,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   let feed: string[] = [];
   let sheet: SheetName | null = null;
   let sheetSignature = "";
+  let menuNonce = 0;
   let lastState: SimState | null = null;
   let lastScale = 1;
   const saveNote = "Autosaves every 30 s";
@@ -166,6 +173,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     sheetSignature = "";
     sheetEl.hidden = name === null;
     for (const [tab, button] of tabButtons) button.classList.toggle("active", tab === name);
+    if (name === "menu") menuNonce += 1;
     if (name !== null) {
       sheetTitle.textContent = SHEETS.find((s) => s.name === name)?.label ?? name;
       if (lastState) renderSheet(lastState);
@@ -188,11 +196,17 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "bag" ? bagModel(hero) : null,
       sheet === "craft" ? craftModel(state, hero) : null,
       sheet === "journal" ? journalModel(state, feed) : null,
-      sheet === "menu" ? [state.seed, saveNote] : null,
+      sheet === "menu" ? [state.seed, saveNote, menuNonce] : null,
       sheet === "party" ? partySheetSignature(state) : null,
     ]);
     if (signature === sheetSignature) return;
     sheetSignature = signature;
+    // A journal rebuild (new narration) must not eat a half-typed
+    // say line or its focus.
+    const sayInput = sheet === "journal"
+      ? sheetBody.querySelector<HTMLInputElement>("input.hud-seed") : null;
+    const sayDraft = sayInput?.value ?? "";
+    const sayFocused = sayInput !== null && document.activeElement === sayInput;
     sheetBody.replaceChildren();
     if (sheet === "bag") {
       const bag = bagModel(hero);
@@ -226,9 +240,14 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     } else if (sheet === "party") {
       renderPartySheet(sheetBody, state, heroId, cb.onCommand, rowButton);
     } else if (sheet === "journal") {
-      const lines = journalModel(state, feed);
-      if (!lines.length) sheetBody.append(el("p", "hud-empty", "Nothing yet."));
-      for (const line of lines) sheetBody.append(el("p", "hud-journal-line", line));
+      renderJournal(sheetBody, state, feed, cb.onSay, rowButton);
+      if (sayDraft || sayFocused) {
+        const input = sheetBody.querySelector<HTMLInputElement>("input.hud-seed");
+        if (input) {
+          input.value = sayDraft;
+          if (sayFocused) input.focus();
+        }
+      }
     } else if (sheet === "menu") {
       sheetBody.append(el("p", "hud-empty", `Island seed ${state.seed} · ${saveNote}`));
       const seedRow = el("div", "hud-row");
@@ -243,10 +262,12 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheetBody.append(seedRow);
       sheetBody.append(el("p", "hud-empty",
         "Tap ground to walk, tap a thing to use it, long-press for more. Menus never pause the world."));
-      // Story director (Slice 5): fallback table only until the
-      // provider/key settings land in the next chunk.
-      sheetBody.append(el("p", "hud-empty",
-        "Story director: built-in fallback table (no key needed). Provider settings come later."));
+      renderAiSettings(sheetBody, cb.directorConfig(), (config) => {
+        cb.onDirectorConfig(config);
+        menuNonce += 1; // rebuild with the saved status line
+        sheetSignature = "";
+        if (lastState) renderSheet(lastState);
+      }, rowButton);
     }
   }
 
