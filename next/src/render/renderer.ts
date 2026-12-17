@@ -320,7 +320,7 @@ export class Renderer {
       }
       // Warm the tinted layers a few per frame: the swap frame only blits.
       const warm = raise.warm;
-      if (!warm || !warm.warm(this.makeCanvas, raise.built, tint, 8)) return;
+      if (!warm || !warm.warm(this.makeCanvas, raise.built, tint, 2)) return;
       const done = raise.built;
       this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
       this.spare = this.layers(this.cache);
