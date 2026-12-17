@@ -65,6 +65,7 @@ async function main(): Promise<void> {
   const freshGame = boot.freshGame; // creation sheet on a new island (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
   const queue = createCommandQueue(); const renderer = new Renderer(canvas);
+  renderer.adapt = params.get("adapt") !== "0";
   const scenario = scenarioName === "walk" ? createWalkScenario(state)
     : scenarioName === "sleep" ? createSleepScenario(state)
     : scenarioName === "weather" ? createWeatherScenario(state)
