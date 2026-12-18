@@ -47,8 +47,9 @@ export const WX_TINT: Partial<Readonly<Record<WeatherCode, Rgba>>> = {
   fog: [205, 218, 228, 0.2],
 };
 
-// Night blue, alpha scaled by darkness (old scene finish).
-const NIGHT_TINT: Rgba = [5, 10, 40, 0.38];
+// Night blue, alpha scaled by darkness. Deeper than the old scene finish
+// (0.38): on a phone screen 22:33 looked like noon (todo #17).
+export const NIGHT_TINT: Rgba = [4, 8, 34, 0.62];
 
 // Composite rgba layers (bottom first) into one rgba() fill.
 function composite(layers: Rgba[]): string | null {
