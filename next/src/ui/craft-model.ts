@@ -12,6 +12,39 @@ import { craftAction, validateAction } from "../sim/validate.ts";
 
 // ---- Craft panel: ready first, costs and refusals spelled out ----
 
+// Rail tabs of the craft sheet (todo #24, variant C).
+export type CraftGroup = "camp" | "build" | "tools" | "rescue";
+
+export const CRAFT_GROUPS: { id: CraftGroup; label: string; glyph: string }[] = [
+  { id: "camp", label: "Camp", glyph: "\u{1F525}" },
+  { id: "build", label: "Build", glyph: "\u{1F3D5}" },
+  { id: "tools", label: "Tools", glyph: "\u{1F527}" },
+  { id: "rescue", label: "Rescue", glyph: "\u{1F6DF}" },
+];
+
+const GROUP_OF: Record<string, CraftGroup> = {
+  campfire: "camp", firepit: "camp", hearth: "camp", bed: "camp",
+  dry: "camp", collect: "camp", salt: "camp", cure: "camp",
+  stash: "camp", retrieve: "camp", garden: "camp", plant: "camp", harvest: "camp",
+  shelter: "build", rack: "build", hut: "build", expand: "build",
+  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build",
+  signal: "rescue", flash: "rescue", raft: "rescue", enlarge: "rescue",
+};
+
+// Items, tool make/mend and anything unlisted sit on the Tools tab.
+export function craftGroup(recipe: string): CraftGroup {
+  if (recipe.startsWith("search:")) return "rescue";
+  return GROUP_OF[recipe] ?? "tools";
+}
+
+// One ingredient of a cost: what it needs and what the pack holds.
+export interface CostChip {
+  item: string;
+  name: string;
+  need: number;
+  have: number;
+}
+
 export interface CraftRow {
   recipe: string;
   name: string;
@@ -19,6 +52,17 @@ export interface CraftRow {
   ready: boolean;
   // Why not, when not ready (the sim's own refusal reason).
   note: string | null;
+  group: CraftGroup;
+  chips: CostChip[];
+}
+
+function costChips(cost: Record<string, number>, inv: Record<string, number>): CostChip[] {
+  return Object.entries(cost).map(([item, need]) => ({
+    item,
+    name: itemDef(item)?.name.toLowerCase() ?? item,
+    need,
+    have: inv[item] ?? 0,
+  }));
 }
 
 function costText(cost: Record<string, number>): string {
@@ -102,6 +146,8 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
         costText: costText(entry.cost),
         ready: reason === null,
         note: reason,
+        group: craftGroup(entry.recipe),
+        chips: costChips(entry.cost, actor.inv),
       } satisfies CraftRow,
     };
   });

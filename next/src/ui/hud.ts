@@ -27,9 +27,12 @@ import {
 import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
 import { createWheel } from "./hud-wheel.ts";
 import { createVitals } from "./hud-vitals.ts";
+import { renderCraftSheet } from "./hud-craft.ts";
+import type { CraftGroup } from "./craft-model.ts";
 import type { Wheel } from "./wheel-model.ts";
 import type { CharacterSheet } from "../rules/character.ts";
 import "./hud.css";
+import "./hud-rail.css";
 
 export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
 
@@ -92,6 +95,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   let sheet: SheetName | null = null;
   let sheetSignature = "";
   let menuNonce = 0;
+  const craftView: { tab: CraftGroup } = { tab: "camp" };
   let lastState: SimState | null = null;
   let lastScale = 1;
   const saveNote = "Autosaves every 30 s";
@@ -216,7 +220,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     const signature = JSON.stringify([
       sheet,
       sheet === "bag" ? bagModel(hero) : null,
-      sheet === "craft" ? craftModel(state, hero) : null,
+      sheet === "craft" ? [craftModel(state, hero), craftView.tab] : null,
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
       sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.()] : null,
       sheet === "party" ? partySheetSignature(state) : null,
@@ -251,14 +255,11 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         sheetBody.append(div);
       }
     } else if (sheet === "craft") {
-      for (const row of craftModel(state, hero)) {
-        const div = el("div", `hud-row${row.ready ? " ready" : ""}`);
-        const main = el("span", "hud-row-main", row.name);
-        main.append(el("span", "hud-row-sub", row.ready ? row.costText : (row.note ?? row.costText)));
-        div.append(main, rowButton("Make", () =>
-          cb.onCommand({ kind: "craft", actor: heroId(), recipe: row.recipe }), !row.ready));
-        sheetBody.append(div);
-      }
+      renderCraftSheet(sheetBody, craftModel(state, hero), craftView, heroId(), cb.onCommand, (tab) => {
+        craftView.tab = tab;
+        sheetSignature = "";
+        if (lastState) renderSheet(lastState);
+      });
     } else if (sheet === "party") {
       renderPartySheet(sheetBody, state, heroId, cb.onCommand, rowButton);
     } else if (sheet === "journal") {
