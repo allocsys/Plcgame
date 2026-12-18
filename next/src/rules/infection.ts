@@ -158,7 +158,9 @@ export function cleanInfection(value: unknown): InfectionState {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return startInfection();
   const raw = value as Record<string, unknown>;
   const stage = INFECTION_STAGES.find((s) => s === raw.stage) ?? "none";
-  if (stage === "none") return startInfection();
+  const exposure = typeof raw.exposure === "number" && Number.isFinite(raw.exposure)
+    ? clamp(raw.exposure, 0, EXPOSURE_MAX) : 0;
+  if (stage === "none") return { stage, sinceStep: -1, exposure };
   const since = typeof raw.sinceStep === "number" && Number.isFinite(raw.sinceStep) ? raw.sinceStep : -1;
   return {
     stage,
