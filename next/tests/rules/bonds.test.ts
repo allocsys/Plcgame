@@ -170,6 +170,17 @@ test("reaction lines follow grievance and trust bands", () => {
   assert.equal(line(50, 0), "");
 });
 
+test("a reaction line holds all day instead of flipping every step", () => {
+  const at = (step: number) => reactionLine({
+    name: "Mara", traits: [],
+    rel: { bond: 85, respect: 45, grievance: 0, together: 0, meals: 0 },
+    conduct: startConduct(), crisisKind: null, seed: 7, step, actorId: 3,
+  });
+  const first = at(0);
+  assert.match(first, /Mara: "/);
+  for (let step = 1; step < 200; step++) assert.equal(at(step), first);
+});
+
 test("candidates carry age and stats inside the old budget", () => {
   for (const candidate of candidatePool(7)) {
     assert.ok(candidate.age >= 18 && candidate.age <= 60);
