@@ -28,11 +28,14 @@ import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-e
 import { createWheel } from "./hud-wheel.ts";
 import { createVitals } from "./hud-vitals.ts";
 import { renderCraftSheet } from "./hud-craft.ts";
+import { renderBagSheet } from "./hud-bag.ts";
+import type { BagGroup } from "./model.ts";
 import type { CraftGroup } from "./craft-model.ts";
 import type { Wheel } from "./wheel-model.ts";
 import type { CharacterSheet } from "../rules/character.ts";
 import "./hud.css";
 import "./hud-rail.css";
+import "./hud-bag.css";
 
 export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
 
@@ -96,6 +99,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   let sheetSignature = "";
   let menuNonce = 0;
   const craftView: { tab: CraftGroup } = { tab: "camp" };
+  const bagView: { tab: BagGroup } = { tab: "food" };
   let lastState: SimState | null = null;
   let lastScale = 1;
   const saveNote = "Autosaves every 30 s";
@@ -219,7 +223,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     if (!hero || !sheet) return;
     const signature = JSON.stringify([
       sheet,
-      sheet === "bag" ? bagModel(hero) : null,
+      sheet === "bag" ? [bagModel(hero), bagView.tab] : null,
       sheet === "craft" ? [craftModel(state, hero), craftView.tab] : null,
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
       sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.()] : null,
@@ -235,25 +239,11 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     const sayFocused = sayInput !== null && document.activeElement === sayInput;
     sheetBody.replaceChildren();
     if (sheet === "bag") {
-      const bag = bagModel(hero);
-      const water = el("div", "hud-row");
-      water.append(el("span", "hud-row-main",
-        `Carried water: ${bag.water.clean} clean · ${bag.water.dirty} dirty (holds ${bag.water.cap})`));
-      if (bag.water.clean + bag.water.dirty > 0) {
-        water.append(rowButton("Drink", () =>
-          cb.onCommand({ kind: "doAction", actor: heroId(), action: "drink" })));
-      }
-      sheetBody.append(water);
-      if (!bag.rows.length) sheetBody.append(el("p", "hud-empty", "The bag is empty. Tap a tree, bush or rocks."));
-      for (const row of bag.rows) {
-        const div = el("div", "hud-row");
-        div.append(el("span", "hud-row-main", `${row.name} × ${row.count}`));
-        if (row.useLabel) {
-          div.append(rowButton(row.useLabel, () =>
-            cb.onCommand({ kind: "use", actor: heroId(), item: row.item })));
-        }
-        sheetBody.append(div);
-      }
+      renderBagSheet(sheetBody, bagModel(hero), bagView, heroId(), cb.onCommand, (tab) => {
+        bagView.tab = tab;
+        sheetSignature = "";
+        if (lastState) renderSheet(lastState);
+      });
     } else if (sheet === "craft") {
       renderCraftSheet(sheetBody, craftModel(state, hero), craftView, heroId(), cb.onCommand, (tab) => {
         craftView.tab = tab;
