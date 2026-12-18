@@ -12,7 +12,7 @@ import { clearMovement, startMove, updateMovement } from "./movement.ts";
 import { updateNeeds, wakeActor } from "./needs.ts";
 import { updatePredatorsAndDog } from "./predators.ts";
 import { dismissNewcomer, inviteNewcomer, promoteNext, recruitCandidate, updateArrivals } from "./companions.ts";
-import { updateCompanions } from "./party-decide.ts";
+import { updateParty } from "./party-turn.ts";
 import { acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance, dismissCompanion, enqueueJob, propose } from "./party-orders.ts";
 import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeats, updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
@@ -45,7 +45,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
     }
     applyCommand(state, command, events);
   }
-  updateCompanions(state, events);
+  updateParty(state, events);
   updateInteract(state, events);
   updateMovement(state, events);
   updateAnimals(state);
