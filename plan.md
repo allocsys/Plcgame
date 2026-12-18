@@ -247,6 +247,7 @@ Design rule: keep the command layer, add an influence layer above it.
   - Wheel items and ground taps create nudges. Stop becomes Hush.
   - A mind gauge near the portrait ring: strain as a headache indicator, suspicion as an eye that opens as the stage rises. Exact numbers hidden (open question).
   - Thought bubbles and feed lines in the hero's voice.
+  - **Action line** (above the bottom bar, today "Auto: chopping wood — keeping the wood pile up"): drop the "Auto:" prefix. The player no longer controls the hero, so "Auto" has no meaning against a manual mode. Show what he is doing, in his own voice or plainly ("Chopping wood, keeping the wood pile up"). While a nudge is pending, show it as his thought ("Maybe I should head over there"). Stop stays and means Hush. Wording only, in `ui/model.ts` `actionModel` and `ui/hud.ts`.
   - Party sheet: companions are people the hero manages (#15). Orders become nudges to the hero ("suggest he asks Mara to chop"), not commands to companions.
 
 ## 10. Roadmap (one PR per item, branches only)
