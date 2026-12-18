@@ -4,7 +4,7 @@
 // window runs out, the voice fades and the tale ends. Replaces the
 // instant takeover that sim/companions.ts promoteNext used to do.
 import {
-  ADRIFT_WINDOW_STEPS, LEAP_FAIL_COST_STEPS, XP_LEAP, adriftLeft, leapChance,
+  ADRIFT_CAUSE, ADRIFT_WINDOW_STEPS, LEAP_FAIL_COST_STEPS, XP_LEAP, adriftLeft, leapChance,
   oddsTag, shockXp,
 } from "../rules/adrift.ts";
 import { startMind } from "../rules/mind.ts";
@@ -64,7 +64,7 @@ export function updateAdrift(state: SimState, events: SimEvent[]): void {
     return;
   }
   if (state.step - parasite.adrift.sinceStep >= ADRIFT_WINDOW_STEPS) {
-    finishGame(state, "death", "the voice faded", false, events);
+    finishGame(state, "death", ADRIFT_CAUSE, false, events);
   }
 }
 
