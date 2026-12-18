@@ -61,11 +61,11 @@ export interface ParasiteState {
   debt: number; // 0..100, what he owes the voice for favors (P7e-3b)
   sour: number; // collections lately; fades by a day, turns him Hostile
   ask: number | null; // step he asked the voice for an answer, null if not asking
-  askDay: number; // the game day he last asked (one ask a day)
+  askDay: number; // the game day he last asked (one ask a day), -1 if never
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: 0 };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1 };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -199,7 +199,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     debt: cleanDebt(raw.debt),
     sour: cleanSour(raw.sour),
     ask: cleanAsk(raw.ask),
-    askDay: Math.max(0, Math.floor(num(raw.askDay, 0))),
+    askDay: Math.max(-1, Math.floor(num(raw.askDay, -1))),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
