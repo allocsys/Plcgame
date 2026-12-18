@@ -6,6 +6,7 @@
 // progress ring over the hero (plan.md 6.4).
 
 import type { Point } from "./iso.ts";
+import { drawActionGlyph } from "./action-glyphs.ts";
 import type { Ctx } from "./paint.ts";
 import { ell, line, poly } from "./paint.ts";
 
@@ -101,11 +102,15 @@ export function drawGroundItem(x: Ctx, p: Point, s: number, t: number): void {
   ell(x, p.x, p.y - 5.6 * s + bob, 1.1 * s, 1.1 * s, "rgba(232,176,74,.9)");
 }
 
-// The timed-action progress ring over the hero's head: a dark track
-// and a gold arc filling clockwise from the top.
-export function drawProgressRing(x: Ctx, p: Point, s: number, progress: number): void {
+// The timed-action progress ring over the actor's head: a dark disc, a
+// track, a gold arc filling clockwise from the top, and the action's
+// pictogram in the middle (todo #10; a plain dot when it has none).
+export function drawProgressRing(
+  x: Ctx, p: Point, s: number, progress: number, actionId?: string,
+): void {
   const cy = p.y - 20 * s;
-  const r = 5 * s;
+  const r = 6 * s;
+  ell(x, p.x, cy, r, r, "rgba(10,18,14,.72)");
   x.beginPath();
   x.arc(p.x, cy, r, 0, Math.PI * 2);
   x.strokeStyle = "rgba(10,18,14,.45)";
@@ -121,7 +126,7 @@ export function drawProgressRing(x: Ctx, p: Point, s: number, progress: number):
     x.stroke();
     x.lineCap = "butt";
   }
-  ell(x, p.x, cy, 1 * s, 1 * s, "rgba(240,231,211,.9)");
+  if (!drawActionGlyph(x, p.x, cy, s, actionId)) ell(x, p.x, cy, 1 * s, 1 * s, "rgba(240,231,211,.9)");
 }
 
 // The rescue boat waiting offshore of the signal point.
