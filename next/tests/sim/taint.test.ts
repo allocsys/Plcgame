@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { XP_LEAP } from "../../src/rules/adrift.ts";
-import { assess } from "../../src/rules/discovery.ts";
+import { assess, startDiscovery } from "../../src/rules/discovery.ts";
 import type { Profile } from "../../src/rules/discovery.ts";
 import { STAGE_AT, stageOf } from "../../src/rules/mind.ts";
 import { XP_AT, levelAt } from "../../src/rules/parasite.ts";
@@ -15,7 +15,6 @@ import {
 import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 import { applyLeap } from "../../src/sim/adrift.ts";
 import type { Command } from "../../src/sim/commands.ts";
-import { startDiscovery } from "../../src/rules/discovery.ts";
 import { tryExpel } from "../../src/sim/expel.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
