@@ -20,7 +20,6 @@ export type { EscapeState, RescueBoat } from "./escape-state.ts";
 export { startEscape } from "./escape-state.ts";
 import { startConduct } from "../rules/conduct.ts";
 import type { ArrivalKind, Stance } from "../rules/companions.ts";
-import { HERO_IDLE_STEPS } from "../rules/companions.ts";
 import type { Proposal } from "../rules/persuasion.ts";
 import { HERO_SPEED, STATE_VERSION } from "./constants.ts";
 import type { PathSearchState, Waypoint } from "./pathfinding.ts";
@@ -273,11 +272,7 @@ export interface SimState {
   // per-day call counters, all plain data (rules/beats.ts).
   director: DirectorState;
   escape: EscapeState;
-  // Hero idle autonomy (#8) switch. Off in a bare createState (tests,
-  // scripted and perf scenarios keep a passive hero); the app turns it
-  // on for a real game at boot (app/main.ts). Plain data, so a save
-  // keeps it; a save without it loads as off until the app sets it.
-  heroAuto: boolean;
+  heroAuto?: boolean; // hero idle autonomy (#8): off unless startHeroAutonomy() set it
   nextId: number;
 }
 
@@ -323,8 +318,7 @@ export function companionsOf(state: SimState): ActorState[] {
     !actor.dead && actor.fate !== "deserted" && actor.fate !== "rescued");
 }
 
-// A fresh game: island from the seed, hero at the start tile.
-// sim PRNG still starts at the seed.
+// A fresh game: island from the seed, hero at the start tile (sim PRNG starts at the seed).
 export function createState(seed: number, width = 24, height = 24): SimState {
   const normalized = normalizeSeed(seed);
   const generated = genWorld(normalized, width, height);
@@ -356,7 +350,6 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     crisis: null,
     director: startDirector(),
     escape: startEscape(),
-    heroAuto: false,
     nextId: 1,
   };
   const playerId = allocateId(state);
@@ -367,9 +360,6 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     generated.start[0] + 0.5, generated.start[1] + 0.5, HERO_SPEED, "You",
   );
   hero.background = "castaway"; // default until createCharacter
-  // Hero autonomy (#8): the idle delay runs from the start, so he
-  // waits for the player's first tap instead of wandering off at step 0.
-  hero.decideStep = HERO_IDLE_STEPS;
   state.actors.push(hero);
   for (const spawn of spawnEntities(state.world)) {
     state.entities.push(makeEntity(allocateId(state), spawn.kind, spawn.x, spawn.y, spawn.tile, spawn.stocks));
