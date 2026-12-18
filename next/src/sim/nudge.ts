@@ -51,6 +51,7 @@ const THOUGHT: Readonly<Record<NudgeAct["t"], string>> = {
   do: "Maybe I should see to that.",
   make: "Maybe I should make something.",
   use: "Maybe I should use that.",
+  sleep: "I could do with a rest.",
 };
 
 function thought(events: SimEvent[], actor: ActorState, text: string): void {
