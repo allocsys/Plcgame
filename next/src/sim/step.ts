@@ -18,6 +18,7 @@ import type { BeatTriggerKind } from "../rules/beats.ts";
 import { dailyExtremes, expireCrisis } from "./crisis.ts";
 import { updateEscape } from "./escape.ts";
 import { updateMind } from "./mind.ts";
+import { updateCarrierMinds } from "./carrier-mind.ts";
 import { updateMood } from "./mood.ts";
 import { updatePartyCare } from "./party-care.ts";
 import { updateRelations } from "./relations.ts";
@@ -43,8 +44,9 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
     }
     applyCommand(state, command, events);
   }
-  // An accepted nudge whose lag has passed acts like the hero's own order.
-  for (const due of updateMind(state, events)) applyCommand(state, due, events);
+  // An accepted nudge whose lag has passed acts like the hero's own order,
+  // and so does a carrier's (plan.md 8b).
+  for (const due of [...updateMind(state, events), ...updateCarrierMinds(state)]) applyCommand(state, due, events);
   updateParty(state, events);
   updateInteract(state, events);
   updateMovement(state, events);
