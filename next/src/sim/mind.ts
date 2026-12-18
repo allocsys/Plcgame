@@ -12,6 +12,7 @@ import type { NudgeAct } from "../rules/mind.ts";
 import { STEPS_PER_DAY, ticksToSteps } from "../rules/time-scale.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
+import { discoverDaily } from "./hunch.ts";
 import { grantMood } from "./mood.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf } from "./state.ts";
@@ -59,6 +60,7 @@ function bodyEffects(state: SimState, hero: ActorState, events: SimEvent[]): voi
   }
   if (state.step % STEPS_PER_DAY !== NOON_STEP) return;
   if (stage >= 2) events.push({ type: "note", actor: hero.id, text: "You catch yourself muttering aloud." });
+  discoverDaily(state, hero, events);
   if (stage < 3) return;
   for (const mate of companionsOf(state)) {
     mate.rel.respect = Math.max(0, mate.rel.respect - NOTICE_RESPECT);
