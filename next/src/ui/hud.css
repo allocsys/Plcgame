@@ -16,39 +16,56 @@
   left: calc(env(safe-area-inset-left) + 12px);
   right: calc(env(safe-area-inset-right) + 12px);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
 }
 .hud-clock {
   background: var(--glass);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 99px;
-  padding: 7px 14px;
-  font: 600 15px var(--serif);
+  padding: 5px 12px;
+  font: 600 13px var(--serif);
   letter-spacing: 0.02em;
   text-shadow: 0 1px 8px #000;
   white-space: nowrap;
 }
 .hud-clock.fast { border-color: rgba(232, 176, 74, 0.65); color: var(--lamp); }
-.hud-follow {
-  margin-left: auto;
-  pointer-events: auto;
-  min-height: 44px;
-  min-width: 44px;
+/* Portrait ring: five vitals as arc segments, tap recenters or opens bars. */
+.hud-vitals {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
   padding: 0;
-  border-radius: 99px;
+  pointer-events: auto;
+  border: 0;
+  border-radius: 50%;
   background: var(--glass);
-  border: 1px solid rgba(232, 176, 74, 0.4);
   color: var(--lamp);
-  font-weight: 700;
-  font-size: 22px;
 }
-.hud-follow[hidden] { display: none; }
+.hud-vitals svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hud-vitals circle { fill: none; stroke-width: 5; }
+.hud-vitals-track { stroke: rgba(255, 255, 255, 0.14); }
+.hud-vitals-fill { stroke: #8fbf6f; }
+.hud-vitals-fill[data-state="low"],
+.hud-vitals-fill[data-state="critical"] { stroke: #e05a4a; }
+.hud-vitals-core {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(232, 217, 181, 0.85);
+  font-size: 22px;
+  line-height: 18px;
+  text-align: center;
+}
+.hud-vitals.detached .hud-vitals-core { background: none; }
 .hud-needs {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 56px);
+  top: calc(env(safe-area-inset-top) + 72px);
   left: calc(env(safe-area-inset-left) + 12px);
-  display: flex;
+  display: none;
   align-items: center;
   gap: 8px;
   min-height: 44px;
@@ -286,22 +303,22 @@
 /* Party strip: avatar chips on the left edge (plan.md 12.15). */
 .hud-party {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 108px);
-  left: calc(env(safe-area-inset-left) + 12px);
+  top: calc(env(safe-area-inset-top) + 70px);
+  left: calc(env(safe-area-inset-left) + 18px);
   display: grid;
-  gap: 6px;
+  gap: 2px;
 }
 .hud-party[hidden] { display: none; }
 .hud-party-chip {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   pointer-events: auto;
   color: var(--ink);
-  background: var(--glass);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: none;
+  border: 0;
   border-radius: 50%;
 }
 .hud-party-avatar {
@@ -328,6 +345,7 @@
   border: 2px solid rgba(10, 18, 14, 0.9);
 }
 .hud-party-main { display: none; }
+.hud-party .hud-party-avatar { width: 28px; height: 28px; border-width: 2px; font-size: 14px; }
 .hud-party-chip[data-state="low"] { border-color: #e05a4a; }
 .hud-party-chip[data-state="dead"] { opacity: 0.55; }
 .hud-party-stance {
