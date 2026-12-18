@@ -84,7 +84,7 @@ test("the cooldown is hard: no second gift for three days, and asking costs noth
 
   state.step += GIFT_COOLDOWN_STEPS;
   hero.mind.strain = 0;
-  const later = step(state, ask(hero, "int"));
+  const later = step(state, ask(hero, "will")); // 4 after the first gift, under the cap
   assert.ok(!hasNote(later, "so soon"), "the cooldown is over");
   assert.equal(hero.mind.recent.length, 2, "the second gift was weighed");
 });
