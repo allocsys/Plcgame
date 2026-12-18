@@ -10,7 +10,7 @@ import type { Command } from "../sim/commands.ts";
 import type { ActorId } from "../sim/state.ts";
 
 export function toNudge(command: Command, hostId: ActorId, active: boolean): Command {
-  if (!active || command.actor !== hostId) return command;
+  if (!active || !("actor" in command) || command.actor !== hostId) return command;
   switch (command.kind) {
     case "moveTo":
       return { kind: "nudge", actor: command.actor, nudge: "go", x: command.x, y: command.y };
