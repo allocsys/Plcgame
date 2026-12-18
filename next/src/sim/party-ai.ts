@@ -28,6 +28,7 @@ import { interruptAction, startAction, validateAction } from "./actions.ts";
 import type { SimEvent } from "./events.ts";
 import { approachPoint } from "./interact.ts";
 import { bestFood, countOf, rawCount } from "./inventory.ts";
+import { mealPick } from "./meals.ts";
 import { clearMovement, startMove } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
 import { campDuplicate } from "./camp.ts";
@@ -56,7 +57,7 @@ const ACT_KINDS: Readonly<Record<string, readonly string[]>> = {
   hut: ["shelter"], expand: ["shelter"], insulate: ["shelter"],
   hearth: ["firepit"], stash: ["storage"], retrieve: ["storage"],
   plant: ["garden"], harvest: ["garden"], climb: ["lookout"],
-  search: ["site"],
+  search: ["site"], dry: ["rack"], collect: ["rack"],
 };
 const GATHER_ACTS = ["fish", "hunt", "forage", "chop", "gather", "dig"];
 const LABELS: Record<string, string> = {
@@ -170,7 +171,9 @@ export function jobForAct(
 ): Job | null {
   const base: Job = { act, score, reason, ordered: opts.ordered, item: opts.item };
   if (act === "eat") {
-    return readyFood(actor) || bestFood(actor) ? base : null;
+    if (!readyFood(actor) && !bestFood(actor)) return null;
+    // What would turn soonest goes first (todo #22).
+    return { ...base, item: base.item ?? mealPick(state, actor, false) ?? undefined };
   }
   if (act === "drink") {
     if (actor.water.clean > 0 || actor.water.dirty > 0) return base;
