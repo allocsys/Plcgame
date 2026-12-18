@@ -49,8 +49,8 @@ test("three failed hunts teach enough stealth to sneak (todo #16)", () => {
   const hero = state.actors[0];
   assert.ok(hero);
   hero.skillXp.sneaking = three;
-  order(state, animalOf(state, "boar"));
-  assert.equal(isSneaking(state, hero), true, "a boar tap now creeps");
+  order(state, animalOf(state, "deer"));
+  assert.equal(isSneaking(state, hero), true, "a game tap now creeps");
 });
 
 test("only a hunt sneaks: foraging a nest or crabs does not", () => {
