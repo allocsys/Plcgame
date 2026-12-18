@@ -37,7 +37,7 @@ test("suspicion: unaware host stays quiet, uneasy host mutters at noon", () => {
   const quiet = createState(7);
   assert.ok(!notes(run(quiet, STEPS_PER_DAY / 2 + 2)).some((t) => t.includes("muttering")));
   const uneasy = createState(7);
-  (uneasy.actors[0] as ActorState).mind.suspicion = STAGE_AT[0] + 5;
+  (uneasy.actors[0] as ActorState).mind.suspicion = STAGE_AT[0] + 15; // decay over half a day must not drop a stage
   assert.ok(notes(run(uneasy, STEPS_PER_DAY / 2 + 2)).some((t) => t.includes("muttering")));
 });
 
