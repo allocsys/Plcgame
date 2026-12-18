@@ -128,7 +128,14 @@ export function drawTargetMarker(x: Ctx, p: Point, s: number, t: number): void {
   ell(x, p.x, p.y, 1.4 * s, 0.8 * s, "rgba(232,176,74,.9)");
 }
 
-// A companion's name tag over their head (Slice 4): a dark pill
+// Companions get only a small shirt-colour dot over the head (todo #9):
+// the big name pill covered the world. Names live in the Party sheet.
+export function drawPartyDot(x: Ctx, p: Point, s: number, color: string): void {
+  ell(x, p.x, p.y - 22 * s, 2.6 * s, 2.6 * s, "rgba(10,18,14,.72)");
+  ell(x, p.x, p.y - 22 * s, 1.8 * s, 1.8 * s, color);
+}
+
+// A newcomer's name tag over their head (Slice 4): a dark pill
 // with a colour chip matching their shirt, so the party reads at
 // phone size. Text is measured when the canvas supports it.
 const nameWidthCache = new Map<string, number>();
