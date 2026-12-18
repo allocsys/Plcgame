@@ -5,7 +5,7 @@
 // need beats it, no cost). One RNG draw per nudge, from state.rng.
 // Acting on an accepted thought is sim/mind.ts's job.
 
-import { openness, acceptChance, addStrain, addSuspicion, clashSuspicion, nudgeCost,
+import { openness, acceptChance, addStrain, addSuspicion, clashSuspicion, nudgeCost, CLASH_FIT,
   nudgeLagSteps, recordNudge, stageOf, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
@@ -89,12 +89,16 @@ export function applyNudge(
   const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
   const repeat = mind.recent.some((r) =>
     r.kind === c.nudge && r.target === target && state.step - r.step < recentSteps);
-  const answer = roll < chance ? "accept" : fit >= DEFER_FIT ? "defer" : "resist";
+  // Suspicious (stage 3+): he tests a thought that clashes with his
+  // nature and refuses it the first time; insisting gets a normal roll.
+  const testing = stage >= 3 && fit < CLASH_FIT && !repeat;
+  const answer = testing ? "resist"
+    : roll < chance ? "accept" : fit >= DEFER_FIT ? "defer" : "resist";
 
   if (answer === "resist") {
     addStrain(mind, cost);
     addSuspicion(mind, RESIST_SUSPICION);
-    thought(events, actor, "No... not now.");
+    thought(events, actor, testing ? "Where did that come from? No." : "No... not now.");
   } else {
     addStrain(mind, answer === "defer" ? cost / 2 : cost);
     addSuspicion(mind, clashSuspicion(fit, mind.strain));
