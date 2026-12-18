@@ -7,6 +7,8 @@ import { clamp } from "./bonds.ts";
 import type { DiscoveryState, MindPath } from "./discovery.ts";
 import { MIND_PATHS, PATH_ACCEPT, cleanDiscovery, knowsVoice, startDiscovery } from "./discovery.ts";
 import { cleanKnown } from "./hunch.ts";
+import type { InfectionState } from "./infection.ts";
+import { cleanInfection, startInfection } from "./infection.ts";
 import { perStep, ticksToSteps } from "./time-scale.ts";
 
 export type NudgeKind = "go" | "do" | "make" | "use" | "sleep" | "suggest" | "hush" | "hunch" | "insight" | "gift";
@@ -82,10 +84,11 @@ export interface MindState {
   lastGift: number | null; // step the last Gift landed, null if never (hard cooldown)
   known: string[]; // gated recipes he has thought of (hunch or unaided)
   discovery: DiscoveryState; // the Discovery branch (plan.md section 8)
+  infection: InfectionState; // seeded or carrier of the voice (plan.md 8b)
 }
 
 export function startMind(): MindState {
-  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery() };
+  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery(), infection: startInfection() };
 }
 
 export function stageOf(suspicion: number): MindStage {
@@ -248,5 +251,6 @@ export function cleanMind(value: unknown): MindState {
     lastGift: typeof raw.lastGift === "number" && Number.isFinite(raw.lastGift) ? raw.lastGift : null,
     known: cleanKnown(raw.known),
     discovery: cleanDiscovery(raw.discovery),
+    infection: cleanInfection(raw.infection),
   };
 }
