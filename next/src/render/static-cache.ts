@@ -76,6 +76,8 @@ export function* staticCacheSteps(
   sx.fillRect(0, 0, v.width, v.height);
   sx.setTransform(1, 0, 0, 1, 0, 0);
   const bands: Band[] = [];
+  // One-pixel canvas the scene is read into to flush its pending draws.
+  let scratch: HTMLCanvasElement | null = null;
   for (let band = 0; band <= w + h - 2; band++) {
     const i0 = Math.max(0, band - (h - 1));
     const i1 = Math.min(w - 1, band);
@@ -108,6 +110,16 @@ export function* staticCacheSteps(
     // tiles twice: canvas draws are deferred until first use, and this
     // copy rasterizes the band in the frame that built it.
     sx.drawImage(canvas, Math.round(x0 * scale), Math.round(y0 * scale));
+    // The scene's copy of this band is still pending, and the scene would
+    // raster all of them on its first visible blit: one 200-400 ms frame at
+    // 4x throttle. Read one pixel back so each band's copy lands in the
+    // frame that built it, which is what makes a spread-out build spread out.
+    try {
+      scratch ??= makeCanvas(1, 1);
+      scratch.getContext("2d")?.drawImage(scene, 0, 0, 1, 1, 0, 0, 1, 1);
+    } catch {
+      // Best effort: the raster still happens, only later.
+    }
     bands.push({ canvas, x0, y0, x1, y1, water, tall });
     yield;
   }
