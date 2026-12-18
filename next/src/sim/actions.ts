@@ -84,7 +84,8 @@ export function startAction(
   const skillLevel = action.skill ? skillLevelFromXp(actor.skillXp[action.skill]) : 0;
   const totalSteps = Math.max(1, Math.round(
     actionDurationSteps(action, skillLevel, paceInputs(state, actor)) *
-    toolDurationShare(actor.tools, actionId, action.oldTicks)));
+    toolDurationShare(actor.tools, actionId, action.oldTicks) /
+    strainWorkFactor(actor.mind.strain))); // a strained host works slower (plan.md 5)
   const key = keptKey(actionId, target);
   const banked = action.keepProgress ? (actor.keptProgress[key] ?? 0) : 0;
   delete actor.keptProgress[key];
