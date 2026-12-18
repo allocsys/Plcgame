@@ -1,6 +1,8 @@
 // Short messages above the bottom bar: they fade 3 s after the
 // last change. DOM is written only when the lines change.
 
+import { parseFeedTag } from "./feed-tag.ts";
+
 const FADE_MS = 3000;
 
 export function createToasts(): { element: HTMLElement; show(lines: string[]): void } {
@@ -17,7 +19,19 @@ export function createToasts(): { element: HTMLElement; show(lines: string[]): v
       element.replaceChildren(...lines.map((line) => {
         const node = document.createElement("div");
         node.className = "hud-message";
-        node.textContent = line;
+        const tag = parseFeedTag(line);
+        if (!tag) {
+          node.textContent = line;
+          return node;
+        }
+        node.style.borderLeft = `3px solid ${tag.colour}`;
+        if (tag.name) {
+          const who = document.createElement("span");
+          who.className = "hud-message-who";
+          who.style.color = tag.colour;
+          who.textContent = tag.name;
+          node.append(who, ` ${tag.text}`);
+        } else node.textContent = tag.text;
         return node;
       }));
       element.classList.remove("faded");

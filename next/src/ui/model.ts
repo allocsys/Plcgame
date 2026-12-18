@@ -15,6 +15,7 @@ import { useAction } from "../sim/validate.ts";
 import { toolDef } from "../rules/tools.ts";
 import { garmentDef } from "../rules/gear.ts";
 import { taskLabel } from "../sim/party-ai.ts";
+import { stripFeedTag } from "./feed-tag.ts";
 
 // ---- Top line: day, clock, weather, speed mark ----
 
@@ -290,7 +291,8 @@ export function journalModel(state: SimState, feed: string[]): string[] {
     .map((entry) => `Day ${entry.day} — ${entry.text}`);
   // Narration lands in both the journal and the feed; show it once.
   const journaled = new Set(journal.map((entry) => entry.text));
-  const rest = [...feed].reverse().filter((line) => !journaled.has(line));
+  const rest = [...feed].reverse().map((line) => stripFeedTag(line))
+    .filter((line) => !journaled.has(line));
   return [...(memory ? [`Memory: ${memory}`] : []), ...entries, ...rest];
 }
 
