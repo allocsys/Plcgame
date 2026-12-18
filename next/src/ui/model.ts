@@ -4,6 +4,7 @@
 // for any of it (plan.md 2.3); there is no lock to model.
 import { buildStoryMemory } from "../director/memory.ts";
 import { ITEMS, itemDef, waterCap } from "../rules/items.ts";
+import type { ItemDef } from "../rules/items.ts";
 import type { NeedsState } from "../rules/needs.ts";
 import { LOW } from "../rules/needs.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
@@ -159,12 +160,45 @@ export function actionModel(actor: ActorState): ActionModel | null {
 
 // ---- Bag ----
 
+// Rail tabs of the bag sheet (todo #24, variant C).
+export type BagGroup = "food" | "materials" | "tools" | "worn";
+
+export const BAG_GROUPS: { id: BagGroup; label: string; glyph: string }[] = [
+  { id: "food", label: "Food", glyph: "\u{1F356}" },
+  { id: "materials", label: "Materials", glyph: "\u{1FAB5}" },
+  { id: "tools", label: "Tools", glyph: "\u{1F527}" },
+  { id: "worn", label: "Worn", glyph: "\u{1F9E5}" },
+];
+
 export interface BagRow {
   item: string;
   name: string;
   count: number;
   // "Eat" / "Light" / "Treat" when the item has a direct use.
   useLabel: string | null;
+  group: BagGroup;
+  // The name without any (worn) / (N uses) suffix, and that suffix as a line.
+  title: string;
+  sub: string | null;
+}
+
+// Carried things that are used rather than spent as materials.
+const TOOLISH = new Set([
+  "arrows", "spear", "mirror", "snare", "fishtrap", "torch", "medicine",
+  "flask", "pot", "shell",
+]);
+
+function itemBagGroup(item: string, useAction: string | undefined): BagGroup {
+  const def = itemDef(item);
+  if (def?.eat) return "food";
+  if (useAction === "wear") return "worn";
+  if (TOOLISH.has(item) || def?.holds) return "tools";
+  return "materials";
+}
+
+function itemSub(def: ItemDef): string | null {
+  if (!def.eat) return null;
+  return def.eat.cooksTo ? `+${def.eat.gain} food · raw, cook first` : `+${def.eat.gain} food`;
 }
 
 export interface BagModel {
@@ -182,20 +216,27 @@ export function bagModel(actor: ActorState): BagModel {
     const count = actor.inv[item] ?? 0;
     if (count <= 0) continue;
     const use = useAction(item);
-    rows.push({ item, name: def.name, count, useLabel: use ? (USE_LABELS[use.action] ?? "Use") : null });
+    rows.push({
+      item, name: def.name, count, useLabel: use ? (USE_LABELS[use.action] ?? "Use") : null,
+      group: itemBagGroup(item, use?.action), title: def.name, sub: itemSub(def),
+    });
   }
   // Worn garments and held gear show too (S3-T3).
   for (const slot of ["body", "head"] as const) {
     const worn = actor.worn[slot];
-    if (worn) rows.push({ item: worn, name: `${itemDef(worn)?.name ?? worn} (worn)`, count: 1, useLabel: null });
+    if (worn) {
+      const title = itemDef(worn)?.name ?? worn;
+      rows.push({ item: worn, name: `${title} (worn)`, count: 1, useLabel: null, group: "worn", title, sub: "worn" });
+    }
   }
   for (const [tool, uses] of Object.entries(actor.tools)) {
-    if (uses > 0) rows.push({ item: tool, name: `${toolDef(tool)?.name ?? itemDef(tool)?.name ?? tool} (${uses} uses)`, count: 1, useLabel: null });
-    else if (uses === 0) rows.push({ item: tool, name: `${toolDef(tool)?.name ?? tool} (broken)`, count: 1, useLabel: null });
+    const title = toolDef(tool)?.name ?? itemDef(tool)?.name ?? tool;
+    if (uses > 0) rows.push({ item: tool, name: `${title} (${uses} uses)`, count: 1, useLabel: null, group: "tools", title, sub: `${uses} uses` });
+    else if (uses === 0) rows.push({ item: tool, name: `${toolDef(tool)?.name ?? tool} (broken)`, count: 1, useLabel: null, group: "tools", title, sub: "broken" });
   }
   // Anything carried that the table does not know still shows.
   for (const [item, count] of Object.entries(actor.inv)) {
-    if (count > 0 && !itemDef(item)) rows.push({ item, name: item, count, useLabel: null });
+    if (count > 0 && !itemDef(item)) rows.push({ item, name: item, count, useLabel: null, group: "materials", title: item, sub: null });
   }
   return {
     rows,
