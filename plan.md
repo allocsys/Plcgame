@@ -57,7 +57,7 @@ A nudge that fits is cheap. A nudge against his nature is expensive. A nudge whi
 - **Against nature or safety**: a coward told to charge a boar, going far from camp while freezing = near 0.
 
 **Acceptance** is roughly `clamp(0.10 + 0.55*fit + openness - strainPenalty - stagePenalty, 0.05, 0.95)`.
-`openness` comes from will, intuition and intelligence, and from trait modifiers. Exact scales are set in P1 from the real stat ranges.
+`openness` comes from `will`, `intuition` and `int` (the code's key for intelligence), and from trait modifiers. Exact scales are set in P1 from the real stat ranges.
 
 **Lag**: 1 to 3 seconds (20-60 steps), longer when strained or uneasy. He finishes an action that is past half progress before switching, unless the nudge is urgent.
 
@@ -188,13 +188,13 @@ Optional layers on top of the core loop. Each has a tunable cost in `rules/mind.
 
 **Echoes.** On a leap the new host gains a share of the dead host's skills (starting guess 25%, capped by parasite level) as dim memories, shown as sudden hunches ("he knows how to hold a spear"). A willing hand-over doubles the share. Taint carries over as well.
 
-**Omens.** The voice moves the world instead of the host: a bird flushes toward a berry bush, a branch falls, a fish splashes, a trail of tracks shows up.
+**Signs.** The voice moves the world instead of the host: a bird flushes toward a berry bush, a branch falls, a fish splashes, a trail of tracks shows up.
 
 - Costs focus, no strain. Suspicion only grows if repeated or seen at odd moments by companions.
 - Only things that really exist, within range of the host, with a cooldown.
 - The hero reads an omen as his own discovery, so it enters his decision as a Go or Do candidate with a high `fit` bonus.
 
-**Dreams.** Nudging a sleeping host costs 0.5x strain and 0.5x suspicion, with an acceptance bonus. It lands on waking as an urge ("he wakes thinking of the north shore") and expires after a few game hours. One dream per night. Hunches and Insights are best placed here. Too many dreams cause the odd-dream tell at the Uneasy stage.
+**Whispered dreams.** Nudging a sleeping host costs 0.5x strain and 0.5x suspicion, with an acceptance bonus. It lands on waking as an urge ("he wakes thinking of the north shore") and expires after a few game hours. One dream per night. Hunches and Insights are best placed here. Too many dreams cause the odd-dream tell at the Uneasy stage.
 
 **Overshadow.** Emergency control of a carrier for 5-10 seconds (100-200 steps), using the direct command layer and skipping accept or resist.
 
@@ -235,10 +235,10 @@ Triggers on day N or through an infected visitor. Optional, hard mode or by sett
 
 Design rule: keep the command layer, add an influence layer above it.
 
-- **State**: `hero.mind = { strain, suspicion, residue, stage, path, recent: [last N nudges] }`. Save version bump with a migration (older saves load as Unaware, zero strain).
+- **State**: `hero.mind = { strain, suspicion, residue, stage, path, recent: [last N nudges] }`. Backfilled in `parseSave` at save version 1, with no version bump (the repo's pattern, see section 14). Older saves load as Unaware, zero strain.
 - **Parasite state** (run level, survives the host): `state.parasite = { level, xp, focus, tone, branches, perks, taint, hosts, echoes, debt, carriers: [actor ids with stage], adrift: { sinceStep } | null }`. Reuses `tookOver` for the swap. Older saves load at level 1, no taint, not adrift. Formulas in `rules/mind.ts`, flow in `sim/succession.ts`, a hook where the hero dies.
 - **Commands**: new `nudge` command. Existing `doAction`, `interact`, `craft`, `use`, `moveTo` stay as the internal layer used by autonomy, companions and tests.
-- **Direct-control flag**: a sim flag, `true` in tests (so the many sim tests that drive the hero directly keep working), `false` in the app.
+- **Direct-control flag**: reuse the existing `state.heroAuto` (true only in the real app, false in tests and scenarios), so the many sim tests that drive the hero directly keep working.
 - **Decision hook**: nudges add a weighted candidate in the hero's decision (`party-decide.ts` Work list / `hero-leads.ts`), so autonomy and inspiration resolve in one place.
 - **New files** (each under 400 lines, no use of the banned words in `src`): `rules/mind.ts` (constants and pure formulas), `sim/mind.ts` (per-step decay and effects), `sim/nudge.ts`, `sim/inspire-fit.ts`, `rules/revelations.ts`, `sim/discovery.ts`, `ui/hud-mind.ts`, `ui/hud-discovery.ts`.
 - **UI** (the rail menus from #312-#314 carry over, only the verbs change):
@@ -250,7 +250,8 @@ Design rule: keep the command layer, add an influence layer above it.
 
 ## 10. Roadmap (one PR per item, branches only)
 
-- **P0 Audit** (read-only, short addendum to this file): trace the hero decision pipeline and every place a hero command is issued (`input.ts`, `main.ts`, HUD callbacks, wheel). Decide the exact intercept point.
+- **P0 Audit**: done, see section 14.
+- **P0b Make room** (no behaviour change): extract `applyCommand` from `step.ts` and `candidates()` from `party-decide.ts` into new files, both at the 400-line cap. Add the cap-safe hook points listed in section 14.
 - **P1 Mind state**: `hero.mind`, save migration, `rules/mind.ts` formulas, tests. No behaviour change.
 - **P2 Nudge command and hook**: accept / defer / resist / override, behind the direct-control flag, tests across stats.
 - **P3 Input flip**: taps, wheel, bag and craft create nudges; Hush; thought lines; wording. Autonomy-only baseline test must pass first.
@@ -260,8 +261,8 @@ Design rule: keep the command layer, add an influence layer above it.
 - **P7 Discovery branch**: the four approaches, Hostile, outcomes and ongoing modifiers.
 - **P7b Growth and succession** (section 8a): parasite xp and levels, perk effects, host death, Adrift window, leap roll, willing hand-over, expulsion, taint, end screen. Seed tests: leap success by level, no-host fade, save migration, level and taint carry over.
 - **P7c Recruiting and infection** (section 8b): `mind` generalises from `hero.mind` to `actor.mind`, nudges get a target host, `rules/infection.ts` and `sim/infection.ts` (contact, incubation, stages, cap, upkeep), carrier leap, charisma-recruit nudges. Seed tests: infection odds by will and bond, cap by level, carrier nudge resolves like the hero's, carrier leap needs no roll.
-- **P7d Focus, tone, omens** (section 8c): `focus` pool, voice tone and its thought-line wording, omens with range and cooldown. Seed tests: focus spend and regen, omen fit bonus, tone modifiers.
-- **P7e Dreams, overshadow, feeding, debt**: sleep-time nudges, emergency carrier control with blackout cost, emotion xp with diminishing returns, favors and collection. Tests: dream lands on waking, overshadow limits and aftermath, debt decay.
+- **P7d Focus, tone, signs** (section 8c): `focus` pool, voice tone and its thought-line wording, omens with range and cooldown. Seed tests: focus spend and regen, omen fit bonus, tone modifiers.
+- **P7e Whispered dreams, overshadow, feeding, debt**: sleep-time nudges, emergency carrier control with blackout cost, emotion xp with diminishing returns, favors and collection. Tests: dream lands on waking, overshadow limits and aftermath, debt decay.
 - **P7f Echoes, hive link, animal host, branches**: skill share on leap, shared strain and pooled nudges, dog carrier as a lifeboat, branch picks per tier. Tests: echo share by level, pooled acceptance cap, dog leap limits.
 - **P7g Rival voice and Purger**: contested nudges, the four rival options, purger spawn and purge, counters. Tests: contest outcomes by level and focus, purge removes a carrier.
 - **P8 Balance and onboarding**: first-day pacing, tutorial nudge, difficulty setting for suspicion rate, balance run.
@@ -275,7 +276,7 @@ Design rule: keep the command layer, add an influence layer above it.
 - **Mobile readability.** Thought bubbles and the mind gauge must not crowd the HUD (ring HUD, rail sheets).
 - **LLM cost.** No extra calls: discovery and thought flavour batch into the normal turn call.
 - **Determinism.** All rolls use `state.rng`; replays and hashes must stay stable.
-- **Save compatibility.** Migration plus tests (existing "newer, unknown and corrupt saves fail safely" test stays green).
+- **Save compatibility.** Backfill in `parseSave` plus tests (existing "newer, unknown and corrupt saves fail safely" test stays green).
 
 ## 12. Open questions
 
@@ -303,3 +304,77 @@ Design rule: keep the command layer, add an influence layer above it.
 - Charisma and infection are two working recruit paths with different costs, and a carrier works as a safe host.
 - Each extra mechanic in section 8c is optional, covered by seed tests, and has a tunable cost in `rules/mind.ts`.
 - All checks green: `check`, perf jobs, balance test.
+
+## 14. P0 audit (2026-12-18, read-only, against main before #312-#314)
+
+The rail PRs change the sheets but not the command flow, so this holds. Counts are from searches and are lower bounds.
+
+### 14.1 Where input becomes a command (the intercept)
+
+Everything reaches the sim as a `Command` through `enqueueCommand`. The UI passes through `hud` `onCommand`, and the map through `main.ts`.
+
+| Source | Today | Becomes |
+|---|---|---|
+| `main.ts` `onTap`: thing | `interact` (obvious action) | Do nudge |
+| `main.ts` `onTap`: ground | `moveTo` | Go nudge |
+| `main.ts` `onTap`: actor | opens self or companion wheel | same, items change |
+| `onLongPress` thing | entity wheel from `pick.ts`, items are `interact` with an action | Do nudges |
+| Self wheel (`wheel-model.ts`) | `sleep`, `stop`, `doAction` drink, Bag and Craft sheets | Sleep nudge, Hush, Drink nudge |
+| Companion wheel | `propose` feed and rest, `stance` | suggestions to the hero (#15 manager) |
+| Stop button (`hud.ts`) | `stop` | Hush |
+| Bag row | `use` | Use nudge |
+| Craft row | `craft` | Make nudge |
+| Party sheet (`hud-party.ts`) | `delegate`, `delegateAll`, `shareJobs`, `queueJob`, `stance`, `propose`, `recruit`, `invite`, `dismiss`, `shareFood` | suggestions to the hero, resolved by his leading and charisma |
+| `ration`, `crisis`, `launchRaft`, `boardRescue`, `dismissRescue` | direct hero-only commands | **decision needed** (see 14.6) |
+| `createCharacter`, menu, New game | direct | stay direct (not game-world actions) |
+| Journal `say` | director free text | unchanged for now |
+
+The intercept is one place: a new `nudge` command in `applyCommand`, plus the callers above emitting it when `state.heroAuto` is true.
+
+### 14.2 Order of work inside `step()`
+
+Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then the rest, and `promoteNext` near the end.
+
+- Add `updateMind` **between the commands and `updateParty`**, so strain, suspicion, lag timers and nudge resolution happen before this beat's decision. `updateMood` stays after, so strain can drain mood.
+- Today **any hero command clears `hero.task` and restarts the idle delay** (`step.ts`), and `setOrder` clears the task. A nudge must do neither. It goes into `hero.mind.pending` and enters `candidates()` in `party-decide.ts` as a weighted candidate.
+- Engaged actors are never interrupted by the decision loop. Accept, defer and resist need new "switch mid-job" rules (past half progress he finishes first).
+- `heroAutoHold` (menus open) already stops new jobs. Keep it, and decide whether a nudge from an open menu still lands.
+- Autonomy deliberately never sleeps on his own, because sleep speeds up time and was the player's call. Under nudges the Sleep nudge needs rules: acceptance, fast-forward while he sleeps, and whispered dreams only while asleep.
+
+### 14.3 Host, hero and leader are the same thing today
+
+`actors[0]` is the hero, the controlled character and the leader, and it is used across about 20 source files. Conduct, ration policy, crisis and relations hang off that leader.
+
+- Host succession can reuse `promoteNext` (splice to the front, reset relations, `tookOver`) and the mutiny swap. Neither lets the player choose who.
+- `promoteNext` runs the same step the hero dies. Adrift needs it gated on `state.parasite.adrift` and a host-pick sheet.
+- Carriers nudged directly need a host that is not the leader. Decide: the parasite's host is always `actors[0]` (swap on leap), or `state.parasite.hostId` is separate and leadership stays put. The first reuses most code, the second is cleaner for carriers.
+- While Adrift there is no controlled actor: camera (`renderer.ts` follows `actors[0]`), `heroId()` in `main.ts`, the HUD vitals ring and every "actor is dead" rejection need an Adrift mode.
+- Companion decision code is shared (`candidates()` takes any actor), so carrier nudges can use the same candidate hook.
+
+### 14.4 Collisions with what exists
+
+- **Dreams and omens already exist** as passive flavour: `rules/dreams.ts` (12 milestones, dream kinds, a prophetic dream, awake omens) and `state.escape.omens`, picked in `sim/mood.ts`. Section 8c extends these (renamed Whispered dreams and Signs), it does not replace them.
+- **Saves**: `SAVE_VERSION` and `STATE_VERSION` are 1, and `parseSave` backfills missing fields. Follow that: add `cleanMind` and `cleanParasite` there, no version bump. Keep the "newer, unknown or corrupt saves fail safely" test green.
+- **Stat keys** are `int`, `intuition`, `will`, `strength`, `endurance`, `dex` (`rules/bonds.ts`). `charisma()` and `leading()` are derived, not stats.
+- **Gift** (+1 stat) is a plain `actor.stats` edit. **Insight** reuses `sim/skill-xp.ts` `trainSkill`.
+- `state.heroAuto` already is the real-app-only flag (`startHeroAutonomy` in `main.ts`). Rename it only if cheap.
+
+### 14.5 Other files touched
+
+- **Events and wording**: `sim/events.ts`, `ui/model.ts` `eventMessage`, `platform/sounds.ts` (`playEventSounds`), and about 25 files with second-person text ("You ..."). The hero is named "You", and a new host needs a name and a voice line.
+- **Director**: `director/prompt.ts`, `validate.ts`, `fallback.ts`, `summary.ts`, `controller.ts` (maps events to triggers, including `tookOver`). Add thought and discovery fields to the normal call with template fallbacks.
+- **Render and HUD**: portrait ring (`hud-vitals.ts`), companion markers (#9), carrier marker, mind gauge (`hud-mind.ts`), host-pick and Discovery sheets, camera for Adrift.
+- **Tests**: many `tests/sim/*.test.ts` drive the hero with direct commands. They keep working with `heroAuto` false. `tools/balance.ts` drives `actors[0]` directly, so keep it and add a nudge-driven variant. The zero-nudge survival test builds on `tests/sim/hero-autonomy.test.ts`.
+- **Determinism**: all rolls from `state.rng`, and new state must be in `hashState` (`sim/hash.ts`).
+
+### 14.6 Decisions needed before P2
+
+1. Do leader decisions (`ration`, `crisis`, raft launch and boarding) stay direct, or become "he asks the voice" prompts that feed Debt?
+2. Is the host always `actors[0]` (swap on leap), or a separate `hostId`?
+3. How does Sleep and time speed-up work under nudges?
+4. Does a nudge from an open menu land, given `heroAutoHold`?
+5. Do mutiny and parasite succession interact (does the voice follow the leader, or stay with the old host)?
+
+### 14.7 Cap-safe changes (P0b)
+
+`step.ts` (400 lines) and `party-decide.ts` (near the 400 cap, `candidates()` is the largest part) cannot take more lines. Extract before adding: `applyCommand` to its own file, and `candidates()` to `party-candidates.ts`. No behaviour change, and the existing tests are the proof. Keep the repo guards: no `busy` or `lock` words in `src`.
