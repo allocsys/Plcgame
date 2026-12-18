@@ -18,6 +18,8 @@ export interface ParsedBatch {
   // The raw beat entries as sent, for the sim to re-validate
   // (and announce drops) on the command stream.
   rawBeats: unknown[];
+  // The optional Discovery lines as sent, still unknown data.
+  discoveryLines?: unknown;
 }
 
 export function parseBeatBatch(
@@ -48,6 +50,7 @@ export function parseBeatBatch(
     beats: validated.beats,
     dropped: [...dropped, ...validated.dropped],
     rawBeats,
+    ...(record.discoveryLines !== undefined ? { discoveryLines: record.discoveryLines } : {}),
   };
 }
 

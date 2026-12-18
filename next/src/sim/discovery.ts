@@ -9,9 +9,9 @@ import { clamp } from "../rules/bonds.ts";
 import {
   APPROACHES, APPROACH_PATH, DISCOVERY_WAIT_STEPS, FAIL_MOOD, FORGET_MOOD, FORGET_RESIDUE,
   HOSTILE_RETRY_STEPS, HOSTILE_SUSPICION, HOUR_STEPS, LOSE_LINE, OPEN_LINE, SCARE_MOOD,
-  SILENCE_LINE, SILENCE_SUSPICION, WIN_LINE, assess, triggerChance,
+  SILENCE_LINE, SILENCE_SUSPICION, WIN_LINE, assess, cleanLines, triggerChance,
 } from "../rules/discovery.ts";
-import type { Approach, Assessment, Profile } from "../rules/discovery.ts";
+import type { Approach, Assessment, DiscoveryState, Profile } from "../rules/discovery.ts";
 import { raiseResidue, stageOf } from "../rules/mind.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import { startPath } from "./discovery-costs.ts";
@@ -22,6 +22,23 @@ import { companionsOf } from "./state.ts";
 
 function note(events: SimEvent[], hero: ActorState, text: string): void {
   events.push({ type: "note", actor: hero.id, text });
+}
+
+// The director's line for this moment if it wrote one (used once), else
+// the template.
+function say(disc: DiscoveryState, key: string, template: string): string {
+  const line = disc.lines[key];
+  if (line === undefined) return template;
+  delete disc.lines[key];
+  return line;
+}
+
+// The director's batch of lines (command `discoveryLines`): replaces what
+// was waiting. Junk is dropped; the host's mind is the only place they live.
+export function applyDiscoveryLines(state: SimState, raw: unknown): void {
+  const hero = state.actors[0];
+  if (!hero || hero.dead) return;
+  hero.mind.discovery.lines = cleanLines(raw);
 }
 
 export function profileOf(state: SimState, hero: ActorState): Profile {
@@ -56,7 +73,7 @@ export function updateVoiceDiscovery(state: SimState, hero: ActorState, events: 
     disc.open = null;
     if (mind.path === "hostile") disc.lastFail = state.step;
     else mind.suspicion = Math.max(mind.residue, Math.min(mind.suspicion, SILENCE_SUSPICION));
-    note(events, hero, SILENCE_LINE);
+    note(events, hero, say(disc, "silence", SILENCE_LINE));
     return;
   }
   if (stageOf(mind.suspicion) < 4 || hero.asleep || state.step % HOUR_STEPS !== 0) return;
@@ -65,7 +82,7 @@ export function updateVoiceDiscovery(state: SimState, hero: ActorState, events: 
   if (nextFloat(state) >= triggerChance(hero.stats)) return;
   disc.open = state.step;
   mind.pending = null;
-  note(events, hero, OPEN_LINE);
+  note(events, hero, say(disc, "open", OPEN_LINE));
 }
 
 // The player's answer. Returns a reject reason, or null when the
@@ -87,7 +104,7 @@ export function applyDiscover(
     disc.lastFail = state.step;
     hero.mood = clamp(hero.mood - FAIL_MOOD, 0, 100);
     startPath(state, mind);
-    note(events, hero, LOSE_LINE[approach]);
+    note(events, hero, say(disc, `lose.${approach}`, LOSE_LINE[approach]));
     return null;
   }
   if (approach === "forget") {
@@ -103,6 +120,6 @@ export function applyDiscover(
     if (approach === "scare") hero.mood = clamp(hero.mood - SCARE_MOOD, 0, 100);
   }
   startPath(state, mind);
-  note(events, hero, WIN_LINE[approach]);
+  note(events, hero, say(disc, `win.${approach}`, WIN_LINE[approach]));
   return null;
 }

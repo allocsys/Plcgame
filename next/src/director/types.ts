@@ -18,6 +18,10 @@ export interface BeatBatch {
   // A line for the journal/message feed when the batch arrives.
   // Beats may also carry their own narration, shown when they fire.
   narration?: string;
+  // Optional words for the Discovery branch (rules/discovery.ts
+  // LINE_KEYS); only asked for while the host is near Aware. Unknown
+  // data: the sim cleans it.
+  discoveryLines?: unknown;
 }
 
 export type DirectorReason = "dawn" | "bigEvent";
@@ -55,6 +59,9 @@ export interface DirectorSummary {
   stocks: Record<string, number>;
   foodTotal: number;
   newcomerWaiting: boolean;
+  // The host may soon notice the voice: the prompt then asks for
+  // discoveryLines in this same call.
+  discoveryNear?: true;
   dog: string;
   fireLit: boolean;
   shipSightings: number;

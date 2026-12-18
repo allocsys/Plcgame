@@ -11,7 +11,7 @@ import { acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applySt
 import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeats } from "./beats.ts";
 import { resolveCrisis } from "./crisis.ts";
 import { applyNudge } from "./nudge.ts";
-import { applyDiscover } from "./discovery.ts";
+import { applyDiscoveryLines, applyDiscover } from "./discovery.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
@@ -60,6 +60,10 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
   }
   if (command.kind === "narrate") {
     applyNarrate(state, command.text, command.source, events);
+    return;
+  }
+  if (command.kind === "discoveryLines") {
+    applyDiscoveryLines(state, command.lines);
     return;
   }
   if (command.kind === "directorTrigger") {

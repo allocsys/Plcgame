@@ -199,6 +199,11 @@ export function createDirectorController(deps: DirectorControllerDeps): Director
     const parsed = parseBeatBatch(raw, {
       step: state.step, source, newcomerWaiting: state.newcomer !== null,
     });
+    // Discovery lines ride in the same answer (no extra call); the
+    // sim cleans them and falls back to its templates for any missing.
+    if (parsed.discoveryLines !== undefined) {
+      deps.enqueue({ kind: "discoveryLines", lines: parsed.discoveryLines });
+    }
     if (parsed.beats.length || parsed.narration) {
       // Raw beats go on the command stream: the sim re-validates
       // and announces drops; narration lands in the journal.
