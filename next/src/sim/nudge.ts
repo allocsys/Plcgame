@@ -40,6 +40,14 @@ function actOf(state: SimState, c: NudgeCommand): NudgeAct | string {
       return useAction(c.item) ? { t: "use", item: c.item } : `${c.item} has no direct use`;
     case "sleep":
       return { t: "sleep" };
+    case "suggest": {
+      if (!c.action) return "suggest needs an action";
+      const mate = c.who === undefined ? null : state.actors.find((a) => a.id === c.who);
+      if (c.who !== undefined && (!mate || mate.dead || mate === state.actors[0])) {
+        return "suggest needs a living companion";
+      }
+      return { t: "suggest", who: c.who ?? null, action: c.action, target: c.target ?? null, queue: c.queue === true };
+    }
     default:
       return "that kind of nudge is not ready yet";
   }
@@ -53,6 +61,7 @@ const THOUGHT: Readonly<Record<NudgeAct["t"], string>> = {
   make: "Maybe I should make something.",
   use: "Maybe I should use that.",
   sleep: "I could do with a rest.",
+  suggest: "Maybe they could lend a hand.",
 };
 
 function thought(events: SimEvent[], actor: ActorState, text: string): void {

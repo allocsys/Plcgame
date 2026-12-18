@@ -36,6 +36,12 @@ function toCommand(actor: number, act: NudgeAct): Command {
     case "make": return { kind: "craft", actor, recipe: act.recipe };
     case "use": return { kind: "use", actor, item: act.item };
     case "sleep": return { kind: "sleep", actor };
+    case "suggest": {
+      const target = act.target === null ? {} : { target: act.target };
+      return act.who === null
+        ? { kind: "delegateAll", actor, action: act.action, ...target }
+        : { kind: "delegate", actor: act.who, action: act.action, ...target, ...(act.queue ? { queue: true } : {}) };
+    }
   }
 }
 
