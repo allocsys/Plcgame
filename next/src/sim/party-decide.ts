@@ -250,6 +250,14 @@ function heroAutonomous(state: SimState, hero: ActorState): boolean {
   return state.step >= hero.decideStep;
 }
 
+// Switch hero autonomy on for a real game (boot or load); the idle
+// delay starts now, so he waits for the player's first tap.
+export function startHeroAutonomy(state: SimState): void {
+  state.heroAuto = true;
+  const hero = heroOf(state);
+  if (hero) hero.decideStep = state.step + HERO_IDLE_STEPS;
+}
+
 // The per-step companion update, before movement/actions advance:
 // finished tasks clear and re-decide at once (urgent needs and
 // queued jobs between jobs), engaged companions are left alone -- a
