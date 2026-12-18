@@ -34,9 +34,9 @@ test("toNudge: delegate and delegateAll become suggestions only in a real game",
 test("a suggestion is rejected for a missing action or a non-companion", () => {
   const { state, hero } = party();
   const events = step(state, [{ kind: "nudge", actor: hero.id, nudge: "suggest", who: 999, action: "chop" }]);
-  assert.ok(events.some((e) => e.type === "rejected"), "unknown companion");
+  assert.ok(events.some((e) => e.type === "commandRejected"), "unknown companion");
   const none = step(state, [{ kind: "nudge", actor: hero.id, nudge: "suggest", who: hero.id, action: "chop" }]);
-  assert.ok(none.some((e) => e.type === "rejected"), "the host is not a companion");
+  assert.ok(none.some((e) => e.type === "commandRejected"), "the host is not a companion");
   assert.equal(hero.mind.pending, null);
 });
 
