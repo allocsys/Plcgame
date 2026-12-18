@@ -7,6 +7,7 @@ import { ITEMS, RECIPES, itemDef, recipeNeeds } from "../rules/items.ts";
 import { BUILDINGS, TENT_EXPAND, TENT_INSULATE } from "../rules/buildings.ts";
 import { TOOLS, repairCost } from "../rules/tools.ts";
 import { buildingNear } from "../sim/camp.ts";
+import { notThoughtOf } from "../sim/hunch.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
 import { craftAction, validateAction } from "../sim/validate.ts";
 
@@ -138,16 +139,18 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     const reason = craft
       ? validateAction(state, actor, craft.action, undefined, craft.item)
       : "unknown recipe";
+    // A recipe the host has not thought of yet: no cost chips, one plain note.
+    const unthought = notThoughtOf(state, actor, entry.recipe) !== null;
     return {
       index,
       row: {
         recipe: entry.recipe,
         name: entry.name,
         costText: costText(entry.cost),
-        ready: reason === null,
-        note: reason,
+        ready: reason === null && !unthought,
+        note: unthought ? "Not thought of yet" : reason,
         group: craftGroup(entry.recipe),
-        chips: costChips(entry.cost, actor.inv),
+        chips: unthought ? [] : costChips(entry.cost, actor.inv),
       } satisfies CraftRow,
     };
   });

@@ -37,3 +37,21 @@ test("craft chips: need vs have per ingredient, short ones flagged", () => {
   const rich = craftModel(state, hero).find((r) => r.recipe === "campfire");
   assert.ok(rich?.chips.every((c) => c.have >= c.need));
 });
+
+test("craft sheet: gated recipes read 'Not thought of yet' for an auto host until known", () => {
+  const state = createState(3);
+  const hero = state.actors[0];
+  assert.ok(hero);
+  hero.inv = { wood: 9, leaves: 9 };
+  const free = craftModel(state, hero).find((r) => r.recipe === "shelter");
+  assert.ok(free && free.note !== "Not thought of yet", "direct play is never gated");
+  state.heroAuto = true;
+  const gated = craftModel(state, hero).find((r) => r.recipe === "shelter");
+  assert.ok(gated);
+  assert.equal(gated.ready, false);
+  assert.equal(gated.note, "Not thought of yet");
+  assert.deepEqual(gated.chips, []);
+  hero.mind.known.push("shelter");
+  const known = craftModel(state, hero).find((r) => r.recipe === "shelter");
+  assert.ok(known && known.note !== "Not thought of yet");
+});
