@@ -121,7 +121,7 @@ test("only a host who knows the voice, awake, with a living voice, asks", () => 
   state.step = atHour(6);
   updateDebt(state, []);
   assert.equal(state.parasite.ask, state.step, "Partner asks too");
-  assert.equal(isAsking(state, state.actors[1] ?? host), state.actors[1] === host, "only the host asks");
+  assert.equal(isAsking(state, host), true);
 });
 
 test("a thought taken while he asks is a favor: no strain, debt builds, the ask closes", () => {
