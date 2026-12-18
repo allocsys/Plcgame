@@ -1,78 +1,23 @@
-import { interruptAction, startAction, updateActions, validateAction } from "./actions.ts";
-import { updateAnimals } from "./animals.ts";
-import { updateFires } from "./fire.ts";
-import { updateCamp, updateDiscovery } from "./sites.ts";
+import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { coverFor } from "./camp.ts";
-import { approachPoint, updateInteract } from "./interact.ts";
-import { updateSpoilage } from "./inventory.ts";
+import { approachPoint } from "./interact.ts";
 import { craftAction, useAction } from "./validate.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
-import { clearMovement, startMove, updateMovement } from "./movement.ts";
-import { updateNeeds, wakeActor } from "./needs.ts";
-import { updatePredatorsAndDog } from "./predators.ts";
-import { dismissNewcomer, inviteNewcomer, promoteNext, recruitCandidate, updateArrivals } from "./companions.ts";
-import { updateParty } from "./party-turn.ts";
+import { clearMovement, startMove } from "./movement.ts";
+import { wakeActor } from "./needs.ts";
+import { dismissNewcomer, inviteNewcomer, recruitCandidate } from "./companions.ts";
 import { acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance, dismissCompanion, enqueueJob, propose } from "./party-orders.ts";
-import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeats, updateDirector } from "./beats.ts";
-import type { BeatTriggerKind } from "../rules/beats.ts";
-import { dailyExtremes, expireCrisis, resolveCrisis } from "./crisis.ts";
-import { updateEscape } from "./escape.ts";
-import { updateMood } from "./mood.ts";
+import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeats } from "./beats.ts";
+import { resolveCrisis } from "./crisis.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
-import { updatePartyCare } from "./party-care.ts";
-import { recordConduct, setRationPolicy, shareSuppliesWith, updateRelations } from "./relations.ts";
+import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
 import { HERO_IDLE_STEPS, STANCES } from "../rules/companions.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
 
-export function step(state: SimState, commands: Command[]): SimEvent[] {
-  const events: SimEvent[] = [];
-  // The tale is over (S6-T1 part B): the world freezes on the
-  // end screen; only the director may still narrate.
-  if (state.escape.over) {
-    for (const command of commands) {
-      if (command.kind === "narrate") applyNarrate(state, command.text, command.source, events);
-      else reject(events, command as { kind: unknown }, "The tale is over.");
-    }
-    return events;
-  }
-  let directorTriggers: BeatTriggerKind[] | null = null;
-  for (const command of commands) {
-    if (command.kind === "directorTrigger" &&
-        ["discovery", "ship", "bigEvent"].includes(command.trigger)) {
-      (directorTriggers ??= []).push(command.trigger);
-    }
-    applyCommand(state, command, events);
-  }
-  updateParty(state, events);
-  updateInteract(state, events);
-  updateMovement(state, events);
-  updateAnimals(state);
-  updatePredatorsAndDog(state, events);
-  updateActions(state, events);
-  updateDiscovery(state, events);
-  updateCamp(state, events);
-  updateFires(state, events);
-  updateSpoilage(state, events);
-  updateNeeds(state, events);
-  updateRelations(state, events);
-  updatePartyCare(state, events);
-  updateMood(state, events);
-  updateEscape(state, events);
-  dailyExtremes(state, events);
-  expireCrisis(state, events);
-  updateArrivals(state, events);
-  promoteNext(state, events);
-  updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
-  state.step += 1;
-  return events;
-}
-
-const NO_TRIGGERS: readonly BeatTriggerKind[] = [];
-
-function reject(events: SimEvent[], command: { kind: unknown; actor?: unknown }, reason: string): void {
+export function reject(events: SimEvent[], command: { kind: unknown; actor?: unknown }, reason: string): void {
   const actor = typeof command.actor === "number" ? command.actor : null;
   events.push({ type: "commandRejected", actor, commandKind: String(command.kind), reason });
 }
@@ -91,7 +36,7 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
-function applyCommand(state: SimState, command: Command, events: SimEvent[]): void {
+export function applyCommand(state: SimState, command: Command, events: SimEvent[]): void {
   // Director commands have no actor (Slice 5); handle them before
   // the actor lookup so they work even with the hero down.
   if (command.kind === "scheduleBeats") {
