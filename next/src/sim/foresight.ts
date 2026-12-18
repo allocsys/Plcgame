@@ -15,6 +15,7 @@ import {
 import { costMissing, itemDef } from "../rules/items.ts";
 import { TOOLS, hasTool } from "../rules/tools.ts";
 import { benchNear, buildingsOf } from "./camp.ts";
+import { foodSourceJobs } from "./food-foresight.ts";
 import { countOf } from "./inventory.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
 import { campCentre, dist, jobForAct, nearestLitFire } from "./party-ai.ts";
@@ -98,5 +99,7 @@ export function foresightJobs(
       add(jobForAct(state, actor, "fire", 72 + edge, `${why}: a fire before dark`));
     }
   }
+  // Local food running low: a new source, chosen to suit the person (todo #23).
+  for (const job of foodSourceJobs(state, actor, ctx.partySize, foresight)) add(job);
   return out;
 }
