@@ -13,6 +13,7 @@ import { leapOdds } from "./adrift.ts";
 import { promoteActor } from "./companions.ts";
 import { COMPANION_SPEED } from "./constants.ts";
 import type { SimEvent } from "./events.ts";
+import { enterHost, takeTaint } from "./host-change.ts";
 import { clearMovement } from "./movement.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -40,12 +41,13 @@ export function tryExpel(state: SimState, host: ActorState, events: SimEvent[]):
   if (!target) return false;
   const parasite = state.parasite;
   if (nextFloat(state) >= expelChance(host.stats, parasite.level)) return false;
+  takeTaint(state, host);
   parasite.xp = expelXp(parasite.xp, parasite.level);
   parasite.level = levelAt(parasite.xp);
   parasite.hosts += 1;
   events.push({ type: "note", actor: host.id, text: EXPEL_LINE });
   promoteActor(state, target, events);
-  target.mind = startMind();
+  enterHost(state, target);
   // He is one of the party now, clean of the voice and sore about it.
   host.kind = "companion";
   host.speed = COMPANION_SPEED;
