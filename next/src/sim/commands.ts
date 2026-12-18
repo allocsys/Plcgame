@@ -24,8 +24,9 @@ export type Command =
   // it and may accept, put it off, shrug it off or be too pressed to
   // hear it. go takes x/y, do a target (and optional action), make a
   // recipe, use an item; hush drops a pending thought; insight takes
-  // a skill name and lifts it one level.
-  | { kind: "nudge"; actor: ActorId; nudge: NudgeKind; target?: EntityId; action?: ActionId; x?: number; y?: number; item?: ItemId; recipe?: RecipeId; skill?: string }
+  // a skill name and lifts it one level; gift takes a stat key and
+  // raises it by one for good.
+  | { kind: "nudge"; actor: ActorId; nudge: NudgeKind; target?: EntityId; action?: ActionId; x?: number; y?: number; item?: ItemId; recipe?: RecipeId; skill?: string; stat?: string }
   // Companions (Slice 4). actor is the companion being ordered,
   // except delegateAll/shareJobs/recruit/invite/dismissNewcomer,
   // where actor is the hero issuing the order. delegate with

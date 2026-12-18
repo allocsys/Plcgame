@@ -74,10 +74,11 @@ export interface MindState {
   path: MindPath;
   recent: NudgeRecord[]; // newest last, at most RECENT_MAX
   pending: PendingNudge | null; // accepted or deferred, not yet acted on
+  lastGift: number | null; // step the last Gift landed, null if never (hard cooldown)
 }
 
 export function startMind(): MindState {
-  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null };
+  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null };
 }
 
 export function stageOf(suspicion: number): MindStage {
@@ -230,5 +231,6 @@ export function cleanMind(value: unknown): MindState {
     path,
     recent: recent.slice(-RECENT_MAX),
     pending: null, // transient: a saved thought is forgotten
+    lastGift: typeof raw.lastGift === "number" && Number.isFinite(raw.lastGift) ? raw.lastGift : null,
   };
 }
