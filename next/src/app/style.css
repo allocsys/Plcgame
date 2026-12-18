@@ -28,6 +28,16 @@ body {
   overflow: hidden;
   position: fixed;
   inset: 0;
+  /* A long-press opens the wheel; it must not also select text or
+     raise the browser's copy/callout bubble. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 #game {
   position: absolute;
