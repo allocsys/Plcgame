@@ -56,11 +56,7 @@
   height: 18px;
   border-radius: 50%;
   background: rgba(232, 217, 181, 0.85);
-  font-size: 22px;
-  line-height: 18px;
-  text-align: center;
 }
-.hud-vitals.detached .hud-vitals-core { background: none; }
 .hud-needs {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 72px);
