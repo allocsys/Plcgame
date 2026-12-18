@@ -7,7 +7,7 @@
 // and sim/mind.ts runs the daily check.
 import { clamp } from "./bonds.ts";
 import type { CharStats } from "./bonds.ts";
-import { SKILLS, skillLevelFromXp } from "./actions.ts";
+import { skillLevelFromXp } from "./actions.ts";
 import type { SkillName } from "./actions.ts";
 
 export interface GatedDef {
@@ -79,7 +79,3 @@ export function cleanKnown(value: unknown): string[] {
   }
   return out;
 }
-
-// Re-export for tests that want the skill list next to the gates.
-export const GATE_SKILLS: readonly SkillName[] = SKILLS.filter((s) =>
-  Object.values(GATED).some((g) => g.skill === s));
