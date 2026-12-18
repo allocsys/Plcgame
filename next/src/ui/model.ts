@@ -225,8 +225,8 @@ export function bagModel(actor: ActorState): BagModel {
   for (const slot of ["body", "head"] as const) {
     const worn = actor.worn[slot];
     if (worn) {
-      const title = itemDef(worn)?.name ?? worn;
-      rows.push({ item: worn, name: `${title} (worn)`, count: 1, useLabel: null, group: "worn", title, sub: "worn" });
+      const title = itemDef(worn)?.name ?? garmentDef(worn)?.name ?? worn;
+      rows.push({ item: worn, name: `${itemDef(worn)?.name ?? worn} (worn)`, count: 1, useLabel: null, group: "worn", title, sub: "worn" });
     }
   }
   for (const [tool, uses] of Object.entries(actor.tools)) {
