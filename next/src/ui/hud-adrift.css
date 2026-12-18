@@ -15,7 +15,7 @@
 .hud-adrift .hud-escape-panel {
   bottom: calc(env(safe-area-inset-bottom) + 16px);
 }
-/* The voice's view: dark edges, a pale centre. Never blocks a tap. */
+/* The voice's view: dark edges, a pale centre. Taps pass through it. */
 .adrift::before {
   content: "";
   position: absolute;
