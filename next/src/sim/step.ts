@@ -42,7 +42,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
     applyCommand(state, command, events);
   }
   // An accepted nudge whose lag has passed acts like the hero's own order.
-  for (const due of updateMind(state)) applyCommand(state, due, events);
+  for (const due of updateMind(state, events)) applyCommand(state, due, events);
   updateParty(state, events);
   updateInteract(state, events);
   updateMovement(state, events);
