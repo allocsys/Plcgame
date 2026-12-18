@@ -52,6 +52,9 @@ export interface DrawInput {
   alpha: number;
   // Manual camera from drag/pinch/wheel, or null to follow the hero.
   manual: Camera | null;
+  // Zoom the follow camera keeps (clamped like a manual zoom); null or
+  // absent means the default follow zoom.
+  followScale?: number | null;
   // Seconds, for sway, sparkle and the walk cycle.
   time: number;
 }
@@ -149,14 +152,16 @@ export class Renderer {
       target: FOLLOW_TARGET_PX,
     });
     const fitZoom = Math.min(this.cssWidth / v.width, this.cssHeight / v.height);
+    const keptZoom = input.followScale != null
+      ? clampZoom(input.followScale, followZoom, fitZoom) : followZoom;
     const focus = heroAt ? toScreen(v, heroAt.x, heroAt.y) : { x: v.width / 2, y: v.height / 2 };
     // Follow centres the hero (clampCam keeps the centre inside
     // the island plus a margin), not the old edge-stopping frame.
     const follow = clampCam(
       {
-        zoom: followZoom,
-        tx: this.cssWidth / 2 - focus.x * followZoom,
-        ty: this.cssHeight / 2 - (focus.y - 8) * followZoom,
+        zoom: keptZoom,
+        tx: this.cssWidth / 2 - focus.x * keptZoom,
+        ty: this.cssHeight / 2 - (focus.y - 8) * keptZoom,
       },
       v.width, v.height, this.cssWidth, this.cssHeight,
     );
