@@ -4,7 +4,9 @@
 // drawImage calls; all other context methods are no-ops.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { view } from "../../src/render/iso.ts";
 import { Renderer } from "../../src/render/renderer.ts";
+import { buildStaticCache } from "../../src/render/static-cache.ts";
 import { createState } from "../../src/sim/state.ts";
 
 interface FakeCanvas {
@@ -172,7 +174,9 @@ test("a ratio raise builds its cache over several frames", () => {
   run(16.7, 20);
   assert.equal(main.width, 488);
   assert.ok(building > 20, `spread over frames (${building})`);
-  assert.ok(worst <= 2, `at most a band per frame (${worst})`);
+  // A band per frame; the first frame also makes the scene and the
+  // one-pixel flush canvas.
+  assert.ok(worst <= 3, `at most a band per frame (${worst})`);
 });
 
 test("a raise that does not hold drops back without rebuilding", () => {
@@ -203,4 +207,56 @@ test("a raise that does not hold drops back without rebuilding", () => {
   assert.ok(made - built < 10, `no cache rebuild (${made - built} canvases)`);
   assert.equal(run(16.7, 28), 488, "raises again");
   assert.ok(made - built < 20, `from the kept layers (${made - built} canvases)`);
+});
+
+test("a ratio drop with no kept layers builds its cache over several frames", () => {
+  const state = createState(7);
+  const hero = state.actors[0] as { id: number; x: number; y: number; facing: number };
+  const main = fakeCanvas(0, 0);
+  let made = 0;
+  let clock = 0;
+  const renderer = new Renderer(
+    main as unknown as HTMLCanvasElement,
+    (width, height) => { made += 1; return fakeCanvas(width, height) as unknown as HTMLCanvasElement; },
+    () => (clock += 10),
+  );
+  renderer.resize(390, 844, 2);
+  let time = 1;
+  const draw = (frameMs: number): number => {
+    time += frameMs / 1000;
+    const before = made;
+    renderer.draw({
+      prev: { [hero.id]: { x: hero.x, y: hero.y, facing: hero.facing } },
+      curr: state, alpha: 0.5, manual: null, time,
+    });
+    return made - before;
+  };
+  draw(16.7); // the first frame builds the full-ratio cache on the spot
+  let worst = 0;
+  for (let n = 0; n < 600 && main.width === 780; n++) worst = Math.max(worst, draw(33.4));
+  assert.ok(main.width < 780, "sustained misses drop the ratio");
+  // The old drop rebuilt every band (about 48 canvases) in one frame.
+  assert.ok(worst <= 4, `no frame builds the whole cache (${worst} canvases)`);
+});
+
+test("the static build flushes the scene after every band", () => {
+  const state = createState(7);
+  const made: FakeCanvas[] = [];
+  const v = view(state.world.width, state.world.height, { lift: 34 });
+  const cache = buildStaticCache(
+    (width, height) => {
+      const canvas = fakeCanvas(width, height);
+      made.push(canvas);
+      return canvas as unknown as HTMLCanvasElement;
+    },
+    v, state.world.tiles, "k", 2,
+  );
+  // The scene is read into a one-pixel canvas once per band, so each band's
+  // copy rasters in its own frame instead of on the first visible blit.
+  const scratch = made.find((canvas) => canvas.width === 1 && canvas.height === 1);
+  assert.ok(scratch, "a one-pixel flush canvas");
+  assert.ok(
+    scratch.blits >= cache.bands.length,
+    `scene read back per band (${scratch.blits} of ${cache.bands.length})`,
+  );
 });
