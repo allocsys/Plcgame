@@ -9,6 +9,7 @@ import {
   suspicionDecayPerStep,
 } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
+import { DREAM_WINDOW_STEPS } from "../rules/dream-nudge.ts";
 import { STEPS_PER_DAY, ticksToSteps } from "../rules/time-scale.ts";
 import type { Command } from "./commands.ts";
 import { updateVoiceDiscovery } from "./discovery.ts";
@@ -90,6 +91,10 @@ export function updateMind(state: SimState, events: SimEvent[] = []): Command[] 
   if (mind.suspicion > mind.residue && mind.path !== "hostile") addSuspicion(mind, -suspicionDecayPerStep());
   const pending = mind.pending;
   if (!pending || state.step < pending.due) return [];
+  if (pending.dream && hero.asleep) { // the urge lasts from waking, not from the dream
+    pending.until = state.step + DREAM_WINDOW_STEPS;
+    return [];
+  }
   if (pending.waitIdle && engaged(hero)) {
     if (state.step >= pending.until) mind.pending = null; // the thought faded
     return [];

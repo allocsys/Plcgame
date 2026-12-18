@@ -51,10 +51,12 @@ export interface ParasiteState {
   tone: VoiceTone | null; // null until chosen (P7d-2)
   toneAt: number; // the level it was chosen at
   lastSign: number | null; // step of the last sign, null if none (P7d-3)
+  lastDream: number | null; // step of the last whispered dream (P7e-1)
+  dreams: number; // whispered dreams lately; fades by a day (P7e-1)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0 };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -170,6 +172,8 @@ export function cleanParasite(value: unknown): ParasiteState {
     tone: toneOf(raw.tone),
     toneAt: cleanToneAt(raw.toneAt, level),
     lastSign: typeof raw.lastSign === "number" && Number.isFinite(raw.lastSign) ? raw.lastSign : null,
+    lastDream: typeof raw.lastDream === "number" && Number.isFinite(raw.lastDream) ? raw.lastDream : null,
+    dreams: Math.max(0, Math.min(99, Math.floor(num(raw.dreams, 0)))),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),

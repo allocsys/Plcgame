@@ -140,7 +140,9 @@ test("revelations, bad targets, unknown items and sleepers are rejected", () => 
   assert.ok(rejected(step(state, [{ kind: "nudge", actor: id, nudge: "use", item: "no-such-thing" }])));
   assert.ok(rejected(step(state, [{ kind: "nudge", actor: id, nudge: "go" }])));
   hero(state).asleep = true;
-  assert.ok(rejected(nudgeGo(state)));
+  // Thoughts that cannot become a dream are refused (whispered dreams, P7e-1).
+  assert.ok(rejected(step(state, [{ kind: "nudge", actor: id, nudge: "sleep" }])));
+  assert.ok(rejected(step(state, [{ kind: "nudge", actor: id, nudge: "invite" }])));
   assert.equal(hero(state).mind.recent.length, 0);
 });
 

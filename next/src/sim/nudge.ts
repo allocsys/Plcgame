@@ -13,6 +13,9 @@ import { PARTY_CAP } from "../rules/companions.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
 import { isCarrier, nudgeUpkeep } from "../rules/infection.ts";
 import { memoryKey, nudgeCostFactor, nudgeXp, remember } from "../rules/parasite.ts";
+import {
+  DREAM_ACCEPT, DREAM_STRAIN, DREAM_SUSPICION, DREAM_TELL_SUSPICION, DREAM_WINDOW_STEPS, dreamRefusal, dreamsOdd,
+} from "../rules/dream-nudge.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
 import { toneAccept, toneResent, toneThought } from "../rules/tone.ts";
 import { isNightAtStep } from "../rules/weather.ts";
@@ -125,7 +128,14 @@ export function applyNudge(
     }
     return null;
   }
-  if (actor.asleep) return "he is asleep";
+  // A sleeping host can be given a dream (plan.md 8c): the host only.
+  const dreaming = actor.asleep;
+  if (dreaming) {
+    const last = state.parasite.lastDream;
+    const why = actor.id !== state.actors[0]?.id ? "he is asleep"
+      : dreamRefusal(c.nudge, last === null ? null : state.step - last);
+    if (why) return why;
+  }
   if (mind.discovery.open !== null) return "he is waiting for your answer";
   if (c.nudge === "insight") return applyInsight(state, actor, c.skill, events);
   if (c.nudge === "gift") return applyGift(state, actor, c.stat, events);
@@ -153,11 +163,14 @@ export function applyNudge(
     return null;
   }
   const base = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
-  const chance = base > 0 ? Math.min(0.95, base + toneAccept(state.parasite.tone, fit, actor.stats.will)) : 0;
+  const bonus = toneAccept(state.parasite.tone, fit, actor.stats.will) + (dreaming ? DREAM_ACCEPT : 0);
+  const chance = base > 0 ? Math.min(0.95, base + bonus) : 0;
+  const sus = dreaming ? DREAM_SUSPICION : 1; // half the suspicion in a dream
   const roll = nextFloat(state);
   const idea = ideaOf(act);
   const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
-    * nudgeCostFactor(state.parasite, fit, idea) * nudgeUpkeep(carrierCount(state));
+    * nudgeCostFactor(state.parasite, fit, idea) * nudgeUpkeep(carrierCount(state))
+    * (dreaming ? DREAM_STRAIN : 1);
   const lag = nudgeLagSteps(mind.strain, stage);
   const target = targetOf(act);
   const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
@@ -171,8 +184,9 @@ export function applyNudge(
 
   if (answer === "resist") {
     addStrain(mind, cost);
-    gainSuspicion(state, mind, RESIST_SUSPICION);
-    thought(events, actor, testing ? "Where did that come from? No." : "No... not now.");
+    gainSuspicion(state, mind, RESIST_SUSPICION * sus);
+    thought(events, actor, dreaming ? "He stirs, and the thought slips away."
+      : testing ? "Where did that come from? No." : "No... not now.");
   } else {
     addStrain(mind, answer === "defer" ? cost / 2 : cost);
     if (answer === "accept") {
@@ -182,20 +196,30 @@ export function applyNudge(
       const taint = state.parasite.taint;
       taint.resentment = Math.min(100, taint.resentment + toneResent(state.parasite.tone));
     }
-    gainSuspicion(state, mind, clashSuspicion(fit, mind.strain));
+    gainSuspicion(state, mind, clashSuspicion(fit, mind.strain) * sus);
     const wait = answer === "defer";
     const due = state.step + (wait ? lag * DEFER_LAG_MULT : lag);
     // Suspicious (stage 3+): he tests a Go thought by heading the other
     // way, once. Insisting inside the recent window gets his real answer.
-    const opposite = !wait && stage >= 3 && !repeat && act.t === "go";
+    const opposite = !wait && !dreaming && stage >= 3 && !repeat && act.t === "go";
     const planned: NudgeAct = opposite && act.t === "go"
       ? { t: "go", x: 2 * actor.x - act.x, y: 2 * actor.y - act.y } : act;
-    mind.pending = { kind: c.nudge, act: planned, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS };
-    thought(events, actor, wait ? "Later, maybe."
+    mind.pending = dreaming
+      ? { kind: c.nudge, act: planned, due: state.step, waitIdle: true, until: state.step + DREAM_WINDOW_STEPS, dream: true }
+      : { kind: c.nudge, act: planned, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS };
+    thought(events, actor, dreaming ? "A half-formed thought drifts through his sleep."
+      : wait ? "Later, maybe."
       : opposite ? "Hmm. Why there? I'll go the other way."
         : toneThought(state.parasite.tone, act.t, THOUGHT[act.t]));
   }
-  if (repeat) gainSuspicion(state, mind, REPEAT_SUSPICION);
+  if (repeat) gainSuspicion(state, mind, REPEAT_SUSPICION * sus);
+  if (dreaming) {
+    const parasite = state.parasite;
+    parasite.lastDream = state.step;
+    parasite.dreams += 1;
+    // Too many dreams in a short run look odd (the odd-dream tell).
+    if (dreamsOdd(parasite.dreams)) gainSuspicion(state, mind, DREAM_TELL_SUSPICION);
+  }
   recordNudge(mind, { kind: c.nudge, target, step: state.step });
   return null;
 }
