@@ -174,12 +174,69 @@ Two ways to bring others in. One is the hero's, one is ours.
 
 Charisma builds the party in the open. Infection builds our own reach in secret, at a price.
 
+## 8c. Extra mechanics
+
+Optional layers on top of the core loop. Each has a tunable cost in `rules/mind.ts` and is built after the core (see P7d-P7g).
+
+**Focus pool.** The parasite has its own `focus` 0-100, separate from the host's strain. Omens, Overshadow, pooled nudges and branch abilities spend focus. Plain nudges stay strain-only. Regen is slow (starting guess +4 per game hour, double while the host sleeps), and the cap rises with level. At zero focus only plain nudges work.
+
+**Voice tone.** Chosen at the start. It can be changed at a level milestone for a suspicion bump. It also sets the wording of the hero's thought lines.
+
+- **Kind**: safe and helpful nudges fit better, Soften works better, Scare works worse.
+- **Cunning**: lower suspicion gain, cheaper Hunches, Seduce works better.
+- **Stern**: higher acceptance on low-will or fearful hosts, Scare works better, resentment builds, Soften works worse.
+
+**Echoes.** On a leap the new host gains a share of the dead host's skills (starting guess 25%, capped by parasite level) as dim memories, shown as sudden hunches ("he knows how to hold a spear"). A willing hand-over doubles the share. Taint carries over as well.
+
+**Omens.** The voice moves the world instead of the host: a bird flushes toward a berry bush, a branch falls, a fish splashes, a trail of tracks shows up.
+
+- Costs focus, no strain. Suspicion only grows if repeated or seen at odd moments by companions.
+- Only things that really exist, within range of the host, with a cooldown.
+- The hero reads an omen as his own discovery, so it enters his decision as a Go or Do candidate with a high `fit` bonus.
+
+**Dreams.** Nudging a sleeping host costs 0.5x strain and 0.5x suspicion, with an acceptance bonus. It lands on waking as an urge ("he wakes thinking of the north shore") and expires after a few game hours. One dream per night. Hunches and Insights are best placed here. Too many dreams cause the odd-dream tell at the Uneasy stage.
+
+**Overshadow.** Emergency control of a carrier for 5-10 seconds (100-200 steps), using the direct command layer and skipping accept or resist.
+
+- Spends a lot of focus, with a cooldown.
+- Carriers only. The hero only if he is on the Partner path.
+- Suspicion +15. The host remembers a blackout gap and takes +20 strain afterwards.
+- Use it to pull a carrier out of a boar's path or grab the fire in time.
+
+**Feeding.** Strong emotions (fear, awe, relief, joy, grief) on real events give bonus parasite xp. We can provoke them, but nudges against his nature cost 1.5x suspicion. Diminishing returns per day, and a calm host gives little.
+
+**Debt.** Once he knows (Ally or Partner), he may ask the voice for answers. Each answer is a favor and builds `debt` 0-100, which decays slowly. We can collect: one guaranteed-accept nudge, no roll. Each collection costs suspicion and mood, and repeated collecting pushes him toward Hostile.
+
+**Branches.** At levels 3, 6 and 9 pick one path per tier. A respec is possible only through a rebirth (host death or leap).
+
+- **Whisperer**: lower suspicion gain and nudge strain, cheaper omens.
+- **Puppeteer**: carrier cap +1, longer Overshadow, lower upkeep.
+- **Scholar**: cheaper revelations, stronger echoes.
+- **Chorus**: stronger hive link and pooled nudges.
+
+**Hive link.** Linked carriers share strain: a share (starting guess 30%) evens out between them, so one carrier can absorb. **Pooled nudge**: when two or more hosts get the same nudge kind in a short window, acceptance rises (+10% per extra host, capped at 3 hosts) and strain is split. Risk: a stressed carrier raises everyone's suspicion, and one Aware carrier exposes the rest faster.
+
+**Animal host.** The dog can be infected as a scout carrier. Only Go and Do nudges (fetch, point, track a trail). No Make or Use, no revelations, no suspicion or discovery. A leap into the dog counts as a lifeboat: no Adrift window, but half xp and limited actions until we reach a human again.
+
+**Rival voice.** Another castaway carries a different parasite. It starts unknown, and the player only notices when nudges clash ("someone else is whispering"). Contested nudges go to whichever fits the host better. Options:
+
+- **Cooperate**: share focus.
+- **Outcompete**: win host by host.
+- **Expel**: push it out of a carrier with a contest roll on level and focus.
+- **Absorb**: take its level and perks for big xp, plus taint.
+
+Triggers on day N or through an infected visitor. Optional, hard mode or by setting.
+
+**Purger.** A pious or high-intuition companion who sees the tells becomes a hunter. He tests carriers (rituals, fasting, praying at the lookout), may expose them to the hero, and a successful purge removes a carrier and costs parasite xp. Counters: Soften (convert him), Scare (silence him), Forget (erase it), or infect him (hard). Spawns by trait and by how many carriers show tells.
+
+**How they fit.** Focus ties omens, Overshadow, pooled nudges and branches together. Suspicion still governs everything. Tone and branches shape the style of play. Carriers are the platform for hive, Overshadow and the Purger. Echoes and animal hosts extend succession (section 8a).
+
 ## 9. How it maps onto the code
 
 Design rule: keep the command layer, add an influence layer above it.
 
 - **State**: `hero.mind = { strain, suspicion, residue, stage, path, recent: [last N nudges] }`. Save version bump with a migration (older saves load as Unaware, zero strain).
-- **Parasite state** (run level, survives the host): `state.parasite = { level, xp, perks, taint, hosts, carriers: [actor ids with stage], adrift: { sinceStep } | null }`. Reuses `tookOver` for the swap. Older saves load at level 1, no taint, not adrift. Formulas in `rules/mind.ts`, flow in `sim/succession.ts`, a hook where the hero dies.
+- **Parasite state** (run level, survives the host): `state.parasite = { level, xp, focus, tone, branches, perks, taint, hosts, echoes, debt, carriers: [actor ids with stage], adrift: { sinceStep } | null }`. Reuses `tookOver` for the swap. Older saves load at level 1, no taint, not adrift. Formulas in `rules/mind.ts`, flow in `sim/succession.ts`, a hook where the hero dies.
 - **Commands**: new `nudge` command. Existing `doAction`, `interact`, `craft`, `use`, `moveTo` stay as the internal layer used by autonomy, companions and tests.
 - **Direct-control flag**: a sim flag, `true` in tests (so the many sim tests that drive the hero directly keep working), `false` in the app.
 - **Decision hook**: nudges add a weighted candidate in the hero's decision (`party-decide.ts` Work list / `hero-leads.ts`), so autonomy and inspiration resolve in one place.
@@ -203,6 +260,10 @@ Design rule: keep the command layer, add an influence layer above it.
 - **P7 Discovery branch**: the four approaches, Hostile, outcomes and ongoing modifiers.
 - **P7b Growth and succession** (section 8a): parasite xp and levels, perk effects, host death, Adrift window, leap roll, willing hand-over, expulsion, taint, end screen. Seed tests: leap success by level, no-host fade, save migration, level and taint carry over.
 - **P7c Recruiting and infection** (section 8b): `mind` generalises from `hero.mind` to `actor.mind`, nudges get a target host, `rules/infection.ts` and `sim/infection.ts` (contact, incubation, stages, cap, upkeep), carrier leap, charisma-recruit nudges. Seed tests: infection odds by will and bond, cap by level, carrier nudge resolves like the hero's, carrier leap needs no roll.
+- **P7d Focus, tone, omens** (section 8c): `focus` pool, voice tone and its thought-line wording, omens with range and cooldown. Seed tests: focus spend and regen, omen fit bonus, tone modifiers.
+- **P7e Dreams, overshadow, feeding, debt**: sleep-time nudges, emergency carrier control with blackout cost, emotion xp with diminishing returns, favors and collection. Tests: dream lands on waking, overshadow limits and aftermath, debt decay.
+- **P7f Echoes, hive link, animal host, branches**: skill share on leap, shared strain and pooled nudges, dog carrier as a lifeboat, branch picks per tier. Tests: echo share by level, pooled acceptance cap, dog leap limits.
+- **P7g Rival voice and Purger**: contested nudges, the four rival options, purger spawn and purge, counters. Tests: contest outcomes by level and focus, purge removes a carrier.
 - **P8 Balance and onboarding**: first-day pacing, tutorial nudge, difficulty setting for suspicion rate, balance run.
 - **P9 Cleanup**: retire direct hero commands from the app path, update docs and tests.
 
@@ -227,6 +288,10 @@ Design rule: keep the command layer, add an influence layer above it.
 7. Is there a level cap? Does a late-game voice become a god or stay a whisper?
 8. Does a new host remember the old hero's death as grief, and can he suspect the voice was tied to it?
 9. Can the player choose to leave a host on purpose while he is alive?
+10. Is focus shown as its own bar next to the mind gauge, or only implied?
+11. Can tone be changed, and when? Is the first choice a tutorial moment?
+12. Is the Rival voice in every run, or only on a hard setting?
+13. Are branch picks kept across hosts, or reset at rebirth?
 
 ## 13. Done means
 
@@ -236,4 +301,5 @@ Design rule: keep the command layer, add an influence layer above it.
 - Each Discovery approach is reachable, has different outcomes by character, and is covered by seed-based sim tests.
 - The parasite levels up, and a host's death does not end the run while a host is reachable. Level, perks and taint carry over.
 - Charisma and infection are two working recruit paths with different costs, and a carrier works as a safe host.
+- Each extra mechanic in section 8c is optional, covered by seed tests, and has a tunable cost in `rules/mind.ts`.
 - All checks green: `check`, perf jobs, balance test.
