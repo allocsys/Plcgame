@@ -6,6 +6,7 @@
 // level yet (perks are P7b-2, host death is P7b-3).
 import { clamp } from "./bonds.ts";
 import type { MindPath } from "./discovery.ts";
+import { CLASH_FIT } from "./mind.ts";
 
 export const LEVEL_CAP = 10;
 
@@ -42,10 +43,71 @@ export interface ParasiteState {
   taint: Taint;
   hosts: number; // hosts carried this run, the first one counts
   adrift: { sinceStep: number } | null; // set while it has no host (P7b-3)
+  memory: string[]; // ideas given before, oldest first (see MEMORY_MAX)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [] };
+}
+
+// What each level gives (plan.md 8a). Small steps: every multiplier is
+// exactly 1 at level 1, so a fresh voice plays as it did before perks.
+export const TOLL_STEP = 0.05; // gentler toll: strain per nudge, per level above 1
+export const QUIET_STEP = 0.04; // quieter: suspicion gained, per level above 1
+export const REACH_STEP = 0.05; // reach: price of a thought against his nature
+export const MEMORY_BASE = 0.75; // an idea given before, at level 1
+export const MEMORY_STEP = 0.025; // ... and cheaper again per level above 1
+export const MEMORY_MAX = 40; // ideas remembered; the oldest are forgotten
+export const COST_FLOOR = 0.25; // no mix of perks makes a nudge cheaper than this
+export const LEAP_RANGE_BASE = 6; // tiles a leap can reach at level 1 (used from P7b-3)
+export const LEAP_BONUS_STEP = 0.02; // leap odds per level above 1 (used from P7b-3)
+
+export interface Perks {
+  toll: number; // x strain
+  quiet: number; // x suspicion gained
+  reach: number; // x strain when the thought clashes with his nature
+  memory: number; // x strain when we gave this idea before
+  leapRange: number; // tiles
+  leapBonus: number; // added to the leap roll
+}
+
+export function perksAt(level: number): Perks {
+  const up = clamp(Math.floor(level), 1, LEAP_CAP_LEVEL) - 1;
+  return {
+    toll: 1 - TOLL_STEP * up,
+    quiet: 1 - QUIET_STEP * up,
+    reach: 1 - REACH_STEP * up,
+    memory: MEMORY_BASE - MEMORY_STEP * up,
+    leapRange: LEAP_RANGE_BASE + up,
+    leapBonus: LEAP_BONUS_STEP * up,
+  };
+}
+const LEAP_CAP_LEVEL = LEVEL_CAP;
+
+// Key for an idea worth remembering, or null for the ones that are
+// not ideas (go, do, sleep, suggest).
+export function memoryKey(kind: string, detail: string | null | undefined): string | null {
+  return detail ? `${kind}:${detail}` : null;
+}
+
+export function remembers(parasite: ParasiteState, key: string | null): boolean {
+  return key !== null && parasite.memory.includes(key);
+}
+
+export function remember(parasite: ParasiteState, key: string | null): void {
+  if (key === null || parasite.memory.includes(key)) return;
+  parasite.memory.push(key);
+  if (parasite.memory.length > MEMORY_MAX) parasite.memory.splice(0, parasite.memory.length - MEMORY_MAX);
+}
+
+// The factor on a nudge's strain: toll, cheaper against his nature
+// (reach), cheaper when given before (memory), never under the floor.
+export function nudgeCostFactor(parasite: ParasiteState, fit: number, key: string | null): number {
+  const perks = perksAt(parasite.level);
+  let factor = perks.toll;
+  if (fit < CLASH_FIT) factor *= perks.reach;
+  if (remembers(parasite, key)) factor *= perks.memory;
+  return Math.max(COST_FLOOR, factor);
 }
 
 // The level a pile of xp has reached.
@@ -103,5 +165,9 @@ export function cleanParasite(value: unknown): ParasiteState {
     },
     hosts: Math.max(1, Math.floor(num(raw.hosts, 1))),
     adrift: since >= 0 ? { sinceStep: since } : null,
+    memory: Array.isArray(raw.memory)
+      ? [...new Set(raw.memory.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length < 64))]
+        .slice(-MEMORY_MAX)
+      : [],
   };
 }
