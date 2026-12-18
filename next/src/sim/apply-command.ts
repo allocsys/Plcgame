@@ -10,6 +10,7 @@ import { dismissNewcomer, inviteNewcomer, recruitCandidate } from "./companions.
 import { acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance, dismissCompanion, enqueueJob, propose } from "./party-orders.ts";
 import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeats } from "./beats.ts";
 import { resolveCrisis } from "./crisis.ts";
+import { applyNudge } from "./nudge.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
@@ -202,6 +203,11 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       wakeActor(actor, events);
       setOrder(actor, { kind: "craft", recipe: command.recipe }, events);
       startAction(state, actor, craft.action, undefined, events, craft.item);
+      return;
+    }
+    case "nudge": {
+      const reason = applyNudge(state, actor, command, events);
+      if (reason) reject(events, command, reason);
       return;
     }
     case "say": {
