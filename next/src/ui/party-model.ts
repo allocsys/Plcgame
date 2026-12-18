@@ -114,6 +114,8 @@ export interface CompanionSheet {
   counter: string | null;
   reaction: string;
   dead: boolean;
+  // A carrier can be whispered to (plan.md 8b); this is where the host stands.
+  whisper: { x: number; y: number } | null;
 }
 
 export function companionSheetModel(state: SimState): CompanionSheet[] {
@@ -146,6 +148,8 @@ export function companionSheetModel(state: SimState): CompanionSheet[] {
         seed: state.seed, step: state.step, actorId: actor.id,
       }),
       dead: actor.dead,
+      whisper: isCarrier(actor.mind.infection) && state.actors[0] && !state.actors[0].dead
+        ? { x: state.actors[0].x, y: state.actors[0].y } : null,
     }));
 }
 
