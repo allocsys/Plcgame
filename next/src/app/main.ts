@@ -230,7 +230,7 @@ async function main(): Promise<void> {
       if (command) enqueueCommand(queue, command);
     }
     const frameEvents: ReturnType<typeof step> | null = director ? [] : null;
-    state.heroAutoHold = hud.busy; // menus never pause the world, but the hero starts no new job under them
+    state.heroAutoHold = hud.menuOpen; // menus never pause the world, but the hero starts no new job under them
     for (let n = 0; n < steps; n++) {
       snapshotActors(state, prev);
       const started = performance.now();
