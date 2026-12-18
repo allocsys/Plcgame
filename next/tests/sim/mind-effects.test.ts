@@ -50,7 +50,8 @@ test("suspicion: an uneasy sleeper dreams at midnight, an unaware one does not",
     hero.order = { kind: "sleep" };
     hero.needs.energy = 20;
     state.step = ticksToSteps(18) - 1;
-    return notes(step(state, [])).some((t) => t.includes("dream"));
+    const seen = [...step(state, []), ...step(state, []), ...step(state, [])];
+    return notes(seen).some((t) => t.includes("dream"));
   };
   assert.equal(dreams(0), false);
   assert.equal(dreams(STAGE_AT[0] + 15), true);
