@@ -83,7 +83,7 @@ export function applyGift(
     actor.stats[stat] = have + 1;
     actor.mind.lastGift = state.step;
     addSuspicion(actor.mind, GIFT_SUSPICION);
-    thought(events, actor, `I feel it settle in me. I am sharper, somehow: ${stat}.`);
+    thought(events, actor, "Something settles in me for good. I am more than I was.");
   } else {
     addSuspicion(actor.mind, RESIST_SUSPICION);
     thought(events, actor, "For a moment I felt something shift, then it was gone.");
