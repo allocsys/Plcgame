@@ -8,7 +8,7 @@
 // one night cannot kill a healthy castaway. The dog arrives from
 // day 3, is tamed by feeding, follows or stays, hungers, warns and
 // deters, and can be hurt, leave or die (old dog.js).
-import { skillLevelFromXp } from "../rules/actions.ts";
+import { FLEE_FIGHT_XP, skillLevelFromXp } from "../rules/actions.ts";
 import { RAW } from "../rules/items.ts";
 import {
   DOG, DOG_FOLLOW_DIST, DOG_FOLLOW_SPEED, DOG_WANDER_SPEED,
@@ -25,6 +25,7 @@ import { dogEntity } from "./effects-gear.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
+import { trainSkill } from "./skill-xp.ts";
 import { wakeForDanger } from "./sleep.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { allocateId, makeEntity } from "./state.ts";
@@ -242,6 +243,7 @@ function resolveAttack(state: SimState, predator: EntityState, target: ActorStat
   }
   target.skillXp[enc === "fight" ? "fighting" : "sneaking"] =
     (target.skillXp[enc === "fight" ? "fighting" : "sneaking"] ?? 0) + (won ? 6 : 3);
+  if (enc === "flee") trainSkill(state, target, "fighting", FLEE_FIGHT_XP, events);
   if (won) {
     note(events, target, enc === "fight"
       ? "You stand your ground and drive the predator off."
