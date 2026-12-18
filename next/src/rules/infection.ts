@@ -46,6 +46,7 @@ export const CONTACT_BASE = 1; // per game hour near the host
 export const CONTACT_FOOD = 1; // ... sharing a meal
 export const CONTACT_CAMP = 1; // ... sharing the camp
 export const CONTACT_SLEEP = 1.5; // ... sleeping nearby
+export const CONTACT_RANGE = 6; // tiles: within earshot of the host
 
 export interface Contact {
   bond: number; // 0..100 toward the host
@@ -139,6 +140,7 @@ export const TELL_CARRIER = 0.06;
 export const TELL_OUTSIDE_MULT = 2; // a carrier outside the party acts oddly
 export const TELL_INTUITION_STEP = 0.02; // per point of observer intuition above 3
 export const TELL_MAX = 0.5;
+export const TELL_SUSPICION = 2; // the host's suspicion when someone notices a tell
 
 // Chance, per game hour, that an observer notices a carrier's tells.
 export function tellChance(stage: InfectionStage, inParty: boolean, observerIntuition: number): number {
