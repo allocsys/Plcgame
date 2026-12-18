@@ -1,13 +1,18 @@
-// Insight (plan.md section 7): the voice hands him a skill leap, one
-// level of one skill in a single moment. It costs a lot of strain, adds
-// a lot of suspicion when it lands, and he can refuse it. One RNG draw
-// from state.rng; no lag, the thought either clicks or it does not.
+// Revelations (plan.md section 7): the voice hands him something he
+// could not have thought of alone. Insight is a skill leap, Gift a
+// permanent +1 to a stat. Both cost a lot of strain, add a lot of
+// suspicion when they land, and he can refuse. One RNG draw each from
+// state.rng; no lag, the thought either clicks or it does not.
 
 import {
   acceptChance, addStrain, addSuspicion, nudgeCost, openness, recordNudge, stageOf,
   RESIST_SUSPICION, STRAIN_REFUSE,
 } from "../rules/mind.ts";
-import { INSIGHT_SUSPICION, insightFit, insightXp, isSkillName } from "../rules/revelations.ts";
+import type { NudgeKind } from "../rules/mind.ts";
+import {
+  GIFT_SUSPICION, INSIGHT_SUSPICION, canGift, giftFit, giftReady, insightFit, insightXp,
+  isSkillName, isStatKey,
+} from "../rules/revelations.ts";
 import type { SimEvent } from "./events.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
@@ -17,34 +22,71 @@ function thought(events: SimEvent[], actor: ActorState, text: string): void {
   events.push({ type: "note", actor: actor.id, text });
 }
 
+// Past the refuse band he hears nothing; true when that stopped it.
+function tooPressed(actor: ActorState, events: SimEvent[]): boolean {
+  if (actor.mind.strain < STRAIN_REFUSE) return false;
+  thought(events, actor, "My head is pounding. I can't think straight.");
+  return true;
+}
+
+// The shared roll: he pays the full price either way, then the
+// thought clicks or it does not. Returns true when it landed.
+function roll(state: SimState, actor: ActorState, kind: NudgeKind, fit: number): boolean {
+  const mind = actor.mind;
+  const chance = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stageOf(mind.suspicion));
+  const draw = nextFloat(state);
+  addStrain(mind, nudgeCost(kind, fit, mind.strain));
+  recordNudge(mind, { kind, target: null, step: state.step });
+  return draw < chance;
+}
+
 // Returns a reject reason, or null when the thought was heard.
 export function applyInsight(
   state: SimState, actor: ActorState, skill: unknown, events: SimEvent[],
 ): string | null {
   if (!isSkillName(skill)) return "insight needs a skill";
-  const mind = actor.mind;
-  if (mind.strain >= STRAIN_REFUSE) {
-    thought(events, actor, "My head is pounding. I can't think straight.");
-    return null;
-  }
+  if (tooPressed(actor, events)) return null;
   const have = actor.skillXp[skill];
   const gain = insightXp(have);
   if (gain <= 0) {
     thought(events, actor, `There is nothing more I could learn about ${skill}.`);
     return null;
   }
-  const fit = insightFit(have);
-  const chance = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stageOf(mind.suspicion));
-  const roll = nextFloat(state);
-  addStrain(mind, nudgeCost("insight", fit, mind.strain));
-  if (roll < chance) {
-    addSuspicion(mind, INSIGHT_SUSPICION);
+  if (roll(state, actor, "insight", insightFit(have))) {
+    addSuspicion(actor.mind, INSIGHT_SUSPICION);
     trainSkill(state, actor, skill, gain, events);
     thought(events, actor, `Something clicks. ${skill} makes sense to me in a way it never did.`);
   } else {
-    addSuspicion(mind, RESIST_SUSPICION);
+    addSuspicion(actor.mind, RESIST_SUSPICION);
     thought(events, actor, `I almost had it... ${skill}. No. It's gone.`);
   }
-  recordNudge(mind, { kind: "insight", target: null, step: state.step });
+  return null;
+}
+
+// Gift: +1 to one stat for good. A hard cooldown (three days) and the
+// stat cap are checked before any roll, so a refused ask costs nothing.
+export function applyGift(
+  state: SimState, actor: ActorState, stat: unknown, events: SimEvent[],
+): string | null {
+  if (!isStatKey(stat)) return "gift needs a stat";
+  if (tooPressed(actor, events)) return null;
+  if (!giftReady(actor.mind.lastGift, state.step)) {
+    thought(events, actor, "My mind can't take another change so soon.");
+    return null;
+  }
+  const have = actor.stats[stat];
+  if (!canGift(have)) {
+    thought(events, actor, "I could not be any better at that.");
+    return null;
+  }
+  if (roll(state, actor, "gift", giftFit(have))) {
+    actor.stats[stat] = have + 1;
+    actor.mind.lastGift = state.step;
+    addSuspicion(actor.mind, GIFT_SUSPICION);
+    thought(events, actor, `I feel it settle in me. I am sharper, somehow: ${stat}.`);
+  } else {
+    addSuspicion(actor.mind, RESIST_SUSPICION);
+    thought(events, actor, "For a moment I felt something shift, then it was gone.");
+  }
   return null;
 }
