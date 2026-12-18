@@ -125,13 +125,8 @@ function applyCommand(state: SimState, command: Command, events: SimEvent[]): vo
     reject(events, command, `unknown actor ${String(command.actor)}`);
     return;
   }
-  if (actor.dead) {
-    reject(events, command, "actor is dead");
-    return;
-  }
-  // Hero autonomy (#8): any command to the hero is the player's hand
-  // on the controls, so the idle delay starts over (a stop clears his
-  // auto task and he stays put for the delay).
+  if (actor.dead) { reject(events, command, "actor is dead"); return; }
+  // Hero autonomy (#8): any command to the hero restarts his idle delay.
   if (actor.id === state.actors[0]?.id) actor.decideStep = state.step + HERO_IDLE_STEPS;
   switch (command.kind) {
     case "moveTo": {
