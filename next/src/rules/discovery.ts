@@ -25,10 +25,42 @@ export interface DiscoveryState {
   resentment: number; // Cowed: rises daily, he may break (0..100)
   fed: number | null; // step the voice last gave him something (Partner)
   demanding: boolean; // Partner: he wants more, and listens less until fed
+  lines: Record<string, string>; // director-written lines by LINE_KEYS, each used once
 }
 
 export function startDiscovery(): DiscoveryState {
-  return { open: null, helped: 0, forgets: 0, lastFail: null, corruption: 0, resentment: 0, fed: null, demanding: false };
+  return { open: null, helped: 0, forgets: 0, lastFail: null, corruption: 0, resentment: 0, fed: null, demanding: false, lines: {} };
+}
+
+// Lines the director may replace in its normal turn call: what he says
+// when he notices the voice, when no answer comes, and how he reacts when
+// each approach works (win.*) or fails (lose.*). Plain text only; the sim
+// still decides every outcome.
+export const LINE_MAX_CHARS = 160;
+export const LINE_KEYS: readonly string[] = [
+  "open", "silence",
+  ...APPROACHES.map((a) => `win.${a}`), ...APPROACHES.map((a) => `lose.${a}`),
+];
+
+// Unknown director output in, safe flat lines out. Accepts the nested
+// shape the prompt asks for ({win: {seduce: ...}}) or the flat saved one.
+export function cleanLines(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return out;
+  const rec = raw as Record<string, unknown>;
+  for (const key of LINE_KEYS) {
+    const [group, name] = key.split(".");
+    const nested = name === undefined ? undefined : rec[group as string];
+    const value = key in rec ? rec[key]
+      : typeof nested === "object" && nested !== null && !Array.isArray(nested)
+        ? (nested as Record<string, unknown>)[name as string] : undefined;
+    if (typeof value !== "string") continue;
+    const text = value.replace(/\s+/g, " ").trim();
+    // eslint-disable-next-line no-control-regex
+    if (!text || text.length > LINE_MAX_CHARS || /[\u0000-\u001f\u007f]/.test(text)) continue;
+    out[key] = text;
+  }
+  return out;
 }
 
 // A thought that fits at least this well and is accepted counts as help.
@@ -230,5 +262,6 @@ export function cleanDiscovery(value: unknown): DiscoveryState {
     resentment: count(raw.resentment, 100),
     fed: step(raw.fed),
     demanding: raw.demanding === true,
+    lines: cleanLines(raw.lines),
   };
 }
