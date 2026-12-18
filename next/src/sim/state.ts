@@ -13,6 +13,8 @@ import { MOOD_START, defaultStats, startRel } from "../rules/bonds.ts";
 import type { DirectorState } from "../rules/beats.ts";
 import { startDirector } from "../rules/beats.ts";
 import type { ConductState, CrisisState, RationPolicy } from "../rules/conduct.ts";
+import type { MindState } from "../rules/mind.ts";
+import { startMind } from "../rules/mind.ts";
 import type { EffectState, MealState } from "../rules/mood.ts";
 import type { EscapeState } from "./escape-state.ts";
 import { startEscape } from "./escape-state.ts";
@@ -142,6 +144,8 @@ export interface ActorState {
   lastRest: number | null;
   sleepSteps: number;
   deathCause: string;
+  // Strain and suspicion toward the voice (plan.md sections 5-6, P1).
+  mind: MindState;
 }
 
 export interface ItemStack {
@@ -301,7 +305,7 @@ export function makeActor(
     queue: [], task: null, decideStep: 0, lastFailKey: "", lastFailStep: -9999,
     age: 30, stats: defaultStats(), rel: startRel(null, null), mood: MOOD_START,
     askWaitStep: 0, counter: null, fate: "", fateStep: 0, campSense: 0,
-    effects: [], meals: [], lastRest: null, sleepSteps: 0, deathCause: "",
+    effects: [], meals: [], lastRest: null, sleepSteps: 0, deathCause: "", mind: startMind(),
   };
 }
 
