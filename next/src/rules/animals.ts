@@ -86,6 +86,18 @@ export const ANIMAL_MOVE: Readonly<Record<AnimalKind, {
   bird: { wanderSpeed: 0.4, fleeSpeed: 3.0, fleeRadius: 2.2, homeRadius: 1.8 },
 };
 
+// A failed boar hunt at arm's length: the boar turns and charges. The
+// goring is one injury level (never direct HP, like a night mauling);
+// a spear keeps it off, fighting skill steadies the hero, and a bow
+// shot from range is never reached.
+export const BOAR_CHARGE = { wound: 0.45, spear: 0.2, perFighting: 0.03, floor: 0.1, cap: 0.9 } as const;
+
+export function boarChargeOdds(opts: { spear: boolean; fightingLevel: number }): number {
+  const p = BOAR_CHARGE.wound - (opts.spear ? BOAR_CHARGE.spear : 0) -
+    BOAR_CHARGE.perFighting * opts.fightingLevel;
+  return Math.min(BOAR_CHARGE.cap, Math.max(BOAR_CHARGE.floor, p));
+}
+
 // Hard cap however big the island: the old spot counts sum to 27 on
 // a full island; this only bites on oversized grids (perf).
 export const MAX_ANIMALS = 32;
