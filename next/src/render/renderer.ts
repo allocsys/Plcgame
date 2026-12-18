@@ -5,6 +5,7 @@
 // clipped to sprite rects so trees still occlude the hero.
 import type { SimState } from "../sim/state.ts";
 import { AdaptiveRatio } from "./adaptive-ratio.ts";
+import { adriftFollowZoom, isAdrift } from "./adrift-view.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import {
   TW, capPixelRatio, clampCam, clampZoom, toScreen, view, zoomFor,
@@ -157,7 +158,8 @@ export class Renderer {
     });
     const fitZoom = Math.min(this.cssWidth / v.width, this.cssHeight / v.height);
     const keptZoom = input.followScale != null
-      ? clampZoom(input.followScale, followZoom, fitZoom) : followZoom;
+      ? clampZoom(input.followScale, followZoom, fitZoom)
+      : isAdrift(input.curr) ? adriftFollowZoom(followZoom, fitZoom) : followZoom;
     const focus = heroAt ? toScreen(v, heroAt.x, heroAt.y) : { x: v.width / 2, y: v.height / 2 };
     // Follow centres the hero (clampCam keeps the centre inside
     // the island plus a margin), not the old edge-stopping frame.
