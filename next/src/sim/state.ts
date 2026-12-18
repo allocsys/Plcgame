@@ -273,6 +273,7 @@ export interface SimState {
   director: DirectorState;
   escape: EscapeState;
   heroAuto?: boolean; // hero idle autonomy (#8): off unless startHeroAutonomy() set it
+  heroAutoHold?: boolean; // UI: a sheet or wheel is open, so autonomy starts no new job (set per frame, not saved)
   nextId: number;
 }
 
