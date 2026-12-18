@@ -10,6 +10,7 @@ import { openness, acceptChance, addStrain, clashSuspicion, nudgeCost, CLASH_FIT
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
+import { isCarrier, nudgeUpkeep } from "../rules/infection.ts";
 import { memoryKey, nudgeCostFactor, nudgeXp, remember } from "../rules/parasite.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
@@ -18,7 +19,7 @@ import type { SimEvent } from "./events.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
-import { earnXp, gainSuspicion } from "./parasite.ts";
+import { carrierCount, earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
@@ -98,11 +99,18 @@ function sleepThought(
 }
 
 // Returns a reject reason, or null when the nudge was heard (whatever
-// he decided). Only the host, actors[0], can be nudged for now.
+// he decided). The host, actors[0], or a carrier (plan.md 8b) can be
+// nudged; a carrier has his own strain, suspicion and refusals but takes
+// no revelations and cannot lead.
 export function applyNudge(
   state: SimState, actor: ActorState, c: NudgeCommand, events: SimEvent[],
 ): string | null {
-  if (actor.id !== state.actors[0]?.id) return "only the host can be nudged";
+  if (actor.id !== state.actors[0]?.id) {
+    if (!isCarrier(actor.mind.infection)) return "only the host or a carrier can be nudged";
+    if (state.parasite.adrift || state.actors[0]?.dead) return "the voice has no host";
+    if (c.nudge === "insight" || c.nudge === "gift" || c.nudge === "hunch") return "revelations reach only the host";
+    if (c.nudge === "suggest") return "a carrier cannot lead";
+  }
   const mind = actor.mind;
   if (c.nudge === "hush") {
     if (mind.pending) {
@@ -142,7 +150,7 @@ export function applyNudge(
   const roll = nextFloat(state);
   const idea = ideaOf(act);
   const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
-    * nudgeCostFactor(state.parasite, fit, idea);
+    * nudgeCostFactor(state.parasite, fit, idea) * nudgeUpkeep(carrierCount(state));
   const lag = nudgeLagSteps(mind.strain, stage);
   const target = targetOf(act);
   const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
