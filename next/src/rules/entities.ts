@@ -236,9 +236,10 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
         case "crab": return [{ action: "forage", label: "Gather crabs" }];
         case "fish": return [{ action: "fish", label: "Fish the shoal" }];
         case "bird":
+          // A tap hunts the bird (todo #7); the nest stays in the long press.
           return [
-            { action: "forage", label: "Forage the nest" },
             { action: "hunt", label: "Hunt the bird" },
+            { action: "forage", label: "Forage the nest" },
           ];
         default:
           return [{ action: "hunt", label: `Hunt the ${ctx.species ?? "animal"}` }];
