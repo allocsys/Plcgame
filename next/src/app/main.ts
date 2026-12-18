@@ -25,6 +25,7 @@ import { timeScaleFor } from "../sim/sleep.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
+import { startHeroAutonomy } from "../sim/party-decide.ts";
 import { attachInput } from "./input.ts";
 import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
@@ -63,7 +64,7 @@ async function main(): Promise<void> {
   const boot = await bootFromParams(platform.storage, params, inScenario);
   const state: SimState = boot.state;
   // Hero idle autonomy (#8) is for real games; scripted/perf scenarios keep a passive hero.
-  if (!inScenario) state.heroAuto = true;
+  if (!inScenario) startHeroAutonomy(state);
   await loadMute(platform.storage, platform.audio);
   const loadNotice = boot.notice;
   const saveBlocked = boot.saveBlocked;
