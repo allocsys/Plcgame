@@ -5,6 +5,7 @@
 // entities, rolls and endings; weather/seed facts arrive as
 // plain inputs. Durations in old ticks unless named Steps.
 
+import { ADRIFT_CAUSE } from "./adrift.ts";
 import { clamp } from "./bonds.ts";
 import { FOOD, itemDef } from "./items.ts";
 import { seeded } from "./weather.ts";
@@ -170,10 +171,14 @@ export function cleanEnding(value: unknown): EndingState | null {
 export function endingText(ending: EndingState): { title: string; lines: string[] } {
   const join = (list: string[]): string =>
     list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
-  const title = ending.via === "death" ? "The island keeps you"
+  const faded = ending.via === "death" && ending.cause === ADRIFT_CAUSE;
+  const title = faded ? "The voice fades"
+    : ending.via === "death" ? "The island keeps you"
     : ending.via === "raft" ? "Rescued by raft" : "Rescued";
   const lines: string[] = [];
-  if (ending.via === "death") {
+  if (faded) {
+    lines.push(`Day ${ending.day}: the host was gone and no head was found in time. The voice thinned out and was still.`);
+  } else if (ending.via === "death") {
     lines.push(`Day ${ending.day}: ${ending.cause}.`);
   } else if (ending.via === "raft") {
     lines.push(`Day ${ending.day}: the raft made it. A ship's lookout spotted the sail, and ${join(ending.boarded) || "you"} came home.`);
