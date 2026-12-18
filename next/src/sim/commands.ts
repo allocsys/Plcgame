@@ -77,6 +77,8 @@ export type Command =
   | { kind: "leap"; target: ActorId }
   // The player sets the voice's tone (plan.md 8c). No actor.
   | { kind: "tone"; tone: VoiceTone }
+  // The voice stirs a real thing near the host (plan.md 8c, Signs). No actor.
+  | { kind: "sign"; target: EntityId }
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; boardRescue/dismissRescue
   // answer the boat window; createCharacter is new-game only.
