@@ -10,6 +10,7 @@
 
 import type { ActionDef, PaceInputs } from "../rules/actions.ts";
 import {
+  HUNT_FAIL_SNEAK_XP,
   XP_FAILURE,
   XP_SUCCESS,
   actionDef,
@@ -210,6 +211,13 @@ export function updateActions(state: SimState, events: SimEvent[]): void {
         actor.skillXp[skill] = (actor.skillXp[skill] ?? 0) +
           (ok ? XP_SUCCESS : XP_FAILURE) * xpMul;
         if (skillLevelFromXp(actor.skillXp[skill]) > before) {
+          grantMood(state, actor, "inspired", events);
+        }
+      }
+      if (!ok && running.actionId === "hunt") {
+        const before = skillLevelFromXp(actor.skillXp.sneaking);
+        actor.skillXp.sneaking = (actor.skillXp.sneaking ?? 0) + HUNT_FAIL_SNEAK_XP * xpMul;
+        if (skillLevelFromXp(actor.skillXp.sneaking) > before) {
           grantMood(state, actor, "inspired", events);
         }
       }

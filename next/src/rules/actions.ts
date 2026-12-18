@@ -251,6 +251,9 @@ export const PLENTY_MAX = 1.6;
 // a success teaches more than a failure.
 export const XP_SUCCESS = 6;
 export const XP_FAILURE = 3;
+// A spooked or missed hunt teaches stealth (todo #16): extra sneaking xp on
+// top of XP_FAILURE, so about three failed hunts reach the sneak level.
+export const HUNT_FAIL_SNEAK_XP = 18;
 
 export interface ChanceInputs {
   skillLevel?: number;
