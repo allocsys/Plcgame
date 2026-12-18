@@ -5,12 +5,12 @@
 // need beats it, no cost). One RNG draw per nudge, from state.rng.
 // Acting on an accepted thought is sim/mind.ts's job.
 
-import { openness, acceptChance, addStrain, addSuspicion, clashSuspicion, nudgeCost, CLASH_FIT,
+import { openness, acceptChance, addStrain, clashSuspicion, nudgeCost, CLASH_FIT,
   effStage, nudgeLagSteps, recordNudge, stageOf, BASE_STRAIN, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
-import { nudgeXp } from "../rules/parasite.ts";
+import { memoryKey, nudgeCostFactor, nudgeXp, remember } from "../rules/parasite.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
@@ -18,7 +18,7 @@ import type { SimEvent } from "./events.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
-import { earnXp } from "./parasite.ts";
+import { earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
@@ -58,6 +58,10 @@ function actOf(state: SimState, c: NudgeCommand): NudgeAct | string {
 }
 
 const targetOf = (act: NudgeAct): number | null => (act.t === "do" ? act.target : null);
+
+// Only recipes and items are ideas the voice can give twice.
+const ideaOf = (act: NudgeAct): string | null =>
+  act.t === "make" ? memoryKey("make", act.recipe) : act.t === "use" ? memoryKey("use", act.item) : null;
 
 const THOUGHT: Readonly<Record<NudgeAct["t"], string>> = {
   go: "Maybe I should head over there.",
@@ -136,7 +140,9 @@ export function applyNudge(
   }
   const chance = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
   const roll = nextFloat(state);
-  const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path];
+  const idea = ideaOf(act);
+  const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
+    * nudgeCostFactor(state.parasite, fit, idea);
   const lag = nudgeLagSteps(mind.strain, stage);
   const target = targetOf(act);
   const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
@@ -150,15 +156,16 @@ export function applyNudge(
 
   if (answer === "resist") {
     addStrain(mind, cost);
-    addSuspicion(mind, RESIST_SUSPICION);
+    gainSuspicion(state, mind, RESIST_SUSPICION);
     thought(events, actor, testing ? "Where did that come from? No." : "No... not now.");
   } else {
     addStrain(mind, answer === "defer" ? cost / 2 : cost);
     if (answer === "accept") {
       mind.discovery.helped = helpedAfter(mind.discovery.helped, fit);
       earnXp(state, nudgeXp(fit), events); // a thought he took as his own
+      remember(state.parasite, idea);
     }
-    addSuspicion(mind, clashSuspicion(fit, mind.strain));
+    gainSuspicion(state, mind, clashSuspicion(fit, mind.strain));
     const wait = answer === "defer";
     const due = state.step + (wait ? lag * DEFER_LAG_MULT : lag);
     // Suspicious (stage 3+): he tests a Go thought by heading the other
@@ -170,7 +177,7 @@ export function applyNudge(
     thought(events, actor, wait ? "Later, maybe."
       : opposite ? "Hmm. Why there? I'll go the other way." : THOUGHT[act.t]);
   }
-  if (repeat) addSuspicion(mind, REPEAT_SUSPICION);
+  if (repeat) gainSuspicion(state, mind, REPEAT_SUSPICION);
   recordNudge(mind, { kind: c.nudge, target, step: state.step });
   return null;
 }
