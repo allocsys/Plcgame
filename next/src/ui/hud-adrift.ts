@@ -4,6 +4,7 @@
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { adriftModel } from "./adrift-model.ts";
+import "./hud-adrift.css";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, text?: string,
@@ -27,6 +28,8 @@ export function createAdriftPanel(onCommand: (command: Command) => void): Adrift
   let signature = "";
   let lastKey = -1;
   function update(state: SimState): void {
+    // The HUD root (this panel's parent) carries the mode class the css keys on.
+    root.parentElement?.classList.toggle("adrift", state.parasite.adrift !== null);
     if (!state.parasite.adrift) {
       if (signature !== "") { signature = ""; panel.hidden = true; panel.replaceChildren(); }
       return;
