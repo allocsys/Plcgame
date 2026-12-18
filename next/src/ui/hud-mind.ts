@@ -27,6 +27,18 @@ function node(name: string, attrs: Record<string, string>): SVGElement {
   return made;
 }
 
+export interface GaugeModel { band: StrainBand; stage: number; quiet: boolean; title: string }
+
+// What the gauge shows for a strain and suspicion reading (no numbers).
+export function gaugeModel(strain: number, suspicion: number): GaugeModel {
+  const band = strainBand(strain);
+  const stage = stageOf(suspicion);
+  return {
+    band, stage, quiet: band === "clear" && stage === 1,
+    title: `${BAND_LABEL[band]}; he feels ${STAGE_LABEL[stage] ?? "unaware"}`,
+  };
+}
+
 export function createMindGauge(): MindGauge {
   const element = document.createElement("div");
   element.className = "hud-mind";
@@ -44,12 +56,10 @@ export function createMindGauge(): MindGauge {
   return {
     element,
     set(strain, suspicion) {
-      const band = strainBand(strain);
-      const stage = stageOf(suspicion);
+      const { band, stage, quiet, title } = gaugeModel(strain, suspicion);
       const next = `${band}|${stage}`;
       if (next === signature) return;
       signature = next;
-      const quiet = band === "clear" && stage === 1;
       element.hidden = quiet;
       head.dataset.band = band;
       head.hidden = band === "clear";
@@ -57,7 +67,7 @@ export function createMindGauge(): MindGauge {
       lid.setAttribute("ry", String(Math.max(0.8, EYE_OPEN[stage] ?? 0)));
       pupil.style.opacity = stage >= 3 ? "1" : "0";
       element.dataset.stage = String(stage);
-      element.title = `${BAND_LABEL[band]}; he feels ${STAGE_LABEL[stage] ?? "unaware"}`;
+      element.title = title;
       element.setAttribute("aria-label", element.title);
     },
   };
