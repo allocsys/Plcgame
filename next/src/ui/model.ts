@@ -15,6 +15,7 @@ import { useAction } from "../sim/validate.ts";
 import { toolDef } from "../rules/tools.ts";
 import { garmentDef } from "../rules/gear.ts";
 import { taskLabel } from "../sim/party-ai.ts";
+import { stripFeedTag } from "./feed-tag.ts";
 
 // ---- Top line: day, clock, weather, speed mark ----
 
