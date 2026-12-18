@@ -86,9 +86,9 @@ export function applyNudge(
   const cost = nudgeCost(c.nudge, fit, mind.strain);
   const lag = nudgeLagSteps(mind.strain, stage);
   const target = targetOf(act);
-  const window = ticksToSteps(RECENT_NUDGE_HOURS);
+  const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
   const repeat = mind.recent.some((r) =>
-    r.kind === c.nudge && r.target === target && state.step - r.step < window);
+    r.kind === c.nudge && r.target === target && state.step - r.step < recentSteps);
   const answer = roll < chance ? "accept" : fit >= DEFER_FIT ? "defer" : "resist";
 
   if (answer === "resist") {
