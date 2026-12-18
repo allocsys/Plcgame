@@ -5,6 +5,7 @@
 // owns mutation. P7b-1 adds the state and xp only: nothing reads the
 // level yet (perks are P7b-2, host death is P7b-3).
 import { clamp } from "./bonds.ts";
+import { cleanAsk, cleanDebt, cleanSour } from "./debt.ts";
 import type { MindPath } from "./discovery.ts";
 import { cleanFocus, focusCap } from "./focus.ts";
 import { CLASH_FIT } from "./mind.ts";
@@ -57,10 +58,14 @@ export interface ParasiteState {
   lastOvershadow: number | null; // step it last took someone, null if never
   fedDay: number; // the game day the feeding count belongs to (P7e-3)
   fedCount: number; // feedings that day, for diminishing returns
+  debt: number; // 0..100, what he owes the voice for favors (P7e-3b)
+  sour: number; // collections lately; fades by a day, turns him Hostile
+  ask: number | null; // step he asked the voice for an answer, null if not asking
+  askDay: number; // the game day he last asked (one ask a day)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0 };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: 0 };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -191,6 +196,10 @@ export function cleanParasite(value: unknown): ParasiteState {
     lastOvershadow: typeof raw.lastOvershadow === "number" && Number.isFinite(raw.lastOvershadow) ? raw.lastOvershadow : null,
     fedDay: Math.max(0, Math.floor(num(raw.fedDay, 0))),
     fedCount: Math.max(0, Math.min(99, Math.floor(num(raw.fedCount, 0)))),
+    debt: cleanDebt(raw.debt),
+    sour: cleanSour(raw.sour),
+    ask: cleanAsk(raw.ask),
+    askDay: Math.max(0, Math.floor(num(raw.askDay, 0))),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
