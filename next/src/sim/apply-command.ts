@@ -12,6 +12,7 @@ import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeat
 import { resolveCrisis } from "./crisis.ts";
 import { applyLeap } from "./adrift.ts";
 import { applyNudge } from "./nudge.ts";
+import { collectBlocked } from "./debt.ts";
 import { applyTone } from "./parasite.ts";
 import { beginOvershadow } from "./overshadow.ts";
 import { applySign } from "./signs.ts";
@@ -243,6 +244,13 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     case "nudge": {
       const reason = applyNudge(state, actor, command, events);
       if (reason) reject(events, command, reason);
+      return;
+    }
+    case "collect": {
+      const inner = command.nudge;
+      const why = inner?.kind !== "nudge" || inner.actor !== actor.id ? "collect needs a nudge for the same man"
+        : collectBlocked(state, actor, inner.nudge) ?? applyNudge(state, actor, inner, events, true);
+      if (why) reject(events, command, why);
       return;
     }
     case "discover": {
