@@ -65,8 +65,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   expireCrisis(state, events);
   updateArrivals(state, events);
   promoteNext(state, events);
-  // so a beat can react to what just happened (Slice 5).
-  updateDirector(state, events, directorTriggers ?? NO_TRIGGERS);
+  updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
   state.step += 1;
   return events;
 }
