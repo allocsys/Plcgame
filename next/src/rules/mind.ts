@@ -11,14 +11,20 @@ import type { InfectionState } from "./infection.ts";
 import { cleanInfection, startInfection } from "./infection.ts";
 import { perStep, ticksToSteps } from "./time-scale.ts";
 
-export type NudgeKind = "go" | "do" | "make" | "use" | "sleep" | "suggest" | "hush" | "hunch" | "insight" | "gift";
+export type NudgeKind =
+  "go" | "do" | "make" | "use" | "sleep" | "suggest" | "invite" | "hush" | "hunch" | "insight" | "gift";
 export const NUDGE_KINDS: readonly NudgeKind[] =
-  ["go", "do", "make", "use", "sleep", "suggest", "hush", "hunch", "insight", "gift"];
+  ["go", "do", "make", "use", "sleep", "suggest", "invite", "hush", "hunch", "insight", "gift"];
 
 // Base strain per nudge kind (plan.md section 3), all tunable.
 export const BASE_STRAIN: Readonly<Record<NudgeKind, number>> = {
-  go: 3, do: 6, make: 5, use: 5, sleep: 1, suggest: 4, hush: 0, hunch: 12, insight: 25, gift: 45,
+  go: 3, do: 6, make: 5, use: 5, sleep: 1, suggest: 4, invite: 4, hush: 0, hunch: 12, insight: 25, gift: 45,
 };
+
+// Charisma recruiting (plan.md 8b): a thought that he should hear out a
+// castaway who waits at camp. When he takes it up, his own pitch lands
+// a little better. The roll itself stays his (rules/persuasion.ts).
+export const INVITE_NUDGE_BONUS = 0.1;
 
 // How he stands toward the voice once he knows (plan.md section 8).
 export type { MindPath };
@@ -64,7 +70,9 @@ export type NudgeAct =
   | { t: "use"; item: string }
   | { t: "sleep" }
   // He tells a companion (who) or the whole party (who null) to do it.
-  | { t: "suggest"; who: number | null; action: string; target: number | null; queue: boolean };
+  | { t: "suggest"; who: number | null; action: string; target: number | null; queue: boolean }
+  // He hears out the castaway waiting at camp and asks him to join.
+  | { t: "invite" };
 
 export interface PendingNudge {
   kind: NudgeKind;
