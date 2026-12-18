@@ -200,13 +200,19 @@ function companionCard(
 // The All tab: ration policy and the orders for everyone at once.
 function allPanel(
   ration: string,
+  asksVoice: boolean,
   heroId: () => number,
   onCommand: (command: Command) => void,
   rowButton: RowButton,
 ): HTMLElement {
   const panel = el("div", "hud-party-card");
   const rationRow = el("div", "hud-row hud-party-row");
-  rationRow.append(el("span", "hud-row-main", "Rations"));
+  const rationMain = el("span", "hud-row-main", "Rations");
+  if (asksVoice) {
+    rationMain.append(el("span", "hud-row-sub",
+      "He asks the voice how to share. Stay silent and he keeps the last policy."));
+  }
+  rationRow.append(rationMain);
   rationRow.append(buttonRow(RATIONS.map((policy) => {
     const button = rowButton(RATION_LABELS[policy],
       () => onCommand({ kind: "ration", actor: heroId(), policy }),
@@ -277,7 +283,9 @@ export function renderPartySheet(
     const main = el("div", "hud-split-main");
     const shown = focus === "all" ? null : companions.find((row) => row.id === focus);
     if (shown) main.append(companionCard(shown, onCommand, rowButton));
-    else main.append(allPanel(sheet.ration, heroId, onCommand, rowButton));
+    else {
+      main.append(allPanel(sheet.ration, !!state.heroAuto, heroId, onCommand, rowButton));
+    }
     const split = el("div", "hud-split");
     split.append(rail, main);
     body.append(split);
