@@ -131,12 +131,15 @@ async function main(): Promise<void> {
   if (loadNotice) hud.notice(loadNotice);
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
+  // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
+  let followScale: number | null = null;
   const prev = snapshotActors(state, {});
   const loop = createLoopState();
   if (freshGame && !inScenario) { pauseLoop(loop); hud.showCreation(); }
   let hudAt = 0;
 
   const setManual = (cam: Camera | null): void => {
+    if (cam === null && lastFrame) followScale = lastFrame.cam.zoom;
     manual = cam;
     hud.setFollowVisible(cam !== null);
     hud.closeWheel(); // the world moved under the wheel
@@ -248,6 +251,7 @@ async function main(): Promise<void> {
       curr: state,
       alpha,
       manual,
+      followScale,
       time: nowMs / 1000,
     });
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
