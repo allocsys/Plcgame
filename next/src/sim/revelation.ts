@@ -15,6 +15,7 @@ import {
 } from "../rules/revelations.ts";
 import { HUNCH_SUSPICION, closeness, gatedDef, hunchFit } from "../rules/hunch.ts";
 import type { SimEvent } from "./events.ts";
+import { feedVoice } from "./discovery-costs.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -38,7 +39,9 @@ function roll(state: SimState, actor: ActorState, kind: NudgeKind, fit: number):
   const draw = nextFloat(state);
   addStrain(mind, nudgeCost(kind, fit, mind.strain));
   recordNudge(mind, { kind, target: null, step: state.step });
-  return draw < chance;
+  const landed = draw < chance;
+  if (landed) feedVoice(state, mind); // a Partner who is given something stops demanding
+  return landed;
 }
 
 // Returns a reject reason, or null when the thought was heard.
