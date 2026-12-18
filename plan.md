@@ -153,14 +153,33 @@ No xp for refused or overridden nudges, or for nudges while strain is 85 or more
 
 - **Expelled**: a Hostile host whose ritual succeeds throws us out. Forced leap, bigger xp loss, shorter window.
 - **Willing hand-over**: an Ally host close to death passes the voice to a companion he picks, or lets us choose. No shock, bonus odds.
+- **Carrier**: an infected companion (section 8b) is a ready host. Leaping into a carrier needs no roll and no Adrift window, and the shock is smaller.
 - **Taint**: Corruption (Partner) and resentment (Cowed) stay with the parasite. New hosts start with a higher residue floor and react to those approaches more strongly.
+
+## 8b. Recruiting: charisma or infection
+
+Two ways to bring others in. One is the hero's, one is ours.
+
+**By charisma (the hero's way).** The hero recruits castaways with his own charisma and leading (`charisma()`, `leading()`, persuasion and willingness in `rules/bonds.ts`). We can nudge him to approach, talk, share food or help, and a fitting nudge improves the odds. This is open and ordinary: no suspicion cost from the recruit, and he joins as a normal companion, loyal to the hero, not to us. Pay-off: a bigger party, more to manage (#15), more people near for infection later.
+
+**By infection (our way).** We seed a thread of ourselves into someone the host is close to.
+
+- **Gate**: carrier cap grows with parasite level (starting guess: none before level 3, then +1 per 3 levels).
+- **Contact**: the target must spend time near the host with a bond (shared food, shared camp, sleeping nearby). Infection then incubates for a few game hours. The roll uses the target's openness against his will, plus mood and tiredness.
+- **Stages**: *Seeded* (incubating, odd dreams, slight tells), then *Carrier* (we can nudge him directly, with his own strain, suspicion, fit and refusals, exactly like the hero).
+- **Reach**: infection works on someone charisma cannot win (low bond, shy, hostile), but a carrier outside the party acts oddly and gets noticed sooner.
+- **Upkeep**: each carrier splits our attention. Nudges cost more per carrier, and parasite xp comes slower.
+- **Risks**: an Aware carrier can tell others, including the hero, which raises the hero's suspicion. A high-intuition companion may notice the tells. A Hostile hero may try to purge carriers as well.
+- **Pay-off**: we act through several people at once, and each carrier is a ready-made safe host if the hero dies (section 8a).
+
+Charisma builds the party in the open. Infection builds our own reach in secret, at a price.
 
 ## 9. How it maps onto the code
 
 Design rule: keep the command layer, add an influence layer above it.
 
 - **State**: `hero.mind = { strain, suspicion, residue, stage, path, recent: [last N nudges] }`. Save version bump with a migration (older saves load as Unaware, zero strain).
-- **Parasite state** (run level, survives the host): `state.parasite = { level, xp, perks, taint, hosts, adrift: { sinceStep } | null }`. Reuses `tookOver` for the swap. Older saves load at level 1, no taint, not adrift. Formulas in `rules/mind.ts`, flow in `sim/succession.ts`, a hook where the hero dies.
+- **Parasite state** (run level, survives the host): `state.parasite = { level, xp, perks, taint, hosts, carriers: [actor ids with stage], adrift: { sinceStep } | null }`. Reuses `tookOver` for the swap. Older saves load at level 1, no taint, not adrift. Formulas in `rules/mind.ts`, flow in `sim/succession.ts`, a hook where the hero dies.
 - **Commands**: new `nudge` command. Existing `doAction`, `interact`, `craft`, `use`, `moveTo` stay as the internal layer used by autonomy, companions and tests.
 - **Direct-control flag**: a sim flag, `true` in tests (so the many sim tests that drive the hero directly keep working), `false` in the app.
 - **Decision hook**: nudges add a weighted candidate in the hero's decision (`party-decide.ts` Work list / `hero-leads.ts`), so autonomy and inspiration resolve in one place.
@@ -183,6 +202,7 @@ Design rule: keep the command layer, add an influence layer above it.
 - **P6 Knowledge**: hunches, insights, gifts, gating pass.
 - **P7 Discovery branch**: the four approaches, Hostile, outcomes and ongoing modifiers.
 - **P7b Growth and succession** (section 8a): parasite xp and levels, perk effects, host death, Adrift window, leap roll, willing hand-over, expulsion, taint, end screen. Seed tests: leap success by level, no-host fade, save migration, level and taint carry over.
+- **P7c Recruiting and infection** (section 8b): `mind` generalises from `hero.mind` to `actor.mind`, nudges get a target host, `rules/infection.ts` and `sim/infection.ts` (contact, incubation, stages, cap, upkeep), carrier leap, charisma-recruit nudges. Seed tests: infection odds by will and bond, cap by level, carrier nudge resolves like the hero's, carrier leap needs no roll.
 - **P8 Balance and onboarding**: first-day pacing, tutorial nudge, difficulty setting for suspicion rate, balance run.
 - **P9 Cleanup**: retire direct hero commands from the app path, update docs and tests.
 
@@ -201,7 +221,7 @@ Design rule: keep the command layer, add an influence layer above it.
 1. Does the player see strain and suspicion as numbers, or only symptoms and an eye icon?
 2. Host swap terms in section 8a: right window length, range, and shock size? Can the dog or other animals be hosts?
 3. Can a Hostile hero die from his own expulsion attempts, or only be weakened?
-4. Do companions ever get nudged directly, or is the hero always the only host?
+4. Companions can be nudged directly once infected (section 8b). Can carriers infect each other? Is there a visible sign (eyes, dreams, speech)? Do Scare, Soften and Forget also work on carriers?
 5. Is there a tutorial nudge on day one, or does the player discover nudging by tapping?
 6. Is Gift (permanent stat) limited per run or by a cooldown?
 7. Is there a level cap? Does a late-game voice become a god or stay a whisper?
@@ -215,4 +235,5 @@ Design rule: keep the command layer, add an influence layer above it.
 - Strain and suspicion visibly change play, and both recover or decay.
 - Each Discovery approach is reachable, has different outcomes by character, and is covered by seed-based sim tests.
 - The parasite levels up, and a host's death does not end the run while a host is reachable. Level, perks and taint carry over.
+- Charisma and infection are two working recruit paths with different costs, and a carrier works as a safe host.
 - All checks green: `check`, perf jobs, balance test.
