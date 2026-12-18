@@ -19,6 +19,7 @@ import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf, rawCount } from "./inventory.ts";
 import { clearMovement } from "./movement.ts";
+import { heroTends } from "./hero-leads.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
 import {
   assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood,
@@ -153,6 +154,7 @@ function candidates(state: SimState, actor: ActorState): Job[] {
     if (partyCount(state, "wood") < party.length * 4) {
       job("chop", 70 + skillOf(actor, "chop") * 3, "the party is short of wood", leash);
     }
+    if (isHero && actor.water.dirty > 0 && fire) job("boil", 63, "dirty water to boil");
     if (waterCap(actor.inv) > actor.water.clean + actor.water.dirty) job("fill", 62, "containers are not full");
     else if (needs.thirst < 70) job("drink", 64, "thirsty");
     if (readyFood(actor) && needs.hunger < 68) job("eat", 66, "hungry");
@@ -273,7 +275,11 @@ export function startHeroAutonomy(state: SimState): void {
 export function updateCompanions(state: SimState, events: SimEvent[]): void {
   const hero = heroOf(state);
   const actors = companionsOf(state);
-  if (hero && heroAutonomous(state, hero)) actors.push(hero);
+  if (hero && heroAutonomous(state, hero)) {
+    // A leader tends the party first: a hand-over takes the step.
+    if (!hero.task && heroTends(state, hero, events)) hero.decideStep = state.step + DECISION_INTERVAL_STEPS;
+    else actors.push(hero);
+  }
   for (const actor of actors) {
     if (actor.asleep) continue;
     if (engaged(actor)) {
