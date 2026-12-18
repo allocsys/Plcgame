@@ -50,10 +50,11 @@ export interface ParasiteState {
   focus: number; // 0..focusCap(level), spent by omens and the like (P7d-1)
   tone: VoiceTone | null; // null until chosen (P7d-2)
   toneAt: number; // the level it was chosen at
+  lastSign: number | null; // step of the last sign, null if none (P7d-3)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1 };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -168,6 +169,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     focus: cleanFocus(raw.focus, level),
     tone: toneOf(raw.tone),
     toneAt: cleanToneAt(raw.toneAt, level),
+    lastSign: typeof raw.lastSign === "number" && Number.isFinite(raw.lastSign) ? raw.lastSign : null,
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),

@@ -13,6 +13,7 @@ import { resolveCrisis } from "./crisis.ts";
 import { applyLeap } from "./adrift.ts";
 import { applyNudge } from "./nudge.ts";
 import { applyTone } from "./parasite.ts";
+import { applySign } from "./signs.ts";
 import { applyDiscoveryLines, applyDiscover } from "./discovery.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
 import { notThoughtOf } from "./hunch.ts";
@@ -71,6 +72,11 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
   }
   if (command.kind === "leap") {
     const why = applyLeap(state, command.target, events);
+    if (why) reject(events, command, why);
+    return;
+  }
+  if (command.kind === "sign") {
+    const why = applySign(state, command.target, events);
     if (why) reject(events, command, why);
     return;
   }
