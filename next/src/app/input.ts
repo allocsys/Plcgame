@@ -1,7 +1,7 @@
 // Pointer input (S1-T7, long press S2-T5): tap ground to walk there or
 // a thing to act on it, long-press a thing for its other actions, drag
-// to pan, pinch or wheel to zoom, double-tap (or the Follow button) to
-// return to the follow camera. Thresholds and camera math are the old map's, ported as pure
+// to pan, pinch or wheel to zoom, double-tap to recenter on the hero
+// (the zoom stays as it is). Thresholds and camera math are the old map's, ported as pure
 // functions in render/iso.ts (plan.md 12.6); this module only turns DOM
 // pointer events into camera changes and taps. All coordinates are CSS px
 // relative to the canvas.

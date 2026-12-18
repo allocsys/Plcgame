@@ -1,8 +1,8 @@
 // Portrait ring (todo #12): the five vitals as ring segments around one
 // round button at the top left. Each segment is a short arc that fills
-// with its need and turns red when low; the centre shows a recenter
-// mark while the camera is detached. DOM only; the caller decides what
-// a tap does (recenter when detached, else open the labelled bars).
+// with its need and turns red when low. DOM only; the caller decides
+// what a tap does (open the labelled bars). Recentering the camera is a
+// double-tap on the map, not a button here.
 import type { NeedBar } from "./model.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -14,9 +14,7 @@ const GAP_TAIL = SLOT * SLOTS;
 
 export interface Vitals {
   readonly element: HTMLButtonElement;
-  readonly detached: boolean;
   set(bars: NeedBar[]): void;
-  setDetached(detached: boolean): void;
 }
 
 function arc(index: number, className: string): SVGCircleElement {
@@ -51,10 +49,8 @@ export function createVitals(onTap: () => void): Vitals {
   element.addEventListener("click", onTap);
 
   let signature = "";
-  let detached = false;
   return {
     element,
-    get detached() { return detached; },
     set(bars) {
       const next = bars.map((bar) => `${Math.round(bar.value)}|${bar.state}`).join(",");
       if (next === signature) return;
@@ -65,13 +61,6 @@ export function createVitals(onTap: () => void): Vitals {
         fill.style.strokeDasharray = `${(SEG * bar.value) / 100} ${GAP_TAIL}`;
         fill.dataset.state = bar.state;
       });
-    },
-    setDetached(value) {
-      if (value === detached) return;
-      detached = value;
-      element.classList.toggle("detached", value);
-      element.setAttribute("aria-label", value ? "Recenter on hero" : "Vitals");
-      core.textContent = value ? "◎" : "";
     },
   };
 }
