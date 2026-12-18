@@ -5,10 +5,12 @@
 // any other order halt the actor; an unreachable target emits pathFailed
 // and leaves the actor idle, never a crash.
 
+import { SNEAK_SPEED_SHARE, SNEAK_XP_PER_STEP } from "../rules/animals.ts";
 import { passable, speedMultiplier } from "../rules/terrain.ts";
 import { ARRIVAL_TOLERANCE, PATH_EXPANSION_BUDGET, STEP_HZ } from "./constants.ts";
 import type { SimEvent } from "./events.ts";
 import { advancePathSearch, createPathSearch } from "./pathfinding.ts";
+import { isSneaking } from "./sneak.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 // Halt movement without touching the recorded order.
@@ -84,7 +86,10 @@ function steer(
   events: SimEvent[],
 ): void {
   const multiplier = speedMultiplier(state.world, Math.floor(actor.x), Math.floor(actor.y));
-  let distance = (actor.speed * multiplier) / STEP_HZ;
+  // Creeping up on prey (todo #2): half pace, and the practice trains the skill (todo #6).
+  const sneaking = isSneaking(state, actor);
+  if (sneaking) actor.skillXp.sneaking = (actor.skillXp.sneaking ?? 0) + SNEAK_XP_PER_STEP;
+  let distance = (actor.speed * multiplier * (sneaking ? SNEAK_SPEED_SHARE : 1)) / STEP_HZ;
   while (actor.pathIndex < actor.path.length) {
     const waypoint = actor.path[actor.pathIndex];
     if (!waypoint) break;
