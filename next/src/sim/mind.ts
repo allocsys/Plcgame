@@ -9,7 +9,7 @@ import {
   suspicionDecayPerStep,
 } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
-import { STEPS_PER_DAY } from "../rules/time-scale.ts";
+import { STEPS_PER_DAY, ticksToSteps } from "../rules/time-scale.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { grantMood } from "./mood.ts";
@@ -18,6 +18,7 @@ import { companionsOf } from "./state.ts";
 
 const MOOD_BEAT_STEPS = 250; // strain refreshes its mood effect this often
 const NOON_STEP = STEPS_PER_DAY / 2; // daily stage effects fire at noon
+const MIDNIGHT_STEP = ticksToSteps(18); // the day starts at 06:00, so 18 hours on
 const NOTICE_RESPECT = 1; // respect a companion loses a day he sees him talk to himself
 
 // He has something on: a timed action, an order or an autonomy job.
@@ -46,8 +47,11 @@ function bodyEffects(state: SimState, hero: ActorState, events: SimEvent[]): voi
   if (state.step % MOOD_BEAT_STEPS === 0 && (band === "headache" || band === "pounding")) {
     grantMood(state, hero, band, events);
   }
-  if (state.step % STEPS_PER_DAY !== NOON_STEP) return;
   const stage = stageOf(hero.mind.suspicion);
+  if (state.step % STEPS_PER_DAY === MIDNIGHT_STEP && hero.asleep && stage >= 2) {
+    events.push({ type: "note", actor: hero.id, text: "You dream of a voice that is not quite your own." });
+  }
+  if (state.step % STEPS_PER_DAY !== NOON_STEP) return;
   if (stage >= 2) events.push({ type: "note", actor: hero.id, text: "You catch yourself muttering aloud." });
   if (stage < 3) return;
   for (const mate of companionsOf(state)) {
