@@ -52,8 +52,9 @@ export interface PartyRow {
 }
 
 export function partyModel(state: SimState): PartyRow[] {
+  // The dead are gone from the HUD; the death shows once in the feed.
   return state.actors.slice(1)
-    .filter((actor) => actor.fate !== "deserted")
+    .filter((actor) => actor.fate !== "deserted" && !actor.dead)
     .map((actor) => ({
       id: actor.id,
       name: actor.name,
@@ -117,7 +118,7 @@ export interface CompanionSheet {
 
 export function companionSheetModel(state: SimState): CompanionSheet[] {
   return state.actors.slice(1)
-    .filter((actor) => actor.fate !== "deserted")
+    .filter((actor) => actor.fate !== "deserted" && !actor.dead)
     .map((actor) => ({
       id: actor.id,
       name: actor.name,

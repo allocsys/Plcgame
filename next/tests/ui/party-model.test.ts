@@ -11,6 +11,7 @@ import { step } from "../../src/sim/step.ts";
 import {
   candidateModel, companionSheetModel, newcomerModel, partyModel, partySheetModel,
 } from "../../src/ui/party-model.ts";
+import { eventMessage } from "../../src/ui/model.ts";
 
 function setup() {
   const state = createState(7);
@@ -105,4 +106,18 @@ test("candidate and newcomer details carry age, traits, stats", () => {
   const newcomer = newcomerModel(state);
   assert.match(newcomer?.detail ?? "", /33 · fisher · loyal/);
   assert.match(newcomer?.detail ?? "", /bond close/);
+});
+
+test("a dead companion leaves the strip and sheet; the feed names them", () => {
+  const { state, hero, crew } = setup();
+  const [a, b] = crew as [ActorState, ActorState];
+  a.dead = true;
+  assert.deepEqual(partyModel(state).map((row) => row.id), [b.id]);
+  assert.deepEqual(companionSheetModel(state).map((row) => row.id), [b.id]);
+  assert.equal(
+    eventMessage({ type: "actorDied", actor: a.id, cause: "hunger" }, state),
+    `${a.name} died (hunger).`);
+  assert.equal(
+    eventMessage({ type: "actorDied", actor: hero.id, cause: "hunger" }, state),
+    "You died (hunger).");
 });
