@@ -285,9 +285,16 @@ test("death ending when nobody is left; promotion when a companion remains", () 
   h.needs.hp = 0.001;
   h.needs.thirst = 0; h.needs.hunger = 0; h.needs.warmth = 0;
   a.needs.hunger = 95; a.needs.thirst = 95; a.needs.warmth = 95;
-  run(state, 4000);
+  a.rel.bond = 100; a.stats.intuition = 5; a.stats.will = 1; // an easy mark
+  run(state, 200);
   assert.ok(h.dead);
   assert.ok(!state.escape.over, "companion carries on");
+  assert.ok(state.parasite.adrift, "the voice is adrift, nobody is promoted yet");
+  assert.equal(state.actors[0]?.id, h.id);
+  for (let tries = 0; tries < 5 && state.parasite.adrift; tries++) {
+    step(state, [{ kind: "leap", target: a.id }]);
+  }
+  assert.equal(state.parasite.adrift, null, "the leap landed");
   assert.equal(state.actors[0]?.id, a.id, "promoted to hero");
 });
 
