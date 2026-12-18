@@ -18,13 +18,26 @@ test("trainSkill adds xp and levels up", () => {
   assert.equal(skillLevelFromXp(hero.skillXp.fighting), 2);
 });
 
+test("a spear hero out-fights a sneaking-3 flee within a dozen or so encounters", () => {
+  let fightXp = 0;
+  let n = 0;
+  for (; n < 40; n++) {
+    const odds = predatorOdds({
+      fightingLevel: skillLevelFromXp(fightXp), sneakingLevel: 3, spear: true,
+    });
+    if (odds.fight > odds.flee) break;
+    fightXp += FLEE_FIGHT_XP;
+  }
+  assert.ok(n <= 20, `fights after ${n} encounters`);
+});
+
 test("fleeing alone eventually makes an unarmed hero stand and fight", () => {
   // Unarmed: fight 0.25 + 0.06 f vs flee 0.45 + 0.04 s. Fleeing teaches both
   // fighting (FLEE_FIGHT_XP) and sneaking; fighting must still overtake.
   let fightXp = 0;
   let sneakXp = 0;
   let fights = false;
-  for (let n = 0; n < 200 && !fights; n++) {
+  for (let n = 0; n < 120 && !fights; n++) {
     fightXp += FLEE_FIGHT_XP;
     sneakXp += 3;
     const odds = predatorOdds({
