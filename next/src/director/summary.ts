@@ -5,6 +5,7 @@
 // events drop first, then stock lines, then names shorten.
 
 import { FOOD } from "../rules/items.ts";
+import { stageOf } from "../rules/mind.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import { WEATHER, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import type { SimState } from "../sim/state.ts";
@@ -24,6 +25,15 @@ export interface SummaryOptions {
 }
 
 const round = (value: number): number => Math.round(value);
+
+// The host is close to noticing the voice (stage 3 or more) and has not
+// settled how he stands toward it: worth asking for his discovery lines.
+function discoveryNear(state: SimState): boolean {
+  const host = state.actors[0];
+  if (!host || host.dead) return false;
+  const { path, suspicion } = host.mind;
+  return (path === "none" || path === "hostile") && stageOf(suspicion) >= 3;
+}
 
 export function buildSummary(state: SimState, options: SummaryOptions): DirectorSummary {
   const weather = weatherCodeAtStep(state.seed, state.step);
@@ -66,6 +76,7 @@ export function buildSummary(state: SimState, options: SummaryOptions): Director
     stocks,
     foodTotal: FOOD.reduce((sum, item) => sum + (totals.get(item) ?? 0), 0),
     newcomerWaiting: state.newcomer !== null,
+    ...(discoveryNear(state) ? { discoveryNear: true as const } : {}),
     dog: state.dog.state,
     fireLit: state.entities.some((entity) => entity.kind === "campfire" && entity.lit),
     shipSightings: state.director?.shipSightings ?? 0,
