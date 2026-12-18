@@ -5,8 +5,8 @@
 // sim (sim/discovery.ts) owns the mutation and the one RNG draw.
 import type { CharStats } from "./bonds.ts";
 import { clamp } from "./bonds.ts";
-import type { Taint } from "./parasite.ts";
 import { taintLean } from "./taint.ts";
+import type { TaintShare } from "./taint.ts";
 import { STEPS_PER_DAY, ticksToSteps } from "./time-scale.ts";
 
 // How he stands toward the voice once he knows (plan.md section 8).
@@ -127,7 +127,7 @@ export interface Profile {
   helped: number;
   forgets: number;
   hostile: boolean;
-  taint?: Taint; // what the voice carries from earlier hosts (rules/taint.ts)
+  taint?: TaintShare; // what the voice carries from earlier hosts (rules/taint.ts)
 }
 
 export interface Assessment {
