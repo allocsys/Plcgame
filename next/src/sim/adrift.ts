@@ -102,8 +102,9 @@ export function applyLeap(state: SimState, targetId: ActorId, events: SimEvent[]
   const candidate = leapCandidates(state).find((c) => c.actor === target);
   if (!candidate) return "out of reach";
   if (nextFloat(state) < candidate.chance) {
+    const fallen = heroOf(state); // still the front of the party until the promotion
     promoteActor(state, target, events);
-    enterHost(state, target);
+    if (fallen) enterHost(state, target, fallen, isHandOver(fallen), events);
     parasite.adrift = null;
     parasite.hosts += 1;
     earnXp(state, XP_LEAP, events);

@@ -116,7 +116,7 @@ export function leapIntoCarrier(
     parasite.level = levelAt(parasite.xp);
   }
   promoteActor(state, pick, events);
-  enterHost(state, pick); // a fresh mind: he is the host now, not a carrier
+  enterHost(state, pick, fallen, handOver, events); // a fresh mind: he is the host now, not a carrier
   parasite.hosts += 1;
   earnXp(state, XP_LEAP, events);
   events.push({ type: "note", actor: pick.id,
