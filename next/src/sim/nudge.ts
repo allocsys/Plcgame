@@ -142,8 +142,14 @@ export function applyNudge(
     addSuspicion(mind, clashSuspicion(fit, mind.strain));
     const wait = answer === "defer";
     const due = state.step + (wait ? lag * DEFER_LAG_MULT : lag);
-    mind.pending = { kind: c.nudge, act, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS };
-    thought(events, actor, wait ? "Later, maybe." : THOUGHT[act.t]);
+    // Suspicious (stage 3+): he tests a Go thought by heading the other
+    // way, once. Insisting inside the recent window gets his real answer.
+    const opposite = !wait && stage >= 3 && !repeat && act.t === "go";
+    const planned: NudgeAct = opposite && act.t === "go"
+      ? { t: "go", x: 2 * actor.x - act.x, y: 2 * actor.y - act.y } : act;
+    mind.pending = { kind: c.nudge, act: planned, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS };
+    thought(events, actor, wait ? "Later, maybe."
+      : opposite ? "Hmm. Why there? I'll go the other way." : THOUGHT[act.t]);
   }
   if (repeat) addSuspicion(mind, REPEAT_SUSPICION);
   recordNudge(mind, { kind: c.nudge, target, step: state.step });
