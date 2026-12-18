@@ -19,6 +19,8 @@ import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf, rawCount } from "./inventory.ts";
 import { foresightJobs } from "./foresight.ts";
+import { mealJobs } from "./meal-jobs.ts";
+import { mealNext } from "./meals.ts";
 import { clearMovement } from "./movement.ts";
 import { heroTends } from "./hero-leads.ts";
 import type { NeedClass } from "./party-split.ts";
@@ -164,6 +166,8 @@ function candidates(state: SimState, actor: ActorState): Job[] {
     else if (needs.thirst < 70) job("drink", 64, "thirsty");
     if (readyFood(actor) && needs.hunger < 68) job("eat", 66, "hungry");
     if (rawCount(actor) >= 2 && nearLitFire(state, actor.x, actor.y)) job("cook", 64, "raw food to cook");
+    // Food going off is eaten, cooked, dried, salted or stashed (todo #22).
+    for (const meal of mealJobs(state, actor)) add(meal);
     if (partyCount(state, "stones") < 4) job("gather", 53 + skillOf(actor, "gather") * 3 - spread("stones"), "stones for the camp", leash);
     if (!countOf(actor, "spear") && !actor.tools.spear && countOf(actor, "wood") >= WOOD.spear) {
       job("make", 56, "no spear in hand", { item: "spear" });
@@ -326,6 +330,12 @@ export function updateCompanions(state: SimState, events: SimEvent[]): void {
     if (task) {
       if (task.act === "wait" && state.step < actor.decideStep) continue;
       actor.task = null;
+      // A meal goes on until full, a bite at a time (todo #22).
+      if (task.act === "eat" && !task.ordered) {
+        const bite = mealNext(state, actor);
+        if (bite && assignJob(state, actor,
+          { act: "eat", score: ORDER_SCORE, reason: "finishing the meal", item: bite }, events)) continue;
+      }
       // A job that ended almost at once failed (no path, refused):
       // remember it so autonomy takes the next job instead.
       if (task.act !== "wait" && task.act !== "sleep" && task.act !== "goto" &&
