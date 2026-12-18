@@ -36,7 +36,8 @@ export function askNeeded(hpShare: number, mood: number): boolean {
 const clampTo = (value: number, hi: number): number =>
   Number.isFinite(value) ? Math.min(hi, Math.max(0, value)) : 0;
 
-export const debtAfterFavor = (debt: number): number => clampTo(debt + FAVOR_DEBT, DEBT_CAP);
+export const debtAfterFavor = (debt: number): number =>
+  clampTo((Number.isFinite(debt) ? debt : 0) + FAVOR_DEBT, DEBT_CAP);
 export const debtAfterDay = (debt: number): number => clampTo(debt - DEBT_DECAY_DAY, DEBT_CAP);
 export const debtAfterCollect = (debt: number): number => clampTo(debt - COLLECT_COST, DEBT_CAP);
 export const sourAfterCollect = (sour: number): number => clampTo(sour + 1, SOUR_MAX);
