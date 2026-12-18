@@ -21,6 +21,7 @@ function clashing(suspicion: number): SimState {
     const state = createState(3);
     const who = hero(state);
     who.needs.hunger = hunger;
+    who.needs.thirst = hunger; // two ignored needs: fit 0.5 - 2 * 0.15 = 0.2
     who.mind.suspicion = suspicion;
     const act = { t: "go", x: who.x, y: who.y } as const;
     if (!overridden(state, who, act) && inspireFit(state, who, act) < CLASH_FIT) return state;
