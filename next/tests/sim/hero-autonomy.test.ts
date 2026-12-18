@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HERO_IDLE_STEPS } from "../../src/rules/companions.ts";
+import { startHeroAutonomy } from "../../src/sim/party-decide.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
@@ -11,7 +12,7 @@ import { actionModel } from "../../src/ui/model.ts";
 
 function fresh(seed = 7): { state: SimState; hero: ActorState } {
   const state = createState(seed);
-  state.heroAuto = true;
+  startHeroAutonomy(state);
   return { state, hero: state.actors[0] as ActorState };
 }
 function run(state: SimState, steps: number): void {
@@ -78,7 +79,7 @@ test("hero autonomy: a hero asleep by the player's order is left alone", () => {
 
 test("hero autonomy: no claim is shared with a companion", () => {
   const state = createState(7);
-  state.heroAuto = true;
+  startHeroAutonomy(state);
   const hero = state.actors[0] as ActorState;
   step(state, [
     { kind: "recruit", actor: hero.id, candidate: 0 },
