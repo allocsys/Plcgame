@@ -7,20 +7,16 @@ import type { IsoView, Point } from "./iso.ts";
 import { diamond, toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
 import { ell, poly, pt, shade, up } from "./paint.ts";
+import type { PoseName, PoseNumbers } from "./action-poses.ts";
+import { drawProp, workNumbers } from "./action-poses.ts";
 
-export type HeroPose = "walk" | "idle";
-
-interface PoseNumbers {
-  bob: number;
-  lean: number;
-  swing: number;
-  handL: [number, number];
-  handR: [number, number];
-}
+// Walk, idle, or a work pose per action kind (action-poses.ts, todo #11).
+export type HeroPose = PoseName;
 
 // Every pose is a few numbers over time: a bob, a lean, where each hand is.
 // t is seconds.
 export function poseOf(pose: HeroPose, t: number): PoseNumbers {
+  if (pose !== "walk" && pose !== "idle") return workNumbers(pose, t);
   if (pose === "walk") {
     const swing = Math.sin(t * 9) * 2.6;
     return {
@@ -87,6 +83,7 @@ export function drawHero(
   for (const side of [-1, 1]) {
     ell(x, p.x + (lean + side * 1.15) * flip * s, p.y + (headY + 0.2) * s, 0.42 * s, (blink ? 0.1 : 0.55) * s, "#33261a");
   }
+  drawProp(x, q, s, t, pose, handL, handR);
 }
 
 // Outline of the tile the hero stands on, breathing gently (old ring).
