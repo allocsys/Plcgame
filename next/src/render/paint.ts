@@ -103,7 +103,13 @@ export function polys(x: Ctx, list: Point[][], fill: string): void {
 
 export function ells(x: Ctx, list: [number, number, number, number][], fill: string): void {
   x.beginPath();
-  for (const [cx, cy, rx, ry] of list) x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  // ellipse() draws a line from the current point to its start, so without
+  // a moveTo the batch is one polygon joining every ellipse: big pale wedges
+  // that flicker as the shapes move (todo #18).
+  for (const [cx, cy, rx, ry] of list) {
+    x.moveTo(cx + rx, cy);
+    x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  }
   x.fillStyle = fill;
   x.fill();
 }

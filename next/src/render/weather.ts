@@ -47,8 +47,9 @@ export const WX_TINT: Partial<Readonly<Record<WeatherCode, Rgba>>> = {
   fog: [205, 218, 228, 0.2],
 };
 
-// Night blue, alpha scaled by darkness (old scene finish).
-const NIGHT_TINT: Rgba = [5, 10, 40, 0.38];
+// Night blue, alpha scaled by darkness. Deeper than the old scene finish
+// (0.38): on a phone screen 22:33 looked like noon (todo #17).
+export const NIGHT_TINT: Rgba = [4, 8, 34, 0.62];
 
 // Composite rgba layers (bottom first) into one rgba() fill.
 function composite(layers: Rgba[]): string | null {
@@ -138,7 +139,10 @@ export function drawSky(
     }
     if (dots.length) {
       x.beginPath();
-      for (const [cx, cy, rx, ry] of dots) x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      for (const [cx, cy, rx, ry] of dots) {
+        x.moveTo(cx + rx, cy);
+        x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      }
       x.fillStyle = season === "winter"
         ? `rgba(240,248,255,${(0.5 * (1 - dark * 0.6)).toFixed(3)})`
         : "rgba(214,120,44,.55)";

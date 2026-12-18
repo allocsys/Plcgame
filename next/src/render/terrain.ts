@@ -106,6 +106,7 @@ export function drawSparkles(
       const ph = (t * 0.35 + j2(i, j, n)) % 1;
       const sx = p.x + (j2(i, j, n + 2) - 0.5) * 18 * u + ph * 6 * u;
       const sy = my + (j2(i, j, n + 6) - 0.5) * 7 * u;
+      x.moveTo(sx + (2.6 - ph * 1.4) * u, sy);
       x.ellipse(sx, sy, (2.6 - ph * 1.4) * u, 0.8 * u, 0, 0, Math.PI * 2);
       hasAny = true;
     }
@@ -301,6 +302,7 @@ export function drawSeaSparkle(
       const sy = j * spacing + jitter(i, j * 3) * 26;
       const tile = pick(v, rows[0]?.length ?? 0, rows.length, sx, sy);
       if (tile && codeAt(rows, tile.i, tile.j) !== "W") continue;
+      x.moveTo(sx + 3.2 - ph * 1.6, sy);
       x.ellipse(sx, sy, 3.2 - ph * 1.6, 1, 0, 0, Math.PI * 2);
       hasAny = true;
     }
