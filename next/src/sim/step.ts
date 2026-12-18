@@ -20,6 +20,7 @@ import { dailyExtremes, expireCrisis, resolveCrisis } from "./crisis.ts";
 import { updateEscape } from "./escape.ts";
 import { updateMood } from "./mood.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
+import { updatePartyCare } from "./party-care.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith, updateRelations } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
 import { HERO_IDLE_STEPS, STANCES } from "../rules/companions.ts";
@@ -57,14 +58,14 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateSpoilage(state, events);
   updateNeeds(state, events);
   updateRelations(state, events);
+  updatePartyCare(state, events);
   updateMood(state, events);
   updateEscape(state, events);
   dailyExtremes(state, events);
   expireCrisis(state, events);
   updateArrivals(state, events);
   promoteNext(state, events);
-  // so a beat can react to what just happened (Slice 5).
-  updateDirector(state, events, directorTriggers ?? NO_TRIGGERS);
+  updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
   state.step += 1;
   return events;
 }
