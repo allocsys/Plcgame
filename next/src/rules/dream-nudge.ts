@@ -26,7 +26,7 @@ export function dreamable(kind: string): boolean {
 
 // Why a dream cannot be given now, or null when it can.
 export function dreamRefusal(kind: string, sinceLast: number | null): string | null {
-  if (!dreamable(kind)) return "that cannot be dreamed";
+  if (!dreamable(kind)) return "he is asleep";
   if (sinceLast !== null && sinceLast < DREAM_GAP_STEPS) return "he has dreamed enough tonight";
   return null;
 }
