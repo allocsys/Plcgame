@@ -238,10 +238,17 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
 // loop below treats him like a Work companion. While he has an order,
 // action or sleep of his own (hero.task empty) the delay restarts. An
 // auto task sits in hero.task, which every hero command clears, so any
-// tap hands control straight back. No RNG, no clock: same state, same
+// tap hands control straight back. While the UI holds autonomy (a
+// sheet or the wheel is open) he starts nothing new: an idle hero's
+// delay restarts, so he waits a beat after the menu closes; a job
+// under way carries on. No RNG, no clock: same state, same
 // choice.
 function heroAutonomous(state: SimState, hero: ActorState): boolean {
   if (!state.heroAuto || hero.dead) return false;
+  if (state.heroAutoHold) {
+    if (!hero.task) hero.decideStep = Math.max(hero.decideStep, state.step + HERO_IDLE_STEPS);
+    return false;
+  }
   if (hero.task) return true;
   if (engaged(hero) || hero.asleep) {
     hero.decideStep = state.step + HERO_IDLE_STEPS;
