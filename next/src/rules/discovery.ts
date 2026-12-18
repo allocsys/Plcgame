@@ -21,10 +21,14 @@ export interface DiscoveryState {
   helped: number; // thoughts that clearly helped him: the trust Soften needs
   forgets: number; // times he was made to forget (each repeat is weaker)
   lastFail: number | null; // step an approach last failed (Hostile retry clock)
+  corruption: number; // Partner: rises daily, he demands more (0..100)
+  resentment: number; // Cowed: rises daily, he may break (0..100)
+  fed: number | null; // step the voice last gave him something (Partner)
+  demanding: boolean; // Partner: he wants more, and listens less until fed
 }
 
 export function startDiscovery(): DiscoveryState {
-  return { open: null, helped: 0, forgets: 0, lastFail: null };
+  return { open: null, helped: 0, forgets: 0, lastFail: null, corruption: 0, resentment: 0, fed: null, demanding: false };
 }
 
 // A thought that fits at least this well and is accepted counts as help.
@@ -146,6 +150,54 @@ export function assess(approach: Approach, p: Profile): Assessment {
   return { approach, ok: reason === null, reason, chance: clamp(raw, CHANCE_MIN, CHANCE_MAX) };
 }
 
+// Once he knows (plan.md section 8, ongoing cost). Each fires at noon.
+export const NOON_STEP = STEPS_PER_DAY / 2;
+export const CORRUPT_DAY = 5; // Partner: corruption per day
+export const TOUCHED_RESPECT = 1; // respect each companion loses per day
+export const DEMAND_DAYS = 3; // days before a fresh Partner wants more
+export const DEMAND_SHAVE = 40; // corruption that shaves a day off
+export const RESENT_DAY = 4; // Cowed: resentment per day
+export const COWED_MOOD_DAY = 3; // Cowed: mood lost per day
+export const BREAK_FROM = 60; // resentment at which he may break
+export const BREAK_MAX = 0.5;
+export const BREAK_MOOD = 15; // mood a break costs him
+export const BREAK_RELIEF = 30; // resentment a break lets out
+export const RITUAL_HUNGER = 8; // Hostile: food lost per day to fasting
+export const RITUAL_MIN_HUNGER = 30; // he does not fast below this
+
+// A new path starts with a clean slate of ongoing costs.
+export function clearCosts(disc: DiscoveryState): void {
+  disc.corruption = 0;
+  disc.resentment = 0;
+  disc.fed = null;
+  disc.demanding = false;
+}
+
+// Days he goes unfed before a Partner demands more; it shrinks as
+// corruption grows. If it goes unmet for twice as long, he turns.
+export function demandSteps(corruption: number): number {
+  return STEPS_PER_DAY * Math.max(1, DEMAND_DAYS - Math.floor(clamp(corruption, 0, 100) / DEMAND_SHAVE));
+}
+export function turnSteps(corruption: number): number {
+  return demandSteps(corruption) * 2;
+}
+
+// Chance per day that a resentful Cowed host breaks (panic, flight).
+export function breakChance(resentment: number): number {
+  return resentment < BREAK_FROM ? 0 : clamp((resentment - 50) / 100, 0, BREAK_MAX);
+}
+
+// A Partner who is owed something listens like an ordinary host.
+export function effPath(path: MindPath, demanding: boolean): MindPath {
+  return path === "partner" && demanding ? "none" : path;
+}
+
+export const TOUCHED_LINE = "The others whisper that he has been touched.";
+export const DEMAND_LINE = "He wants more. \"Another gift, another secret. You owe me.\"";
+export const TURN_LINE = "\"You promised me everything and gave me scraps. Get out!\"";
+export const BREAK_LINE = "He breaks. He cries out, stumbles away from the camp and will not be spoken to.";
+export const RITUAL_LINE = "He fasts and prays at the lookout, trying to purge the voice.";
+
 // Template lines (the director may replace them in the normal turn
 // call; these are the fallback).
 export const OPEN_LINE = "He stops short. \"Someone is in my head. Who are you?\"";
@@ -174,5 +226,9 @@ export function cleanDiscovery(value: unknown): DiscoveryState {
     helped: count(raw.helped, HELPED_MAX),
     forgets: count(raw.forgets, 99),
     lastFail: step(raw.lastFail),
+    corruption: count(raw.corruption, 100),
+    resentment: count(raw.resentment, 100),
+    fed: step(raw.fed),
+    demanding: raw.demanding === true,
   };
 }

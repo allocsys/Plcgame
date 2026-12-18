@@ -119,12 +119,12 @@ test("once he knows he no longer tests thoughts; Hostile stays on guard", () => 
 test("discovery state saves, and junk or old saves load closed", () => {
   const mind = startMind();
   assert.deepEqual(mind.discovery, startDiscovery());
-  mind.discovery = { open: 5, helped: 4, forgets: 2, lastFail: 9 };
+  mind.discovery = { ...startDiscovery(), open: 5, helped: 4, forgets: 2, lastFail: 9, corruption: 40, resentment: 25, fed: 7, demanding: true };
   assert.deepEqual(cleanMind(JSON.parse(JSON.stringify(mind))).discovery, mind.discovery);
   const old = JSON.parse(JSON.stringify(startMind())) as Record<string, unknown>;
   delete old.discovery;
   assert.deepEqual(cleanMind(old).discovery, startDiscovery());
   assert.deepEqual(cleanDiscovery("junk"), startDiscovery());
   assert.deepEqual(cleanDiscovery({ open: "x", helped: 99, forgets: -3, lastFail: NaN }),
-    { open: null, helped: HELPED_MAX, forgets: 0, lastFail: null });
+    { ...startDiscovery(), helped: HELPED_MAX });
 });

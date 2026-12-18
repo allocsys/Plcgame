@@ -14,6 +14,7 @@ import {
 import type { Approach, Assessment, Profile } from "../rules/discovery.ts";
 import { raiseResidue, stageOf } from "../rules/mind.ts";
 import { isNightAtStep } from "../rules/weather.ts";
+import { startPath } from "./discovery-costs.ts";
 import type { SimEvent } from "./events.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -85,6 +86,7 @@ export function applyDiscover(
     mind.suspicion = Math.max(mind.suspicion, HOSTILE_SUSPICION);
     disc.lastFail = state.step;
     hero.mood = clamp(hero.mood - FAIL_MOOD, 0, 100);
+    startPath(state, mind);
     note(events, hero, LOSE_LINE[approach]);
     return null;
   }
@@ -100,6 +102,7 @@ export function applyDiscover(
     mind.path = APPROACH_PATH[approach];
     if (approach === "scare") hero.mood = clamp(hero.mood - SCARE_MOOD, 0, 100);
   }
+  startPath(state, mind);
   note(events, hero, WIN_LINE[approach]);
   return null;
 }
