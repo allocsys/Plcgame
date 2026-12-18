@@ -1,0 +1,196 @@
+// The mind of a host (plan.md sections 3-6): strain (the toll the
+// voice takes on him) and suspicion (his growing sense of it). Pure
+// constants and pure formulas; the sim owns mutation. P1 only adds
+// the state and the maths. Nothing reads them in play yet.
+import type { CharStats } from "./bonds.ts";
+import { clamp } from "./bonds.ts";
+import { perStep } from "./time-scale.ts";
+
+export type NudgeKind = "go" | "do" | "make" | "use" | "hush" | "hunch" | "insight" | "gift";
+export const NUDGE_KINDS: readonly NudgeKind[] =
+  ["go", "do", "make", "use", "hush", "hunch", "insight", "gift"];
+
+// Base strain per nudge kind (plan.md section 3), all tunable.
+export const BASE_STRAIN: Readonly<Record<NudgeKind, number>> = {
+  go: 3, do: 6, make: 5, use: 5, hush: 0, hunch: 12, insight: 25, gift: 45,
+};
+
+// How he stands toward the voice once he knows (plan.md section 8).
+export type MindPath = "none" | "partner" | "cowed" | "ally" | "hostile";
+export const MIND_PATHS: readonly MindPath[] = ["none", "partner", "cowed", "ally", "hostile"];
+
+export const MIND_MAX = 100;
+export const RECENT_MAX = 8;
+
+// Awareness stages from suspicion (plan.md section 6): unaware
+// under 25, uneasy 25-50, suspicious 50-80, aware 80 and over.
+export type MindStage = 1 | 2 | 3 | 4;
+export const STAGE_AT: readonly [number, number, number] = [25, 50, 80];
+
+// Strain bands (plan.md section 5).
+export type StrainBand = "clear" | "headache" | "pounding" | "refusing";
+export const STRAIN_HEADACHE = 30;
+export const STRAIN_POUNDING = 60;
+export const STRAIN_REFUSE = 85;
+
+// Per game hour: strain heals while he is left alone, faster asleep,
+// and half as fast within an hour of any nudge. Suspicion fades slowly.
+export const STRAIN_RECOVER_AWAKE = 3;
+export const STRAIN_RECOVER_ASLEEP = 12;
+export const RECENT_NUDGE_HOURS = 1;
+export const SUSPICION_DECAY_HOUR = 0.5;
+
+// How far a nudge sits from his own idea changes its price.
+export const COST_MIN_MULT = 0.5;
+export const COST_MAX_MULT = 2;
+
+export interface NudgeRecord {
+  kind: NudgeKind;
+  target: number | null; // entity or actor id, null for the ground
+  step: number;
+}
+
+export interface MindState {
+  strain: number; // 0..100, paid by him
+  suspicion: number; // 0..100, how near he is to noticing us
+  residue: number; // floor suspicion never decays below
+  path: MindPath;
+  recent: NudgeRecord[]; // newest last, at most RECENT_MAX
+}
+
+export function startMind(): MindState {
+  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [] };
+}
+
+export function stageOf(suspicion: number): MindStage {
+  if (suspicion >= STAGE_AT[2]) return 4;
+  if (suspicion >= STAGE_AT[1]) return 3;
+  if (suspicion >= STAGE_AT[0]) return 2;
+  return 1;
+}
+
+export function strainBand(strain: number): StrainBand {
+  if (strain >= STRAIN_REFUSE) return "refusing";
+  if (strain >= STRAIN_POUNDING) return "pounding";
+  if (strain >= STRAIN_HEADACHE) return "headache";
+  return "clear";
+}
+
+// What a nudge costs him: base x (2 - fit), clamped, then raised
+// while he is already strained. Fit is 0..1.
+export function nudgeCost(kind: NudgeKind, fit: number, strain: number): number {
+  const mult = clamp(2 - clamp(fit, 0, 1), COST_MIN_MULT, COST_MAX_MULT);
+  return BASE_STRAIN[kind] * mult * (1 + clamp(strain, 0, MIND_MAX) / MIND_MAX);
+}
+
+// Strain removed in one step. Within an hour of a nudge recovery halves.
+export function strainRecoverPerStep(asleep: boolean, nudgedRecently: boolean): number {
+  const rate = perStep(asleep ? STRAIN_RECOVER_ASLEEP : STRAIN_RECOVER_AWAKE);
+  return nudgedRecently ? rate / 2 : rate;
+}
+
+export function suspicionDecayPerStep(): number {
+  return perStep(SUSPICION_DECAY_HOUR);
+}
+
+// Whether the last nudge is recent enough to slow recovery.
+export function nudgedRecently(mind: MindState, step: number): boolean {
+  const last = mind.recent[mind.recent.length - 1];
+  return !!last && step - last.step < perStepWindow();
+}
+function perStepWindow(): number {
+  return RECENT_NUDGE_HOURS / perStep(1);
+}
+
+// Work speed while strained (plan.md section 5): clear 1,
+// headache -10%, pounding and worse -20%.
+export function strainWorkFactor(strain: number): number {
+  const band = strainBand(strain);
+  return band === "clear" ? 1 : band === "headache" ? 0.9 : 0.8;
+}
+
+// Trait nudges to how open he is, on top of his stats.
+const TRAIT_OPEN: Readonly<Record<string, number>> = {
+  stubborn: -0.08, proud: -0.04, wary: -0.05, cautious: -0.02,
+  reckless: 0.03, pragmatic: 0.03, fairMinded: 0.02, loyal: 0,
+};
+
+// Openness to a thought that feels like his own: low will, high
+// intuition and intelligence help. Stats centre on 3 (defaultStats).
+export function openness(stats: CharStats, traits: readonly string[]): number {
+  let value = (3 - stats.will) * 0.05 + (stats.intuition - 3) * 0.04 + (stats.int - 3) * 0.03;
+  for (const trait of traits) value += TRAIT_OPEN[trait] ?? 0;
+  return clamp(value, -0.25, 0.25);
+}
+
+// Penalty from the stage he has reached (plan.md section 6).
+export const STAGE_PENALTY: Readonly<Record<MindStage, number>> = { 1: 0, 2: 0.05, 3: 0.15, 4: 0.3 };
+
+// Chance he takes the thought as his own:
+// clamp(0.10 + 0.55*fit + openness - strainPenalty - stagePenalty, 0.05, 0.95).
+// Past the refuse band the answer is 0: he will not listen at all.
+export function acceptChance(
+  fit: number, open: number, strain: number, stage: MindStage,
+): number {
+  if (strain >= STRAIN_REFUSE) return 0;
+  const over = clamp((strain - STRAIN_HEADACHE) / (STRAIN_REFUSE - STRAIN_HEADACHE), 0, 1);
+  const raw = 0.10 + 0.55 * clamp(fit, 0, 1) + open - over * 0.35 - STAGE_PENALTY[stage];
+  return clamp(raw, 0.05, 0.95);
+}
+
+// Steps between the thought and the act: 1-3 seconds, longer when
+// strained, and 20 steps more once he is uneasy or worse.
+export function nudgeLagSteps(strain: number, stage: MindStage): number {
+  return 20 + Math.round(clamp(strain, 0, MIND_MAX) * 0.4) + (stage >= 2 ? 20 : 0);
+}
+
+export function addStrain(mind: MindState, amount: number): void {
+  mind.strain = clamp(mind.strain + amount, 0, MIND_MAX);
+}
+
+// Suspicion never drops below the residue floor.
+export function addSuspicion(mind: MindState, amount: number): void {
+  mind.suspicion = clamp(mind.suspicion + amount, mind.residue, MIND_MAX);
+}
+
+export function raiseResidue(mind: MindState, amount: number): void {
+  mind.residue = clamp(mind.residue + amount, 0, MIND_MAX);
+  mind.suspicion = Math.max(mind.suspicion, mind.residue);
+}
+
+export function recordNudge(mind: MindState, record: NudgeRecord): void {
+  mind.recent.push(record);
+  if (mind.recent.length > RECENT_MAX) mind.recent.splice(0, mind.recent.length - RECENT_MAX);
+}
+
+function num(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+// Save backfill: older saves load Unaware, zero strain; junk drops.
+export function cleanMind(value: unknown): MindState {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return startMind();
+  const raw = value as Record<string, unknown>;
+  const residue = clamp(num(raw.residue, 0), 0, MIND_MAX);
+  const path = MIND_PATHS.find((p) => p === raw.path) ?? "none";
+  const recent: NudgeRecord[] = [];
+  if (Array.isArray(raw.recent)) {
+    for (const entry of raw.recent) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const rec = entry as Record<string, unknown>;
+      const kind = NUDGE_KINDS.find((k) => k === rec.kind);
+      if (!kind || !Number.isFinite(rec.step)) continue;
+      recent.push({
+        kind, step: rec.step as number,
+        target: typeof rec.target === "number" && Number.isFinite(rec.target) ? rec.target : null,
+      });
+    }
+  }
+  return {
+    strain: clamp(num(raw.strain, 0), 0, MIND_MAX),
+    suspicion: clamp(num(raw.suspicion, residue), residue, MIND_MAX),
+    residue,
+    path,
+    recent: recent.slice(-RECENT_MAX),
+  };
+}
