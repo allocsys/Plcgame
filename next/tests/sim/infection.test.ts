@@ -189,7 +189,7 @@ test("a carrier is a lifeboat: no roll, no adrift, half the shock", () => {
   const [, chosen] = crew;
   assert.equal(state.parasite.adrift, null, "no window");
   assert.equal(state.actors[0]?.id, chosen.id, "the carrier with the best bond is the host");
-  assert.equal(state.parasite.hosts, 1);
+  assert.equal(state.parasite.hosts, 2, "the hero was the first host");
   assert.deepEqual(chosen.mind.infection, startInfection(), "he is the host now, not a carrier");
   const lost = (xpBefore - shockXp(xpBefore, 4)) * CARRIER_SHOCK_MULT;
   assert.ok(Math.abs(state.parasite.xp - (xpBefore - lost + XP_LEAP)) < 1e-9, "half the shock, then the leap xp");
