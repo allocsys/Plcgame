@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STAGE_AT } from "../../src/rules/mind.ts";
-import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
+import { STEPS_PER_DAY, ticksToSteps } from "../../src/rules/time-scale.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
@@ -39,6 +39,21 @@ test("suspicion: unaware host stays quiet, uneasy host mutters at noon", () => {
   const uneasy = createState(7);
   (uneasy.actors[0] as ActorState).mind.suspicion = STAGE_AT[0] + 15; // decay over half a day must not drop a stage
   assert.ok(notes(run(uneasy, STEPS_PER_DAY / 2 + 2)).some((t) => t.includes("muttering")));
+});
+
+test("suspicion: an uneasy sleeper dreams at midnight, an unaware one does not", () => {
+  const dreams = (suspicion: number): boolean => {
+    const state = createState(7);
+    const hero = state.actors[0] as ActorState;
+    hero.mind.suspicion = suspicion;
+    hero.asleep = true;
+    hero.order = { kind: "sleep" };
+    hero.needs.energy = 20;
+    state.step = ticksToSteps(18) - 1;
+    return notes(step(state, [])).some((t) => t.includes("dream"));
+  };
+  assert.equal(dreams(0), false);
+  assert.equal(dreams(STAGE_AT[0] + 15), true);
 });
 
 test("suspicion: a suspicious host is watched, and companions lose respect", () => {
