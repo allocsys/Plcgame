@@ -50,16 +50,33 @@ export interface NudgeRecord {
   step: number;
 }
 
+// What an accepted nudge will do once the lag has passed. Plain
+// data on the host's mind; it is not saved (cleanMind drops it).
+export type NudgeAct =
+  | { t: "go"; x: number; y: number }
+  | { t: "do"; target: number; action: string | null }
+  | { t: "make"; recipe: string }
+  | { t: "use"; item: string };
+
+export interface PendingNudge {
+  kind: NudgeKind;
+  act: NudgeAct;
+  due: number; // step it takes effect
+  waitIdle: boolean; // deferred: only when he has nothing on
+  until: number; // a deferred thought fades after this step
+}
+
 export interface MindState {
   strain: number; // 0..100, paid by him
   suspicion: number; // 0..100, how near he is to noticing us
   residue: number; // floor suspicion never decays below
   path: MindPath;
   recent: NudgeRecord[]; // newest last, at most RECENT_MAX
+  pending: PendingNudge | null; // accepted or deferred, not yet acted on
 }
 
 export function startMind(): MindState {
-  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [] };
+  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null };
 }
 
 export function stageOf(suspicion: number): MindStage {
@@ -141,6 +158,28 @@ export function nudgeLagSteps(strain: number, stage: MindStage): number {
   return 20 + Math.round(clamp(strain, 0, MIND_MAX) * 0.4) + (stage >= 2 ? 20 : 0);
 }
 
+// A thought he likes but cannot do now is put off: below this fit
+// he shrugs it off instead. A put-off thought fades after the window.
+export const DEFER_FIT = 0.45;
+export const DEFER_LAG_MULT = 3;
+export const DEFER_WINDOW_STEPS = 600;
+
+// Suspicion (plan.md section 6): a refused thought +2, repeating the
+// same nudge inside the recent window +1, and a thought that clashes
+// with his nature (fit under CLASH_FIT) +2 to +6, x1.5 once pounding.
+export const RESIST_SUSPICION = 2;
+export const REPEAT_SUSPICION = 1;
+export const CLASH_FIT = 0.3;
+export const CLASH_MIN = 2;
+export const CLASH_MAX = 6;
+
+export function clashSuspicion(fit: number, strain: number): number {
+  const f = clamp(fit, 0, 1);
+  if (f >= CLASH_FIT) return 0;
+  const base = CLASH_MIN + (CLASH_MAX - CLASH_MIN) * (1 - f / CLASH_FIT);
+  return strain >= STRAIN_POUNDING ? base * 1.5 : base;
+}
+
 export function addStrain(mind: MindState, amount: number): void {
   mind.strain = clamp(mind.strain + amount, 0, MIND_MAX);
 }
@@ -189,5 +228,6 @@ export function cleanMind(value: unknown): MindState {
     residue,
     path,
     recent: recent.slice(-RECENT_MAX),
+    pending: null, // transient: a saved thought is forgotten
   };
 }
