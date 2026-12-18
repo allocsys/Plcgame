@@ -154,7 +154,7 @@ export function buildDynamicItems(
   const drawPerson = (
     at: { x: number; y: number; facing: number; moving: boolean },
     name: string, color: string, cap: string | null,
-    progress: number | null, asleep: boolean, tag = false,
+    progress: number | null, asleep: boolean, tag = false, actionId?: string,
   ): void => {
     const p = toScreen(v, at.x, at.y);
     const py = p.y - up(rows, Math.floor(at.x), Math.floor(at.y));
@@ -168,7 +168,7 @@ export function buildDynamicItems(
           { body: color, cap });
         if (tag) drawNameTag(x, { x: p.x, y: py }, s, asleep ? `${name} zzz` : name, color);
         else drawPartyDot(x, { x: p.x, y: py }, s, color);
-        if (progress !== null) drawProgressRing(x, { x: p.x, y: py - 12 * s }, s, progress);
+        if (progress !== null) drawProgressRing(x, { x: p.x, y: py - 12 * s }, s, progress, actionId);
       },
     });
   };
@@ -180,7 +180,7 @@ export function buildDynamicItems(
       garmentDef(actor.worn.head)?.color ?? null,
       actor.action && actor.action.totalSteps > 0
         ? actor.action.progressSteps / actor.action.totalSteps : null,
-      actor.asleep);
+      actor.asleep, false, actor.action?.actionId);
   });
   if (state.newcomer) {
     const n = state.newcomer;
@@ -204,7 +204,7 @@ export function buildDynamicItems(
           cap: garmentDef(hero.worn.head)?.color ?? null,
         });
         if (action && action.totalSteps > 0) {
-          drawProgressRing(x, { x: p.x, y: py }, s, action.progressSteps / action.totalSteps);
+          drawProgressRing(x, { x: p.x, y: py }, s, action.progressSteps / action.totalSteps, action.actionId);
         }
       },
     });
