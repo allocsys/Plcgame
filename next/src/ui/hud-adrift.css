@@ -8,6 +8,7 @@
 .adrift .hud-action,
 .adrift .hud-bottom,
 .adrift .hud-sheet,
+.adrift .hud-wheel,
 .adrift .hud-discovery,
 .adrift .hud-escape:not(.hud-adrift) {
   display: none;
