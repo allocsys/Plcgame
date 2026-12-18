@@ -24,8 +24,9 @@ const WINTER = 91; // day 91 opens winter
 test("foresight: int and intuition set it, cautious looks further", () => {
   assert.equal(foresightOf(mind(5, 5)), 5);
   assert.equal(foresightOf(mind(2, 2)), 2);
-  assert.equal(foresightOf(mind(3, 3, ["cautious"])), 3.4);
-  assert.equal(foresightOf(mind(3, 3, ["reckless"])), 2.6);
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+  assert.ok(near(foresightOf(mind(3, 3, ["cautious"])), 3.4));
+  assert.ok(near(foresightOf(mind(3, 3, ["reckless"])), 2.6));
   assert.ok(plans(PLAN_MIN) && !plans(PLAN_MIN - 0.1));
   assert.ok(lookAheadTicks(5) > lookAheadTicks(4) && lookAheadTicks(4) > lookAheadTicks(3.5));
 });
@@ -122,7 +123,8 @@ test("foresight: a cold night ahead brings firewood, then the fire before dark",
 });
 
 test("foresight: a mild night ahead plans no cold-night work", () => {
-  const { state, hero, ctx } = setup(5, 5);
+  // 3.6 reads the dusk only (the evening turn needs 4), and day 1 is clear.
+  const { state, hero, ctx } = setup(3.6, 3.6);
   hero.tools = { bow: 25, rod: 20 };
   hero.inv = { arrows: 3, wood: 10 };
   state.step = stepAt(1, 13.5);
