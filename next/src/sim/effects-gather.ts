@@ -2,7 +2,7 @@
 // from effects.ts; tool bonuses and wear are S6-T1.
 
 import { animalDef, boarChargeOdds } from "../rules/animals.ts";
-import { haul } from "../rules/actions.ts";
+import { MELEE_HUNT_FIGHT_XP, haul } from "../rules/actions.ts";
 import { BOW_RANGE, HUNT_REACH } from "../rules/entities.ts";
 import { hasTool } from "../rules/tools.ts";
 import { SEASONS, seasonAtStep } from "../rules/weather.ts";
@@ -14,6 +14,7 @@ import type { ActionEffect } from "./effects-shared.ts";
 import { fail } from "./effects-shared.ts";
 import { addItem, countOf, removeItem } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
+import { trainSkill } from "./skill-xp.ts";
 import { findEntity } from "./state.ts";
 
 export const chop: ActionEffect = (state, actor, action, events) => {
@@ -129,6 +130,7 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
     if (prey) fleeFrom(prey, actor.x, actor.y);
     if (!bowShot && prey?.species === "snake" && def?.bite && nextFloat(state) < def.bite.lose) {
       if (nextFloat(state) < 0.5 && actor.illness < 3) actor.illness += 1;
+      trainSkill(state, actor, "fighting", MELEE_HUNT_FIGHT_XP, events);
       return fail(actor, action, events, "The snake strikes before you can finish it.");
     }
     if (prey?.species === "boar") {
@@ -138,6 +140,7 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
       });
       if (gored) {
         if (actor.injury < 3) actor.injury += 1; // injury, never direct HP
+        trainSkill(state, actor, "fighting", MELEE_HUNT_FIGHT_XP, events);
         return fail(actor, action, events, "The boar wheels and charges, goring you before it crashes off.");
       }
       return fail(actor, action, events, "The boar crashes off through the trees.");
@@ -151,6 +154,9 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
   if (def?.feathers) addItem(state, actor, "feathers", def.feathers, events);
   if (!bowShot && prey?.species === "snake" && def?.bite && nextFloat(state) < def.bite.win) {
     if (nextFloat(state) < 0.5 && actor.illness < 3) actor.illness += 1;
+  }
+  if (!bowShot && (prey?.species === "boar" || prey?.species === "snake")) {
+    trainSkill(state, actor, "fighting", MELEE_HUNT_FIGHT_XP, events);
   }
   if (prey) afterTake(state, prey, actor, "hunt");
   return true;
