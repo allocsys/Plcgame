@@ -8,6 +8,7 @@
 import { defaultActionFor, reachFor } from "../rules/entities.ts";
 import { animalGone, isAnimal } from "./animals.ts";
 import { passable } from "../rules/terrain.ts";
+import { bowReady } from "./ranged.ts";
 import { startAction, validateAction } from "./actions.ts";
 import { distanceTo } from "./context.ts";
 import type { SimEvent } from "./events.ts";
@@ -66,7 +67,23 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       failOrder(actor, order.target, "The game has moved off from here.", events);
       continue;
     }
-    if (distanceTo(actor, entity) > reachFor(entity.kind, entity.species)) {
+    const action = order.action ?? defaultActionFor(entity.kind, {
+      lit: entity.lit,
+      hasRaw: rawCount(actor) > 0,
+      hasDirtyWater: actor.water.dirty > 0,
+      item: entity.item,
+      species: entity.species,
+      dogFollowing: state.dog.following,
+      dogTamed: state.dog.state === "tamed",
+      hut: entity.hut, cap: entity.cap, ins: entity.ins,
+      level: entity.level,
+      planted: entity.plantedStep >= 0,
+      ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
+      looted: entity.looted,
+    });
+    // A hunt with a bow ready is shot from range, not arm's length.
+    const ranged = action === "hunt" && isAnimal(entity) && bowReady(actor);
+    if (distanceTo(actor, entity) > reachFor(entity.kind, entity.species, ranged)) {
       // A living target moves: re-approach it (throttled) instead of
       // failing at the spot it used to stand. Static things keep the
       // old fail-on-arrival.
@@ -86,20 +103,6 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       if (order.arrived) failOrder(actor, order.target, "cannot reach the target", events);
       continue;
     }
-    const action = order.action ?? defaultActionFor(entity.kind, {
-      lit: entity.lit,
-      hasRaw: rawCount(actor) > 0,
-      hasDirtyWater: actor.water.dirty > 0,
-      item: entity.item,
-      species: entity.species,
-      dogFollowing: state.dog.following,
-      dogTamed: state.dog.state === "tamed",
-      hut: entity.hut, cap: entity.cap, ins: entity.ins,
-      level: entity.level,
-      planted: entity.plantedStep >= 0,
-      ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
-      looted: entity.looted,
-    });
     if (!action) {
       failOrder(actor, order.target, `nothing to do with a ${entity.kind}`, events);
       continue;

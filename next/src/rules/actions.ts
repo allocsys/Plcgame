@@ -18,7 +18,7 @@ import { secondsToSteps } from "./time-scale.ts";
 export const QUICK_ACTION_SECONDS = 7; // drink, eat, stoke, fill (old 1 tick)
 export const SHORT_ACTION_SECONDS = 20; // forage, gather, dig, boil, cook (old 2)
 export const LONG_ACTION_SECONDS = 26; // chop, fish, light fire (old 3)
-export const HUNT_SECONDS = 36; // hunt (old 4)
+export const HUNT_SECONDS = 12; // hunt (old 4): a short stalk, then the strike; was 36 s of standing still
 export const SHELTER_SECONDS = 52; // build a shelter (old 6)
 
 // Each skill level takes SKILL_FAST off the time, never below half the base

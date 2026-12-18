@@ -17,14 +17,14 @@ function def(id: string): ActionDef {
 }
 
 test("duration table: 12.5 starting values retuned in S3-T6 (12.3)", () => {
-  // Quick 7s, short 20s, long 26s, hunt 36s, shelter 52s: work takes
-  // long enough that keeping alive fills 40-70% of waking time in the
-  // balance harness (tools/balance-report.md).
+  // Quick 7s, short 20s, long 26s, hunt 12s (a short stalk, todo #4),
+  // shelter 52s: work takes long enough that keeping alive fills 40-70%
+  // of waking time in the balance harness (tools/balance-report.md).
   const expected: Record<string, number> = {
     drink: 7, eat: 7, stoke: 7, fill: 7,
     forage: 20, gather: 20, dig: 20, boil: 20, cook: 20,
     chop: 26, fish: 26, fire: 26,
-    hunt: 36,
+    hunt: 12,
     shelter: 52,
     // No 12.5 row: make takes the long tier (old 3 ticks), pickup and
     // light the quick tier, treat the short tier (old 2 ticks).
