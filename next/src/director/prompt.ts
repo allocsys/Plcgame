@@ -13,6 +13,7 @@ import {
 } from "../rules/beats.ts";
 import { ANIMAL_KINDS } from "../rules/animals.ts";
 import { ARRIVALS } from "../rules/companions.ts";
+import { LINE_MAX_CHARS } from "../rules/discovery.ts";
 import type { DirectorSummary } from "./types.ts";
 
 export const PROMPT_MAX_CHARS = 4200;
@@ -54,6 +55,22 @@ const SYSTEM = [
   "days; a windfall only when stores are low; a newcomer or ship rarely.",
 ].join("\n");
 
+// Added only while STATE says discoveryNear: the same call also words
+// the Discovery branch, so no extra LLM call is spent on it.
+const DISCOVERY_RULE = [
+  "",
+  'STATE has "discoveryNear":true: the castaway may soon notice a voice in his head. Also add',
+  '"discoveryLines":{"open":"..","silence":"..","win":{"seduce":"..","scare":"..","soften":"..","forget":".."},"lose":{same four keys}}',
+  "-- short things HE says, first person, in his own voice and mood.",
+  "open: when he notices the voice. silence: when no answer comes. win/lose: his reaction",
+  "when that approach to the voice works or fails.",
+  `Each at most ${LINE_MAX_CHARS} characters, no numbers, no outcomes beyond his reaction.`,
+].join("\n");
+
+function systemFor(summary: DirectorSummary): string {
+  return summary.discoveryNear ? SYSTEM + DISCOVERY_RULE : SYSTEM;
+}
+
 function userText(summary: DirectorSummary, memoryCap: number): string {
   const { memory, recentEvents, ...rest } = summary;
   const lines = [
@@ -70,16 +87,17 @@ function userText(summary: DirectorSummary, memoryCap: number): string {
 // Build the dawn/big-event prompt, shrinking memory (then recent
 // events, via the summary's own cap) until the whole prompt fits.
 export function buildDirectorPrompt(summary: DirectorSummary): DirectorPrompt {
+  const system = systemFor(summary);
   let memoryCap = summary.memory?.length ?? 0;
   let user = userText(summary, memoryCap);
-  while (SYSTEM.length + user.length > PROMPT_MAX_CHARS && memoryCap > 0) {
+  while (system.length + user.length > PROMPT_MAX_CHARS && memoryCap > 0) {
     memoryCap = Math.max(0, memoryCap - 120);
     user = userText(summary, memoryCap);
   }
-  if (SYSTEM.length + user.length > PROMPT_MAX_CHARS) {
-    user = user.slice(0, Math.max(0, PROMPT_MAX_CHARS - SYSTEM.length));
+  if (system.length + user.length > PROMPT_MAX_CHARS) {
+    user = user.slice(0, Math.max(0, PROMPT_MAX_CHARS - system.length));
   }
-  return { system: SYSTEM, user };
+  return { system, user };
 }
 
 const SAY_SYSTEM = [
