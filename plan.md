@@ -153,6 +153,7 @@ No xp for refused or overridden nudges, or for nudges while strain is 85 or more
 
 - **Expelled**: a Hostile host whose ritual succeeds throws us out. Forced leap, bigger xp loss, shorter window.
 - **Willing hand-over**: an Ally host close to death passes the voice to a companion he picks, or lets us choose. No shock, bonus odds.
+- **Mutiny**: the voice follows the new leader. A mutiny is a free forced leap into the mutineer, with no shock and no Adrift. If the old host walks out, the voice goes with whoever leads. A carrier mutineer is the safe case.
 - **Carrier**: an infected companion (section 8b) is a ready host. Leaping into a carrier needs no roll and no Adrift window, and the shock is smaller.
 - **Taint**: Corruption (Partner) and resentment (Cowed) stay with the parasite. New hosts start with a higher residue floor and react to those approaches more strongly.
 
@@ -325,7 +326,7 @@ Everything reaches the sim as a `Command` through `enqueueCommand`. The UI passe
 | Bag row | `use` | Use nudge |
 | Craft row | `craft` | Make nudge |
 | Party sheet (`hud-party.ts`) | `delegate`, `delegateAll`, `shareJobs`, `queueJob`, `stance`, `propose`, `recruit`, `invite`, `dismiss`, `shareFood` | suggestions to the hero, resolved by his leading and charisma |
-| `ration`, `crisis`, `launchRaft`, `boardRescue`, `dismissRescue` | direct hero-only commands | **decision needed** (see 14.6) |
+| `ration`, `crisis`, `launchRaft`, `boardRescue`, `dismissRescue` | direct hero-only commands | "he asks the voice" prompts (decision 1, section 14.6) |
 | `createCharacter`, menu, New game | direct | stay direct (not game-world actions) |
 | Journal `say` | director free text | unchanged for now |
 
@@ -347,7 +348,7 @@ Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then t
 
 - Host succession can reuse `promoteNext` (splice to the front, reset relations, `tookOver`) and the mutiny swap. Neither lets the player choose who.
 - `promoteNext` runs the same step the hero dies. Adrift needs it gated on `state.parasite.adrift` and a host-pick sheet.
-- Carriers nudged directly need a host that is not the leader. Decide: the parasite's host is always `actors[0]` (swap on leap), or `state.parasite.hostId` is separate and leadership stays put. The first reuses most code, the second is cleaner for carriers.
+- Carriers nudged directly need no change of host. Decided (14.6): the host is always `actors[0]`, swapped on a leap. A carrier is a companion nudged by actor id through the same candidate hook. A separate `state.parasite.hostId` is a fallback only if leadership and host feel wrong in play.
 - While Adrift there is no controlled actor: camera (`renderer.ts` follows `actors[0]`), `heroId()` in `main.ts`, the HUD vitals ring and every "actor is dead" rejection need an Adrift mode.
 - Companion decision code is shared (`candidates()` takes any actor), so carrier nudges can use the same candidate hook.
 
@@ -367,13 +368,13 @@ Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then t
 - **Tests**: many `tests/sim/*.test.ts` drive the hero with direct commands. They keep working with `heroAuto` false. `tools/balance.ts` drives `actors[0]` directly, so keep it and add a nudge-driven variant. The zero-nudge survival test builds on `tests/sim/hero-autonomy.test.ts`.
 - **Determinism**: all rolls from `state.rng`, and new state must be in `hashState` (`sim/hash.ts`).
 
-### 14.6 Decisions needed before P2
+### 14.6 Decisions (made 2026-12-18)
 
-1. Do leader decisions (`ration`, `crisis`, raft launch and boarding) stay direct, or become "he asks the voice" prompts that feed Debt?
-2. Is the host always `actors[0]` (swap on leap), or a separate `hostId`?
-3. How does Sleep and time speed-up work under nudges?
-4. Does a nudge from an open menu land, given `heroAutoHold`?
-5. Do mutiny and parasite succession interact (does the voice follow the leader, or stay with the old host)?
+1. **Leader decisions become prompts.** `ration`, `crisis`, raft launch and boarding turn into two-or-three-option prompts: "he asks the voice". Our answer is a nudge with no strain. If we do not answer, he decides himself (`expireCrisis` and the default equal ration are the fallback), so the game never waits on us. This feeds Debt and the Hostile path. `createCharacter`, the menu and New game stay direct.
+2. **Host is always `actors[0]`, swapped on a leap.** It reuses `promoteNext` and the mutiny swap. Carriers are companions nudged by id. Revisit a separate `hostId` only if play shows a problem.
+3. **Sleep and time.** Autonomy keeps its rule of never sleeping unless worn out, and fast-forward stays the player's lever. A Sleep nudge costs 1 strain and is accepted when energy is under about 70 or it is night, otherwise refused as "not tired". Wake is always accepted, with no cost, so a refusal can never trap the player in fast-forward. Whispered dreams work only while he sleeps.
+4. **Menu nudges land.** `heroAutoHold` only stops him starting jobs of his own. Nudges from an open sheet or wheel resolve with the normal lag.
+5. **Mutiny moves the voice with the leader** (section 8a). Free forced leap into the mutineer, no shock, no Adrift. This keeps host, `actors[0]` and leader the same person.
 
 ### 14.7 Cap-safe changes (P0b)
 
