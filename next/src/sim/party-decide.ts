@@ -19,6 +19,7 @@ import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf, rawCount } from "./inventory.ts";
 import { foresightJobs } from "./foresight.ts";
+import { heroBuildJobs } from "./hero-builds.ts";
 import { mealJobs } from "./meal-jobs.ts";
 import { mealNext } from "./meals.ts";
 import { clearMovement } from "./movement.ts";
@@ -191,6 +192,7 @@ function candidates(state: SimState, actor: ActorState): Job[] {
       foodShort: partyFood(state) < party.length * 2, partySize: party.length,
       partyWood: partyCount(state, "wood"), leash,
     })) add(planned);
+    if (isHero) for (const built of heroBuildJobs(state, actor, leash)) add(built);
     // The hero does not turn in for the night on his own (only when
     // worn out, above): sleeping speeds time up and that is the player's call.
     if (!isHero && night && fire && needs.energy < 72) {
