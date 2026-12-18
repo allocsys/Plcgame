@@ -169,7 +169,7 @@ export function buildDynamicItems(
         drawHero(x, { x: p.x, y: py }, s, t, poseFor(at.moving, actionId, held), at.facing,
           { body: color, cap });
         if (tag) drawNameTag(x, { x: p.x, y: py }, s, asleep ? `${name} zzz` : name, color);
-        else drawPartyDot(x, { x: p.x, y: py }, s, color);
+        else if (progress === null) drawPartyDot(x, { x: p.x, y: py }, s, color);
         if (progress !== null) drawProgressRing(x, { x: p.x, y: py - 12 * s }, s, progress, actionId);
       },
     });
