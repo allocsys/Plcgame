@@ -14,6 +14,7 @@ import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
 import { isCarrier, nudgeUpkeep } from "../rules/infection.ts";
 import { memoryKey, nudgeCostFactor, nudgeXp, remember } from "../rules/parasite.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
+import { toneAccept, toneResent, toneThought } from "../rules/tone.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
@@ -99,7 +100,7 @@ function sleepThought(
   const due = state.step + nudgeLagSteps(mind.strain, stageOf(mind.suspicion));
   mind.pending = { kind: "sleep", act, due, waitIdle: false, until: due };
   recordNudge(mind, { kind: "sleep", target: null, step: state.step });
-  thought(events, actor, "I could do with a rest.");
+  thought(events, actor, toneThought(state.parasite.tone, "sleep", "I could do with a rest."));
   return null;
 }
 
@@ -151,7 +152,8 @@ export function applyNudge(
     thought(events, actor, "No. That would not be good for either of us.");
     return null;
   }
-  const chance = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
+  const base = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
+  const chance = base > 0 ? Math.min(0.95, base + toneAccept(state.parasite.tone, fit, actor.stats.will)) : 0;
   const roll = nextFloat(state);
   const idea = ideaOf(act);
   const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
@@ -177,6 +179,8 @@ export function applyNudge(
       mind.discovery.helped = helpedAfter(mind.discovery.helped, fit);
       earnXp(state, nudgeXp(fit), events); // a thought he took as his own
       remember(state.parasite, idea);
+      const taint = state.parasite.taint;
+      taint.resentment = Math.min(100, taint.resentment + toneResent(state.parasite.tone));
     }
     gainSuspicion(state, mind, clashSuspicion(fit, mind.strain));
     const wait = answer === "defer";
@@ -188,7 +192,8 @@ export function applyNudge(
       ? { t: "go", x: 2 * actor.x - act.x, y: 2 * actor.y - act.y } : act;
     mind.pending = { kind: c.nudge, act: planned, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS };
     thought(events, actor, wait ? "Later, maybe."
-      : opposite ? "Hmm. Why there? I'll go the other way." : THOUGHT[act.t]);
+      : opposite ? "Hmm. Why there? I'll go the other way."
+        : toneThought(state.parasite.tone, act.t, THOUGHT[act.t]));
   }
   if (repeat) gainSuspicion(state, mind, REPEAT_SUSPICION);
   recordNudge(mind, { kind: c.nudge, target, step: state.step });
