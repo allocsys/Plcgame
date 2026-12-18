@@ -5,11 +5,20 @@
 // keeps this file clear of apply-command.ts (no import cycle).
 
 import {
-  addStrain, addSuspicion, nudgedRecently, strainRecoverPerStep, suspicionDecayPerStep,
+  addStrain, addSuspicion, nudgedRecently, stageOf, strainBand, strainRecoverPerStep,
+  suspicionDecayPerStep,
 } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
+import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import type { Command } from "./commands.ts";
+import type { SimEvent } from "./events.ts";
+import { grantMood } from "./mood.ts";
 import type { ActorState, SimState } from "./state.ts";
+import { companionsOf } from "./state.ts";
+
+const MOOD_BEAT_STEPS = 250; // strain refreshes its mood effect this often
+const NOON_STEP = STEPS_PER_DAY / 2; // daily stage effects fire at noon
+const NOTICE_RESPECT = 1; // respect a companion loses a day he sees him talk to himself
 
 // He has something on: a timed action, an order or an autonomy job.
 function engaged(hero: ActorState): boolean {
@@ -28,10 +37,29 @@ function toCommand(actor: number, act: NudgeAct): Command {
   }
 }
 
-export function updateMind(state: SimState): Command[] {
+// What the thoughts do to him (plan.md 5-6): a strained head drags his
+// mood, an uneasy host mutters, a suspicious one is seen doing it.
+// No RNG, fixed beats, so replays stay identical.
+function bodyEffects(state: SimState, hero: ActorState, events: SimEvent[]): void {
+  const band = strainBand(hero.mind.strain);
+  if (state.step % MOOD_BEAT_STEPS === 0 && (band === "headache" || band === "pounding")) {
+    grantMood(state, hero, band, events);
+  }
+  if (state.step % STEPS_PER_DAY !== NOON_STEP) return;
+  const stage = stageOf(hero.mind.suspicion);
+  if (stage >= 2) events.push({ type: "note", actor: hero.id, text: "You catch yourself muttering aloud." });
+  if (stage < 3) return;
+  for (const mate of companionsOf(state)) {
+    mate.rel.respect = Math.max(0, mate.rel.respect - NOTICE_RESPECT);
+    events.push({ type: "note", actor: mate.id, text: `${mate.name} watches you talk to yourself.` });
+  }
+}
+
+export function updateMind(state: SimState, events: SimEvent[] = []): Command[] {
   const hero = state.actors[0];
   if (!hero || hero.dead) return [];
   const mind = hero.mind;
+  bodyEffects(state, hero, events);
   if (mind.strain > 0) {
     addStrain(mind, -strainRecoverPerStep(hero.asleep, nudgedRecently(mind, state.step)));
   }
