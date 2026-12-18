@@ -55,10 +55,12 @@ export interface ParasiteState {
   dreams: number; // whispered dreams lately; fades by a day (P7e-1)
   overshadow: { actor: number; until: number } | null; // who the voice holds, and until when (P7e-2)
   lastOvershadow: number | null; // step it last took someone, null if never
+  fedDay: number; // the game day the feeding count belongs to (P7e-3)
+  fedCount: number; // feedings that day, for diminishing returns
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0 };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -187,6 +189,8 @@ export function cleanParasite(value: unknown): ParasiteState {
     dreams: Math.max(0, Math.min(99, Math.floor(num(raw.dreams, 0)))),
     overshadow: cleanHold(raw.overshadow),
     lastOvershadow: typeof raw.lastOvershadow === "number" && Number.isFinite(raw.lastOvershadow) ? raw.lastOvershadow : null,
+    fedDay: Math.max(0, Math.floor(num(raw.fedDay, 0))),
+    fedCount: Math.max(0, Math.min(99, Math.floor(num(raw.fedCount, 0)))),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
