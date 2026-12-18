@@ -6,6 +6,8 @@
 import type { CharStats } from "./bonds.ts";
 import { clamp } from "./bonds.ts";
 import { taintLean } from "./taint.ts";
+import { toneLean } from "./tone.ts";
+import type { VoiceTone } from "./tone.ts";
 import type { TaintShare } from "./taint.ts";
 import { STEPS_PER_DAY, ticksToSteps } from "./time-scale.ts";
 
@@ -128,6 +130,7 @@ export interface Profile {
   forgets: number;
   hostile: boolean;
   taint?: TaintShare; // what the voice carries from earlier hosts (rules/taint.ts)
+  tone?: VoiceTone | null; // the voice's tone, if chosen (rules/tone.ts)
 }
 
 export interface Assessment {
@@ -181,7 +184,8 @@ function rawChance(approach: Approach, p: Profile): number {
 
 export function assess(approach: Approach, p: Profile): Assessment {
   const reason = greyed(approach, p);
-  const raw = rawChance(approach, p) - bonus(p.hostile, HOSTILE_PENALTY) + taintLean(p.taint, approach);
+  const raw = rawChance(approach, p) - bonus(p.hostile, HOSTILE_PENALTY) + taintLean(p.taint, approach)
+    + toneLean(p.tone ?? null, approach);
   return { approach, ok: reason === null, reason, chance: clamp(raw, CHANCE_MIN, CHANCE_MAX) };
 }
 
