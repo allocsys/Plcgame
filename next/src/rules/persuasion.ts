@@ -10,6 +10,7 @@ import type { ConductState } from "./conduct.ts";
 import { conductLabel, crisisLoyalty, perceivedConduct } from "./conduct.ts";
 import type { Stance } from "./companions.ts";
 import { STANCES } from "./companions.ts";
+import { STEPS_PER_DAY } from "./time-scale.ts";
 
 export type ProposalKind =
   | "go" | "do" | "split" | "rest" | "stance" | "share" | "feed" | "join";
@@ -180,7 +181,9 @@ export function persuasionReasons(input: PersuasionInput, fit: number): string[]
 }
 
 // Reaction lines (old react.js): what they say about how they are
-// led, templated by band; picked by a seeded hash, no rng drawn.
+// led, templated by band; picked by a seeded hash, no rng drawn. The
+// hash uses the game day, not the step, so a line holds all day
+// instead of flipping every frame.
 const LINES: Readonly<Record<string, readonly string[]>> = {
   fairMinded: ["Equal shares, or don't call it a party.", "I count the portions. So does everyone."],
   proud: ["I take orders. I don't take being used.", "Ask me like a person, not a tool."],
@@ -221,7 +224,7 @@ export function reactionLine(input: {
   if (!band) return "";
   const list = LINES[band] as readonly string[];
   const hash = Math.imul(
-    (input.seed ^ Math.imul(input.step + 1, 97) ^ Math.imul(input.actorId, 13) ^
+    (input.seed ^ Math.imul(Math.floor(input.step / STEPS_PER_DAY) + 1, 97) ^ Math.imul(input.actorId, 13) ^
       band.length * 7) >>> 0,
     2246822519,
   ) >>> 0;
