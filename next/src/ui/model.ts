@@ -270,7 +270,7 @@ const WAKE_TEXT: Record<string, string> = {
 
 // One short line for the feed, or null for events the HUD already
 // shows elsewhere (orders, action starts, arrivals).
-export function eventMessage(event: SimEvent): string | null {
+export function eventMessage(event: SimEvent, state?: SimState): string | null {
   switch (event.type) {
     case "itemGained":
       return `+${event.count} ${itemDef(event.item)?.name ?? event.item}`;
@@ -286,8 +286,11 @@ export function eventMessage(event: SimEvent): string | null {
       return "You sleep.";
     case "woke":
       return WAKE_TEXT[event.reason] ?? "You wake.";
-    case "actorDied":
-      return `You died (${event.cause}).`;
+    case "actorDied": {
+      const who = state?.actors.find((a) => a.id === event.actor);
+      return who && who !== state?.actors[0]
+        ? `${who.name} died (${event.cause}).` : `You died (${event.cause}).`;
+    }
     case "actionFailed":
     case "interactFailed":
       return event.reason;
