@@ -5,8 +5,12 @@
 // sim (sim/discovery.ts) owns the mutation and the one RNG draw.
 import type { CharStats } from "./bonds.ts";
 import { clamp } from "./bonds.ts";
-import type { MindPath } from "./mind.ts";
 import { STEPS_PER_DAY, ticksToSteps } from "./time-scale.ts";
+
+// How he stands toward the voice once he knows (plan.md section 8).
+// Defined here so rules/mind.ts can import this file without a cycle.
+export type MindPath = "none" | "partner" | "cowed" | "ally" | "hostile";
+export const MIND_PATHS: readonly MindPath[] = ["none", "partner", "cowed", "ally", "hostile"];
 
 export type Approach = "seduce" | "scare" | "soften" | "forget";
 export const APPROACHES: readonly Approach[] = ["seduce", "scare", "soften", "forget"];
