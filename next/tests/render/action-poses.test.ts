@@ -21,6 +21,31 @@ test("poseFor: walking wins, then the action's pose, else idle", () => {
   assert.equal(poseFor(false, "not-an-action"), "idle");
 });
 
+test("a hunt draws a bow only when a bow and arrow are held (todo #19)", () => {
+  assert.equal(poseFor(false, "hunt", { bow: true, spear: true }), "arrow");
+  assert.equal(poseFor(false, "hunt", { bow: false, spear: true }), "spear");
+  assert.equal(poseFor(false, "hunt", { bow: false, spear: false }), "grab");
+  assert.equal(poseFor(false, "hunt"), "grab", "nothing known means nothing held");
+  assert.equal(poseFor(true, "hunt", { bow: true, spear: false }), "walk");
+});
+
+test("traps are laid crouched, not with a bow", () => {
+  assert.equal(poseFor(false, "settrap", { bow: true, spear: false }), "leaf");
+  assert.equal(poseFor(false, "checktrap"), "leaf");
+});
+
+test("the spear and bare-handed poses differ from idle and draw", () => {
+  const idle = poseOf("idle", 0.5);
+  const x = recorder();
+  const q = (dx: number, dy: number) => ({ x: 50 + dx, y: 50 + dy });
+  for (const kind of ["spear", "grab"] as const) {
+    const n = workNumbers(kind, 0.5);
+    assert.notEqual(n.handR.join(), idle.handR.join(), `${kind} looks like idle`);
+    drawProp(x, q, 2, 0.5, kind, n.handL, n.handR);
+    drawHero(x, { x: 50, y: 50 }, 2, 0.5, kind, 0.3);
+  }
+});
+
 test("every action resolves to a work pose with finite numbers over time", () => {
   for (const id of Object.keys(ACTION_DEFS)) {
     const pose = poseFor(false, id);

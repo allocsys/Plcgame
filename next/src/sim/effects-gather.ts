@@ -3,12 +3,12 @@
 
 import { animalDef, boarChargeOdds } from "../rules/animals.ts";
 import { MELEE_HUNT_FIGHT_XP, haul } from "../rules/actions.ts";
-import { BOW_RANGE, HUNT_REACH } from "../rules/entities.ts";
+import { HUNT_REACH } from "../rules/entities.ts";
 import { hasTool } from "../rules/tools.ts";
 import { SEASONS, seasonAtStep } from "../rules/weather.ts";
 import { afterTake, fleeFrom, isAnimal } from "./animals.ts";
 import { actorSkillLevel, distanceTo, tileCodeAt } from "./context.ts";
-import { bowReady } from "./ranged.ts";
+import { bowRangeOf, bowReady } from "./ranged.ts";
 import { rollGather, wearTools } from "./effects-roll.ts";
 import type { ActionEffect } from "./effects-shared.ts";
 import { fail } from "./effects-shared.ts";
@@ -119,7 +119,7 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
   const bowShot = bowReady(actor);
   // No remote kills (todo #3): prey that has slipped past arm's length, or
   // bow range with a bow, is lost and bolts.
-  if (prey && distanceTo(actor, prey) > (bowShot ? BOW_RANGE : HUNT_REACH)) {
+  if (prey && distanceTo(actor, prey) > (bowShot ? bowRangeOf(actor) : HUNT_REACH)) {
     fleeFrom(prey, actor.x, actor.y);
     return fail(actor, action, events, "The game slips out of reach before you can strike.");
   }

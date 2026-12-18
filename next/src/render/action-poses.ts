@@ -7,10 +7,22 @@
 import type { GlyphKind } from "./action-glyphs.ts";
 import { glyphOf } from "./action-glyphs.ts";
 import type { Point } from "./iso.ts";
+import { hasTool } from "../rules/tools.ts";
+import { bowReady } from "../sim/ranged.ts";
+import type { ActorState } from "../sim/state.ts";
 import type { Ctx } from "./paint.ts";
 import { ell, line, poly } from "./paint.ts";
 
-export type PoseName = "walk" | "idle" | GlyphKind;
+// "spear" and "grab" are hunting poses with no ring glyph of their own.
+export type WorkKind = GlyphKind | "spear" | "grab";
+export type PoseName = "walk" | "idle" | WorkKind;
+
+// What he actually holds for a hunt: a drawn bow needs a bow and an arrow
+// (todo #19: the hunt pose used to draw a bow out of thin air).
+export interface Held { bow: boolean; spear: boolean }
+export function heldOf(actor: ActorState): Held {
+  return { bow: bowReady(actor), spear: hasTool(actor.tools, "spear") };
+}
 export type Hand = [number, number];
 export type Place = (dx: number, dy: number) => Point;
 
@@ -24,8 +36,12 @@ export interface PoseNumbers {
 
 // The pose for what the actor is doing: walking wins, then the action's
 // glyph kind, else standing about.
-export function poseFor(moving: boolean, actionId?: string): PoseName {
-  return moving ? "walk" : (glyphOf(actionId) ?? "idle");
+export function poseFor(moving: boolean, actionId?: string, held?: Held): PoseName {
+  if (moving) return "walk";
+  // Traps are laid and checked crouched over the ground, not with a bow.
+  if (actionId === "settrap" || actionId === "checktrap") return "leaf";
+  if (actionId === "hunt") return held?.bow ? "arrow" : held?.spear ? "spear" : "grab";
+  return glyphOf(actionId) ?? "idle";
 }
 
 const wave = (t: number, hz: number): number => (Math.sin(t * hz) + 1) / 2; // 0..1
@@ -33,8 +49,14 @@ const mk = (bob: number, lean: number, handL: Hand, handR: Hand): PoseNumbers =>
   ({ bob, lean, swing: 0, handL, handR });
 
 // Negative bob lowers the hips: a crouch.
-export function workNumbers(kind: GlyphKind, t: number): PoseNumbers {
+export function workNumbers(kind: WorkKind, t: number): PoseNumbers {
   switch (kind) {
+    case "spear": { // lunge and thrust, spear along the right arm
+      const k = wave(t, 2.4);
+      return mk(-0.4, 0.5 + k * 0.7, [3.4, -8], [4.4 + 2.4 * k, -10.5 + k * 1.2]);
+    }
+    case "grab": // low, reaching lunge, empty hands
+      return mk(-1.2 + Math.sin(t * 2) * 0.2, 1.1, [4.4, -6.4], [5.8, -6 + wave(t, 2) * 1.4]);
     case "axe": { // big two-handed chop
       const k = wave(t, 5.2);
       return mk(k * 0.6, 0.3 + k * 0.9, [2.8 + 1.5 * k, -9.5 + 3.5 * k], [3.5 + 2 * k, -14 + 8.8 * k]);
@@ -118,6 +140,11 @@ export function drawProp(
       const bobber = q(handR[0] + 9.5, handR[1] + 4 + Math.sin(t * 2) * 0.5);
       line(x, tip, bobber, "rgba(240,231,211,.7)", 0.4 * s);
       ell(x, bobber.x, bobber.y, 0.9 * s, 0.9 * s, "#d9573f");
+      break;
+    }
+    case "spear": {
+      const k = wave(t, 2.4);
+      tool(11, 1.15 + 0.3 * k, 0.9, 2.2, "#c8ccc8");
       break;
     }
     case "arrow": {
