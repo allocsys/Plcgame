@@ -13,6 +13,7 @@ import { resolveCrisis } from "./crisis.ts";
 import { applyLeap } from "./adrift.ts";
 import { applyNudge } from "./nudge.ts";
 import { applyTone } from "./parasite.ts";
+import { beginOvershadow } from "./overshadow.ts";
 import { applySign } from "./signs.ts";
 import { applyDiscoveryLines, applyDiscover } from "./discovery.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
@@ -73,6 +74,12 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
   if (command.kind === "leap") {
     const why = applyLeap(state, command.target, events);
     if (why) reject(events, command, why);
+    return;
+  }
+  if (command.kind === "overshadow") {
+    const why = beginOvershadow(state, command.actor, command.order, events);
+    if (why) reject(events, command, why);
+    else applyCommand(state, command.order, events);
     return;
   }
   if (command.kind === "sign") {
