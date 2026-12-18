@@ -4,6 +4,8 @@
 // the state and the maths. Nothing reads them in play yet.
 import type { CharStats } from "./bonds.ts";
 import { clamp } from "./bonds.ts";
+import type { DiscoveryState } from "./discovery.ts";
+import { PATH_ACCEPT, cleanDiscovery, knowsVoice, startDiscovery } from "./discovery.ts";
 import { cleanKnown } from "./hunch.ts";
 import { perStep, ticksToSteps } from "./time-scale.ts";
 
@@ -79,10 +81,11 @@ export interface MindState {
   pending: PendingNudge | null; // accepted or deferred, not yet acted on
   lastGift: number | null; // step the last Gift landed, null if never (hard cooldown)
   known: string[]; // gated recipes he has thought of (hunch or unaided)
+  discovery: DiscoveryState; // the Discovery branch (plan.md section 8)
 }
 
 export function startMind(): MindState {
-  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [] };
+  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery() };
 }
 
 export function stageOf(suspicion: number): MindStage {
@@ -90,6 +93,12 @@ export function stageOf(suspicion: number): MindStage {
   if (suspicion >= STAGE_AT[1]) return 3;
   if (suspicion >= STAGE_AT[0]) return 2;
   return 1;
+}
+
+// The stage that shapes how he treats a thought. Once he knows about
+// the voice (Partner, Cowed, Ally) he no longer tests it.
+export function effStage(mind: MindState): MindStage {
+  return knowsVoice(mind.path) ? 1 : stageOf(mind.suspicion);
 }
 
 export function strainBand(strain: number): StrainBand {
@@ -149,12 +158,13 @@ export const STAGE_PENALTY: Readonly<Record<MindStage, number>> = { 1: 0, 2: 0.0
 // Chance he takes the thought as his own:
 // clamp(0.10 + 0.55*fit + openness - strainPenalty - stagePenalty, 0.05, 0.95).
 // Past the refuse band the answer is 0: he will not listen at all.
+// How he stands toward the voice (path) shifts it as well.
 export function acceptChance(
-  fit: number, open: number, strain: number, stage: MindStage,
+  fit: number, open: number, strain: number, stage: MindStage, path: MindPath = "none",
 ): number {
   if (strain >= STRAIN_REFUSE) return 0;
   const over = clamp((strain - STRAIN_HEADACHE) / (STRAIN_REFUSE - STRAIN_HEADACHE), 0, 1);
-  const raw = 0.10 + 0.55 * clamp(fit, 0, 1) + open - over * 0.35 - STAGE_PENALTY[stage];
+  const raw = 0.10 + 0.55 * clamp(fit, 0, 1) + open - over * 0.35 - STAGE_PENALTY[stage] + PATH_ACCEPT[path];
   return clamp(raw, 0.05, 0.95);
 }
 
@@ -237,5 +247,6 @@ export function cleanMind(value: unknown): MindState {
     pending: null, // transient: a saved thought is forgotten
     lastGift: typeof raw.lastGift === "number" && Number.isFinite(raw.lastGift) ? raw.lastGift : null,
     known: cleanKnown(raw.known),
+    discovery: cleanDiscovery(raw.discovery),
   };
 }
