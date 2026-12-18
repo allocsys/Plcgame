@@ -1,0 +1,72 @@
+/* Shared left icon rail + content split for the bag, craft and party
+   sheets (todo #24, variant C). The rail is sticky so it stays in view
+   while the list scrolls. */
+.hud-split {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.hud-split-main { min-width: 0; }
+.hud-rail {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 6px;
+}
+.hud-rail-tab {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 1px;
+  min-height: 52px;
+  padding: 4px 2px;
+  border-radius: 12px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--mute);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.hud-rail-tab.active {
+  border-color: var(--lamp);
+  color: var(--lamp);
+  background: rgba(232, 176, 74, 0.14);
+}
+.hud-rail-tab.alert { border-color: rgba(224, 90, 74, 0.7); }
+.hud-rail-glyph { font-size: 20px; line-height: 1; }
+.hud-rail-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 99px;
+  background: #8fbf6f;
+  color: #10170f;
+  font-size: 10px;
+  font-weight: 800;
+}
+.hud-rail-tab.alert .hud-rail-badge { background: #e05a4a; color: #fff; }
+
+/* Craft rows: ingredient chips, blocked rows dimmed. */
+.hud-craft-row.blocked .hud-craft-name { opacity: 0.6; }
+.hud-craft-name { display: block; }
+.hud-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.hud-chip {
+  padding: 1px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(143, 191, 111, 0.5);
+  color: #a8cf8f;
+  font-size: 12px;
+  font-weight: 600;
+}
+.hud-chip.short {
+  border-color: rgba(224, 90, 74, 0.6);
+  color: #e87a6c;
+}
