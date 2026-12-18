@@ -8,6 +8,8 @@
 import { defaultActionFor, reachFor } from "../rules/entities.ts";
 import { animalGone, isAnimal } from "./animals.ts";
 import { passable } from "../rules/terrain.ts";
+import { animalAct } from "../rules/animals.ts";
+import { bowReady } from "./ranged.ts";
 import { startAction, validateAction } from "./actions.ts";
 import { distanceTo } from "./context.ts";
 import type { SimEvent } from "./events.ts";
@@ -66,7 +68,10 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       failOrder(actor, order.target, "The game has moved off from here.", events);
       continue;
     }
-    if (distanceTo(actor, entity) > reachFor(entity.kind, entity.species)) {
+    // A tap on huntable game with a bow ready is a ranged hunt.
+    const ranged = isAnimal(entity) && bowReady(actor) &&
+      (order.action ?? "hunt") === "hunt" && animalAct(entity.species ?? "") === "hunt";
+    if (distanceTo(actor, entity) > reachFor(entity.kind, entity.species, ranged)) {
       // A living target moves: re-approach it (throttled) instead of
       // failing at the spot it used to stand. Static things keep the
       // old fail-on-arrival.
