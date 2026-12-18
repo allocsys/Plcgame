@@ -139,6 +139,7 @@ test("a pooled nudge costs focus, splits the strain and never costs more than a 
   for (let seed = 1; seed <= 40; seed++) {
     const lone = party(seed);
     const pool = party(seed);
+    makeCarrier(lone.crew[0]); // carriers add upkeep to every nudge, so the baseline has one too
     makeCarrier(pool.crew[0]);
     pool.crew[0].mind.recent.push({ kind: "go", target: null, step: pool.state.step });
     const focus = pool.state.parasite.focus;
@@ -157,6 +158,7 @@ test("with no focus left a nudge is not pooled", () => {
   for (let seed = 1; seed <= 10; seed++) {
     const lone = party(seed);
     const pool = party(seed);
+    makeCarrier(lone.crew[0]);
     makeCarrier(pool.crew[0]);
     pool.crew[0].mind.recent.push({ kind: "go", target: null, step: pool.state.step });
     pool.state.parasite.focus = POOL_FOCUS - 1;
