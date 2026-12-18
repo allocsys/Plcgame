@@ -9,6 +9,7 @@ import { bondLabel, moodBand, respectLabel } from "../rules/bonds.ts";
 import type { RationPolicy } from "../rules/conduct.ts";
 import { RATION_LABELS, conductLabel, conductLine } from "../rules/conduct.ts";
 import { PARTY_CAP, candidatePool } from "../rules/companions.ts";
+import { isCarrier } from "../rules/infection.ts";
 import { LOW } from "../rules/needs.ts";
 import { reactionLine } from "../rules/persuasion.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
