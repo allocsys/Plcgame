@@ -4,8 +4,8 @@
 // the state and the maths. Nothing reads them in play yet.
 import type { CharStats } from "./bonds.ts";
 import { clamp } from "./bonds.ts";
-import type { DiscoveryState } from "./discovery.ts";
-import { PATH_ACCEPT, cleanDiscovery, knowsVoice, startDiscovery } from "./discovery.ts";
+import type { DiscoveryState, MindPath } from "./discovery.ts";
+import { MIND_PATHS, PATH_ACCEPT, cleanDiscovery, knowsVoice, startDiscovery } from "./discovery.ts";
 import { cleanKnown } from "./hunch.ts";
 import { perStep, ticksToSteps } from "./time-scale.ts";
 
@@ -19,8 +19,8 @@ export const BASE_STRAIN: Readonly<Record<NudgeKind, number>> = {
 };
 
 // How he stands toward the voice once he knows (plan.md section 8).
-export type MindPath = "none" | "partner" | "cowed" | "ally" | "hostile";
-export const MIND_PATHS: readonly MindPath[] = ["none", "partner", "cowed", "ally", "hostile"];
+export type { MindPath };
+export { MIND_PATHS };
 
 export const MIND_MAX = 100;
 export const RECENT_MAX = 8;
