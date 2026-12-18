@@ -6,6 +6,7 @@
 // limit: the nudge entry points already stop at the refuse band, so
 // a thought heard there never reaches these calls.
 import { STRAIN_REFUSE, addSuspicion } from "../rules/mind.ts";
+import { isCarrier, xpUpkeep } from "../rules/infection.ts";
 import type { MindState } from "../rules/mind.ts";
 import { WELL_HP_SHARE, XP_DAY, addXp, perksAt } from "../rules/parasite.ts";
 import type { SimEvent } from "./events.ts";
@@ -17,7 +18,9 @@ export function earnXp(state: SimState, amount: number, events: SimEvent[]): voi
   const host = state.actors[0];
   const parasite = state.parasite;
   if (!host || host.dead || parasite.adrift) return;
-  if (addXp(parasite, amount) > 0) {
+  // Each carrier splits the voice's attention, so xp comes slower.
+  const carriers = state.actors.slice(1).filter((a) => !a.dead && isCarrier(a.mind.infection)).length;
+  if (addXp(parasite, amount * xpUpkeep(carriers)) > 0) {
     events.push({ type: "note", actor: host.id, text: `The voice grows stronger. (level ${parasite.level})` });
   }
 }
