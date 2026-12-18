@@ -161,7 +161,7 @@ async function main(): Promise<void> {
   const showActorWheel = (actorId: number, point: Point): void => {
     const actor = state.actors.find((a) => a.id === actorId);
     if (!actor) return;
-    hud.openWheel(actor === state.actors[0] ? selfWheel(actor) : companionWheel(actor), point);
+    hud.openWheel(actor === state.actors[0] ? selfWheel(actor, state.heroAuto === true) : companionWheel(actor), point);
   };
 
   const resize = (): void =>

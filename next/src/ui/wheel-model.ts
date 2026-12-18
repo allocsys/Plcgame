@@ -7,12 +7,20 @@
 // a companion (share food, stance, rest, details) and a thing on a
 // long press (its action list). A plain tap on a thing or on the
 // ground keeps doing the obvious action (plan.md 11.14).
+import { SKILLS, SKILL_MAX_LEVEL, skillLevelFromXp } from "../rules/actions.ts";
+import type { SkillName } from "../rules/actions.ts";
+import { STAT_KEYS } from "../rules/bonds.ts";
+import type { CharStats } from "../rules/bonds.ts";
 import type { EntityAction } from "../rules/entities.ts";
+import { canGift } from "../rules/revelations.ts";
 import type { Command } from "../sim/commands.ts";
 import type { ActorState } from "../sim/state.ts";
 import { actionModel } from "./model.ts";
 
 export const WHEEL_MAX = 5;
+// The host's own wheel and its whisper sub-wheels hold up to seven:
+// at radius 84 neighbours are still more than one item apart.
+export const WHISPER_WHEEL_MAX = 7;
 
 export type WheelSheet = "bag" | "craft" | "party";
 
@@ -22,6 +30,8 @@ export interface WheelItem {
   // Exactly one of these runs when the item is picked.
   command?: Command;
   sheet?: WheelSheet;
+  // Or opens another wheel in place (Insight, Gift, Back).
+  wheel?: Wheel;
 }
 
 export interface Wheel {
@@ -31,8 +41,46 @@ export interface Wheel {
 
 const cap = (items: WheelItem[]): WheelItem[] => items.slice(0, WHEEL_MAX);
 
+const SKILL_LABEL: Readonly<Record<SkillName, string>> = {
+  fishing: "Fishing", hunting: "Hunting", firemaking: "Fire", foraging: "Forage",
+  building: "Build", crafting: "Craft", cooking: "Cook", medicine: "Medic",
+  sneaking: "Sneak", fighting: "Fight",
+};
+
+const STAT_LABEL: Readonly<Record<keyof CharStats, string>> = {
+  int: "Int", intuition: "Intuit", strength: "Str", endurance: "Endur", dex: "Dex", will: "Will",
+};
+
+// Insight: the skills he can still learn, the ones he works at most
+// first (they feel the most like his own idea), then Back.
+export function insightWheel(hero: ActorState, back: Wheel): Wheel {
+  const skills = SKILLS
+    .filter((s) => skillLevelFromXp(hero.skillXp[s]) < SKILL_MAX_LEVEL)
+    .map((skill) => ({ skill, xp: hero.skillXp[skill] ?? 0 }))
+    .sort((a, b) => b.xp - a.xp)
+    .slice(0, WHISPER_WHEEL_MAX - 1);
+  const items = skills.map(({ skill }): WheelItem => ({
+    id: `insight-${skill}`, label: SKILL_LABEL[skill],
+    command: { kind: "nudge", actor: hero.id, nudge: "insight", skill },
+  }));
+  items.push({ id: "back", label: "Back", wheel: back });
+  return { title: "Insight", items };
+}
+
+// Gift: the stats that can still rise, then Back.
+export function giftWheel(hero: ActorState, back: Wheel): Wheel {
+  const items = STAT_KEYS.filter((stat) => canGift(hero.stats[stat])).map((stat): WheelItem => ({
+    id: `gift-${stat}`, label: STAT_LABEL[stat],
+    command: { kind: "nudge", actor: hero.id, nudge: "gift", stat },
+  }));
+  items.push({ id: "back", label: "Back", wheel: back });
+  return { title: "Gift", items };
+}
+
 // The hero: replaces the loose Sleep button. A sleeper only gets Wake.
-export function selfWheel(hero: ActorState): Wheel {
+// With whisper on (a real game, where he is a host) Insight and Gift
+// open sub-wheels of skills and stats.
+export function selfWheel(hero: ActorState, whisper = false): Wheel {
   if (hero.dead) return { title: "You", items: [] };
   if (hero.asleep) {
     return {
@@ -54,7 +102,12 @@ export function selfWheel(hero: ActorState): Wheel {
   }
   items.push({ id: "bag", label: "Bag", sheet: "bag" });
   items.push({ id: "craft", label: "Craft", sheet: "craft" });
-  return { title: "You", items: cap(items) };
+  if (!whisper) return { title: "You", items: cap(items) };
+  const root: Wheel = { title: "You", items: [] };
+  items.push({ id: "insight", label: "Insight", wheel: insightWheel(hero, root) });
+  items.push({ id: "gift", label: "Gift", wheel: giftWheel(hero, root) });
+  root.items = items.slice(0, WHISPER_WHEEL_MAX);
+  return root;
 }
 
 const STANCES: { stance: "follow" | "work" | "guard"; label: string }[] = [
