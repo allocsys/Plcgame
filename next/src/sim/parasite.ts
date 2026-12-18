@@ -7,6 +7,7 @@
 // a thought heard there never reaches these calls.
 import { STRAIN_REFUSE, addSuspicion } from "../rules/mind.ts";
 import { regenFocus } from "../rules/focus.ts";
+import { TONE_CHANGE_SUSPICION, canChangeTone, toneOf, toneQuiet } from "../rules/tone.ts";
 import { isCarrier, xpUpkeep } from "../rules/infection.ts";
 import type { MindState } from "../rules/mind.ts";
 import { WELL_HP_SHARE, XP_DAY, addXp, perksAt } from "../rules/parasite.ts";
@@ -45,7 +46,28 @@ export function updateFocus(state: SimState): void {
 // Suspicion a nudge earns, scaled by the quieter perk. Only gains
 // pass through here; decay stays in sim/mind.ts.
 export function gainSuspicion(state: SimState, mind: MindState, amount: number): void {
-  if (amount > 0) addSuspicion(mind, amount * perksAt(state.parasite.level).quiet);
+  if (amount > 0) addSuspicion(mind, amount * perksAt(state.parasite.level).quiet * toneQuiet(state.parasite.tone));
+}
+
+// The player picks the voice's tone (command `tone`). Returns a reject
+// reason, or null. The first choice is free; a change needs a level
+// milestone passed since the last choice and bumps the host's suspicion.
+export function applyTone(state: SimState, tone: unknown, events: SimEvent[]): string | null {
+  const parasite = state.parasite;
+  const host = state.actors[0];
+  const next = toneOf(tone);
+  if (!next) return "unknown tone";
+  if (!host || host.dead || parasite.adrift) return "the voice has no host";
+  if (parasite.tone === next) return "that is already the voice's tone";
+  const changing = parasite.tone !== null;
+  if (!canChangeTone(parasite.tone, parasite.toneAt, parasite.level)) return "the voice cannot change its tone yet";
+  parasite.tone = next;
+  parasite.toneAt = parasite.level;
+  if (changing) {
+    addSuspicion(host.mind, TONE_CHANGE_SUSPICION);
+    events.push({ type: "note", actor: host.id, text: "Something about the voice feels different." });
+  }
+  return null;
 }
 
 // A day survived with the host alive and well: at least half his
