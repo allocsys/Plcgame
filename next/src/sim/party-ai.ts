@@ -132,13 +132,15 @@ export interface TargetOpts {
   near?: { x: number; y: number };
   range?: number;
   together?: boolean;
+  // Limit the spots considered (herb hunting: marsh and forest only).
+  kinds?: readonly string[];
 }
 
 // Nearest entity this act can work on: stock not spent, not
 // claimed by someone else, within range of `near` when given.
 // Thinned spots are passed over for fresher ones nearby.
 export function targetFor(state: SimState, actor: ActorState, act: string, opts: TargetOpts = {}): EntityState | null {
-  const kinds = ACT_KINDS[act];
+  const kinds = opts.kinds ?? ACT_KINDS[act];
   if (!kinds) return null;
   let best: EntityState | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
