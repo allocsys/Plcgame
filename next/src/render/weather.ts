@@ -139,7 +139,10 @@ export function drawSky(
     }
     if (dots.length) {
       x.beginPath();
-      for (const [cx, cy, rx, ry] of dots) x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      for (const [cx, cy, rx, ry] of dots) {
+        x.moveTo(cx + rx, cy);
+        x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      }
       x.fillStyle = season === "winter"
         ? `rgba(240,248,255,${(0.5 * (1 - dark * 0.6)).toFixed(3)})`
         : "rgba(214,120,44,.55)";
