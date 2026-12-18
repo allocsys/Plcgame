@@ -53,10 +53,12 @@ export interface ParasiteState {
   lastSign: number | null; // step of the last sign, null if none (P7d-3)
   lastDream: number | null; // step of the last whispered dream (P7e-1)
   dreams: number; // whispered dreams lately; fades by a day (P7e-1)
+  overshadow: { actor: number; until: number } | null; // who the voice holds, and until when (P7e-2)
+  lastOvershadow: number | null; // step it last took someone, null if never
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0 };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -153,6 +155,15 @@ function num(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
+// Who the voice holds right now, or null; junk drops.
+function cleanHold(value: unknown): { actor: number; until: number } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const actor = num(raw.actor, -1);
+  const until = num(raw.until, -1);
+  return actor >= 0 && until >= 0 ? { actor: Math.floor(actor), until } : null;
+}
+
 // Save backfill: older saves load at level 1, no taint, not adrift.
 // Junk drops, and the level is rebuilt from the xp so the two never
 // disagree.
@@ -174,6 +185,8 @@ export function cleanParasite(value: unknown): ParasiteState {
     lastSign: typeof raw.lastSign === "number" && Number.isFinite(raw.lastSign) ? raw.lastSign : null,
     lastDream: typeof raw.lastDream === "number" && Number.isFinite(raw.lastDream) ? raw.lastDream : null,
     dreams: Math.max(0, Math.min(99, Math.floor(num(raw.dreams, 0)))),
+    overshadow: cleanHold(raw.overshadow),
+    lastOvershadow: typeof raw.lastOvershadow === "number" && Number.isFinite(raw.lastOvershadow) ? raw.lastOvershadow : null,
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
