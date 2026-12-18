@@ -145,6 +145,9 @@ export interface EndingState {
   deserted: string[];
   died: { name: string; cause: string }[];
   dog: boolean; // the dog got away too
+  // What the voice made of the run (plan.md 8a). Absent on endings
+  // saved before the parasite existed; the end screen then skips it.
+  voice?: { level: number; hosts: number };
 }
 export function cleanEnding(value: unknown): EndingState | null {
   if (!value || typeof value !== "object") return null;
@@ -164,7 +167,17 @@ export function cleanEnding(value: unknown): EndingState | null {
       .map((d) => ({ name: d.name, cause: typeof d.cause === "string" ? d.cause : "died" }))
       .slice(0, 8) : [],
     dog: o.dog === true,
+    ...cleanVoice(o.voice),
   };
+}
+function cleanVoice(value: unknown): { voice?: { level: number; hosts: number } } {
+  if (!value || typeof value !== "object") return {};
+  const v = value as Record<string, unknown>;
+  const whole = (n: unknown): number | null =>
+    typeof n === "number" && Number.isInteger(n) && n >= 1 ? Math.min(n, 99) : null;
+  const level = whole(v.level);
+  const hosts = whole(v.hosts);
+  return level !== null && hosts !== null ? { voice: { level, hosts } } : {};
 }
 // The end-screen wording (old story/events.js endText, party
 // form): who boarded, who stayed, who died, the dog.
@@ -193,5 +206,9 @@ export function endingText(ending: EndingState): { title: string; lines: string[
     lines.push(`${join(ending.deserted)} had already walked out of camp, and the island kept their secret.`);
   }
   for (const d of ending.died) lines.push(`${d.name} ${d.cause}.`);
+  if (ending.voice) {
+    const { level, hosts } = ending.voice;
+    lines.push(`The voice ended at level ${level}, having worn ${hosts} host${hosts > 1 ? "s" : ""} in ${ending.day} day${ending.day > 1 ? "s" : ""}.`);
+  }
   return { title, lines };
 }
