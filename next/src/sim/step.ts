@@ -12,6 +12,7 @@ import { updatePredatorsAndDog } from "./predators.ts";
 import { updateArrivals } from "./companions.ts";
 import { updateAdrift } from "./adrift.ts";
 import { updateInfection } from "./infection.ts";
+import { updateFocus } from "./parasite.ts";
 import { updateParty } from "./party-turn.ts";
 import { applyNarrate, updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
@@ -66,6 +67,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   expireCrisis(state, events);
   updateArrivals(state, events);
   updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
+  updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
   updateAdrift(state, events); // host dead: the voice drifts and may leap (P7b-3)
   updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
   state.step += 1;
