@@ -5,12 +5,13 @@
 // keeps this file clear of apply-command.ts (no import cycle).
 
 import {
-  addStrain, addSuspicion, nudgedRecently, stageOf, strainBand, strainRecoverPerStep,
+  addStrain, addSuspicion, effStage, nudgedRecently, stageOf, strainBand, strainRecoverPerStep,
   suspicionDecayPerStep,
 } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { STEPS_PER_DAY, ticksToSteps } from "../rules/time-scale.ts";
 import type { Command } from "./commands.ts";
+import { updateVoiceDiscovery } from "./discovery.ts";
 import type { SimEvent } from "./events.ts";
 import { discoverDaily } from "./hunch.ts";
 import { grantMood } from "./mood.ts";
@@ -55,11 +56,12 @@ function bodyEffects(state: SimState, hero: ActorState, events: SimEvent[]): voi
     grantMood(state, hero, band, events);
   }
   const stage = stageOf(hero.mind.suspicion);
-  if (state.step % STEPS_PER_DAY === MIDNIGHT_STEP && hero.asleep && stage >= 2) {
+  const felt = effStage(hero.mind); // once he knows about the voice he stops muttering
+  if (state.step % STEPS_PER_DAY === MIDNIGHT_STEP && hero.asleep && felt >= 2) {
     events.push({ type: "note", actor: hero.id, text: "You dream of a voice that is not quite your own." });
   }
   if (state.step % STEPS_PER_DAY !== NOON_STEP) return;
-  if (stage >= 2) events.push({ type: "note", actor: hero.id, text: "You catch yourself muttering aloud." });
+  if (felt >= 2) events.push({ type: "note", actor: hero.id, text: "You catch yourself muttering aloud." });
   discoverDaily(state, hero, events);
   if (stage < 3) return;
   for (const mate of companionsOf(state)) {
@@ -73,10 +75,12 @@ export function updateMind(state: SimState, events: SimEvent[] = []): Command[] 
   if (!hero || hero.dead) return [];
   const mind = hero.mind;
   bodyEffects(state, hero, events);
+  updateVoiceDiscovery(state, hero, events);
   if (mind.strain > 0) {
     addStrain(mind, -strainRecoverPerStep(hero.asleep, nudgedRecently(mind, state.step)));
   }
-  if (mind.suspicion > mind.residue) addSuspicion(mind, -suspicionDecayPerStep());
+  // A Hostile host stays wary: his suspicion does not fade.
+  if (mind.suspicion > mind.residue && mind.path !== "hostile") addSuspicion(mind, -suspicionDecayPerStep());
   const pending = mind.pending;
   if (!pending || state.step < pending.due) return [];
   if (pending.waitIdle && engaged(hero)) {
