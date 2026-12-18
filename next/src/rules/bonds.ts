@@ -134,6 +134,11 @@ export const REL_EVENTS: Readonly<Record<string, [number, number]>> = {
   exposure: [-12, -8],
 };
 export type RelEventKind = keyof typeof REL_EVENTS;
+// Time together alone warms bond only up to "close" and only while
+// the party does not read the hero as selfish: past that, bond has
+// to be earned (meals, help, fair treatment), not waited out.
+export const TOGETHER_BOND_CAP = 60;
+export const TOGETHER_MIN_CONDUCT = 40;
 
 // The relation after one event (scale multiplies the deltas).
 export function relAfterEvent(rel: RelState, kind: string, scale = 1): RelState {
