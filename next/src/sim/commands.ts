@@ -83,6 +83,10 @@ export type Command =
   // direct order, no accept or resist (plan.md 8c, Overshadow). actor is
   // the man taken; order is a moveTo, interact, use, doAction or stop for him.
   | { kind: "overshadow"; actor: ActorId; order: Command }
+  // The voice calls in what the host owes (plan.md 8c, Debt): the nudge
+  // inside is taken for certain, no roll. actor is the host, nudge is a
+  // go, do, make, use or suggest nudge for him.
+  | { kind: "collect"; actor: ActorId; nudge: Command }
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; boardRescue/dismissRescue
   // answer the boat window; createCharacter is new-game only.

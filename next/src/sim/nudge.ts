@@ -21,6 +21,7 @@ import { toneAccept, toneResent, toneThought } from "../rules/tone.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
+import { answerFavor, collected, isAsking } from "./debt.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
@@ -112,7 +113,7 @@ function sleepThought(
 // nudged; a carrier has his own strain, suspicion and refusals but takes
 // no revelations and cannot lead.
 export function applyNudge(
-  state: SimState, actor: ActorState, c: NudgeCommand, events: SimEvent[],
+  state: SimState, actor: ActorState, c: NudgeCommand, events: SimEvent[], sure = false,
 ): string | null {
   if (actor.id !== state.actors[0]?.id) {
     if (!isCarrier(actor.mind.infection)) return "only the host or a carrier can be nudged";
@@ -166,11 +167,12 @@ export function applyNudge(
   const bonus = toneAccept(state.parasite.tone, fit, actor.stats.will) + (dreaming ? DREAM_ACCEPT : 0);
   const chance = base > 0 ? Math.min(0.95, base + bonus) : 0;
   const sus = dreaming ? DREAM_SUSPICION : 1; // half the suspicion in a dream
-  const roll = nextFloat(state);
+  const roll = sure ? 0 : nextFloat(state); // a collection takes no roll
+  const asked = !sure && isAsking(state, actor); // he asked: our answer is a favor, no strain
   const idea = ideaOf(act);
   const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
     * nudgeCostFactor(state.parasite, fit, idea) * nudgeUpkeep(carrierCount(state))
-    * (dreaming ? DREAM_STRAIN : 1);
+    * (dreaming ? DREAM_STRAIN : 1) * (asked ? 0 : 1);
   const lag = nudgeLagSteps(mind.strain, stage);
   const target = targetOf(act);
   const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
@@ -178,8 +180,8 @@ export function applyNudge(
     r.kind === c.nudge && r.target === target && state.step - r.step < recentSteps);
   // Suspicious (stage 3+): he tests a thought that clashes with his
   // nature and refuses it the first time; insisting gets a normal roll.
-  const testing = stage >= 3 && fit < CLASH_FIT && !repeat;
-  const answer = testing ? "resist"
+  const testing = !sure && stage >= 3 && fit < CLASH_FIT && !repeat;
+  const answer = sure ? "accept" : testing ? "resist"
     : roll < chance ? "accept" : fit >= DEFER_FIT ? "defer" : "resist";
 
   if (answer === "resist") {
@@ -193,6 +195,8 @@ export function applyNudge(
       mind.discovery.helped = helpedAfter(mind.discovery.helped, fit);
       earnXp(state, nudgeXp(fit), events); // a thought he took as his own
       remember(state.parasite, idea);
+      if (sure) collected(state, actor, events);
+      else if (asked) answerFavor(state, events);
       const taint = state.parasite.taint;
       taint.resentment = Math.min(100, taint.resentment + toneResent(state.parasite.tone));
     }
@@ -201,7 +205,7 @@ export function applyNudge(
     const due = state.step + (wait ? lag * DEFER_LAG_MULT : lag);
     // Suspicious (stage 3+): he tests a Go thought by heading the other
     // way, once. Insisting inside the recent window gets his real answer.
-    const opposite = !wait && !dreaming && stage >= 3 && !repeat && act.t === "go";
+    const opposite = !sure && !wait && !dreaming && stage >= 3 && !repeat && act.t === "go";
     const planned: NudgeAct = opposite && act.t === "go"
       ? { t: "go", x: 2 * actor.x - act.x, y: 2 * actor.y - act.y } : act;
     mind.pending = dreaming
