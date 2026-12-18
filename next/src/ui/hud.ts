@@ -20,6 +20,7 @@ import {
   journalModel, needBars, pushMessage, visibleMessages,
 } from "./model.ts";
 import { renderAiSettings, renderJournal, statusLines } from "./hud-director.ts";
+import { tagFeed } from "./feed-tag.ts";
 import { createToasts } from "./hud-toast.ts";
 import {
   partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
@@ -372,7 +373,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     update,
     pushEvents(events) {
       for (const event of events) {
-        const line = eventMessage(event, lastState ?? undefined);
+        const line = tagFeed(event, eventMessage(event, lastState ?? undefined), lastState ?? undefined);
         if (line) feed = pushMessage(feed, line);
       }
       if (lastState) update(lastState, lastScale);
