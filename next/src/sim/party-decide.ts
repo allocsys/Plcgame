@@ -7,7 +7,7 @@
 
 import { actionDef, skillLevelFromXp } from "../rules/actions.ts";
 import {
-  DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, LENDING,
+  DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, HERO_IDLE_STEPS, HERO_LEASH, LENDING,
 } from "../rules/companions.ts";
 import { FIRE_LOW, WOOD } from "../rules/fire.ts";
 import { itemDef, waterCap } from "../rules/items.ts";
@@ -19,7 +19,7 @@ import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf, rawCount } from "./inventory.ts";
 import { clearMovement } from "./movement.ts";
-import type { Job } from "./party-ai.ts";
+import type { Job, TargetOpts } from "./party-ai.ts";
 import {
   assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood,
   taskLabel,
@@ -45,11 +45,15 @@ const partyFood = (state: SimState): number =>
 // Ranked candidate jobs for one companion. Pure reading of state.
 function candidates(state: SimState, actor: ActorState): Job[] {
   const hero = heroOf(state);
+  // The hero runs this same list when idle (hero autonomy): the Work
+  // branch, never follow/guard, with gathering kept near the camp.
+  const isHero = hero !== undefined && hero.id === actor.id;
   const party = livingParty(state);
   const out: Job[] = [];
   const add = (job: Job | null): void => { if (job) out.push(job); };
   const job = (act: string, score: number, reason: string, opts = {}): void =>
     add(jobForAct(state, actor, act, score, reason, opts));
+  const leash: TargetOpts = isHero ? { near: campCentre(state, actor), range: HERO_LEASH } : {};
   const needs = actor.needs;
   const night = daylightAtStep(state.step) < 0.35;
   const fire = nearestLitFire(state, actor);
@@ -65,7 +69,7 @@ function candidates(state: SimState, actor: ActorState): Job[] {
   };
   const fireJob = (score: number, reason: string): void => {
     if (countOf(actor, "wood") >= WOOD.fire) job("fire", score, reason);
-    else job("chop", score - 6, "firewood for the camp fire");
+    else job("chop", score - 6, "firewood for the camp fire", leash);
   };
 
   // Urgent personal needs interrupt any stance between jobs.
@@ -86,7 +90,7 @@ function candidates(state: SimState, actor: ActorState): Job[] {
     } else fireJob(104 - needs.warmth, "cold");
   }
 
-  if (actor.stance === "follow" && hero && !hero.dead) {
+  if (!isHero && actor.stance === "follow" && hero && !hero.dead) {
     const heroMoving = hero.order?.kind === "moveTo" ||
       (hero.order?.kind === "interact" && !hero.action);
     const follow = (): void => add({
@@ -121,7 +125,7 @@ function candidates(state: SimState, actor: ActorState): Job[] {
       }
       add({ act: "wait", score: 30, reason: `with ${hero.name}` });
     }
-  } else if (actor.stance === "guard") {
+  } else if (!isHero && actor.stance === "guard") {
     const centre = campCentre(state, actor);
     if (dist(actor, centre) > 3) {
       add({ act: "goto", score: 86, reason: "back to camp", x: centre.x, y: centre.y });
@@ -142,29 +146,38 @@ function candidates(state: SimState, actor: ActorState): Job[] {
     // Work: party jobs on their own.
     if (fire && fireLow) {
       if (countOf(actor, "wood") >= WOOD.stoke) job("stoke", 86, "the fire is burning low");
-      else job("chop", 80, "firewood for the camp fire");
+      else job("chop", 80, "firewood for the camp fire", leash);
     }
     if (!fire && night) fireJob(84, "night coming, camp needs a fire");
-    if (partyFood(state) < party.length * 2) foodJob(74, "the party is short of food");
+    if (partyFood(state) < party.length * 2) foodJob(74, "the party is short of food", leash);
     if (partyCount(state, "wood") < party.length * 4) {
-      job("chop", 70 + skillOf(actor, "chop") * 3, "the party is short of wood");
+      job("chop", 70 + skillOf(actor, "chop") * 3, "the party is short of wood", leash);
     }
     if (waterCap(actor.inv) > actor.water.clean + actor.water.dirty) job("fill", 62, "containers are not full");
     else if (needs.thirst < 70) job("drink", 64, "thirsty");
     if (readyFood(actor) && needs.hunger < 68) job("eat", 66, "hungry");
     if (rawCount(actor) >= 2 && nearLitFire(state, actor.x, actor.y)) job("cook", 64, "raw food to cook");
-    if (partyCount(state, "stones") < 4) job("gather", 53 + skillOf(actor, "gather") * 3, "stones for the camp");
+    if (partyCount(state, "stones") < 4) job("gather", 53 + skillOf(actor, "gather") * 3, "stones for the camp", leash);
     if (!countOf(actor, "spear") && !actor.tools.spear && countOf(actor, "wood") >= WOOD.spear) {
       job("make", 56, "no spear in hand", { item: "spear" });
     }
     if (!waterCap(actor.inv) && countOf(actor, "bamboo") >= 1 && countOf(actor, "leaves") >= 1) {
       job("make", 54, "nothing to carry water in", { item: "flask" });
     }
-    if (night && fire && needs.energy < 72) {
+    // The hero does not turn in for the night on his own (only when
+    // worn out, above): sleeping speeds time up and that is the player's call.
+    if (!isHero && night && fire && needs.energy < 72) {
       add({ act: "sleep", score: 58, reason: "night, resting by the fire" });
     }
-    foodJob(36, "keeping the party fed");
-    job("chop", 34 + skillOf(actor, "chop") * 3, "keeping the wood pile up");
+    if (isHero) {
+      // Left alone he keeps near the group: back to camp when strayed.
+      const centre = campCentre(state, actor);
+      if (dist(actor, centre) > HERO_LEASH / 2) {
+        add({ act: "goto", score: 38, reason: "back to camp", x: centre.x, y: centre.y });
+      }
+    }
+    foodJob(36, "keeping the party fed", leash);
+    job("chop", 34 + skillOf(actor, "chop") * 3, "keeping the wood pile up", leash);
     add({ act: "wait", score: 10, reason: "nothing pressing" });
   }
 
@@ -221,6 +234,30 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
   assignJob(state, actor, { act: "wait", score: 0, reason: "nothing pressing" }, events);
 }
 
+// Hero autonomy: true when the hero is on his own this step, so the
+// loop below treats him like a Work companion. While he has an order,
+// action or sleep of his own (hero.task empty) the delay restarts. An
+// auto task sits in hero.task, which every hero command clears, so any
+// tap hands control straight back. No RNG, no clock: same state, same
+// choice.
+function heroAutonomous(state: SimState, hero: ActorState): boolean {
+  if (!state.heroAuto || hero.dead) return false;
+  if (hero.task) return true;
+  if (engaged(hero) || hero.asleep) {
+    hero.decideStep = state.step + HERO_IDLE_STEPS;
+    return false;
+  }
+  return state.step >= hero.decideStep;
+}
+
+// Switch hero autonomy on for a real game (boot or load); the idle
+// delay starts now, so he waits for the player's first tap.
+export function startHeroAutonomy(state: SimState): void {
+  state.heroAuto = true;
+  const hero = heroOf(state);
+  if (hero) hero.decideStep = state.step + HERO_IDLE_STEPS;
+}
+
 // The per-step companion update, before movement/actions advance:
 // finished tasks clear and re-decide at once (urgent needs and
 // queued jobs between jobs), engaged companions are left alone -- a
@@ -228,7 +265,9 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
 // a lending job to keep up when the hero moves off.
 export function updateCompanions(state: SimState, events: SimEvent[]): void {
   const hero = heroOf(state);
-  for (const actor of companionsOf(state)) {
+  const actors = companionsOf(state);
+  if (hero && heroAutonomous(state, hero)) actors.push(hero);
+  for (const actor of actors) {
     if (actor.asleep) continue;
     if (engaged(actor)) {
       const task = actor.task;

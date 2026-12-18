@@ -13,6 +13,7 @@ import type { ActorState, SimState } from "../sim/state.ts";
 import { useAction } from "../sim/validate.ts";
 import { toolDef } from "../rules/tools.ts";
 import { garmentDef } from "../rules/gear.ts";
+import { taskLabel } from "../sim/party-ai.ts";
 
 // ---- Top line: day, clock, weather, speed mark ----
 
@@ -106,14 +107,32 @@ export interface ActionModel {
   sleeping: boolean;
 }
 
+// Hero autonomy (#8): every hero command clears actor.task, so a task
+// on the hero is always his own idle choice. Say what and why; Stop
+// (any tap) hands control straight back. A bare "wait" is just idle.
+const autoTask = (actor: ActorState): ActorState["task"] =>
+  actor.kind !== "companion" && actor.task && actor.task.act !== "wait" ? actor.task : null;
+
 export function actionModel(actor: ActorState): ActionModel | null {
   if (actor.dead) return { label: "Dead", progress: null, canStop: false, sleeping: false };
+  const auto = autoTask(actor);
   if (actor.asleep) {
     return {
-      label: actor.order?.kind === "sleep" ? "Sleeping" : "Collapsed",
+      label: auto ? `Auto: resting — ${auto.reason}`
+        : actor.order?.kind === "sleep" ? "Sleeping" : "Collapsed",
       progress: null,
       canStop: true,
       sleeping: true,
+    };
+  }
+  if (auto) {
+    const { action } = actor;
+    return {
+      label: `Auto: ${taskLabel(auto.act)} — ${auto.reason}`,
+      progress: action && action.totalSteps > 0
+        ? Math.max(0, Math.min(1, action.progressSteps / action.totalSteps)) : null,
+      canStop: true,
+      sleeping: false,
     };
   }
   if (actor.action) {

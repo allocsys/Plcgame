@@ -37,6 +37,14 @@ export const FOLLOW_SLACK = 1.2;
 export const HELP_RANGE = 3;
 export const LENDING = "lending a hand";
 
+// Hero autonomy: the hero joins the companion decision loop once he
+// has had no order, action or sleep of the player's own for this many
+// steps (20 steps = 1 s, so 5 s). Any command clears the auto task and
+// restarts the delay. His work stays within HERO_LEASH tiles of the
+// camp, so left alone he keeps near the group instead of wandering off.
+export const HERO_IDLE_STEPS = 100;
+export const HERO_LEASH = 14;
+
 // Camp sense (old planning/camp-sense.js): a burning fire within
 // this range is the camp fire -- walked to or stoked, never doubled.
 export const CAMP_RANGE = 8;

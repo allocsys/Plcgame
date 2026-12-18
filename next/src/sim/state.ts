@@ -272,6 +272,7 @@ export interface SimState {
   // per-day call counters, all plain data (rules/beats.ts).
   director: DirectorState;
   escape: EscapeState;
+  heroAuto?: boolean; // hero idle autonomy (#8): off unless startHeroAutonomy() set it
   nextId: number;
 }
 
@@ -317,8 +318,7 @@ export function companionsOf(state: SimState): ActorState[] {
     !actor.dead && actor.fate !== "deserted" && actor.fate !== "rescued");
 }
 
-// A fresh game: island from the seed, hero at the start tile.
-// sim PRNG still starts at the seed.
+// A fresh game: island from the seed, hero at the start tile (sim PRNG starts at the seed).
 export function createState(seed: number, width = 24, height = 24): SimState {
   const normalized = normalizeSeed(seed);
   const generated = genWorld(normalized, width, height);
