@@ -1,9 +1,10 @@
 // Zero-nudge baseline (plan.md section 11, before P3): with no command
 // at all the autonomous hero must survive and make progress, because the
 // input flip turns taps into suggestions he may refuse.
-// Measured 2026-12-18 on seeds 1-24: 21 of 24 survive 3 days. Deaths:
-// illness (5, 15) and thirst (20). He lights a campfire every time but
-// builds no shelter or workbench. The floor below is set from those
+// Measured 2026-12-18 on seeds 1-24: 21 of 24 survive 3 days. Deaths
+// were illness (5, 15) and thirst (20). An ill hero with no remedy now
+// forages herbs (marsh first), and all 24 seeds survive. He lights a
+// campfire every time but builds no shelter or workbench. The floor below is set from those
 // numbers; raise it when autonomy improves, never lower it quietly.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -15,7 +16,7 @@ import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 
 const SEEDS = Array.from({ length: 16 }, (_, i) => i + 1);
 const DAYS = 3;
-const MIN_SURVIVORS = 13; // of 16 (14 today: seeds 5 and 15 die of illness)
+const MIN_SURVIVORS = 16; // of 16 (all survive since the herb search)
 const MIN_SKILL_XP = 100; // a living hero has practised something
 
 interface Outcome {
