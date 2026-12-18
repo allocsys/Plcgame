@@ -40,6 +40,7 @@ export function toCommand(actor: number, act: NudgeAct): Command {
     case "make": return { kind: "craft", actor, recipe: act.recipe };
     case "use": return { kind: "use", actor, item: act.item };
     case "sleep": return { kind: "sleep", actor };
+    case "invite": return { kind: "invite", actor, nudged: true };
     case "suggest": {
       const target = act.target === null ? {} : { target: act.target };
       return act.who === null
