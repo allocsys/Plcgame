@@ -145,7 +145,13 @@ export function spawnEntities(grid: TileGrid): EntitySpawn[] {
 // within arm's reach (plan.md 12.4).
 export const INTERACT_REACH = 0.9;
 export const WATER_REACH = 1.6;
-export function reachFor(kind: string, species?: string | null): number {
+// A hunt only lands while the prey is this close when the roll resolves
+// (todo #3); a drawn bow shoots from further (todo #4).
+export const HUNT_REACH = 1.5;
+export const BOW_RANGE = 4;
+export function reachFor(kind: string, species?: string | null, ranged = false): number {
+  // A bow hunts animals from range.
+  if (ranged && kind === "animal") return BOW_RANGE;
   // Shore water and fish shoals are acted on from the bank.
   if (kind === "water" || species === "fish") return WATER_REACH;
   // Raft boarding and rack work happen from beside the thing.
