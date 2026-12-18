@@ -12,6 +12,7 @@ import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeat
 import { resolveCrisis } from "./crisis.ts";
 import { applyNudge } from "./nudge.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
+import { notThoughtOf } from "./hunch.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
 import { HERO_IDLE_STEPS, STANCES } from "../rules/companions.ts";
@@ -199,6 +200,8 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       if (!isNonEmptyString(command.recipe)) { reject(events, command, "craft needs a recipe id"); return; }
       const craft = craftAction(command.recipe);
       if (!craft) { reject(events, command, `unknown recipe ${command.recipe}`); return; }
+      const unknown = notThoughtOf(state, actor, command.recipe);
+      if (unknown) { reject(events, command, unknown); return; }
       const reason = validateAction(state, actor, craft.action, undefined, craft.item);
       if (reason) { reject(events, command, reason); return; }
       wakeActor(actor, events);

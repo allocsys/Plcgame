@@ -1,0 +1,81 @@
+// Hunch (plan.md section 7): some recipes are knowledge-gated for the
+// host in a real game. Two ways in: the voice plants the idea (a Hunch
+// nudge, cheaper the closer he is), or he works it out himself from
+// his skills, stats and what he carries (daily check), and every
+// recipe has a latest day by which he gets there anyway, so a host who
+// is never nudged is not stuck. Pure rules; sim/revelation.ts rolls
+// and sim/mind.ts runs the daily check.
+import { clamp } from "./bonds.ts";
+import type { CharStats } from "./bonds.ts";
+import { skillLevelFromXp } from "./actions.ts";
+import type { SkillName } from "./actions.ts";
+
+export interface GatedDef {
+  label: string;
+  skill: SkillName; // the craft that makes it feel natural
+  mats: Readonly<Record<string, number>>; // what in his pack nudges the idea
+  base: number; // closeness from nothing at all
+  day: number; // game day by which he thinks of it unaided
+}
+
+export const GATED: Readonly<Record<string, GatedDef>> = {
+  spear: { label: "spear", skill: "hunting", mats: { wood: 1 }, base: 0.35, day: 2 },
+  shelter: { label: "shelter", skill: "building", mats: { wood: 2, leaves: 2 }, base: 0.3, day: 3 },
+  bow: { label: "bow", skill: "hunting", mats: { wood: 2, leaves: 2 }, base: 0.15, day: 6 },
+  mortar: { label: "mortar", skill: "crafting", mats: { stones: 2 }, base: 0.1, day: 8 },
+};
+
+export const GATED_RECIPES: readonly string[] = Object.keys(GATED);
+
+export function gatedDef(recipe: unknown): GatedDef | undefined {
+  return typeof recipe === "string" && Object.hasOwn(GATED, recipe) ? GATED[recipe] : undefined;
+}
+
+// How near he is to thinking of it himself, 0..1: a little from
+// nothing, more with the craft's skill, a sharp mind and the
+// materials already in his pack.
+export function closeness(
+  recipe: string,
+  stats: CharStats,
+  skillXp: Readonly<Record<string, number>>,
+  inv: Readonly<Record<string, number>>,
+): number {
+  const def = gatedDef(recipe);
+  if (!def) return 0;
+  const level = skillLevelFromXp(skillXp[def.skill]);
+  const needs = Object.entries(def.mats);
+  const held = needs.length
+    ? needs.reduce((sum, [item, n]) => sum + clamp((inv[item] ?? 0) / n, 0, 1), 0) / needs.length
+    : 0;
+  const minds = 0.04 * (stats.int - 3) + 0.04 * (stats.intuition - 3);
+  return clamp(def.base + 0.12 * level + minds + 0.25 * held, 0, 1);
+}
+
+// Past this closeness he works it out on his own at noon.
+export const NATURAL_AT = 0.7;
+
+// How much a planted idea feels like his own: a stretch from nothing,
+// easy when he was nearly there.
+export function hunchFit(close: number): number {
+  return clamp(0.2 + 0.7 * close, 0.2, 0.9);
+}
+
+// Suspicion a Hunch adds when it lands (plan.md section 6).
+export const HUNCH_SUSPICION = 5;
+
+// Whether the daily check lets him think of it: close enough, or the
+// recipe's latest day has come.
+export function discoversUnaided(recipe: string, close: number, day: number): boolean {
+  const def = gatedDef(recipe);
+  return !!def && (close >= NATURAL_AT || day >= def.day);
+}
+
+// Save backfill: only gated recipe ids survive, once each.
+export function cleanKnown(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const entry of value) {
+    if (gatedDef(entry) && !out.includes(entry as string)) out.push(entry as string);
+  }
+  return out;
+}

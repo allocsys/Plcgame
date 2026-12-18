@@ -13,6 +13,7 @@ import {
   GIFT_SUSPICION, INSIGHT_SUSPICION, canGift, giftFit, giftReady, insightFit, insightXp,
   isSkillName, isStatKey,
 } from "../rules/revelations.ts";
+import { HUNCH_SUSPICION, closeness, gatedDef, hunchFit } from "../rules/hunch.ts";
 import type { SimEvent } from "./events.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
@@ -59,6 +60,31 @@ export function applyInsight(
   } else {
     addSuspicion(actor.mind, RESIST_SUSPICION);
     thought(events, actor, `I almost had it... ${skill}. No. It's gone.`);
+  }
+  return null;
+}
+
+// Hunch: the voice plants how to make a gated recipe. The price falls
+// with how close he already was (skill, mind, what he carries); a
+// recipe he already knows costs nothing.
+export function applyHunch(
+  state: SimState, actor: ActorState, recipe: unknown, events: SimEvent[],
+): string | null {
+  const def = gatedDef(recipe);
+  if (!def || typeof recipe !== "string") return "hunch needs a recipe he could still learn";
+  if (tooPressed(actor, events)) return null;
+  if (actor.mind.known.includes(recipe)) {
+    thought(events, actor, `I already know how to make a ${def.label}.`);
+    return null;
+  }
+  const fit = hunchFit(closeness(recipe, actor.stats, actor.skillXp, actor.inv));
+  if (roll(state, actor, "hunch", fit)) {
+    actor.mind.known.push(recipe);
+    addSuspicion(actor.mind, HUNCH_SUSPICION);
+    thought(events, actor, `Wait... I think I see how a ${def.label} is made.`);
+  } else {
+    addSuspicion(actor.mind, RESIST_SUSPICION);
+    thought(events, actor, `It is on the tip of my mind... a ${def.label}. No. Gone.`);
   }
   return null;
 }

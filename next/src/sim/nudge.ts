@@ -13,8 +13,9 @@ import { ticksToSteps } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
+import { notThoughtOf } from "./hunch.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
-import { applyGift, applyInsight } from "./revelation.ts";
+import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
@@ -106,8 +107,13 @@ export function applyNudge(
   if (actor.asleep) return "he is asleep";
   if (c.nudge === "insight") return applyInsight(state, actor, c.skill, events);
   if (c.nudge === "gift") return applyGift(state, actor, c.stat, events);
+  if (c.nudge === "hunch") return applyHunch(state, actor, c.recipe, events);
   const act = actOf(state, c);
   if (typeof act === "string") return act;
+  if (act.t === "make") {
+    const unknown = notThoughtOf(state, actor, act.recipe);
+    if (unknown) return unknown;
+  }
   if (mind.strain >= STRAIN_REFUSE) {
     thought(events, actor, "My head is pounding. I can't think straight.");
     return null;

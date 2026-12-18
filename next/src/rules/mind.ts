@@ -4,6 +4,7 @@
 // the state and the maths. Nothing reads them in play yet.
 import type { CharStats } from "./bonds.ts";
 import { clamp } from "./bonds.ts";
+import { cleanKnown } from "./hunch.ts";
 import { perStep, ticksToSteps } from "./time-scale.ts";
 
 export type NudgeKind = "go" | "do" | "make" | "use" | "sleep" | "suggest" | "hush" | "hunch" | "insight" | "gift";
@@ -77,10 +78,11 @@ export interface MindState {
   recent: NudgeRecord[]; // newest last, at most RECENT_MAX
   pending: PendingNudge | null; // accepted or deferred, not yet acted on
   lastGift: number | null; // step the last Gift landed, null if never (hard cooldown)
+  known: string[]; // gated recipes he has thought of (hunch or unaided)
 }
 
 export function startMind(): MindState {
-  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null };
+  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [] };
 }
 
 export function stageOf(suspicion: number): MindStage {
@@ -234,5 +236,6 @@ export function cleanMind(value: unknown): MindState {
     recent: recent.slice(-RECENT_MAX),
     pending: null, // transient: a saved thought is forgotten
     lastGift: typeof raw.lastGift === "number" && Number.isFinite(raw.lastGift) ? raw.lastGift : null,
+    known: cleanKnown(raw.known),
   };
 }
