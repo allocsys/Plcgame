@@ -94,8 +94,9 @@ export class Renderer {
   private adaptive = new AdaptiveRatio();
   // Off (?adapt=0): the perf gate measures the full ratio (#243).
   adapt = true;
-  // Raise in progress: cache built a slice per frame at the old ratio,
-  // then its tinted layers warmed a few per frame before the swap.
+  // Ratio change in progress (a raise or a drop): cache built a slice per
+  // frame at the old ratio, then its tinted layers warmed a few per frame
+  // before the swap.
   private raise: { ratio: number; key?: string; steps?: Generator<void, BandCache>;
     built?: BandCache; warm?: TintLayers } | null = null;
   // The layers from the other side of a raise, kept so dropping back
@@ -137,8 +138,11 @@ export class Renderer {
   draw(input: DrawInput): FrameInfo | null {
     if (this.adapt && this.adaptive.frame(input.time, this.pixelRatio, this.basePixelRatio)) {
       const next = Math.min(this.basePixelRatio, this.adaptive.cap);
-      // Dropping is urgent; raising can wait for its cache.
-      if (next > this.pixelRatio) this.raise = { ratio: next };
+      // Raise or drop, the new ratio swaps in with its cache built a slice
+      // per frame (or the kept spare). A drop used to resize and rebuild
+      // every band in this one frame: a 300 ms freeze at 4x throttle,
+      // right when the frames were already slow.
+      if (next !== this.pixelRatio) this.raise = { ratio: next };
       else this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
     }
     const x = this.ctx;
@@ -340,8 +344,11 @@ export class Renderer {
       this.tint = warm;
       this.lastBackingZoom = raise.ratio * zoom;
     } catch {
-      // Out of canvas memory: stay at the current ratio.
+      // Out of canvas memory: a raise stays at the current ratio; a drop
+      // takes effect now and builds the smaller cache on the spot.
+      const drop = raise.ratio < this.pixelRatio;
       this.raise = null;
+      if (drop) this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
     }
   }
 
