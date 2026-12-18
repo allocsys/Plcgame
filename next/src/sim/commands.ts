@@ -4,6 +4,7 @@ import type { Stance } from "../rules/companions.ts";
 import type { ProposalKind } from "../rules/persuasion.ts";
 import type { CharacterSheet } from "../rules/character.ts";
 import type { NudgeKind } from "../rules/mind.ts";
+import type { Approach } from "../rules/discovery.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -28,6 +29,9 @@ export type Command =
   // raises it by one for good; suggest takes an action (and optional
   // target) for a companion who, or the whole party when who is absent.
   | { kind: "nudge"; actor: ActorId; nudge: NudgeKind; target?: EntityId; action?: ActionId; x?: number; y?: number; item?: ItemId; recipe?: RecipeId; skill?: string; stat?: string; who?: ActorId; queue?: boolean }
+  // The host noticed the voice and waits for an answer (plan.md
+  // section 8): the player picks how to meet him.
+  | { kind: "discover"; actor: ActorId; approach: Approach }
   // Companions (Slice 4). actor is the companion being ordered,
   // except delegateAll/shareJobs/recruit/invite/dismissNewcomer,
   // where actor is the hero issuing the order. delegate with

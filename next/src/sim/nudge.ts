@@ -6,9 +6,10 @@
 // Acting on an accepted thought is sim/mind.ts's job.
 
 import { openness, acceptChance, addStrain, addSuspicion, clashSuspicion, nudgeCost, CLASH_FIT,
-  nudgeLagSteps, recordNudge, stageOf, BASE_STRAIN, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
+  effStage, nudgeLagSteps, recordNudge, stageOf, BASE_STRAIN, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
+import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
@@ -105,6 +106,7 @@ export function applyNudge(
     return null;
   }
   if (actor.asleep) return "he is asleep";
+  if (mind.discovery.open !== null) return "he is waiting for your answer";
   if (c.nudge === "insight") return applyInsight(state, actor, c.skill, events);
   if (c.nudge === "gift") return applyGift(state, actor, c.stat, events);
   if (c.nudge === "hunch") return applyHunch(state, actor, c.recipe, events);
@@ -123,11 +125,16 @@ export function applyNudge(
     thought(events, actor, "That can wait. I have to see to myself first.");
     return null;
   }
-  const stage = stageOf(mind.suspicion);
+  const stage = effStage(mind); // Partner, Cowed and Ally no longer test thoughts
   const fit = inspireFit(state, actor, act);
-  const chance = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage);
+  // Ally: he refuses what clashes with his nature for good, at no cost.
+  if (mind.path === "ally" && fit < CLASH_FIT) {
+    thought(events, actor, "No. That would not be good for either of us.");
+    return null;
+  }
+  const chance = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
   const roll = nextFloat(state);
-  const cost = nudgeCost(c.nudge, fit, mind.strain);
+  const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path];
   const lag = nudgeLagSteps(mind.strain, stage);
   const target = targetOf(act);
   const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
@@ -145,6 +152,7 @@ export function applyNudge(
     thought(events, actor, testing ? "Where did that come from? No." : "No... not now.");
   } else {
     addStrain(mind, answer === "defer" ? cost / 2 : cost);
+    if (answer === "accept") mind.discovery.helped = helpedAfter(mind.discovery.helped, fit);
     addSuspicion(mind, clashSuspicion(fit, mind.strain));
     const wait = answer === "defer";
     const due = state.step + (wait ? lag * DEFER_LAG_MULT : lag);
