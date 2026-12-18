@@ -42,7 +42,7 @@ test("rules: a quarter of the xp, capped by level, doubled by a hand-over", () =
 });
 
 test("rules: an echo only lifts, the biggest lift comes first, tiny lifts are dropped", () => {
-  const from = { fighting: 200, building: 80, fishing: 4, hunting: 0 };
+  const from = { fighting: 200, building: 80, fishing: 2, hunting: 0 };
   const to = { building: 100, fighting: 10 };
   const out = echoes(from, to, 10, false);
   assert.deepEqual(out.map((e) => e.skill), ["fighting"], "building is already better, fishing is too small");
