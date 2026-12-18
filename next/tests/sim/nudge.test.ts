@@ -162,7 +162,7 @@ test("strain heals and suspicion fades, never below the residue floor", () => {
 });
 
 test("the same seed and the same nudges replay the same", () => {
-  const run = (): string => {
+  const run = (): number => {
     const state = createState(11);
     nudgeGo(state);
     for (let n = 0; n < 150; n++) step(state, []);
