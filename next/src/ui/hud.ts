@@ -372,7 +372,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     update,
     pushEvents(events) {
       for (const event of events) {
-        const line = eventMessage(event);
+        const line = eventMessage(event, lastState ?? undefined);
         if (line) feed = pushMessage(feed, line);
       }
       if (lastState) update(lastState, lastScale);
