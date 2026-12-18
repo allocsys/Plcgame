@@ -109,3 +109,24 @@ test("hero autonomy: same seed, same steps, same state", () => {
   run(b.state, 1500);
   assert.equal(JSON.stringify(a.state), JSON.stringify(b.state));
 });
+
+test("hero autonomy: an open sheet or wheel holds it, and the delay restarts on close", () => {
+  const { state, hero } = fresh();
+  thirsty(hero);
+  state.heroAutoHold = true;
+  run(state, HERO_IDLE_STEPS * 3);
+  assert.equal(hero.task, null, "no auto job starts under an open menu");
+  assert.equal(hero.action, null);
+  state.heroAutoHold = false;
+  run(state, HERO_IDLE_STEPS - 10);
+  assert.equal(hero.task, null, "after it closes he waits the delay again");
+  assert.ok(runUntil(state, () => hero.task?.act === "drink", 300), "then he carries on");
+});
+
+test("hero autonomy: a job already under way finishes while the UI holds it", () => {
+  const { state, hero } = fresh();
+  thirsty(hero);
+  assert.ok(runUntil(state, () => hero.task?.act === "drink", HERO_IDLE_STEPS + 200));
+  state.heroAutoHold = true;
+  assert.ok(runUntil(state, () => hero.needs.thirst > 10, 1000), "he still drinks");
+});

@@ -272,7 +272,7 @@ export interface SimState {
   // per-day call counters, all plain data (rules/beats.ts).
   director: DirectorState;
   escape: EscapeState;
-  heroAuto?: boolean; // hero idle autonomy (#8): off unless startHeroAutonomy() set it
+  heroAuto?: boolean; heroAutoHold?: boolean; // #8 opt-in; hold: UI sets per frame while a menu is open (not saved)
   nextId: number;
 }
 
