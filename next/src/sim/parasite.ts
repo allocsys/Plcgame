@@ -6,6 +6,7 @@
 // limit: the nudge entry points already stop at the refuse band, so
 // a thought heard there never reaches these calls.
 import { STRAIN_REFUSE, addSuspicion } from "../rules/mind.ts";
+import { fadeDreams } from "../rules/dream-nudge.ts";
 import { regenFocus } from "../rules/focus.ts";
 import { TONE_CHANGE_SUSPICION, canChangeTone, toneOf, toneQuiet } from "../rules/tone.ts";
 import { isCarrier, xpUpkeep } from "../rules/infection.ts";
@@ -73,6 +74,7 @@ export function applyTone(state: SimState, tone: unknown, events: SimEvent[]): s
 // A day survived with the host alive and well: at least half his
 // health, and his head clear enough to listen. Called at noon.
 export function parasiteDaily(state: SimState, host: ActorState, events: SimEvent[]): void {
+  state.parasite.dreams = fadeDreams(state.parasite.dreams); // dreams look less odd as days pass
   const well = host.needs.hp >= host.needs.maxHp * WELL_HP_SHARE && host.mind.strain < STRAIN_REFUSE;
   if (well) earnXp(state, XP_DAY, events);
 }
