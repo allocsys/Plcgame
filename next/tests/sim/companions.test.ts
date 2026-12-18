@@ -155,16 +155,26 @@ test("arrival newcomer: invite roll joins or counters, dismiss and leaving work"
   assert.equal(state.newcomer, null);
 });
 
-test("hero death: a companion takes over and control follows", () => {
+test("hero death: the voice drifts, then a leap puts a companion in front", () => {
   const { state, hero: h, crew } = fullParty();
   const [a, b] = crew as [ActorState, ActorState];
   a.queue = [{ kind: "do", action: "chop" }];
+  a.rel.bond = 100; // an easy mark, so the seeded rolls land within a few tries
+  a.stats.intuition = 5;
+  a.stats.will = 1;
   h.needs.hp = 0.001;
   h.needs.thirst = 0; // damage finishes him
   const events = run(state, 200);
   assert.ok(events.some((e) => e.type === "actorDied" && e.actor === h.id));
-  const took = events.find((e) => e.type === "tookOver");
+  assert.ok(state.parasite.adrift, "the voice is adrift");
+  assert.equal(state.actors[0]?.id, h.id, "nobody is promoted on their own");
+  assert.ok(!events.some((e) => e.type === "tookOver"));
+  let took;
+  for (let tries = 0; tries < 5 && !took; tries++) {
+    took = step(state, [{ kind: "leap", target: a.id }]).find((e) => e.type === "tookOver");
+  }
   assert.ok(took && took.type === "tookOver" && took.actor === a.id);
+  assert.equal(state.parasite.adrift, null);
   assert.equal(state.actors[0]?.id, a.id, "new hero at the front");
   assert.equal(a.kind, "hero");
   assert.equal(a.speed, 2.0);
