@@ -15,6 +15,7 @@ import {
 } from "../rules/revelations.ts";
 import { HUNCH_SUSPICION, closeness, gatedDef, hunchFit } from "../rules/hunch.ts";
 import { XP_GIFT, XP_HUNCH, XP_INSIGHT } from "../rules/parasite.ts";
+import { toneStrain } from "../rules/tone.ts";
 import type { SimEvent } from "./events.ts";
 import { feedVoice } from "./discovery-costs.ts";
 import { earnXp } from "./parasite.ts";
@@ -39,7 +40,7 @@ function roll(state: SimState, actor: ActorState, kind: NudgeKind, fit: number):
   const mind = actor.mind;
   const chance = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stageOf(mind.suspicion));
   const draw = nextFloat(state);
-  addStrain(mind, nudgeCost(kind, fit, mind.strain));
+  addStrain(mind, nudgeCost(kind, fit, mind.strain) * toneStrain(state.parasite.tone, kind));
   recordNudge(mind, { kind, target: null, step: state.step });
   const landed = draw < chance;
   if (landed) feedVoice(state, mind); // a Partner who is given something stops demanding

@@ -5,6 +5,7 @@ import type { ProposalKind } from "../rules/persuasion.ts";
 import type { CharacterSheet } from "../rules/character.ts";
 import type { NudgeKind } from "../rules/mind.ts";
 import type { Approach } from "../rules/discovery.ts";
+import type { VoiceTone } from "../rules/tone.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -74,6 +75,8 @@ export type Command =
   // The voice has no host (plan.md 8a): leap into a living companion
   // in reach. No actor, the hero is dead while it is adrift.
   | { kind: "leap"; target: ActorId }
+  // The player sets the voice's tone (plan.md 8c). No actor.
+  | { kind: "tone"; tone: VoiceTone }
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; boardRescue/dismissRescue
   // answer the boat window; createCharacter is new-game only.
