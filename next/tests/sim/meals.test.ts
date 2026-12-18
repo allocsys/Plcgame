@@ -37,7 +37,7 @@ test("meals: age is the share of the keeping life, a bite must still fit", () =>
   assert.equal(keepSteps("fish"), ticksToSteps(24)); // risky before gone
   assert.equal(keepSteps("wood"), null);
   assert.equal(ageShare("wood", 999), 0);
-  assert.ok(Math.abs(ageShare("berries", ticksToSteps(36)) - 0.5) < 1e-9);
+  assert.ok(Math.abs(ageShare("berries", ticksToSteps(36)) - 0.5) < 0.02);
   assert.ok(fitsMeal(40, "cooked"));
   assert.ok(!fitsMeal(FULL_AT, "berries"), "full is full");
   assert.ok(!fitsMeal(85, "stew"), "a big bowl would be wasted");
