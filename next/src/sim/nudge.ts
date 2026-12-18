@@ -9,6 +9,7 @@ import { openness, acceptChance, addStrain, clashSuspicion, nudgeCost, CLASH_FIT
   effStage, nudgeLagSteps, recordNudge, stageOf, BASE_STRAIN, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
+import { PARTY_CAP } from "../rules/companions.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
 import { isCarrier, nudgeUpkeep } from "../rules/infection.ts";
 import { memoryKey, nudgeCostFactor, nudgeXp, remember } from "../rules/parasite.ts";
@@ -22,7 +23,7 @@ import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
 import { carrierCount, earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
-import { findEntity } from "./state.ts";
+import { findEntity, livingParty } from "./state.ts";
 import { craftAction, useAction } from "./validate.ts";
 
 type NudgeCommand = Extract<Command, { kind: "nudge" }>;
@@ -45,6 +46,9 @@ function actOf(state: SimState, c: NudgeCommand): NudgeAct | string {
       return useAction(c.item) ? { t: "use", item: c.item } : `${c.item} has no direct use`;
     case "sleep":
       return { t: "sleep" };
+    case "invite":
+      if (!state.newcomer) return "nobody is waiting";
+      return livingParty(state).length >= PARTY_CAP ? "the party is full" : { t: "invite" };
     case "suggest": {
       if (!c.action) return "suggest needs an action";
       const mate = c.who === undefined ? null : state.actors.find((a) => a.id === c.who);
@@ -71,6 +75,7 @@ const THOUGHT: Readonly<Record<NudgeAct["t"], string>> = {
   use: "Maybe I should use that.",
   sleep: "I could do with a rest.",
   suggest: "Maybe they could lend a hand.",
+  invite: "Maybe I should hear them out.",
 };
 
 function thought(events: SimEvent[], actor: ActorState, text: string): void {
@@ -109,7 +114,7 @@ export function applyNudge(
     if (!isCarrier(actor.mind.infection)) return "only the host or a carrier can be nudged";
     if (state.parasite.adrift || state.actors[0]?.dead) return "the voice has no host";
     if (c.nudge === "insight" || c.nudge === "gift" || c.nudge === "hunch") return "revelations reach only the host";
-    if (c.nudge === "suggest") return "a carrier cannot lead";
+    if (c.nudge === "suggest" || c.nudge === "invite") return "a carrier cannot lead";
   }
   const mind = actor.mind;
   if (c.nudge === "hush") {
