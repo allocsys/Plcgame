@@ -50,8 +50,8 @@ export const SKILL_XP_PER_LEVEL_SQUARED = 10;
 // Skills with no safe way in (todo #17): fleeing a predator and surviving a
 // boar charge or a snake bite teach fighting; grinding medicine teaches
 // medicine without anyone having to be hurt.
-export const FLEE_FIGHT_XP = 4;
-export const MELEE_HUNT_FIGHT_XP = 3;
+export const FLEE_FIGHT_XP = 8;
+export const MELEE_HUNT_FIGHT_XP = 6;
 export const MAKE_MEDICINE_XP = 8;
 export const SKILLS = [
   "fishing",
