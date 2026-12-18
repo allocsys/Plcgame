@@ -10,6 +10,7 @@ import { dismissNewcomer, inviteNewcomer, recruitCandidate } from "./companions.
 import { acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applyStance, dismissCompanion, enqueueJob, propose } from "./party-orders.ts";
 import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeats } from "./beats.ts";
 import { resolveCrisis } from "./crisis.ts";
+import { applyLeap } from "./adrift.ts";
 import { applyNudge } from "./nudge.ts";
 import { applyDiscoveryLines, applyDiscover } from "./discovery.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
@@ -64,6 +65,11 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
   }
   if (command.kind === "discoveryLines") {
     applyDiscoveryLines(state, command.lines);
+    return;
+  }
+  if (command.kind === "leap") {
+    const why = applyLeap(state, command.target, events);
+    if (why) reject(events, command, why);
     return;
   }
   if (command.kind === "directorTrigger") {

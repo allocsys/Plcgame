@@ -71,6 +71,9 @@ export type Command =
   // turn call (unknown data; the sim cleans it and the template lines
   // stay as fallback).
   | { kind: "discoveryLines"; lines: unknown }
+  // The voice has no host (plan.md 8a): leap into a living companion
+  // in reach. No actor, the hero is dead while it is adrift.
+  | { kind: "leap"; target: ActorId }
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; boardRescue/dismissRescue
   // answer the boat window; createCharacter is new-game only.

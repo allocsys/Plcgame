@@ -229,16 +229,21 @@ export function updateArrivals(state: SimState, events: SimEvent[]): void {
 
 // The hero is dead but a companion lives: the first living
 // companion takes over as the controlled character (old
-// promoteNext). They move to the front so actors[0] stays the
-// controlled character, start clean (task, queue and order
-// dropped), and the player slot follows them. The dead stay in
-// actors[]; they stay dead. Returns the new hero, or null.
+// promoteNext). Nothing calls this on the main path since P7b-3:
+// the voice leaps (sim/adrift.ts) and calls promoteActor itself.
 export function promoteNext(state: SimState, events: SimEvent[]): ActorState | null {
   const hero = heroOf(state);
   if (!hero || !hero.dead) return null;
-  const index = state.actors.findIndex((a) => !a.dead && a.fate !== "deserted" && a.fate !== "rescued");
-  if (index < 0) return null;
-  const [next] = state.actors.splice(index, 1) as [ActorState];
+  const next = state.actors.find((a) => !a.dead && a.fate !== "deserted" && a.fate !== "rescued");
+  return next ? promoteActor(state, next, events) : null;
+}
+
+// Makes a living companion the controlled character. They move to
+// the front so actors[0] stays the controlled character, start clean
+// (task, queue and order dropped), and the player slot follows them.
+// The dead stay in actors[]; they stay dead.
+export function promoteActor(state: SimState, next: ActorState, events: SimEvent[]): ActorState {
+  state.actors.splice(state.actors.indexOf(next), 1);
   state.actors.unshift(next);
   next.kind = "hero";
   next.speed = HERO_SPEED;

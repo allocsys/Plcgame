@@ -9,7 +9,8 @@ import type { SimEvent } from "./events.ts";
 import { updateMovement } from "./movement.ts";
 import { updateNeeds } from "./needs.ts";
 import { updatePredatorsAndDog } from "./predators.ts";
-import { promoteNext, updateArrivals } from "./companions.ts";
+import { updateArrivals } from "./companions.ts";
+import { updateAdrift } from "./adrift.ts";
 import { updateParty } from "./party-turn.ts";
 import { applyNarrate, updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
@@ -61,7 +62,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   dailyExtremes(state, events);
   expireCrisis(state, events);
   updateArrivals(state, events);
-  promoteNext(state, events);
+  updateAdrift(state, events); // host dead: the voice drifts and may leap (P7b-3)
   updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
   state.step += 1;
   return events;
