@@ -3,7 +3,7 @@
 // short stalk rather than 36 s of standing, and a bow shoots from range.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOW_RANGE, HUNT_REACH } from "../../src/rules/entities.ts";
+import { BOW_RANGE, BOW_RANGE_MAX_BONUS, HUNT_REACH, bowRangeFor } from "../../src/rules/entities.ts";
 import { nextFloat } from "../../src/sim/rng.ts";
 import type { EntityState, SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
@@ -87,6 +87,31 @@ test("prey being hunted holds still instead of bolting", () => {
   assert.notEqual(deer.animalMode, "flee");
   assert.equal(deer.x, x);
   assert.equal(deer.y, y);
+});
+
+test("bow range grows with hunting level, capped (todo #20)", () => {
+  assert.equal(bowRangeFor(0), BOW_RANGE);
+  assert.ok(bowRangeFor(4) > bowRangeFor(0));
+  assert.equal(bowRangeFor(99), BOW_RANGE + BOW_RANGE_MAX_BONUS);
+});
+
+test("a skilled archer starts the shot from further out than a novice", () => {
+  const startsAt = (huntingXp: number): boolean => {
+    const state = createState(7);
+    const deer = deerOf(state);
+    const hero = state.actors[0];
+    assert.ok(hero);
+    hero.x = deer.x + BOW_RANGE + 1.5;
+    hero.y = deer.y;
+    hero.tools.bow = 5;
+    hero.inv.arrows = 2;
+    hero.skillXp.hunting = huntingXp;
+    calm(state);
+    const events = step(state, [{ kind: "doAction", actor: hero.id, action: "hunt", target: deer.id }]);
+    return !events.some((e) => e.type === "commandRejected");
+  };
+  assert.equal(startsAt(0), false, "a novice is out of range at 5.5 tiles");
+  assert.equal(startsAt(640), true, "level 8 reaches 6 tiles");
 });
 
 test("a bow hunts from range; without one the same distance is out of reach", () => {
