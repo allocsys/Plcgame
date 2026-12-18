@@ -47,7 +47,7 @@ export function tryExpel(state: SimState, host: ActorState, events: SimEvent[]):
   parasite.hosts += 1;
   events.push({ type: "note", actor: host.id, text: EXPEL_LINE });
   promoteActor(state, target, events);
-  enterHost(state, target);
+  enterHost(state, target, host, false, events);
   // He is one of the party now, clean of the voice and sore about it.
   host.kind = "companion";
   host.speed = COMPANION_SPEED;
