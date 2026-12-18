@@ -28,6 +28,7 @@ import type { PartyView } from "./hud-party.ts";
 import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
 import { createWheel } from "./hud-wheel.ts";
 import { createVitals } from "./hud-vitals.ts";
+import { createMindGauge } from "./hud-mind.ts";
 import { renderCraftSheet } from "./hud-craft.ts";
 import { renderBagSheet } from "./hud-bag.ts";
 import type { BagGroup } from "./model.ts";
@@ -37,6 +38,7 @@ import type { CharacterSheet } from "../rules/character.ts";
 import "./hud.css";
 import "./hud-rail.css";
 import "./hud-bag.css";
+import "./hud-mind.css";
 
 export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
 
@@ -114,7 +116,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const vitals = createVitals(() => needs.classList.toggle("open"));
   const top = el("div", "hud-top");
   const clock = el("div", "hud-clock");
-  top.append(vitals.element, clock);
+  const mind = createMindGauge();
+  top.append(vitals.element, clock, mind.element);
   const barFills = new Map<string, HTMLElement>();
   const barRows = new Map<string, HTMLElement>();
   for (const bar of needBars({ hunger: 0, thirst: 0, warmth: 0, energy: 0, hp: 0, maxHp: 1 })) {
@@ -327,6 +330,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     if (hero) {
       const bars = needBars(hero.needs);
       vitals.set(bars);
+      mind.set(hero.mind.strain, hero.mind.suspicion);
       for (const bar of bars) {
         const rendered = `${Math.round(bar.value)}|${bar.state}`;
         if (barCache.get(bar.id) === rendered) continue;
