@@ -66,6 +66,7 @@ function bodyEffects(state: SimState, hero: ActorState, events: SimEvent[]): voi
   if (felt >= 2) events.push({ type: "note", actor: hero.id, text: "You catch yourself muttering aloud." });
   discoverDaily(state, hero, events);
   discoveryDaily(state, hero, events);
+  if (state.actors[0] !== hero) return; // the voice was thrown out of him
   parasiteDaily(state, hero, events);
   if (stage < 3) return;
   for (const mate of companionsOf(state)) {
@@ -79,6 +80,7 @@ export function updateMind(state: SimState, events: SimEvent[] = []): Command[] 
   if (!hero || hero.dead) return [];
   const mind = hero.mind;
   bodyEffects(state, hero, events);
+  if (state.actors[0] !== hero) return [];
   updateVoiceDiscovery(state, hero, events);
   if (mind.strain > 0) {
     addStrain(mind, -strainRecoverPerStep(hero.asleep, nudgedRecently(mind, state.step)));
