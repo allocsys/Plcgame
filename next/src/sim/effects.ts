@@ -15,6 +15,7 @@
 import type { ActionDef, ChanceInputs } from "../rules/actions.ts";
 import {
   CRIT,
+  MAKE_MEDICINE_XP,
   actionDef,
   haul,
   plentyFactor,
@@ -56,6 +57,7 @@ import type { ActionEffect } from "./effects-shared.ts";
 import { fail } from "./effects-shared.ts";
 import { addItem, countOf, removeItem } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
+import { trainSkill } from "./skill-xp.ts";
 import type { ActionState, ActorState, EntityState, SimState } from "./state.ts";
 import { allocateId, findEntity, makeEntity } from "./state.ts";
 
@@ -166,7 +168,11 @@ const make: ActionEffect = (state, actor, action, events) => {
     }
   }
   for (const [m, n] of Object.entries(def.make)) removeItem(actor, m, n, events);
-  if (def.mortar) wearTools(actor, ["mortar"], events);
+  if (def.mortar) {
+    wearTools(actor, ["mortar"], events);
+    // Grinding remedies teaches medicine; treat alone needs a patient (todo #17).
+    trainSkill(state, actor, "medicine", MAKE_MEDICINE_XP, events);
+  }
   addItem(state, actor, item, def.yields ?? 1, events);
   return true;
 };
