@@ -13,6 +13,7 @@ Pillars:
 2. **Every nudge has a price.** The price is paid by him (strain) and by us (suspicion).
 3. **He is a person.** Stats, traits, background and mood decide what lands, what is refused, and how he reacts when he finds out.
 4. **Discovery is a branch.** Seduce, scare, soften or make him forget. What is offered depends on who he is.
+5. **The voice endures.** The parasite levels up, and it can outlive its host and carry on in another (section 8a).
 
 ## 2. The core loop
 
@@ -116,13 +117,50 @@ Failure leads to **Hostile**: acceptance heavily penalised, suspicion pinned, he
 
 Resolution is a deterministic roll from `state.rng` using his stats, traits, background, mood, bonds and current strain. The director writes the flavour lines in the normal turn call (no extra LLM calls); the sim decides the outcome. Template fallbacks when the director is off.
 
-Opportunity: the sim already has `tookOver` (you become a companion). A Hostile or dying host could allow a host swap. Open question (section 12).
+The sim already has `tookOver` (you become a companion). Host swaps after death, expulsion or a willing hand-over are designed in section 8a.
+
+## 8a. The parasite grows, and outlives its hosts
+
+The voice has a life of its own, apart from any one hero. Strain, suspicion and residue belong to the host. Level, perks and memory belong to us.
+
+**Growth.** We earn parasite xp from:
+
+- nudges that land and fit (small, scaled by `fit`)
+- revelations that land (Hunch, Insight, Gift: larger)
+- days survived with the host alive and well
+- a stable Discovery outcome (Ally most, Partner and Cowed less, Forget none)
+- a successful host leap (small, once per leap)
+
+No xp for refused or overridden nudges, or for nudges while strain is 85 or more.
+
+**What levels give.** Small steps, tuned in `rules/mind.ts`, no single big spike:
+
+- **Gentler toll**: base strain down, the strain level at which he refuses nudges goes up.
+- **Quieter**: suspicion gain down, so we can nudge more before he notices. A stronger voice is quieter, never invisible.
+- **Reach**: Hunch, Insight and Gift unlock by level. Nudges against his nature cost less.
+- **Memory**: ideas we gave before are cheaper to give again, which makes a new host quick to re-teach.
+- **Leap**: longer range and better odds when taking a new host.
+
+**Host death.** When the host dies the parasite does not.
+
+1. **Shock**: we lose some xp but never drop a level.
+2. **Adrift**: a limited window (starting guess: 6 game hours, 4500 steps). We cannot nudge. We pick a host from the living within leap range: companions and other castaways.
+3. **Leap roll** (deterministic, `state.rng`): our level, plus his openness (low will, high intuition), plus bond and proximity, plus his state (asleep, injured, exhausted, grieving make it easier), minus his strain. The player sees each candidate with its odds as tags, not exact numbers.
+4. **New host**: starts Unaware, suspicion 0, strain 0. He has his own stats, traits, skills and bonds, so `fit` and acceptance are re-learned from his character. Memory makes the early game faster than the first run.
+5. **No host reached** before the window closes: the voice fades and the run ends. The end screen shows level, hosts carried and days lived.
+
+**Other ways to change host.**
+
+- **Expelled**: a Hostile host whose ritual succeeds throws us out. Forced leap, bigger xp loss, shorter window.
+- **Willing hand-over**: an Ally host close to death passes the voice to a companion he picks, or lets us choose. No shock, bonus odds.
+- **Taint**: Corruption (Partner) and resentment (Cowed) stay with the parasite. New hosts start with a higher residue floor and react to those approaches more strongly.
 
 ## 9. How it maps onto the code
 
 Design rule: keep the command layer, add an influence layer above it.
 
 - **State**: `hero.mind = { strain, suspicion, residue, stage, path, recent: [last N nudges] }`. Save version bump with a migration (older saves load as Unaware, zero strain).
+- **Parasite state** (run level, survives the host): `state.parasite = { level, xp, perks, taint, hosts, adrift: { sinceStep } | null }`. Reuses `tookOver` for the swap. Older saves load at level 1, no taint, not adrift. Formulas in `rules/mind.ts`, flow in `sim/succession.ts`, a hook where the hero dies.
 - **Commands**: new `nudge` command. Existing `doAction`, `interact`, `craft`, `use`, `moveTo` stay as the internal layer used by autonomy, companions and tests.
 - **Direct-control flag**: a sim flag, `true` in tests (so the many sim tests that drive the hero directly keep working), `false` in the app.
 - **Decision hook**: nudges add a weighted candidate in the hero's decision (`party-decide.ts` Work list / `hero-leads.ts`), so autonomy and inspiration resolve in one place.
@@ -144,6 +182,7 @@ Design rule: keep the command layer, add an influence layer above it.
 - **P5 Suspicion and stages 1-3**, companion reactions.
 - **P6 Knowledge**: hunches, insights, gifts, gating pass.
 - **P7 Discovery branch**: the four approaches, Hostile, outcomes and ongoing modifiers.
+- **P7b Growth and succession** (section 8a): parasite xp and levels, perk effects, host death, Adrift window, leap roll, willing hand-over, expulsion, taint, end screen. Seed tests: leap success by level, no-host fade, save migration, level and taint carry over.
 - **P8 Balance and onboarding**: first-day pacing, tutorial nudge, difficulty setting for suspicion rate, balance run.
 - **P9 Cleanup**: retire direct hero commands from the app path, update docs and tests.
 
@@ -160,11 +199,14 @@ Design rule: keep the command layer, add an influence layer above it.
 ## 12. Open questions
 
 1. Does the player see strain and suspicion as numbers, or only symptoms and an eye icon?
-2. Can the parasite change hosts (use `tookOver`), and on what terms?
+2. Host swap terms in section 8a: right window length, range, and shock size? Can the dog or other animals be hosts?
 3. Can a Hostile hero die from his own expulsion attempts, or only be weakened?
 4. Do companions ever get nudged directly, or is the hero always the only host?
 5. Is there a tutorial nudge on day one, or does the player discover nudging by tapping?
 6. Is Gift (permanent stat) limited per run or by a cooldown?
+7. Is there a level cap? Does a late-game voice become a god or stay a whisper?
+8. Does a new host remember the old hero's death as grief, and can he suspect the voice was tied to it?
+9. Can the player choose to leave a host on purpose while he is alive?
 
 ## 13. Done means
 
@@ -172,4 +214,5 @@ Design rule: keep the command layer, add an influence layer above it.
 - Every tap that used to act now plants a thought, and the hero's reply reads as his own.
 - Strain and suspicion visibly change play, and both recover or decay.
 - Each Discovery approach is reachable, has different outcomes by character, and is covered by seed-based sim tests.
+- The parasite levels up, and a host's death does not end the run while a host is reachable. Level, perks and taint carry over.
 - All checks green: `check`, perf jobs, balance test.
