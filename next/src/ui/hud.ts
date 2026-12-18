@@ -211,7 +211,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     for (const [tab, button] of tabButtons) button.classList.toggle("active", tab === name);
     if (name === "menu") menuNonce += 1;
     if (name !== null) {
-      sheetTitle.textContent = SHEETS.find((s) => s.name === name)?.label ?? name;
+      const label = SHEETS.find((s) => s.name === name)?.label ?? name;
+      sheetTitle.textContent = name === "bag" || name === "craft" ? `Inspire: ${label}` : label;
       if (lastState) renderSheet(lastState);
     }
   }
