@@ -12,6 +12,7 @@ import type { SkillName } from "../rules/actions.ts";
 import { STAT_KEYS } from "../rules/bonds.ts";
 import type { CharStats } from "../rules/bonds.ts";
 import type { EntityAction } from "../rules/entities.ts";
+import { GATED, GATED_RECIPES, closeness } from "../rules/hunch.ts";
 import { canGift } from "../rules/revelations.ts";
 import type { Command } from "../sim/commands.ts";
 import type { ActorState } from "../sim/state.ts";
@@ -77,9 +78,40 @@ export function giftWheel(hero: ActorState, back: Wheel): Wheel {
   return { title: "Gift", items };
 }
 
+// Hunch: the gated recipes he has not thought of, the nearest to his
+// own idea first (cheapest to plant), then Back.
+export function hunchWheel(hero: ActorState, back: Wheel): Wheel {
+  const items = GATED_RECIPES
+    .filter((recipe) => !hero.mind.known.includes(recipe))
+    .map((recipe) => ({ recipe, close: closeness(recipe, hero.stats, hero.skillXp, hero.inv) }))
+    .sort((a, b) => b.close - a.close)
+    .slice(0, WHISPER_WHEEL_MAX - 1)
+    .map(({ recipe }): WheelItem => ({
+      id: `hunch-${recipe}`, label: GATED[recipe]?.label ?? recipe,
+      command: { kind: "nudge", actor: hero.id, nudge: "hunch", recipe },
+    }));
+  items.push({ id: "back", label: "Back", wheel: back });
+  return { title: "Hunch", items };
+}
+
+// Whisper: what the voice can hand a host beyond a nudge. Insight
+// and Gift always; Hunch while he has recipes left to think of.
+export function whisperWheel(hero: ActorState, back: Wheel): Wheel {
+  const whisper: Wheel = { title: "Whisper", items: [] };
+  whisper.items.push(
+    { id: "insight", label: "Insight", wheel: insightWheel(hero, whisper) },
+    { id: "gift", label: "Gift", wheel: giftWheel(hero, whisper) },
+  );
+  if (GATED_RECIPES.some((recipe) => !hero.mind.known.includes(recipe))) {
+    whisper.items.push({ id: "hunch", label: "Hunch", wheel: hunchWheel(hero, whisper) });
+  }
+  whisper.items.push({ id: "back", label: "Back", wheel: back });
+  return whisper;
+}
+
 // The hero: replaces the loose Sleep button. A sleeper only gets Wake.
-// With whisper on (a real game, where he is a host) Insight and Gift
-// open sub-wheels of skills and stats.
+// With whisper on (a real game, where he is a host) one Whisper item
+// opens a sub-wheel of Insight, Gift and Hunch.
 export function selfWheel(hero: ActorState, whisper = false): Wheel {
   if (hero.dead) return { title: "You", items: [] };
   if (hero.asleep) {
@@ -104,8 +136,7 @@ export function selfWheel(hero: ActorState, whisper = false): Wheel {
   items.push({ id: "craft", label: "Craft", sheet: "craft" });
   if (!whisper) return { title: "You", items: cap(items) };
   const root: Wheel = { title: "You", items: [] };
-  items.push({ id: "insight", label: "Insight", wheel: insightWheel(hero, root) });
-  items.push({ id: "gift", label: "Gift", wheel: giftWheel(hero, root) });
+  items.push({ id: "whisper", label: "Whisper", wheel: whisperWheel(hero, root) });
   root.items = items.slice(0, WHISPER_WHEEL_MAX);
   return root;
 }

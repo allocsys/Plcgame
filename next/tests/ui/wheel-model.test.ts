@@ -12,8 +12,9 @@ import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import {
   WHEEL_ITEM, WHEEL_MAX, WHEEL_RADIUS, WHISPER_WHEEL_MAX,
-  companionWheel, entityWheel, giftWheel, insightWheel, selfWheel, wheelLayout,
+  companionWheel, entityWheel, giftWheel, hunchWheel, insightWheel, selfWheel, whisperWheel, wheelLayout,
 } from "../../src/ui/wheel-model.ts";
+import { GATED_RECIPES } from "../../src/rules/hunch.ts";
 
 function setup() {
   const state = createState(7);
@@ -114,19 +115,24 @@ test("layout: near an edge the whole ring slides back on screen", () => {
   }
 });
 
-test("self wheel: whisper off has no Insight or Gift; on, both open sub-wheels (seven at most)", () => {
+test("self wheel: whisper off has no Whisper; on, one Whisper item opens Insight, Gift and Hunch", () => {
   const { hero } = setup();
   hero.water.clean = 2;
   hero.action = null;
   hero.order = { kind: "moveTo", x: 3, y: 3 } as ActorState["order"];
   const plain = selfWheel(hero).items.map((i) => i.id);
-  assert.ok(!plain.includes("insight") && !plain.includes("gift"));
+  assert.ok(!plain.includes("whisper") && !plain.includes("insight") && !plain.includes("gift"));
   const wheel = selfWheel(hero, true);
   assert.deepEqual(wheel.items.map((i) => i.id),
-    ["sleep", "stop", "drink", "bag", "craft", "insight", "gift"]);
+    ["sleep", "stop", "drink", "bag", "craft", "whisper"]);
   assert.ok(wheel.items.length <= WHISPER_WHEEL_MAX);
-  assert.equal(wheel.items.find((i) => i.id === "insight")?.wheel?.title, "Insight");
-  assert.equal(wheel.items.find((i) => i.id === "gift")?.wheel?.title, "Gift");
+  const whisper = wheel.items.find((i) => i.id === "whisper")?.wheel;
+  assert.equal(whisper?.title, "Whisper");
+  assert.deepEqual(whisper?.items.map((i) => i.id), ["insight", "gift", "hunch", "back"]);
+  assert.equal(whisper?.items.find((i) => i.id === "insight")?.wheel?.title, "Insight");
+  assert.equal(whisper?.items.find((i) => i.id === "gift")?.wheel?.title, "Gift");
+  assert.equal(whisper?.items.find((i) => i.id === "hunch")?.wheel?.title, "Hunch");
+  assert.equal(whisper?.items.find((i) => i.id === "back")?.wheel, wheel);
   hero.asleep = true;
   assert.deepEqual(selfWheel(hero, true).items.map((i) => i.id), ["wake"]);
 });
@@ -149,6 +155,26 @@ test("insight wheel: skills he can still learn, most worked first, Back returns 
   const back = wheel.items[wheel.items.length - 1];
   assert.equal(back?.id, "back");
   assert.equal(back?.wheel, root);
+});
+
+test("hunch wheel: recipes he has not thought of, nearest first, then Back; none left hides it", () => {
+  const { hero } = setup();
+  hero.mind.known = [];
+  hero.inv.wood = 5;
+  hero.inv.leaves = 5;
+  const root = selfWheel(hero, true);
+  const wheel = hunchWheel(hero, root);
+  const ids = wheel.items.map((i) => i.id);
+  assert.equal(ids[ids.length - 1], "back");
+  assert.equal(ids.length, GATED_RECIPES.length + 1);
+  assert.ok(ids.indexOf("hunch-mortar") > ids.indexOf("hunch-spear"), "the mortar is a bigger stretch");
+  assert.deepEqual(wheel.items.find((i) => i.id === "hunch-spear")?.command,
+    { kind: "nudge", actor: hero.id, nudge: "hunch", recipe: "spear" });
+  assert.equal(wheel.items[wheel.items.length - 1]?.wheel, root);
+  hero.mind.known = ["spear"];
+  assert.ok(!hunchWheel(hero, root).items.some((i) => i.id === "hunch-spear"), "a known recipe is not offered");
+  hero.mind.known = [...GATED_RECIPES];
+  assert.ok(!whisperWheel(hero, root).items.some((i) => i.id === "hunch"), "nothing left to think of");
 });
 
 test("gift wheel: only stats below the top, then Back", () => {
