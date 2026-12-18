@@ -3,6 +3,7 @@
 
 import type { ActionDef, ChanceInputs } from "../rules/actions.ts";
 import { CRIT, actionDef, plentyFactor, successChance } from "../rules/actions.ts";
+import { SNEAK_CHANCE } from "../rules/animals.ts";
 import { moodModifiers } from "../rules/mood.ts";
 import { takeStock, thinnedShare } from "../rules/entities.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
@@ -16,6 +17,7 @@ import type { ActionEffect } from "./effects-shared.ts";
 import { note } from "./effects-shared.ts";
 import { countOf } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
+import { sneakLevelOf } from "./sneak.ts";
 import type { ActionState, ActorState, SimState } from "./state.ts";
 
 // The success roll, carrying the luck: the best slice of a success is
@@ -67,8 +69,10 @@ export function rollGather(
     ...skyInputs(state, actor, action.actionId),
   };
   const arrows = countOf(actor, "arrows");
+  // A hunt also draws on how quietly the hunter moves (todo #6).
+  const sneakBonus = action.actionId === "hunt" ? SNEAK_CHANCE * sneakLevelOf(actor) : 0;
   const chance = successChance(def, {
-    ...inputs, placeBonus: placeChance,
+    ...inputs, placeBonus: placeChance + sneakBonus,
     toolBonus: toolChanceBonus(actor.tools, action.actionId),
   });
   const u = nextFloat(state);
