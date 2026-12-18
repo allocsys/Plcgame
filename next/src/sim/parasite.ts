@@ -12,6 +12,11 @@ import { WELL_HP_SHARE, XP_DAY, addXp, perksAt } from "../rules/parasite.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
 
+// Full carriers the voice holds: each splits its attention (upkeep).
+export function carrierCount(state: SimState): number {
+  return state.actors.slice(1).filter((a) => !a.dead && isCarrier(a.mind.infection)).length;
+}
+
 // Adds xp for the voice and says so when it gains a level. Nothing
 // is earned while there is no living host (dead, or adrift).
 export function earnXp(state: SimState, amount: number, events: SimEvent[]): void {
@@ -19,7 +24,7 @@ export function earnXp(state: SimState, amount: number, events: SimEvent[]): voi
   const parasite = state.parasite;
   if (!host || host.dead || parasite.adrift) return;
   // Each carrier splits the voice's attention, so xp comes slower.
-  const carriers = state.actors.slice(1).filter((a) => !a.dead && isCarrier(a.mind.infection)).length;
+  const carriers = carrierCount(state);
   if (addXp(parasite, amount * xpUpkeep(carriers)) > 0) {
     events.push({ type: "note", actor: host.id, text: `The voice grows stronger. (level ${parasite.level})` });
   }
