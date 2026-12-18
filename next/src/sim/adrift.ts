@@ -12,6 +12,7 @@ import { promoteActor } from "./companions.ts";
 import { finishGame } from "./escape.ts";
 import type { SimEvent } from "./events.ts";
 import { enterHost, takeTaint } from "./host-change.ts";
+import { leapIntoCarrier } from "./infection.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
@@ -72,6 +73,8 @@ export function updateAdrift(state: SimState, events: SimEvent[]): void {
   if (!fallen || !fallen.dead || companionsOf(state).length === 0) return;
   const parasite = state.parasite;
   if (!parasite.adrift) {
+    // A carrier is a ready host: the voice moves at once, no window.
+    if (leapIntoCarrier(state, fallen, isHandOver(fallen), events)) return;
     takeTaint(state, fallen);
     const handOver = isHandOver(fallen);
     if (!handOver) {
