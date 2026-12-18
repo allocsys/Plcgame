@@ -4,6 +4,7 @@
 import { XP_LEAP } from "../rules/adrift.ts";
 import { raiseResidue, startMind } from "../rules/mind.ts";
 import { absorbTaint, taintResidue } from "../rules/taint.ts";
+import { applyEchoes } from "./echoes.ts";
 import type { SimEvent } from "./events.ts";
 import { earnXp } from "./parasite.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -14,10 +15,14 @@ export function takeTaint(state: SimState, from: ActorState): void {
 }
 
 // The voice settles into `to`: a fresh mind, with the residue floor
-// the taint leaves behind.
-export function enterHost(state: SimState, to: ActorState): void {
+// the taint leaves behind, and an echo of the old host's skills (a
+// willing hand-over doubles it, plan.md 8c).
+export function enterHost(
+  state: SimState, to: ActorState, from: ActorState, handOver: boolean, events: SimEvent[],
+): void {
   to.mind = startMind();
   raiseResidue(to.mind, taintResidue(state.parasite.taint));
+  applyEchoes(state, from, to, handOver, events);
 }
 
 // A mutiny: the voice follows the new leader. A free forced leap, so
@@ -30,7 +35,7 @@ export function followVoice(
   if (from.dead || state.parasite.adrift) return;
   takeTaint(state, from);
   from.mind = startMind();
-  enterHost(state, to);
+  enterHost(state, to, from, false, events);
   state.parasite.hosts += 1;
   earnXp(state, XP_LEAP, events);
   events.push({ type: "note", actor: to.id, text: `The voice follows ${to.name}.` });
