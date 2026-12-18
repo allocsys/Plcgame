@@ -10,6 +10,7 @@ import { MOOD_START, cleanRel, defaultStats } from "../rules/bonds.ts";
 import { cleanDirector } from "../rules/beats.ts";
 import { cleanConduct, cleanRation } from "../rules/conduct.ts";
 import { cleanMind } from "../rules/mind.ts";
+import { cleanParasite } from "../rules/parasite.ts";
 import { STATE_VERSION } from "./constants.ts";
 import { cleanTools } from "../rules/tools.ts";
 import type { SimState } from "./state.ts";
@@ -244,6 +245,7 @@ function parseSaveInner(text: string): LoadResult {
   }
   state.conduct = cleanConduct(state.conduct);
   state.ration = cleanRation(state.ration);
+  state.parasite = cleanParasite(state.parasite); // P7b: older saves load at level 1, no taint, not adrift
   if (!isRecord(state.crisis)) state.crisis = null;
   // Director state (Slice 5): older saves start with no beats;
   // pending beats re-validate against the loaded step.

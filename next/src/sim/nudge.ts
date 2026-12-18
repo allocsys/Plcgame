@@ -10,6 +10,7 @@ import { openness, acceptChance, addStrain, addSuspicion, clashSuspicion, nudgeC
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
+import { nudgeXp } from "../rules/parasite.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
@@ -17,6 +18,7 @@ import type { SimEvent } from "./events.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
+import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
@@ -152,7 +154,10 @@ export function applyNudge(
     thought(events, actor, testing ? "Where did that come from? No." : "No... not now.");
   } else {
     addStrain(mind, answer === "defer" ? cost / 2 : cost);
-    if (answer === "accept") mind.discovery.helped = helpedAfter(mind.discovery.helped, fit);
+    if (answer === "accept") {
+      mind.discovery.helped = helpedAfter(mind.discovery.helped, fit);
+      earnXp(state, nudgeXp(fit), events); // a thought he took as his own
+    }
     addSuspicion(mind, clashSuspicion(fit, mind.strain));
     const wait = answer === "defer";
     const due = state.step + (wait ? lag * DEFER_LAG_MULT : lag);

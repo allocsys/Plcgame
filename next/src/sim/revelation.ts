@@ -14,8 +14,10 @@ import {
   isSkillName, isStatKey,
 } from "../rules/revelations.ts";
 import { HUNCH_SUSPICION, closeness, gatedDef, hunchFit } from "../rules/hunch.ts";
+import { XP_GIFT, XP_HUNCH, XP_INSIGHT } from "../rules/parasite.ts";
 import type { SimEvent } from "./events.ts";
 import { feedVoice } from "./discovery-costs.ts";
+import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -60,6 +62,7 @@ export function applyInsight(
     addSuspicion(actor.mind, INSIGHT_SUSPICION);
     trainSkill(state, actor, skill, gain, events);
     thought(events, actor, `Something clicks. ${skill} makes sense to me in a way it never did.`);
+    earnXp(state, XP_INSIGHT, events);
   } else {
     addSuspicion(actor.mind, RESIST_SUSPICION);
     thought(events, actor, `I almost had it... ${skill}. No. It's gone.`);
@@ -85,6 +88,7 @@ export function applyHunch(
     actor.mind.known.push(recipe);
     addSuspicion(actor.mind, HUNCH_SUSPICION);
     thought(events, actor, `Wait... I think I see how a ${def.label} is made.`);
+    earnXp(state, XP_HUNCH, events);
   } else {
     addSuspicion(actor.mind, RESIST_SUSPICION);
     thought(events, actor, `It is on the tip of my mind... a ${def.label}. No. Gone.`);
@@ -113,6 +117,7 @@ export function applyGift(
     actor.mind.lastGift = state.step;
     addSuspicion(actor.mind, GIFT_SUSPICION);
     thought(events, actor, "Something settles in me for good. I am more than I was.");
+    earnXp(state, XP_GIFT, events);
   } else {
     addSuspicion(actor.mind, RESIST_SUSPICION);
     thought(events, actor, "For a moment I felt something shift, then it was gone.");

@@ -13,9 +13,11 @@ import {
 } from "../rules/discovery.ts";
 import type { Approach, Assessment, DiscoveryState, Profile } from "../rules/discovery.ts";
 import { raiseResidue, stageOf } from "../rules/mind.ts";
+import { PATH_XP } from "../rules/parasite.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import { startPath } from "./discovery-costs.ts";
 import type { SimEvent } from "./events.ts";
+import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf } from "./state.ts";
@@ -121,5 +123,6 @@ export function applyDiscover(
   }
   startPath(state, mind);
   note(events, hero, say(disc, `win.${approach}`, WIN_LINE[approach]));
+  earnXp(state, PATH_XP[mind.path], events); // Ally most, Partner and Cowed less, Forget none
   return null;
 }
