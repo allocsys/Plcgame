@@ -26,6 +26,7 @@ import {
 } from "./hud-party.ts";
 import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
 import { createWheel } from "./hud-wheel.ts";
+import { createVitals } from "./hud-vitals.ts";
 import type { Wheel } from "./wheel-model.ts";
 import type { CharacterSheet } from "../rules/character.ts";
 import "./hud.css";
@@ -98,16 +99,17 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const saveNote = "Autosaves every 30 s";
 
   // Top line + need bars.
+  // The portrait ring is the only always-on vitals mark: a tap
+  // recenters while the camera is detached, else opens the labelled bars.
+  const needs = el("div", "hud-needs");
+  needs.addEventListener("click", () => needs.classList.remove("open"));
+  const vitals = createVitals(() => {
+    if (vitals.detached) cb.onFollow();
+    else needs.classList.toggle("open");
+  });
   const top = el("div", "hud-top");
   const clock = el("div", "hud-clock");
-  const follow = el("button", "hud-follow", "◎");
-  follow.type = "button";
-  follow.setAttribute("aria-label", "Follow");
-  follow.hidden = true;
-  follow.addEventListener("click", () => cb.onFollow());
-  top.append(clock, follow);
-  const needs = el("div", "hud-needs");
-  needs.addEventListener("click", () => needs.classList.toggle("open"));
+  top.append(vitals.element, clock);
   const barFills = new Map<string, HTMLElement>();
   const barRows = new Map<string, HTMLElement>();
   for (const bar of needBars({ hunger: 0, thirst: 0, warmth: 0, energy: 0, hp: 0, maxHp: 1 })) {
@@ -331,7 +333,9 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       clock.classList.toggle("fast", model.speedMark !== null);
     }
     if (hero) {
-      for (const bar of needBars(hero.needs)) {
+      const bars = needBars(hero.needs);
+      vitals.set(bars);
+      for (const bar of bars) {
         const rendered = `${Math.round(bar.value)}|${bar.state}`;
         if (barCache.get(bar.id) === rendered) continue;
         barCache.set(bar.id, rendered);
@@ -381,7 +385,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       feed = pushMessage(feed, text);
       if (lastState) update(lastState, lastScale);
     },
-    setFollowVisible(visible) { follow.hidden = !visible; },
+    setFollowVisible(visible) { vitals.setDetached(visible); },
     openSheet,
     openWheel(wheelModel, point) { wheel.open(wheelModel, point); },
     closeWheel() { wheel.close(); },
