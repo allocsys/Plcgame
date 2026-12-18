@@ -54,7 +54,7 @@ export function profileOf(state: SimState, hero: ActorState): Profile {
     exhausted: hero.needs.energy < 30,
     alone: mates.length === 0, night: isNightAtStep(state.step), bond,
     helped: mind.discovery.helped, forgets: mind.discovery.forgets, hostile: mind.path === "hostile",
-    taint: state.parasite.taint,
+    taint: state.parasite.taint, tone: state.parasite.tone,
   };
 }
 
