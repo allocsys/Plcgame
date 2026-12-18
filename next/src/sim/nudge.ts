@@ -14,6 +14,7 @@ import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
+import { applyInsight } from "./revelation.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
@@ -94,6 +95,7 @@ export function applyNudge(
     return null;
   }
   if (actor.asleep) return "he is asleep";
+  if (c.nudge === "insight") return applyInsight(state, actor, c.skill, events);
   const act = actOf(state, c);
   if (typeof act === "string") return act;
   if (mind.strain >= STRAIN_REFUSE) {
