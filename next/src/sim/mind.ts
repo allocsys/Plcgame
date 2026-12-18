@@ -1,0 +1,47 @@
+// Per-step upkeep of the host's mind (plan.md sections 5-6): strain
+// heals, suspicion fades toward its floor, and an accepted nudge whose
+// lag has passed turns into the ordinary command the hero would have
+// given himself. Returns those commands; step.ts applies them, which
+// keeps this file clear of apply-command.ts (no import cycle).
+
+import {
+  addStrain, addSuspicion, nudgedRecently, strainRecoverPerStep, suspicionDecayPerStep,
+} from "../rules/mind.ts";
+import type { NudgeAct } from "../rules/mind.ts";
+import type { Command } from "./commands.ts";
+import type { ActorState, SimState } from "./state.ts";
+
+// He has something on: a timed action, an order or an autonomy job.
+function engaged(hero: ActorState): boolean {
+  return hero.action !== null || hero.order !== null || hero.task !== null;
+}
+
+function toCommand(actor: number, act: NudgeAct): Command {
+  switch (act.t) {
+    case "go": return { kind: "moveTo", actor, x: act.x, y: act.y };
+    case "do":
+      return act.action
+        ? { kind: "interact", actor, target: act.target, action: act.action }
+        : { kind: "interact", actor, target: act.target };
+    case "make": return { kind: "craft", actor, recipe: act.recipe };
+    case "use": return { kind: "use", actor, item: act.item };
+  }
+}
+
+export function updateMind(state: SimState): Command[] {
+  const hero = state.actors[0];
+  if (!hero || hero.dead) return [];
+  const mind = hero.mind;
+  if (mind.strain > 0) {
+    addStrain(mind, -strainRecoverPerStep(hero.asleep, nudgedRecently(mind, state.step)));
+  }
+  if (mind.suspicion > mind.residue) addSuspicion(mind, -suspicionDecayPerStep());
+  const pending = mind.pending;
+  if (!pending || state.step < pending.due) return [];
+  if (pending.waitIdle && engaged(hero)) {
+    if (state.step >= pending.until) mind.pending = null; // the thought faded
+    return [];
+  }
+  mind.pending = null;
+  return [toCommand(hero.id, pending.act)];
+}
