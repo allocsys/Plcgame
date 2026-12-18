@@ -77,18 +77,13 @@ export function recordConduct(
     }
     c.rel.bond = clamp(c.rel.bond + felt * 0.35, 0, 100);
   }
-  if (kind === "promiseKept") for (const c of targets) applyRelEvent(c, "promiseKept", 0.5);
-  if (kind === "promiseBroken") {
-    for (const c of targets) applyRelEvent(c, "brokenPromise", 0.5 * (1 - mask));
-  }
   if (kind === "leftBehind") {
     for (const c of targets) applyRelEvent(c, "leftBehind", 0.5 * (1 - mask));
   }
   const labelAfter = conductLabel(conduct);
   if (labelAfter !== labelBefore) {
     note(events, null, `The party now reads the hero as ${labelAfter}.`);
-  } else if (kind === "promiseBroken") note(events, null, "A promise to the party was broken.");
-  else if (kind === "leftBehind") note(events, null, "Someone was left behind.");
+  } else if (kind === "leftBehind") note(events, null, "Someone was left behind.");
   else if (kind === "rescueCompanion") note(events, null, "The hero put the party first.");
   return { delta, justified: false };
 }
