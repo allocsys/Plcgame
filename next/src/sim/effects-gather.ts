@@ -3,10 +3,12 @@
 
 import { animalDef } from "../rules/animals.ts";
 import { haul } from "../rules/actions.ts";
+import { BOW_RANGE, HUNT_REACH } from "../rules/entities.ts";
 import { hasTool } from "../rules/tools.ts";
 import { SEASONS, seasonAtStep } from "../rules/weather.ts";
 import { afterTake, fleeFrom, isAnimal } from "./animals.ts";
-import { actorSkillLevel, tileCodeAt } from "./context.ts";
+import { actorSkillLevel, distanceTo, tileCodeAt } from "./context.ts";
+import { bowReady } from "./ranged.ts";
 import { rollGather, wearTools } from "./effects-roll.ts";
 import type { ActionEffect } from "./effects-shared.ts";
 import { fail } from "./effects-shared.ts";
@@ -112,7 +114,13 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
     return fail(actor, action, events, "The game has moved off from here.");
   }
   const knife = hasTool(actor.tools, "knife");
-  const bowShot = hasTool(actor.tools, "bow") && countOf(actor, "arrows") > 0;
+  const bowShot = bowReady(actor);
+  // No remote kills (todo #3): prey that has slipped past arm's length, or
+  // bow range with a bow, is lost and bolts.
+  if (prey && distanceTo(actor, prey) > (bowShot ? BOW_RANGE : HUNT_REACH)) {
+    fleeFrom(prey, actor.x, actor.y);
+    return fail(actor, action, events, "The game slips out of reach before you can strike.");
+  }
   const roll = rollGather(state, actor, action, def?.hunt ?? 0, prey ? 0.15 : 0);
   if (bowShot) removeItem(actor, "arrows", 1, events, false);
   wearTools(actor, [bowShot ? "bow" : "spear", "knife"], events);
