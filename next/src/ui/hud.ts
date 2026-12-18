@@ -42,7 +42,6 @@ export interface HudCallbacks {
   // Sound mute toggle in the Menu (#270).
   soundMuted?(): boolean;
   onMute?(muted: boolean): void;
-  onFollow(): void;
   // Story director settings + free-form say (S5-T3).
   directorConfig(): DirectorConfig;
   onDirectorConfig(config: DirectorConfig): void;
@@ -55,7 +54,6 @@ export interface Hud {
   update(state: SimState, timeScale: number): void;
   pushEvents(events: SimEvent[]): void;
   notice(text: string): void;
-  setFollowVisible(visible: boolean): void;
   openSheet(name: SheetName | null): void;
   // The radial action wheel (todo #7): opens at a viewport point.
   openWheel(wheel: Wheel, point: { x: number; y: number }): void;
@@ -99,14 +97,11 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const saveNote = "Autosaves every 30 s";
 
   // Top line + need bars.
-  // The portrait ring is the only always-on vitals mark: a tap
-  // recenters while the camera is detached, else opens the labelled bars.
+  // The portrait ring is the only always-on vitals mark: a tap opens
+  // the labelled bars. Recentering is a double-tap on the map.
   const needs = el("div", "hud-needs");
   needs.addEventListener("click", () => needs.classList.remove("open"));
-  const vitals = createVitals(() => {
-    if (vitals.detached) cb.onFollow();
-    else needs.classList.toggle("open");
-  });
+  const vitals = createVitals(() => needs.classList.toggle("open"));
   const top = el("div", "hud-top");
   const clock = el("div", "hud-clock");
   top.append(vitals.element, clock);
@@ -385,7 +380,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       feed = pushMessage(feed, text);
       if (lastState) update(lastState, lastScale);
     },
-    setFollowVisible(visible) { vitals.setDetached(visible); },
     openSheet,
     openWheel(wheelModel, point) { wheel.open(wheelModel, point); },
     closeWheel() { wheel.close(); },
