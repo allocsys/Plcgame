@@ -1,0 +1,21 @@
+/* Bag sheet rows (todo #24 PR2): count and the carried-water bar. */
+.hud-bag-count {
+  flex: none;
+  color: var(--mute);
+  font-size: 15px;
+  font-weight: 700;
+}
+.hud-bag-water-track {
+  display: block;
+  height: 8px;
+  margin: 4px 0 2px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.hud-bag-water-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #6fb3d9;
+}
