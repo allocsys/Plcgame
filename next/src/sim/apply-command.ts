@@ -11,6 +11,7 @@ import { acceptCounter, applyDelegate, applyDelegateAll, applyShareJobs, applySt
 import { applyDirectorCall, applyDirectorSettle, applyNarrate, applyScheduleBeats } from "./beats.ts";
 import { resolveCrisis } from "./crisis.ts";
 import { applyNudge } from "./nudge.ts";
+import { applyDiscover } from "./discovery.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
@@ -211,6 +212,11 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     }
     case "nudge": {
       const reason = applyNudge(state, actor, command, events);
+      if (reason) reject(events, command, reason);
+      return;
+    }
+    case "discover": {
+      const reason = applyDiscover(state, actor, command.approach, events);
       if (reason) reject(events, command, reason);
       return;
     }
