@@ -18,6 +18,7 @@ import { interruptAction } from "./actions.ts";
 import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf, rawCount } from "./inventory.ts";
+import { foresightJobs } from "./foresight.ts";
 import { clearMovement } from "./movement.ts";
 import { heroTends } from "./hero-leads.ts";
 import type { NeedClass } from "./party-split.ts";
@@ -170,6 +171,11 @@ function candidates(state: SimState, actor: ActorState): Job[] {
     if (!waterCap(actor.inv) && countOf(actor, "bamboo") >= 1 && countOf(actor, "leaves") >= 1) {
       job("make", 54, "nothing to carry water in", { item: "flask" });
     }
+    // Far-sighted minds plan ahead: gear, firewood, a roof (todo #21).
+    for (const planned of foresightJobs(state, actor, {
+      foodShort: partyFood(state) < party.length * 2, partySize: party.length,
+      partyWood: partyCount(state, "wood"), leash,
+    })) add(planned);
     // The hero does not turn in for the night on his own (only when
     // worn out, above): sleeping speeds time up and that is the player's call.
     if (!isHero && night && fire && needs.energy < 72) {
