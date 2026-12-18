@@ -1,0 +1,109 @@
+// The nudge command (plan.md sections 2-3): a thought planted in the
+// host's head. He weighs it against his own needs and nature and
+// answers: accept (acts after a short lag), defer ("later", half
+// cost), resist (full cost, a suspicion bump) or override (a pressing
+// need beats it, no cost). One RNG draw per nudge, from state.rng.
+// Acting on an accepted thought is sim/mind.ts's job.
+
+import { openness, acceptChance, addStrain, addSuspicion, clashSuspicion, nudgeCost,
+  nudgeLagSteps, recordNudge, stageOf, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
+  RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
+import type { NudgeAct } from "../rules/mind.ts";
+import { ticksToSteps } from "../rules/time-scale.ts";
+import type { Command } from "./commands.ts";
+import type { SimEvent } from "./events.ts";
+import { inspireFit, overridden } from "./inspire-fit.ts";
+import { nextFloat } from "./rng.ts";
+import type { ActorState, SimState } from "./state.ts";
+import { findEntity } from "./state.ts";
+import { craftAction, useAction } from "./validate.ts";
+
+type NudgeCommand = Extract<Command, { kind: "nudge" }>;
+
+// The act a command asks for, or why it cannot be asked.
+function actOf(state: SimState, c: NudgeCommand): NudgeAct | string {
+  switch (c.nudge) {
+    case "go":
+      return Number.isFinite(c.x) && Number.isFinite(c.y)
+        ? { t: "go", x: c.x as number, y: c.y as number }
+        : "go needs a point";
+    case "do":
+      if (c.target === undefined || !findEntity(state, c.target)) return "do needs a target";
+      return { t: "do", target: c.target, action: c.action ? c.action : null };
+    case "make":
+      if (!c.recipe) return "make needs a recipe";
+      return craftAction(c.recipe) ? { t: "make", recipe: c.recipe } : `unknown recipe ${c.recipe}`;
+    case "use":
+      if (!c.item) return "use needs an item";
+      return useAction(c.item) ? { t: "use", item: c.item } : `${c.item} has no direct use`;
+    default:
+      return "that kind of nudge is not ready yet";
+  }
+}
+
+const targetOf = (act: NudgeAct): number | null => (act.t === "do" ? act.target : null);
+
+const THOUGHT: Readonly<Record<NudgeAct["t"], string>> = {
+  go: "Maybe I should head over there.",
+  do: "Maybe I should see to that.",
+  make: "Maybe I should make something.",
+  use: "Maybe I should use that.",
+};
+
+function thought(events: SimEvent[], actor: ActorState, text: string): void {
+  events.push({ type: "note", actor: actor.id, text });
+}
+
+// Returns a reject reason, or null when the nudge was heard (whatever
+// he decided). Only the host, actors[0], can be nudged for now.
+export function applyNudge(
+  state: SimState, actor: ActorState, c: NudgeCommand, events: SimEvent[],
+): string | null {
+  if (actor.id !== state.actors[0]?.id) return "only the host can be nudged";
+  const mind = actor.mind;
+  if (c.nudge === "hush") {
+    if (mind.pending) {
+      mind.pending = null;
+      thought(events, actor, "He lets the thought go.");
+    }
+    return null;
+  }
+  if (actor.asleep) return "he is asleep";
+  const act = actOf(state, c);
+  if (typeof act === "string") return act;
+  if (mind.strain >= STRAIN_REFUSE) {
+    thought(events, actor, "My head is pounding. I can't think straight.");
+    return null;
+  }
+  if (overridden(state, actor, act)) {
+    thought(events, actor, "That can wait. I have to see to myself first.");
+    return null;
+  }
+  const stage = stageOf(mind.suspicion);
+  const fit = inspireFit(state, actor, act);
+  const chance = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage);
+  const roll = nextFloat(state);
+  const cost = nudgeCost(c.nudge, fit, mind.strain);
+  const lag = nudgeLagSteps(mind.strain, stage);
+  const target = targetOf(act);
+  const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
+  const repeat = mind.recent.some((r) =>
+    r.kind === c.nudge && r.target === target && state.step - r.step < recentSteps);
+  const answer = roll < chance ? "accept" : fit >= DEFER_FIT ? "defer" : "resist";
+
+  if (answer === "resist") {
+    addStrain(mind, cost);
+    addSuspicion(mind, RESIST_SUSPICION);
+    thought(events, actor, "No... not now.");
+  } else {
+    addStrain(mind, answer === "defer" ? cost / 2 : cost);
+    addSuspicion(mind, clashSuspicion(fit, mind.strain));
+    const wait = answer === "defer";
+    const due = state.step + (wait ? lag * DEFER_LAG_MULT : lag);
+    mind.pending = { kind: c.nudge, act, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS };
+    thought(events, actor, wait ? "Later, maybe." : THOUGHT[act.t]);
+  }
+  if (repeat) addSuspicion(mind, REPEAT_SUSPICION);
+  recordNudge(mind, { kind: c.nudge, target, step: state.step });
+  return null;
+}

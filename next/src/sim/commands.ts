@@ -3,6 +3,7 @@ import type { RationPolicy } from "../rules/conduct.ts";
 import type { Stance } from "../rules/companions.ts";
 import type { ProposalKind } from "../rules/persuasion.ts";
 import type { CharacterSheet } from "../rules/character.ts";
+import type { NudgeKind } from "../rules/mind.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -19,6 +20,11 @@ export type Command =
   | { kind: "craft"; actor: ActorId; recipe: RecipeId }
   | { kind: "sleep"; actor: ActorId }
   | { kind: "say"; actor: ActorId; text: string }
+  // A thought planted in the host's head (plan.md section 2): he weighs
+  // it and may accept, put it off, shrug it off or be too pressed to
+  // hear it. go takes x/y, do a target (and optional action), make a
+  // recipe, use an item; hush drops a pending thought.
+  | { kind: "nudge"; actor: ActorId; nudge: NudgeKind; target?: EntityId; action?: ActionId; x?: number; y?: number; item?: ItemId; recipe?: RecipeId }
   // Companions (Slice 4). actor is the companion being ordered,
   // except delegateAll/shareJobs/recruit/invite/dismissNewcomer,
   // where actor is the hero issuing the order. delegate with
