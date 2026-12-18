@@ -31,6 +31,7 @@ import { createWheel } from "./hud-wheel.ts";
 import { createVitals } from "./hud-vitals.ts";
 import { createMindGauge } from "./hud-mind.ts";
 import { createDiscoveryPanel } from "./hud-discovery.ts";
+import { createAdriftPanel } from "./hud-adrift.ts";
 import { renderCraftSheet } from "./hud-craft.ts";
 import { renderBagSheet } from "./hud-bag.ts";
 import type { BagGroup } from "./model.ts";
@@ -196,13 +197,14 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
 
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
   const discovery = createDiscoveryPanel(heroId, cb.onCommand);
+  const adrift = createAdriftPanel(cb.onCommand);
   const endScreen = createEndScreen(() => cb.onNewGame(null));
   const creation = createCreationSheet(cb.onCreateCharacter);
   const wheel = createWheel((item) => {
     if (item.command) cb.onCommand(item.command);
     else if (item.sheet) openSheet(item.sheet);
   });
-  root.append(top, needs, partyStrip, escapePanel.element, discovery.element, toasts.element,
+  root.append(top, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element,
     actionRow, sheetEl, bottom, wheel.element, endScreen.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
@@ -369,6 +371,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     toasts.show(visibleMessages(feed));
     escapePanel.update(state);
     discovery.update(state);
+    adrift.update(state);
     endScreen.update(state);
     if (sheet) renderSheet(state);
   }
