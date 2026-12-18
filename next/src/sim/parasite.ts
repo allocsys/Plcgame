@@ -6,9 +6,11 @@
 // limit: the nudge entry points already stop at the refuse band, so
 // a thought heard there never reaches these calls.
 import { STRAIN_REFUSE, addSuspicion } from "../rules/mind.ts";
+import { regenFocus } from "../rules/focus.ts";
 import { isCarrier, xpUpkeep } from "../rules/infection.ts";
 import type { MindState } from "../rules/mind.ts";
 import { WELL_HP_SHARE, XP_DAY, addXp, perksAt } from "../rules/parasite.ts";
+import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
 
@@ -28,6 +30,16 @@ export function earnXp(state: SimState, amount: number, events: SimEvent[]): voi
   if (addXp(parasite, amount * xpUpkeep(carriers)) > 0) {
     events.push({ type: "note", actor: host.id, text: `The voice grows stronger. (level ${parasite.level})` });
   }
+}
+
+// Once a game hour the pool refills a little, twice as fast while
+// the host sleeps (plan.md 8c). Nothing while there is no living host.
+export function updateFocus(state: SimState): void {
+  if (state.step === 0 || state.step % STEPS_PER_OLD_TICK !== 0) return;
+  const host = state.actors[0];
+  const parasite = state.parasite;
+  if (!host || host.dead || parasite.adrift) return;
+  parasite.focus = regenFocus(parasite.focus, parasite.level, host.asleep);
 }
 
 // Suspicion a nudge earns, scaled by the quieter perk. Only gains

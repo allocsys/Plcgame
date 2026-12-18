@@ -6,6 +6,7 @@
 // level yet (perks are P7b-2, host death is P7b-3).
 import { clamp } from "./bonds.ts";
 import type { MindPath } from "./discovery.ts";
+import { cleanFocus, focusCap } from "./focus.ts";
 import { CLASH_FIT } from "./mind.ts";
 
 export const LEVEL_CAP = 10;
@@ -44,10 +45,11 @@ export interface ParasiteState {
   hosts: number; // hosts carried this run, the first one counts
   adrift: { sinceStep: number } | null; // set while it has no host (P7b-3)
   memory: string[]; // ideas given before, oldest first (see MEMORY_MAX)
+  focus: number; // 0..focusCap(level), spent by omens and the like (P7d-1)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [] };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1) };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -156,8 +158,10 @@ export function cleanParasite(value: unknown): ParasiteState {
   const adrift = typeof raw.adrift === "object" && raw.adrift !== null && !Array.isArray(raw.adrift)
     ? raw.adrift as Record<string, unknown> : null;
   const since = adrift ? num(adrift.sinceStep, -1) : -1;
+  const level = levelAt(xp);
   return {
-    level: levelAt(xp),
+    level,
+    focus: cleanFocus(raw.focus, level),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
