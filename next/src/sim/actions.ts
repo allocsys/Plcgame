@@ -18,6 +18,7 @@ import {
   skillLevelFromXp,
 } from "../rules/actions.ts";
 import { moodModifiers } from "../rules/mood.ts";
+import { strainWorkFactor } from "../rules/mind.ts";
 import { learnMulOf } from "../rules/character.ts";
 import { grantMood } from "./mood.ts";
 import { daylightAtStep, wxAtStep } from "../rules/weather.ts";
