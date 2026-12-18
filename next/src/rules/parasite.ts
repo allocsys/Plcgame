@@ -8,6 +8,8 @@ import { clamp } from "./bonds.ts";
 import type { MindPath } from "./discovery.ts";
 import { cleanFocus, focusCap } from "./focus.ts";
 import { CLASH_FIT } from "./mind.ts";
+import { cleanToneAt, toneOf } from "./tone.ts";
+import type { VoiceTone } from "./tone.ts";
 
 export const LEVEL_CAP = 10;
 
@@ -46,10 +48,12 @@ export interface ParasiteState {
   adrift: { sinceStep: number } | null; // set while it has no host (P7b-3)
   memory: string[]; // ideas given before, oldest first (see MEMORY_MAX)
   focus: number; // 0..focusCap(level), spent by omens and the like (P7d-1)
+  tone: VoiceTone | null; // null until chosen (P7d-2)
+  toneAt: number; // the level it was chosen at
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1) };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1 };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -162,6 +166,8 @@ export function cleanParasite(value: unknown): ParasiteState {
   return {
     level,
     focus: cleanFocus(raw.focus, level),
+    tone: toneOf(raw.tone),
+    toneAt: cleanToneAt(raw.toneAt, level),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
