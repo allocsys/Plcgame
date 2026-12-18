@@ -119,7 +119,6 @@ async function main(): Promise<void> {
         location.href = url.toString();
       });
     },
-    onFollow: () => setManual(null),
     directorConfig: () => wiring?.config() ?? DEFAULT_CONFIG,
     onDirectorConfig: (config) => wiring?.setConfig(config),
     onSay: (text) => director?.say(text),
@@ -141,7 +140,6 @@ async function main(): Promise<void> {
   const setManual = (cam: Camera | null): void => {
     if (cam === null && lastFrame) followScale = lastFrame.cam.zoom;
     manual = cam;
-    hud.setFollowVisible(cam !== null);
     hud.closeWheel(); // the world moved under the wheel
   };
 
