@@ -17,6 +17,7 @@ import type { DirectorState } from "../rules/beats.ts";
 import { startDirector } from "../rules/beats.ts";
 import { startConduct, type ConductState, type CrisisState, type RationPolicy } from "../rules/conduct.ts";
 import { startMind, type MindState } from "../rules/mind.ts";
+import { startParasite, type ParasiteState } from "../rules/parasite.ts";
 import type { EffectState, MealState } from "../rules/mood.ts";
 import { startEscape, type EscapeState } from "./escape-state.ts";
 export type { EscapeState, RescueBoat } from "./escape-state.ts";
@@ -202,6 +203,7 @@ export interface SimState {
   // per-day call counters, all plain data (rules/beats.ts).
   director: DirectorState;
   escape: EscapeState;
+  parasite: ParasiteState; // the voice itself: level, xp, taint; outlives any host (plan.md 8a)
   heroAuto?: boolean; heroAutoHold?: boolean; // #8 opt-in; hold: UI sets per frame while a menu is open (not saved)
   nextId: number;
 }
@@ -280,6 +282,7 @@ export function createState(seed: number, width = 24, height = 24): SimState {
     crisis: null,
     director: startDirector(),
     escape: startEscape(),
+    parasite: startParasite(),
     nextId: 1,
   };
   const playerId = allocateId(state);
