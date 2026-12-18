@@ -175,20 +175,28 @@ async function runScenario(browser, port, scenario) {
     // Independent rAF delta recorder, installed before the game loads.
     await page.addInitScript(() => {
       const frames = [];
+      // Pixel ratio seen at each recorded frame, so frames around an
+      // adaptive-resolution step can be told apart afterwards.
+      const ratios = [];
       let last = null;
       const tick = (now) => {
-        if (last !== null) frames.push(now - last);
+        if (last !== null) {
+          frames.push(now - last);
+          ratios.push(window.__plcgame?.perf?.pixelRatio?.().now ?? null);
+        }
         last = now;
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
       window.__perfFrames = frames;
+      window.__perfRatios = ratios;
       // Clear samples and the last timestamp together: clearing only the
       // array leaves the first recorded delta spanning the reset itself
       // (GC + CDP round trip), which showed up as a 116-200 ms "frame" at
       // index 0 in every CI run while sim/draw max stayed under 6 ms.
       window.__perfReset = () => {
         frames.length = 0;
+        ratios.length = 0;
         last = null;
       };
     });
@@ -220,6 +228,7 @@ async function runScenario(browser, port, scenario) {
     const heapAfter = await heapUsedBytes(cdp);
     const sample = await page.evaluate(() => ({
       frames: window.__perfFrames.slice(),
+      ratios: window.__perfRatios.slice(),
       simSteps: window.__plcgame.perf.simStepMs(),
       draws: window.__plcgame.perf.drawMs(),
       ratio: window.__plcgame.perf.pixelRatio(),
@@ -228,6 +237,24 @@ async function runScenario(browser, port, scenario) {
     }));
 
     const frames = sample.frames.slice().sort((a, b) => a - b);
+    // An adaptive-resolution step (down on sustained slow frames, up after a
+    // clean stretch) resizes the canvas and rebuilds the render layers: one
+    // 200-400 ms frame at 4x CPU throttle, by design and once per step. CI
+    // flaked on exactly that frame (p95 16.8 ms, frame max 400 ms, draw max
+    // 386 ms, ratio back at 1.25), so frames around a ratio change are judged
+    // against resizeFrameMaxMs instead of frameMaxMs; every other frame keeps
+    // the strict budget.
+    const resizeAt = new Set();
+    const resizeNotes = [];
+    for (let i = 1; i < sample.ratios.length; i++) {
+      if (sample.ratios[i] === sample.ratios[i - 1]) continue;
+      resizeNotes.push(`frame ${i}: ratio ${sample.ratios[i - 1]} -> ${sample.ratios[i]}`);
+      for (let j = i - 1; j <= i + 2; j++) resizeAt.add(j);
+    }
+    const steadyFrames = sample.frames.filter((_, i) => !resizeAt.has(i)).sort((a, b) => a - b);
+    const resizeFrames = sample.frames.filter((_, i) => resizeAt.has(i)).sort((a, b) => a - b);
+    const steadyMax = steadyFrames.length ? steadyFrames[steadyFrames.length - 1] : 0;
+    const resizeMax = resizeFrames.length ? resizeFrames[resizeFrames.length - 1] : 0;
     const simSteps = sample.simSteps.slice().sort((a, b) => a - b);
     const retained = heapAfter - heapBefore;
     const result = {
@@ -266,6 +293,10 @@ async function runScenario(browser, port, scenario) {
         `p95=${fmt(percentile(draws, 95))} max=${fmt(draws.length ? draws[draws.length - 1] : 0)}`,
     );
     console.log(`game steps advanced: ${result.gameSteps} in ${seconds}s, hero=${JSON.stringify(sample.hero)}`);
+    console.log(
+      `resize frames: ${resizeNotes.length ? resizeNotes.join("; ") : "none"} ` +
+        `(resize max=${fmt(resizeMax)}, steady max=${fmt(steadyMax)})`,
+    );
     // Lowest ratio since boot (warm-up included).
     console.log(
       `pixel ratio: now=${sample.ratio.now} min=${sample.ratio.min} ` +
@@ -289,8 +320,11 @@ async function runScenario(browser, port, scenario) {
       failures.push(`frame p95 ${fmt(result.frameP95)} > ${fmt(budget.frameP95Ms)}`);
     if (result.frameP99 > budget.frameP99Ms + frameTol)
       failures.push(`frame p99 ${fmt(result.frameP99)} > ${fmt(budget.frameP99Ms)}`);
-    if (result.frameMax > budget.frameMaxMs + frameTol)
-      failures.push(`frame max ${fmt(result.frameMax)} > ${fmt(budget.frameMaxMs)}`);
+    const resizeBudget = budget.resizeFrameMaxMs ?? budget.frameMaxMs;
+    if (steadyMax > budget.frameMaxMs + frameTol)
+      failures.push(`frame max ${fmt(steadyMax)} > ${fmt(budget.frameMaxMs)} (outside resize frames)`);
+    if (resizeMax > resizeBudget + frameTol)
+      failures.push(`resize frame max ${fmt(resizeMax)} > ${fmt(resizeBudget)}`);
     if (result.simP95 > budget.simStepP95Ms)
       failures.push(`sim step p95 ${fmt(result.simP95)} > ${fmt(budget.simStepP95Ms)}`);
     if (retained > budget.retainedHeapMaxBytes)
