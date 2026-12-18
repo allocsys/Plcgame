@@ -45,7 +45,7 @@ export type Command =
   | { kind: "queueJob"; actor: ActorId; action?: ActionId; target?: EntityId; x?: number; y?: number; rest?: boolean }
   | { kind: "clearQueue"; actor: ActorId }
   | { kind: "recruit"; actor: ActorId; candidate: number }
-  | { kind: "invite"; actor: ActorId }
+  | { kind: "invite"; actor: ActorId; nudged?: boolean }
   | { kind: "dismissNewcomer"; actor: ActorId }
   // Dialogue proposals (S4-T3): actor is the companion asked.
   // propose rolls persuasion (share/rest/stance/feed/do/split);
