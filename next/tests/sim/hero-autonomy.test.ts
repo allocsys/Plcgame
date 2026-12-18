@@ -11,6 +11,7 @@ import { actionModel } from "../../src/ui/model.ts";
 
 function fresh(seed = 7): { state: SimState; hero: ActorState } {
   const state = createState(seed);
+  state.heroAuto = true;
   return { state, hero: state.actors[0] as ActorState };
 }
 function run(state: SimState, steps: number): void {
@@ -77,6 +78,7 @@ test("hero autonomy: a hero asleep by the player's order is left alone", () => {
 
 test("hero autonomy: no claim is shared with a companion", () => {
   const state = createState(7);
+  state.heroAuto = true;
   const hero = state.actors[0] as ActorState;
   step(state, [
     { kind: "recruit", actor: hero.id, candidate: 0 },
