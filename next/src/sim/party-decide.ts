@@ -276,9 +276,9 @@ export function updateCompanions(state: SimState, events: SimEvent[]): void {
   const hero = heroOf(state);
   const actors = companionsOf(state);
   if (hero && heroAutonomous(state, hero)) {
-    // A leader tends the party first: a hand-over takes the step.
-    if (!hero.task && heroTends(state, hero, events)) hero.decideStep = state.step + DECISION_INTERVAL_STEPS;
-    else actors.push(hero);
+    // A leader looks after the party on the decision beat, mid-job too.
+    if (state.step % DECISION_INTERVAL_STEPS === 0) heroTends(state, hero, events);
+    actors.push(hero);
   }
   for (const actor of actors) {
     if (actor.asleep) continue;
