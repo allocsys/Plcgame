@@ -169,10 +169,12 @@ test("expulsion replays deterministically and shows in the hash", () => {
   const copy = JSON.parse(JSON.stringify(state)) as SimState;
   const copyHost = copy.actors[0] as ActorState;
   const before = hashState(state);
-  for (let n = 0; n < 400; n++) {
-    tryExpel(state, host, []);
-    tryExpel(copy, copyHost, []);
+  let thrown = false;
+  for (let n = 0; n < 400 && !thrown; n++) {
+    thrown = tryExpel(state, host, []);
+    assert.equal(tryExpel(copy, copyHost, []), thrown);
   }
+  assert.ok(thrown);
   assert.equal(hashState(copy), hashState(state));
   assert.deepEqual(copy, state);
   assert.notEqual(hashState(state), before);
