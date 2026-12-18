@@ -67,6 +67,10 @@ export type Command =
   | { kind: "directorSettle"; slot: "dawn" | "event" }
   | { kind: "narrate"; text: string; source?: string }
   | { kind: "directorTrigger"; trigger: "discovery" | "ship" | "bigEvent" }
+  // The director's own words for the Discovery branch, from its normal
+  // turn call (unknown data; the sim cleans it and the template lines
+  // stay as fallback).
+  | { kind: "discoveryLines"; lines: unknown }
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; boardRescue/dismissRescue
   // answer the boat window; createCharacter is new-game only.
