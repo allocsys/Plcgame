@@ -4,7 +4,7 @@
 // the state and the maths. Nothing reads them in play yet.
 import type { CharStats } from "./bonds.ts";
 import { clamp } from "./bonds.ts";
-import { perStep } from "./time-scale.ts";
+import { perStep, ticksToSteps } from "./time-scale.ts";
 
 export type NudgeKind = "go" | "do" | "make" | "use" | "hush" | "hunch" | "insight" | "gift";
 export const NUDGE_KINDS: readonly NudgeKind[] =
@@ -96,10 +96,7 @@ export function suspicionDecayPerStep(): number {
 // Whether the last nudge is recent enough to slow recovery.
 export function nudgedRecently(mind: MindState, step: number): boolean {
   const last = mind.recent[mind.recent.length - 1];
-  return !!last && step - last.step < perStepWindow();
-}
-function perStepWindow(): number {
-  return RECENT_NUDGE_HOURS / perStep(1);
+  return !!last && step - last.step < ticksToSteps(RECENT_NUDGE_HOURS);
 }
 
 // Work speed while strained (plan.md section 5): clear 1,
