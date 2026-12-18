@@ -8,6 +8,7 @@
 
 import { leading } from "../rules/bonds.ts";
 import type { SimEvent } from "./events.ts";
+import { followVoice } from "./host-change.ts";
 import { personOf } from "./relations.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -52,6 +53,7 @@ export function landMutiny(state: SimState, mutineer: ActorState,
   state.actors[mi] = hero;
   mutineer.kind = "hero";
   hero.kind = "companion";
+  followVoice(state, hero, mutineer, events); // the voice goes with whoever leads
   state.conduct = { score: 50, masked: 0, exposures: state.conduct.exposures,
     pending: null, pendingFrom: null, policyDay: -1, owed: false };
   state.ration = "equal";

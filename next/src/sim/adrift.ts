@@ -7,11 +7,11 @@ import {
   ADRIFT_CAUSE, ADRIFT_WINDOW_STEPS, LEAP_FAIL_COST_STEPS, XP_LEAP, adriftLeft, leapChance,
   oddsTag, shockXp,
 } from "../rules/adrift.ts";
-import { startMind } from "../rules/mind.ts";
 import { levelAt } from "../rules/parasite.ts";
 import { promoteActor } from "./companions.ts";
 import { finishGame } from "./escape.ts";
 import type { SimEvent } from "./events.ts";
+import { enterHost, takeTaint } from "./host-change.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
@@ -72,6 +72,7 @@ export function updateAdrift(state: SimState, events: SimEvent[]): void {
   if (!fallen || !fallen.dead || companionsOf(state).length === 0) return;
   const parasite = state.parasite;
   if (!parasite.adrift) {
+    takeTaint(state, fallen);
     const handOver = isHandOver(fallen);
     if (!handOver) {
       parasite.xp = shockXp(parasite.xp, parasite.level);
@@ -99,7 +100,7 @@ export function applyLeap(state: SimState, targetId: ActorId, events: SimEvent[]
   if (!candidate) return "out of reach";
   if (nextFloat(state) < candidate.chance) {
     promoteActor(state, target, events);
-    target.mind = startMind();
+    enterHost(state, target);
     parasite.adrift = null;
     parasite.hosts += 1;
     earnXp(state, XP_LEAP, events);
