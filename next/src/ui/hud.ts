@@ -24,6 +24,7 @@ import { createToasts } from "./hud-toast.ts";
 import {
   partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
 } from "./hud-party.ts";
+import type { PartyView } from "./hud-party.ts";
 import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
 import { createWheel } from "./hud-wheel.ts";
 import { createVitals } from "./hud-vitals.ts";
@@ -100,6 +101,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   let menuNonce = 0;
   const craftView: { tab: CraftGroup } = { tab: "camp" };
   const bagView: { tab: BagGroup } = { tab: "food" };
+  const partyView: PartyView = { focus: null };
   let lastState: SimState | null = null;
   let lastScale = 1;
   const saveNote = "Autosaves every 30 s";
@@ -227,7 +229,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "craft" ? [craftModel(state, hero), craftView.tab] : null,
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
       sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.()] : null,
-      sheet === "party" ? partySheetSignature(state) : null,
+      sheet === "party" ? [partySheetSignature(state), partyView.focus] : null,
     ]);
     if (signature === sheetSignature) return;
     sheetSignature = signature;
@@ -251,7 +253,11 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         if (lastState) renderSheet(lastState);
       });
     } else if (sheet === "party") {
-      renderPartySheet(sheetBody, state, heroId, cb.onCommand, rowButton);
+      renderPartySheet(sheetBody, state, heroId, cb.onCommand, rowButton, partyView, (focus) => {
+        partyView.focus = focus;
+        sheetSignature = "";
+        if (lastState) renderSheet(lastState);
+      });
     } else if (sheet === "journal") {
       renderJournal(sheetBody, state, feed, cb.onSay, rowButton);
       if (sayDraft || sayFocused) {
