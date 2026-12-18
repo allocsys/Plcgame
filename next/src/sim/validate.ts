@@ -29,7 +29,7 @@ import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
 import { benchNear } from "./camp.ts";
-import { bowReady } from "./ranged.ts";
+import { bowRangeOf } from "./ranged.ts";
 import { validateBuildAction } from "./validate-build.ts";
 import { validateEscapeAction } from "./validate-escape.ts";
 import { DOG_FOOD } from "../rules/predators.ts";
@@ -98,7 +98,7 @@ export function validateAction(
         : target.species === "spring"; // drink/fill
       if (!allowed) return `cannot ${actionId} at the ${target.species ?? "site"}`;
     }
-    const ranged = actionId === "hunt" && bowReady(actor);
+    const ranged = actionId === "hunt" ? bowRangeOf(actor) : 0;
     if (distanceTo(actor, target) > reachFor(target.kind, target.species, ranged)) return "target is out of reach";
   }
   // Spent ground refuses before anything else (old perform()).
