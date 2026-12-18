@@ -47,6 +47,12 @@ export const PACE_WORK_WEIGHT = 0.8;
 // Skills (old character.js): level n starts at 10 * n^2 xp, capped at 10.
 export const SKILL_MAX_LEVEL = 10;
 export const SKILL_XP_PER_LEVEL_SQUARED = 10;
+// Skills with no safe way in (todo #17): fleeing a predator and surviving a
+// boar charge or a snake bite teach fighting; grinding medicine teaches
+// medicine without anyone having to be hurt.
+export const FLEE_FIGHT_XP = 4;
+export const MELEE_HUNT_FIGHT_XP = 3;
+export const MAKE_MEDICINE_XP = 8;
 export const SKILLS = [
   "fishing",
   "hunting",
