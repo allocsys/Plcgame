@@ -6,10 +6,11 @@
 // Acting on an accepted thought is sim/mind.ts's job.
 
 import { openness, acceptChance, addStrain, addSuspicion, clashSuspicion, nudgeCost, CLASH_FIT,
-  nudgeLagSteps, recordNudge, stageOf, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
+  nudgeLagSteps, recordNudge, stageOf, BASE_STRAIN, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
+import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
@@ -36,6 +37,8 @@ function actOf(state: SimState, c: NudgeCommand): NudgeAct | string {
     case "use":
       if (!c.item) return "use needs an item";
       return useAction(c.item) ? { t: "use", item: c.item } : `${c.item} has no direct use`;
+    case "sleep":
+      return { t: "sleep" };
     default:
       return "that kind of nudge is not ready yet";
   }
@@ -52,6 +55,27 @@ const THOUGHT: Readonly<Record<NudgeAct["t"], string>> = {
 
 function thought(events: SimEvent[], actor: ActorState, text: string): void {
   events.push({ type: "note", actor: actor.id, text });
+}
+
+// Plan 14.6: a Sleep thought costs 1 strain and is accepted when he
+// is tired (energy under 70) or it is night; otherwise "not tired".
+// No roll, so it never trips the fit and suspicion maths.
+const TIRED_BELOW = 70;
+
+function sleepThought(
+  state: SimState, actor: ActorState, act: NudgeAct, events: SimEvent[],
+): null {
+  const mind = actor.mind;
+  if (actor.needs.energy >= TIRED_BELOW && !isNightAtStep(state.step)) {
+    thought(events, actor, "I'm not tired.");
+    return null;
+  }
+  addStrain(mind, BASE_STRAIN.sleep);
+  const due = state.step + nudgeLagSteps(mind.strain, stageOf(mind.suspicion));
+  mind.pending = { kind: "sleep", act, due, waitIdle: false, until: due };
+  recordNudge(mind, { kind: "sleep", target: null, step: state.step });
+  thought(events, actor, "I could do with a rest.");
+  return null;
 }
 
 // Returns a reject reason, or null when the nudge was heard (whatever
@@ -75,6 +99,7 @@ export function applyNudge(
     thought(events, actor, "My head is pounding. I can't think straight.");
     return null;
   }
+  if (act.t === "sleep") return sleepThought(state, actor, act, events);
   if (overridden(state, actor, act)) {
     thought(events, actor, "That can wait. I have to see to myself first.");
     return null;
