@@ -42,6 +42,7 @@ import "./hud.css";
 import "./hud-rail.css";
 import "./hud-bag.css";
 import "./hud-mind.css";
+import "./hud-adrift.css";
 
 export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
 
@@ -325,6 +326,9 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     lastState = state;
     lastScale = timeScale;
     const hero = state.actors[0];
+    const drifting = state.parasite.adrift !== null;
+    root.classList.toggle("adrift", drifting);
+    if (drifting && (sheet || wheel.isOpen)) { openSheet(null); wheel.close(); }
     const model = clockModel(state.step, timeScale, state.seed);
     const text = `Day ${model.day} · ${model.time} · ${model.weather}` +
       (model.speedMark ? ` · ${model.speedMark}` : "");
