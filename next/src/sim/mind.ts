@@ -34,6 +34,7 @@ function toCommand(actor: number, act: NudgeAct): Command {
         : { kind: "interact", actor, target: act.target };
     case "make": return { kind: "craft", actor, recipe: act.recipe };
     case "use": return { kind: "use", actor, item: act.item };
+    case "sleep": return { kind: "sleep", actor };
   }
 }
 

@@ -28,9 +28,35 @@ test("toNudge: tests, scenarios and other actors keep direct commands", () => {
   const other: Command = { kind: "moveTo", actor: 2, x: 3, y: 4 };
   assert.equal(toNudge(other, HOST, true), other, "a companion is not the host");
   for (const keep of [
-    { kind: "stop", actor: HOST }, { kind: "sleep", actor: HOST },
+    { kind: "stop", actor: HOST },
     { kind: "doAction", actor: HOST, action: "drink" },
   ] as Command[]) assert.equal(toNudge(keep, HOST, true), keep, `${keep.kind} stays direct`);
+});
+
+test("toNudge: the Sleep tap becomes a sleep nudge", () => {
+  assert.deepEqual(toNudge({ kind: "sleep", actor: HOST }, HOST, true),
+    { kind: "nudge", actor: HOST, nudge: "sleep" });
+});
+
+test("a sleep thought: refused when rested by day, taken when tired", () => {
+  const rested = createState(7);
+  const a = rested.actors[0];
+  if (!a) throw new Error("no hero");
+  a.needs.energy = 95;
+  rested.step = 100; // morning
+  step(rested, [{ kind: "nudge", actor: a.id, nudge: "sleep" }]);
+  assert.equal(a.mind.pending, null);
+  assert.equal(a.mind.strain, 0);
+
+  const tired = createState(7);
+  const b = tired.actors[0];
+  if (!b) throw new Error("no hero");
+  b.needs.energy = 40;
+  step(tired, [{ kind: "nudge", actor: b.id, nudge: "sleep" }]);
+  assert.equal(b.mind.pending?.kind, "sleep");
+  assert.ok(b.mind.strain > 0 && b.mind.strain < 2);
+  for (let n = 0; n < 200 && !b.asleep; n++) step(tired, []);
+  assert.ok(b.asleep, "he lies down once the lag has passed");
 });
 
 test("Stop drops a pending thought", () => {

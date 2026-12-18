@@ -4,7 +4,7 @@
 // Tests, scenarios and companion orders keep the direct commands: the
 // flip only applies when `active` (state.heroAuto) and the command is
 // for the host. Stop stays a direct command (it also drops a pending
-// thought); sleep and drink stay direct until the sleep rules land.
+// thought); drink is an ordinary interact, so it is a nudge already.
 
 import type { Command } from "../sim/commands.ts";
 import type { ActorId } from "../sim/state.ts";
@@ -23,6 +23,8 @@ export function toNudge(command: Command, hostId: ActorId, active: boolean): Com
       return { kind: "nudge", actor: command.actor, nudge: "make", recipe: command.recipe };
     case "use":
       return { kind: "nudge", actor: command.actor, nudge: "use", item: command.item };
+    case "sleep":
+      return { kind: "nudge", actor: command.actor, nudge: "sleep" };
     default:
       return command;
   }

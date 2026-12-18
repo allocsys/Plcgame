@@ -6,13 +6,13 @@ import type { CharStats } from "./bonds.ts";
 import { clamp } from "./bonds.ts";
 import { perStep, ticksToSteps } from "./time-scale.ts";
 
-export type NudgeKind = "go" | "do" | "make" | "use" | "hush" | "hunch" | "insight" | "gift";
+export type NudgeKind = "go" | "do" | "make" | "use" | "sleep" | "hush" | "hunch" | "insight" | "gift";
 export const NUDGE_KINDS: readonly NudgeKind[] =
-  ["go", "do", "make", "use", "hush", "hunch", "insight", "gift"];
+  ["go", "do", "make", "use", "sleep", "hush", "hunch", "insight", "gift"];
 
 // Base strain per nudge kind (plan.md section 3), all tunable.
 export const BASE_STRAIN: Readonly<Record<NudgeKind, number>> = {
-  go: 3, do: 6, make: 5, use: 5, hush: 0, hunch: 12, insight: 25, gift: 45,
+  go: 3, do: 6, make: 5, use: 5, sleep: 1, hush: 0, hunch: 12, insight: 25, gift: 45,
 };
 
 // How he stands toward the voice once he knows (plan.md section 8).
@@ -56,7 +56,8 @@ export type NudgeAct =
   | { t: "go"; x: number; y: number }
   | { t: "do"; target: number; action: string | null }
   | { t: "make"; recipe: string }
-  | { t: "use"; item: string };
+  | { t: "use"; item: string }
+  | { t: "sleep" };
 
 export interface PendingNudge {
   kind: NudgeKind;
