@@ -25,6 +25,14 @@ export interface LeapCandidate {
   tag: string;
 }
 
+// A host who knew the voice and took it as a friend (an Ally) lets
+// go willingly: no shock, better odds (plan.md 8a, "Willing hand-over").
+// Read from the fallen host, who stays at the front until someone is
+// promoted, so no extra state is saved.
+export function isHandOver(fallen: ActorState): boolean {
+  return fallen.mind.path === "ally";
+}
+
 // Living companions the voice can reach from where the host fell.
 export function leapCandidates(state: SimState): LeapCandidate[] {
   const fallen = heroOf(state);
@@ -42,6 +50,7 @@ export function leapCandidates(state: SimState): LeapCandidate[] {
       exhausted: actor.needs.energy < 20,
       mood: actor.mood,
       strain: actor.mind.strain,
+      handOver: isHandOver(fallen),
     });
     if (chance > 0) out.push({ actor, distance, chance, tag: oddsTag(chance) });
   }
@@ -56,11 +65,15 @@ export function updateAdrift(state: SimState, events: SimEvent[]): void {
   if (!fallen || !fallen.dead || companionsOf(state).length === 0) return;
   const parasite = state.parasite;
   if (!parasite.adrift) {
-    parasite.xp = shockXp(parasite.xp, parasite.level);
-    parasite.level = levelAt(parasite.xp);
+    const handOver = isHandOver(fallen);
+    if (!handOver) {
+      parasite.xp = shockXp(parasite.xp, parasite.level);
+      parasite.level = levelAt(parasite.xp);
+    }
     parasite.adrift = { sinceStep: state.step };
-    events.push({ type: "note", actor: fallen.id,
-      text: `${fallen.name} is gone. The voice is adrift and must find another head.` });
+    events.push({ type: "note", actor: fallen.id, text: handOver
+      ? `${fallen.name} lets the voice go with his last breath. It can choose who is next.`
+      : `${fallen.name} is gone. The voice is adrift and must find another head.` });
     return;
   }
   if (state.step - parasite.adrift.sinceStep >= ADRIFT_WINDOW_STEPS) {

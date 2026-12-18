@@ -12,6 +12,7 @@ export const LEAP_FAIL_COST_STEPS = ticksToSteps(1); // a failed leap burns an h
 export const ADRIFT_CAUSE = "the voice faded"; // ending cause when the window runs out
 export const SHOCK_SHARE = 0.15; // share of xp lost to the shock of losing a host
 export const XP_LEAP = 4; // xp for a leap that lands
+export const HAND_OVER_BONUS = 0.15; // a willing host (an Ally) eases the leap
 
 // Xp after the shock: a share is lost, but never enough to drop a
 // level, so the shock hurts without undoing what was earned.
@@ -35,6 +36,7 @@ export interface LeapInput {
   exhausted: boolean;
   mood: number; // 0..100
   strain: number; // 0..100
+  handOver?: boolean; // the dead host was an Ally and let go willingly
 }
 
 export const LEAP_BASE = 0.35;
@@ -58,6 +60,7 @@ export function leapChance(input: LeapInput): number {
   if (input.exhausted) chance += 0.08;
   if (input.mood < 35) chance += 0.05;
   chance -= (input.strain / 100) * 0.2;
+  if (input.handOver) chance += HAND_OVER_BONUS;
   return clamp(chance, LEAP_MIN, LEAP_MAX);
 }
 
