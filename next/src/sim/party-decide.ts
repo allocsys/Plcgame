@@ -91,6 +91,13 @@ function candidates(state: SimState, actor: ActorState): Job[] {
   if ((actor.injury > 0 || actor.illness > 0) && (countOf(actor, "herbs") > 0 || countOf(actor, "medicine") > 0)) {
     job("treat", 105 + Math.max(actor.injury, actor.illness) * 8, "hurt");
   }
+  if (isHero && (actor.injury > 0 || actor.illness > 0) && !countOf(actor, "herbs") && !countOf(actor, "medicine")) {
+    // No remedy in the pack: marsh first (best herb odds), then forest.
+    const hurt = 100 + Math.max(actor.injury, actor.illness) * 4;
+    job("forage", hurt, "ill, looking for herbs", { ...leash, kinds: ["swamp"] });
+    job("forage", hurt - 2, "ill, looking for herbs", { ...leash, kinds: ["tree"] });
+    job("forage", hurt - 4, "ill, looking for herbs", { kinds: ["swamp"] });
+  }
   if (needs.energy < 32) add({ act: "sleep", score: 112 - needs.energy, reason: "worn out" });
   if (needs.warmth < 42 && !nearLitFire(state, actor.x, actor.y)) {
     if (fire && dist(actor, fire) <= 8) {
