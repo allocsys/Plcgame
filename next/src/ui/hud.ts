@@ -61,6 +61,8 @@ export interface Hud {
   closeWheel(): void;
   showCreation(): void;
   readonly sheet: SheetName | null;
+  // True while a sheet or the wheel is open: hero autonomy waits.
+  readonly busy: boolean;
 }
 
 const SHEETS: { name: SheetName; label: string }[] = [
@@ -385,5 +387,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     closeWheel() { wheel.close(); },
     showCreation() { creation.show(); },
     get sheet() { return sheet; },
+    get busy() { return sheet !== null || wheel.isOpen; },
   };
 }
