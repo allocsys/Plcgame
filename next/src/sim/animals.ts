@@ -62,6 +62,13 @@ export function afterTake(
   fleeFrom(entity, actor.x, actor.y);
 }
 
+// Someone is mid-hunt on this animal: it is held in the shot, so it
+// neither bolts nor wanders while the strike is lined up (todo #3/#4).
+function stalked(state: SimState, entity: EntityState): boolean {
+  return state.actors.some((actor) => !actor.dead &&
+    actor.action?.actionId === "hunt" && actor.action.targetId === entity.id);
+}
+
 function nearestActor(state: SimState, entity: EntityState): { actor: ActorState; dist: number } | null {
   let best: ActorState | null = null;
   let bestDist = Number.POSITIVE_INFINITY;
@@ -123,6 +130,9 @@ export function updateAnimals(state: SimState): void {
       }
       continue;
     }
+
+    // One already bolting keeps running; the hunt then fails on distance.
+    if (entity.animalMode !== "flee" && stalked(state, entity)) continue;
 
     // Bolt from a close hero (fish shoals do not flee; they are
     // fished from the bank). Entering flee draws no rng.
