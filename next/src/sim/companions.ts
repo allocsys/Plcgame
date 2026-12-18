@@ -143,8 +143,9 @@ export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent
 // Accept joins in work stance with arrival needs/pack and the
 // provisional relation; a counter joins on their terms (guard,
 // or their need-first counter) when invited again; a refusal
-// costs relation, waits, then they move on.
-export function inviteNewcomer(state: SimState, events: SimEvent[]): JoinResult {
+// costs relation, waits, then they move on. A bonus is the lift a
+// taken-up nudge gives his pitch (plan.md 8b).
+export function inviteNewcomer(state: SimState, events: SimEvent[], bonus = 0): JoinResult {
   const newcomer = state.newcomer;
   const hero = heroOf(state);
   if (!newcomer) return { reason: "nobody is waiting" };
@@ -173,7 +174,7 @@ export function inviteNewcomer(state: SimState, events: SimEvent[]): JoinResult 
       storm: weather === "storm" || weather === "thunder",
     };
     const terms = persuasionTerms(input);
-    const chance = acceptChance(terms);
+    const chance = Math.min(0.95, acceptChance(terms) + bonus);
     const roll = nextFloat(state);
     if (roll >= chance) {
       const counter = roll < chance + COUNTER_BAND;
