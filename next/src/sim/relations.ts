@@ -8,8 +8,8 @@
 
 import type { PersonLike } from "../rules/bonds.ts";
 import {
-  MOOD_START, charisma, clamp, hasTrait, moodAfterTick, moodTarget,
-  relAfterEvent,
+  MOOD_START, TOGETHER_BOND_CAP, TOGETHER_MIN_CONDUCT, charisma, clamp, hasTrait,
+  moodAfterTick, moodTarget, relAfterEvent,
 } from "../rules/bonds.ts";
 import type { ConductContext, RationPolicy } from "../rules/conduct.ts";
 import {
@@ -306,7 +306,10 @@ export function updateRelations(state: SimState, events: SimEvent[]): void {
     for (const c of companions) {
       if (Math.abs(c.x - hero.x) + Math.abs(c.y - hero.y) > CAMP_RANGE) continue;
       c.rel.together += 1;
-      if (c.rel.together % 24 === 0) applyRelEvent(c, "timeTogether");
+      if (c.rel.together % 24 === 0 && c.rel.bond < TOGETHER_BOND_CAP &&
+          perceivedConduct(state.conduct) >= TOGETHER_MIN_CONDUCT) {
+        applyRelEvent(c, "timeTogether");
+      }
     }
     for (const c of companions) {
       if (c.rel.grievance > 0) {
