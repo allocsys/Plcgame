@@ -80,6 +80,7 @@ export interface PendingNudge {
   due: number; // step it takes effect
   waitIdle: boolean; // deferred: only when he has nothing on
   until: number; // a deferred thought fades after this step
+  dream?: boolean; // given in his sleep: waits for him to wake (P7e-1)
 }
 
 export interface MindState {
