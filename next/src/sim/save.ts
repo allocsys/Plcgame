@@ -9,6 +9,7 @@
 import { MOOD_START, cleanRel, defaultStats } from "../rules/bonds.ts";
 import { cleanDirector } from "../rules/beats.ts";
 import { cleanConduct, cleanRation } from "../rules/conduct.ts";
+import { cleanMind } from "../rules/mind.ts";
 import { STATE_VERSION } from "./constants.ts";
 import { cleanTools } from "../rules/tools.ts";
 import type { SimState } from "./state.ts";
@@ -239,6 +240,7 @@ function parseSaveInner(text: string): LoadResult {
     if (typeof actor.lastRest !== "number") actor.lastRest = null;
     if (typeof actor.sleepSteps !== "number") actor.sleepSteps = 0;
     if (typeof actor.deathCause !== "string") actor.deathCause = "";
+    actor.mind = cleanMind(actor.mind); // P1: older saves load Unaware, zero strain
   }
   state.conduct = cleanConduct(state.conduct);
   state.ration = cleanRation(state.ration);
