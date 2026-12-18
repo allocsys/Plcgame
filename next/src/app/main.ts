@@ -174,7 +174,8 @@ async function main(): Promise<void> {
     getFrame: () => lastFrame,
     getManual: () => manual,
     onTap: (point) => {
-      if (!lastFrame) return;
+      // Adrift: no host to command; the host-pick panel is the only control.
+      if (!lastFrame || state.parasite.adrift) return;
       hud.closeWheel();
       const actorId = pickActor(point);
       if (actorId !== null) {
@@ -194,6 +195,7 @@ async function main(): Promise<void> {
       platform.haptics.tap();
     },
     onLongPress: (point) => {
+      if (state.parasite.adrift) return;
       const entityId = pickEntity(point);
       if (entityId !== null) {
         showEntityWheel(entityId, point);
