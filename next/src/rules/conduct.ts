@@ -63,9 +63,8 @@ export const CONDUCT_EVENTS: Readonly<Record<string, ConductEventDef>> = {
   rationHeroFirst: { d: -3, favoritism: true }, rationEqual: { d: 1 }, rationNeed: { d: 2 },
   riskyJobSelf: { d: 3 }, riskyJobCompanion: { d: -3, order: true },
   restSelfFirst: { d: -2, favoritism: true }, restCompanionFirst: { d: 2 },
-  healSelfFirst: { d: -2, favoritism: true }, healCompanionFirst: { d: 3 },
   feedSelfFirst: { d: -2, favoritism: true }, feedCompanionFirst: { d: 3 },
-  promiseKept: { d: 3 }, promiseBroken: { d: -5 }, leftBehind: { d: -12 },
+  leftBehind: { d: -12 },
   shareLoot: { d: 3 }, hoardLoot: { d: -4, favoritism: true }, rescueCompanion: { d: 6 },
 };
 export type ConductEventKind = keyof typeof CONDUCT_EVENTS;
@@ -123,7 +122,7 @@ export interface ConductContext {
 // Necessity is not selfishness: a justified choice costs nothing.
 export function justified(kind: string, ctx: ConductContext = {}): boolean {
   if (ctx.emergency || ctx.heroOnly) return true;
-  if (["healSelfFirst", "feedSelfFirst", "restSelfFirst", "rationHeroFirst"].includes(kind)) {
+  if (["feedSelfFirst", "restSelfFirst", "rationHeroFirst"].includes(kind)) {
     if (ctx.heroWorst) return true;
     if (ctx.heroNeed !== undefined && ctx.compNeed !== undefined &&
         ctx.heroNeed <= ctx.compNeed) return true;
