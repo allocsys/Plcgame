@@ -86,6 +86,26 @@ export const ANIMAL_MOVE: Readonly<Record<AnimalKind, {
   bird: { wanderSpeed: 0.4, fleeSpeed: 3.0, fleeRadius: 2.2, homeRadius: 1.8 },
 };
 
+// Sneaking (todos #2, #6): from SNEAK_LEVEL on, a hunter creeping up
+// on huntable prey goes at SNEAK_SPEED_SHARE of the usual pace and
+// spooks it from a shrunken radius that keeps shrinking with each
+// level (deer 2.6 tiles -> 1.04 at level 3 -> 0.78 at level 4, close
+// enough to start the hunt). Below the level nothing changes: the old
+// run-up. Each sneaking level also adds SNEAK_CHANCE to a hunt's odds,
+// and creeping itself trains the skill.
+export const SNEAK_LEVEL = 2;
+export const SNEAK_SPEED_SHARE = 0.5;
+export const SNEAK_FLEE_STEP = 0.2;
+export const SNEAK_FLEE_MIN = 0.3;
+export const SNEAK_CHANCE = 0.02;
+export const SNEAK_XP_PER_STEP = 0.01; // 0.2 xp per second of creeping
+
+// Share of the flee radius left to a sneaking hunter of this level.
+export function sneakFleeShare(level: number): number {
+  if (!(level >= SNEAK_LEVEL)) return 1;
+  return Math.max(SNEAK_FLEE_MIN, 1 - SNEAK_FLEE_STEP * level);
+}
+
 // Hard cap however big the island: the old spot counts sum to 27 on
 // a full island; this only bites on oversized grids (perf).
 export const MAX_ANIMALS = 32;
