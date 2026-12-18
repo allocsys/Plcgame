@@ -81,12 +81,16 @@ function candidates(state: SimState, actor: ActorState): Job[] {
   };
 
   // Urgent personal needs interrupt any stance between jobs.
-  if (needs.thirst < 50) job("drink", 120 - needs.thirst, "thirsty");
+  // Parched outranks any food job (its skill bonus once let fishing win to death).
+  if (needs.thirst < 50) job("drink", 120 - needs.thirst + (needs.thirst < 30 ? 60 : 0), "thirsty");
   if (needs.hunger < 50) {
     if (readyFood(actor)) job("eat", 118 - needs.hunger, "hungry");
     else if (rawCount(actor) > 0 && nearLitFire(state, actor.x, actor.y)) {
       job("cook", 112 - needs.hunger, "hungry, food is raw");
-    } else foodJob(110 - needs.hunger, "hungry");
+    } else if (rawCount(actor) > 0 && fire) {
+      add({ act: "goto", score: 111 - needs.hunger, reason: "hungry, raw food to the fire", x: fire.x, y: fire.y });
+    } else if (rawCount(actor) > 0) fireJob(111 - needs.hunger, "hungry, raw food needs a fire");
+    else foodJob(110 - needs.hunger, "hungry");
   }
   if ((actor.injury > 0 || actor.illness > 0) && (countOf(actor, "herbs") > 0 || countOf(actor, "medicine") > 0)) {
     job("treat", 105 + Math.max(actor.injury, actor.illness) * 8, "hurt");
