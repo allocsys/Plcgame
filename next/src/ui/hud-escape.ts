@@ -81,6 +81,10 @@ export function createEscapePanel(
     if (state.escape.over) { panel.hidden = true; return; }
     if (model.boat) {
       panel.hidden = false;
+      if (state.heroAuto) {
+        panel.append(el("p", "hud-row-sub",
+          "He asks the voice. If you stay silent, the boat leaves without him."));
+      }
       panel.append(el("p", "hud-empty",
         `The rescue boat waits (${model.boat.ticksLeft}h, room for ${model.boat.room}). Who boards?`));
       for (const c of model.boat.candidates) {
@@ -102,6 +106,10 @@ export function createEscapePanel(
     }
     if (model.launch && model.launch.candidates.some((c) => c.here)) {
       panel.hidden = false;
+      if (state.heroAuto) {
+        panel.append(el("p", "hud-row-sub",
+          "He asks the voice who sails. He will not launch on his own."));
+      }
       panel.append(el("p", "hud-empty",
         `Raft ready: room ${model.launch.capacity}, odds ~${Math.round(model.launch.odds * 100)}% ` +
         `(lost at sea ~${Math.round(model.launch.lostOdds * 100)}% if she fails), ` +
