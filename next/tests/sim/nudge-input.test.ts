@@ -70,3 +70,21 @@ test("Stop drops a pending thought", () => {
   step(state, [{ kind: "stop", actor: hero.id }]);
   assert.equal(hero.mind.pending, null);
 });
+
+// Plan 14.6: Wake is always accepted and costs nothing, so a refusal
+// can never trap the player in fast-forward. Stop is the Wake button.
+test("Wake always works: a strained, uneasy sleeper wakes free", () => {
+  const state = createState(7);
+  const hero = state.actors[0];
+  if (!hero) throw new Error("no hero");
+  hero.mind.strain = 90; // past the refuse line
+  hero.mind.suspicion = 60;
+  hero.asleep = true;
+  hero.order = { kind: "sleep" };
+  const strain = hero.mind.strain;
+  const suspicion = hero.mind.suspicion;
+  step(state, [{ kind: "stop", actor: hero.id }]);
+  assert.equal(hero.asleep, false, "he wakes");
+  assert.ok(hero.mind.strain <= strain, "waking adds no strain");
+  assert.ok(hero.mind.suspicion <= suspicion, "waking adds no suspicion");
+});
