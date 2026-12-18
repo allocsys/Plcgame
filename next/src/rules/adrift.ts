@@ -9,6 +9,7 @@ import { ticksToSteps } from "./time-scale.ts";
 
 export const ADRIFT_WINDOW_STEPS = ticksToSteps(6); // six game hours to find a host
 export const LEAP_FAIL_COST_STEPS = ticksToSteps(1); // a failed leap burns an hour
+export const ADRIFT_CAUSE = "the voice faded"; // ending cause when the window runs out
 export const SHOCK_SHARE = 0.15; // share of xp lost to the shock of losing a host
 export const XP_LEAP = 4; // xp for a leap that lands
 
