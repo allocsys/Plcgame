@@ -1,7 +1,7 @@
 // Gathering effects (chop/forage/gather/dig/fish/hunt), split
 // from effects.ts; tool bonuses and wear are S6-T1.
 
-import { animalDef } from "../rules/animals.ts";
+import { animalDef, boarChargeOdds } from "../rules/animals.ts";
 import { haul } from "../rules/actions.ts";
 import { BOW_RANGE, HUNT_REACH } from "../rules/entities.ts";
 import { hasTool } from "../rules/tools.ts";
@@ -104,8 +104,9 @@ export const fish: ActionEffect = (state, actor, action, events) => {
 // Hunt (S3-T2): a targeted animal at its species odds/yield (old
 // ANIMALS hunt/meat/hide/shell/feathers), or forest small game at
 // the old base odds. Boar charges and snake bites wound in the old
-// game; injury state ports with conditions, so here a failed boar
-// hunt only bolts the boar and a snake bite can sicken (venom).
+// game: a failed boar hunt at arm's length can gore the hero for one
+// injury level (todo #5; a bow from range is safe), and a snake bite
+// can sicken (venom).
 export const hunt: ActionEffect = (state, actor, action, events) => {
   const target = findEntity(state, action.targetId ?? -1);
   const prey = target && isAnimal(target) ? target : null;
@@ -131,6 +132,14 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
       return fail(actor, action, events, "The snake strikes before you can finish it.");
     }
     if (prey?.species === "boar") {
+      const gored = !bowShot && nextFloat(state) < boarChargeOdds({
+        spear: hasTool(actor.tools, "spear"),
+        fightingLevel: actorSkillLevel(actor, "fighting"),
+      });
+      if (gored) {
+        if (actor.injury < 3) actor.injury += 1; // injury, never direct HP
+        return fail(actor, action, events, "The boar wheels and charges, goring you before it crashes off.");
+      }
       return fail(actor, action, events, "The boar crashes off through the trees.");
     }
     return fail(actor, action, events, "The game escapes.");
