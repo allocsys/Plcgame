@@ -37,6 +37,7 @@ export function endingFacts(state: SimState, via: EndingVia, cause: string,
   dog: boolean): EndingState {
   return {
     via, day: dayAtStep(state.step), cause, dog,
+    voice: { level: state.parasite.level, hosts: state.parasite.hosts },
     boarded: state.actors.filter((a) => a.fate === "rescued").map((a) => a.name),
     left: state.actors.filter((a) => !a.dead && !a.fate).map((a) => a.name),
     deserted: state.actors.filter((a) => !a.dead && a.fate === "deserted")
