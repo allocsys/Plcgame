@@ -1,0 +1,104 @@
+// The voice without a host (plan.md 8a, "Host death"). When the host
+// dies and someone is left, the voice takes a shock and drifts. While
+// adrift the player may leap into a living companion in reach; if the
+// window runs out, the voice fades and the tale ends. Replaces the
+// instant takeover that sim/companions.ts promoteNext used to do.
+import {
+  ADRIFT_WINDOW_STEPS, LEAP_FAIL_COST_STEPS, XP_LEAP, adriftLeft, leapChance,
+  oddsTag, shockXp,
+} from "../rules/adrift.ts";
+import { startMind } from "../rules/mind.ts";
+import { levelAt } from "../rules/parasite.ts";
+import { promoteActor } from "./companions.ts";
+import { finishGame } from "./escape.ts";
+import type { SimEvent } from "./events.ts";
+import { earnXp } from "./parasite.ts";
+import { nextFloat } from "./rng.ts";
+import type { ActorId, ActorState, SimState } from "./state.ts";
+import { companionsOf, findActor, heroOf } from "./state.ts";
+import { perksAt } from "../rules/parasite.ts";
+
+export interface LeapCandidate {
+  actor: ActorState;
+  distance: number;
+  chance: number;
+  tag: string;
+}
+
+// Living companions the voice can reach from where the host fell.
+export function leapCandidates(state: SimState): LeapCandidate[] {
+  const fallen = heroOf(state);
+  if (!fallen || !fallen.dead) return [];
+  const out: LeapCandidate[] = [];
+  for (const actor of companionsOf(state)) {
+    const distance = Math.hypot(actor.x - fallen.x, actor.y - fallen.y);
+    const chance = leapChance({
+      level: state.parasite.level,
+      distance,
+      bond: actor.rel.bond,
+      stats: actor.stats,
+      asleep: actor.asleep,
+      injured: actor.injury > 0,
+      exhausted: actor.needs.energy < 20,
+      mood: actor.mood,
+      strain: actor.mind.strain,
+    });
+    if (chance > 0) out.push({ actor, distance, chance, tag: oddsTag(chance) });
+  }
+  return out;
+}
+
+// Runs every step, after the world has moved. The host is dead and
+// someone lives: shock and drift. Already adrift: fade at the end of
+// the window. Nobody left is the ordinary ending (sim/escape.ts).
+export function updateAdrift(state: SimState, events: SimEvent[]): void {
+  const fallen = heroOf(state);
+  if (!fallen || !fallen.dead || companionsOf(state).length === 0) return;
+  const parasite = state.parasite;
+  if (!parasite.adrift) {
+    parasite.xp = shockXp(parasite.xp, parasite.level);
+    parasite.level = levelAt(parasite.xp);
+    parasite.adrift = { sinceStep: state.step };
+    events.push({ type: "note", actor: fallen.id,
+      text: `${fallen.name} is gone. The voice is adrift and must find another head.` });
+    return;
+  }
+  if (state.step - parasite.adrift.sinceStep >= ADRIFT_WINDOW_STEPS) {
+    finishGame(state, "death", "the voice faded", false, events);
+  }
+}
+
+// Try to leap into a companion. Returns a reason when it cannot be
+// tried at all; a roll that fails is not a refusal, it costs time.
+export function applyLeap(state: SimState, targetId: ActorId, events: SimEvent[]): string | null {
+  const parasite = state.parasite;
+  if (!parasite.adrift) return "the voice has a host";
+  const target = findActor(state, targetId);
+  if (!target) return `unknown actor ${String(targetId)}`;
+  const candidate = leapCandidates(state).find((c) => c.actor === target);
+  if (!candidate) return "out of reach";
+  if (nextFloat(state) < candidate.chance) {
+    promoteActor(state, target, events);
+    target.mind = startMind();
+    parasite.adrift = null;
+    parasite.hosts += 1;
+    earnXp(state, XP_LEAP, events);
+    events.push({ type: "note", actor: target.id, text: `The voice settles into ${target.name}.` });
+    return null;
+  }
+  // A miss burns time off the window. Kept at 0 or more: a saved
+  // sinceStep below 0 would read as not adrift.
+  parasite.adrift.sinceStep = Math.max(0, parasite.adrift.sinceStep - LEAP_FAIL_COST_STEPS);
+  events.push({ type: "note", actor: target.id,
+    text: `${target.name} does not take the voice. It thins.` });
+  return null;
+}
+
+// Steps left in the window, or null when not adrift.
+export function adriftStepsLeft(state: SimState): number | null {
+  const adrift = state.parasite.adrift;
+  return adrift ? adriftLeft(adrift.sinceStep, state.step) : null;
+}
+
+// Re-exported so callers need only this module for the leap range.
+export const leapRangeOf = (state: SimState): number => perksAt(state.parasite.level).leapRange;
