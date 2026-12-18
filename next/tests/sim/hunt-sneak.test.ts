@@ -2,6 +2,9 @@
 // shrunken flee radius applies. The boar charge sim test follows #295.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+  HUNT_FAIL_SNEAK_XP, XP_FAILURE, skillLevelFromXp,
+} from "../../src/rules/actions.ts";
 import { SNEAK_LEVEL, sneakFleeShare } from "../../src/rules/animals.ts";
 import { isSneaking } from "../../src/sim/sneak.ts";
 import type { EntityState, SimState } from "../../src/sim/state.ts";
@@ -35,6 +38,19 @@ test("sneaking shrinks the flee radius and needs the sneaking level", () => {
   assert.equal(isSneaking(state, hero), false, "a novice runs up");
   hero.skillXp.sneaking = SKILLED;
   assert.equal(isSneaking(state, hero), true, "a skilled hunter creeps");
+});
+
+test("three failed hunts teach enough stealth to sneak (todo #16)", () => {
+  const slowLearner = 0.65;
+  const three = 3 * (XP_FAILURE + HUNT_FAIL_SNEAK_XP) * slowLearner;
+  assert.ok(skillLevelFromXp(three) >= SNEAK_LEVEL, "even a slow learner sneaks after 3");
+  assert.ok(skillLevelFromXp(XP_FAILURE * 3) < SNEAK_LEVEL, "the base xp alone never did");
+  const state = createState(7);
+  const hero = state.actors[0];
+  assert.ok(hero);
+  hero.skillXp.sneaking = three;
+  order(state, animalOf(state, "boar"));
+  assert.equal(isSneaking(state, hero), true, "a boar tap now creeps");
 });
 
 test("only a hunt sneaks: foraging a nest or crabs does not", () => {
