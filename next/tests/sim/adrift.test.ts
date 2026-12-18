@@ -4,12 +4,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ADRIFT_WINDOW_STEPS, LEAP_FAIL_COST_STEPS, LEAP_MAX, LEAP_MIN, adriftLeft, leapChance,
-  oddsTag, shockXp,
+  ADRIFT_WINDOW_STEPS, HAND_OVER_BONUS, LEAP_FAIL_COST_STEPS, LEAP_MAX, LEAP_MIN, adriftLeft,
+  leapChance, oddsTag, shockXp,
 } from "../../src/rules/adrift.ts";
 import type { LeapInput } from "../../src/rules/adrift.ts";
 import { LEVEL_CAP, XP_AT, cleanParasite, levelAt, perksAt } from "../../src/rules/parasite.ts";
-import { adriftStepsLeft, leapCandidates } from "../../src/sim/adrift.ts";
+import { adriftStepsLeft, isHandOver, leapCandidates } from "../../src/sim/adrift.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
@@ -216,4 +216,41 @@ test("adrift survives the save backfill and shows in the hash", () => {
   assert.notEqual(hashState(state), before);
   state.parasite.adrift = adrift;
   assert.equal(hashState(state), before);
+});
+
+// A rich voice, a party of one, and a host who dies with this path.
+function dyingHost(path: "ally" | "none"): { state: SimState; xpBefore: number } {
+  const state = createState(7);
+  const hero = state.actors[0] as ActorState;
+  run(state, 1, [{ kind: "recruit", actor: hero.id, candidate: 0 }]);
+  state.parasite.xp = (XP_AT[3] ?? 0) + 25;
+  state.parasite.level = levelAt(state.parasite.xp);
+  hero.mind.path = path;
+  hero.needs.hp = 0.001;
+  hero.needs.thirst = 0;
+  const xpBefore = state.parasite.xp;
+  run(state, 200);
+  assert.ok(state.parasite.adrift, "the voice is adrift");
+  return { state, xpBefore };
+}
+
+test("a willing hand-over (an Ally host) spares the shock", () => {
+  const ally = dyingHost("ally");
+  assert.equal(ally.state.parasite.xp, ally.xpBefore, "no xp lost");
+  const other = dyingHost("none");
+  assert.ok(other.state.parasite.xp < other.xpBefore, "an unwilling host costs the shock");
+  assert.equal(isHandOver(ally.state.actors[0] as ActorState), true);
+  assert.equal(isHandOver(other.state.actors[0] as ActorState), false);
+});
+
+test("a hand-over eases the leap, and the bonus is only for Allies", () => {
+  const plain = leapChance(base);
+  const eased = leapChance({ ...base, handOver: true });
+  assert.ok(Math.abs(eased - plain - HAND_OVER_BONUS) < 1e-9);
+  const ally = dyingHost("ally");
+  const other = dyingHost("none");
+  const a = leapCandidates(ally.state)[0];
+  const b = leapCandidates(other.state)[0];
+  assert.ok(a && b, "both have a companion in reach");
+  assert.ok(a.chance > b.chance, "the Ally's companion is easier to take");
 });
