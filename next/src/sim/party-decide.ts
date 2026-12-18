@@ -20,6 +20,8 @@ import type { SimEvent } from "./events.ts";
 import { countOf, rawCount } from "./inventory.ts";
 import { clearMovement } from "./movement.ts";
 import { heroTends } from "./hero-leads.ts";
+import type { NeedClass } from "./party-split.ts";
+import { SPREAD_PENALTY, holdersOf } from "./party-split.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
 import {
   assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood,
@@ -36,9 +38,9 @@ export const skillOf = (actor: ActorState, act: string): number => {
   const skill = actionDef(act)?.skill;
   return skill ? skillLevelFromXp(actor.skillXp[skill]) : 0;
 };
-const partyCount = (state: SimState, item: string): number =>
+export const partyCount = (state: SimState, item: string): number =>
   livingParty(state).reduce((n, a) => n + countOf(a, item), 0);
-const partyFood = (state: SimState): number =>
+export const partyFood = (state: SimState): number =>
   livingParty(state).reduce(
     (n, a) => n + Object.keys(a.inv).reduce(
       (m, k) => m + (itemDef(k)?.eat ? countOf(a, k) : 0), 0), 0);
@@ -60,6 +62,8 @@ function candidates(state: SimState, actor: ActorState): Job[] {
   const fire = nearestLitFire(state, actor);
   const fireLow = fire !== null && fire.fuelSteps <= ticksToSteps(FIRE_LOW) + dist(actor, fire) * 12;
 
+  // Others already on this need class: take it later (todo #15).
+  const spread = (cls: NeedClass): number => SPREAD_PENALTY * holdersOf(state, actor, cls);
   const foodJob = (score: number, reason: string, opts = {}): void => {
     const acts: [string, number][] = [
       ["forage", skillOf(actor, "forage") * 4],
@@ -150,16 +154,16 @@ function candidates(state: SimState, actor: ActorState): Job[] {
       else job("chop", 80, "firewood for the camp fire", leash);
     }
     if (!fire && night) fireJob(84, "night coming, camp needs a fire");
-    if (partyFood(state) < party.length * 2) foodJob(74, "the party is short of food", leash);
+    if (partyFood(state) < party.length * 2) foodJob(74 - spread("food"), "the party is short of food", leash);
     if (partyCount(state, "wood") < party.length * 4) {
-      job("chop", 70 + skillOf(actor, "chop") * 3, "the party is short of wood", leash);
+      job("chop", 70 + skillOf(actor, "chop") * 3 - spread("wood"), "the party is short of wood", leash);
     }
     if (isHero && actor.water.dirty > 0 && fire) job("boil", 63, "dirty water to boil");
-    if (waterCap(actor.inv) > actor.water.clean + actor.water.dirty) job("fill", 62, "containers are not full");
+    if (waterCap(actor.inv) > actor.water.clean + actor.water.dirty) job("fill", 62 - spread("water"), "containers are not full");
     else if (needs.thirst < 70) job("drink", 64, "thirsty");
     if (readyFood(actor) && needs.hunger < 68) job("eat", 66, "hungry");
     if (rawCount(actor) >= 2 && nearLitFire(state, actor.x, actor.y)) job("cook", 64, "raw food to cook");
-    if (partyCount(state, "stones") < 4) job("gather", 53 + skillOf(actor, "gather") * 3, "stones for the camp", leash);
+    if (partyCount(state, "stones") < 4) job("gather", 53 + skillOf(actor, "gather") * 3 - spread("stones"), "stones for the camp", leash);
     if (!countOf(actor, "spear") && !actor.tools.spear && countOf(actor, "wood") >= WOOD.spear) {
       job("make", 56, "no spear in hand", { item: "spear" });
     }
@@ -245,7 +249,7 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
 // delay restarts, so he waits a beat after the menu closes; a job
 // under way carries on. No RNG, no clock: same state, same
 // choice.
-function heroAutonomous(state: SimState, hero: ActorState): boolean {
+export function heroAutonomous(state: SimState, hero: ActorState): boolean {
   if (!state.heroAuto || hero.dead) return false;
   if (state.heroAutoHold) {
     if (!hero.task) hero.decideStep = Math.max(hero.decideStep, state.step + HERO_IDLE_STEPS);
