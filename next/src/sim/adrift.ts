@@ -33,26 +33,33 @@ export function isHandOver(fallen: ActorState): boolean {
   return fallen.mind.path === "ally";
 }
 
+// Odds of the voice leaping from `from` into `actor`, 0 out of reach.
+// Shared with expulsion (sim/expel.ts), which leaves from a live host.
+export function leapOdds(state: SimState, from: ActorState, actor: ActorState, handOver: boolean): number {
+  return leapChance({
+    level: state.parasite.level,
+    distance: Math.hypot(actor.x - from.x, actor.y - from.y),
+    bond: actor.rel.bond,
+    stats: actor.stats,
+    asleep: actor.asleep,
+    injured: actor.injury > 0,
+    exhausted: actor.needs.energy < 20,
+    mood: actor.mood,
+    strain: actor.mind.strain,
+    handOver,
+  });
+}
+
 // Living companions the voice can reach from where the host fell.
 export function leapCandidates(state: SimState): LeapCandidate[] {
   const fallen = heroOf(state);
   if (!fallen || !fallen.dead) return [];
   const out: LeapCandidate[] = [];
   for (const actor of companionsOf(state)) {
-    const distance = Math.hypot(actor.x - fallen.x, actor.y - fallen.y);
-    const chance = leapChance({
-      level: state.parasite.level,
-      distance,
-      bond: actor.rel.bond,
-      stats: actor.stats,
-      asleep: actor.asleep,
-      injured: actor.injury > 0,
-      exhausted: actor.needs.energy < 20,
-      mood: actor.mood,
-      strain: actor.mind.strain,
-      handOver: isHandOver(fallen),
-    });
-    if (chance > 0) out.push({ actor, distance, chance, tag: oddsTag(chance) });
+    const chance = leapOdds(state, fallen, actor, isHandOver(fallen));
+    if (chance > 0) {
+      out.push({ actor, distance: Math.hypot(actor.x - fallen.x, actor.y - fallen.y), chance, tag: oddsTag(chance) });
+    }
   }
   return out;
 }

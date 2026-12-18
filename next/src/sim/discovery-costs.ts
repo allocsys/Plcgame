@@ -13,6 +13,7 @@ import {
 } from "../rules/discovery.ts";
 import type { MindState } from "../rules/mind.ts";
 import type { SimEvent } from "./events.ts";
+import { tryExpel } from "./expel.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf } from "./state.ts";
@@ -70,10 +71,13 @@ function cowedDay(state: SimState, hero: ActorState, events: SimEvent[]): void {
   note(events, hero, BREAK_LINE);
 }
 
-function hostileDay(hero: ActorState, events: SimEvent[]): void {
+// Each fasting day he may succeed and throw the voice into a companion
+// (sim/expel.ts); the rest of the day's upkeep then skips him.
+function hostileDay(state: SimState, hero: ActorState, events: SimEvent[]): void {
   if (hero.needs.hunger <= RITUAL_MIN_HUNGER) return;
   hero.needs.hunger = Math.max(RITUAL_MIN_HUNGER, hero.needs.hunger - RITUAL_HUNGER);
   note(events, hero, RITUAL_LINE);
+  tryExpel(state, hero, events);
 }
 
 // Called once a day at noon from the mind upkeep.
@@ -81,7 +85,7 @@ export function discoveryDaily(state: SimState, hero: ActorState, events: SimEve
   switch (hero.mind.path) {
     case "partner": partnerDay(state, hero, events); break;
     case "cowed": cowedDay(state, hero, events); break;
-    case "hostile": hostileDay(hero, events); break;
+    case "hostile": hostileDay(state, hero, events); break;
     default: break;
   }
 }
