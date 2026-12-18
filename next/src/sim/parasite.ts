@@ -5,8 +5,9 @@
 // for refused or overridden nudges, and none while he is at his
 // limit: the nudge entry points already stop at the refuse band, so
 // a thought heard there never reaches these calls.
-import { STRAIN_REFUSE } from "../rules/mind.ts";
-import { WELL_HP_SHARE, XP_DAY, addXp } from "../rules/parasite.ts";
+import { STRAIN_REFUSE, addSuspicion } from "../rules/mind.ts";
+import type { MindState } from "../rules/mind.ts";
+import { WELL_HP_SHARE, XP_DAY, addXp, perksAt } from "../rules/parasite.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
 
@@ -19,6 +20,12 @@ export function earnXp(state: SimState, amount: number, events: SimEvent[]): voi
   if (addXp(parasite, amount) > 0) {
     events.push({ type: "note", actor: host.id, text: `The voice grows stronger. (level ${parasite.level})` });
   }
+}
+
+// Suspicion a nudge earns, scaled by the quieter perk. Only gains
+// pass through here; decay stays in sim/mind.ts.
+export function gainSuspicion(state: SimState, mind: MindState, amount: number): void {
+  if (amount > 0) addSuspicion(mind, amount * perksAt(state.parasite.level).quiet);
 }
 
 // A day survived with the host alive and well: at least half his
