@@ -1,0 +1,26 @@
+/* Adrift mode (plan.md 8a, 14.3): the host is dead, so the host's
+   vitals, bag, craft and action row mean nothing. The HUD root gets
+   the `adrift` class (ui/hud.ts) and shows only the clock, the party
+   strip, the toasts and the host-pick panel, under a dim vignette. */
+.adrift .hud-vitals,
+.adrift .hud-needs,
+.adrift .hud-mind,
+.adrift .hud-action,
+.adrift .hud-bottom,
+.adrift .hud-sheet,
+.adrift .hud-discovery,
+.adrift .hud-escape:not(.hud-adrift) {
+  display: none;
+}
+.hud-adrift .hud-escape-panel {
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+}
+/* The voice's view: dark edges, a pale centre. Never blocks a tap. */
+.adrift::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%,
+    rgba(150, 170, 200, 0.08) 0%, rgba(6, 10, 18, 0.55) 100%);
+}
