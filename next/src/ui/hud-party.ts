@@ -167,6 +167,15 @@ function companionCard(
     }),
     rowButton("Split", () => onCommand({ kind: "split", actor: row.id })),
   ]));
+  const at = row.whisper;
+  if (at) { // a carrier hears the voice: a thought goes straight to him
+    card.append(buttonRow([
+      rowButton("Whisper: come here", () =>
+        onCommand({ kind: "nudge", actor: row.id, nudge: "go", x: at.x, y: at.y })),
+      rowButton("Whisper: rest", () => onCommand({ kind: "nudge", actor: row.id, nudge: "sleep" })),
+      rowButton("Hush", () => onCommand({ kind: "nudge", actor: row.id, nudge: "hush" })),
+    ]));
+  }
   card.append(buttonRow([
     rowButton("Chop", () =>
       onCommand({ kind: "delegate", actor: row.id, action: "chop" })),
