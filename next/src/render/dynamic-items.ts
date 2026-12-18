@@ -8,6 +8,7 @@ import type { SimState } from "../sim/state.ts";
 import { drawAnimal } from "./animals.ts";
 import { drawDog, drawPredator, drawTrap } from "./creatures.ts";
 import { garmentDef } from "../rules/gear.ts";
+import { poseFor } from "./action-poses.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { drawCampfire, drawGroundItem, drawMirrorGlint, drawProgressRing, drawRescueBoat } from "./entities.ts";
 import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
@@ -164,7 +165,7 @@ export function buildDynamicItems(
       band: Math.floor(at.x) + Math.floor(at.y),
       rect: { x: p.x - 20 * s, y: py - 40 * s, width: 40 * s, height: 50 * s },
       draw: () => {
-        drawHero(x, { x: p.x, y: py }, s, t, at.moving ? "walk" : "idle", at.facing,
+        drawHero(x, { x: p.x, y: py }, s, t, poseFor(at.moving, actionId), at.facing,
           { body: color, cap });
         if (tag) drawNameTag(x, { x: p.x, y: py }, s, asleep ? `${name} zzz` : name, color);
         else drawPartyDot(x, { x: p.x, y: py }, s, color);
@@ -199,7 +200,7 @@ export function buildDynamicItems(
       rect: { x: p.x - 18 * s, y: py - (action ? 32 : 20) * s, width: 36 * s, height: (action ? 42 : 30) * s },
       draw: () => {
         drawRing(x, v, rows, ti, tj, "#e8b04a", t);
-        drawHero(x, { x: p.x, y: py }, s, t, heroAt.moving ? "walk" : "idle", heroAt.facing, {
+        drawHero(x, { x: p.x, y: py }, s, t, poseFor(heroAt.moving, action?.actionId), heroAt.facing, {
           body: garmentDef(hero.worn.body)?.color ?? "#d9573f",
           cap: garmentDef(hero.worn.head)?.color ?? null,
         });
