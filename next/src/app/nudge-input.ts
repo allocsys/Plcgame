@@ -42,6 +42,8 @@ export function toNudge(command: Command, hostId: ActorId, active: boolean): Com
       return { kind: "nudge", actor: command.actor, nudge: "use", item: command.item };
     case "sleep":
       return { kind: "nudge", actor: command.actor, nudge: "sleep" };
+    case "invite": // charisma recruiting: he decides whether to hear them out
+      return { kind: "nudge", actor: command.actor, nudge: "invite" };
     default:
       return command;
   }

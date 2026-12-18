@@ -9,6 +9,7 @@ import { bondLabel, moodBand, respectLabel } from "../rules/bonds.ts";
 import type { RationPolicy } from "../rules/conduct.ts";
 import { RATION_LABELS, conductLabel, conductLine } from "../rules/conduct.ts";
 import { PARTY_CAP, candidatePool } from "../rules/companions.ts";
+import { isCarrier } from "../rules/infection.ts";
 import { LOW } from "../rules/needs.ts";
 import { reactionLine } from "../rules/persuasion.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
@@ -114,6 +115,8 @@ export interface CompanionSheet {
   counter: string | null;
   reaction: string;
   dead: boolean;
+  // A carrier can be whispered to (plan.md 8b); this is where the host stands.
+  whisper: { x: number; y: number } | null;
 }
 
 export function companionSheetModel(state: SimState): CompanionSheet[] {
@@ -146,6 +149,8 @@ export function companionSheetModel(state: SimState): CompanionSheet[] {
         seed: state.seed, step: state.step, actorId: actor.id,
       }),
       dead: actor.dead,
+      whisper: isCarrier(actor.mind.infection) && state.actors[0] && !state.actors[0].dead
+        ? { x: state.actors[0].x, y: state.actors[0].y } : null,
     }));
 }
 

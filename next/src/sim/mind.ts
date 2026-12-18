@@ -26,11 +26,11 @@ const MIDNIGHT_STEP = ticksToSteps(18); // the day starts at 06:00, so 18 hours 
 const NOTICE_RESPECT = 1; // respect a companion loses a day he sees him talk to himself
 
 // He has something on: a timed action, an order or an autonomy job.
-function engaged(hero: ActorState): boolean {
+export function engaged(hero: ActorState): boolean {
   return hero.action !== null || hero.order !== null || hero.task !== null;
 }
 
-function toCommand(actor: number, act: NudgeAct): Command {
+export function toCommand(actor: number, act: NudgeAct): Command {
   switch (act.t) {
     case "go": return { kind: "moveTo", actor, x: act.x, y: act.y };
     case "do":
@@ -40,6 +40,7 @@ function toCommand(actor: number, act: NudgeAct): Command {
     case "make": return { kind: "craft", actor, recipe: act.recipe };
     case "use": return { kind: "use", actor, item: act.item };
     case "sleep": return { kind: "sleep", actor };
+    case "invite": return { kind: "invite", actor, nudged: true };
     case "suggest": {
       const target = act.target === null ? {} : { target: act.target };
       return act.who === null

@@ -64,7 +64,8 @@ export function overridden(state: SimState, actor: ActorState, act: NudgeAct): b
 
 export function inspireFit(state: SimState, actor: ActorState, act: NudgeAct): number {
   const eases = easesNeeds(state, act);
-  let fit = 0.5;
+  // Meeting a castaway is an ordinary kindness, so it sits well to start with.
+  let fit = act.t === "invite" ? 0.75 : 0.5;
   // Easing a need he feels: up to +0.4 as it empties.
   for (const need of eases) fit += clamp((60 - actor.needs[need]) / 60, 0, 1) * 0.4;
   // A thought that ignores a need already nagging him sits badly.

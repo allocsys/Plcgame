@@ -17,6 +17,7 @@ import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch
 import { notThoughtOf } from "./hunch.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
+import { INVITE_NUDGE_BONUS } from "../rules/mind.ts";
 import { HERO_IDLE_STEPS, STANCES } from "../rules/companions.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
@@ -333,7 +334,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
         const result = recruitCandidate(state, command.candidate, events);
         if (!("actor" in result)) reject(events, command, result.reason);
       } else if (command.kind === "invite") {
-        const result = inviteNewcomer(state, events);
+        const result = inviteNewcomer(state, events, command.nudged ? INVITE_NUDGE_BONUS : 0);
         if (!("actor" in result) && !result.refused) reject(events, command, result.reason);
       } else if (command.kind === "ration") {
         if (!RATIONS.includes(command.policy)) reject(events, command, `unknown ration policy ${String(command.policy)}`);
