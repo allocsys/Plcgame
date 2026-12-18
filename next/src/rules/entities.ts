@@ -149,9 +149,18 @@ export const WATER_REACH = 1.6;
 // (todo #3); a drawn bow shoots from further (todo #4).
 export const HUNT_REACH = 1.5;
 export const BOW_RANGE = 4;
-export function reachFor(kind: string, species?: string | null, ranged = false): number {
+// A practised archer shoots from further: +0.25 tile per hunting level, up
+// to +2, so deer (flee radius 2.6) are shot well before they are spooked.
+export const BOW_RANGE_PER_LEVEL = 0.25;
+export const BOW_RANGE_MAX_BONUS = 2;
+export function bowRangeFor(huntingLevel: number): number {
+  return BOW_RANGE + Math.min(BOW_RANGE_MAX_BONUS, BOW_RANGE_PER_LEVEL * Math.max(0, huntingLevel));
+}
+// `ranged` is false for no bow, true for the base bow range, or the actor's
+// own range in tiles.
+export function reachFor(kind: string, species?: string | null, ranged: boolean | number = false): number {
   // A bow hunts animals from range.
-  if (ranged && kind === "animal") return BOW_RANGE;
+  if (ranged && kind === "animal") return typeof ranged === "number" ? ranged : BOW_RANGE;
   // Shore water and fish shoals are acted on from the bank.
   if (kind === "water" || species === "fish") return WATER_REACH;
   // Raft boarding and rack work happen from beside the thing.
