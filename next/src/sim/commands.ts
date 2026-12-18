@@ -79,6 +79,10 @@ export type Command =
   | { kind: "tone"; tone: VoiceTone }
   // The voice stirs a real thing near the host (plan.md 8c, Signs). No actor.
   | { kind: "sign"; target: EntityId }
+  // The voice takes a carrier (or a Partner host) and gives him a plain
+  // direct order, no accept or resist (plan.md 8c, Overshadow). actor is
+  // the man taken; order is a moveTo, interact, use, doAction or stop for him.
+  | { kind: "overshadow"; actor: ActorId; order: Command }
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; boardRescue/dismissRescue
   // answer the boat window; createCharacter is new-game only.
