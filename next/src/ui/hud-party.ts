@@ -248,6 +248,10 @@ export function renderPartySheet(
   }
   if (sheet.crisis) {
     const box = el("div", "hud-party-crisis");
+    if (state.heroAuto) {
+      box.append(el("p", "hud-row-sub",
+        "He turns inward and asks the voice. Stay silent and he decides himself."));
+    }
     box.append(el("p", "hud-party-crisis-text", sheet.crisis.text));
     box.append(buttonRow([
       rowButton("Confront", () =>
