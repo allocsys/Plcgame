@@ -6,6 +6,7 @@
 // limit: the nudge entry points already stop at the refuse band, so
 // a thought heard there never reaches these calls.
 import { STRAIN_REFUSE, addSuspicion } from "../rules/mind.ts";
+import { debtAfterDay, sourAfterDay } from "../rules/debt.ts";
 import { fadeDreams } from "../rules/dream-nudge.ts";
 import { regenFocus } from "../rules/focus.ts";
 import { TONE_CHANGE_SUSPICION, canChangeTone, toneOf, toneQuiet } from "../rules/tone.ts";
@@ -75,6 +76,8 @@ export function applyTone(state: SimState, tone: unknown, events: SimEvent[]): s
 // health, and his head clear enough to listen. Called at noon.
 export function parasiteDaily(state: SimState, host: ActorState, events: SimEvent[]): void {
   state.parasite.dreams = fadeDreams(state.parasite.dreams); // dreams look less odd as days pass
+  state.parasite.debt = debtAfterDay(state.parasite.debt); // what he owes fades slowly (P7e-3b)
+  state.parasite.sour = sourAfterDay(state.parasite.sour);
   const well = host.needs.hp >= host.needs.maxHp * WELL_HP_SHARE && host.mind.strain < STRAIN_REFUSE;
   if (well) earnXp(state, XP_DAY, events);
 }
