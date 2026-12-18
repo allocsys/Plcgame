@@ -1,0 +1,67 @@
+import { updateActions } from "./actions.ts";
+import { updateAnimals } from "./animals.ts";
+import { updateFires } from "./fire.ts";
+import { updateCamp, updateDiscovery } from "./sites.ts";
+import { updateInteract } from "./interact.ts";
+import { updateSpoilage } from "./inventory.ts";
+import type { Command } from "./commands.ts";
+import type { SimEvent } from "./events.ts";
+import { updateMovement } from "./movement.ts";
+import { updateNeeds } from "./needs.ts";
+import { updatePredatorsAndDog } from "./predators.ts";
+import { promoteNext, updateArrivals } from "./companions.ts";
+import { updateParty } from "./party-turn.ts";
+import { applyNarrate, updateDirector } from "./beats.ts";
+import type { BeatTriggerKind } from "../rules/beats.ts";
+import { dailyExtremes, expireCrisis } from "./crisis.ts";
+import { updateEscape } from "./escape.ts";
+import { updateMood } from "./mood.ts";
+import { updatePartyCare } from "./party-care.ts";
+import { updateRelations } from "./relations.ts";
+import type { SimState } from "./state.ts";
+import { applyCommand, reject } from "./apply-command.ts";
+
+export function step(state: SimState, commands: Command[]): SimEvent[] {
+  const events: SimEvent[] = [];
+  // The tale is over (S6-T1 part B): the world freezes on the
+  // end screen; only the director may still narrate.
+  if (state.escape.over) {
+    for (const command of commands) {
+      if (command.kind === "narrate") applyNarrate(state, command.text, command.source, events);
+      else reject(events, command as { kind: unknown }, "The tale is over.");
+    }
+    return events;
+  }
+  let directorTriggers: BeatTriggerKind[] | null = null;
+  for (const command of commands) {
+    if (command.kind === "directorTrigger" &&
+        ["discovery", "ship", "bigEvent"].includes(command.trigger)) {
+      (directorTriggers ??= []).push(command.trigger);
+    }
+    applyCommand(state, command, events);
+  }
+  updateParty(state, events);
+  updateInteract(state, events);
+  updateMovement(state, events);
+  updateAnimals(state);
+  updatePredatorsAndDog(state, events);
+  updateActions(state, events);
+  updateDiscovery(state, events);
+  updateCamp(state, events);
+  updateFires(state, events);
+  updateSpoilage(state, events);
+  updateNeeds(state, events);
+  updateRelations(state, events);
+  updatePartyCare(state, events);
+  updateMood(state, events);
+  updateEscape(state, events);
+  dailyExtremes(state, events);
+  expireCrisis(state, events);
+  updateArrivals(state, events);
+  promoteNext(state, events);
+  updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
+  state.step += 1;
+  return events;
+}
+
+const NO_TRIGGERS: readonly BeatTriggerKind[] = [];
