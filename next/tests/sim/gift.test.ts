@@ -75,9 +75,10 @@ test("the cooldown is hard: no second gift for three days, and asking costs noth
   const { state, hero } = gifted();
   hero.mind.strain = 10; // rested enough to hear it, the cooldown is what stops him
   hero.mind.suspicion = 0;
+  const int = hero.stats.int;
   const events = step(state, ask(hero, "int"));
   assert.ok(hasNote(events, "so soon"));
-  assert.equal(hero.stats.int, 3, "int untouched");
+  assert.equal(hero.stats.int, int, "int untouched");
   assert.ok(hero.mind.strain <= 10, "no strain for a thought that never took");
   assert.equal(hero.mind.recent.length, 1, "only the first gift was recorded");
 
