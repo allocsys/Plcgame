@@ -11,7 +11,7 @@ import { garmentDef } from "../rules/gear.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { drawCampfire, drawGroundItem, drawMirrorGlint, drawProgressRing, drawRescueBoat } from "./entities.ts";
 import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
-import { drawHero, drawNameTag, drawRing, drawTargetMarker } from "./figure.ts";
+import { drawHero, drawNameTag, drawPartyDot, drawRing, drawTargetMarker } from "./figure.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
 import type { IsoView } from "./iso.ts";
@@ -154,7 +154,7 @@ export function buildDynamicItems(
   const drawPerson = (
     at: { x: number; y: number; facing: number; moving: boolean },
     name: string, color: string, cap: string | null,
-    progress: number | null, asleep: boolean,
+    progress: number | null, asleep: boolean, tag = false,
   ): void => {
     const p = toScreen(v, at.x, at.y);
     const py = p.y - up(rows, Math.floor(at.x), Math.floor(at.y));
@@ -166,7 +166,8 @@ export function buildDynamicItems(
       draw: () => {
         drawHero(x, { x: p.x, y: py }, s, t, at.moving ? "walk" : "idle", at.facing,
           { body: color, cap });
-        drawNameTag(x, { x: p.x, y: py }, s, asleep ? `${name} zzz` : name, color);
+        if (tag) drawNameTag(x, { x: p.x, y: py }, s, asleep ? `${name} zzz` : name, color);
+        else drawPartyDot(x, { x: p.x, y: py }, s, color);
         if (progress !== null) drawProgressRing(x, { x: p.x, y: py - 12 * s }, s, progress);
       },
     });
@@ -183,7 +184,7 @@ export function buildDynamicItems(
   });
   if (state.newcomer) {
     const n = state.newcomer;
-    drawPerson({ x: n.x, y: n.y, facing: 0, moving: false }, `${n.name}?`, "#6a7a8a", null, null, false);
+    drawPerson({ x: n.x, y: n.y, facing: 0, moving: false }, `${n.name}?`, "#6a7a8a", null, null, false, true);
   }
   if (hero && heroAt) {
     const ti = Math.floor(heroAt.x);
