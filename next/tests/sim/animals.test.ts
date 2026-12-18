@@ -61,7 +61,8 @@ test("S3-T2 equality: species table and spawn spots match the old engine", () =>
     assert.ok(old, kind);
     assert.deepEqual([...def.homes], old.homes, kind);
     assert.equal(def.spots, old.spots, kind);
-    assert.equal(def.hunt, old.hunt, kind);
+    // Turtle hunt bonus retuned 0.25 -> 0.4 (todo #25): slow prey, easy catch.
+    assert.equal(def.hunt, kind === "turtle" ? 0.4 : old.hunt, kind);
     assert.equal(def.meat, old.meat, kind);
     assert.equal(def.hide, old.hide, kind);
     assert.equal(def.sign, old.sign, kind);

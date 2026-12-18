@@ -44,7 +44,7 @@ export const ANIMALS: Readonly<Record<AnimalKind, AnimalDef>> = {
   goat: { homes: ["H", "R"], spots: 3, hunt: 0.1, meat: 2, hide: true, sign: "goat tracks", note: "goats on the hills and rocks (hunt: meat and a hide)" },
   crab: { homes: ["S"], spots: 4, shore: true, sign: "crabs scuttling", note: "crabs on the shore (forage: easy small food, turns fast)" },
   snake: { homes: ["M", "F"], spots: 3, hunt: 0.05, meat: 1, bite: { win: 0.15, lose: 0.4 }, sign: "a snake coiled", note: "snakes in the swamp and forest (hunt: meat, but it may bite)" },
-  turtle: { homes: ["S"], spots: 2, shore: true, hunt: 0.25, meat: 2, shell: true, sign: "a turtle", note: "turtles on the shore (hunt: slow, meat and a shell that carries a drink)" },
+  turtle: { homes: ["S"], spots: 2, shore: true, hunt: 0.4, meat: 2, shell: true, sign: "a turtle", note: "turtles on the shore (hunt: slow, meat and a shell that carries a drink)" },
   bird: { homes: ["F", "G"], spots: 4, hunt: -0.05, meat: 1, feathers: 2, sign: "a bird's nest", note: "birds nesting in the forest and grass (forage: eggs and feathers; hunt: meat and feathers)" },
 };
 
@@ -71,7 +71,8 @@ export const ANIMAL_MOVE: Readonly<Record<AnimalKind, {
   wanderSpeed: number;
   fleeSpeed: number;
   // Hero closer than this (tiles) and the animal bolts; birds and
-  // deer are skittish, turtles and snakes barely bother.
+  // deer are skittish, snakes barely bother, and a turtle (0) never
+  // bolts at a walker: it only plods off after a missed strike.
   fleeRadius: number;
   // Wander leash around the home spot, tiles.
   homeRadius: number;
@@ -82,7 +83,7 @@ export const ANIMAL_MOVE: Readonly<Record<AnimalKind, {
   goat: { wanderSpeed: 0.35, fleeSpeed: 2.4, fleeRadius: 2.4, homeRadius: 2.5 },
   crab: { wanderSpeed: 0.3, fleeSpeed: 1.4, fleeRadius: 1.4, homeRadius: 1.5 },
   snake: { wanderSpeed: 0.12, fleeSpeed: 0.8, fleeRadius: 1.0, homeRadius: 1.2 },
-  turtle: { wanderSpeed: 0.08, fleeSpeed: 0.35, fleeRadius: 0.9, homeRadius: 1.5 },
+  turtle: { wanderSpeed: 0.08, fleeSpeed: 0.35, fleeRadius: 0, homeRadius: 1.5 },
   bird: { wanderSpeed: 0.4, fleeSpeed: 3.0, fleeRadius: 2.2, homeRadius: 1.8 },
 };
 
