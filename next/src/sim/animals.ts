@@ -25,6 +25,7 @@ import { stockAvailable } from "../rules/entities.ts";
 import { tileAt } from "../rules/terrain.ts";
 import { STEP_HZ } from "../rules/time-scale.ts";
 import { nextFloat } from "./rng.ts";
+import { sneakShare } from "./sneak.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 
 export function isAnimal(entity: EntityState): boolean {
@@ -74,7 +75,9 @@ function nearestActor(state: SimState, entity: EntityState): { actor: ActorState
   let bestDist = Number.POSITIVE_INFINITY;
   for (const actor of state.actors) {
     if (actor.dead) continue;
-    const d = Math.hypot(actor.x - entity.x, actor.y - entity.y);
+    // Distance as the animal feels it: a sneaking hunter counts as
+    // further away, which is the same as a smaller flee radius.
+    const d = Math.hypot(actor.x - entity.x, actor.y - entity.y) / sneakShare(state, actor);
     if (d < bestDist) {
       bestDist = d;
       best = actor;
