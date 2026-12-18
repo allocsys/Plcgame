@@ -12,15 +12,12 @@ import type { CharStats, RelState } from "../rules/bonds.ts";
 import { MOOD_START, defaultStats, startRel } from "../rules/bonds.ts";
 import type { DirectorState } from "../rules/beats.ts";
 import { startDirector } from "../rules/beats.ts";
-import type { ConductState, CrisisState, RationPolicy } from "../rules/conduct.ts";
-import type { MindState } from "../rules/mind.ts";
-import { startMind } from "../rules/mind.ts";
+import { startConduct, type ConductState, type CrisisState, type RationPolicy } from "../rules/conduct.ts";
+import { startMind, type MindState } from "../rules/mind.ts";
 import type { EffectState, MealState } from "../rules/mood.ts";
-import type { EscapeState } from "./escape-state.ts";
-import { startEscape } from "./escape-state.ts";
+import { startEscape, type EscapeState } from "./escape-state.ts";
 export type { EscapeState, RescueBoat } from "./escape-state.ts";
 export { startEscape } from "./escape-state.ts";
-import { startConduct } from "../rules/conduct.ts";
 import type { ArrivalKind, Stance } from "../rules/companions.ts";
 import type { Proposal } from "../rules/persuasion.ts";
 import { HERO_SPEED, STATE_VERSION } from "./constants.ts";
@@ -144,8 +141,7 @@ export interface ActorState {
   lastRest: number | null;
   sleepSteps: number;
   deathCause: string;
-  // Strain and suspicion toward the voice (plan.md sections 5-6, P1).
-  mind: MindState;
+  mind: MindState; // strain and suspicion toward the voice (plan.md 5-6)
 }
 
 export interface ItemStack {
