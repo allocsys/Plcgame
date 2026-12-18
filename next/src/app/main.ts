@@ -15,6 +15,7 @@ import type { ActorSnapshot } from "../render/interpolate.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
+import { toNudge } from "./nudge-input.ts";
 import { hashState } from "../sim/hash.ts";
 import { serializeSave } from "../sim/save.ts";
 import {
@@ -71,6 +72,8 @@ async function main(): Promise<void> {
   const freshGame = boot.freshGame; // creation sheet on a new island (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
   const queue = createCommandQueue(); const renderer = new Renderer(canvas);
+  // Player input on the host is a thought, not an order (P3, nudge-input.ts).
+  const send = (command: Command): void => enqueueCommand(queue, toNudge(command, heroId(), state.heroAuto === true));
   renderer.adapt = params.get("adapt") !== "0";
   const scenario = scenarioName === "walk" ? createWalkScenario(state)
     : scenarioName === "sleep" ? createSleepScenario(state)
@@ -94,7 +97,7 @@ async function main(): Promise<void> {
   const saveNow = (): void => { autosave.saveNow(); };
   const hud = createHud(hudRoot, heroId, {
     onCommand: (command) => {
-      enqueueCommand(queue, command);
+      send(command);
       platform.haptics.tap();
     },
     onNewGame: (seed) => {
@@ -183,10 +186,10 @@ async function main(): Promise<void> {
       const entityId = pickEntity(point);
       if (entityId !== null) {
         // Tap a thing: walk to it and do the obvious action (11.14).
-        enqueueCommand(queue, { kind: "interact", actor: heroId(), target: entityId });
+        send({ kind: "interact", actor: heroId(), target: entityId });
       } else {
         const target = screenToTile(lastFrame.cam, lastFrame.view, point.x, point.y);
-        enqueueCommand(queue, { kind: "moveTo", actor: heroId(), x: target.x, y: target.y });
+        send({ kind: "moveTo", actor: heroId(), x: target.x, y: target.y });
       }
       platform.haptics.tap();
     },

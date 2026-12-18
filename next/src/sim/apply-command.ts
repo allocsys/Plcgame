@@ -176,6 +176,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     case "stop": {
       wakeActor(actor, events);
       actor.task = null;
+      actor.mind.pending = null; // Stop is also Hush: a thought not yet acted on is dropped
       if (actor.kind === "companion") actor.queue = [];
       interruptAction(actor, "stopped", events);
       actor.order = null;
