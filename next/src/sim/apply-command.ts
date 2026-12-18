@@ -176,14 +176,8 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     case "stop": {
       wakeActor(actor, events);
       actor.task = null;
+      actor.mind.pending = null; // Stop is also Hush: a thought not yet acted on is dropped
       if (actor.kind === "companion") actor.queue = [];
-      interruptAction(actor, "stopped", events);
-      actor.order = null;
-      clearMovement(actor);
-      events.push({ type: "orderCleared", actor: actor.id });
-      return;
-    }
-    case "use": {
       if (!isNonEmptyString(command.item)) { reject(events, command, "use needs an item id"); return; }
       const use = useAction(command.item);
       if (!use) { reject(events, command, `${command.item} has no direct use`); return; }
