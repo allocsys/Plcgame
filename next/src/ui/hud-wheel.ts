@@ -35,13 +35,14 @@ export function createWheel(onPick: (item: WheelItem) => void): WheelView {
     if (open && e.key === "Escape") close();
   });
 
-  return {
+  const view: WheelView = {
     element: layer,
     get isOpen() { return open; },
     close,
     open(wheel, point) {
       if (!wheel.items.length) { close(); return; }
       const layout = wheelLayout(wheel.items.length, point, window.innerWidth, window.innerHeight);
+      open = false; // a swap re-opens below
       layer.replaceChildren();
       const hub = document.createElement("div");
       hub.className = "hud-wheel-hub";
@@ -61,6 +62,8 @@ export function createWheel(onPick: (item: WheelItem) => void): WheelView {
         button.style.width = `${WHEEL_ITEM}px`;
         button.style.height = `${WHEEL_ITEM}px`;
         button.addEventListener("click", () => {
+          // Insight, Gift and Back swap the ring in place, same centre.
+          if (item.wheel) { view.open(item.wheel, { x: layout.cx, y: layout.cy }); return; }
           close();
           onPick(item);
         });
@@ -70,4 +73,5 @@ export function createWheel(onPick: (item: WheelItem) => void): WheelView {
       layer.hidden = false;
     },
   };
+  return view;
 }
