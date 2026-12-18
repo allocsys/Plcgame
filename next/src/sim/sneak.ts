@@ -20,8 +20,7 @@ export function isSneaking(state: SimState, actor: ActorState): boolean {
   const prey = findEntity(state, order.target);
   if (!prey || prey.kind !== "animal" || prey.species === null) return false;
   if (animalAct(prey.species) !== "hunt") return false;
-  // A tap on a nest forages it; only an ordered hunt sneaks up on a bird.
-  return !(order.action === undefined && prey.species === "bird");
+  return true;
 }
 
 // How much of its flee radius game keeps around this actor: 1 for
