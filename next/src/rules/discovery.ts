@@ -160,8 +160,18 @@ export const RESENT_DAY = 4; // Cowed: resentment per day
 export const COWED_MOOD_DAY = 3; // Cowed: mood lost per day
 export const BREAK_FROM = 60; // resentment at which he may break
 export const BREAK_MAX = 0.5;
+export const BREAK_MOOD = 15; // mood a break costs him
+export const BREAK_RELIEF = 30; // resentment a break lets out
 export const RITUAL_HUNGER = 8; // Hostile: food lost per day to fasting
 export const RITUAL_MIN_HUNGER = 30; // he does not fast below this
+
+// A new path starts with a clean slate of ongoing costs.
+export function clearCosts(disc: DiscoveryState): void {
+  disc.corruption = 0;
+  disc.resentment = 0;
+  disc.fed = null;
+  disc.demanding = false;
+}
 
 // Days he goes unfed before a Partner demands more; it shrinks as
 // corruption grows. If it goes unmet for twice as long, he turns.
