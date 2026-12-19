@@ -11,6 +11,8 @@ import { dogModel } from "./dog-model.ts";
 import type { DogModel } from "./dog-model.ts";
 import { dreamModel } from "./dream-model.ts";
 import type { DreamModel } from "./dream-model.ts";
+import { pathModel } from "./path-model.ts";
+import type { PathModel } from "./path-model.ts";
 import { overshadowModel } from "./overshadow-model.ts";
 import type { OvershadowModel } from "./overshadow-model.ts";
 import { signModel } from "./sign-model.ts";
@@ -48,6 +50,7 @@ export interface VoiceModel {
   overshadow: OvershadowModel;
   debt: DebtModel;
   dog: DogModel;
+  paths: PathModel;
 }
 
 export function toneModel(tone: VoiceTone | null, toneAt: number, level: number): ToneModel {
@@ -71,5 +74,5 @@ export function voiceModel(state: SimState): VoiceModel {
   const floor = XP_AT[level - 1] ?? 0;
   const ceil = XP_AT[level] ?? floor;
   const xpShare = atCap || ceil <= floor ? 1 : Math.min(1, Math.max(0, (p.xp - floor) / (ceil - floor)));
-  return { level, atCap, xpShare, hosts: p.hosts, adrift: p.adrift !== null, tone: toneModel(p.tone, p.toneAt, level), signs: signModel(state), dream: dreamModel(state), overshadow: overshadowModel(state), debt: debtModel(state), dog: dogModel(state) };
+  return { level, atCap, xpShare, hosts: p.hosts, adrift: p.adrift !== null, tone: toneModel(p.tone, p.toneAt, level), signs: signModel(state), dream: dreamModel(state), overshadow: overshadowModel(state), debt: debtModel(state), dog: dogModel(state), paths: pathModel(state) };
 }
