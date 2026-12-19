@@ -33,6 +33,7 @@ import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-e
 import { createWheel } from "./hud-wheel.ts";
 import { createVitals } from "./hud-vitals.ts";
 import { createMindGauge } from "./hud-mind.ts";
+import { createTutorialCue } from "./hud-tutorial.ts";
 import { createDiscoveryPanel } from "./hud-discovery.ts";
 import { createAdriftPanel } from "./hud-adrift.ts";
 import { renderCraftSheet } from "./hud-craft.ts";
@@ -46,6 +47,7 @@ import "./hud-rail.css";
 import "./hud-bag.css";
 import "./hud-mind.css";
 import "./hud-voice.css";
+import "./hud-tutorial.css";
 
 export type SheetName = "bag" | "craft" | "party" | "voice" | "journal" | "menu";
 
@@ -203,13 +205,14 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
   const discovery = createDiscoveryPanel(heroId, cb.onCommand);
   const adrift = createAdriftPanel(cb.onCommand);
+  const tutorial = createTutorialCue();
   const endScreen = createEndScreen(() => cb.onNewGame(null));
   const creation = createCreationSheet(cb.onCreateCharacter);
   const wheel = createWheel((item) => {
     if (item.command) cb.onCommand(item.command);
     else if (item.sheet) openSheet(item.sheet);
   });
-  root.append(top, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element,
+  root.append(top, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, tutorial.element,
     actionRow, sheetEl, bottom, wheel.element, endScreen.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
@@ -352,6 +355,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     escapePanel.update(state);
     discovery.update(state);
     adrift.update(state);
+    const lesson = tutorial.update(state, sheet !== null || wheel.isOpen);
+    tabButtons.get("voice")?.classList.toggle("cue", lesson === "tone");
     endScreen.update(state);
     if (sheet) renderSheet(state);
   }
