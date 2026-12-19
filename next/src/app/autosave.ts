@@ -20,6 +20,7 @@ import type { StorageAdapter } from "../platform/types.ts";
 import { BACKUP_KEY, SAVE_KEY, parseSave, serializeSave } from "../sim/save.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
+import { startGuided } from "../sim/onboarding.ts";
 import { step } from "../sim/step.ts";
 
 export const AUTOSAVE_MS = 30_000;
@@ -126,7 +127,7 @@ export async function bootState(
   const hasBackup = await hasReadableBackup(storage);
   if (!saved) {
     return {
-      state: createState(opts.seed), notice: null, saveBlocked: false, freshGame: true, hasBackup,
+      state: guidedState(opts.seed), notice: null, saveBlocked: false, freshGame: true, hasBackup,
     };
   }
   const loaded = parseSave(saved);
