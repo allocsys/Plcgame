@@ -25,6 +25,7 @@ import { applyRoles } from "./role-bias.ts";
 import { rhythmPass } from "./rhythm.ts";
 import { scoutDone, scoutJobs } from "./scouting.ts";
 import { tendDone, threatNotes, threatPass } from "./threats.ts";
+import { wantsPass } from "./wants.ts";
 import { mealJobs } from "./meal-jobs.ts";
 import { mealNext } from "./meals.ts";
 import { clearMovement } from "./movement.ts";
@@ -225,7 +226,7 @@ function candidates(state: SimState, actor: ActorState): Job[] {
   // One candidate per claim (the best-scoring), ranked.
   const byClaim = new Map<string, Job>();
   const tilted = rhythmPass(state, actor, isHero ? out : applyRoles(state, actor, out), isHero);
-  for (const candidate of threatPass(state, actor, tilted, isHero)) {
+  for (const candidate of wantsPass(state, actor, threatPass(state, actor, tilted, isHero), isHero)) {
     const key = candidate.claim ?? `${candidate.act}:${candidate.item ?? ""}`;
     const held = byClaim.get(key);
     if (!held || candidate.score > held.score) byClaim.set(key, candidate);
