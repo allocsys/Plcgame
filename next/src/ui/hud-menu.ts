@@ -86,7 +86,7 @@ export function renderMenuSheet(
   }
   body.append(diffRow);
   body.append(el("p", "hud-empty",
-    "Tap ground to walk, tap a thing to use it, long-press for more. Menus never pause the world."));
+    "Tap a person or thing for its wheel. Drag to look around, pinch to zoom. Menus never pause the world."));
   body.append(el("p", "hud-empty", "Saves from the old turn-based game don't carry over."));
   renderAiSettings(body, cb.directorConfig(), (config) => {
     cb.onDirectorConfig(config);

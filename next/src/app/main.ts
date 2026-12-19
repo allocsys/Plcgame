@@ -9,7 +9,6 @@ import { DEFAULT_CONFIG } from "../director/config.ts";
 import { createDirectorWiring } from "./director-wiring.ts";
 import { playEventSounds, selectPlatform } from "../platform/index.ts";
 import type { Camera, Point } from "../render/iso.ts";
-import { screenToTile } from "../render/iso.ts";
 import type { Command } from "../sim/commands.ts";
 import type { ActorSnapshot } from "../render/interpolate.ts";
 import type { FrameInfo } from "../render/renderer.ts";
@@ -151,8 +150,8 @@ async function main(): Promise<void> {
   const pickActor = (point: Point): number | null =>
     lastFrame ? pickActorAt(state, lastFrame, point) : null;
 
-  // Long-press a thing: its actions as a radial wheel. The world
-  // keeps running while it is open.
+  // Tap a thing: its actions as a radial wheel. The world keeps running
+  // while it is open.
   const showEntityWheel = (entityId: number, point: Point): void => {
     const wheel = entityWheelFor(state, entityId, heroId());
     if (wheel) hud.openWheel(wheel, point);
@@ -177,25 +176,14 @@ async function main(): Promise<void> {
       // Adrift: no host to command; the host-pick panel is the only control.
       if (!lastFrame || state.parasite.adrift) return;
       hud.closeWheel();
+      // A tap only opens a wheel (its items are thoughts, nudge-input.ts).
+      // Bare ground does nothing: the voice does not walk him.
       const actorId = pickActor(point);
       if (actorId !== null) {
-        // Tap yourself or a companion: the radial wheel (todo #7).
         showActorWheel(actorId, point);
         platform.haptics.tap();
         return;
       }
-      const entityId = pickEntity(point);
-      if (entityId !== null) {
-        // Tap a thing: walk to it and do the obvious action (11.14).
-        send({ kind: "interact", actor: heroId(), target: entityId });
-      } else {
-        const target = screenToTile(lastFrame.cam, lastFrame.view, point.x, point.y);
-        send({ kind: "moveTo", actor: heroId(), x: target.x, y: target.y });
-      }
-      platform.haptics.tap();
-    },
-    onLongPress: (point) => {
-      if (state.parasite.adrift) return;
       const entityId = pickEntity(point);
       if (entityId !== null) {
         showEntityWheel(entityId, point);

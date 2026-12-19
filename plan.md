@@ -319,10 +319,10 @@ Everything reaches the sim as a `Command` through `enqueueCommand`. The UI passe
 
 | Source | Today | Becomes |
 |---|---|---|
-| `main.ts` `onTap`: thing | `interact` (obvious action) | Do nudge |
-| `main.ts` `onTap`: ground | `moveTo` | Go nudge |
+| `main.ts` `onTap`: thing | `interact` (obvious action) | Do nudge. **Changed (RADIAL-TAP):** a tap opens the thing's wheel; no direct act |
+| `main.ts` `onTap`: ground | `moveTo` | Go nudge. **Changed (RADIAL-TAP):** removed, the voice does not walk him; a tap on bare ground does nothing |
 | `main.ts` `onTap`: actor | opens self or companion wheel | same, items change |
-| `onLongPress` thing | entity wheel from `pick.ts`, items are `interact` with an action | Do nudges |
+| `onLongPress` thing | entity wheel from `pick.ts`, items are `interact` with an action | Do nudges. **Changed (RADIAL-TAP):** hold and double-tap recenter are gone; a tap opens this wheel |
 | Self wheel (`wheel-model.ts`) | `sleep`, `stop`, `doAction` drink, Bag and Craft sheets | Sleep nudge, Hush, Drink nudge (built: a drink is use water / do drink) |
 | Companion wheel | `propose` feed and rest, `stance` | suggestions to the hero (#15 manager) |
 | Stop button (`hud.ts`) | `stop` | Hush |
