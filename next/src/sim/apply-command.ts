@@ -16,6 +16,7 @@ import { collectBlocked } from "./debt.ts";
 import { applyTone } from "./parasite.ts";
 import { beginOvershadow } from "./overshadow.ts";
 import { applySign } from "./signs.ts";
+import { applyDogErrand } from "./dog-host.ts";
 import { applyDiscoveryLines, applyDiscover } from "./discovery.ts";
 import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
 import { notThoughtOf } from "./hunch.ts";
@@ -72,24 +73,17 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     applyDiscoveryLines(state, command.lines);
     return;
   }
-  if (command.kind === "leap") {
-    const why = applyLeap(state, command.target, events);
-    if (why) reject(events, command, why);
-    return;
-  }
   if (command.kind === "overshadow") {
     const why = beginOvershadow(state, command.actor, command.order, events);
     if (why) reject(events, command, why);
     else applyCommand(state, command.order, events);
     return;
   }
-  if (command.kind === "sign") {
-    const why = applySign(state, command.target, events);
-    if (why) reject(events, command, why);
-    return;
-  }
-  if (command.kind === "tone") {
-    const why = applyTone(state, command.tone, events);
+  if (command.kind === "leap" || command.kind === "sign" || command.kind === "dogErrand" || command.kind === "tone") {
+    const why = command.kind === "leap" ? applyLeap(state, command.target, events)
+      : command.kind === "sign" ? applySign(state, command.target, events)
+      : command.kind === "dogErrand" ? applyDogErrand(state, command, events)
+      : applyTone(state, command.tone, events);
     if (why) reject(events, command, why);
     return;
   }

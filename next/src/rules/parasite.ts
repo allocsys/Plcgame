@@ -7,6 +7,8 @@
 import { clamp } from "./bonds.ts";
 import { cleanAsk, cleanDebt, cleanSour } from "./debt.ts";
 import type { MindPath } from "./discovery.ts";
+import { cleanDogThread, startDogThread } from "./dog-host.ts";
+import type { DogThread } from "./dog-host.ts";
 import { cleanFocus, focusCap } from "./focus.ts";
 import { CLASH_FIT } from "./mind.ts";
 import { cleanToneAt, toneOf } from "./tone.ts";
@@ -62,10 +64,11 @@ export interface ParasiteState {
   sour: number; // collections lately; fades by a day, turns him Hostile
   ask: number | null; // step he asked the voice for an answer, null if not asking
   askDay: number; // the game day he last asked (one ask a day), -1 if never
+  dog: DogThread; // the dog as a scout carrier, and the lifeboat when the host falls (P7f-3)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1 };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread() };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -200,6 +203,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     sour: cleanSour(raw.sour),
     ask: cleanAsk(raw.ask),
     askDay: Math.max(-1, Math.floor(num(raw.askDay, -1))),
+    dog: cleanDogThread(raw.dog, since >= 0),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),

@@ -79,6 +79,9 @@ export type Command =
   | { kind: "tone"; tone: VoiceTone }
   // The voice stirs a real thing near the host (plan.md 8c, Signs). No actor.
   | { kind: "sign"; target: EntityId }
+  // The voice sends the carrier dog to a point (x, y) or a thing (target)
+  // and he points at what he finds (plan.md 8c, Animal host). No actor.
+  | { kind: "dogErrand"; x?: number; y?: number; target?: EntityId }
   // The voice takes a carrier (or a Partner host) and gives him a plain
   // direct order, no accept or resist (plan.md 8c, Overshadow). actor is
   // the man taken; order is a moveTo, interact, use, doAction or stop for him.
