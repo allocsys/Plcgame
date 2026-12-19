@@ -22,8 +22,8 @@ export function shockXp(xp: number, level: number): number {
 }
 
 // Steps left before the voice fades.
-export function adriftLeft(sinceStep: number, step: number, window: number = ADRIFT_WINDOW_STEPS): number {
-  return Math.max(0, window - (step - sinceStep));
+export function adriftLeft(sinceStep: number, step: number, span: number = ADRIFT_WINDOW_STEPS): number {
+  return Math.max(0, span - (step - sinceStep));
 }
 
 export interface LeapInput {
