@@ -13,6 +13,7 @@ import {
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
 import { drawSkyForState, seaStripColor, skyTintForState } from "./weather.ts";
+import { Corpses } from "./corpses.ts";
 import { buildDynamicItems } from "./dynamic-items.ts";
 import { withFalls } from "./felling.ts";
 import type { TreeChange } from "./grove.ts";
@@ -86,6 +87,7 @@ export class Renderer {
   private cacheFailed = false;
   // Trees felled or regrown, polled from the sim (WORLD-2).
   private grove = new GroveLayer();
+  readonly corpses = new Corpses(); // hunted animals dying; main.ts feeds the events
   // Sky-tinted copies of the scene and bands for the current cache.
   private tint = new TintLayers();
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
@@ -246,6 +248,7 @@ export class Renderer {
       buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha, backingZoom),
       this.grove.falls, x, v, rows, t, vp,
     );
+    this.corpses.addTo(items, input.curr, x, v, rows, t, vp, s);
 
     const sky = (): void =>
       drawSkyForState(x, vp, v, rows, input.curr, heroAt, t, s);

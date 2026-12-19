@@ -243,7 +243,7 @@ async function main(): Promise<void> {
       const events = step(state, n === 0 ? drainCommands(queue) : []);
       simStepMs[simSampleCount % SIM_SAMPLES] = performance.now() - started;
       simSampleCount += 1;
-      if (events.length) { hud.pushEvents(events); playEventSounds(platform.audio, events, heroId()); }
+      if (events.length) { hud.pushEvents(events); playEventSounds(platform.audio, events, heroId()); renderer.corpses.note(events); }
       frameEvents?.push(...events);
     }
     director?.tick(frameEvents ?? []); // never blocks; beats land as commands
