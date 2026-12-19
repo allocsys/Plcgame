@@ -33,6 +33,8 @@ export interface WheelItem {
   sheet?: WheelSheet;
   // Or opens another wheel in place (Insight, Gift, Back).
   wheel?: Wheel;
+  // Whisper: the app opens the brain (ui/hud-brain.ts) instead of `wheel`.
+  brain?: boolean;
 }
 
 export interface Wheel {
@@ -42,13 +44,13 @@ export interface Wheel {
 
 const cap = (items: WheelItem[]): WheelItem[] => items.slice(0, WHEEL_MAX);
 
-const SKILL_LABEL: Readonly<Record<SkillName, string>> = {
+export const SKILL_LABEL: Readonly<Record<SkillName, string>> = {
   fishing: "Fishing", hunting: "Hunting", firemaking: "Fire", foraging: "Forage",
   building: "Build", crafting: "Craft", cooking: "Cook", medicine: "Medic",
   sneaking: "Sneak", fighting: "Fight",
 };
 
-const STAT_LABEL: Readonly<Record<keyof CharStats, string>> = {
+export const STAT_LABEL: Readonly<Record<keyof CharStats, string>> = {
   int: "Int", intuition: "Intuit", strength: "Str", endurance: "Endur", dex: "Dex", will: "Will",
 };
 
@@ -141,7 +143,7 @@ export function selfWheel(hero: ActorState, whisper = false): Wheel {
   // strip do not: Bag and Craft are tabs, Stop and Wake sit on the strip.
   if (drink) items.push(drink);
   const root: Wheel = { title: "You", items: [] };
-  items.push({ id: "whisper", label: "Whisper", wheel: whisperWheel(hero, root) });
+  items.push({ id: "whisper", label: "Whisper", wheel: whisperWheel(hero, root), brain: true });
   root.items = items.slice(0, WHISPER_WHEEL_MAX);
   return root;
 }
