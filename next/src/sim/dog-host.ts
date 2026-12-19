@@ -48,8 +48,7 @@ export function updateDogThread(state: SimState, events: SimEvent[]): void {
   const thread = state.parasite.dog;
   const dog = state.dog;
   const entity = dogEntity(state);
-  const here = entity !== undefined && dog.state === "tamed" && dog.hp > 0;
-  if (!here) {
+  if (!entity || dog.state !== "tamed" || dog.hp <= 0) {
     if (!thread.inside) {
       clearInfection(thread.inf);
       thread.errand = null;
