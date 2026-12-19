@@ -13,7 +13,7 @@ import type { Difficulty } from "../rules/difficulty.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
-// one it is the long-press choice (plan.md 11.14).
+// one it is the action picked from the thing's wheel (plan.md 11.14).
 // Everything a player, companion AI, director or (later) remote client does is
 // a command, applied at the start of a step (plan.md 6.3). UI and renderer
 // code never edit state directly.
