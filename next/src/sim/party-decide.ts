@@ -9,6 +9,7 @@ import { actionDef, skillLevelFromXp } from "../rules/actions.ts";
 import {
   DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, HERO_IDLE_STEPS, HERO_LEASH, LENDING,
 } from "../rules/companions.ts";
+import { FOOD_TARGET, GOAL_KINDS, WOOD_TARGET, fallbackScore } from "../rules/camp-goals.ts";
 import { FIRE_LOW, WOOD } from "../rules/fire.ts";
 import { itemDef, waterCap } from "../rules/items.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
@@ -19,7 +20,7 @@ import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf, rawCount } from "./inventory.ts";
 import { foresightJobs } from "./foresight.ts";
-import { heroBuildJobs } from "./hero-builds.ts";
+import { goalDone, goalJobs } from "./camp-goals.ts";
 import { mealJobs } from "./meal-jobs.ts";
 import { mealNext } from "./meals.ts";
 import { clearMovement } from "./movement.ts";
@@ -128,7 +129,10 @@ function candidates(state: SimState, actor: ActorState): Job[] {
         else if (hero.action?.targetId !== null && hero.action?.targetId !== undefined) {
           job(heroAct, 70, LENDING, { target: hero.action.targetId, together: true });
         }
-      } else if (heroAct === "fire" || heroAct === "stoke" || heroAct === "shelter") {
+      } else if (heroAct === "fire" || heroAct === "stoke" || (heroAct && GOAL_KINDS.includes(heroAct))) {
+        // The hero raises a camp goal: fetch the wood or stones it eats.
+        const stony = heroAct === "firepit" || heroAct === "storage" || heroAct === "bench";
+        if (stony && partyCount(state, "stones") < 4) job("gather", 69, LENDING, nearHero);
         job("chop", 68, LENDING, nearHero);
       } else if (hero.asleep || needs.energy < 45 || actor.mood < 35) {
         // Low spirits rest beside the hero instead of odd jobs
@@ -192,7 +196,8 @@ function candidates(state: SimState, actor: ActorState): Job[] {
       foodShort: partyFood(state) < party.length * 2, partySize: party.length,
       partyWood: partyCount(state, "wood"), leash,
     })) add(planned);
-    if (isHero) for (const built of heroBuildJobs(state, actor, leash)) add(built);
+    // The camp goal ladder: roof, firepit, rack, storage, bench...
+    for (const goal of goalJobs(state, actor, leash)) add(goal);
     // The hero does not turn in for the night on his own (only when
     // worn out, above): sleeping speeds time up and that is the player's call.
     if (!isHero && night && fire && needs.energy < 72) {
@@ -205,8 +210,10 @@ function candidates(state: SimState, actor: ActorState): Job[] {
         add({ act: "goto", score: 38, reason: "back to camp", x: centre.x, y: centre.y });
       }
     }
-    foodJob(36, "keeping the party fed", leash);
-    job("chop", 34 + skillOf(actor, "chop") * 3, "keeping the wood pile up", leash);
+    // Fallbacks stand down once the stock is comfortable, so goals win.
+    foodJob(fallbackScore(36, partyFood(state), FOOD_TARGET, party.length), "keeping the party fed", leash);
+    job("chop", fallbackScore(34 + skillOf(actor, "chop") * 3, partyCount(state, "wood"), WOOD_TARGET, party.length),
+      "keeping the wood pile up", leash);
     add({ act: "wait", score: 10, reason: "nothing pressing" });
   }
 
@@ -343,6 +350,7 @@ export function updateCompanions(state: SimState, events: SimEvent[]): void {
     if (task) {
       if (task.act === "wait" && state.step < actor.decideStep) continue;
       actor.task = null;
+      goalDone(state, actor, task, events);
       // A meal goes on until full, a bite at a time (todo #22).
       if (task.act === "eat" && !task.ordered) {
         const bite = mealNext(state, actor);
