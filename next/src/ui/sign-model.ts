@@ -12,11 +12,23 @@ export const KIND_LABEL: Readonly<Record<string, string>> = {
   bush: "Bushes", water: "Water", animal: "An animal", tree: "A tree", rocks: "Rocks",
 };
 
+// Label when several of a kind are in range.
+const PLURAL_LABEL: Readonly<Record<string, string>> = {
+  bush: "Bushes", water: "Water", animal: "Animals", tree: "Trees", rocks: "Rocks",
+};
+
+// "right here", "1 tile away", "4 tiles away".
+export function distanceText(tiles: number): string {
+  if (tiles < 1) return "right here";
+  return tiles === 1 ? "1 tile away" : `${tiles} tiles away`;
+}
+
 export interface SignTarget {
-  id: number;
+  id: number; // the nearest thing of this kind
   kind: string;
   label: string;
-  tiles: number; // whole tiles from the host
+  count: number; // how many of this kind are in range
+  tiles: number; // whole tiles from the host to the nearest
   flavour: string; // what the voice would stir
   reason: string | null; // why it cannot be done now, null when it can
 }
@@ -42,16 +54,31 @@ export function signModel(state: SimState): SignModel {
   else if (host.mind.discovery.open !== null) blocked = "he is waiting for your answer";
   else if (host.mind.pending) blocked = "a thought is already on his mind";
   const sinceLast = parasite.lastSign === null ? null : state.step - parasite.lastSign;
-  const targets: SignTarget[] = [];
+  // One row per kind: a forest is a dozen identical trees, so the row
+  // names the nearest one and how many more are in range.
+  const nearest = new Map<string, { id: number; distance: number; count: number }>();
   for (const entity of state.entities) {
     const kind = String(entity.kind);
     if (!signable(kind)) continue;
     const distance = Math.hypot(entity.x - host.x, entity.y - host.y);
     if (distance > SIGN_RANGE) continue;
+    const seen = nearest.get(kind);
+    if (!seen) nearest.set(kind, { id: entity.id, distance, count: 1 });
+    else {
+      seen.count += 1;
+      if (distance < seen.distance || (distance === seen.distance && entity.id < seen.id)) {
+        seen.id = entity.id;
+        seen.distance = distance;
+      }
+    }
+  }
+  const targets: SignTarget[] = [];
+  for (const [kind, found] of nearest) {
     targets.push({
-      id: entity.id, kind, label: KIND_LABEL[kind] ?? kind, tiles: Math.round(distance),
+      id: found.id, kind, count: found.count, tiles: Math.round(found.distance),
+      label: (found.count > 1 ? PLURAL_LABEL[kind] : KIND_LABEL[kind]) ?? kind,
       flavour: signFlavour(kind),
-      reason: blocked ?? signRefusal({ kind, distance, focus: parasite.focus, cost, sinceLast }),
+      reason: blocked ?? signRefusal({ kind, distance: found.distance, focus: parasite.focus, cost, sinceLast }),
     });
   }
   targets.sort((a, b) => a.tiles - b.tiles || a.id - b.id);
