@@ -4,9 +4,9 @@
 // hud-wheel.ts draws it and hud.ts runs the picked item.
 //
 // Who gets a wheel: the hero (sleep, stop/wake, drink, bag, craft),
-// a companion (share food, stance, rest, details) and a thing on a
-// long press (its action list). A plain tap on a thing or on the
-// ground keeps doing the obvious action (plan.md 11.14).
+// a companion (share food, stance, rest, details) and a thing (its
+// action list). A tap is the only press gesture and it only opens a
+// wheel: bare ground does nothing (plan.md 14.6, RADIAL-TAP).
 import { SKILLS, SKILL_MAX_LEVEL, skillLevelFromXp } from "../rules/actions.ts";
 import type { SkillName } from "../rules/actions.ts";
 import { STAT_KEYS } from "../rules/bonds.ts";
@@ -171,8 +171,8 @@ export function companionWheel(actor: ActorState): Wheel {
   return { title: actor.name, items: cap(items) };
 }
 
-// A thing: its action list (the old long-press menu), each an
-// interact order with that action.
+// A thing: its action list, each an interact order with that action
+// (the app turns it into a "do" thought for the host, nudge-input.ts).
 export function entityWheel(
   title: string,
   actions: EntityAction[],

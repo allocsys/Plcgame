@@ -125,7 +125,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
 
   // Top line + need bars.
   // The portrait ring is the only always-on vitals mark: a tap opens
-  // the labelled bars. Recentering is a double-tap on the map.
+  // the labelled bars.
   const needs = el("div", "hud-needs");
   needs.addEventListener("click", () => needs.classList.remove("open"));
   const vitals = createVitals(() => needs.classList.toggle("open"));

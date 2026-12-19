@@ -169,9 +169,9 @@ export function reachFor(kind: string, species?: string | null, ranged: boolean 
   return INTERACT_REACH;
 }
 
-// What a tap does and what a long press lists (plan.md 11.14): the
-// first entry is the obvious action a tap runs; the rest are the
-// long-press menu. Pure data over the entity plus the little context
+// What a thing's tap wheel lists (plan.md 11.14): the first entry is
+// the obvious action (what a direct interact runs); the rest are the
+// other choices. Pure data over the entity plus the little context
 // that changes the obvious action at a fire (raw food to cook, dirty
 // water to boil). Labels are the old tile-tap labels where they exist.
 export interface EntityAction {
