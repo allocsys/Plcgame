@@ -15,6 +15,7 @@ import { updateInfection } from "./infection.ts";
 import { updateFocus } from "./parasite.ts";
 import { updateFeeding } from "./feeding.ts";
 import { updateDebt } from "./debt.ts";
+import { updateHive } from "./hive.ts";
 import { updateOvershadow } from "./overshadow.ts";
 import { updateParty } from "./party-turn.ts";
 import { applyNarrate, updateDirector } from "./beats.ts";
@@ -72,6 +73,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
   updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
   updateFeeding(state, events); // strong feelings feed the voice a little (P7e-3)
+  updateHive(state); // linked carriers share strain once a game hour (P7f-2)
   updateDebt(state, events); // a host who knows the voice may ask it for an answer (P7e-3b)
   updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
   updateAdrift(state, events); // host dead: the voice drifts and may leap (P7b-3)

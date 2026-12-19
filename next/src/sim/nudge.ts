@@ -11,6 +11,8 @@ import { openness, acceptChance, addStrain, clashSuspicion, nudgeCost, CLASH_FIT
 import type { NudgeAct } from "../rules/mind.ts";
 import { PARTY_CAP } from "../rules/companions.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
+import { spendFocus } from "../rules/focus.ts";
+import { POOL_FOCUS, poolAccept, poolExtra, poolSplit } from "../rules/hive.ts";
 import { isCarrier, nudgeUpkeep } from "../rules/infection.ts";
 import { memoryKey, nudgeCostFactor, nudgeXp, remember } from "../rules/parasite.ts";
 import {
@@ -22,6 +24,7 @@ import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { answerFavor, collected, isAsking } from "./debt.ts";
+import { pooledWith } from "./hive.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
@@ -164,7 +167,12 @@ export function applyNudge(
     return null;
   }
   const base = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
-  const bonus = toneAccept(state.parasite.tone, fit, actor.stats.will) + (dreaming ? DREAM_ACCEPT : 0);
+  // The same thought given to other hosts close together is pooled: it
+  // lands easier and the strain is split, for a little focus (plan.md 8c).
+  const others = sure || dreaming ? 0 : pooledWith(state, actor, c.nudge);
+  const pooled = others > 0 && spendFocus(state.parasite, POOL_FOCUS) ? poolExtra(others) : 0;
+  const bonus = toneAccept(state.parasite.tone, fit, actor.stats.will) + (dreaming ? DREAM_ACCEPT : 0)
+    + poolAccept(pooled);
   const chance = base > 0 ? Math.min(0.95, base + bonus) : 0;
   const sus = dreaming ? DREAM_SUSPICION : 1; // half the suspicion in a dream
   const roll = sure ? 0 : nextFloat(state); // a collection takes no roll
@@ -172,7 +180,7 @@ export function applyNudge(
   const idea = ideaOf(act);
   const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
     * nudgeCostFactor(state.parasite, fit, idea) * nudgeUpkeep(carrierCount(state))
-    * (dreaming ? DREAM_STRAIN : 1) * (asked ? 0 : 1);
+    * (dreaming ? DREAM_STRAIN : 1) * (asked ? 0 : 1) * poolSplit(pooled);
   const lag = nudgeLagSteps(mind.strain, stage);
   const target = targetOf(act);
   const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
