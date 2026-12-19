@@ -133,3 +133,14 @@ export function foodSourceJobs(
   }
   return best ? [best.job] : [];
 }
+
+// The source that suits him best, ignoring whether it can be started
+// right now: where his mind goes when he thinks about the food.
+export function leaningSource(actor: ActorState, foresight: number): SourceId {
+  const mind = sourceMind(actor, foresight);
+  let best: SourceId = "farther";
+  for (const id of SOURCES) {
+    if (sourceFit(id, mind) > sourceFit(best, mind)) best = id;
+  }
+  return best;
+}
