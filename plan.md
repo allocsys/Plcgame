@@ -1,6 +1,6 @@
 # Plan: Inspiration (the parasite rework)
 
-Status: draft, 2026-12-18. Owner: user. Nothing here is built yet.
+Status: 2026-12-19. Owner: user. Roadmap P0-P9 is built and merged (see section 10). Still owed: the UI for several P7 systems (listed under section 10), strain collapse at 100, and a full 24-seed balance pass.
 Note: older code comments cite "plan.md 12.x" sections of an earlier plan that is not in this repo. This file is new and does not renumber them.
 
 ## 1. Premise
@@ -252,6 +252,8 @@ Design rule: keep the command layer, add an influence layer above it.
 
 ## 10. Roadmap (one PR per item, branches only)
 
+Status 2026-12-19: every item below is merged. UI debt (sim and rules are done, no player-facing UI yet): tone picker and start choice, sign picker, focus gauge, dream and overshadow controls, debt ask and collect, dog errand picker, branch (path) picker, rival and purger answers, difficulty setting, tutorial prompt beyond hint notes. Balance debt: strain collapse at 100 with a suspicion spike (plan 5) is not built, steady 1 thought an hour drives strain to about 93 in a week, and the full 24-seed run (`tools/balance-nudge-run.ts --difficulty=x`) has not been done.
+
 - **P0 Audit**: done, see section 14.
 - **P0b Make room** (no behaviour change): extract `applyCommand` from `step.ts` and `candidates()` from `party-decide.ts` into new files, both at the 400-line cap. Add the cap-safe hook points listed in section 14.
 - **P1 Mind state**: `hero.mind`, save migration, `rules/mind.ts` formulas, tests. No behaviour change.
@@ -268,7 +270,7 @@ Design rule: keep the command layer, add an influence layer above it.
 - **P7f Echoes, hive link, animal host, branches**: skill share on leap, shared strain and pooled nudges, dog carrier as a lifeboat, branch picks per tier. Tests: echo share by level, pooled acceptance cap, dog leap limits.
 - **P7g Rival voice and Purger**: contested nudges, the four rival options, purger spawn and purge, counters. Tests: contest outcomes by level and focus, purge removes a carrier.
 - **P8 Balance and onboarding**: first-day pacing, tutorial nudge, difficulty setting for suspicion rate, balance run.
-- **P9 Cleanup**: retire direct hero commands from the app path, update docs and tests.
+- **P9 Cleanup** (done): on the app path the host's taps, wheel, bag, craft, sleep and drink are all thoughts (`app/nudge-input.ts` `toNudge`). `ration`, `crisis`, `launchRaft`, `boardRescue` and `dismissRescue` stay as commands, but only as the voice's answers to the "he asks the voice" prompts the HUD shows (decision 1 in 14.6); unanswered, he decides himself. Companion `stance`, `propose`, `dismiss` and `recruit` stay as suggestions. Tests that drive direct commands run with `heroAuto` false.
 
 ## 11. Risks
 
@@ -321,13 +323,13 @@ Everything reaches the sim as a `Command` through `enqueueCommand`. The UI passe
 | `main.ts` `onTap`: ground | `moveTo` | Go nudge |
 | `main.ts` `onTap`: actor | opens self or companion wheel | same, items change |
 | `onLongPress` thing | entity wheel from `pick.ts`, items are `interact` with an action | Do nudges |
-| Self wheel (`wheel-model.ts`) | `sleep`, `stop`, `doAction` drink, Bag and Craft sheets | Sleep nudge, Hush, Drink nudge |
+| Self wheel (`wheel-model.ts`) | `sleep`, `stop`, `doAction` drink, Bag and Craft sheets | Sleep nudge, Hush, Drink nudge (built: a drink is use water / do drink) |
 | Companion wheel | `propose` feed and rest, `stance` | suggestions to the hero (#15 manager) |
 | Stop button (`hud.ts`) | `stop` | Hush |
 | Bag row | `use` | Use nudge |
 | Craft row | `craft` | Make nudge |
 | Party sheet (`hud-party.ts`) | `delegate`, `delegateAll`, `shareJobs`, `queueJob`, `stance`, `propose`, `recruit`, `invite`, `dismiss`, `shareFood` | suggestions to the hero, resolved by his leading and charisma |
-| `ration`, `crisis`, `launchRaft`, `boardRescue`, `dismissRescue` | direct hero-only commands | "he asks the voice" prompts (decision 1, section 14.6) |
+| `ration`, `crisis`, `launchRaft`, `boardRescue`, `dismissRescue` | direct hero-only commands | "he asks the voice" prompts (decision 1, section 14.6); the commands remain as the voice's answers |
 | `createCharacter`, menu, New game | direct | stay direct (not game-world actions) |
 | Journal `say` | director free text | unchanged for now |
 
