@@ -62,8 +62,8 @@ test("dog errands: a carrier offers the nearest things in range, and the sim tak
   const { state, host } = dogWorld();
   stage(state, "carrier");
   const far = put(state, "tree", host.x + DOG_ERRAND_RANGE + 5, host.y);
-  const near = put(state, "water", host.x + 2, host.y);
-  for (let i = 0; i < DOG_LIST_MAX + 2; i += 1) put(state, "rocks", host.x + 3 + i, host.y + 1);
+  const near = put(state, "water", host.x + 6, host.y); // far enough that he is still on the way
+  for (let i = 0; i < DOG_LIST_MAX + 2; i += 1) put(state, "rocks", host.x + 7 + i, host.y + 1);
   const model = dogModel(state);
   assert.equal(model.carrier, true);
   assert.equal(model.reason, null);
