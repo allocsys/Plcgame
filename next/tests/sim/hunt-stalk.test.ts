@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SKILL_MAX_LEVEL, skillLevelFromXp } from "../../src/rules/actions.ts";
-import { HUNT_REACH, HUNT_STALK_RANGE } from "../../src/rules/entities.ts";
+import { BOW_RANGE, HUNT_REACH, HUNT_STALK_RANGE, INTERACT_REACH } from "../../src/rules/entities.ts";
 import { passable } from "../../src/rules/terrain.ts";
 import { distanceTo } from "../../src/sim/context.ts";
 import { stalkRangeOf } from "../../src/sim/ranged.ts";
@@ -58,9 +58,9 @@ test("the stalking range grows with sneaking, from arm's length up to the cap", 
   const state = createState(7);
   const hero = state.actors[0];
   assert.ok(hero);
-  assert.equal(stalkRangeOf(hero), HUNT_REACH, "a novice starts at arm's length");
+  assert.equal(stalkRangeOf(hero), INTERACT_REACH, "a novice starts at arm's length");
   sneaker(hero, 2);
-  assert.ok(stalkRangeOf(hero) > HUNT_REACH);
+  assert.ok(stalkRangeOf(hero) > INTERACT_REACH);
   sneaker(hero, 20);
   assert.equal(stalkRangeOf(hero), HUNT_STALK_RANGE);
 });
@@ -83,7 +83,7 @@ test("a sneaking hunter starts the stalk from further out and creeps in", () => 
   const deer = deerOf(state);
   const hero = state.actors[0];
   assert.ok(hero);
-  sneaker(hero, 3);
+  sneaker(hero, 6);
   const spot = spotAt(state, deer, stalkRangeOf(hero) - 0.3);
   hero.x = spot.x;
   hero.y = spot.y;
@@ -124,4 +124,8 @@ test("game already bolting is chased, not shot at", () => {
   step(state, [{ kind: "interact", actor: hero.id, target: deer.id, action: "hunt" }]);
   assert.equal(hero.action, null, "no hunt starts on a bolting animal");
   assert.equal(hero.order?.kind, "interact", "the order stands: he keeps after it");
+});
+
+test("a bow never starts a hunt from closer than the best stalk", () => {
+  assert.ok(BOW_RANGE >= HUNT_STALK_RANGE, "even a novice archer shoots from at least the stalk cap");
 });

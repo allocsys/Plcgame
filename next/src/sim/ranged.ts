@@ -2,7 +2,7 @@
 // BOW_RANGE (more with hunting skill) instead of arm's length
 // (rules/entities.ts).
 import { skillLevelFromXp } from "../rules/actions.ts";
-import { HUNT_REACH, HUNT_STALK_RANGE, STALK_RANGE_PER_LEVEL, bowRangeFor } from "../rules/entities.ts";
+import { HUNT_STALK_RANGE, INTERACT_REACH, STALK_RANGE_PER_LEVEL, bowRangeFor } from "../rules/entities.ts";
 import { hasTool } from "../rules/tools.ts";
 import { countOf } from "./inventory.ts";
 import { sneakLevelOf } from "./sneak.ts";
@@ -17,11 +17,11 @@ export function bowRangeOf(actor: ActorState): number {
   return bowReady(actor) ? bowRangeFor(skillLevelFromXp(actor.skillXp.hunting)) : 0;
 }
 
-// How far out a no-bow hunter may start the stalk: arm's length for a
+// How far out a no-bow hunter may start the stalk: arm's length (INTERACT_REACH) for a
 // novice, further with each sneaking level (an unseen hunter lines up the
 // strike from out where the game has not yet noticed him).
 export function stalkRangeOf(actor: ActorState): number {
-  return Math.min(HUNT_STALK_RANGE, HUNT_REACH + STALK_RANGE_PER_LEVEL * sneakLevelOf(actor));
+  return Math.min(HUNT_STALK_RANGE, INTERACT_REACH + STALK_RANGE_PER_LEVEL * sneakLevelOf(actor));
 }
 
 // How far out a hunt may start: a drawn bow shoots from its range, and
