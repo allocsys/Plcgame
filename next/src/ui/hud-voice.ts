@@ -11,6 +11,7 @@ import { renderDreams } from "./hud-voice-dream.ts";
 import { renderOvershadow } from "./hud-voice-overshadow.ts";
 import { renderPaths } from "./hud-voice-paths.ts";
 import { renderSigns } from "./hud-voice-signs.ts";
+import { renderWants } from "./hud-voice-wants.ts";
 import { voiceModel } from "./voice-model.ts";
 import type { ToneModel } from "./voice-model.ts";
 
@@ -60,6 +61,7 @@ export function renderVoiceSheet(
   track.title = model.atCap ? "no higher to climb" : "progress to the next level";
   body.append(track);
   renderTone(body, model.tone, onCommand, rowButton);
+  renderWants(body, state);
   renderSigns(body, state, onCommand, rowButton);
   renderDreams(body, state, onCommand, rowButton);
   renderOvershadow(body, state, onCommand, rowButton);
