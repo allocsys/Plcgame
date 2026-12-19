@@ -31,6 +31,7 @@ import { updateCarrierMinds } from "./carrier-mind.ts";
 import { updateMood } from "./mood.ts";
 import { updatePartyCare } from "./party-care.ts";
 import { updateRelations } from "./relations.ts";
+import { updateWantLife } from "./want-life.ts";
 import type { SimState } from "./state.ts";
 import { applyCommand, reject } from "./apply-command.ts";
 
@@ -77,6 +78,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
   updateDogThread(state, events); // ... and may take in the tamed dog (P7f-3)
   updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
+  updateWantLife(state, events); // a dream is lived out, a want goes stale, a grudge forms (FLOW-6b)
   updateFeeding(state, events); // strong feelings feed the voice a little (P7e-3)
   updateHive(state); // linked carriers share strain once a game hour (P7f-2)
   updateDebt(state, events); // a host who knows the voice may ask it for an answer (P7e-3b)

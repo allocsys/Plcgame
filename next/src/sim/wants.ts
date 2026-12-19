@@ -6,6 +6,7 @@
 // ensureWants: same state, same answer, no RNG.
 
 import type { NudgeAct } from "../rules/mind.ts";
+import { grudgeFit } from "../rules/want-life.ts";
 import { LEAN_CEILING, adjustFit, drawWants, leanOf } from "../rules/wants.ts";
 import type { Want, WantAct } from "../rules/wants.ts";
 import { isNightAtStep } from "../rules/weather.ts";
@@ -31,13 +32,15 @@ export function wantActOf(state: SimState, act: NudgeAct): WantAct {
   return {
     t: act.t, action: named ? act.action : null, targetKind: entity?.kind ?? null,
     recipe: act.t === "make" ? act.recipe : null, night: isNightAtStep(state.step),
+    who: act.t === "suggest" ? act.who : null,
   };
 }
 
 // His own idea of a nudge, moved by his wants (the host only).
 export function wantFit(state: SimState, actor: ActorState, act: NudgeAct, fit: number): number {
   if (actor.id !== state.actors[0]?.id) return fit;
-  return adjustFit(wantsOf(actor), wantActOf(state, act), fit);
+  const wantAct = wantActOf(state, act);
+  return grudgeFit(actor.mind.wantLife.grudge, wantAct, adjustFit(wantsOf(actor), wantAct, fit));
 }
 
 // Left alone he leans toward his dream and away from his fear: routine
