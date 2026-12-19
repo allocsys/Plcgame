@@ -51,7 +51,8 @@ test("hero autonomy: an idle thirsty hero drinks on his own after the delay", ()
   assert.equal(hero.task?.reason, "thirsty");
   assert.equal(hero.task?.ordered, false);
   const model = actionModel(hero);
-  assert.ok(model?.label.startsWith("Auto:"), `HUD label says it is automatic (${model?.label})`);
+  assert.ok(model && !model.label.includes("Auto") && /^[A-Z]/.test(model.label),
+    `HUD label has no Auto prefix and reads as a sentence (${model?.label})`);
   assert.ok(model?.label.includes("thirsty"), "and why");
   assert.equal(model?.canStop, true, "Stop hands control back");
   assert.ok(runUntil(state, () => hero.needs.thirst > 10, 1000), "thirst answered");
