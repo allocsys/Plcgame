@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { startGuided } from "../../src/sim/onboarding.ts";
 import type { SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
+import { step } from "../../src/sim/step.ts";
 import { TUTORIAL_TEXT, tutorialModel } from "../../src/ui/tutorial-model.ts";
 
 function guided(): SimState {
