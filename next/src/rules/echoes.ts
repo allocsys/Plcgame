@@ -17,10 +17,12 @@ export interface Echo {
 }
 
 // Skill xp an echo of `fromXp` would give. Junk gives nothing.
-export function echoXp(fromXp: number, level: number, handOver: boolean): number {
+// `scale` stretches the share and the cap together (the Scholar path).
+export function echoXp(fromXp: number, level: number, handOver: boolean, scale = 1): number {
   if (!(fromXp > 0) || !(level >= 1)) return 0;
-  const share = ECHO_SHARE * (handOver ? HAND_OVER_MULT : 1);
-  return Math.min(fromXp * share, ECHO_CAP_PER_LEVEL * Math.floor(level));
+  const more = scale > 0 && Number.isFinite(scale) ? scale : 1;
+  const share = ECHO_SHARE * (handOver ? HAND_OVER_MULT : 1) * more;
+  return Math.min(fromXp * share, ECHO_CAP_PER_LEVEL * Math.floor(level) * more);
 }
 
 // Which of the new host's skills rise, biggest lift first (ties by name,
@@ -30,12 +32,13 @@ export function echoes(
   to: Readonly<Record<string, number>>,
   level: number,
   handOver: boolean,
+  scale = 1,
 ): Echo[] {
   const out: Echo[] = [];
   for (const skill of Object.keys(from)) {
     const own = to[skill];
     const have = typeof own === "number" && Number.isFinite(own) ? own : 0;
-    const xp = echoXp(from[skill] ?? 0, level, handOver);
+    const xp = echoXp(from[skill] ?? 0, level, handOver, scale);
     const gain = xp - have;
     if (gain >= ECHO_MIN_GAIN) out.push({ skill, xp, gain });
   }
