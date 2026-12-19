@@ -35,6 +35,9 @@ const LEAN: Record<SourceId, string> = {
   garden: "A garden plot would keep us fed.",
 };
 
-export function ponderLine(traits: readonly string[], lean: SourceId): string {
-  return `${ponderOpening(traits)} ${LEAN[lean]}`;
+// Where the lean is held back by a tool he cannot yet think how to make,
+// he says so (the voice can plant that idea with a Hunch).
+export function ponderLine(traits: readonly string[], lean: SourceId, missing: string | null = null): string {
+  const tail = missing ? ` If only I could think how to make a ${missing}.` : "";
+  return `${ponderOpening(traits)} ${LEAN[lean]}${tail}`;
 }

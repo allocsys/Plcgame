@@ -22,6 +22,8 @@ import type { Job } from "./party-ai.ts";
 import { campCentre, jobForAct } from "./party-ai.ts";
 import { bowReady } from "./ranged.ts";
 import { hasTool } from "../rules/tools.ts";
+import { notThoughtOf } from "./hunch.ts";
+import { gatedDef } from "../rules/hunch.ts";
 import { entitiesNear } from "./spatial.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { livingParty } from "./state.ts";
@@ -143,4 +145,15 @@ export function leaningSource(actor: ActorState, foresight: number): SourceId {
     if (sourceFit(id, mind) > sourceFit(best, mind)) best = id;
   }
   return best;
+}
+
+// The tool that would serve this source that he cannot yet think how to
+// make (a host in a real game only), or null. Hunting works bare-handed
+// but a spear or bow does it far better.
+export function missingIdea(state: SimState, actor: ActorState, id: SourceId): string | null {
+  if (id !== "hunt" || hasTool(actor.tools, "spear") || bowReady(actor)) return null;
+  for (const recipe of ["spear", "bow"]) {
+    if (notThoughtOf(state, actor, recipe)) return gatedDef(recipe)?.label ?? recipe;
+  }
+  return null;
 }
