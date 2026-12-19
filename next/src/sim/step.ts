@@ -17,6 +17,7 @@ import { updateFocus } from "./parasite.ts";
 import { updateFeeding } from "./feeding.ts";
 import { updateDebt } from "./debt.ts";
 import { updateHive } from "./hive.ts";
+import { updateRival } from "./rival.ts";
 import { updateOvershadow } from "./overshadow.ts";
 import { updateParty } from "./party-turn.ts";
 import { applyNarrate, updateDirector } from "./beats.ts";
@@ -78,6 +79,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateHive(state); // linked carriers share strain once a game hour (P7f-2)
   updateDebt(state, events); // a host who knows the voice may ask it for an answer (P7e-3b)
   updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
+  updateRival(state, events); // another voice, if the player allowed it (P7g-1)
   updateAdrift(state, events); // host dead: the voice drifts and may leap (P7b-3)
   updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
   state.step += 1;
