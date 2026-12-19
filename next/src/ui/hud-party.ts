@@ -225,8 +225,6 @@ function companionCard(
       onCommand({ kind: "propose", actor: row.id, proposal: "feed" })),
     rowButton("Ask to share", () =>
       onCommand({ kind: "propose", actor: row.id, proposal: "share" })),
-    rowButton("Ask to rest", () =>
-      onCommand({ kind: "propose", actor: row.id, proposal: "rest" })),
     dismiss,
   ]));
   return card;

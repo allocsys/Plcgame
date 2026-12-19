@@ -168,10 +168,6 @@ export function companionWheel(actor: ActorState): Wheel {
       id: `stance-${s.stance}`, label: s.label,
       command: { kind: "stance", actor: actor.id, stance: s.stance },
     })),
-    {
-      id: "rest", label: "Ask to rest",
-      command: { kind: "propose", actor: actor.id, proposal: "rest" },
-    },
     details,
   ];
   return { title: actor.name, items: cap(items) };
