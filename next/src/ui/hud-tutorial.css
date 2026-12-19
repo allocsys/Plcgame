@@ -1,0 +1,18 @@
+/* Tutorial strip: a single line above the action row (ui/hud-tutorial.ts).
+   Never takes a tap. The Voice tab glows while the tone is the lesson. */
+.hud-tutorial {
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 12px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  bottom: calc(env(safe-area-inset-bottom) + 116px);
+  text-align: center;
+  background: var(--glass);
+  border: 1px solid var(--lamp);
+  border-radius: 14px;
+  padding: 8px 12px;
+  font-weight: 600;
+  font-size: 14px;
+  pointer-events: none;
+}
+.hud-tutorial[hidden] { display: none; }
+.hud-tab.cue { border-color: var(--lamp); color: var(--lamp); box-shadow: 0 0 10px rgba(232, 176, 74, 0.45); }
