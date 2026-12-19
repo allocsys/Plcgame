@@ -13,6 +13,8 @@ import { cleanDogThread, startDogThread } from "./dog-host.ts";
 import type { DogThread } from "./dog-host.ts";
 import { cleanFocus, focusCap } from "./focus.ts";
 import { CLASH_FIT } from "./mind.ts";
+import { cleanRival, startRival } from "./rival.ts";
+import type { RivalState } from "./rival.ts";
 import { cleanToneAt, toneOf } from "./tone.ts";
 import type { VoiceTone } from "./tone.ts";
 
@@ -68,10 +70,11 @@ export interface ParasiteState {
   askDay: number; // the game day he last asked (one ask a day), -1 if never
   dog: DogThread; // the dog as a scout carrier, and the lifeboat when the host falls (P7f-3)
   branches: BranchState; // paths picked at levels 3, 6 and 9 (P7f-4)
+  rival: RivalState; // another voice in the camp; off unless the player allows it (P7g-1)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches() };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival() };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -208,6 +211,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     askDay: Math.max(-1, Math.floor(num(raw.askDay, -1))),
     dog: cleanDogThread(raw.dog, since >= 0),
     branches: cleanBranches(raw.branches),
+    rival: cleanRival(raw.rival),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
