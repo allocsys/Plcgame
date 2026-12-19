@@ -53,7 +53,7 @@ test("with the voice in the dog the adrift model carries the lifeboat cue and hi
   const dog = state.entities.find((e) => e.kind === "dog");
   assert.ok(dog);
   const tree = allocateId(state);
-  state.entities.push(makeEntity(tree, "tree", dog.x + 2, dog.y, ""));
+  state.entities.push(makeEntity(tree, "tree", dog.x + 0.1, dog.y, "")); // the nearest thing to him
   state.parasite.focus = 100;
   const model = adriftModel(state);
   assert.ok(model);
