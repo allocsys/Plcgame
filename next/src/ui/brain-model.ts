@@ -18,8 +18,10 @@ import {
 } from "../rules/revelations.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import { toneStrain } from "../rules/tone.ts";
+import { revealFit, revealWant, wantChip } from "../rules/wants.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { wantsOf } from "../sim/wants.ts";
 import { SKILL_LABEL, STAT_LABEL } from "./wheel-model.ts";
 
 export const NODE_MAX = 6;
@@ -33,6 +35,7 @@ export interface BrainNode {
   strain: number; // whole points of strain it costs him, paid either way
   suspicion: number; // what it adds when it lands
   line: string; // what it does
+  want?: string; // the dream it feeds, when it does
   command: Command;
 }
 
@@ -70,6 +73,11 @@ export function brainModel(state: SimState): BrainModel {
   const stage = stageOf(mind.suspicion);
   const reveal = effectsOf(state.parasite.branches, state.parasite.level).reveal;
   const deaf = mind.strain >= STRAIN_REFUSE;
+  const wants = wantsOf(hero);
+  const feeds = (kind: "insight" | "hunch", key: string): string | undefined => {
+    const dream = revealWant(wants, kind, key);
+    return dream ? wantChip(dream) : undefined;
+  };
   const chance = (fit: number): number => acceptChance(fit, open, mind.strain, stage);
   const cost = (kind: "insight" | "gift" | "hunch", fit: number, mult: number): number =>
     Math.round(nudgeCost(kind, fit, mind.strain) * mult);
@@ -80,9 +88,9 @@ export function brainModel(state: SimState): BrainModel {
     .sort((a, b) => b.xp - a.xp)
     .slice(0, NODE_MAX)
     .map(({ skill, xp }): BrainNode => {
-      const fit = insightFit(xp);
+      const fit = revealFit(wants, "insight", skill, insightFit(xp));
       return {
-        id: `insight-${skill}`, label: SKILL_LABEL[skill], chance: chance(fit),
+        id: `insight-${skill}`, label: SKILL_LABEL[skill], chance: chance(fit), want: feeds("insight", skill),
         strain: cost("insight", fit, reveal), suspicion: INSIGHT_SUSPICION,
         line: `Lifts ${SKILL_LABEL[skill]} to level ${skillLevelFromXp(xp) + 1} in one leap. He takes it as his own idea.`,
         command: { kind: "nudge", actor: hero.id, nudge: "insight", skill },
@@ -109,10 +117,10 @@ export function brainModel(state: SimState): BrainModel {
     .sort((a, b) => b.close - a.close)
     .slice(0, NODE_MAX)
     .map(({ recipe, close }): BrainNode => {
-      const fit = hunchFit(close);
+      const fit = revealFit(wants, "hunch", recipe, hunchFit(close));
       const label = cap(GATED[recipe]?.label ?? recipe);
       return {
-        id: `hunch-${recipe}`, label, chance: chance(fit),
+        id: `hunch-${recipe}`, label, chance: chance(fit), want: feeds("hunch", recipe),
         strain: cost("hunch", fit, toneStrain(state.parasite.tone, "hunch") * reveal),
         suspicion: HUNCH_SUSPICION,
         line: `Plants how to make a ${label.toLowerCase()}. The nearer he already was, the less it costs.`,

@@ -10,6 +10,8 @@ import { cleanKnown } from "./hunch.ts";
 import type { InfectionState } from "./infection.ts";
 import { cleanInfection, startInfection } from "./infection.ts";
 import { perStep, ticksToSteps } from "./time-scale.ts";
+import type { Want } from "./wants.ts";
+import { cleanWants } from "./wants.ts";
 
 export type NudgeKind =
   "go" | "do" | "make" | "use" | "sleep" | "suggest" | "invite" | "hush" | "hunch" | "insight" | "gift";
@@ -98,10 +100,11 @@ export interface MindState {
   known: string[]; // gated recipes he has thought of (hunch or unaided)
   discovery: DiscoveryState; // the Discovery branch (plan.md section 8)
   infection: InfectionState; // seeded or carrier of the voice (plan.md 8b)
+  wants: Want[]; // a dream and a fear, drawn on the first nudge (plan.md 14.6)
 }
 
 export function startMind(): MindState {
-  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery(), infection: startInfection() };
+  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery(), infection: startInfection(), wants: [] };
 }
 
 export function stageOf(suspicion: number): MindStage {
@@ -268,5 +271,6 @@ export function cleanMind(value: unknown): MindState {
     known: cleanKnown(raw.known),
     discovery: cleanDiscovery(raw.discovery),
     infection: cleanInfection(raw.infection),
+    wants: cleanWants(raw.wants),
   };
 }

@@ -378,6 +378,12 @@ Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then t
 3. **Sleep and time.** Autonomy keeps its rule of never sleeping unless worn out, and fast-forward stays the player's lever. A Sleep nudge costs 1 strain and is accepted when energy is under about 70 or it is night, otherwise refused as "not tired". Wake is always accepted, with no cost, so a refusal can never trap the player in fast-forward. Whispered dreams work only while he sleeps.
 4. **Menu nudges land.** `heroAutoHold` only stops him starting jobs of his own. Nudges from an open sheet or wheel resolve with the normal lag.
 5. **Mutiny moves the voice with the leader** (section 8a). Free forced leap into the mutineer, no shock, no Adrift. This keeps host, `actors[0]` and leader the same person.
+6. **Hero wants (FLOW-6a, decided 2026-12-19).** The host has up to two wants, one dream and one fear, drawn once from his traits, background and stats (`rules/wants.ts`, seeded by his id) and kept on `MindState.wants`. Old saves load with none and draw on the first nudge. The grudge want and the evolving of wants are FLOW-6b.
+   - **Dreams** (each has a way to finish): `craft` (making things with his hands, fed by Make nudges, crafting Insight and Hunch), `others` (finding the others, fed by searching a site), `lookout` (seeing further, fed by the lookout and climbing it). No raft dream: raft is not in `BUILDINGS`.
+   - **Fears** (each maps to acts that exist): `dark` (going or doing outdoors at night), `water` (fishing and working the water), `predators` (hunting and searching sites).
+   - **Nudges.** A thought that feeds his dream fits better (+0.15) so it lands more often and costs less strain. A thought against a fear fits worse (-0.2), so it costs more and, when the fit falls under the clash line, adds clash suspicion (`clashSuspicion`). The same fit shift applies to Insight and Hunch.
+   - **Autonomy.** Left alone he leans toward his dream (+8 on its acts) and away from his fear (-8), routine work only: needs, urgent jobs and orders are untouched.
+   - **Whisper brain.** A node that matches a dream shows a chip: "feeds his dream of ...". Fears show no chip in 6a.
 
 ### 14.7 Cap-safe changes (P0b)
 

@@ -81,9 +81,9 @@ export function createBrain(onCommand: (command: Command) => void): BrainView {
 
   function chips(node: BrainNode): HTMLElement {
     const row = div("hud-brain-chips");
-    for (const text of [`Takes it ${percent(node.chance)}`, `Strain +${node.strain}`, `Suspicion +${node.suspicion}`]) {
-      row.append(div("hud-brain-chip", text));
-    }
+    const texts = [`Takes it ${percent(node.chance)}`, `Strain +${node.strain}`, `Suspicion +${node.suspicion}`];
+    if (node.want) texts.push(node.want[0]?.toUpperCase() + node.want.slice(1));
+    for (const text of texts) row.append(div("hud-brain-chip", text));
     return row;
   }
 

@@ -17,11 +17,13 @@ import { HUNCH_SUSPICION, closeness, gatedDef, hunchFit } from "../rules/hunch.t
 import { XP_GIFT, XP_HUNCH, XP_INSIGHT } from "../rules/parasite.ts";
 import { effectsOf } from "../rules/branches.ts";
 import { toneStrain } from "../rules/tone.ts";
+import { revealFit } from "../rules/wants.ts";
 import type { SimEvent } from "./events.ts";
 import { feedVoice } from "./discovery-costs.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
+import { wantsOf } from "./wants.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 function thought(events: SimEvent[], actor: ActorState, text: string): void {
@@ -62,7 +64,7 @@ export function applyInsight(
     thought(events, actor, `There is nothing more I could learn about ${skill}.`);
     return null;
   }
-  if (roll(state, actor, "insight", insightFit(have))) {
+  if (roll(state, actor, "insight", revealFit(wantsOf(actor), "insight", skill, insightFit(have)))) {
     addSuspicion(actor.mind, INSIGHT_SUSPICION);
     trainSkill(state, actor, skill, gain, events);
     thought(events, actor, `Something clicks. ${skill} makes sense to me in a way it never did.`);
@@ -88,7 +90,7 @@ export function applyHunch(
     return null;
   }
   const fit = hunchFit(closeness(recipe, actor.stats, actor.skillXp, actor.inv));
-  if (roll(state, actor, "hunch", fit)) {
+  if (roll(state, actor, "hunch", revealFit(wantsOf(actor), "hunch", recipe, fit))) {
     actor.mind.known.push(recipe);
     addSuspicion(actor.mind, HUNCH_SUSPICION);
     thought(events, actor, `Wait... I think I see how a ${def.label} is made.`);

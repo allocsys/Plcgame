@@ -107,3 +107,33 @@ test("brain: a dead or adrift voice has no lobes", () => {
   state.parasite.adrift = { sinceStep: 0 };
   assert.deepEqual(brainModel(state).lobes, []);
 });
+
+test("brain: a node that feeds his dream carries the chip and a better chance", () => {
+  const { state, hero } = setup();
+  for (const s of SKILLS) hero.skillXp[s] = 0;
+  hero.skillXp.crafting = 40;
+  hero.mind.wants = [{ kind: "dream", id: "others" }, { kind: "fear", id: "water" }];
+  const before = lobeOf(state, "hunch").nodes[0];
+  const insightBefore = lobeOf(state, "insight").nodes.find((n) => n.id === "insight-crafting");
+  assert.ok(before && insightBefore);
+  assert.equal(before.want, undefined, "no chip while the dream is elsewhere");
+  assert.equal(insightBefore.want, undefined);
+  hero.mind.wants = [{ kind: "dream", id: "craft" }, { kind: "fear", id: "water" }];
+  const after = lobeOf(state, "hunch").nodes.find((n) => n.id === before.id);
+  const insightAfter = lobeOf(state, "insight").nodes.find((n) => n.id === "insight-crafting");
+  assert.ok(after && insightAfter);
+  assert.equal(after.want, "feeds his dream of making things with his hands");
+  assert.ok(after.chance > before.chance, "the dream makes a Hunch easier to take");
+  assert.equal(insightAfter.want, "feeds his dream of making things with his hands");
+  assert.ok(insightAfter.chance > insightBefore.chance);
+  assert.equal(lobeOf(state, "gift").nodes.every((n) => n.want === undefined), true, "a Gift feeds no dream");
+});
+
+test("brain: the lookout dream marks only the lookout Hunch", () => {
+  const { state, hero } = setup();
+  hero.mind.wants = [{ kind: "dream", id: "lookout" }, { kind: "fear", id: "dark" }];
+  hero.mind.known = [];
+  const marked = lobeOf(state, "hunch").nodes.filter((n) => n.want !== undefined).map((n) => n.id);
+  assert.ok(marked.length <= 1);
+  for (const id of marked) assert.equal(id, "hunch-lookout");
+});
