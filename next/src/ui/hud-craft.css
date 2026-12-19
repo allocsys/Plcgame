@@ -1,0 +1,61 @@
+/* Craft sheet: tabs on top, sections below. */
+.hud-craft-tabs { display: flex; gap: 5px; margin: 4px 0 6px; }
+.hud-craft-tab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 700;
+}
+.hud-craft-tab.active { background: rgba(232, 176, 74, 0.22); border-color: var(--lamp); color: var(--lamp); }
+.hud-craft-badge {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 99px;
+  background: #8fbf6f;
+  color: #10170f;
+  font-size: 11px;
+  font-weight: 800;
+}
+.hud-craft-heading {
+  margin: 12px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.hud-craft-fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 10px;
+  padding: 6px 2px;
+  background: none;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--mute);
+  text-align: left;
+}
+.hud-craft-fold-text { flex: 1; display: grid; gap: 1px; }
+.hud-craft-fold-title { font-weight: 700; font-size: 15px; }
+.hud-craft-fold[aria-expanded="true"] .hud-vgroup-chev { transform: rotate(-135deg); }
+.hud-craft-unthought { padding: 0 0 8px; }
+.hud-craft-unthought[hidden] { display: none; }
+.hud-craft-dim { margin: 4px 0; font-size: 14px; color: var(--mute); opacity: 0.8; }
+#hud[data-sheet="craft"] .hud-sheet { max-height: 72dvh; }
