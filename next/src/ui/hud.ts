@@ -32,6 +32,7 @@ import {
 import type { PartyView } from "./hud-party.ts";
 import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
 import { createWheel } from "./hud-wheel.ts";
+import { createBrain } from "./hud-brain.ts";
 import { createVitals } from "./hud-vitals.ts";
 import { createMindGauge } from "./hud-mind.ts";
 import { createTutorialCue } from "./hud-tutorial.ts";
@@ -49,6 +50,7 @@ import "./hud-bag.css";
 import "./hud-mind.css";
 import "./hud-voice.css";
 import "./hud-tutorial.css";
+import "./hud-brain.css";
 
 export type SheetName = "bag" | "craft" | "party" | "voice" | "journal" | "menu";
 
@@ -202,12 +204,14 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const tutorial = createTutorialCue();
   const endScreen = createEndScreen(() => cb.onNewGame(null));
   const creation = createCreationSheet(cb.onCreateCharacter);
+  const brain = createBrain(cb.onCommand);
   const wheel = createWheel((item) => {
     if (item.command) cb.onCommand(item.command);
     else if (item.sheet) openSheet(item.sheet);
+    else if (item.brain && lastState) brain.open(lastState);
   });
   root.append(top, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, tutorial.element,
-    actionRow, sheetEl, tabs.element, wheel.element, endScreen.element, creation.element);
+    actionRow, sheetEl, tabs.element, wheel.element, brain.element, endScreen.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
     sheet = name;
@@ -350,7 +354,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     escapePanel.update(state);
     discovery.update(state);
     adrift.update(state);
-    const lesson = tutorial.update(state, sheet !== null || wheel.isOpen);
+    brain.update(state);
+    const lesson = tutorial.update(state, sheet !== null || wheel.isOpen || brain.isOpen);
     tabs.setCue("voice", lesson === "tone");
     tabs.setBadge("party", partyAlert(state));
     endScreen.update(state);
@@ -372,9 +377,9 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     },
     openSheet,
     openWheel(wheelModel, point) { wheel.open(wheelModel, point); },
-    closeWheel() { wheel.close(); },
+    closeWheel() { wheel.close(); brain.close(); },
     showCreation() { creation.show(); },
     get sheet() { return sheet; },
-    get menuOpen() { return sheet !== null || wheel.isOpen; },
+    get menuOpen() { return sheet !== null || wheel.isOpen || brain.isOpen; },
   };
 }
