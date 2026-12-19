@@ -62,6 +62,8 @@ export function createWheel(onPick: (item: WheelItem) => void): WheelView {
         button.style.width = `${WHEEL_ITEM}px`;
         button.style.height = `${WHEEL_ITEM}px`;
         button.addEventListener("click", () => {
+          // Whisper hands over to the brain, which has its own view.
+          if (item.brain) { close(); onPick(item); return; }
           // Insight, Gift and Back swap the ring in place, same centre.
           if (item.wheel) { view.open(item.wheel, { x: layout.cx, y: layout.cy }); return; }
           close();
