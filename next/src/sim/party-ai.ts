@@ -29,6 +29,7 @@ import type { SimEvent } from "./events.ts";
 import { approachPoint } from "./interact.ts";
 import { bestFood, countOf, rawCount } from "./inventory.ts";
 import { mealPick } from "./meals.ts";
+import { notThoughtOf } from "./hunch.ts";
 import { clearMovement, startMove } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
 import { campDuplicate } from "./camp.ts";
@@ -227,6 +228,8 @@ export function jobForAct(
   }
   if (act === "make") {
     if (!opts.item) return null;
+    // A host in a real game does not plan gear he has not thought of (FORAGE-2).
+    if (notThoughtOf(state, actor, opts.item)) return null;
     return validateAction(state, actor, "make", undefined, opts.item) ? null : base;
   }
   if (ACT_KINDS[act]) {

@@ -8,7 +8,7 @@ import { foresightOf, plans } from "../rules/foresight.ts";
 import { ponderLine } from "../rules/forage-mind.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
-import { foodRunningLow, leaningSource } from "./food-foresight.ts";
+import { foodRunningLow, leaningSource, missingIdea } from "./food-foresight.ts";
 import { campCentre } from "./party-ai.ts";
 import type { SimState } from "./state.ts";
 import { livingParty } from "./state.ts";
@@ -25,9 +25,10 @@ export function updateForagePonder(state: SimState, events: SimEvent[]): void {
     if (!low) { forage.pondering = false; continue; }
     if (forage.pondering) continue;
     forage.pondering = true;
+    const lean = leaningSource(actor, foresight);
     events.push({
       type: "note", actor: actor.id,
-      text: `${actor.name} thinks: ${ponderLine(actor.traits, leaningSource(actor, foresight))}`,
+      text: `${actor.name} thinks: ${ponderLine(actor.traits, lean, missingIdea(state, actor, lean))}`,
     });
   }
 }
