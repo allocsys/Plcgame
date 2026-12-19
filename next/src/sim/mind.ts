@@ -20,6 +20,7 @@ import { grantMood } from "./mood.ts";
 import { parasiteDaily } from "./parasite.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf } from "./state.ts";
+import { strainCollapse } from "./strain-collapse.ts";
 
 const MOOD_BEAT_STEPS = 250; // strain refreshes its mood effect this often
 const NOON_STEP = STEPS_PER_DAY / 2; // daily stage effects fire at noon
@@ -84,6 +85,7 @@ export function updateMind(state: SimState, events: SimEvent[] = []): Command[] 
   bodyEffects(state, hero, events);
   if (state.actors[0] !== hero) return [];
   updateVoiceDiscovery(state, hero, events);
+  strainCollapse(hero, events); // full strain drops him where he stands (plan.md 5), before recovery eases it
   if (mind.strain > 0) {
     addStrain(mind, -strainRecoverPerStep(hero.asleep, nudgedRecently(mind, state.step)));
   }
