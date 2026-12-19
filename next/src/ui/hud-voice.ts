@@ -4,6 +4,7 @@
 // in voice-model.ts.
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { renderSigns } from "./hud-voice-signs.ts";
 import { voiceModel } from "./voice-model.ts";
 import type { ToneModel } from "./voice-model.ts";
 
@@ -53,4 +54,5 @@ export function renderVoiceSheet(
   track.title = model.atCap ? "no higher to climb" : "progress to the next level";
   body.append(track);
   renderTone(body, model.tone, onCommand, rowButton);
+  renderSigns(body, state, onCommand, rowButton);
 }
