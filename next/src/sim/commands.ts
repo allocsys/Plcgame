@@ -6,6 +6,7 @@ import type { CharacterSheet } from "../rules/character.ts";
 import type { NudgeKind } from "../rules/mind.ts";
 import type { Approach } from "../rules/discovery.ts";
 import type { VoiceTone } from "../rules/tone.ts";
+import type { Branch } from "../rules/branches.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -77,6 +78,9 @@ export type Command =
   | { kind: "leap"; target: ActorId }
   // The player sets the voice's tone (plan.md 8c). No actor.
   | { kind: "tone"; tone: VoiceTone }
+  // The voice walks a path at level 3, 6 or 9 (plan.md 8c, Branches). tier
+  // is 0, 1 or 2. No actor.
+  | { kind: "branch"; tier: number; branch: Branch }
   // The voice stirs a real thing near the host (plan.md 8c, Signs). No actor.
   | { kind: "sign"; target: EntityId }
   // The voice sends the carrier dog to a point (x, y) or a thing (target)

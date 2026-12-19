@@ -2,6 +2,7 @@
 // and he wakes with a dim share of the old host's skills. One line says
 // the biggest one, as a sudden hunch. Numbers live in rules/echoes.ts.
 // No RNG here.
+import { effectsOf } from "../rules/branches.ts";
 import { echoes } from "../rules/echoes.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -11,7 +12,8 @@ import type { ActorState, SimState } from "./state.ts";
 export function applyEchoes(
   state: SimState, from: ActorState, to: ActorState, handOver: boolean, events: SimEvent[],
 ): string[] {
-  const lifts = echoes(from.skillXp, to.skillXp, state.parasite.level, handOver);
+  const scale = effectsOf(state.parasite.branches, state.parasite.level).echo;
+  const lifts = echoes(from.skillXp, to.skillXp, state.parasite.level, handOver, scale);
   for (const lift of lifts) to.skillXp[lift.skill] = lift.xp;
   const best = lifts[0];
   if (best) {

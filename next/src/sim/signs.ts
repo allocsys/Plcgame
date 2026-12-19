@@ -3,6 +3,7 @@
 // thought he follows once he is idle, with no accept roll (he found it
 // himself) and no strain. It costs focus, has a cooldown, and the
 // numbers live in rules/signs.ts. No RNG here.
+import { effectsOf } from "../rules/branches.ts";
 import { spendFocus } from "../rules/focus.ts";
 import {
   SIGN_FADE_STEPS, SIGN_FOCUS, SIGN_LAG_STEPS, SIGN_REPEAT_SUSPICION, SIGN_WITNESS_RANGE,
@@ -28,17 +29,19 @@ export function applySign(state: SimState, target: number, events: SimEvent[]): 
   const entity = findEntity(state, target);
   if (!entity) return "there is nothing there";
   const sinceLast = parasite.lastSign === null ? null : state.step - parasite.lastSign;
+  const cost = Math.max(1, Math.round(SIGN_FOCUS * effectsOf(parasite.branches, parasite.level).sign));
   const refusal = signRefusal({
     kind: String(entity.kind),
     distance: Math.hypot(entity.x - host.x, entity.y - host.y),
     focus: parasite.focus,
+    cost,
     sinceLast,
   });
   if (refusal) return refusal;
   const act: NudgeAct = { t: "do", target: entity.id, action: null };
   // A pressing need of his own beats a curiosity: nothing is spent.
   if (overridden(state, host, act)) return "he has more pressing needs";
-  spendFocus(parasite, SIGN_FOCUS);
+  spendFocus(parasite, cost);
   parasite.lastSign = state.step;
   const due = state.step + SIGN_LAG_STEPS;
   mind.pending = { kind: "do", act, due, waitIdle: true, until: due + SIGN_FADE_STEPS };
