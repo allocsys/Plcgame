@@ -9,7 +9,18 @@
   border-radius: 99px;
   padding: 4px 10px;
   pointer-events: none;
+  min-width: 0;
+  flex: 0 1 auto;
 }
+.hud-mind-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 12px var(--ui);
+  color: #d8cfae;
+}
+.hud-mind-text:empty { display: none; }
 .hud-mind[hidden] { display: none; }
 .hud-mind-head { font: 700 15px var(--serif); line-height: 1; color: #d8cfae; }
 .hud-mind-head[data-band="headache"] { color: var(--lamp); }
