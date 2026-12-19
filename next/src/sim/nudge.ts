@@ -7,7 +7,7 @@
 
 import { openness, acceptChance, addStrain, clashSuspicion, nudgeCost, CLASH_FIT,
   effStage, nudgeLagSteps, recordNudge, stageOf, BASE_STRAIN, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
-  RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
+  RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE, WALL_SUSPICION } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { effectsOf } from "../rules/branches.ts";
 import { PARTY_CAP } from "../rules/companions.ts";
@@ -155,6 +155,7 @@ export function applyNudge(
   }
   if (mind.strain >= STRAIN_REFUSE) {
     thought(events, actor, "My head is pounding. I can't think straight.");
+    gainSuspicion(state, mind, WALL_SUSPICION * (dreaming ? DREAM_SUSPICION : 1));
     return null;
   }
   if (act.t === "sleep") return sleepThought(state, actor, act, events);
