@@ -35,8 +35,8 @@ export function carrierCap(level: number): number {
 }
 
 // Seeded and full carriers both count against the cap.
-export const canSeed = (infected: number, level: number): boolean =>
-  infected < carrierCap(level);
+export const canSeed = (infected: number, level: number, bonus = 0): boolean =>
+  infected < carrierCap(level) + (carrierCap(level) > 0 ? Math.max(0, bonus) : 0);
 
 // ---- Contact builds exposure ----
 export const EXPOSURE_MAX = 100;
@@ -129,8 +129,8 @@ export function clearInfection(inf: InfectionState): void {
 export const UPKEEP_NUDGE_STEP = 0.15; // strain per nudge, per carrier held
 export const UPKEEP_XP_STEP = 0.2; // xp slows by this per carrier held
 
-export const nudgeUpkeep = (carriers: number): number =>
-  1 + UPKEEP_NUDGE_STEP * Math.max(0, Math.floor(carriers));
+export const nudgeUpkeep = (carriers: number, relief = 1): number =>
+  1 + UPKEEP_NUDGE_STEP * relief * Math.max(0, Math.floor(carriers));
 export const xpUpkeep = (carriers: number): number =>
   1 / (1 + UPKEEP_XP_STEP * Math.max(0, Math.floor(carriers)));
 
