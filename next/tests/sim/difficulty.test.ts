@@ -67,7 +67,7 @@ test("an unknown level is rejected and changes nothing", () => {
   const { state } = fresh(2);
   const events: SimEvent[] = step(state, [{ kind: "difficulty", level: "brutal" } as never]);
   assert.equal(state.parasite.difficulty, "normal");
-  assert.ok(events.some((e) => e.type === "rejected"), "the player is told it was refused");
+  assert.ok(events.some((e) => e.type === "commandRejected"), "the player is told it was refused");
 });
 
 test("save: the setting round-trips and junk loads as normal", () => {
