@@ -137,13 +137,18 @@
 }
 .hud-action.idle .hud-action-label { display: none; }
 .hud-ring { width: 32px; height: 32px; transform: rotate(-90deg); flex: none; }
-.hud-ring circle { fill: rgba(10, 18, 14, 0.72); stroke-width: 4; }
+#hud .hud-ring circle { fill: none; stroke-width: 4; }
+#hud .hud-ring .hud-ring-bg { fill: rgba(10, 18, 14, 0.72); }
 .hud-ring-bg { stroke: rgba(255, 255, 255, 0.18); }
 .hud-ring-fg {
   stroke: var(--lamp);
   stroke-linecap: round;
 }
 .hud-action-label {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: var(--glass);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 99px;
@@ -166,7 +171,7 @@
 }
 .hud-pill:active { background: rgba(232, 176, 74, 0.3); }
 .hud-pill[hidden] { display: none; }
-.hud-stop { margin-left: auto; border-color: rgba(224, 90, 74, 0.55); }
+.hud-stop { margin-left: auto; flex: none; border-color: rgba(224, 90, 74, 0.55); }
 .hud-bottom {
   position: absolute;
   left: 0;
@@ -180,15 +185,34 @@
   pointer-events: none;
 }
 .hud-tab {
+  position: relative;
   pointer-events: auto;
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 48px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1px;
+  padding: 2px 0;
   border-radius: 14px;
   background: var(--glass);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--ink);
   font-weight: 700;
-  font-size: 15px;
+}
+.hud-tab-glyph { font-size: 18px; line-height: 1; }
+.hud-tab-label { font-size: 11px; letter-spacing: 0.02em; line-height: 1.1; }
+.hud-tab.badge::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e05a4a;
+  border: 2px solid rgba(10, 18, 14, 0.9);
 }
 .hud-tab.active { border-color: var(--lamp); color: var(--lamp); }
 .hud-tab:active { background: rgba(232, 176, 74, 0.28); }
@@ -309,15 +333,25 @@
 .hud-party-chip {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  min-height: 44px;
+  gap: 1px;
   padding: 0;
   pointer-events: auto;
   color: var(--ink);
   background: none;
   border: 0;
-  border-radius: 50%;
+  border-radius: 14px;
 }
+.hud-party-tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 10px var(--ui);
+  text-shadow: 0 1px 4px #000;
+}
+.hud-party-chip[data-state="low"] .hud-party-tag { color: #e87a6c; }
 .hud-party-avatar {
   position: relative;
   flex: none;

@@ -31,6 +31,18 @@ function node(name: string, attrs: Record<string, string>): SVGElement {
   return made;
 }
 
+const BAND_SHORT: Readonly<Record<StrainBand, string>> = {
+  clear: "", headache: "Headache", pounding: "Pounding head", refusing: "Can't listen",
+};
+const STAGE_SHORT: Readonly<Record<number, string>> = {
+  1: "", 2: "Uneasy", 3: "Suspicious", 4: "Knows",
+};
+
+// The words beside the symbols, so the chip needs no guessing.
+export function gaugeText(band: StrainBand, stage: number): string {
+  return [BAND_SHORT[band], STAGE_SHORT[stage] ?? ""].filter((part) => part !== "").join(" \u00b7 ");
+}
+
 export interface GaugeModel { band: StrainBand; stage: number; quiet: boolean; title: string }
 
 // What the gauge shows for a strain and suspicion reading (no numbers).
@@ -72,7 +84,9 @@ export function createMindGauge(): MindGauge {
   focusFill.className = "hud-mind-focus-fill";
   focusTrack.append(focusFill);
   focusTrack.hidden = true;
-  element.append(head, eye, focusTrack);
+  const text = document.createElement("span");
+  text.className = "hud-mind-text";
+  element.append(head, eye, text, focusTrack);
 
   let signature = "";
   let quietNow = true;
@@ -88,6 +102,7 @@ export function createMindGauge(): MindGauge {
       quietNow = quiet;
       element.hidden = quietNow && focusQuiet;
       head.dataset.band = band;
+      text.textContent = gaugeText(band, stage);
       head.hidden = band === "clear";
       eye.style.display = stage === 1 ? "none" : "";
       lid.setAttribute("ry", String(Math.max(0.8, EYE_OPEN[stage] ?? 0)));

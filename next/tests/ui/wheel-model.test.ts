@@ -124,7 +124,7 @@ test("self wheel: whisper off has no Whisper; on, one Whisper item opens Insight
   assert.ok(!plain.includes("whisper") && !plain.includes("insight") && !plain.includes("gift"));
   const wheel = selfWheel(hero, true);
   assert.deepEqual(wheel.items.map((i) => i.id),
-    ["sleep", "stop", "drink", "bag", "craft", "whisper"]);
+    ["sleep", "drink", "whisper"]);
   assert.ok(wheel.items.length <= WHISPER_WHEEL_MAX);
   const whisper = wheel.items.find((i) => i.id === "whisper")?.wheel;
   assert.equal(whisper?.title, "Whisper");
@@ -134,7 +134,7 @@ test("self wheel: whisper off has no Whisper; on, one Whisper item opens Insight
   assert.equal(whisper?.items.find((i) => i.id === "hunch")?.wheel?.title, "Hunch");
   assert.equal(whisper?.items.find((i) => i.id === "back")?.wheel, wheel);
   hero.asleep = true;
-  assert.deepEqual(selfWheel(hero, true).items.map((i) => i.id), ["wake"]);
+  assert.equal(selfWheel(hero, true).items.length, 0, "the action strip owns Wake");
 });
 
 test("insight wheel: skills he can still learn, most worked first, Back returns to the root", () => {
