@@ -3,7 +3,7 @@
 // strike is lined up; game already bolting is chased, not shot at.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { skillLevelFromXp } from "../../src/rules/actions.ts";
+import { SKILL_MAX_LEVEL, skillLevelFromXp } from "../../src/rules/actions.ts";
 import { HUNT_REACH, HUNT_STALK_RANGE } from "../../src/rules/entities.ts";
 import { passable } from "../../src/rules/terrain.ts";
 import { distanceTo } from "../../src/sim/context.ts";
@@ -30,7 +30,7 @@ function luckyRng(): number {
 // Give the hero just enough sneaking xp for this level.
 function sneaker(hero: ActorState, level: number): void {
   let xp = 0;
-  while (skillLevelFromXp(xp) < level) xp += 5;
+  while (skillLevelFromXp(xp) < Math.min(level, SKILL_MAX_LEVEL)) xp += 5;
   hero.skillXp.sneaking = xp;
 }
 
