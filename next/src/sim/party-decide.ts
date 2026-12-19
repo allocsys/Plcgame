@@ -23,6 +23,7 @@ import { foresightJobs } from "./foresight.ts";
 import { goalDone, goalJobs } from "./camp-goals.ts";
 import { applyRoles } from "./role-bias.ts";
 import { rhythmPass } from "./rhythm.ts";
+import { scoutDone, scoutJobs } from "./scouting.ts";
 import { mealJobs } from "./meal-jobs.ts";
 import { mealNext } from "./meals.ts";
 import { clearMovement } from "./movement.ts";
@@ -200,6 +201,7 @@ function candidates(state: SimState, actor: ActorState): Job[] {
     })) add(planned);
     // The camp goal ladder: roof, firepit, rack, storage, bench...
     for (const goal of goalJobs(state, actor, leash)) add(goal);
+    for (const trip of scoutJobs(state, actor)) add(trip);
     // The hero does not turn in for the night on his own (only when
     // worn out, above): sleeping speeds time up and that is the player's call.
     if (!isHero && night && fire && needs.energy < 72) {
@@ -353,6 +355,7 @@ export function updateCompanions(state: SimState, events: SimEvent[]): void {
       if (task.act === "wait" && state.step < actor.decideStep) continue;
       actor.task = null;
       goalDone(state, actor, task, events);
+      if (scoutDone(state, actor, task, events)) continue;
       // A meal goes on until full, a bite at a time (todo #22).
       if (task.act === "eat" && !task.ordered) {
         const bite = mealNext(state, actor);

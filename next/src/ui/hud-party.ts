@@ -188,6 +188,11 @@ function companionCard(
     }),
     rowButton("Split", () => onCommand({ kind: "split", actor: row.id })),
   ]));
+  const trips = row.scout.out
+    ? [rowButton("Call back", () => onCommand({ kind: "stop", actor: row.id }))]
+    : row.scout.sites.map((site) => rowButton(site.label,
+      () => onCommand({ kind: "delegate", actor: row.id, action: "search", target: site.id })));
+  if (trips.length) card.append(buttonRow(trips));
   const at = row.whisper;
   if (at) { // a carrier hears the voice: a thought goes straight to him
     card.append(buttonRow([

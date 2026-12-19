@@ -15,6 +15,9 @@ import { reactionLine } from "../rules/persuasion.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import { ROLE_LABEL, roleExplain } from "../rules/roles.ts";
 import { roleFor } from "../sim/role-bias.ts";
+import { RETURN_REASON, SCOUT_REASON } from "../rules/scouting.ts";
+import { siteDef } from "../rules/sites.ts";
+import { tripSites } from "../sim/scouting.ts";
 import { taskLabel } from "../sim/party-ai.ts";
 import { proposalLabel } from "../sim/party-orders.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
@@ -117,6 +120,7 @@ export interface CompanionSheet {
   role: string;
   traits: string[]; // chips
   why: string; // what shapes the work, shown on tapping the job line
+  scout: { sites: { id: number; label: string }[]; out: boolean }; // orders: scout a known site, or call back
   doing: string;
   queue: string[];
   counter: string | null;
@@ -147,6 +151,12 @@ export function companionSheetModel(state: SimState): CompanionSheet[] {
       role: ROLE_LABEL[roleFor(actor)],
       traits: [...actor.traits],
       why: roleExplain(roleFor(actor), actor.traits),
+      scout: {
+        sites: tripSites(state, actor).slice(0, 2)
+          .map((site) => ({ id: site.id, label: `Scout ${siteDef(site.species)?.title ?? "a site"}` })),
+        out: !!actor.task && (actor.task.reason.startsWith(SCOUT_REASON) ||
+          actor.task.reason === RETURN_REASON || (actor.task.act === "search" && actor.task.ordered)),
+      },
       doing: doingOf(actor),
       queue: actor.queue.map((job) =>
         job.kind === "rest" ? "rest"
