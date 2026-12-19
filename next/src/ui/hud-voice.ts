@@ -4,6 +4,7 @@
 // in voice-model.ts.
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { renderAnswers } from "./hud-voice-answers.ts";
 import { renderDebt } from "./hud-voice-debt.ts";
 import { renderDog } from "./hud-voice-dog.ts";
 import { renderDreams } from "./hud-voice-dream.ts";
@@ -65,4 +66,5 @@ export function renderVoiceSheet(
   renderDebt(body, state, onCommand, rowButton);
   renderDog(body, state, onCommand, rowButton);
   renderPaths(body, state, onCommand, rowButton);
+  renderAnswers(body, state, onCommand, rowButton);
 }
