@@ -12,14 +12,17 @@ export interface NearThing {
   distance: number; // tiles from the host
 }
 
-export function thingsNear(state: SimState, range: number, max: number): NearThing[] {
-  const host = state.actors[0];
-  if (!host) return [];
+// `from` is where to look from; the host's own spot when left out.
+export function thingsNear(
+  state: SimState, range: number, max: number, from?: { x: number; y: number },
+): NearThing[] {
+  const origin = from ?? state.actors[0];
+  if (!origin) return [];
   const found: NearThing[] = [];
   for (const entity of state.entities) {
     const kind = String(entity.kind);
     if (!signable(kind)) continue;
-    const distance = Math.hypot(entity.x - host.x, entity.y - host.y);
+    const distance = Math.hypot(entity.x - origin.x, entity.y - origin.y);
     if (distance <= range) found.push({ id: entity.id, kind, label: KIND_LABEL[kind] ?? kind, distance });
   }
   found.sort((a, b) => a.distance - b.distance || a.id - b.id);
