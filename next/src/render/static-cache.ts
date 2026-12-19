@@ -4,6 +4,7 @@
 // exact backing scale. Per frame the renderer blits the scene once and
 // repaints only the bands in front of a sprite, clipped to its rect, so
 // occlusion stays exact without blitting every overlapping band.
+import type { Grove } from "./grove.ts";
 import type { IsoView } from "./iso.ts";
 import { TW } from "./iso.ts";
 import { drawTile } from "./terrain.ts";
@@ -24,6 +25,9 @@ export interface Band {
 
 export interface BandCache {
   key: string;
+  // Bumped each time tiles are repainted in place (patch-cache.ts), so
+  // tinted copies of the scene know to rebuild.
+  rev?: number;
   scale: number;
   bands: Band[];
   scene: HTMLCanvasElement;
@@ -46,8 +50,9 @@ export function layerScaleFor(want: number): number {
 // catches and falls back to painting directly.
 export function buildStaticCache(
   makeCanvas: MakeCanvas, v: IsoView, rows: string[], key: string, scale: number,
+  grove?: Grove,
 ): BandCache {
-  const steps = staticCacheSteps(makeCanvas, v, rows, key, scale);
+  const steps = staticCacheSteps(makeCanvas, v, rows, key, scale, grove);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
@@ -55,8 +60,19 @@ export function buildStaticCache(
 }
 
 // The same build, pausing after each band so it can be spread over frames.
+// The sea gradient, world-anchored over the picture height, under sx's
+// current transform.
+export function fillSea(sx: CanvasRenderingContext2D, v: IsoView): void {
+  const grad = sx.createLinearGradient(0, 0, 0, v.height);
+  grad.addColorStop(0, "#2a5f8a");
+  grad.addColorStop(1, "#173a5c");
+  sx.fillStyle = grad;
+  sx.fillRect(0, 0, v.width, v.height);
+}
+
 export function* staticCacheSteps(
   makeCanvas: MakeCanvas, v: IsoView, rows: string[], key: string, scale: number,
+  grove?: Grove,
 ): Generator<void, BandCache> {
   const w = (rows[0] as string).length;
   const h = rows.length;
@@ -69,11 +85,7 @@ export function* staticCacheSteps(
   // needs one blit, not a sea fill plus a scene blit (S1-T9). The
   // gradient is world-anchored over the picture height; the renderer
   // fills the viewport strips outside the picture with the same gradient.
-  const grad = sx.createLinearGradient(0, 0, 0, v.height);
-  grad.addColorStop(0, "#2a5f8a");
-  grad.addColorStop(1, "#173a5c");
-  sx.fillStyle = grad;
-  sx.fillRect(0, 0, v.width, v.height);
+  fillSea(sx, v);
   sx.setTransform(1, 0, 0, 1, 0, 0);
   const bands: Band[] = [];
   // One-pixel canvas the scene is read into to flush its pending draws.
@@ -97,7 +109,7 @@ export function* staticCacheSteps(
     const tall: Band["tall"] = [];
     for (let i = i0; i <= i1; i++) {
       const j = band - i;
-      drawTile(bx, v, rows, i, j, 0, "static");
+      drawTile(bx, v, rows, i, j, 0, "static", grove);
       const code = rows[j]?.[i];
       if (code === "W") water.push([i, j]);
       if (code === "F" || code === "R" || code === "H") {
