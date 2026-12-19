@@ -8,7 +8,9 @@ import {
   oddsTag, shockXp,
 } from "../rules/adrift.ts";
 import { levelAt } from "../rules/parasite.ts";
+import { DOG_LIFEBOAT_STEPS } from "../rules/dog-host.ts";
 import { promoteActor } from "./companions.ts";
+import { dogHolds, dogOrigin, intoDog, leaveDog, loseDog } from "./dog-host.ts";
 import { finishGame } from "./escape.ts";
 import type { SimEvent } from "./events.ts";
 import { enterHost, takeTaint } from "./host-change.ts";
@@ -36,7 +38,7 @@ export function isHandOver(fallen: ActorState): boolean {
 
 // Odds of the voice leaping from `from` into `actor`, 0 out of reach.
 // Shared with expulsion (sim/expel.ts), which leaves from a live host.
-export function leapOdds(state: SimState, from: ActorState, actor: ActorState, handOver: boolean): number {
+export function leapOdds(state: SimState, from: { x: number; y: number }, actor: ActorState, handOver: boolean): number {
   return leapChance({
     level: state.parasite.level,
     distance: Math.hypot(actor.x - from.x, actor.y - from.y),
@@ -56,14 +58,21 @@ export function leapCandidates(state: SimState): LeapCandidate[] {
   const fallen = heroOf(state);
   if (!fallen || !fallen.dead) return [];
   const out: LeapCandidate[] = [];
+  // Riding in the dog, the voice reaches from where he stands.
+  const origin = dogOrigin(state) ?? fallen;
   for (const actor of companionsOf(state)) {
-    const chance = leapOdds(state, fallen, actor, isHandOver(fallen));
+    const chance = leapOdds(state, origin, actor, isHandOver(fallen));
     if (chance > 0) {
-      out.push({ actor, distance: Math.hypot(actor.x - fallen.x, actor.y - fallen.y), chance, tag: oddsTag(chance) });
+      out.push({ actor, distance: Math.hypot(actor.x - origin.x, actor.y - origin.y), chance, tag: oddsTag(chance) });
     }
   }
   return out;
 }
+
+// Steps the voice may stay adrift: the short window, or a game day
+// while it rides in the dog (plan.md 8c, Animal host).
+const windowOf = (state: SimState): number =>
+  state.parasite.dog.inside ? DOG_LIFEBOAT_STEPS : ADRIFT_WINDOW_STEPS;
 
 // Runs every step, after the world has moved. The host is dead and
 // someone lives: shock and drift. Already adrift: fade at the end of
@@ -82,12 +91,17 @@ export function updateAdrift(state: SimState, events: SimEvent[]): void {
       parasite.level = levelAt(parasite.xp);
     }
     parasite.adrift = { sinceStep: state.step };
+    if (intoDog(state, fallen, events)) return; // a dog who holds the thread is a lifeboat
     events.push({ type: "note", actor: fallen.id, text: handOver
       ? `${fallen.name} lets the voice go with his last breath. It can choose who is next.`
       : `${fallen.name} is gone. The voice is adrift and must find another head.` });
     return;
   }
-  if (state.step - parasite.adrift.sinceStep >= ADRIFT_WINDOW_STEPS) {
+  if (parasite.dog.inside && !dogHolds(state)) {
+    loseDog(state, fallen, events);
+    return;
+  }
+  if (state.step - parasite.adrift.sinceStep >= windowOf(state)) {
     finishGame(state, "death", ADRIFT_CAUSE, false, events);
   }
 }
@@ -106,6 +120,7 @@ export function applyLeap(state: SimState, targetId: ActorId, events: SimEvent[]
     promoteActor(state, target, events);
     if (fallen) enterHost(state, target, fallen, isHandOver(fallen), events);
     parasite.adrift = null;
+    leaveDog(state);
     parasite.hosts += 1;
     earnXp(state, XP_LEAP, events);
     events.push({ type: "note", actor: target.id, text: `The voice settles into ${target.name}.` });
@@ -122,7 +137,7 @@ export function applyLeap(state: SimState, targetId: ActorId, events: SimEvent[]
 // Steps left in the window, or null when not adrift.
 export function adriftStepsLeft(state: SimState): number | null {
   const adrift = state.parasite.adrift;
-  return adrift ? adriftLeft(adrift.sinceStep, state.step) : null;
+  return adrift ? adriftLeft(adrift.sinceStep, state.step, windowOf(state)) : null;
 }
 
 // Re-exported so callers need only this module for the leap range.
