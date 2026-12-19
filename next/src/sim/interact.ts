@@ -8,7 +8,7 @@
 import { defaultActionFor, reachFor } from "../rules/entities.ts";
 import { animalGone, isAnimal } from "./animals.ts";
 import { passable } from "../rules/terrain.ts";
-import { bowRangeOf } from "./ranged.ts";
+import { huntRangeOf } from "./ranged.ts";
 import { startAction, validateAction } from "./actions.ts";
 import { distanceTo } from "./context.ts";
 import type { SimEvent } from "./events.ts";
@@ -81,9 +81,13 @@ export function updateInteract(state: SimState, events: SimEvent[]): void {
       ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
       looted: entity.looted,
     });
-    // A hunt with a bow ready is shot from range, not arm's length.
-    const ranged = action === "hunt" && isAnimal(entity) ? bowRangeOf(actor) : 0;
-    if (distanceTo(actor, entity) > reachFor(entity.kind, entity.species, ranged)) {
+    // A hunt starts from range: a bow shoots, no bow stalks (sim/stalk.ts).
+    // Game already bolting is chased, not shot at: the hunt starts once
+    // it settles.
+    const huntsAnimal = action === "hunt" && isAnimal(entity);
+    const ranged = huntsAnimal ? huntRangeOf(actor) : 0;
+    const bolting = huntsAnimal && entity.animalMode === "flee";
+    if (bolting || distanceTo(actor, entity) > reachFor(entity.kind, entity.species, ranged)) {
       // A living target moves: re-approach it (throttled) instead of
       // failing at the spot it used to stand. Static things keep the
       // old fail-on-arrival.
