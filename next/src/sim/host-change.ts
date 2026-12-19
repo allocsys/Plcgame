@@ -2,6 +2,7 @@
 // and "Mutiny"). Shared by every way of moving: the adrift leap, an
 // expulsion and a mutiny. The pure numbers live in rules/taint.ts.
 import { XP_LEAP } from "../rules/adrift.ts";
+import { rebirth } from "../rules/branches.ts";
 import { raiseResidue, startMind } from "../rules/mind.ts";
 import { absorbTaint, taintResidue } from "../rules/taint.ts";
 import { applyEchoes } from "./echoes.ts";
@@ -23,6 +24,7 @@ export function enterHost(
   to.mind = startMind();
   raiseResidue(to.mind, taintResidue(state.parasite.taint));
   applyEchoes(state, from, to, handOver, events);
+  rebirth(state.parasite.branches); // a new body: one picked path may change
 }
 
 // A mutiny: the voice follows the new leader. A free forced leap, so
