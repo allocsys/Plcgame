@@ -14,7 +14,7 @@ import { ticksToSteps } from "../rules/time-scale.ts";
 import {
   BRING_REASON, PREDATOR_CAMP_RANGE, PREDATOR_NOTE, PULLED_ACTS, STORM_NOTE,
   STORM_WOOD_PER_HEAD, THREAT_SCORE, bestFighter, bestHealer, foodWanted,
-  stormAt, stormWarningStarts, woodWanted,
+  stockFactor, stormAt, stormWarningStarts, woodWanted,
 } from "../rules/threats.ts";
 import { seasonAtStep } from "../rules/weather.ts";
 import { buildingsOf } from "./camp.ts";
@@ -41,9 +41,8 @@ function predatorNear(state: SimState, centre: { x: number; y: number }): Entity
 }
 
 // Free hands: Work-stance companions and the hero on his own.
-const freeHands = (state: SimState, actor: ActorState, isHero: boolean): ActorState[] =>
-  livingParty(state).filter((p) => p.id === actor.id ? true : !isHero && p.kind === "companion" && p.stance === "work")
-    .concat(isHero ? livingParty(state).filter((p) => p.id !== actor.id && p.kind === "companion" && p.stance === "work") : []);
+const freeHands = (state: SimState, actor: ActorState): ActorState[] =>
+  livingParty(state).filter((p) => p.id === actor.id || (p.kind === "companion" && p.stance === "work"));
 
 function guardJobs(
   state: SimState, actor: ActorState, pool: ActorState[], fire: EntityState | null, wood: number,
@@ -158,22 +157,20 @@ export function threatPass(state: SimState, actor: ActorState, jobs: Job[], isHe
   const calm = !predator && storm !== "now";
   // Danger: gatherers and far searches wait, only needs and orders go on.
   const kept = calm ? jobs : jobs.filter((j) => j.ordered || j.score >= URGENT || !PULLED_ACTS.includes(j.act));
-  const pool = freeHands(state, actor, isHero);
+  const pool = freeHands(state, actor);
   const fire = nearestLitFire(state, actor);
   const extra: Job[] = [...healJobs(state, actor, pool, leash)];
   if (predator) extra.push(...guardJobs(state, actor, pool, fire, countOf(actor, "wood")));
   else if (storm) extra.push(...stormJobs(state, actor, storm === "now", fire, heads));
-  else if (woodOf(state) < woodWanted(season, heads) || foodOf(state) < foodWanted(season, heads)) {
+  else if (stockFactor(season) > 1) {
     // Autumn and winter: lay in more than the year-round comfortable stock.
-    if (woodWanted(season, heads) > woodWanted("spring", heads)) {
-      if (foodOf(state) < foodWanted(season, heads)) {
-        const food = jobForAct(state, actor, "forage", THREAT_SCORE.winter, "laying in food for winter", leash);
-        if (food) extra.push(food);
-      }
-      if (woodOf(state) < woodWanted(season, heads)) {
-        const logs = jobForAct(state, actor, "chop", THREAT_SCORE.winter - 1, "laying in wood for winter", leash);
-        if (logs) extra.push(logs);
-      }
+    if (foodOf(state) < foodWanted(season, heads)) {
+      const food = jobForAct(state, actor, "forage", THREAT_SCORE.winter, "laying in food for winter", leash);
+      if (food) extra.push(food);
+    }
+    if (woodOf(state) < woodWanted(season, heads)) {
+      const logs = jobForAct(state, actor, "chop", THREAT_SCORE.winter - 1, "laying in wood for winter", leash);
+      if (logs) extra.push(logs);
     }
   }
   return extra.length ? [...kept, ...extra] : kept;
