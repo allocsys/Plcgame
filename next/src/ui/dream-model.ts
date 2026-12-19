@@ -3,10 +3,9 @@
 // waits and lands on waking. Mirrors the checks in sim/nudge.ts (it never
 // decides: the sim re-validates the command). Pure: state in, plain data out.
 import { dreamRefusal, dreamsOdd } from "../rules/dream-nudge.ts";
-import { signable } from "../rules/signs.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
-import { KIND_LABEL } from "./sign-model.ts";
+import { thingsNear } from "./near-things.ts";
 
 export const DREAM_LIST_MAX = 3;
 export const DREAM_RANGE = 14; // tiles from the sleeper a dream can reach for
@@ -38,17 +37,9 @@ export function dreamModel(state: SimState): DreamModel {
   const sinceLast = parasite.lastDream === null ? null : state.step - parasite.lastDream;
   const reason = host.mind.discovery.open !== null ? "he is waiting for your answer"
     : dreamRefusal("do", sinceLast);
-  const near: { id: number; kind: string; distance: number }[] = [];
-  for (const entity of state.entities) {
-    const kind = String(entity.kind);
-    if (!signable(kind)) continue;
-    const distance = Math.hypot(entity.x - host.x, entity.y - host.y);
-    if (distance <= DREAM_RANGE) near.push({ id: entity.id, kind, distance });
-  }
-  near.sort((a, b) => a.distance - b.distance || a.id - b.id);
-  const options = near.slice(0, DREAM_LIST_MAX).map((n): DreamOption => ({
+  const options = thingsNear(state, DREAM_RANGE, DREAM_LIST_MAX).map((n): DreamOption => ({
     id: n.id,
-    label: KIND_LABEL[n.kind] ?? n.kind,
+    label: n.label,
     command: { kind: "nudge", actor: host.id, nudge: "do", target: n.id },
   }));
   return { hasHost: true, asleep: true, waiting, reason, odd, options };
