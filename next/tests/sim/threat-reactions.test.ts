@@ -8,7 +8,7 @@ import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts
 import { daylightAtStep, seasonAtStep } from "../../src/rules/weather.ts";
 import type { Job } from "../../src/sim/party-ai.ts";
 import { campCentre } from "../../src/sim/party-ai.ts";
-import type { ActorState, SimState } from "../../src/sim/state.ts";
+import type { SimState } from "../../src/sim/state.ts";
 import { allocateId, makeEntity } from "../../src/sim/state.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { tendDone, threatNotes, threatPass } from "../../src/sim/threats.ts";
@@ -192,9 +192,11 @@ test("same state gives the same list", () => {
 test("the storm warning is one camp line, once", () => {
   const p = partyAt(() => true);
   const seed = p.state.seed;
+  const COARSE = 100;
   let start = -1;
-  for (let s = 1; s < 90 * STEPS_PER_DAY && start < 0; s += 1) {
-    if (stormWarningStarts(seed, s)) start = s;
+  for (let s = COARSE; s < 90 * STEPS_PER_DAY && start < 0; s += COARSE) {
+    if (stormAt(seed, s - COARSE) !== null || stormAt(seed, s) === null) continue;
+    for (let t = s - COARSE + 1; t <= s && start < 0; t++) if (stormWarningStarts(seed, t)) start = t;
   }
   assert.ok(start > 0, "a warning starts somewhere in the first season");
   const said = (step: number): string[] => {
