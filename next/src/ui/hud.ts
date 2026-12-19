@@ -21,6 +21,8 @@ import {
 } from "./model.ts";
 import { renderJournal, statusLines } from "./hud-director.ts";
 import { renderMenuSheet } from "./hud-menu.ts";
+import { renderVoiceSheet } from "./hud-voice.ts";
+import { voiceModel } from "./voice-model.ts";
 import { tagFeed } from "./feed-tag.ts";
 import { createToasts } from "./hud-toast.ts";
 import {
@@ -43,8 +45,9 @@ import "./hud.css";
 import "./hud-rail.css";
 import "./hud-bag.css";
 import "./hud-mind.css";
+import "./hud-voice.css";
 
-export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
+export type SheetName = "bag" | "craft" | "party" | "voice" | "journal" | "menu";
 
 export interface HudCallbacks {
   onCommand(command: Command): void;
@@ -81,6 +84,7 @@ const SHEETS: { name: SheetName; label: string }[] = [
   { name: "bag", label: "Bag" },
   { name: "craft", label: "Craft" },
   { name: "party", label: "Party" },
+  { name: "voice", label: "Voice" },
   { name: "journal", label: "Journal" },
   { name: "menu", label: "Menu" },
 ];
@@ -240,6 +244,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
       sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.(), state.parasite.difficulty] : null,
       sheet === "party" ? [partySheetSignature(state), partyView.focus] : null,
+      sheet === "voice" ? voiceModel(state) : null,
     ]);
     if (signature === sheetSignature) return;
     sheetSignature = signature;
@@ -268,6 +273,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         sheetSignature = "";
         if (lastState) renderSheet(lastState);
       });
+    } else if (sheet === "voice") {
+      renderVoiceSheet(sheetBody, state, cb.onCommand, rowButton);
     } else if (sheet === "journal") {
       renderJournal(sheetBody, state, feed, cb.onSay, rowButton);
       if (sayDraft || sayFocused) {

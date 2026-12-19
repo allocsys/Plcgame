@@ -1,0 +1,9 @@
+/* Voice sheet: level progress bar. */
+.hud-voice-track {
+  height: 5px;
+  margin: 2px 0 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.hud-voice-fill { display: block; height: 100%; background: #9fc4e8; }
