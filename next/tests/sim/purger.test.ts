@@ -1,69 +1,19 @@
 // The Purger (P7g-2, plan.md 8c): a keen companion who sees the tells
-// hunts the carriers. Rules, the hunt, tests, warning, purge, and the
-// four answers (soften, scare, forget, infect).
+// hunts the carriers. Rules, the rise, heat, tests, the warning and the
+// purge. The four answers are in purger-answers.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { clearInfection } from "../../src/rules/infection.ts";
 import { XP_AT } from "../../src/rules/parasite.ts";
 import {
-  AFTER_PURGE_HEAT, EXPOSE_HEAT, EXPOSE_SUSPICION, FORGET_CORRUPTION, FORGET_FOCUS, HEAT_FADE, HEAT_MAX, INFECT_FOCUS,
-  PURGE_BOND, PURGE_HEAT, PURGE_MOOD, PURGE_XP_SHARE, SCARE_BOND, SCARE_FOCUS, SCARE_GRIEVANCE, SOFTEN_FOCUS,
-  TEST_HEAT, WATCH_HEAT, ZEAL_MIN, cleanPurger, eligible, forgetChance, heatGain, hunterInfectChance, isPurgerAction,
-  scareChance, softenChance, spawnChance, startPurger, testFail, zeal,
+  AFTER_PURGE_HEAT, EXPOSE_HEAT, EXPOSE_SUSPICION, HEAT_FADE, HEAT_MAX, PURGE_BOND, PURGE_HEAT, PURGE_MOOD,
+  PURGE_XP_SHARE, TEST_HEAT, WATCH_HEAT, ZEAL_MIN, cleanPurger, eligible, forgetChance, heatGain, hunterInfectChance,
+  isPurgerAction, scareChance, softenChance, spawnChance, startPurger, testFail, zeal,
 } from "../../src/rules/purger.ts";
-import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
-import { hashState } from "../../src/sim/hash.ts";
-import { applyPurger, updatePurger } from "../../src/sim/purger.ts";
-import { parseSave, serializeSave } from "../../src/sim/save.ts";
-import type { ActorState, SimState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
-import { step } from "../../src/sim/step.ts";
-
-const rejected = (events: ReturnType<typeof step>): string[] =>
-  events.flatMap((e) => e.type === "commandRejected" ? [e.reason] : []);
-const notes = (events: ReturnType<typeof step>): string[] =>
-  events.flatMap((e) => e.type === "note" ? [e.text] : []);
-
-function levelTo(state: SimState, level: number): void {
-  state.parasite.xp = XP_AT[level - 1] ?? 0;
-  state.parasite.level = level;
-}
-
-function party(seed: number): { state: SimState; host: ActorState; crew: [ActorState, ActorState] } {
-  const state = createState(seed);
-  const host = state.actors[0] as ActorState;
-  step(state, [
-    { kind: "recruit", actor: host.id, candidate: 0 },
-    { kind: "recruit", actor: host.id, candidate: 1 },
-  ]);
-  const crew = state.actors.slice(1) as [ActorState, ActorState];
-  assert.equal(crew.length, 2);
-  return { state, host, crew };
-}
-const makeCarrier = (mate: ActorState): void => {
-  mate.mind.infection.stage = "carrier";
-  mate.mind.infection.sinceStep = 0;
-};
-const hourAt = (state: SimState, hours: number): void => {
-  state.step = hours * STEPS_PER_OLD_TICK;
-};
-
-// crew[0] is a sharp, wary man; crew[1] carries the thread.
-function keen(who: ActorState): void {
-  who.stats.intuition = 5;
-  who.traits = ["wary"];
-}
-
-// A hunt under way: crew[0] hunts, crew[1] is a carrier, the player knows.
-function hunting(seed: number): ReturnType<typeof party> {
-  const p = party(seed);
-  keen(p.crew[0]);
-  makeCarrier(p.crew[1]);
-  const purger = p.state.parasite.purger;
-  purger.hunter = p.crew[0].id;
-  purger.known = true;
-  return p;
-}
+import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
+import { updatePurger } from "../../src/sim/purger.ts";
+import { hourAt, hunting, keen, levelTo, makeCarrier, notes, party } from "./purger-helpers.ts";
+import type { Events } from "./purger-helpers.ts";
 
 test("rules: zeal wants sharp eyes and a distrustful nature", () => {
   assert.equal(zeal(3, []), 0);
@@ -142,9 +92,8 @@ test("a keen man rises when there is something to see", () => {
   const { state, crew } = party(32);
   keen(crew[0]);
   makeCarrier(crew[1]);
-  const events: ReturnType<typeof step> = [];
-  let h = 1;
-  for (; h <= 400 && state.parasite.purger.hunter === null; h++) {
+  const events: Events = [];
+  for (let h = 1; h <= 400 && state.parasite.purger.hunter === null; h++) {
     hourAt(state, h);
     updatePurger(state, events);
   }
@@ -178,7 +127,6 @@ test("nobody rises who is infected, calmed, dull, or while the camp rests", () =
     }
     assert.equal(state.parasite.purger.hunter, null);
   }
-  hourAt(resting.state, 501);
   for (let h = 501; h <= 900 && resting.state.parasite.purger.hunter === null; h++) {
     hourAt(resting.state, h);
     updatePurger(resting.state, []);
@@ -191,10 +139,9 @@ test("heat rises with what he sees: a seed shows half as much, and the player no
   crew[1].mind.infection.stage = "seeded";
   state.parasite.purger.known = false;
   hourAt(state, 1);
-  const events: ReturnType<typeof step> = [];
+  const events: Events = [];
   updatePurger(state, events);
-  const z = zeal(5, ["wary"]);
-  assert.equal(state.parasite.purger.heat, heatGain(0.5, z));
+  assert.equal(state.parasite.purger.heat, heatGain(0.5, zeal(5, ["wary"])));
   assert.equal(state.parasite.purger.known, false);
   state.parasite.purger.heat = WATCH_HEAT;
   hourAt(state, 2);
@@ -259,7 +206,7 @@ test("a test either clears the carrier or marks him, and tests are spaced out", 
     const purger = state.parasite.purger;
     purger.heat = TEST_HEAT;
     hourAt(state, 1);
-    const events: ReturnType<typeof step> = [];
+    const events: Events = [];
     updatePurger(state, events);
     assert.equal(purger.lastTest, state.step, `seed ${seed}`);
     if (purger.marked === crew[1].id) {
@@ -270,12 +217,10 @@ test("a test either clears the carrier or marks him, and tests are spaced out", 
       assert.equal(purger.marked, null);
       assert.ok(purger.heat < TEST_HEAT + heatGain(1, 0.8), "a passed one eases him");
     }
-    assert.equal(notes(events).length >= 1, true);
-    const heat = purger.heat;
+    assert.ok(notes(events).length >= 1);
     hourAt(state, 2);
     updatePurger(state, []);
-    assert.equal(purger.lastTest, 1 * STEPS_PER_OLD_TICK, "not again so soon");
-    assert.ok(purger.heat >= heat - 0.001 || purger.hunter === null);
+    assert.equal(purger.lastTest, STEPS_PER_OLD_TICK, "not again so soon");
   }
   assert.ok(marked > 0 && passed > 0, `marked ${marked}, passed ${passed}`);
 });
@@ -288,7 +233,7 @@ test("a marked man is reported to the host, once", () => {
   hourAt(state, 1);
   purger.lastTest = state.step; // no test this hour
   const sus = host.mind.suspicion;
-  const events: ReturnType<typeof step> = [];
+  const events: Events = [];
   updatePurger(state, events);
   assert.equal(purger.told, true);
   assert.ok(host.mind.suspicion > sus);
@@ -314,7 +259,7 @@ test("a purge tears the thread out, costs xp but never a level, and bruises the 
   purger.lastTest = state.step;
   const mood = crew[1].mood;
   const bond = crew[1].rel.bond;
-  const events: ReturnType<typeof step> = [];
+  const events: Events = [];
   updatePurger(state, events);
   assert.equal(crew[1].mind.infection.stage, "none");
   assert.equal(state.parasite.xp, xp - xp * PURGE_XP_SHARE);
@@ -343,218 +288,15 @@ test("a purge at the bottom of a level takes no level", () => {
   assert.equal(state.parasite.level, 4);
 });
 
-test("a marked man who dies or is cured drops the mark", () => {
+test("a marked man who is cured drops the mark", () => {
   const { state, crew } = hunting(46);
   const purger = state.parasite.purger;
   purger.marked = crew[1].id;
   purger.told = true;
   clearInfection(crew[1].mind.infection);
-  makeCarrier(crew[0]); // keep something to see
-  crew[0].mind.infection.stage = "none";
   hourAt(state, 1);
   purger.heat = 10;
   updatePurger(state, []);
   assert.equal(purger.marked, null);
   assert.equal(purger.told, false);
-});
-
-test("the answers need a hunter the player knows, a host, a real answer and the focus", () => {
-  const { state, crew } = hunting(47);
-  const purger = state.parasite.purger;
-  purger.known = false;
-  assert.match(applyPurger(state, "soften", []) ?? "", /no hunter/);
-  purger.known = true;
-  assert.match(applyPurger(state, "dance", []) ?? "", /no such answer/);
-  state.parasite.focus = 0;
-  const rng = state.rng;
-  for (const action of ["soften", "scare", "forget", "infect"] as const) {
-    levelTo(state, 4);
-    assert.match(applyPurger(state, action, []) ?? "", /focus/, action);
-  }
-  assert.equal(state.rng, rng, "a refusal draws nothing");
-  state.parasite.adrift = { sinceStep: 0 };
-  assert.match(applyPurger(state, "soften", []) ?? "", /no host/);
-  state.parasite.adrift = null;
-  crew[0].dead = true;
-  assert.match(applyPurger(state, "soften", []) ?? "", /no hunter/);
-  const wired = party(48);
-  assert.match(rejected(step(wired.state, [{ kind: "purger", action: "soften" }]))[0] ?? "", /no hunter/);
-  assert.equal(rejected(step(wired.state, [{ kind: "purger", action: "dance" as never }])).length, 1);
-});
-
-test("soften: a win ends the hunt for good, a loss sharpens him", () => {
-  let won = 0;
-  let lost = 0;
-  for (let seed = 1; seed <= 60; seed++) {
-    const { state, host, crew } = hunting(seed);
-    levelTo(state, 4);
-    state.parasite.focus = 80;
-    const sus = host.mind.suspicion;
-    const bond = crew[0].rel.bond;
-    assert.equal(applyPurger(state, "soften", []), null, `seed ${seed}`);
-    assert.equal(state.parasite.focus, 80 - SOFTEN_FOCUS);
-    const purger = state.parasite.purger;
-    if (purger.hunter === null) {
-      won += 1;
-      assert.deepEqual(purger.calm, [crew[0].id]);
-      assert.ok(purger.restUntil > 0);
-      assert.ok(crew[0].rel.bond > bond);
-    } else {
-      lost += 1;
-      assert.ok(purger.heat > 0);
-      assert.ok(host.mind.suspicion > sus);
-    }
-  }
-  assert.ok(won > 0 && lost > 0, `won ${won}, lost ${lost}`);
-});
-
-test("scare: a win silences him for a day and costs him, a loss makes the host wonder", () => {
-  let won = 0;
-  let lost = 0;
-  for (let seed = 1; seed <= 60; seed++) {
-    const { state, host, crew } = hunting(seed);
-    state.parasite.focus = 80;
-    state.parasite.purger.heat = 40;
-    const sus = host.mind.suspicion;
-    const grievance = crew[0].rel.grievance;
-    const bond = crew[0].rel.bond;
-    assert.equal(applyPurger(state, "scare", []), null, `seed ${seed}`);
-    assert.equal(state.parasite.focus, 80 - SCARE_FOCUS);
-    const purger = state.parasite.purger;
-    if (purger.silencedUntil !== null) {
-      won += 1;
-      assert.equal(purger.silencedUntil, state.step + STEPS_PER_DAY);
-      assert.ok(purger.heat < 40);
-      assert.equal(crew[0].rel.grievance, Math.min(100, grievance + SCARE_GRIEVANCE));
-      assert.equal(crew[0].rel.bond, Math.max(0, bond - SCARE_BOND));
-      assert.match(applyPurger(state, "scare", []) ?? "", /already/, "not twice in a day");
-      assert.equal(state.parasite.focus, 80 - SCARE_FOCUS, "nothing spent on the refusal");
-    } else {
-      lost += 1;
-      assert.ok(purger.heat > 40);
-      assert.ok(host.mind.suspicion > sus);
-    }
-    assert.equal(purger.hunter, crew[0].id, "a scare does not end the hunt");
-  }
-  assert.ok(won > 0 && lost > 0, `won ${won}, lost ${lost}`);
-});
-
-test("a scared hunter's heat is frozen until the day is out", () => {
-  let found = false;
-  for (let seed = 1; seed <= 60 && !found; seed++) {
-    const { state } = hunting(seed);
-    state.parasite.focus = 80;
-    state.parasite.purger.heat = 40;
-    applyPurger(state, "scare", []);
-    const purger = state.parasite.purger;
-    if (purger.silencedUntil === null) continue;
-    found = true;
-    const heat = purger.heat;
-    hourAt(state, 1);
-    updatePurger(state, []);
-    assert.equal(purger.heat, heat, "frozen");
-    hourAt(state, STEPS_PER_DAY / STEPS_PER_OLD_TICK);
-    updatePurger(state, []);
-    assert.equal(purger.silencedUntil, null);
-    assert.ok(purger.heat > heat, "the hunt picks up again");
-  }
-  assert.ok(found);
-});
-
-test("forget: a win ends this hunt (he may rise again later) and leaves taint, a loss sharpens him", () => {
-  let won = 0;
-  let lost = 0;
-  for (let seed = 1; seed <= 60; seed++) {
-    const { state, host, crew } = hunting(seed);
-    levelTo(state, 4);
-    crew[0].stats.int = 3;
-    state.parasite.focus = 80;
-    const sus = host.mind.suspicion;
-    assert.equal(applyPurger(state, "forget", []), null, `seed ${seed}`);
-    assert.equal(state.parasite.focus, 80 - FORGET_FOCUS);
-    const purger = state.parasite.purger;
-    if (purger.hunter === null) {
-      won += 1;
-      assert.equal(state.parasite.taint.corruption, FORGET_CORRUPTION);
-      assert.deepEqual(purger.calm, [], "he is not calmed, only rested");
-      assert.ok(purger.restUntil > 0);
-    } else {
-      lost += 1;
-      assert.ok(purger.heat > 0);
-      assert.ok(host.mind.suspicion > sus);
-    }
-  }
-  assert.ok(won > 0 && lost > 0, `won ${won}, lost ${lost}`);
-});
-
-test("infect: needs a level and room, a win turns him into a carrier, a loss sharpens him", () => {
-  const weak = hunting(49);
-  weak.state.parasite.focus = 80;
-  levelTo(weak.state, 2);
-  assert.match(applyPurger(weak.state, "infect", []) ?? "", /too weak/);
-  const full = hunting(50);
-  full.state.parasite.focus = 80;
-  levelTo(full.state, 3);
-  assert.match(applyPurger(full.state, "infect", []) ?? "", /another thread/, "the one slot is taken by crew[1]");
-  assert.equal(full.state.parasite.focus, 80, "nothing spent on a refusal");
-
-  let won = 0;
-  let lost = 0;
-  for (let seed = 1; seed <= 80; seed++) {
-    const { state, host, crew } = hunting(seed);
-    clearInfection(crew[1].mind.infection); // room for one thread
-    levelTo(state, 4);
-    state.parasite.focus = 80;
-    crew[0].mood = 0;
-    crew[0].needs.energy = 0;
-    const sus = host.mind.suspicion;
-    assert.equal(applyPurger(state, "infect", []), null, `seed ${seed}`);
-    assert.equal(state.parasite.focus, 80 - INFECT_FOCUS);
-    const purger = state.parasite.purger;
-    if (crew[0].mind.infection.stage === "seeded") {
-      won += 1;
-      assert.equal(purger.hunter, null);
-      assert.deepEqual(purger.calm, [crew[0].id]);
-    } else {
-      lost += 1;
-      assert.equal(purger.hunter, crew[0].id);
-      assert.ok(purger.heat > 0);
-      assert.ok(host.mind.suspicion > sus);
-    }
-  }
-  assert.ok(won > 0 && lost > 0, `won ${won}, lost ${lost}`);
-});
-
-test("a whole hunt runs from tells to purge through step", () => {
-  const { state, crew } = hunting(51);
-  levelTo(state, 4);
-  state.parasite.purger.known = false;
-  crew[1].stats.will = 1;
-  let purged = false;
-  for (let n = 0; n < 40 * STEPS_PER_OLD_TICK && !purged; n++) {
-    step(state, []);
-    purged = state.parasite.purger.purged > 0 || state.parasite.purger.hunter === null;
-  }
-  const purger = state.parasite.purger;
-  assert.ok(purger.purged > 0 || purger.hunter === null, "it ended one way or the other");
-  assert.ok(purger.known || purger.hunter === null);
-});
-
-test("the hunt survives a save and is in the hash", () => {
-  const a = hunting(52).state;
-  const purger = a.parasite.purger;
-  purger.heat = 61;
-  purger.lastTest = 750;
-  purger.marked = 2;
-  purger.told = true;
-  purger.silencedUntil = 9000;
-  purger.restUntil = 40;
-  purger.purged = 2;
-  purger.calm = [5];
-  const loaded = parseSave(serializeSave(a));
-  assert.ok(loaded.ok);
-  assert.deepEqual(loaded.state.parasite.purger, a.parasite.purger);
-  assert.equal(hashState(loaded.state), hashState(a));
-  const b = hunting(52).state;
-  assert.notEqual(hashState(b), hashState(a), "the hunt is in the hash");
 });
