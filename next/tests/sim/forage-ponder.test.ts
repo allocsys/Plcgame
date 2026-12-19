@@ -94,9 +94,9 @@ test("ponder: words follow temperament and the source that suits him", () => {
 
 test("ponder: an old save without a forage mind loads clear, and a saved one persists", () => {
   assert.deepEqual(cleanForageMind(undefined), startForageMind());
-  assert.deepEqual(cleanForageMind({ pondering: "yes" }), { pondering: false });
+  assert.deepEqual(cleanForageMind({ pondering: "yes" }), { pondering: false, memory: {} });
   assert.equal(cleanForageMind({ pondering: true }).pondering, true);
-  const saved = { ...startMind(), forage: { pondering: true } };
+  const saved = { ...startMind(), forage: { pondering: true, memory: {} } };
   assert.equal(cleanMind(JSON.parse(JSON.stringify(saved))).forage.pondering, true);
   const old: Record<string, unknown> = JSON.parse(JSON.stringify(startMind()));
   delete old.forage;
