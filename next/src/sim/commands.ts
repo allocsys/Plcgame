@@ -7,6 +7,7 @@ import type { NudgeKind } from "../rules/mind.ts";
 import type { Approach } from "../rules/discovery.ts";
 import type { VoiceTone } from "../rules/tone.ts";
 import type { Branch } from "../rules/branches.ts";
+import type { RivalAction } from "../rules/rival.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -81,6 +82,9 @@ export type Command =
   // The voice walks a path at level 3, 6 or 9 (plan.md 8c, Branches). tier
   // is 0, 1 or 2. No actor.
   | { kind: "branch"; tier: number; branch: Branch }
+  // The Rival voice (plan.md 8c): on/off is the setting (off by default);
+  // the other four are the answers once a second voice is known. No actor.
+  | { kind: "rival"; action: RivalAction }
   // The voice stirs a real thing near the host (plan.md 8c, Signs). No actor.
   | { kind: "sign"; target: EntityId }
   // The voice sends the carrier dog to a point (x, y) or a thing (target)
