@@ -13,6 +13,7 @@ import { resolveCrisis } from "./crisis.ts";
 import { applyLeap } from "./adrift.ts";
 import { applyBranch } from "./branches.ts";
 import { applyRival } from "./rival.ts";
+import { applyPurger } from "./purger.ts";
 import { applyNudge } from "./nudge.ts";
 import { collectBlocked } from "./debt.ts";
 import { applyTone } from "./parasite.ts";
@@ -81,10 +82,11 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     else applyCommand(state, command.order, events);
     return;
   }
-  if (command.kind === "leap" || command.kind === "sign" || command.kind === "dogErrand" || command.kind === "tone" || command.kind === "branch" || command.kind === "rival") {
+  if (command.kind === "leap" || command.kind === "sign" || command.kind === "dogErrand" || command.kind === "tone" || command.kind === "branch" || command.kind === "rival" || command.kind === "purger") {
     const why = command.kind === "leap" ? applyLeap(state, command.target, events)
       : command.kind === "branch" ? applyBranch(state, command.tier, command.branch, events)
       : command.kind === "rival" ? applyRival(state, command.action, events)
+      : command.kind === "purger" ? applyPurger(state, command.action, events)
       : command.kind === "sign" ? applySign(state, command.target, events)
       : command.kind === "dogErrand" ? applyDogErrand(state, command, events)
       : applyTone(state, command.tone, events);
