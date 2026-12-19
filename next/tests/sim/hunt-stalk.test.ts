@@ -1,13 +1,15 @@
-// HUNT-CHASE: a hunt with no bow starts as a stalk from a few tiles out and
-// the hunter creeps in while the strike is lined up; game already bolting
-// is chased, not shot at.
+// HUNT-CHASE / HUNT-TUNE: a hunt with no bow starts as a stalk, from
+// further out the better he sneaks, and the hunter creeps in while the
+// strike is lined up; game already bolting is chased, not shot at.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { skillLevelFromXp } from "../../src/rules/actions.ts";
 import { HUNT_REACH, HUNT_STALK_RANGE } from "../../src/rules/entities.ts";
 import { passable } from "../../src/rules/terrain.ts";
 import { distanceTo } from "../../src/sim/context.ts";
+import { stalkRangeOf } from "../../src/sim/ranged.ts";
 import { nextFloat } from "../../src/sim/rng.ts";
-import type { EntityState, SimState } from "../../src/sim/state.ts";
+import type { ActorState, EntityState, SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
@@ -23,6 +25,13 @@ function luckyRng(): number {
     if (nextFloat(holder) < 0.02) return seed;
   }
   throw new Error("no lucky seed");
+}
+
+// Give the hero just enough sneaking xp for this level.
+function sneaker(hero: ActorState, level: number): void {
+  let xp = 0;
+  while (skillLevelFromXp(xp) < level) xp += 5;
+  hero.skillXp.sneaking = xp;
 }
 
 function calm(state: SimState): void {
@@ -45,12 +54,37 @@ function spotAt(state: SimState, deer: EntityState, dist: number): { x: number; 
   throw new Error("no clear line to the deer");
 }
 
-test("a hunt with no bow starts from stalking range and the hunter creeps in", () => {
+test("the stalking range grows with sneaking, from arm's length up to the cap", () => {
+  const state = createState(7);
+  const hero = state.actors[0];
+  assert.ok(hero);
+  assert.equal(stalkRangeOf(hero), HUNT_REACH, "a novice starts at arm's length");
+  sneaker(hero, 2);
+  assert.ok(stalkRangeOf(hero) > HUNT_REACH);
+  sneaker(hero, 20);
+  assert.equal(stalkRangeOf(hero), HUNT_STALK_RANGE);
+});
+
+test("a novice cannot start a stalk from a few tiles out", () => {
   const state = createState(7);
   const deer = deerOf(state);
   const hero = state.actors[0];
   assert.ok(hero);
-  const spot = spotAt(state, deer, HUNT_STALK_RANGE - 0.3);
+  const spot = spotAt(state, deer, HUNT_REACH + 1);
+  hero.x = spot.x;
+  hero.y = spot.y;
+  calm(state);
+  const events = step(state, [{ kind: "doAction", actor: hero.id, action: "hunt", target: deer.id }]);
+  assert.ok(events.some((e) => e.type === "commandRejected"), "out of range for a novice");
+});
+
+test("a sneaking hunter starts the stalk from further out and creeps in", () => {
+  const state = createState(7);
+  const deer = deerOf(state);
+  const hero = state.actors[0];
+  assert.ok(hero);
+  sneaker(hero, 3);
+  const spot = spotAt(state, deer, stalkRangeOf(hero) - 0.3);
   hero.x = spot.x;
   hero.y = spot.y;
   calm(state);
