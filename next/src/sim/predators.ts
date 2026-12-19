@@ -22,6 +22,7 @@ import { isNightAtStep, seasonAtStep, wxAtStep } from "../rules/weather.ts";
 import { nearLitFire, tileCodeAt } from "./context.ts";
 import { coverFor, lookoutNear } from "./camp.ts";
 import { dogEntity } from "./effects-gear.ts";
+import { dogErrandStep } from "./dog-host.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
@@ -159,6 +160,8 @@ function updateDog(state: SimState, events: SimEvent[]): void {
     note(events, hero, `${dog.name} dies of his wounds. You bury him by the camp.`);
     return;
   }
+  // An errand from the voice (P7f-3) beats following and wandering.
+  if (dogErrandStep(state, entity, events, (x, y, speed) => moveToward(state, entity, x, y, speed))) return;
   // Movement: follow at a trot, stay near the stay spot, wild keeps
   // a wary distance and wanders around where he appeared.
   if (dog.state === "tamed" && dog.following) {
