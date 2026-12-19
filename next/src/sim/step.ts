@@ -32,6 +32,7 @@ import { updateMood } from "./mood.ts";
 import { updatePartyCare } from "./party-care.ts";
 import { updateRelations } from "./relations.ts";
 import { updateForagePonder } from "./forage-ponder.ts";
+import { updateForageLearn } from "./forage-learn.ts";
 import { updateWantLife } from "./want-life.ts";
 import type { SimState } from "./state.ts";
 import { applyCommand, reject } from "./apply-command.ts";
@@ -80,6 +81,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateDogThread(state, events); // ... and may take in the tamed dog (P7f-3)
   updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
   updateWantLife(state, events); // a dream is lived out, a want goes stale (FLOW-6b)
+  updateForageLearn(state, events); // what each food source gave him is remembered (FORAGE-3)
   updateForagePonder(state, events); // the thinning berries come to mind once (FORAGE-1)
   updateFeeding(state, events); // strong feelings feed the voice a little (P7e-3)
   updateHive(state); // linked carriers share strain once a game hour (P7f-2)
