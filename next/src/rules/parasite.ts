@@ -14,6 +14,8 @@ import type { DogThread } from "./dog-host.ts";
 import { cleanFocus, focusCap } from "./focus.ts";
 import { CLASH_FIT } from "./mind.ts";
 import { cleanPurger, startPurger } from "./purger.ts";
+import { DEFAULT_DIFFICULTY, cleanDifficulty } from "./difficulty.ts";
+import type { Difficulty } from "./difficulty.ts";
 import type { PurgerState } from "./purger.ts";
 import { cleanRival, startRival } from "./rival.ts";
 import type { RivalState } from "./rival.ts";
@@ -76,10 +78,11 @@ export interface ParasiteState {
   purger: PurgerState; // a companion who hunts the carriers (P7g-2)
   guided: boolean; // a fresh game the app began: day-one pacing and the tutorial nudge (P8-1)
   taught: boolean; // the first thought has landed, so the lesson is over (P8-1)
+  difficulty: Difficulty; // how fast the host grows wary; normal unless the player sets it (P8-2)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false, difficulty: DEFAULT_DIFFICULTY };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -220,6 +223,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     purger: cleanPurger(raw.purger),
     guided: raw.guided === true,
     taught: raw.taught === true,
+    difficulty: cleanDifficulty(raw.difficulty),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
