@@ -1,7 +1,8 @@
 // The Voice sheet: what the parasite is, and what the player can set on
-// it. Sections for each part of the voice (tone, signs, paths, debt and
-// so on) are added here, each from its own file. DOM only; the model is
-// in voice-model.ts.
+// it. A header (level, progress, hosts), the tone switch, then four
+// collapsible groups (voice-groups.ts) holding the sections, each from
+// its own file. One group is open at a time. DOM only; the models are in
+// voice-model.ts and voice-groups.ts.
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { renderAnswers } from "./hud-voice-answers.ts";
@@ -14,8 +15,17 @@ import { renderSigns } from "./hud-voice-signs.ts";
 import { renderWants } from "./hud-voice-wants.ts";
 import { voiceModel } from "./voice-model.ts";
 import type { ToneModel } from "./voice-model.ts";
+import { defaultOpenGroup, levelLabel, voiceGroups } from "./voice-groups.ts";
+import type { VoiceGroup, VoiceGroupId } from "./voice-groups.ts";
+import { wantsModel } from "./wants-model.ts";
 
 type RowButton = (label: string, onClick: () => void, disabled?: boolean) => HTMLButtonElement;
+type Sections = (body: HTMLElement) => void;
+
+// Which group is open. undefined = not chosen yet (the first group that
+// wants an answer opens); null = the player closed them all. Kept here so
+// a rebuild of the sheet keeps the player's choice.
+let openGroup: VoiceGroupId | null | undefined;
 
 function el(tag: "div" | "p" | "span", className: string, text?: string): HTMLElement {
   const node = document.createElement(tag);
@@ -24,23 +34,84 @@ function el(tag: "div" | "p" | "span", className: string, text?: string): HTMLEl
   return node;
 }
 
-function renderTone(body: HTMLElement, tone: ToneModel, onCommand: (c: Command) => void, rowButton: RowButton): void {
-  body.append(el("p", "hud-empty", tone.firstChoice
-    ? "How does the voice speak? Choose a tone (the first choice is free)."
-    : `Tone: ${tone.options.find((o) => o.active)?.label ?? ""}`));
+function renderHeader(body: HTMLElement, state: SimState): void {
+  const model = voiceModel(state);
+  const label = levelLabel(model);
+  const top = el("div", "hud-voice-top");
+  top.append(el("span", "hud-voice-level", label.level), el("span", "hud-voice-hosts", label.hosts));
+  const track = el("div", "hud-voice-track");
+  const fill = el("span", "hud-voice-fill");
+  fill.style.width = `${Math.round(model.xpShare * 100)}%`;
+  track.append(fill);
+  body.append(top, track, el("p", "hud-voice-next", label.next));
+}
+
+function renderTone(body: HTMLElement, tone: ToneModel, onCommand: (c: Command) => void): void {
+  const card = el("div", "hud-voice-tone");
+  card.append(el("div", "hud-voice-tone-title", "Tone"));
+  const seg = el("div", "hud-seg");
   for (const option of tone.options) {
-    const row = el("div", "hud-row");
-    row.append(el("span", "hud-row-main", `${option.label} \u2014 ${option.info}`));
-    row.append(rowButton(option.active ? "Chosen" : "Choose",
-      () => onCommand({ kind: "tone", tone: option.tone }), option.active || !tone.canChange));
-    body.append(row);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "hud-seg-btn";
+    button.textContent = option.label;
+    button.classList.toggle("active", option.active);
+    button.disabled = !option.active && !tone.canChange;
+    button.addEventListener("click", () => {
+      if (!option.active) onCommand({ kind: "tone", tone: option.tone });
+    });
+    seg.append(button);
   }
-  if (tone.warn) body.append(el("p", "hud-row-sub", tone.warn));
-  if (!tone.canChange && tone.nextChangeLevel !== null) {
-    body.append(el("p", "hud-row-sub", `It can change again at level ${tone.nextChangeLevel}.`));
-  } else if (!tone.canChange) {
-    body.append(el("p", "hud-row-sub", "The tone is set for good."));
+  card.append(seg);
+  if (tone.firstChoice) {
+    card.append(el("p", "hud-row-sub", "How does the voice speak? The first choice is free."));
+    for (const option of tone.options) card.append(el("p", "hud-voice-info", `${option.label}: ${option.info}`));
+  } else {
+    const active = tone.options.find((o) => o.active);
+    if (active) card.append(el("p", "hud-voice-info", active.info));
+    if (tone.warn) card.append(el("p", "hud-row-sub", tone.warn));
+    if (!tone.canChange && tone.nextChangeLevel !== null) {
+      card.append(el("p", "hud-row-sub", `It can change again at level ${tone.nextChangeLevel}.`));
+    } else if (!tone.canChange) {
+      card.append(el("p", "hud-row-sub", "The tone is set for good."));
+    }
   }
+  body.append(card);
+}
+
+function renderGroups(body: HTMLElement, groups: VoiceGroup[], sections: Record<VoiceGroupId, Sections>): void {
+  if (openGroup === undefined || (openGroup !== null && !groups.some((g) => g.id === openGroup))) {
+    openGroup = defaultOpenGroup(groups);
+  }
+  const parts = new Map<VoiceGroupId, { head: HTMLButtonElement; content: HTMLElement }>();
+  const sync = (): void => {
+    for (const [id, part] of parts) {
+      const open = openGroup === id;
+      part.head.setAttribute("aria-expanded", String(open));
+      part.content.hidden = !open;
+    }
+  };
+  for (const group of groups) {
+    const wrap = el("div", "hud-vgroup");
+    const head = document.createElement("button");
+    head.type = "button";
+    head.className = "hud-vgroup-head";
+    const text = el("span", "hud-vgroup-text");
+    text.append(el("span", "hud-vgroup-title", group.title), el("span", "hud-row-sub", group.summary));
+    head.append(text);
+    if (group.attention) head.append(el("span", "hud-vgroup-dot"));
+    head.append(el("span", "hud-vgroup-chev"));
+    const content = el("div", "hud-vgroup-body");
+    sections[group.id](content);
+    head.addEventListener("click", () => {
+      openGroup = openGroup === group.id ? null : group.id;
+      sync();
+    });
+    parts.set(group.id, { head, content });
+    wrap.append(head, content);
+    body.append(wrap);
+  }
+  sync();
 }
 
 export function renderVoiceSheet(
@@ -50,23 +121,23 @@ export function renderVoiceSheet(
   rowButton: RowButton,
 ): void {
   const model = voiceModel(state);
-  body.append(el("p", "hud-empty",
-    `The voice \u2014 level ${model.level}${model.atCap ? " (the height of it)" : ""} \u00b7 ` +
-    `${model.hosts} host${model.hosts === 1 ? "" : "s"} carried` +
-    `${model.adrift ? " \u00b7 adrift" : ""}`));
-  const track = el("div", "hud-voice-track");
-  const fill = el("span", "hud-voice-fill");
-  fill.style.width = `${Math.round(model.xpShare * 100)}%`;
-  track.append(fill);
-  track.title = model.atCap ? "no higher to climb" : "progress to the next level";
-  body.append(track);
-  renderTone(body, model.tone, onCommand, rowButton);
-  renderWants(body, state);
-  renderSigns(body, state, onCommand, rowButton);
-  renderDreams(body, state, onCommand, rowButton);
-  renderOvershadow(body, state, onCommand, rowButton);
-  renderDebt(body, state, onCommand, rowButton);
-  renderDog(body, state, onCommand, rowButton);
-  renderPaths(body, state, onCommand, rowButton);
-  renderAnswers(body, state, onCommand, rowButton);
+  renderHeader(body, state);
+  renderTone(body, model.tone, onCommand);
+  const sections: Record<VoiceGroupId, Sections> = {
+    wants: (b) => renderWants(b, state),
+    stir: (b) => {
+      renderSigns(b, state, onCommand, rowButton);
+      renderDreams(b, state, onCommand, rowButton);
+      renderOvershadow(b, state, onCommand, rowButton);
+    },
+    owed: (b) => {
+      renderDebt(b, state, onCommand, rowButton);
+      renderDog(b, state, onCommand, rowButton);
+    },
+    paths: (b) => {
+      renderPaths(b, state, onCommand, rowButton);
+      renderAnswers(b, state, onCommand, rowButton);
+    },
+  };
+  renderGroups(body, voiceGroups(model, wantsModel(state)), sections);
 }
