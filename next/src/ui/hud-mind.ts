@@ -2,6 +2,7 @@
 // eye that opens as he gets closer to noticing the voice. No numbers
 // (open question 1). Hidden while there is nothing to show, so a game
 // without nudges never sees it. DOM only.
+import { focusCap } from "../rules/focus.ts";
 import { stageOf, strainBand } from "../rules/mind.ts";
 import type { StrainBand } from "../rules/mind.ts";
 
@@ -10,6 +11,9 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 export interface MindGauge {
   readonly element: HTMLElement;
   set(strain: number, suspicion: number): void;
+  // The voice's own pool (P7d-1): a thin bar that shows only while it is
+  // not full, so a game that never spends focus never sees it.
+  setFocus(focus: number, level: number): void;
 }
 
 // Eye opening by stage 1..4: shut line, slit, half, wide.
@@ -39,6 +43,18 @@ export function gaugeModel(strain: number, suspicion: number): GaugeModel {
   };
 }
 
+export interface FocusModel { share: number; shown: boolean; title: string }
+
+// The focus bar for a pool and a level: a share 0..1 of the cap, hidden
+// while the pool is full. The label carries no numbers.
+export function focusModel(focus: number, level: number): FocusModel {
+  const cap = focusCap(level);
+  const share = cap > 0 ? Math.min(1, Math.max(0, focus / cap)) : 0;
+  const shown = share < 1;
+  const title = share <= 0 ? "focus spent" : share < 0.34 ? "focus low" : "focus recovering";
+  return { share, shown, title };
+}
+
 export function createMindGauge(): MindGauge {
   const element = document.createElement("div");
   element.className = "hud-mind";
@@ -50,9 +66,18 @@ export function createMindGauge(): MindGauge {
   const lid = node("ellipse", { cx: "12", cy: "7", rx: "10", ry: "0.8", class: "hud-mind-lid" });
   const pupil = node("circle", { cx: "12", cy: "7", r: "2.2", class: "hud-mind-pupil" });
   eye.append(lid, pupil);
-  element.append(head, eye);
+  const focusTrack = document.createElement("span");
+  focusTrack.className = "hud-mind-focus";
+  const focusFill = document.createElement("span");
+  focusFill.className = "hud-mind-focus-fill";
+  focusTrack.append(focusFill);
+  focusTrack.hidden = true;
+  element.append(head, eye, focusTrack);
 
   let signature = "";
+  let quietNow = true;
+  let focusQuiet = true;
+  let focusSignature = "";
   return {
     element,
     set(strain, suspicion) {
@@ -60,7 +85,8 @@ export function createMindGauge(): MindGauge {
       const next = `${band}|${stage}`;
       if (next === signature) return;
       signature = next;
-      element.hidden = quiet;
+      quietNow = quiet;
+      element.hidden = quietNow && focusQuiet;
       head.dataset.band = band;
       head.hidden = band === "clear";
       eye.style.display = stage === 1 ? "none" : "";
@@ -69,6 +95,17 @@ export function createMindGauge(): MindGauge {
       element.dataset.stage = String(stage);
       element.title = title;
       element.setAttribute("aria-label", element.title);
+    },
+    setFocus(focus, level) {
+      const model = focusModel(focus, level);
+      const next = `${Math.round(model.share * 20)}|${model.shown}`;
+      if (next === focusSignature) return;
+      focusSignature = next;
+      focusQuiet = !model.shown;
+      focusTrack.hidden = focusQuiet;
+      element.hidden = quietNow && focusQuiet;
+      focusFill.style.width = `${Math.round(model.share * 100)}%`;
+      focusTrack.title = model.title;
     },
   };
 }
