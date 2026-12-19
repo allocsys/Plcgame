@@ -197,6 +197,9 @@ export const DEFER_WINDOW_STEPS = 600;
 // with his nature (fit under CLASH_FIT) +2 to +6, x1.5 once pounding.
 export const RESIST_SUSPICION = 2;
 export const REPEAT_SUSPICION = 1;
+// Pushing on after his head says no (strain at the refusal line): each
+// refused thought still stirs him (plan.md 6, "insisting after a refusal").
+export const WALL_SUSPICION = 0.5;
 export const CLASH_FIT = 0.3;
 export const CLASH_MIN = 2;
 export const CLASH_MAX = 6;
