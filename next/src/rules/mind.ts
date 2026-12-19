@@ -43,6 +43,10 @@ export type StrainBand = "clear" | "headache" | "pounding" | "refusing";
 export const STRAIN_HEADACHE = 30;
 export const STRAIN_POUNDING = 60;
 export const STRAIN_REFUSE = 85;
+// At full strain he collapses and sleeps where he stands (plan.md 5),
+// and whoever sees it wonders: the same spike as an overshadow.
+export const STRAIN_COLLAPSE = MIND_MAX;
+export const COLLAPSE_SUSPICION = 15;
 
 // Per game hour: strain heals while he is left alone, faster asleep,
 // and half as fast within an hour of any nudge. Suspicion fades slowly.
