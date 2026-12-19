@@ -115,6 +115,8 @@ export function whisperWheel(hero: ActorState, back: Wheel): Wheel {
 export function selfWheel(hero: ActorState, whisper = false): Wheel {
   if (hero.dead) return { title: "You", items: [] };
   if (hero.asleep) {
+    // As a host (whisper on) Wake is the action strip's button: one home.
+    if (whisper) return { title: "You", items: [] };
     return {
       title: "You",
       items: [{ id: "wake", label: "Wake", command: { kind: "stop", actor: hero.id } }],
@@ -123,18 +125,21 @@ export function selfWheel(hero: ActorState, whisper = false): Wheel {
   const items: WheelItem[] = [
     { id: "sleep", label: "Sleep", command: { kind: "sleep", actor: hero.id } },
   ];
-  if (actionModel(hero)?.canStop) {
-    items.push({ id: "stop", label: "Stop", command: { kind: "stop", actor: hero.id } });
+  const drink: WheelItem | null = hero.water.clean + hero.water.dirty > 0
+    ? { id: "drink", label: "Drink", command: { kind: "doAction", actor: hero.id, action: "drink" } }
+    : null;
+  if (!whisper) {
+    if (actionModel(hero)?.canStop) {
+      items.push({ id: "stop", label: "Stop", command: { kind: "stop", actor: hero.id } });
+    }
+    if (drink) items.push(drink);
+    items.push({ id: "bag", label: "Bag", sheet: "bag" });
+    items.push({ id: "craft", label: "Craft", sheet: "craft" });
+    return { title: "You", items: cap(items) };
   }
-  if (hero.water.clean + hero.water.dirty > 0) {
-    items.push({
-      id: "drink", label: "Drink",
-      command: { kind: "doAction", actor: hero.id, action: "drink" },
-    });
-  }
-  items.push({ id: "bag", label: "Bag", sheet: "bag" });
-  items.push({ id: "craft", label: "Craft", sheet: "craft" });
-  if (!whisper) return { title: "You", items: cap(items) };
+  // The host's wheel holds only what the bottom bar and the action
+  // strip do not: Bag and Craft are tabs, Stop and Wake sit on the strip.
+  if (drink) items.push(drink);
   const root: Wheel = { title: "You", items: [] };
   items.push({ id: "whisper", label: "Whisper", wheel: whisperWheel(hero, root) });
   root.items = items.slice(0, WHISPER_WHEEL_MAX);
