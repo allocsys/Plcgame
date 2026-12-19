@@ -3,8 +3,8 @@
 A real-time island-survival game: wake on a shore, keep yourself fed,
 watered, warm and rested, build a camp, recruit companions, and escape
 by signal fire or raft — or just keep living. The world never pauses
-for menus: tap ground to walk, tap a thing to use it, long-press for
-more actions. One game day is 15 real minutes. Isometric Canvas 2D,
+for menus: tap a person or thing for its wheel of whispers. One game
+day is 15 real minutes. Isometric Canvas 2D,
 HTML/CSS HUD, strict TypeScript, deterministic fixed-step sim
 (20 steps/s, seeded), fully playable offline.
 
