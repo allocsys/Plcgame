@@ -1,0 +1,40 @@
+// What he knows and has thought about the food around camp (FORAGE-AI).
+// FORAGE-1: whether he has already pondered the thinning berries this
+// spell, so the thought comes once and not every hour. Pure data and
+// words; the pass that fires it is sim/forage-ponder.ts.
+
+import type { SourceId } from "./food-sources.ts";
+
+export interface ForageMind {
+  pondering: boolean; // the thinning berries are already on his mind
+}
+
+export function startForageMind(): ForageMind {
+  return { pondering: false };
+}
+
+// Old saves have no forage mind: they start with a clear head.
+export function cleanForageMind(value: unknown): ForageMind {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return startForageMind();
+  return { pondering: (value as Record<string, unknown>).pondering === true };
+}
+
+// How he opens the thought, by temperament.
+export function ponderOpening(traits: readonly string[]): string {
+  if (traits.includes("cautious")) return "The berries are thinning, and I would rather plan than scramble.";
+  if (traits.includes("reckless")) return "The berries are nearly gone. Time for something bolder.";
+  return "The berries near camp are running thin.";
+}
+
+// Where his mind goes, by the source that suits him best.
+const LEAN: Record<SourceId, string> = {
+  farther: "I could look for bushes farther out.",
+  fish: "I know the water; I could fish.",
+  hunt: "Game would feed us better; I could hunt.",
+  trap: "A snare could feed us while I work.",
+  garden: "A garden plot would keep us fed.",
+};
+
+export function ponderLine(traits: readonly string[], lean: SourceId): string {
+  return `${ponderOpening(traits)} ${LEAN[lean]}`;
+}

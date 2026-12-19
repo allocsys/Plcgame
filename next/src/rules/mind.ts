@@ -13,6 +13,8 @@ import { perStep, ticksToSteps } from "./time-scale.ts";
 import type { Want } from "./wants.ts";
 import { cleanWants } from "./wants.ts";
 import type { WantLife } from "./want-life.ts";
+import { cleanForageMind, startForageMind } from "./forage-mind.ts";
+import type { ForageMind } from "./forage-mind.ts";
 import { cleanWantLife, startWantLife } from "./want-life.ts";
 
 export type NudgeKind =
@@ -104,10 +106,11 @@ export interface MindState {
   infection: InfectionState; // seeded or carrier of the voice (plan.md 8b)
   wants: Want[]; // a dream and a fear, drawn on the first nudge (plan.md 14.6)
   wantLife: WantLife; // fed, renewal (FLOW-6b)
+  forage: ForageMind; // what he has thought about the food around camp (FORAGE-AI)
 }
 
 export function startMind(): MindState {
-  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery(), infection: startInfection(), wants: [], wantLife: startWantLife() };
+  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery(), infection: startInfection(), wants: [], wantLife: startWantLife(), forage: startForageMind() };
 }
 
 export function stageOf(suspicion: number): MindStage {
@@ -276,5 +279,6 @@ export function cleanMind(value: unknown): MindState {
     infection: cleanInfection(raw.infection),
     wants: cleanWants(raw.wants),
     wantLife: cleanWantLife(raw.wantLife),
+    forage: cleanForageMind(raw.forage),
   };
 }
