@@ -8,6 +8,7 @@ import { renderDebt } from "./hud-voice-debt.ts";
 import { renderDog } from "./hud-voice-dog.ts";
 import { renderDreams } from "./hud-voice-dream.ts";
 import { renderOvershadow } from "./hud-voice-overshadow.ts";
+import { renderPaths } from "./hud-voice-paths.ts";
 import { renderSigns } from "./hud-voice-signs.ts";
 import { voiceModel } from "./voice-model.ts";
 import type { ToneModel } from "./voice-model.ts";
@@ -63,4 +64,5 @@ export function renderVoiceSheet(
   renderOvershadow(body, state, onCommand, rowButton);
   renderDebt(body, state, onCommand, rowButton);
   renderDog(body, state, onCommand, rowButton);
+  renderPaths(body, state, onCommand, rowButton);
 }
