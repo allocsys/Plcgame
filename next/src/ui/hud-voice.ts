@@ -4,6 +4,8 @@
 // in voice-model.ts.
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { renderDreams } from "./hud-voice-dream.ts";
+import { renderOvershadow } from "./hud-voice-overshadow.ts";
 import { renderSigns } from "./hud-voice-signs.ts";
 import { voiceModel } from "./voice-model.ts";
 import type { ToneModel } from "./voice-model.ts";
@@ -55,4 +57,6 @@ export function renderVoiceSheet(
   body.append(track);
   renderTone(body, model.tone, onCommand, rowButton);
   renderSigns(body, state, onCommand, rowButton);
+  renderDreams(body, state, onCommand, rowButton);
+  renderOvershadow(body, state, onCommand, rowButton);
 }
