@@ -26,7 +26,7 @@ test("host wheel: no Bag, Craft, Stop or Wake; those have one home each", () => 
   for (const gone of ["bag", "craft", "stop", "wake"]) {
     assert.ok(!ids.includes(gone), `${gone} is not on the host's wheel`);
   }
-  assert.deepEqual(ids, ["sleep", "drink", "whisper"]);
+  assert.deepEqual(ids, ["whisper"], "Sleep and Drink are gone too: he sleeps on his own, Drink is in the Bag");
   // Without a voice (tests, scenarios) the old wheel is unchanged.
   const plain = selfWheel(hero).items.map((i) => i.id);
   assert.deepEqual(plain, ["sleep", "stop", "drink", "bag", "craft"]);

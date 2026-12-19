@@ -123,8 +123,7 @@ test("self wheel: whisper off has no Whisper; on, one Whisper item opens Insight
   const plain = selfWheel(hero).items.map((i) => i.id);
   assert.ok(!plain.includes("whisper") && !plain.includes("insight") && !plain.includes("gift"));
   const wheel = selfWheel(hero, true);
-  assert.deepEqual(wheel.items.map((i) => i.id),
-    ["sleep", "drink", "whisper"]);
+  assert.deepEqual(wheel.items.map((i) => i.id), ["whisper"], "no Sleep or Drink on the host's wheel");
   assert.ok(wheel.items.length <= WHISPER_WHEEL_MAX);
   const whisper = wheel.items.find((i) => i.id === "whisper")?.wheel;
   assert.equal(whisper?.title, "Whisper");
