@@ -34,6 +34,7 @@ import { ACTION_EFFECTS } from "./effects.ts";
 import type { InterruptReason, SimEvent } from "./events.ts";
 import type { ActionState, ActorId, ActorState, EntityId, SimState } from "./state.ts";
 import { findActor, findEntity } from "./state.ts";
+import { strikeWaits } from "./stalk.ts";
 import { validateAction } from "./validate.ts";
 
 export { ACTION_EFFECTS } from "./effects.ts";
@@ -162,6 +163,7 @@ export function updateActions(state: SimState, events: SimEvent[]): void {
       if (actor.order?.kind === "doAction" || actor.order?.kind === "interact") actor.order = null;
       continue;
     }
+    if (strikeWaits(state, actor, running)) continue; // the creep is not done (HUNT-EDGE)
     running.progressSteps += 1;
     if (running.progressSteps < running.totalSteps) continue;
     actor.action = null;
