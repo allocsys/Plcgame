@@ -1,0 +1,50 @@
+/* Party sheet roster: one row per companion, one open at a time. */
+#hud[data-sheet="party"] .hud-sheet { max-height: 72dvh; }
+.hud-roster-item { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.hud-roster-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 2px;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  text-align: left;
+}
+.hud-roster-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.hud-roster-name { font-weight: 700; font-size: 15px; }
+.hud-roster-role { font-weight: 500; font-size: 13px; color: var(--mute); }
+.hud-roster-doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-pips { flex: none; display: flex; gap: 3px; }
+.hud-pip { width: 7px; height: 7px; border-radius: 50%; background: #8fbf6f; }
+.hud-pip[data-state="low"] { background: var(--lamp); }
+.hud-pip[data-state="critical"] { background: #e05a4a; }
+.hud-roster-head[aria-expanded="true"] .hud-vgroup-chev { transform: rotate(-135deg); }
+.hud-roster-detail { padding: 0 0 12px; display: grid; gap: 8px; }
+.hud-roster-detail .hud-row-sub { margin: 0; }
+.hud-roster-rel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.hud-roster-cell { display: grid; gap: 1px; }
+.hud-roster-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.hud-roster-value { font-size: 14px; font-weight: 600; }
+.hud-roster-group { display: grid; gap: 5px; }
+.hud-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.hud-grid .hud-row-btn { min-width: 0; padding: 8px 6px; font-size: 14px; }
+.hud-roster-away {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: #e87a6c;
+  font-size: 14px;
+  font-weight: 600;
+}

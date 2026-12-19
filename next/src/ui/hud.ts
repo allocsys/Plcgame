@@ -49,6 +49,7 @@ import "./hud-rail.css";
 import "./hud-bag.css";
 import "./hud-mind.css";
 import "./hud-voice.css";
+import "./hud-party.css";
 import "./hud-tutorial.css";
 import "./hud-brain.css";
 
