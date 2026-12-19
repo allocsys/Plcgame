@@ -247,3 +247,5 @@ export function applyNudge(
     thought(events, actor, LESSON_DONE);
   }
   recordNudge(mind, { kind: c.nudge, target, step: state.step });
+  return null;
+}
