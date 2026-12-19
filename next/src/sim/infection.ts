@@ -8,6 +8,7 @@
 // infection never touches the stream.
 import { CARRIER_SHOCK_MULT, CONTACT_RANGE, TELL_SUSPICION, addExposure, canSeed, clearInfection, contactGain, infectChance, isCarrier, isInfected, mature, matured, missedRoll, readyToRoll, seed, tellChance } from "../rules/infection.ts";
 import type { Contact } from "../rules/infection.ts";
+import { effectsOf } from "../rules/branches.ts";
 import { XP_LEAP, shockXp } from "../rules/adrift.ts";
 import { openness } from "../rules/mind.ts";
 import { levelAt } from "../rules/parasite.ts";
@@ -48,7 +49,7 @@ function contactOf(state: SimState, host: ActorState, actor: ActorState): Contac
 function exposeAndRoll(state: SimState, host: ActorState, actor: ActorState, events: SimEvent[]): void {
   const inf = actor.mind.infection;
   addExposure(inf, contactGain(contactOf(state, host, actor)));
-  if (!readyToRoll(inf) || !canSeed(infectedCount(state), state.parasite.level)) return;
+  if (!readyToRoll(inf) || !canSeed(infectedCount(state), state.parasite.level, effectsOf(state.parasite.branches, state.parasite.level).carriers)) return;
   const chance = infectChance({
     open: openness(actor.stats, actor.traits),
     mood: actor.mood,
