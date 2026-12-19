@@ -22,5 +22,17 @@
 .hud-mind[data-stage="4"] .hud-mind-lid { stroke: #e5735a; }
 .hud-mind[data-stage="4"] .hud-mind-pupil { fill: #e5735a; }
 
+/* Focus: a thin bar that shows only while the pool is not full. */
+.hud-mind-focus {
+  display: inline-block;
+  width: 28px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.hud-mind-focus[hidden] { display: none; }
+.hud-mind-focus-fill { display: block; height: 100%; background: #9fc4e8; }
+
 /* The Discovery sheet reuses the escape panel look and sits just above it. */
 .hud-discovery .hud-escape-panel { bottom: calc(env(safe-area-inset-bottom) + 224px); }
