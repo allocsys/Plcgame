@@ -24,6 +24,7 @@ import { goalDone, goalJobs } from "./camp-goals.ts";
 import { applyRoles } from "./role-bias.ts";
 import { rhythmPass } from "./rhythm.ts";
 import { scoutDone, scoutJobs } from "./scouting.ts";
+import { tendDone, threatNotes, threatPass } from "./threats.ts";
 import { mealJobs } from "./meal-jobs.ts";
 import { mealNext } from "./meals.ts";
 import { clearMovement } from "./movement.ts";
@@ -223,7 +224,8 @@ function candidates(state: SimState, actor: ActorState): Job[] {
 
   // One candidate per claim (the best-scoring), ranked.
   const byClaim = new Map<string, Job>();
-  for (const candidate of rhythmPass(state, actor, isHero ? out : applyRoles(state, actor, out), isHero)) {
+  const tilted = rhythmPass(state, actor, isHero ? out : applyRoles(state, actor, out), isHero);
+  for (const candidate of threatPass(state, actor, tilted, isHero)) {
     const key = candidate.claim ?? `${candidate.act}:${candidate.item ?? ""}`;
     const held = byClaim.get(key);
     if (!held || candidate.score > held.score) byClaim.set(key, candidate);
@@ -311,6 +313,7 @@ export function startHeroAutonomy(state: SimState): void {
 // task under way is not interrupted -- except followers, who drop
 // a lending job to keep up when the hero moves off.
 export function updateCompanions(state: SimState, events: SimEvent[]): void {
+  threatNotes(state, events);
   const hero = heroOf(state);
   const actors = companionsOf(state);
   if (hero && heroAutonomous(state, hero)) {
@@ -355,6 +358,7 @@ export function updateCompanions(state: SimState, events: SimEvent[]): void {
       if (task.act === "wait" && state.step < actor.decideStep) continue;
       actor.task = null;
       goalDone(state, actor, task, events);
+      tendDone(state, actor, task, events);
       if (scoutDone(state, actor, task, events)) continue;
       // A meal goes on until full, a bite at a time (todo #22).
       if (task.act === "eat" && !task.ordered) {
