@@ -7,6 +7,8 @@
 import { clamp } from "./bonds.ts";
 import { cleanAsk, cleanDebt, cleanSour } from "./debt.ts";
 import type { MindPath } from "./discovery.ts";
+import { cleanBranches, effectsOf, startBranches } from "./branches.ts";
+import type { BranchState } from "./branches.ts";
 import { cleanDogThread, startDogThread } from "./dog-host.ts";
 import type { DogThread } from "./dog-host.ts";
 import { cleanFocus, focusCap } from "./focus.ts";
@@ -65,10 +67,11 @@ export interface ParasiteState {
   ask: number | null; // step he asked the voice for an answer, null if not asking
   askDay: number; // the game day he last asked (one ask a day), -1 if never
   dog: DogThread; // the dog as a scout carrier, and the lifeboat when the host falls (P7f-3)
+  branches: BranchState; // paths picked at levels 3, 6 and 9 (P7f-4)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread() };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches() };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -125,7 +128,7 @@ export function remember(parasite: ParasiteState, key: string | null): void {
 // (reach), cheaper when given before (memory), never under the floor.
 export function nudgeCostFactor(parasite: ParasiteState, fit: number, key: string | null): number {
   const perks = perksAt(parasite.level);
-  let factor = perks.toll;
+  let factor = perks.toll * effectsOf(parasite.branches, parasite.level).toll;
   if (fit < CLASH_FIT) factor *= perks.reach;
   if (remembers(parasite, key)) factor *= perks.memory;
   return Math.max(COST_FLOOR, factor);
@@ -204,6 +207,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     ask: cleanAsk(raw.ask),
     askDay: Math.max(-1, Math.floor(num(raw.askDay, -1))),
     dog: cleanDogThread(raw.dog, since >= 0),
+    branches: cleanBranches(raw.branches),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
