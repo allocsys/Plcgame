@@ -19,7 +19,8 @@ import {
   actionModel, bagModel, clockModel, craftModel, eventMessage,
   journalModel, needBars, pushMessage, visibleMessages,
 } from "./model.ts";
-import { renderAiSettings, renderJournal, statusLines } from "./hud-director.ts";
+import { renderJournal, statusLines } from "./hud-director.ts";
+import { renderMenuSheet } from "./hud-menu.ts";
 import { tagFeed } from "./feed-tag.ts";
 import { createToasts } from "./hud-toast.ts";
 import {
@@ -237,7 +238,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "bag" ? [bagModel(hero), bagView.tab] : null,
       sheet === "craft" ? [craftModel(state, hero), craftView.tab] : null,
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
-      sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.()] : null,
+      sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.(), state.parasite.difficulty] : null,
       sheet === "party" ? [partySheetSignature(state), partyView.focus] : null,
     ]);
     if (signature === sheetSignature) return;
@@ -277,40 +278,11 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         }
       }
     } else if (sheet === "menu") {
-      sheetBody.append(el("p", "hud-empty", `Island seed ${state.seed} · ${saveNote}`));
-      const seedRow = el("div", "hud-row");
-      const seedInput = el("input", "hud-seed");
-      seedInput.type = "number";
-      seedInput.placeholder = "Seed (blank = random)";
-      seedInput.setAttribute("aria-label", "New game seed");
-      seedRow.append(seedInput, rowButton("New game", () => {
-        const parsed = Number(seedInput.value);
-        cb.onNewGame(seedInput.value.trim() && Number.isFinite(parsed) ? Math.floor(parsed) : null);
-      }));
-      sheetBody.append(seedRow);
-      if (cb.onMute) {
-        const muted = cb.soundMuted?.() === true;
-        const soundRow = el("div", "hud-row");
-        soundRow.append(el("span", "hud-row-main", muted ? "Sound is off" : "Sound is on"),
-          rowButton(muted ? "Unmute" : "Mute", () => cb.onMute?.(!muted)));
-        sheetBody.append(soundRow);
-      }
-      if (cb.backupAvailable?.()) {
-        const backupRow = el("div", "hud-row");
-        backupRow.append(el("span", "hud-row-main", "Previous run kept as a backup"),
-          rowButton("Restore", () => cb.onRestore?.()));
-        sheetBody.append(backupRow);
-      }
-      sheetBody.append(el("p", "hud-empty",
-        "Tap ground to walk, tap a thing to use it, long-press for more. Menus never pause the world."));
-      sheetBody.append(el("p", "hud-empty",
-        "Saves from the old turn-based game don't carry over."));
-      renderAiSettings(sheetBody, cb.directorConfig(), (config) => {
-        cb.onDirectorConfig(config);
-        menuNonce += 1; // rebuild with the saved status line
+      renderMenuSheet(sheetBody, state, cb, rowButton, () => {
+        menuNonce += 1;
         sheetSignature = "";
         if (lastState) renderSheet(lastState);
-      }, rowButton);
+      });
     }
   }
 
@@ -337,6 +309,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       const bars = needBars(hero.needs);
       vitals.set(bars);
       mind.set(hero.mind.strain, hero.mind.suspicion);
+      mind.setFocus(state.parasite.focus, state.parasite.level);
       for (const bar of bars) {
         const rendered = `${Math.round(bar.value)}|${bar.state}`;
         if (barCache.get(bar.id) === rendered) continue;
