@@ -103,7 +103,7 @@ export interface MindState {
   discovery: DiscoveryState; // the Discovery branch (plan.md section 8)
   infection: InfectionState; // seeded or carrier of the voice (plan.md 8b)
   wants: Want[]; // a dream and a fear, drawn on the first nudge (plan.md 14.6)
-  wantLife: WantLife; // fed, renewal, grudge (FLOW-6b)
+  wantLife: WantLife; // fed, renewal (FLOW-6b)
 }
 
 export function startMind(): MindState {
