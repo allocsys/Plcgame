@@ -3,7 +3,7 @@
 // short stalk rather than 36 s of standing, and a bow shoots from range.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOW_RANGE, BOW_RANGE_MAX_BONUS, HUNT_REACH, bowRangeFor } from "../../src/rules/entities.ts";
+import { BOW_RANGE, BOW_RANGE_MAX_BONUS, HUNT_STALK_RANGE, bowRangeFor } from "../../src/rules/entities.ts";
 import { nextFloat } from "../../src/sim/rng.ts";
 import type { EntityState, SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
@@ -67,7 +67,7 @@ test("prey that has slipped away by the roll is a miss, not a remote kill", () =
   calm(state);
   state.rng = luckyRng();
   step(state, [{ kind: "doAction", actor: hero.id, action: "hunt", target: deer.id }]);
-  deer.x += HUNT_REACH + 2; // far past arm's length mid-hunt
+  deer.x += HUNT_STALK_RANGE + 2; // far past stalking range mid-hunt
   runOut(state);
   assert.equal(hero.inv.meat ?? 0, 0, "no meat from a far-off deer");
   assert.equal(deer.animalMode, "flee", "the deer bolts");
@@ -120,7 +120,7 @@ test("a bow hunts from range; without one the same distance is out of reach", ()
     const deer = deerOf(state);
     const hero = state.actors[0];
     assert.ok(hero);
-    hero.x = deer.x + BOW_RANGE - 0.5;
+    hero.x = deer.x + (bow ? BOW_RANGE - 0.5 : HUNT_STALK_RANGE + 0.5);
     hero.y = deer.y;
     if (bow) {
       hero.tools.bow = 5;
@@ -131,7 +131,7 @@ test("a bow hunts from range; without one the same distance is out of reach", ()
     const events = step(state, [{ kind: "doAction", actor: hero.id, action: "hunt", target: deer.id }]);
     return { state, deer, rejected: events.some((e) => e.type === "commandRejected") };
   };
-  assert.equal(farAway(false).rejected, true, "no bow: out of reach");
+  assert.equal(farAway(false).rejected, true, "no bow: beyond stalking range");
   const shot = farAway(true);
   assert.equal(shot.rejected, false, "bow: the hunt starts at range");
   runOut(shot.state);
