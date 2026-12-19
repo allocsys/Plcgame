@@ -15,6 +15,7 @@ import { isCarrier, xpUpkeep } from "../rules/infection.ts";
 import type { MindState } from "../rules/mind.ts";
 import { WELL_HP_SHARE, XP_DAY, addXp, perksAt } from "../rules/parasite.ts";
 import { paceFactor } from "../rules/onboarding.ts";
+import { suspicionRate } from "../rules/difficulty.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -52,7 +53,7 @@ export function updateFocus(state: SimState): void {
 export function gainSuspicion(state: SimState, mind: MindState, amount: number): void {
   if (amount > 0) {
     const quiet = perksAt(state.parasite.level).quiet * effectsOf(state.parasite.branches, state.parasite.level).quiet;
-    addSuspicion(mind, amount * quiet * toneQuiet(state.parasite.tone) * paceFactor(state.parasite.guided, state.step));
+    addSuspicion(mind, amount * quiet * toneQuiet(state.parasite.tone) * paceFactor(state.parasite.guided, state.step) * suspicionRate(state.parasite.difficulty));
   }
 }
 
