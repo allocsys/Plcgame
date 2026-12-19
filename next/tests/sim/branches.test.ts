@@ -187,14 +187,13 @@ test("Scholar: echoes carry more and an insight costs less strain", () => {
   const b = party(40);
   for (const p of [a, b]) levelTo(p.state, 3);
   b.state.parasite.branches.picks[0] = "scholar";
-  const skill = Object.keys(a.host.skillXp)[0];
-  assert.ok(skill);
+  const skill = "fishing";
   for (const p of [a, b]) {
-    p.host.skillXp[skill as keyof typeof p.host.skillXp] = 100;
-    p.crew[0].skillXp[skill as keyof typeof p.host.skillXp] = 0;
+    p.host.skillXp.fishing = 100;
+    p.crew[0].skillXp.fishing = 0;
     applyEchoes(p.state, p.host, p.crew[0], false, []);
   }
-  const got = (p: { crew: [ActorState, ActorState] }): number => p.crew[0].skillXp[skill as keyof ActorState["skillXp"]];
+  const got = (p: { crew: [ActorState, ActorState] }): number => p.crew[0].skillXp.fishing ?? 0;
   assert.equal(got(a), 25);
   close(got(b), 30);
 
