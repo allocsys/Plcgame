@@ -1,6 +1,6 @@
-// Interact-by-tap (plan.md 6.5, 11.14, S2-T5): an interact order
+// Interact order (plan.md 6.5, 11.14, S2-T5): an interact order
 // walks the actor within reach of an entity, then starts its obvious
-// action, or the long-press choice the order names. If the target
+// action, or the wheel choice the order names. If the target
 // vanishes, cannot be reached, or the action cannot start on arrival
 // (no wood to stoke, the patch picked clean), the order ends with an
 // interactFailed event, never a crash and never a lock.
