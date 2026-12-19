@@ -37,6 +37,7 @@ export interface SignAsk {
   kind: string; // what the thing is
   distance: number; // tiles from the host
   focus: number; // what the voice holds
+  cost?: number; // what the sign costs, SIGN_FOCUS when left out
   sinceLast: number | null; // steps since the last sign, null if none yet
 }
 
@@ -45,7 +46,7 @@ export function signRefusal(ask: SignAsk): string | null {
   if (!signable(ask.kind)) return "there is nothing there the voice can stir";
   if (!Number.isFinite(ask.distance) || ask.distance > SIGN_RANGE) return "it is too far from him";
   if (ask.sinceLast !== null && ask.sinceLast < SIGN_COOLDOWN_STEPS) return "the voice needs a moment";
-  if (!(ask.focus >= SIGN_FOCUS)) return "the voice has no focus to spare";
+  if (!(ask.focus >= (ask.cost ?? SIGN_FOCUS))) return "the voice has no focus to spare";
   return null;
 }
 
