@@ -49,6 +49,11 @@ export function partyStripSignature(state: SimState): string {
   ]));
 }
 
+// A companion has a low need: the Party tab shows a red dot.
+export function partyAlert(state: SimState): boolean {
+  return partyModel(state).some((row) => row.warning && !row.dead);
+}
+
 // One chip per companion; the whole chip is the tap target that
 // opens the party sheet.
 export function renderPartyStrip(
@@ -79,7 +84,7 @@ export function renderPartyStrip(
     );
     main.append(head, el("span", "hud-party-doing",
       row.doing + (row.queueCount ? ` · ${row.queueCount} queued` : "")));
-    chip.append(avatar, main);
+    chip.append(avatar, el("span", "hud-party-tag", row.name), main);
     root.append(chip);
   }
 }
