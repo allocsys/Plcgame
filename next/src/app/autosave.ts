@@ -118,6 +118,13 @@ const blockedNotice = (why: string, backup: boolean): string =>
   `Could not load the save: ${why}. Autosave is off so it stays untouched; ` +
   `Menu > ${backup ? "Restore previous run or " : ""}New game starts over.`;
 
+// A brand-new game the player begins: day-one pacing and the tutorial nudge (P8-1).
+function guidedState(seed: number): SimState {
+  const state = createState(seed);
+  startGuided(state);
+  return state;
+}
+
 export async function bootState(
   storage: StorageAdapter,
   opts: { fresh: boolean; seed: number; runStep?: typeof step },
