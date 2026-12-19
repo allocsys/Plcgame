@@ -3,7 +3,9 @@
 // tile back to front. Deterministic for a given time t in seconds (sway and
 // shimmer); the static-layer cache paints at t=0 with mode "static", which
 // skips the water sparkle that is repainted per frame over the blit.
-import type { IsoView } from "./iso.ts";
+import type { Grove } from "./grove.ts";
+import { treeSpotCount } from "./grove.ts";
+import type { IsoView, Point } from "./iso.ts";
 import { TW, diamond, order, pick, toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
 import { codeAt, ell, j2, jitter, line, lookOf, poly, shade, sparkleColor, up } from "./paint.ts";
@@ -118,11 +120,69 @@ export function drawSparkles(
 
 const FLOWERS = ["#f2d06b", "#e8e4f2", "#e8a7c9", "#f29a6b"];
 
+// Where the trees of a forest tile stand, in tile sprite units from the
+// tile centre: x, y and scale. The felling animation uses the same spots.
+export const TREE_SPOTS: readonly [number, number, number][] = [
+  [-6, 1.5, 1], [5.5, 0.5, 0.85], [0, 3.4, 0.7],
+];
+
+// Centre of a tile's top face and the sprite unit there (what drawTile
+// calls mx, my and u).
+export function tileCentre(
+  v: IsoView, rows: string[], i: number, j: number,
+): { mx: number; my: number; u: number } {
+  const d = diamond(i, j, v.tw, v.th);
+  const v0 = toScreen(v, 0, 0);
+  const lift = lookOf(codeAt(rows, i, j)).up;
+  const d0 = d[0] as Point;
+  const d1 = d[1] as Point;
+  const d2 = d[2] as Point;
+  const d3 = d[3] as Point;
+  return { mx: (d1.x + d3.x) / 2 + v0.x, my: (d0.y + d2.y) / 2 + v0.y - lift, u: v.tw / TW };
+}
+
+// What is left of a felled tree.
+function stump(x: Ctx, cx: number, by: number, s: number): void {
+  ell(x, cx, by + 0.6 * s, 4 * s, 1.5 * s, "rgba(0,0,0,.18)");
+  poly(x, [{ x: cx - 1.5 * s, y: by }, { x: cx + 1.5 * s, y: by }, { x: cx + 1.2 * s, y: by - 1.8 * s }, { x: cx - 1.2 * s, y: by - 1.8 * s }], "#5a3d26");
+  ell(x, cx, by - 1.8 * s, 1.2 * s, 0.55 * s, "#c9a86a");
+}
+
+// One tree of a forest tile (spot n), mixed kinds so a forest is not a row
+// of identical triangles. mx, my, u: the tile centre and sprite unit.
+export function drawTreeSpot(
+  x: Ctx, i: number, j: number, n: number, mx: number, my: number, u: number, t: number,
+): void {
+  const sway = Math.sin(t * 1.1 + i * 1.7 + j) * 0.8;
+  const [dx, dy, sc] = TREE_SPOTS[n] as [number, number, number];
+  const cx = mx + dx * u;
+  const by = my + dy * u;
+  const s = u * sc * (0.9 + j2(i, j, n + 13) * 0.25);
+  const kind = j2(i, j, n + 21);
+  const seed = j2(i, j, n + 31);
+  if (kind > 0.93) { // a dead tree, all bare branches
+    poly(x, [{ x: cx - 0.8 * s, y: by }, { x: cx + 0.8 * s, y: by }, { x: cx + 0.3 * s, y: by - 11 * s }, { x: cx - 0.3 * s, y: by - 11 * s }], "#7a7268");
+    for (const [bx, byy] of [[-4.4, -8.6], [4.2, -9.8], [-3, -11.6], [2.8, -12.4]] as [number, number][]) {
+      line(x, { x: cx, y: by + byy * s + 2.4 * s }, { x: cx + bx * s, y: by + byy * s }, "#7a7268", s);
+    }
+  } else if (kind > 0.84) { // one tree turning autumn colours
+    ell(x, cx, by + s, 6 * s, 2 * s, "rgba(0,0,0,.22)");
+    poly(x, [{ x: cx - 0.9 * s, y: by }, { x: cx + 0.9 * s, y: by }, { x: cx + 0.4 * s, y: by - 5 * s }, { x: cx - 0.4 * s, y: by - 5 * s }], "#6b4a2e");
+    const r = 5.6 * s;
+    const cy = by - 8.6 * s;
+    ell(x, cx - r * 0.5, cy + r * 0.3, r * 0.72, r * 0.62, shade("#b86a34", 0.92 + seed * 0.2));
+    ell(x, cx + r * 0.5, cy + r * 0.3, r * 0.72, r * 0.62, shade("#c97e3a", 0.92 + seed * 0.2));
+    ell(x, cx, cy - r * 0.25, r * 0.85, r * 0.78, shade("#d99446", 0.92 + seed * 0.2));
+  } else if (kind > 0.62) leafy(x, cx, by, s, seed, sway);
+  else pine(x, cx, by, s, seed, sway);
+}
+
 // One tile: side faces (land only), then the top diamond, then its detail.
 // t is seconds, for shimmer and sway. mode "static" paints the cacheable
 // picture (t=0, no sparkle).
 export function drawTile(
   x: Ctx, v: IsoView, rows: string[], i: number, j: number, t: number, mode?: "static",
+  grove?: Grove,
 ): void {
   const k = codeAt(rows, i, j);
   const look = lookOf(k);
@@ -222,31 +282,15 @@ export function drawTile(
     line(x, { x: mx - 7 * u, y: my - 0.6 * u }, { x: mx + 7 * u, y: my - 0.6 * u }, "rgba(60,74,36,.4)", 0.9 * u);
   }
   if (look.tree) { // two or three trees, mixed kinds, so a forest is not a row of identical triangles
-    const sway = Math.sin(t * 1.1 + i * 1.7 + j) * 0.8;
-    const spots: [number, number, number][] = [[-6, 1.5, 1], [5.5, 0.5, 0.85], [0, 3.4, 0.7]];
-    spots.forEach(([dx, dy, sc], n) => {
-      if (n === 2 && jt < 0.45) return;
-      const cx = mx + dx * u;
-      const by = my + dy * u;
-      const s = u * sc * (0.9 + j2(i, j, n + 13) * 0.25);
-      const kind = j2(i, j, n + 21);
-      const seed = j2(i, j, n + 31);
-      if (kind > 0.93) { // a dead tree, all bare branches
-        poly(x, [{ x: cx - 0.8 * s, y: by }, { x: cx + 0.8 * s, y: by }, { x: cx + 0.3 * s, y: by - 11 * s }, { x: cx - 0.3 * s, y: by - 11 * s }], "#7a7268");
-        for (const [bx, byy] of [[-4.4, -8.6], [4.2, -9.8], [-3, -11.6], [2.8, -12.4]] as [number, number][]) {
-          line(x, { x: cx, y: by + byy * s + 2.4 * s }, { x: cx + bx * s, y: by + byy * s }, "#7a7268", s);
-        }
-      } else if (kind > 0.84) { // one tree turning autumn colours
-        ell(x, cx, by + s, 6 * s, 2 * s, "rgba(0,0,0,.22)");
-        poly(x, [{ x: cx - 0.9 * s, y: by }, { x: cx + 0.9 * s, y: by }, { x: cx + 0.4 * s, y: by - 5 * s }, { x: cx - 0.4 * s, y: by - 5 * s }], "#6b4a2e");
-        const r = 5.6 * s;
-        const cy = by - 8.6 * s;
-        ell(x, cx - r * 0.5, cy + r * 0.3, r * 0.72, r * 0.62, shade("#b86a34", 0.92 + seed * 0.2));
-        ell(x, cx + r * 0.5, cy + r * 0.3, r * 0.72, r * 0.62, shade("#c97e3a", 0.92 + seed * 0.2));
-        ell(x, cx, cy - r * 0.25, r * 0.85, r * 0.78, shade("#d99446", 0.92 + seed * 0.2));
-      } else if (kind > 0.62) leafy(x, cx, by, s, seed, sway);
-      else pine(x, cx, by, s, seed, sway);
-    });
+    const spots = treeSpotCount(jt);
+    const left = grove?.(i, j) ?? spots;
+    for (let n = 0; n < spots; n++) {
+      if (n < left) drawTreeSpot(x, i, j, n, mx, my, u, t);
+      else {
+        const [dx, dy, sc] = TREE_SPOTS[n] as [number, number, number];
+        stump(x, mx + dx * u, my + dy * u, u * sc);
+      }
+    }
     if (jt > 0.88) mushrooms(x, mx + 7 * u, my + 3.4 * u, u, jt);
     else if (jt < 0.08) log(x, mx, my + 3 * u, u, jt);
     else if (jt > 0.45 && jt < 0.55) bush(x, mx + 8 * u, my + 3 * u, u * 0.8, jt);

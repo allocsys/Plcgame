@@ -15,6 +15,10 @@ import { interpolateActor } from "./interpolate.ts";
 import { drawSkyForState, seaStripColor, skyTintForState } from "./weather.ts";
 import { Corpses } from "./corpses.ts";
 import { buildDynamicItems } from "./dynamic-items.ts";
+import { withFalls } from "./felling.ts";
+import type { TreeChange } from "./grove.ts";
+import { GroveLayer } from "./grove-layer.ts";
+import { blitScene } from "./scene-blit.ts";
 import { repaintOcclusion } from "./occlusion.ts";
 import { up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
@@ -81,6 +85,8 @@ export class Renderer {
   private pixelRatio = 1;
   private cache: BandCache | null = null;
   private cacheFailed = false;
+  // Trees felled or regrown, polled from the sim (WORLD-2).
+  private grove = new GroveLayer();
   readonly corpses = new Corpses(); // hunted animals dying; main.ts feeds the events
   // Sky-tinted copies of the scene and bands for the current cache.
   private tint = new TintLayers();
@@ -189,7 +195,9 @@ export class Renderer {
       width: this.cssWidth / cam.zoom,
       height: this.cssHeight / cam.zoom,
     };
+    const changes = this.grove.poll(input.curr, input.time);
     const cache = this.cacheFailed ? null : this.ensureCache(v, rows, dpr * cam.zoom);
+    if (cache && changes.length) this.groveChanged(cache, v, rows, changes);
     x.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.tx, dpr * cam.ty);
     this.paintSea(x, v, viewport, cache !== null, tint);
     this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr, cache, tint);
@@ -236,7 +244,10 @@ export class Renderer {
     const s = v.tw / TW;
     const t = input.time;
     const hero = input.curr.actors[0];
-    const items = buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha, backingZoom);
+    const items = withFalls(
+      buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha, backingZoom),
+      this.grove.falls, x, v, rows, t, vp,
+    );
     this.corpses.addTo(items, input.curr, x, v, rows, t, vp, s);
 
     const sky = (): void =>
@@ -245,7 +256,7 @@ export class Renderer {
       // No offscreen canvas here: paint directly, culled to the
       // viewport, with the tint as a plain fill (fallback path).
       drawSeaSparkle(x, v, rows, vp, t);
-      paintDirect(x, v, rows, vp, items);
+      paintDirect(x, v, rows, vp, items, this.grove.trees.lookup);
       if (tint) {
         x.fillStyle = tint;
         x.fillRect(vp.x - 2, vp.y - 2, vp.width + 4, vp.height + 4);
@@ -254,31 +265,7 @@ export class Renderer {
       return;
     }
     const scene = this.tint.sceneWith(this.makeCanvas, cache, tint);
-    const sc = cache.scale;
-    // One blit of the static picture, clipped to the viewport:
-    // 1:1 integer-aligned at exact backing scale, else filtered.
-    if (Math.abs(sc - backingZoom) < 1e-9) {
-      const offsetX = Math.round(dpr * cam.tx);
-      const offsetY = Math.round(dpr * cam.ty);
-      const sx = Math.max(0, -offsetX);
-      const sy = Math.max(0, -offsetY);
-      const sw = Math.min(scene.width - sx, this.canvas.width - (offsetX + sx));
-      const sh = Math.min(scene.height - sy, this.canvas.height - (offsetY + sy));
-      if (sw > 0 && sh > 0) {
-        x.save();
-        x.setTransform(1, 0, 0, 1, 0, 0);
-        x.drawImage(scene, sx, sy, sw, sh, offsetX + sx, offsetY + sy, sw, sh);
-        x.restore();
-      }
-    } else {
-      const dx = Math.max(0, vp.x);
-      const dy = Math.max(0, vp.y);
-      const dw = Math.min(v.width, vp.x + vp.width) - dx;
-      const dh = Math.min(v.height, vp.y + vp.height) - dy;
-      if (dw > 0 && dh > 0) {
-        x.drawImage(scene, dx * sc, dy * sc, dw * sc, dh * sc, dx, dy, dw, dh);
-      }
-    }
+    blitScene(x, this.canvas, scene, cache.scale, backingZoom, v, vp, cam, dpr);
     drawSeaSparkle(x, v, rows, vp, t);
     // Water sparkle over the static picture (S1-T9 tradeoff).
     if (this.sparkleCache !== cache) {
@@ -330,7 +317,7 @@ export class Renderer {
       if (!raise.built) {
         if (!raise.steps) {
           raise.key = key;
-          raise.steps = staticCacheSteps(this.makeCanvas, v, rows, key, scale);
+          raise.steps = staticCacheSteps(this.makeCanvas, v, rows, key, scale, this.grove.trees.lookup);
         }
         const built = sliceBuild(raise.steps, this.now);
         if (built) {
@@ -370,6 +357,14 @@ export class Renderer {
     return next.cache;
   }
 
+  // Trees fell or grew back: repaint those tiles in place, and drop the
+  // layers made for another ratio (they still show the old trees).
+  private groveChanged(cache: BandCache, v: IsoView, rows: string[], changes: TreeChange[]): void {
+    this.spare = null;
+    if (this.raise?.steps) this.raise = { ratio: this.raise.ratio };
+    if (!this.grove.patch(cache, v, rows, changes)) this.cache = null;
+  }
+
   private ensureCache(v: IsoView, rows: string[], backingZoom: number): BandCache | null {
     // Settle policy: during a pinch keep the stale scale until
     // the zoom is stable for a few frames.
@@ -388,7 +383,7 @@ export class Renderer {
     if (this.spare?.cache.key === `${geometry}|${scale}`) return this.swapSpare();
     this.spare = null;
     try {
-      this.cache = buildStaticCache(this.makeCanvas, v, rows, `${geometry}|${scale}`, scale);
+      this.cache = buildStaticCache(this.makeCanvas, v, rows, `${geometry}|${scale}`, scale, this.grove.trees.lookup);
       return this.cache;
     } catch {
       this.cacheFailed = true;
