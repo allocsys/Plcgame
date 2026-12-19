@@ -6,8 +6,7 @@
 // pointer events into camera changes and taps. All coordinates are CSS px
 // relative to the canvas.
 import type { Camera, Point } from "../render/iso.ts";
-import { isTap, panBy, pinchCam, wheelFactor, zoomAt } from "../render/iso.ts";
-import { TAP_PX } from "../render/iso.ts";
+import { TAP_PX, panBy, pinchCam, wheelFactor, zoomAt } from "../render/iso.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 
 export interface InputHooks {
@@ -30,7 +29,7 @@ interface TrackedPointer {
 }
 
 type Gesture =
-  | { kind: "maybe"; id: number; at: number; from: Point; start: Camera }
+  | { kind: "maybe"; id: number; from: Point; start: Camera }
   | { kind: "pan"; id: number; from: Point; start: Camera }
   | { kind: "pinch"; a0: Point; b0: Point; start: Camera };
 
@@ -59,7 +58,7 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
     const p = pointAt(e);
     pointers.set(e.pointerId, p);
     if (pointers.size === 1) {
-      gesture = { kind: "maybe", id: e.pointerId, at: performance.now(), from: p, start: cam };
+      gesture = { kind: "maybe", id: e.pointerId, from: p, start: cam };
     } else if (pointers.size === 2) {
       // A second finger turns a maybe-tap or a pan into a pinch.
       const [a, b] = [...pointers.values()] as [TrackedPointer, TrackedPointer];
@@ -110,7 +109,8 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
     canvas.style.cursor = "";
     if (g.kind !== "maybe" || cancelled) return; // a pan never taps
     const p = pointAt(e);
-    if (!isTap(p.x - g.from.x, p.y - g.from.y, performance.now() - g.at)) return;
+    // Still is still: a slow press opens the wheel too, there is no hold.
+    if (Math.hypot(p.x - g.from.x, p.y - g.from.y) >= TAP_PX) return;
     hooks.onTap(p);
   };
 
