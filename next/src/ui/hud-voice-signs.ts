@@ -2,7 +2,7 @@
 // he finds it himself. Costs focus, no strain; the sim re-validates.
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
-import { signModel } from "./sign-model.ts";
+import { distanceText, signModel } from "./sign-model.ts";
 
 type RowButton = (label: string, onClick: () => void, disabled?: boolean) => HTMLButtonElement;
 
@@ -28,7 +28,10 @@ export function renderSigns(
   if (model.blocked) body.append(el("hud-row-sub", `Not now: ${model.blocked}.`));
   for (const target of model.targets) {
     const row = el("hud-row", "", "div");
-    row.append(el("hud-row-main", `${target.label}, ${target.tiles} tiles \u2014 ${target.flavour}`, "span"));
+    const where = target.count > 1
+      ? `${target.label} (${target.count} near), nearest ${distanceText(target.tiles)}`
+      : `${target.label}, ${distanceText(target.tiles)}`;
+    row.append(el("hud-row-main", `${where} \u2014 ${target.flavour}`, "span"));
     row.append(rowButton("Stir", () => onCommand({ kind: "sign", target: target.id }), target.reason !== null));
     body.append(row);
     if (target.reason && !model.blocked) body.append(el("hud-row-sub", `${target.label}: ${target.reason}.`));
