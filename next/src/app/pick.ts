@@ -49,7 +49,8 @@ export function pickEntityAt(state: SimState, frame: FrameInfo, point: Point): n
 }
 
 // Actors are picked tighter than things (a thumb near the hero still
-// walks); the hero and companions open their wheel on a tap.
+// finds the thing behind him); the hero and companions open their wheel
+// on a tap.
 const PICK_ACTOR_PX = 34;
 
 export function pickActorAt(state: SimState, frame: FrameInfo, point: Point): number | null {
@@ -80,7 +81,7 @@ const KIND_NAMES: Record<string, string> = {
   bed: "Bed of leaves", raft: "Raft",
 };
 
-// The long-press wheel for a thing: its actions (obvious first), each
+// The tap wheel for a thing: its actions (obvious first), each
 // an interact order with that action. Null when it has none.
 export function entityWheelFor(state: SimState, entityId: number, heroId: number): Wheel | null {
   const entity = state.entities.find((e) => e.id === entityId);
