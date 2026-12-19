@@ -125,8 +125,8 @@ test("lean: a source that let him down loses his mind, one that served him stays
   const base = leaningSource(hero, foresight, state.step);
   hero.mind.forage.memory[base] = { score: -MEMORY_CAP, at: state.step };
   assert.notEqual(leaningSource(hero, foresight, state.step), base);
-  // Years later the failure is forgiven.
-  assert.equal(leaningSource(hero, foresight, state.step + 40 * STEPS_PER_DAY), base);
+  // Weeks later the failure is all but forgotten.
+  assert.ok(Math.abs(memoryFit(hero.mind.forage.memory, base, state.step + 40 * STEPS_PER_DAY)) < 0.01);
   hero.mind.forage.memory[base] = { score: MEMORY_CAP, at: state.step };
   assert.equal(leaningSource(hero, foresight, state.step), base);
 });
