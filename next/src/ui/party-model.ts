@@ -13,6 +13,8 @@ import { isCarrier } from "../rules/infection.ts";
 import { LOW } from "../rules/needs.ts";
 import { reactionLine } from "../rules/persuasion.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
+import { ROLE_LABEL, roleExplain } from "../rules/roles.ts";
+import { roleFor } from "../sim/role-bias.ts";
 import { taskLabel } from "../sim/party-ai.ts";
 import { proposalLabel } from "../sim/party-orders.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
@@ -43,6 +45,7 @@ export interface PartyRow {
   initial: string;
   colour: string;
   stance: string;
+  role: string;
   doing: string;
   queueCount: number;
   worstNeed: number;
@@ -62,6 +65,7 @@ export function partyModel(state: SimState): PartyRow[] {
       initial: (actor.name[0] ?? "?").toUpperCase(),
       colour: actorColour(actor),
       stance: actor.stance,
+      role: ROLE_LABEL[roleFor(actor)],
       doing: doingOf(actor),
       queueCount: actor.queue.length,
       worstNeed: worstNeed(actor),
@@ -110,6 +114,9 @@ export interface CompanionSheet {
   grievance: string;
   mood: string;
   stance: string;
+  role: string;
+  traits: string[]; // chips
+  why: string; // what shapes the work, shown on tapping the job line
   doing: string;
   queue: string[];
   counter: string | null;
@@ -137,6 +144,9 @@ export function companionSheetModel(state: SimState): CompanionSheet[] {
         : actor.rel.grievance >= 15 ? "held" : actor.rel.grievance > 0 ? "fading" : "none",
       mood: `${moodBand(actor.mood).kind} (${Math.round(actor.mood)})`,
       stance: actor.stance,
+      role: ROLE_LABEL[roleFor(actor)],
+      traits: [...actor.traits],
+      why: roleExplain(roleFor(actor), actor.traits),
       doing: doingOf(actor),
       queue: actor.queue.map((job) =>
         job.kind === "rest" ? "rest"
