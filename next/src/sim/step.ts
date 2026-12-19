@@ -19,6 +19,7 @@ import { updateDebt } from "./debt.ts";
 import { updateHive } from "./hive.ts";
 import { updateRival } from "./rival.ts";
 import { updatePurger } from "./purger.ts";
+import { updateLesson } from "./onboarding.ts";
 import { updateOvershadow } from "./overshadow.ts";
 import { updateParty } from "./party-turn.ts";
 import { applyNarrate, updateDirector } from "./beats.ts";
@@ -82,6 +83,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
   updateRival(state, events); // another voice, if the player allowed it (P7g-1)
   updatePurger(state, events); // a keen companion hunts the carriers (P7g-2)
+  updateLesson(state, events); // a guided new game hints at nudging until the first lands (P8-1)
   updateAdrift(state, events); // host dead: the voice drifts and may leap (P7b-3)
   updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
   state.step += 1;
