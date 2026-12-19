@@ -2,7 +2,7 @@
 // BOW_RANGE (more with hunting skill) instead of arm's length
 // (rules/entities.ts).
 import { skillLevelFromXp } from "../rules/actions.ts";
-import { bowRangeFor } from "../rules/entities.ts";
+import { HUNT_STALK_RANGE, bowRangeFor } from "../rules/entities.ts";
 import { hasTool } from "../rules/tools.ts";
 import { countOf } from "./inventory.ts";
 import type { ActorState } from "./state.ts";
@@ -14,4 +14,11 @@ export function bowReady(actor: ActorState): boolean {
 // How far this actor shoots, in tiles; 0 with no bow or no arrows.
 export function bowRangeOf(actor: ActorState): number {
   return bowReady(actor) ? bowRangeFor(skillLevelFromXp(actor.skillXp.hunting)) : 0;
+}
+
+// How far out a hunt may start: a drawn bow shoots from its range, and
+// without one the hunter starts the stalk from HUNT_STALK_RANGE and creeps
+// in (sim/stalk.ts).
+export function huntRangeOf(actor: ActorState): number {
+  return bowReady(actor) ? bowRangeOf(actor) : HUNT_STALK_RANGE;
 }
