@@ -7,6 +7,8 @@ import { adriftStepsLeft, leapCandidates } from "../sim/adrift.ts";
 import type { LeapCandidate } from "../sim/adrift.ts";
 import type { ActorId, ActorState, SimState } from "../sim/state.ts";
 import { companionsOf, heroOf } from "../sim/state.ts";
+import { dogModel } from "./dog-model.ts";
+import type { DogModel } from "./dog-model.ts";
 
 export interface AdriftOption {
   id: ActorId;
@@ -21,6 +23,8 @@ export interface AdriftModel {
   line: string;
   hoursLeft: number; // game hours before the voice fades
   options: AdriftOption[];
+  // The voice rides in the dog (a lifeboat): he can still run errands.
+  lifeboat: DogModel | null;
 }
 
 // Short words for what makes a host easier to enter.
@@ -46,6 +50,7 @@ export function adriftModel(state: SimState): AdriftModel | null {
   const fallen = heroOf(state);
   if (!fallen || !fallen.dead || !state.parasite.adrift || state.escape.over) return null;
   const left = adriftStepsLeft(state) ?? 0;
+  const lifeboat = dogModel(state);
   const reach = new Map(leapCandidates(state).map((c) => [c.actor.id, c]));
   const options = companionsOf(state)
     .map((actor) => ({ option: optionFor(actor, reach.get(actor.id)),
@@ -57,5 +62,6 @@ export function adriftModel(state: SimState): AdriftModel | null {
     line: `${fallen.name} is gone. Reach a living mind before the voice fades. A miss costs time.`,
     hoursLeft: Math.ceil(left / HOUR_STEPS),
     options,
+    lifeboat: state.parasite.dog.inside && lifeboat.visible ? lifeboat : null,
   };
 }

@@ -5,6 +5,7 @@
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { renderDebt } from "./hud-voice-debt.ts";
+import { renderDog } from "./hud-voice-dog.ts";
 import { renderDreams } from "./hud-voice-dream.ts";
 import { renderOvershadow } from "./hud-voice-overshadow.ts";
 import { renderSigns } from "./hud-voice-signs.ts";
@@ -61,4 +62,5 @@ export function renderVoiceSheet(
   renderDreams(body, state, onCommand, rowButton);
   renderOvershadow(body, state, onCommand, rowButton);
   renderDebt(body, state, onCommand, rowButton);
+  renderDog(body, state, onCommand, rowButton);
 }

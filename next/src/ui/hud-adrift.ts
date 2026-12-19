@@ -4,6 +4,7 @@
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { adriftModel } from "./adrift-model.ts";
+import { renderDogModel } from "./hud-voice-dog.ts";
 import "./hud-adrift.css";
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -46,6 +47,11 @@ export function createAdriftPanel(onCommand: (command: Command) => void): Adrift
     if (!model) { panel.hidden = true; return; }
     panel.hidden = false;
     panel.append(el("p", "hud-empty", `${model.title}. ${model.line} (${model.hoursLeft}h left)`));
+    if (model.lifeboat) {
+      panel.append(el("p", "hud-row-sub",
+        `The voice rides in ${model.lifeboat.name}. He is its lifeboat: the window is longer, ` +
+        "and a leap reaches from where he stands."));
+    }
     for (const option of model.options) {
       const row = el("div", "hud-row");
       const main = el("span", "hud-row-main", `${option.name} — ${option.ok ? option.odds : "out of reach"}`);
@@ -56,6 +62,15 @@ export function createAdriftPanel(onCommand: (command: Command) => void): Adrift
       btn.addEventListener("click", () => onCommand({ kind: "leap", target: option.id }));
       row.append(main, btn);
       panel.append(row);
+    }
+    if (model.lifeboat) {
+      renderDogModel(panel, model.lifeboat, onCommand, (label, onClick, disabled = false) => {
+        const send = el("button", "hud-row-btn", label);
+        send.type = "button";
+        send.disabled = disabled;
+        send.addEventListener("click", onClick);
+        return send;
+      });
     }
   }
   return { element: root, update };
