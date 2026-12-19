@@ -58,3 +58,12 @@ export function fallItems(
   }
   return out.length ? out : NONE;
 }
+
+// The frame's dynamic items with the falling trees merged in, painter order.
+export function withFalls(
+  items: DynamicItem[], falls: readonly Fall[], x: Ctx, v: IsoView, rows: string[], now: number, vp: ViewportRect,
+): DynamicItem[] {
+  const fell = fallItems(falls, x, v, rows, now, vp);
+  if (fell === NONE) return items;
+  return [...items, ...fell].sort((a, b) => a.band - b.band);
+}
