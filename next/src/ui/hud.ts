@@ -21,12 +21,13 @@ import {
 } from "./model.ts";
 import { renderJournal, statusLines } from "./hud-director.ts";
 import { renderMenuSheet } from "./hud-menu.ts";
+import { createTabs } from "./hud-tabs.ts";
 import { renderVoiceSheet } from "./hud-voice.ts";
 import { voiceModel } from "./voice-model.ts";
 import { tagFeed } from "./feed-tag.ts";
 import { createToasts } from "./hud-toast.ts";
 import {
-  partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
+  partyAlert, partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
 } from "./hud-party.ts";
 import type { PartyView } from "./hud-party.ts";
 import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
@@ -192,15 +193,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   sheetHead.addEventListener("pointerup", () => { swipeY = null; });
   sheetHead.addEventListener("pointercancel", () => { swipeY = null; });
 
-  const bottom = el("nav", "hud-bottom");
-  const tabButtons = new Map<SheetName, HTMLButtonElement>();
-  for (const { name, label } of SHEETS) {
-    const button = el("button", "hud-tab", label);
-    button.type = "button";
-    button.addEventListener("click", () => openSheet(sheet === name ? null : name));
-    bottom.append(button);
-    tabButtons.set(name, button);
-  }
+  const tabs = createTabs(SHEETS, (name) =>
+    openSheet(sheet === name ? null : (name as SheetName)));
 
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
   const discovery = createDiscoveryPanel(heroId, cb.onCommand);
@@ -213,14 +207,14 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     else if (item.sheet) openSheet(item.sheet);
   });
   root.append(top, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, tutorial.element,
-    actionRow, sheetEl, bottom, wheel.element, endScreen.element, creation.element);
+    actionRow, sheetEl, tabs.element, wheel.element, endScreen.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
     sheet = name;
     root.dataset.sheet = name ?? "";
     sheetSignature = "";
     sheetEl.hidden = name === null;
-    for (const [tab, button] of tabButtons) button.classList.toggle("active", tab === name);
+    tabs.setActive(name);
     if (name === "menu") menuNonce += 1;
     if (name !== null) {
       const label = SHEETS.find((s) => s.name === name)?.label ?? name;
@@ -335,6 +329,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       if (actionKey !== actionText) {
         actionText = actionKey;
         actionLabel.textContent = label;
+        actionLabel.title = label;
         actionRow.classList.toggle("idle", action === null);
         ring.style.visibility = action?.progress != null ? "visible" : "hidden";
         stopButton.hidden = !(action?.canStop);
@@ -356,7 +351,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     discovery.update(state);
     adrift.update(state);
     const lesson = tutorial.update(state, sheet !== null || wheel.isOpen);
-    tabButtons.get("voice")?.classList.toggle("cue", lesson === "tone");
+    tabs.setCue("voice", lesson === "tone");
+    tabs.setBadge("party", partyAlert(state));
     endScreen.update(state);
     if (sheet) renderSheet(state);
   }
