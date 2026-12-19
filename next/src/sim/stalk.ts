@@ -10,7 +10,7 @@ import { isAnimal } from "./animals.ts";
 import { STEP_HZ } from "./constants.ts";
 import { distanceTo } from "./context.ts";
 import { bowReady, stalkRangeOf } from "./ranged.ts";
-import type { SimState } from "./state.ts";
+import type { ActionState, ActorState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
 
 // Creep until this close: inside HUNT_REACH, with a little to spare.
@@ -41,4 +41,22 @@ export function updateStalk(state: SimState): void {
       actor.y = ny;
     }
   }
+}
+
+// HUNT-EDGE: the strike resolves when the action ends and needs the prey
+// within HUNT_REACH. A short hunt (a skilled hunter) or slow ground (high
+// terrain cost, injury) can leave him still creeping, so the last step
+// waits for the creep, at most one extra action length so the prey is
+// never held forever (a hunter who cannot close in then misses as before).
+export function strikeWaits(state: SimState, actor: ActorState, running: ActionState): boolean {
+  if (running.actionId !== "hunt" || running.targetId === null || bowReady(actor)) return false;
+  if (running.progressSteps + 1 < running.totalSteps) return false;
+  const held = Number.isFinite(running.heldSteps) ? (running.heldSteps as number) : 0;
+  if (held >= running.totalSteps) return false;
+  const prey = findEntity(state, running.targetId);
+  if (!prey || !isAnimal(prey) || prey.animalMode === "gone") return false;
+  const dist = distanceTo(actor, prey);
+  if (dist <= HUNT_REACH || dist > stalkRangeOf(actor) + 0.5) return false;
+  running.heldSteps = held + 1;
+  return true;
 }

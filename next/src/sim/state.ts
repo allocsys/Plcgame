@@ -75,6 +75,7 @@ export interface ActionState {
   actionId: ActionId; targetId: EntityId | null;
   item: string | null; // item/recipe worked on, if any
   progressSteps: number; totalSteps: number; keepProgress: boolean;
+  heldSteps?: number; // hunt: steps the strike waited for the creep (sim/stalk.ts)
 }
 
 export interface ActorState {
