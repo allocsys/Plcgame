@@ -13,6 +13,8 @@ import { cleanDogThread, startDogThread } from "./dog-host.ts";
 import type { DogThread } from "./dog-host.ts";
 import { cleanFocus, focusCap } from "./focus.ts";
 import { CLASH_FIT } from "./mind.ts";
+import { cleanPurger, startPurger } from "./purger.ts";
+import type { PurgerState } from "./purger.ts";
 import { cleanRival, startRival } from "./rival.ts";
 import type { RivalState } from "./rival.ts";
 import { cleanToneAt, toneOf } from "./tone.ts";
@@ -71,10 +73,11 @@ export interface ParasiteState {
   dog: DogThread; // the dog as a scout carrier, and the lifeboat when the host falls (P7f-3)
   branches: BranchState; // paths picked at levels 3, 6 and 9 (P7f-4)
   rival: RivalState; // another voice in the camp; off unless the player allows it (P7g-1)
+  purger: PurgerState; // a companion who hunts the carriers (P7g-2)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival() };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger() };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -212,6 +215,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     dog: cleanDogThread(raw.dog, since >= 0),
     branches: cleanBranches(raw.branches),
     rival: cleanRival(raw.rival),
+    purger: cleanPurger(raw.purger),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
