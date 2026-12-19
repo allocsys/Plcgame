@@ -12,6 +12,7 @@ import { updatePredatorsAndDog } from "./predators.ts";
 import { updateArrivals } from "./companions.ts";
 import { updateAdrift } from "./adrift.ts";
 import { updateInfection } from "./infection.ts";
+import { updateDogThread } from "./dog-host.ts";
 import { updateFocus } from "./parasite.ts";
 import { updateFeeding } from "./feeding.ts";
 import { updateDebt } from "./debt.ts";
@@ -71,6 +72,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   expireCrisis(state, events);
   updateArrivals(state, events);
   updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
+  updateDogThread(state, events); // ... and may take in the tamed dog (P7f-3)
   updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
   updateFeeding(state, events); // strong feelings feed the voice a little (P7e-3)
   updateHive(state); // linked carriers share strain once a game hour (P7f-2)
