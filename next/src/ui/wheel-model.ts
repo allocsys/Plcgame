@@ -124,9 +124,8 @@ export function selfWheel(hero: ActorState, whisper = false): Wheel {
       items: [{ id: "wake", label: "Wake", command: { kind: "stop", actor: hero.id } }],
     };
   }
-  const items: WheelItem[] = [
-    { id: "sleep", label: "Sleep", command: { kind: "sleep", actor: hero.id } },
-  ];
+  const items: WheelItem[] = [];
+  if (!whisper) items.push({ id: "sleep", label: "Sleep", command: { kind: "sleep", actor: hero.id } });
   const drink: WheelItem | null = hero.water.clean + hero.water.dirty > 0
     ? { id: "drink", label: "Drink", command: { kind: "doAction", actor: hero.id, action: "drink" } }
     : null;
@@ -139,12 +138,11 @@ export function selfWheel(hero: ActorState, whisper = false): Wheel {
     items.push({ id: "craft", label: "Craft", sheet: "craft" });
     return { title: "You", items: cap(items) };
   }
-  // The host's wheel holds only what the bottom bar and the action
-  // strip do not: Bag and Craft are tabs, Stop and Wake sit on the strip.
-  if (drink) items.push(drink);
+  // The host's wheel holds only Whisper: Bag and Craft are tabs, Stop and
+  // Wake sit on the strip, Drink is in the Bag, and he sleeps on his own
+  // (the voice cannot force it).
   const root: Wheel = { title: "You", items: [] };
-  items.push({ id: "whisper", label: "Whisper", wheel: whisperWheel(hero, root), brain: true });
-  root.items = items.slice(0, WHISPER_WHEEL_MAX);
+  root.items = [{ id: "whisper", label: "Whisper", wheel: whisperWheel(hero, root), brain: true }];
   return root;
 }
 
