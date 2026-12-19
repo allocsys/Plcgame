@@ -5,6 +5,8 @@ import { LEVEL_CAP, XP_AT } from "../rules/parasite.ts";
 import { TONES, TONE_CHANGE_SUSPICION, TONE_MILESTONES, canChangeTone } from "../rules/tone.ts";
 import type { VoiceTone } from "../rules/tone.ts";
 import type { SimState } from "../sim/state.ts";
+import { signModel } from "./sign-model.ts";
+import type { SignModel } from "./sign-model.ts";
 
 export const TONE_LABEL: Readonly<Record<VoiceTone, string>> = {
   kind: "Kind", cunning: "Cunning", stern: "Stern",
@@ -33,6 +35,7 @@ export interface VoiceModel {
   hosts: number;
   adrift: boolean;
   tone: ToneModel;
+  signs: SignModel;
 }
 
 export function toneModel(tone: VoiceTone | null, toneAt: number, level: number): ToneModel {
@@ -56,5 +59,5 @@ export function voiceModel(state: SimState): VoiceModel {
   const floor = XP_AT[level - 1] ?? 0;
   const ceil = XP_AT[level] ?? floor;
   const xpShare = atCap || ceil <= floor ? 1 : Math.min(1, Math.max(0, (p.xp - floor) / (ceil - floor)));
-  return { level, atCap, xpShare, hosts: p.hosts, adrift: p.adrift !== null, tone: toneModel(p.tone, p.toneAt, level) };
+  return { level, atCap, xpShare, hosts: p.hosts, adrift: p.adrift !== null, tone: toneModel(p.tone, p.toneAt, level), signs: signModel(state) };
 }
