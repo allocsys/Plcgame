@@ -16,6 +16,7 @@ import { spendFocus } from "../rules/focus.ts";
 import { POOL_FOCUS, poolAccept, poolExtra, poolSplit } from "../rules/hive.ts";
 import { isCarrier, nudgeUpkeep } from "../rules/infection.ts";
 import { memoryKey, nudgeCostFactor, nudgeXp, remember } from "../rules/parasite.ts";
+import { LESSON_DONE, lessonPending, paceFactor } from "../rules/onboarding.ts";
 import {
   DREAM_ACCEPT, DREAM_STRAIN, DREAM_SUSPICION, DREAM_TELL_SUSPICION, DREAM_WINDOW_STEPS, dreamRefusal, dreamsOdd,
 } from "../rules/dream-nudge.ts";
@@ -168,22 +169,28 @@ export function applyNudge(
     thought(events, actor, "No. That would not be good for either of us.");
     return null;
   }
-  if (!sure && !dreaming && contestLost(state, actor, fit, events)) return null; // the rival's thought won (P7g-1)
+  // The tutorial nudge (P8-1): the first thought a guided player plants
+  // always lands, with no strain and no suspicion, so nudging is learned
+  // without a penalty.
+  const voice = state.parasite;
+  const lesson = !sure && !dreaming && actor.id === state.actors[0]?.id && lessonPending(voice.guided, voice.taught);
+  if (!sure && !dreaming && !lesson && contestLost(state, actor, fit, events)) return null; // the rival's thought won (P7g-1)
   const base = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
   // The same thought given to other hosts close together is pooled: it
   // lands easier and the strain is split, for a little focus (plan.md 8c).
-  const others = sure || dreaming ? 0 : pooledWith(state, actor, c.nudge);
+  const others = sure || dreaming || lesson ? 0 : pooledWith(state, actor, c.nudge);
   const pooled = others > 0 && spendFocus(state.parasite, POOL_FOCUS) ? poolExtra(others) : 0;
   const bonus = toneAccept(state.parasite.tone, fit, actor.stats.will) + (dreaming ? DREAM_ACCEPT : 0)
     + poolAccept(pooled) * effectsOf(state.parasite.branches, state.parasite.level).pool;
   const chance = base > 0 ? Math.min(0.95, base + bonus) : 0;
-  const sus = dreaming ? DREAM_SUSPICION : 1; // half the suspicion in a dream
-  const roll = sure ? 0 : nextFloat(state); // a collection takes no roll
+  const sus = lesson ? 0 : dreaming ? DREAM_SUSPICION : 1; // half the suspicion in a dream, none in the lesson
+  const roll = sure || lesson ? 0 : nextFloat(state); // a collection or the lesson takes no roll
   const asked = !sure && isAsking(state, actor); // he asked: our answer is a favor, no strain
   const idea = ideaOf(act);
   const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
     * nudgeCostFactor(state.parasite, fit, idea) * nudgeUpkeep(carrierCount(state))
-    * (dreaming ? DREAM_STRAIN : 1) * (asked ? 0 : 1) * poolSplit(pooled);
+    * (dreaming ? DREAM_STRAIN : 1) * (asked ? 0 : 1) * poolSplit(pooled)
+    * (lesson ? 0 : paceFactor(voice.guided, state.step));
   const lag = nudgeLagSteps(mind.strain, stage);
   const target = targetOf(act);
   const recentSteps = ticksToSteps(RECENT_NUDGE_HOURS);
@@ -192,7 +199,7 @@ export function applyNudge(
   // Suspicious (stage 3+): he tests a thought that clashes with his
   // nature and refuses it the first time; insisting gets a normal roll.
   const testing = !sure && stage >= 3 && fit < CLASH_FIT && !repeat;
-  const answer = sure ? "accept" : testing ? "resist"
+  const answer = sure || lesson ? "accept" : testing ? "resist"
     : roll < chance ? "accept" : fit >= DEFER_FIT ? "defer" : "resist";
 
   if (answer === "resist") {
@@ -235,6 +242,8 @@ export function applyNudge(
     // Too many dreams in a short run look odd (the odd-dream tell).
     if (dreamsOdd(parasite.dreams)) gainSuspicion(state, mind, DREAM_TELL_SUSPICION);
   }
+  if (lesson) {
+    voice.taught = true; // the first thought has landed: the lesson is over
+    thought(events, actor, LESSON_DONE);
+  }
   recordNudge(mind, { kind: c.nudge, target, step: state.step });
-  return null;
-}
