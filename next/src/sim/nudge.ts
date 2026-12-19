@@ -9,6 +9,7 @@ import { openness, acceptChance, addStrain, clashSuspicion, nudgeCost, CLASH_FIT
   effStage, nudgeLagSteps, recordNudge, stageOf, BASE_STRAIN, DEFER_FIT, DEFER_LAG_MULT, DEFER_WINDOW_STEPS,
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
+import { effectsOf } from "../rules/branches.ts";
 import { PARTY_CAP } from "../rules/companions.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
 import { spendFocus } from "../rules/focus.ts";
@@ -172,7 +173,7 @@ export function applyNudge(
   const others = sure || dreaming ? 0 : pooledWith(state, actor, c.nudge);
   const pooled = others > 0 && spendFocus(state.parasite, POOL_FOCUS) ? poolExtra(others) : 0;
   const bonus = toneAccept(state.parasite.tone, fit, actor.stats.will) + (dreaming ? DREAM_ACCEPT : 0)
-    + poolAccept(pooled);
+    + poolAccept(pooled) * effectsOf(state.parasite.branches, state.parasite.level).pool;
   const chance = base > 0 ? Math.min(0.95, base + bonus) : 0;
   const sus = dreaming ? DREAM_SUSPICION : 1; // half the suspicion in a dream
   const roll = sure ? 0 : nextFloat(state); // a collection takes no roll
