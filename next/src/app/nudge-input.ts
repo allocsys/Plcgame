@@ -4,10 +4,11 @@
 // Tests, scenarios and companion orders keep the direct commands: the
 // flip only applies when `active` (state.heroAuto) and the command is
 // for the host. Stop stays a direct command (it also drops a pending
-// thought); drink is an ordinary interact, so it is a nudge already.
+// thought); a drink maps to a do or use thought.
 
 import type { Command } from "../sim/commands.ts";
 import type { ActorId } from "../sim/state.ts";
+import { WATER_ITEM } from "../sim/validate.ts";
 
 export function toNudge(command: Command, hostId: ActorId, active: boolean): Command {
   if (!active) return command;
@@ -36,6 +37,11 @@ export function toNudge(command: Command, hostId: ActorId, active: boolean): Com
         kind: "nudge", actor: command.actor, nudge: "do",
         target: command.target, ...(command.action ? { action: command.action } : {}),
       };
+    case "doAction": // a drink is a thought too: from a water body, or from what he carries
+      if (command.action !== "drink") return command;
+      return command.target !== undefined
+        ? { kind: "nudge", actor: command.actor, nudge: "do", target: command.target, action: "drink" }
+        : { kind: "nudge", actor: command.actor, nudge: "use", item: WATER_ITEM };
     case "craft":
       return { kind: "nudge", actor: command.actor, nudge: "make", recipe: command.recipe };
     case "use":

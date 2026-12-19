@@ -29,7 +29,7 @@ test("toNudge: tests, scenarios and other actors keep direct commands", () => {
   assert.equal(toNudge(other, HOST, true), other, "a companion is not the host");
   for (const keep of [
     { kind: "stop", actor: HOST },
-    { kind: "doAction", actor: HOST, action: "drink" },
+    { kind: "doAction", actor: HOST, action: "fill", target: 5 },
   ] as Command[]) assert.equal(toNudge(keep, HOST, true), keep, `${keep.kind} stays direct`);
 });
 
@@ -87,4 +87,33 @@ test("Wake always works: a strained, uneasy sleeper wakes free", () => {
   assert.equal(hero.asleep, false, "he wakes");
   assert.ok(hero.mind.strain <= strain, "waking adds no strain");
   assert.ok(hero.mind.suspicion <= suspicion, "waking adds no suspicion");
+});
+
+test("toNudge: a drink is a thought too (carried water or a water body)", () => {
+  assert.deepEqual(toNudge({ kind: "doAction", actor: HOST, action: "drink" }, HOST, true),
+    { kind: "nudge", actor: HOST, nudge: "use", item: "water" });
+  assert.deepEqual(toNudge({ kind: "doAction", actor: HOST, action: "drink", target: 5 }, HOST, true),
+    { kind: "nudge", actor: HOST, nudge: "do", target: 5, action: "drink" });
+  const direct: Command = { kind: "doAction", actor: HOST, action: "drink" };
+  assert.equal(toNudge(direct, HOST, false), direct, "tests keep the direct drink");
+  const other: Command = { kind: "doAction", actor: 2, action: "drink" };
+  assert.equal(toNudge(other, HOST, true), other, "a companion drinks on his own order");
+  const fill: Command = { kind: "doAction", actor: HOST, action: "fill", target: 5 };
+  assert.equal(toNudge(fill, HOST, true), fill, "only drink flips here");
+});
+
+test("a use-water thought makes a thirsty host with carried water drink", () => {
+  let drank = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const state = createState(seed);
+    const hero = state.actors[0];
+    assert.ok(hero);
+    hero.needs.thirst = 10;
+    hero.water.clean = 2;
+    hero.inv.flask = 1;
+    step(state, [{ kind: "nudge", actor: hero.id, nudge: "use", item: "water" }]);
+    for (let n = 0; n < 400 && hero.needs.thirst <= 10; n++) step(state, []);
+    if (hero.needs.thirst > 10) drank += 1;
+  }
+  assert.ok(drank >= 15, `a thirsty host mostly takes the thought (${drank}/20)`);
 });

@@ -317,10 +317,14 @@ export function craftAction(recipe: string): { action: string; item: string | nu
   return null;
 }
 
+// The pseudo item for "drink what you carry" (the bag row and wheel).
+export const WATER_ITEM = "water";
+
 // What a use command starts for an item, or null when the item has
 // no direct use.
 export function useAction(item: string): { action: string; item: string } | null {
   if (isFood(item)) return { action: "eat", item };
+  if (item === WATER_ITEM) return { action: "drink", item }; // a swig of what he carries
   if (item === "torch") return { action: "light", item };
   if (item === "herbs" || item === "medicine") return { action: "treat", item };
   if (garmentDef(item)) return { action: "wear", item };
