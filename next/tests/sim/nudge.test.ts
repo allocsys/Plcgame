@@ -2,7 +2,7 @@
 // recovery (plan.md sections 2-6).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nudgeCost, nudgeLagSteps } from "../../src/rules/mind.ts";
+import { DEFER_FIT, nudgeCost, nudgeLagSteps } from "../../src/rules/mind.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import type { SimState } from "../../src/sim/state.ts";
@@ -85,6 +85,9 @@ test("an accepted thought becomes his own order after the lag", () => {
 
 test("a put-off thought waits for an idle hero, then acts", () => {
   const state = withAnswer("defer");
+  const pending = hero(state).mind.pending;
+  assert.ok(pending && pending.follow !== undefined && pending.follow >= DEFER_FIT && pending.follow <= 1);
+  pending.follow = 1; // the maybe goes his way
   let seen = false;
   for (let n = 0; n < nudgeLagSteps(0, 1) * 3 + 5; n++) seen = applied(step(state, [])) || seen;
   assert.ok(seen, "acted once the longer lag passed");
@@ -171,4 +174,21 @@ test("the same seed and the same nudges replay the same", () => {
     return hashState(state);
   };
   assert.equal(run(), run());
+});
+
+test("a put-off thought is only a maybe: when it does not suit him it drops", () => {
+  const state = withAnswer("defer");
+  const pending = hero(state).mind.pending;
+  assert.ok(pending);
+  pending.follow = 0; // he does not take it up
+  const notes: string[] = [];
+  let seen = false;
+  for (let n = 0; n < nudgeLagSteps(0, 1) * 3 + 5; n++) {
+    const events = step(state, []);
+    seen = applied(events) || seen;
+    for (const e of events) if (e.type === "note") notes.push(e.text);
+  }
+  assert.ok(!seen, "never acted");
+  assert.equal(hero(state).mind.pending, null, "dropped");
+  assert.ok(notes.some((t) => /second thought/.test(t)), "he says so");
 });

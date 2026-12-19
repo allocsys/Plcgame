@@ -231,7 +231,7 @@ export function applyNudge(
       ? { t: "go", x: 2 * actor.x - act.x, y: 2 * actor.y - act.y } : act;
     mind.pending = dreaming
       ? { kind: c.nudge, act: planned, due: state.step, waitIdle: true, until: state.step + DREAM_WINDOW_STEPS, dream: true }
-      : { kind: c.nudge, act: planned, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS };
+      : { kind: c.nudge, act: planned, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS, ...(wait ? { follow: fit } : {}) };
     thought(events, actor, dreaming ? "A half-formed thought drifts through his sleep."
       : wait ? "Later, maybe."
       : opposite ? "Hmm. Why there? I'll go the other way."

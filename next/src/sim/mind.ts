@@ -18,6 +18,7 @@ import type { SimEvent } from "./events.ts";
 import { discoverDaily } from "./hunch.ts";
 import { grantMood } from "./mood.ts";
 import { parasiteDaily } from "./parasite.ts";
+import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf } from "./state.ts";
 import { strainCollapse } from "./strain-collapse.ts";
@@ -102,5 +103,11 @@ export function updateMind(state: SimState, events: SimEvent[] = []): Command[] 
     return [];
   }
   mind.pending = null;
+  // A put-off thought is a maybe (plan.md 2): once he is free he follows it
+  // with the odds of how well it fits him, otherwise it drops.
+  if (pending.follow !== undefined && nextFloat(state) >= pending.follow) {
+    events.push({ type: "note", actor: hero.id, text: "On second thought, never mind." });
+    return [];
+  }
   return [toCommand(hero.id, pending.act)];
 }
