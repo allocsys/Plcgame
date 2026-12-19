@@ -5,6 +5,7 @@
 // lasts are free. When it lets go he remembers a blackout gap and pays
 // strain. The numbers live in rules/overshadow.ts. No RNG here.
 import { spendFocus } from "../rules/focus.ts";
+import { effectsOf } from "../rules/branches.ts";
 import { isCarrier } from "../rules/infection.ts";
 import { addStrain } from "../rules/mind.ts";
 import {
@@ -49,7 +50,7 @@ export function beginOvershadow(
   if (!already) {
     spendFocus(parasite, OVERSHADOW_FOCUS);
     parasite.lastOvershadow = state.step;
-    parasite.overshadow = { actor: target, until: state.step + OVERSHADOW_STEPS };
+    parasite.overshadow = { actor: target, until: state.step + Math.round(OVERSHADOW_STEPS * effectsOf(parasite.branches, parasite.level).overshadow) };
     gainSuspicion(state, man.mind, OVERSHADOW_SUSPICION);
     events.push({ type: "note", actor: man.id, text: `${man.name} moves like a puppet on strings.` });
   }
