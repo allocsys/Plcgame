@@ -52,6 +52,7 @@ import "./hud-voice.css";
 import "./hud-party.css";
 import "./hud-tutorial.css";
 import "./hud-brain.css";
+import "./hud-craft.css";
 
 export type SheetName = "bag" | "craft" | "party" | "voice" | "journal" | "menu";
 
