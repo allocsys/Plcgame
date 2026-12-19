@@ -9,6 +9,7 @@ import type { VoiceTone } from "../rules/tone.ts";
 import type { Branch } from "../rules/branches.ts";
 import type { RivalAction } from "../rules/rival.ts";
 import type { PurgerAction } from "../rules/purger.ts";
+import type { Difficulty } from "../rules/difficulty.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -89,6 +90,7 @@ export type Command =
   // How the voice meets a companion who hunts its carriers (plan.md 8c,
   // Purger): soften, scare, forget or infect him. No actor.
   | { kind: "purger"; action: PurgerAction }
+  | { kind: "difficulty"; level: Difficulty }
   // The voice stirs a real thing near the host (plan.md 8c, Signs). No actor.
   | { kind: "sign"; target: EntityId }
   // The voice sends the carrier dog to a point (x, y) or a thing (target)
