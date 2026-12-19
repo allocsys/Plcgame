@@ -26,6 +26,7 @@ import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { answerFavor, collected, isAsking } from "./debt.ts";
 import { pooledWith } from "./hive.ts";
+import { contestLost } from "./rival.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
@@ -167,6 +168,7 @@ export function applyNudge(
     thought(events, actor, "No. That would not be good for either of us.");
     return null;
   }
+  if (!sure && !dreaming && contestLost(state, actor, fit, events)) return null; // the rival's thought won (P7g-1)
   const base = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
   // The same thought given to other hosts close together is pooled: it
   // lands easier and the strain is split, for a little focus (plan.md 8c).
