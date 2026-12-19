@@ -20,6 +20,7 @@ import type { StorageAdapter } from "../platform/types.ts";
 import { BACKUP_KEY, SAVE_KEY, parseSave, serializeSave } from "../sim/save.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
+import { startGuided } from "../sim/onboarding.ts";
 import { step } from "../sim/step.ts";
 
 export const AUTOSAVE_MS = 30_000;
@@ -117,6 +118,13 @@ const blockedNotice = (why: string, backup: boolean): string =>
   `Could not load the save: ${why}. Autosave is off so it stays untouched; ` +
   `Menu > ${backup ? "Restore previous run or " : ""}New game starts over.`;
 
+// A brand-new game the player begins: day-one pacing and the tutorial nudge (P8-1).
+function guidedState(seed: number): SimState {
+  const state = createState(seed);
+  startGuided(state);
+  return state;
+}
+
 export async function bootState(
   storage: StorageAdapter,
   opts: { fresh: boolean; seed: number; runStep?: typeof step },
@@ -126,7 +134,7 @@ export async function bootState(
   const hasBackup = await hasReadableBackup(storage);
   if (!saved) {
     return {
-      state: createState(opts.seed), notice: null, saveBlocked: false, freshGame: true, hasBackup,
+      state: guidedState(opts.seed), notice: null, saveBlocked: false, freshGame: true, hasBackup,
     };
   }
   const loaded = parseSave(saved);
