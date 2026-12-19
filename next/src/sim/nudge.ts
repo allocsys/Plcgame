@@ -31,6 +31,7 @@ import { contestLost } from "./rival.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
+import { ensureWants, wantFit } from "./wants.ts";
 import { carrierCount, earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -128,6 +129,7 @@ export function applyNudge(
     if (c.nudge === "suggest" || c.nudge === "invite") return "a carrier cannot lead";
   }
   const mind = actor.mind;
+  if (actor.id === state.actors[0]?.id) ensureWants(actor); // drawn before any Gift changes his stats
   if (c.nudge === "hush") {
     if (mind.pending) {
       mind.pending = null;
@@ -164,7 +166,7 @@ export function applyNudge(
     return null;
   }
   const stage = effStage(mind); // Partner, Cowed and Ally no longer test thoughts
-  const fit = inspireFit(state, actor, act);
+  const fit = wantFit(state, actor, act, inspireFit(state, actor, act));
   // Ally: he refuses what clashes with his nature for good, at no cost.
   if (mind.path === "ally" && fit < CLASH_FIT) {
     thought(events, actor, "No. That would not be good for either of us.");
