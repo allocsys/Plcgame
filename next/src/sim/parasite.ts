@@ -5,6 +5,7 @@
 // for refused or overridden nudges, and none while he is at his
 // limit: the nudge entry points already stop at the refuse band, so
 // a thought heard there never reaches these calls.
+import { effectsOf } from "../rules/branches.ts";
 import { STRAIN_REFUSE, addSuspicion } from "../rules/mind.ts";
 import { debtAfterDay, sourAfterDay } from "../rules/debt.ts";
 import { fadeDreams } from "../rules/dream-nudge.ts";
@@ -48,7 +49,10 @@ export function updateFocus(state: SimState): void {
 // Suspicion a nudge earns, scaled by the quieter perk. Only gains
 // pass through here; decay stays in sim/mind.ts.
 export function gainSuspicion(state: SimState, mind: MindState, amount: number): void {
-  if (amount > 0) addSuspicion(mind, amount * perksAt(state.parasite.level).quiet * toneQuiet(state.parasite.tone));
+  if (amount > 0) {
+    const quiet = perksAt(state.parasite.level).quiet * effectsOf(state.parasite.branches, state.parasite.level).quiet;
+    addSuspicion(mind, amount * quiet * toneQuiet(state.parasite.tone));
+  }
 }
 
 // The player picks the voice's tone (command `tone`). Returns a reject
