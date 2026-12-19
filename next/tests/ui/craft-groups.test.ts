@@ -19,7 +19,9 @@ test("craft groups: every row lands on a rail tab", () => {
   assert.equal(craftGroup("shelter"), "build");
   assert.equal(craftGroup("signal"), "rescue");
   assert.equal(craftGroup("search:wreck"), "rescue");
-  assert.equal(craftGroup("rope"), "tools");
+  assert.equal(craftGroup("spear"), "tools");
+  assert.equal(craftGroup("repair:spear"), "tools");
+  assert.equal(craftGroup("rope"), "items");
 });
 
 test("craft chips: need vs have per ingredient, short ones flagged", () => {
