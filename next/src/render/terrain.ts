@@ -4,7 +4,7 @@
 // shimmer); the static-layer cache paints at t=0 with mode "static", which
 // skips the water sparkle that is repainted per frame over the blit.
 import type { Grove } from "./grove.ts";
-import { treeSpotCount } from "./grove.ts";
+import { BERRY_COUNT, treeSpotCount } from "./grove.ts";
 import type { IsoView, Point } from "./iso.ts";
 import { TW, diamond, order, pick, toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
@@ -57,12 +57,13 @@ function palm(x: Ctx, cx: number, by: number, s: number, jt: number, sway: numbe
 
 // A berry bush, a mushroom cluster, a fallen log: the small stuff that
 // makes a tile its own place.
-function bush(x: Ctx, cx: number, by: number, s: number, jt: number): void {
+// berries: how many of its five berries are still on (WORLD-3).
+function bush(x: Ctx, cx: number, by: number, s: number, jt: number, berries = BERRY_COUNT): void {
   ell(x, cx, by + 0.6 * s, 5 * s, 1.8 * s, "rgba(0,0,0,.2)");
   ell(x, cx - 2.4 * s, by - 2 * s, 3.2 * s, 2.6 * s, shade("#2c6038", 0.92 + jt * 0.2));
   ell(x, cx + 2.4 * s, by - 2 * s, 3.2 * s, 2.6 * s, shade("#33703f", 0.92 + jt * 0.2));
   ell(x, cx, by - 3.6 * s, 3.6 * s, 3 * s, shade("#3d7f47", 0.92 + jt * 0.2));
-  for (let n = 0; n < 5; n++) {
+  for (let n = 0; n < Math.min(5, berries); n++) {
     ell(x, cx + (j2(n, jt * 91, 3) - 0.5) * 7 * s, by - (1.6 + j2(n, jt * 57, 8) * 3.6) * s, 0.62 * s, 0.62 * s, "#c94a5a");
   }
 }
@@ -207,7 +208,7 @@ export function drawTile(
   poly(x, [d0, d1, { x: mx, y: my }, d3], "rgba(255,246,200,.05)");
   if (k === "G") { // two-tone meadow patches, a bush or stones now and then
     ell(x, mx + (jt - 0.5) * 12 * u, my + (j2(i, j, 41) - 0.5) * 6 * u, 11 * u, 4.4 * u, jt > 0.5 ? "rgba(140,190,100,.13)" : "rgba(30,70,35,.14)");
-    if (jt > 0.9) bush(x, mx - 5 * u, my + 2.4 * u, u * 0.9, jt);
+    if (jt > 0.9) bush(x, mx - 5 * u, my + 2.4 * u, u * 0.9, jt, grove?.(i, j));
     else if (jt < 0.07) {
       for (let n = 0; n < 3; n++) {
         ell(x, mx + (n - 1) * 4.4 * u, my + (j2(i, j, n + 43) - 0.5) * 4 * u, (1.6 + j2(i, j, n + 47)) * u, 1.1 * u, "#8a8f93");
