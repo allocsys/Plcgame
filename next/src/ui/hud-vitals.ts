@@ -1,8 +1,7 @@
 // Portrait ring (todo #12): the five vitals as ring segments around one
 // round button at the top left. Each segment is a short arc that fills
 // with its need and turns red when low. DOM only; the caller decides
-// what a tap does (open the labelled bars). Recentering the camera is a
-// double-tap on the map, not a button here.
+// what a tap does (open the labelled bars).
 import type { NeedBar } from "./model.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
