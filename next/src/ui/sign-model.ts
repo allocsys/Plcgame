@@ -8,7 +8,7 @@ import type { SimState } from "../sim/state.ts";
 
 export const SIGN_LIST_MAX = 6;
 
-const KIND_LABEL: Readonly<Record<string, string>> = {
+export const KIND_LABEL: Readonly<Record<string, string>> = {
   bush: "Bushes", water: "Water", animal: "An animal", tree: "A tree", rocks: "Rocks",
 };
 
