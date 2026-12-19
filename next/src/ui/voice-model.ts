@@ -5,6 +5,8 @@ import { LEVEL_CAP, XP_AT } from "../rules/parasite.ts";
 import { TONES, TONE_CHANGE_SUSPICION, TONE_MILESTONES, canChangeTone } from "../rules/tone.ts";
 import type { VoiceTone } from "../rules/tone.ts";
 import type { SimState } from "../sim/state.ts";
+import { debtModel } from "./debt-model.ts";
+import type { DebtModel } from "./debt-model.ts";
 import { dreamModel } from "./dream-model.ts";
 import type { DreamModel } from "./dream-model.ts";
 import { overshadowModel } from "./overshadow-model.ts";
@@ -42,6 +44,7 @@ export interface VoiceModel {
   signs: SignModel;
   dream: DreamModel;
   overshadow: OvershadowModel;
+  debt: DebtModel;
 }
 
 export function toneModel(tone: VoiceTone | null, toneAt: number, level: number): ToneModel {
@@ -65,5 +68,5 @@ export function voiceModel(state: SimState): VoiceModel {
   const floor = XP_AT[level - 1] ?? 0;
   const ceil = XP_AT[level] ?? floor;
   const xpShare = atCap || ceil <= floor ? 1 : Math.min(1, Math.max(0, (p.xp - floor) / (ceil - floor)));
-  return { level, atCap, xpShare, hosts: p.hosts, adrift: p.adrift !== null, tone: toneModel(p.tone, p.toneAt, level), signs: signModel(state), dream: dreamModel(state), overshadow: overshadowModel(state) };
+  return { level, atCap, xpShare, hosts: p.hosts, adrift: p.adrift !== null, tone: toneModel(p.tone, p.toneAt, level), signs: signModel(state), dream: dreamModel(state), overshadow: overshadowModel(state), debt: debtModel(state) };
 }
