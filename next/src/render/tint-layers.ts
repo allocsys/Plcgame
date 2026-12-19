@@ -6,6 +6,10 @@ import type { Band, BandCache, MakeCanvas } from "./static-cache.ts";
 export class TintLayers {
   scene: HTMLCanvasElement | null = null;
   key = "";
+  // A patched cache (WORLD-2) keeps its key but bumps rev: its tinted
+  // copies are redrawn in place (no new canvases) when next used.
+  private rev = 0;
+  private stamps = new Map<number, number>();
   bands = new Map<number, HTMLCanvasElement>();
   private next = 0;
   private scratch: HTMLCanvasElement | null = null;
@@ -15,38 +19,58 @@ export class TintLayers {
   sceneWith(make: MakeCanvas, cache: BandCache, tint: string | null): HTMLCanvasElement {
     if (!tint) return cache.scene;
     const key = `${cache.key}|${tint}`;
-    if (this.scene && this.key === key) return this.scene;
+    const rev = cache.rev ?? 0;
+    if (this.scene && this.key === key) {
+      if (this.rev === rev) return this.scene;
+      try {
+        this.paintScene(this.scene, cache, tint, true);
+        this.rev = rev;
+        return this.scene;
+      } catch {
+        return cache.scene;
+      }
+    }
     this.bands.clear();
+    this.stamps.clear();
     this.next = 0;
     try {
       const canvas = make(cache.scene.width, cache.scene.height);
-      const cx = canvas.getContext("2d");
-      if (!cx) return cache.scene;
-      cx.drawImage(cache.scene, 0, 0);
-      cx.fillStyle = tint;
-      cx.fillRect(0, 0, canvas.width, canvas.height);
+      if (!this.paintScene(canvas, cache, tint, false)) return cache.scene;
       this.scene = canvas;
       this.key = key;
+      this.rev = rev;
       return canvas;
     } catch {
       return cache.scene;
     }
   }
 
+  private paintScene(canvas: HTMLCanvasElement, cache: BandCache, tint: string, clear: boolean): boolean {
+    const cx = canvas.getContext("2d");
+    if (!cx) return false;
+    if (clear) cx.clearRect(0, 0, canvas.width, canvas.height);
+    cx.drawImage(cache.scene, 0, 0);
+    cx.fillStyle = tint;
+    cx.fillRect(0, 0, canvas.width, canvas.height);
+    return true;
+  }
+
   // One occlusion band with the scene's baked tint, lazily per band.
   band(make: MakeCanvas, idx: number, band: Band, tint: string | null): HTMLCanvasElement {
     if (!tint) return band.canvas;
     const have = this.bands.get(idx);
-    if (have) return have;
+    if (have && this.stamps.get(idx) === this.rev) return have;
     try {
-      const canvas = make(band.canvas.width, band.canvas.height);
+      const canvas = have ?? make(band.canvas.width, band.canvas.height);
       const cx = canvas.getContext("2d");
       if (!cx) return band.canvas;
+      if (have) cx.clearRect(0, 0, canvas.width, canvas.height);
       cx.drawImage(band.canvas, 0, 0);
       cx.globalCompositeOperation = "source-atop";
       cx.fillStyle = tint;
       cx.fillRect(0, 0, canvas.width, canvas.height);
       this.bands.set(idx, canvas);
+      this.stamps.set(idx, this.rev);
       return canvas;
     } catch {
       return band.canvas;
