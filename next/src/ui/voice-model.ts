@@ -15,6 +15,10 @@ import { pathModel } from "./path-model.ts";
 import type { PathModel } from "./path-model.ts";
 import { overshadowModel } from "./overshadow-model.ts";
 import type { OvershadowModel } from "./overshadow-model.ts";
+import { purgerModel } from "./purger-model.ts";
+import type { PurgerModel } from "./purger-model.ts";
+import { rivalModel } from "./rival-model.ts";
+import type { RivalModel } from "./rival-model.ts";
 import { signModel } from "./sign-model.ts";
 import type { SignModel } from "./sign-model.ts";
 
@@ -51,6 +55,8 @@ export interface VoiceModel {
   debt: DebtModel;
   dog: DogModel;
   paths: PathModel;
+  rival: RivalModel;
+  purger: PurgerModel;
 }
 
 export function toneModel(tone: VoiceTone | null, toneAt: number, level: number): ToneModel {
@@ -74,5 +80,5 @@ export function voiceModel(state: SimState): VoiceModel {
   const floor = XP_AT[level - 1] ?? 0;
   const ceil = XP_AT[level] ?? floor;
   const xpShare = atCap || ceil <= floor ? 1 : Math.min(1, Math.max(0, (p.xp - floor) / (ceil - floor)));
-  return { level, atCap, xpShare, hosts: p.hosts, adrift: p.adrift !== null, tone: toneModel(p.tone, p.toneAt, level), signs: signModel(state), dream: dreamModel(state), overshadow: overshadowModel(state), debt: debtModel(state), dog: dogModel(state), paths: pathModel(state) };
+  return { level, atCap, xpShare, hosts: p.hosts, adrift: p.adrift !== null, tone: toneModel(p.tone, p.toneAt, level), signs: signModel(state), dream: dreamModel(state), overshadow: overshadowModel(state), debt: debtModel(state), dog: dogModel(state), paths: pathModel(state), rival: rivalModel(state), purger: purgerModel(state) };
 }
