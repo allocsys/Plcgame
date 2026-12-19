@@ -9,7 +9,7 @@ import { isCarrier } from "../rules/infection.ts";
 import { addStrain } from "../rules/mind.ts";
 import {
   ABSORB_CORRUPTION, ABSORB_FOCUS, COOPERATE_FOCUS, DRIVEN_MAX, EXPEL_FOCUS, FAIL_SUSPICION, LOST_STRAIN,
-  RIVAL_DAY, RIVAL_HOLD, RIVAL_WHISPER_HOURS, RIVAL_WINDOW_STEPS,
+  RIVAL_DAY, RIVAL_HOLD, RIVAL_LEVEL_MAX, RIVAL_WHISPER_HOURS, RIVAL_WINDOW_STEPS,
   absorbChance, absorbXp, arrivalLevel, canAbsorb, contest, expelChance, isRivalAction, startRival,
 } from "../rules/rival.ts";
 import type { RivalAction } from "../rules/rival.ts";
@@ -152,7 +152,7 @@ export function applyRival(state: SimState, action: unknown, events: SimEvent[])
     say(state, events, "The voice swallows the other whole, and grows.");
     earnXp(state, xp, events);
   } else {
-    rival.level = Math.min(10, rival.level + 1);
+    rival.level = Math.min(RIVAL_LEVEL_MAX, rival.level + 1);
     gainSuspicion(state, hero.mind, FAIL_SUSPICION);
     say(state, events, "The other voice turns on it, and comes away stronger.");
   }
