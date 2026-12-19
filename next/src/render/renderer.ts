@@ -13,6 +13,7 @@ import {
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
 import { drawSkyForState, seaStripColor, skyTintForState } from "./weather.ts";
+import { Corpses } from "./corpses.ts";
 import { buildDynamicItems } from "./dynamic-items.ts";
 import { repaintOcclusion } from "./occlusion.ts";
 import { up } from "./paint.ts";
@@ -80,6 +81,7 @@ export class Renderer {
   private pixelRatio = 1;
   private cache: BandCache | null = null;
   private cacheFailed = false;
+  readonly corpses = new Corpses(); // hunted animals dying; main.ts feeds the events
   // Sky-tinted copies of the scene and bands for the current cache.
   private tint = new TintLayers();
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
@@ -235,6 +237,7 @@ export class Renderer {
     const t = input.time;
     const hero = input.curr.actors[0];
     const items = buildDynamicItems(x, v, rows, input.curr, heroAt, vp, s, t, input.prev, input.alpha, backingZoom);
+    this.corpses.addTo(items, input.curr, x, v, rows, t, vp, s);
 
     const sky = (): void =>
       drawSkyForState(x, vp, v, rows, input.curr, heroAt, t, s);
