@@ -1,9 +1,64 @@
-/* Voice sheet: level progress bar. */
+/* Voice sheet: level header, tone switch, collapsible groups. */
+#hud[data-sheet="voice"] .hud-sheet { max-height: 72dvh; }
+.hud-voice-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 4px; }
+.hud-voice-level { font-weight: 700; font-size: 16px; }
+.hud-voice-hosts { font-size: 13px; color: var(--mute); }
 .hud-voice-track {
-  height: 5px;
-  margin: 2px 0 10px;
+  height: 6px;
+  margin: 6px 0 2px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
 }
 .hud-voice-fill { display: block; height: 100%; background: #9fc4e8; }
+.hud-voice-next { margin: 0 0 10px; font-size: 12px; color: var(--mute); }
+.hud-voice-tone {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.hud-voice-tone-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+.hud-seg { display: flex; gap: 6px; }
+.hud-seg-btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--mute);
+  font-weight: 600;
+  font-size: 14px;
+}
+.hud-seg-btn.active { background: rgba(232, 176, 74, 0.22); border-color: var(--lamp); color: var(--lamp); }
+.hud-seg-btn:disabled:not(.active) { opacity: 0.5; }
+.hud-voice-info { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
+.hud-vgroup { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.hud-vgroup-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 2px;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  text-align: left;
+}
+.hud-vgroup-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.hud-vgroup-title { font-weight: 700; font-size: 15px; }
+.hud-vgroup-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #e05a4a; }
+.hud-vgroup-chev {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--mute);
+  border-bottom: 2px solid var(--mute);
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+.hud-vgroup-head[aria-expanded="true"] .hud-vgroup-chev { transform: rotate(-135deg); }
+.hud-vgroup-body { padding: 0 0 8px; }
+.hud-vgroup-body[hidden] { display: none; }
+.hud-vgroup-body .hud-empty { margin: 8px 0; font-size: 14px; }
