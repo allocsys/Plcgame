@@ -13,6 +13,7 @@ import {
   SOURCES, SOURCE_SCORE, sourceFit,
 } from "../rules/food-sources.ts";
 import type { SourceId, SourceMind } from "../rules/food-sources.ts";
+import { memoryFit } from "../rules/forage-memory.ts";
 import { STOCKS, stockAvailable } from "../rules/entities.ts";
 import { costMissing, itemDef } from "../rules/items.ts";
 import { buildingsOf } from "./camp.ts";
@@ -127,7 +128,7 @@ export function foodSourceJobs(
   const edge = (foresight - 3.5) * 2;
   let best: { job: Job; fit: number } | null = null;
   for (const id of SOURCES) {
-    const fit = sourceFit(id, mind);
+    const fit = sourceFit(id, mind) + memoryFit(actor.mind.forage.memory, id, state.step);
     if (best && fit <= best.fit) continue;
     const score = SOURCE_SCORE + edge + Math.min(fit, FIT_SCORE_CAP) / 3;
     const job = sourceJob(state, actor, id, score, why);
@@ -137,12 +138,14 @@ export function foodSourceJobs(
 }
 
 // The source that suits him best, ignoring whether it can be started
-// right now: where his mind goes when he thinks about the food.
-export function leaningSource(actor: ActorState, foresight: number): SourceId {
+// right now: where his mind goes when he thinks about the food. What
+// worked before, or let him down, tips the balance.
+export function leaningSource(actor: ActorState, foresight: number, step: number): SourceId {
   const mind = sourceMind(actor, foresight);
+  const fit = (id: SourceId): number => sourceFit(id, mind) + memoryFit(actor.mind.forage.memory, id, step);
   let best: SourceId = "farther";
   for (const id of SOURCES) {
-    if (sourceFit(id, mind) > sourceFit(best, mind)) best = id;
+    if (fit(id) > fit(best)) best = id;
   }
   return best;
 }

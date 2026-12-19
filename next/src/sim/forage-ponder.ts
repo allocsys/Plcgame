@@ -5,6 +5,7 @@
 // again. Checked once a game hour. No RNG: same state, same line.
 
 import { foresightOf, plans } from "../rules/foresight.ts";
+import { memoryScore, memoryWords } from "../rules/forage-memory.ts";
 import { ponderLine } from "../rules/forage-mind.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
@@ -25,10 +26,11 @@ export function updateForagePonder(state: SimState, events: SimEvent[]): void {
     if (!low) { forage.pondering = false; continue; }
     if (forage.pondering) continue;
     forage.pondering = true;
-    const lean = leaningSource(actor, foresight);
+    const lean = leaningSource(actor, foresight, state.step);
+    const past = memoryWords(memoryScore(forage.memory, lean, state.step));
     events.push({
       type: "note", actor: actor.id,
-      text: `${actor.name} thinks: ${ponderLine(actor.traits, lean, missingIdea(state, actor, lean))}`,
+      text: `${actor.name} thinks: ${ponderLine(actor.traits, lean, missingIdea(state, actor, lean), past)}`,
     });
   }
 }

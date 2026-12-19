@@ -4,19 +4,23 @@
 // words; the pass that fires it is sim/forage-ponder.ts.
 
 import type { SourceId } from "./food-sources.ts";
+import { cleanMemory } from "./forage-memory.ts";
+import type { ForageMemory } from "./forage-memory.ts";
 
 export interface ForageMind {
   pondering: boolean; // the thinning berries are already on his mind
+  memory: ForageMemory; // what each source gave him (FORAGE-3), fading
 }
 
 export function startForageMind(): ForageMind {
-  return { pondering: false };
+  return { pondering: false, memory: {} };
 }
 
 // Old saves have no forage mind: they start with a clear head.
 export function cleanForageMind(value: unknown): ForageMind {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return startForageMind();
-  return { pondering: (value as Record<string, unknown>).pondering === true };
+  const raw = value as Record<string, unknown>;
+  return { pondering: raw.pondering === true, memory: cleanMemory(raw.memory) };
 }
 
 // How he opens the thought, by temperament.
@@ -37,7 +41,10 @@ const LEAN: Record<SourceId, string> = {
 
 // Where the lean is held back by a tool he cannot yet think how to make,
 // he says so (the voice can plant that idea with a Hunch).
-export function ponderLine(traits: readonly string[], lean: SourceId, missing: string | null = null): string {
+// A strong memory of the source (words from forage-memory) follows it.
+export function ponderLine(
+  traits: readonly string[], lean: SourceId, missing: string | null = null, past = "",
+): string {
   const tail = missing ? ` If only I could think how to make a ${missing}.` : "";
-  return `${ponderOpening(traits)} ${LEAN[lean]}${tail}`;
+  return `${ponderOpening(traits)} ${LEAN[lean]}${past ? ` ${past}` : ""}${tail}`;
 }
