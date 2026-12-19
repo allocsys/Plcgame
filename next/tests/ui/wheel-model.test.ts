@@ -60,10 +60,10 @@ test("companion wheel: offers the other two stances, never the current one", () 
   buddy.stance = "follow";
   const wheel = companionWheel(buddy);
   const ids = wheel.items.map((i) => i.id);
-  assert.deepEqual(ids, ["feed", "stance-work", "stance-guard", "rest", "details"]);
+  assert.deepEqual(ids, ["feed", "stance-work", "stance-guard", "details"]);
   assert.equal(wheel.title, buddy.name);
   assert.deepEqual(wheel.items[1]?.command, { kind: "stance", actor: buddy.id, stance: "work" });
-  assert.equal(wheel.items[4]?.sheet, "party");
+  assert.equal(wheel.items[3]?.sheet, "party");
   assert.ok(wheel.items.length <= WHEEL_MAX);
 });
 
