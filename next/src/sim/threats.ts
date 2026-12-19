@@ -45,14 +45,14 @@ const freeHands = (state: SimState, actor: ActorState): ActorState[] =>
   livingParty(state).filter((p) => p.id === actor.id || (p.kind === "companion" && p.stance === "work"));
 
 function guardJobs(
-  state: SimState, actor: ActorState, pool: ActorState[], fire: EntityState | null, wood: number,
+  state: SimState, actor: ActorState, pool: ActorState[], fire: EntityState | null,
 ): Job[] {
   const out: Job[] = [];
   const add = (job: Job | null): void => { if (job) out.push(job); };
   if (!fire) {
     if (countOf(actor, "wood") >= WOOD.fire) {
       add(jobForAct(state, actor, "fire", THREAT_SCORE.fire, "a predator near: a fire keeps it off"));
-    } else if (wood > 0) {
+    } else {
       add(jobForAct(state, actor, "chop", THREAT_SCORE.fire - 1, "a predator near: firewood for a fire",
         { near: campCentre(state, actor), range: 10 }));
     }
@@ -160,7 +160,7 @@ export function threatPass(state: SimState, actor: ActorState, jobs: Job[], isHe
   const pool = freeHands(state, actor);
   const fire = nearestLitFire(state, actor);
   const extra: Job[] = [...healJobs(state, actor, pool, leash)];
-  if (predator) extra.push(...guardJobs(state, actor, pool, fire, countOf(actor, "wood")));
+  if (predator) extra.push(...guardJobs(state, actor, pool, fire));
   else if (storm) extra.push(...stormJobs(state, actor, storm === "now", fire, heads));
   else if (stockFactor(season) > 1) {
     // Autumn and winter: lay in more than the year-round comfortable stock.
