@@ -23,6 +23,7 @@ import { weatherCodeAtStep } from "../rules/weather.ts";
 import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf, readyFoodCount, readyFoodItem, transferItem } from "./inventory.ts";
+import { eveningGathering } from "./evening.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf, heroOf, livingParty } from "./state.ts";
@@ -294,6 +295,7 @@ export function shareSuppliesWith(
 // toward its target, and at dawn charisma's mask may slip.
 export function updateRelations(state: SimState, events: SimEvent[]): void {
   if (state.step === 0 || state.step % STEPS_PER_OLD_TICK !== 0) return;
+  eveningGathering(state, events);
   const hero = heroOf(state);
   const party = livingParty(state);
   const companions = companionsOf(state);
