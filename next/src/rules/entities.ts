@@ -149,10 +149,14 @@ export const WATER_REACH = 1.6;
 // (todo #3); a drawn bow shoots from further (todo #4).
 export const HUNT_REACH = 1.5;
 export const BOW_RANGE = 4;
-// With no bow a hunt starts as a stalk from this far: the hunter creeps in
-// on the held prey while the strike is lined up (sim/stalk.ts), instead of
-// standing at arm's length for the whole hunt.
-export const HUNT_STALK_RANGE = 4.5;
+// With no bow a hunt starts as a stalk: the hunter creeps in on the held
+// prey while the strike is lined up (sim/stalk.ts), instead of standing at
+// arm's length for the whole hunt. How far out it may start depends on the
+// hunter's sneaking: INTERACT_REACH for a novice (game bolts long before that,
+// so he needs a bow or luck), +STALK_RANGE_PER_LEVEL per sneaking level up
+// to HUNT_STALK_RANGE, always below BOW_RANGE so a bow is never worse.
+export const HUNT_STALK_RANGE = 2.5;
+export const STALK_RANGE_PER_LEVEL = 0.25;
 // A practised archer shoots from further: +0.25 tile per hunting level, up
 // to +2, so deer (flee radius 2.6) are shot well before they are spooked.
 export const BOW_RANGE_PER_LEVEL = 0.25;
