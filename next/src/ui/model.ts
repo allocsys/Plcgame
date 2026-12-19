@@ -120,7 +120,7 @@ export function actionModel(actor: ActorState): ActionModel | null {
   const auto = autoTask(actor);
   if (actor.asleep) {
     return {
-      label: auto ? `Auto: resting — ${auto.reason}`
+      label: auto ? `Resting — ${auto.reason}`
         : actor.order?.kind === "sleep" ? "Sleeping" : "Collapsed",
       progress: null,
       canStop: true,
@@ -130,7 +130,7 @@ export function actionModel(actor: ActorState): ActionModel | null {
   if (auto) {
     const { action } = actor;
     return {
-      label: `Auto: ${taskLabel(auto.act)} — ${auto.reason}`,
+      label: `${taskLabel(auto.act).replace(/^./, (c) => c.toUpperCase())} — ${auto.reason}`,
       progress: action && action.totalSteps > 0
         ? Math.max(0, Math.min(1, action.progressSteps / action.totalSteps)) : null,
       canStop: true,
