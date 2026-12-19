@@ -51,22 +51,33 @@ function best<T extends string>(ids: readonly T[], score: (id: T) => number, see
   return ids[0] as T;
 }
 
+const has = (input: WantInput, ...names: string[]): number => names.filter((n) => input.traits.includes(n)).length;
+const bg = (input: WantInput, name: string, n: number): number => (input.background === name ? n : 0);
+
+function dreamScore(input: WantInput, id: DreamId): number {
+  const s = input.stats;
+  switch (id) {
+    case "craft": return (s.int - 3) + (s.dex - 3) + bg(input, "office", 2) + has(input, "proud");
+    case "others": return has(input, "loyal") * 2 + has(input, "fairMinded") + bg(input, "castaway", 1);
+    case "lookout": return has(input, "cautious") * 2 + has(input, "wary") + (s.intuition - 3);
+  }
+}
+
+// A dream outside `skip`, the best fit for who he is; null when none is left.
+export function drawDream(input: WantInput, skip: readonly DreamId[] = []): Want | null {
+  const pool = DREAMS.filter((d) => !skip.includes(d));
+  return pool.length === 0 ? null : { kind: "dream", id: best(pool, (id) => dreamScore(input, id), input.seed) };
+}
+
 // One dream and one fear, the best fit for who he is.
 export function drawWants(input: WantInput): Want[] {
-  const has = (...names: string[]): number => names.filter((n) => input.traits.includes(n)).length;
-  const bg = (name: string, n: number): number => (input.background === name ? n : 0);
   const s = input.stats;
-  const dream = best(DREAMS, (id) => ({
-    craft: (s.int - 3) + (s.dex - 3) + bg("office", 2) + has("proud"),
-    others: has("loyal") * 2 + has("fairMinded") + bg("castaway", 1),
-    lookout: has("cautious") * 2 + has("wary") + (s.intuition - 3),
-  })[id], input.seed);
   const fear = best(FEARS, (id) => ({
-    dark: has("cautious", "wary") + (3 - s.will),
-    water: bg("castaway", 1) + (3 - s.endurance),
-    predators: has("wary") + (3 - s.strength) - bg("hunter", 2),
+    dark: has(input, "cautious", "wary") + (3 - s.will),
+    water: bg(input, "castaway", 1) + (3 - s.endurance),
+    predators: has(input, "wary") + (3 - s.strength) - bg(input, "hunter", 2),
   })[id], input.seed + 1);
-  return [{ kind: "dream", id: dream }, { kind: "fear", id: fear }];
+  return [drawDream(input) as Want, { kind: "fear", id: fear }];
 }
 
 // What a thought or a job is, seen from a want's side.
@@ -76,6 +87,7 @@ export interface WantAct {
   targetKind: string | null;
   recipe: string | null;
   night: boolean;
+  who?: number | null; // a thought that asks a companion (suggest)
 }
 
 const SAFE_AT_NIGHT: readonly string[] = ["sleep", "eat", "drink", "fill", "fire", "stoke", "cook", "treat", "boil"];

@@ -384,6 +384,11 @@ Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then t
    - **Nudges.** A thought that feeds his dream fits better (+0.15) so it lands more often and costs less strain. A thought against a fear fits worse (-0.2), so it costs more and, when the fit falls under the clash line, adds clash suspicion (`clashSuspicion`). The same fit shift applies to Insight and Hunch.
    - **Autonomy.** Left alone he leans toward his dream (+8 on its acts) and away from his fear (-8), routine work only: needs, urgent jobs and orders are untouched.
    - **Whisper brain.** A node that matches a dream shows a chip: "feeds his dream of ...". Fears show no chip in 6a.
+   - **Wants come and go (FLOW-6b, decided 2026-12-19).** All numbers live in `rules/want-life.ts`; the state is `MindState.wantLife` (old saves load with the default).
+     - *Fulfilled.* Craft: his crafting reaches level 4. Others: he finishes searching a site. Lookout: a lookout stands in camp. The dream is removed, one journal line says so, he is inspired (mood effect), and after 3 days a new dream is drawn from the dreams not yet done (none left: he stays with his fear only).
+     - *Ignored.* Fed means he finished an act that matches the dream. After 5 days unfed he turns restless (a mood effect: a little worse odds, slower work, learns slower), checked at dawn, one line when it starts. Feeding it again ends the count.
+     - *Grudge.* A companion finishes a gather act (chop, forage, hunt, fish, gather, dig) on the very thing the hero was on his way to or working. The second such steal by the same companion inside 2 days becomes a grudge. For 4 days a thought that asks that companion to do something (`suggest` with him) fits 0.2 worse, so it costs more and may clash. It fades on its own (one line), or at once if he leaves or dies.
+     - *Fears stay.* Fears are not fulfilled and do not fade.
 
 ### 14.7 Cap-safe changes (P0b)
 
