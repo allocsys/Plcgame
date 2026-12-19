@@ -31,6 +31,9 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+// Companions whose "why" line is open (tapped on their job line).
+const explained = new Set<number>();
+
 const STANCE_LABEL: Record<string, string> = {
   follow: "Follow", work: "Work", guard: "Guard",
 };
@@ -43,7 +46,7 @@ export interface PartyView {
 
 export function partyStripSignature(state: SimState): string {
   return JSON.stringify(partyModel(state).map((row) => [
-    row.id, row.name, row.stance, row.doing, row.queueCount,
+    row.id, row.name, row.role, row.stance, row.doing, row.queueCount,
     Math.round(row.worstNeed / 10), row.warning, row.dead,
     row.progress === null ? null : Math.round(row.progress * 10),
   ]));
@@ -80,6 +83,7 @@ export function renderPartyStrip(
     const head = el("span", "hud-party-head");
     head.append(
       el("span", "hud-party-name", row.name),
+      el("span", "hud-party-role", row.role),
       el("span", "hud-party-stance", STANCE_LABEL[row.stance] ?? row.stance),
     );
     main.append(head, el("span", "hud-party-doing",
@@ -153,9 +157,21 @@ function companionCard(
   card.append(bars);
   card.append(el("p", "hud-party-rel",
     `Bond ${row.bond} · Respect ${row.respect} · Grievance ${row.grievance} · Mood ${row.mood}`));
-  card.append(el("p", "hud-party-rel",
+  const chips = el("p", "hud-party-chips");
+  chips.append(el("span", "hud-chip hud-chip-role", row.role),
+    ...row.traits.map((trait) => el("span", "hud-chip", trait)));
+  card.append(chips);
+  const doing = el("button", "hud-party-doing-line",
     `${STANCE_LABEL[row.stance] ?? row.stance} — ${row.doing}` +
-    (row.queue.length ? ` · queued: ${row.queue.join(", ")}` : "")));
+    (row.queue.length ? ` · queued: ${row.queue.join(", ")}` : ""));
+  doing.type = "button";
+  const why = el("p", "hud-party-why", row.why);
+  why.hidden = !explained.has(row.id);
+  doing.addEventListener("click", () => {
+    if (explained.has(row.id)) explained.delete(row.id); else explained.add(row.id);
+    why.hidden = !explained.has(row.id);
+  });
+  card.append(doing, why);
   if (row.reaction) card.append(el("p", "hud-party-reaction", row.reaction));
   if (row.dead) return card;
   if (row.counter) {
