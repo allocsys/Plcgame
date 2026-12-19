@@ -74,10 +74,12 @@ export interface ParasiteState {
   branches: BranchState; // paths picked at levels 3, 6 and 9 (P7f-4)
   rival: RivalState; // another voice in the camp; off unless the player allows it (P7g-1)
   purger: PurgerState; // a companion who hunts the carriers (P7g-2)
+  guided: boolean; // a fresh game the app began: day-one pacing and the tutorial nudge (P8-1)
+  taught: boolean; // the first thought has landed, so the lesson is over (P8-1)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger() };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -216,6 +218,8 @@ export function cleanParasite(value: unknown): ParasiteState {
     branches: cleanBranches(raw.branches),
     rival: cleanRival(raw.rival),
     purger: cleanPurger(raw.purger),
+    guided: raw.guided === true,
+    taught: raw.taught === true,
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
