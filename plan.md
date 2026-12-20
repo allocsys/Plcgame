@@ -421,47 +421,47 @@ The choice also decides what the late game asks of the player, so it comes befor
 
 **Premise.** The voice did not drift in. It is the island's: a thread of something old that lives in the ground, and castaways are the wrecks it draws in. Hosts are how it moves. The hero never learns this at the start. The player learns it by finding the island's memory.
 
-**The Root.** A fourth site kind, `root`, placed from the seed far from the start (`rules/sites.ts`). It is not on the map until the voice knows it. Its location is revealed by island memory (below), never by search alone. It is where the island speaks.
+**No Root (decided 2026-12-20).** There is no Root site and no island entity. The only entities in the game are parasites and hosts.
 
 **Island memory.** The voice recalls fragments of what it was. Five fragments, each unlocked by a different act, one line each from the director with a template fallback:
 - voice level 3, 6 and 9 (one each);
 - the first time a host sleeps in the cave;
 - the first time a host drinks at the spring after a Hunch.
-The fifth fragment names the Root and marks it on the map. Fragments are saved on `ParasiteState.memory` (clean default for old saves) and survive host death.
+The last fragment to unlock says where the voice came from. Fragments are saved on `ParasiteState.memory` (clean default for old saves) and survive host death.
 
 **No tether (decided 2026-12-20).** The voice is not weaker at sea or away from the island. Its strength never depends on where it is. Leaving the island costs the host what a voyage costs him (supplies, weather, the raft), and nothing extra to the voice.
 
-**Entities and evolution (decided 2026-12-20).** A parasite is an entity. It evolves (levels, branches and perks are its forms, not a leash) and it can talk to other entities, not only act through hosts. Candidates, to be fixed in STORY-5: the rival voice (talk, so Cooperate, Outcompete, Expel and Absorb become a conversation with its own will), the Root (the island's own older entity, which the voice can speak to), and voices met on the mainland after Spread. How it talks (a dialogue sheet with choices, or thoughts and lines) is an open question below.
+**Entities and evolution (decided 2026-12-20).** A parasite is an entity. It evolves (levels, branches and perks are its forms, not a leash) and it can talk to other entities, not only act through hosts. There are only two kinds of entity: parasites and hosts. So it talks to other parasites (the rival voice, where Cooperate, Outcompete, Expel and Absorb become a conversation with its own will; carriers' threads of itself; voices met on the mainland after Spread) and to hosts. How it talks (a dialogue sheet with choices, or thoughts and lines) is an open question below.
 
 **Endings (voice-run, all through the host).**
 - **Spread**: the raft reaches the mainland with a host or carrier aboard. The voice goes ashore. Needs a raft and the voyage; ships do not matter.
-- **Rooted**: at level 9, with the Root known, a host who is Ally or Partner (or a carrier) is brought to the Root and joins it. The voice becomes the island's mind and the run ends as "The island wakes".
+- **A second ending is open** (question 2 below). Without the Root, Spread and Fade are the only two.
 - **Fade**: no host in time, or the voice is purged (unchanged, 8a).
 - Death of the hero while others live is not an ending, it is a leap (unchanged).
 
-**The hero's side (the conflict source from 16).** The hero still wants to go home. A new dream `home` (leave the island) joins `craft`, `others` and `lookout` in `rules/wants.ts`. Nudges that feed it fit better, but a nudge toward the Root or against leaving fits worse. His want and the island's pull are the story's tension. Ally and Partner paths change how much he lets the voice steer him toward Rooted; Scare and Forget can push him toward Spread by driving him off the island.
+**The hero's side (the conflict source from 16).** The hero still wants to go home. A new dream `home` (leave the island) joins `craft`, `others` and `lookout` in `rules/wants.ts`. Nudges that feed it fit better, but a nudge against leaving fits worse. His want to leave and the voice's own aims are the story's tension. Ally and Partner paths change how much he lets the voice steer him either way; Scare and Forget can push him toward Spread by driving him off the island.
 
-**Goals the hero plans toward.** Raft goes into `BUILDINGS` so the camp goal ladder (FLOW-1) continues past the lookout. A hero with the `home` dream plans the raft on his own. The Root is a goal only the voice can point at (Hunch and signs).
+**Goals the hero plans toward.** Raft goes into `BUILDINGS` so the camp goal ladder (FLOW-1) continues past the lookout. A hero with the `home` dream plans the raft on his own.
 
 **What changes in code.**
 - Remove: ships, signal fires, mirror, rescue boat window, rescue prompts (`launchRaft` stays as a voyage start, `boardRescue` and `dismissRescue` go), ship hints, rescue end text, `signal` and `flash` endings, escape HUD pieces that only serve rescue.
 - Keep: raft, voyage, supplies and sea odds (`raftOdds`, `raftLostOdds`), because the voyage now ends in Spread.
-- Add: `root` site, `ParasiteState.memory`, entity dialogue, endings `spread` and `rooted`, `home` dream, new end-screen text.
+- Add: `ParasiteState.memory`, entity dialogue, ending `spread` (plus a second ending, open), `home` dream, new end-screen text.
 
 **Series (one PR each, design first for each).**
 - STORY-1: this plan text, user approval.
 - STORY-2: remove rescue (ships, signals, mirror, boat, rescue prompts, `signal` and `flash` endings, old end text). Raft and voyage stay, a landed voyage is a temporary placeholder ending.
 - STORY-3: raft into `BUILDINGS`, goal ladder continues to raft; `home` dream.
-- STORY-4: `root` site and island memory fragments.
+- STORY-4: island memory fragments.
 - STORY-5: entities. The voice talks to other entities (rival voice, the Root), with dialogue outcomes feeding evolution.
-- STORY-6: endings `spread` and `rooted`, end screen, director lines.
+- STORY-6: ending `spread` and the second ending, end screen, director lines.
 - STORY-7: balance pass (24-seed run) on the new late game.
 
 **Open questions.**
 1. Does the voice speak to the player about the island directly (a narrator voice), or only through fragments and director lines?
-2. Rooted needs level 9: is that too long a game, or should a lower level plus the Root be enough?
-3. Can the hero die at the Root and still count as Rooted (the voice takes the body)?
-4. Which entities can the voice talk to, what does each want, and what interface carries it (a dialogue sheet with choices, or lines and thoughts only)?
+2. With no Root, what is the second ending beside Spread, and what does the late game ask of the player?
+3. Can a parasite talk to a host directly (not only nudge him), and is that a new action on the Voice sheet?
+4. What does each entity want when it talks (parasites and hosts), and what interface carries it (a dialogue sheet with choices, or lines and thoughts only)?
 
 ## 16. Gap backlog (2026-12-20)
 
