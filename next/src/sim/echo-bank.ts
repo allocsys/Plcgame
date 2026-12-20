@@ -7,6 +7,7 @@
 
 import { ECHO_DOMAINS, bankGain } from "../rules/echo-bank.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
+import { foldEchoFood } from "./echo-use.ts";
 import type { SimState } from "./state.ts";
 
 export function updateEchoBank(state: SimState): void {
@@ -27,4 +28,5 @@ export function updateEchoBank(state: SimState): void {
     const gain = bankGain(echo.skills[domain] ?? 0, delta);
     if (gain > 0) echo.skills[domain] = (echo.skills[domain] ?? 0) + gain;
   }
+  foldEchoFood(state, host); // and what he learned about food (ECHOES-2)
 }
