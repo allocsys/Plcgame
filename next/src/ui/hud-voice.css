@@ -62,3 +62,8 @@
 .hud-vgroup-body { padding: 0 0 8px; }
 .hud-vgroup-body[hidden] { display: none; }
 .hud-vgroup-body .hud-empty { margin: 8px 0; font-size: 14px; }
+.hud-pane-seg { margin-bottom: 8px; }
+.hud-pane[hidden] { display: none; }
+.hud-host-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 14px; }
+.hud-host-label { color: var(--mute); flex: none; }
+.hud-host-value { text-align: right; font-weight: 600; text-transform: capitalize; }
