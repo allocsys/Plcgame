@@ -22,6 +22,7 @@ import {
 import { renderJournal, statusLines } from "./hud-director.ts";
 import { renderMenuSheet } from "./hud-menu.ts";
 import { createTabs } from "./hud-tabs.ts";
+import { createCues } from "./hud-cues.ts";
 import { renderVoiceSheet } from "./hud-voice.ts";
 import { voiceModel } from "./voice-model.ts";
 import { hostModel } from "./host-model.ts";
@@ -55,6 +56,7 @@ import "./hud-party.css";
 import "./hud-tutorial.css";
 import "./hud-brain.css";
 import "./hud-craft.css";
+import "./hud-cues.css";
 
 export type SheetName = "bag" | "craft" | "party" | "voice" | "journal" | "menu";
 
@@ -202,6 +204,10 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const tabs = createTabs(SHEETS, (name) =>
     openSheet(sheet === name ? null : (name as SheetName)));
 
+  const cues = createCues({
+    tab: (tone) => tabs.pulse("voice", tone), eye: () => mind.pulse(),
+    say: (line) => { feed = pushMessage(feed, line); },
+  });
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
   const discovery = createDiscoveryPanel(heroId, cb.onCommand);
   const adrift = createAdriftPanel(cb.onCommand);
@@ -362,6 +368,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     const lesson = tutorial.update(state, sheet !== null || wheel.isOpen || brain.isOpen);
     tabs.setCue("voice", lesson === "tone");
     tabs.setBadge("party", partyAlert(state));
+    cues.update(state);
     endScreen.update(state);
     if (sheet) renderSheet(state);
   }
