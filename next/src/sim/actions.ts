@@ -231,6 +231,7 @@ export function updateActions(state: SimState, events: SimEvent[]): void {
       actor: actor.id,
       action: running.actionId,
       target: running.targetId,
+      ...(running.item ? { item: running.item } : {}),
     });
   }
 }
