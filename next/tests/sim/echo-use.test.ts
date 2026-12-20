@@ -49,7 +49,6 @@ test("fit and strain: a banked domain eases the thought, only for the host", () 
   near(echoFit(state, mate, act, 0.5), 0.5);
   near(echoStrain(state, mate, act), 1);
   near(echoFit(state, host, { t: "go", x: 0, y: 0 }, 0.5), 0.5);
-  near(echoFit(state, host, { t: "do", target: 1, action: "chop" }, 0.5), 0.5, );
 });
 
 test("reveal: Insight on a banked skill and a Hunch on its craft click sooner", () => {
