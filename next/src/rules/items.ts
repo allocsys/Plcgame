@@ -59,6 +59,7 @@ export interface ItemDef {
   bench?: boolean;
   mortar?: boolean;
   kiln?: boolean; // fired standing at a kiln (plan.md 16, rung 3)
+  mill?: boolean; // ground standing at a mill (plan.md 16, rung 5)
 }
 
 // The old ITEMS table, in pack order, with eat gains retuned in
@@ -89,6 +90,9 @@ export const ITEMS: Readonly<Record<string, ItemDef>> = {
   clay: { name: "Clay", icon: "clay", from: "dig" },
   ore: { name: "Iron ore", icon: "ore", from: "gather" },
   iron: { name: "Iron", icon: "iron", from: "make", make: { ore: 2, wood: 2 }, yields: 1, kiln: true },
+  grain: { name: "Grain", icon: "grain", from: "harvest" },
+  flour: { name: "Flour", icon: "flour", from: "make", make: { grain: 2 }, yields: 2, mill: true },
+  bread: { name: "Bread", icon: "bread", from: "cook", eat: { gain: 34, order: 0, wellFed: 60 }, life: { risky: 120, gone: 240 } },
   bricks: { name: "Clay bricks", icon: "bricks", from: "make", make: { clay: 2 }, yields: 2 },
   arrows: { name: "Arrows", icon: "arrows", from: "make", make: { wood: 1, feathers: 1 }, yields: 3, bench: true },
   medicine: { name: "Medicine", icon: "medicine", from: "make", make: { herbs: 2 }, mortar: true },
@@ -152,6 +156,7 @@ export const RECIPES: Readonly<Record<string, RecipeDef>> = {
   soup: { name: "soup", alt: [{ fish: 1, herbs: 1 }, { crab: 1, herbs: 1 }], water: 1, fire: true, vessel: true, info: "1 fish or crab, 1 herbs and water, boiled in a pot or flask at a fire; +52 hunger, +20 thirst, and kind to the ill" },
   jam: { name: "berry jam", needs: { berries: 2, salt: 1 }, fire: true, info: "2 berries and 1 salt at a fire; keeps about fifteen days" },
   trailmix: { name: "trail mix", needs: { dried: 1, berries: 1 }, fire: false, info: "1 dried food and 1 berries mixed in the pack, no fire; +46 hunger, keeps about ten days" },
+  bread: { name: "bread", needs: { flour: 2 }, fire: true, info: "2 flour baked at a fire; +34 hunger and a long well-fed feeling, keeps about ten days" },
   tea: { name: "herb tea", needs: { herbs: 1 }, water: 1, fire: true, vessel: true, info: "1 herbs and water, boiled in a pot or flask at a fire; +30 thirst and a remedy for illness" },
 };
 

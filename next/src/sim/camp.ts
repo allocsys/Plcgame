@@ -52,6 +52,9 @@ export function benchNear(state: SimState, actor: ActorState): EntityState | nul
 export function kilnNear(state: SimState, actor: ActorState): EntityState | null {
   return buildingNear(state, "kiln", actor.x, actor.y);
 }
+export function millNear(state: SimState, actor: ActorState): EntityState | null {
+  return buildingNear(state, "mill", actor.x, actor.y);
+}
 export function lookoutNear(state: SimState, actor: ActorState): EntityState | null {
   return buildingNear(state, "lookout", actor.x, actor.y);
 }
@@ -144,7 +147,7 @@ export interface CampRedirect {
   why: string;
 }
 
-const DUPLICATE_KINDS = ["shelter", "rack", "storage", "firepit", "bench", "garden", "lookout", "kiln", "wellhouse"];
+const DUPLICATE_KINDS = ["shelter", "rack", "storage", "firepit", "bench", "garden", "lookout", "kiln", "wellhouse", "mill"];
 
 // Is building `act` here a wasted duplicate? Returns a redirect
 // to walk to / upgrade what stands, or null when building anew
@@ -194,7 +197,7 @@ export function campDuplicate(
   }
   const names: Record<string, string> = {
     shelter: "shelter", rack: "drying rack", storage: "storage pit",
-    firepit: "firepit", bench: "workbench", garden: "garden plot", lookout: "lookout", kiln: "kiln", wellhouse: "well-house",
+    firepit: "firepit", bench: "workbench", garden: "garden plot", lookout: "lookout", kiln: "kiln", wellhouse: "well-house", mill: "mill",
   };
   return { act: "goto", target: r.e, upgrade: false,
     why: `No sense in two ${names[act] ?? act}s — the camp already has one, so you go to it instead.` };

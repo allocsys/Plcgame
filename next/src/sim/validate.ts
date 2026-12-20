@@ -29,7 +29,7 @@ import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
 import { isStoneSite, isWaterSite } from "../rules/sites.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
-import { benchNear, kilnNear } from "./camp.ts";
+import { benchNear, kilnNear, millNear } from "./camp.ts";
 import { huntRangeOf } from "./ranged.ts";
 import { validateBuildAction } from "./validate-build.ts";
 import { validateEscapeAction } from "./validate-escape.ts";
@@ -239,6 +239,9 @@ export function validateAction(
       if (def.kiln && !kilnNear(state, actor)) {
         return `${def.name} is fired in a kiln: stand at one to make it.`;
       }
+      if (def.mill && !millNear(state, actor)) {
+        return `${def.name} is ground at a mill: stand at one to make it.`;
+      }
       if (def.mortar && !hasTool(actor.tools, "mortar")) {
         return `You need a mortar to grind ${def.name.toLowerCase()}.`;
       }
@@ -307,7 +310,7 @@ const CRAFT_ACTIONS: Readonly<Record<string, string>> = {
   insulate: "insulate", storage: "storage", stash: "stash",
   retrieve: "retrieve", firepit: "firepit", hearth: "hearth",
   lookout: "lookout", climb: "climb", garden: "garden",
-  plant: "plant", harvest: "harvest", bench: "bench", kiln: "kiln", wellhouse: "wellhouse",
+  plant: "plant", harvest: "harvest", bench: "bench", kiln: "kiln", wellhouse: "wellhouse", mill: "mill",
   bed: "bed", dry: "dry", collect: "collect", salt: "salt",
   cure: "cure", raft: "raft",
   enlarge: "enlarge", launch: "launch",

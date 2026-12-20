@@ -45,7 +45,7 @@ import { garmentDef } from "../rules/gear.ts";
 import {
   garmentMake, hasTool, toolChanceBonus, toolDef, toolPlentyBonus, useTool,
 } from "../rules/tools.ts";
-import { benchNear, fireLevelNear, kilnNear } from "./camp.ts";
+import { benchNear, fireLevelNear, kilnNear, millNear } from "./camp.ts";
 import { BUILD_EFFECTS } from "./effects-build.ts";
 import { ESCAPE_EFFECTS } from "./effects-escape.ts";
 import { STORES_EFFECTS } from "./effects-stores.ts";
@@ -160,6 +160,9 @@ const make: ActionEffect = (state, actor, action, events) => {
   }
   if (def.kiln && !kilnNear(state, actor)) {
     return fail(actor, action, events, `${def.name} is fired in a kiln: stand at one to make it.`);
+  }
+  if (def.mill && !millNear(state, actor)) {
+    return fail(actor, action, events, `${def.name} is ground at a mill: stand at one to make it.`);
   }
   if (def.mortar && !hasTool(actor.tools, "mortar")) {
     return fail(actor, action, events, `You need a mortar to grind ${def.name.toLowerCase()}.`);

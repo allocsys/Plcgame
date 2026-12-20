@@ -73,7 +73,7 @@ const LABELS: Record<string, string> = {
   firepit: "ringing a firepit", hearth: "upgrading the fireplace",
   lookout: "raising a lookout", climb: "climbing the lookout",
   garden: "clearing a garden plot", plant: "planting berries",
-  harvest: "harvesting the garden", bench: "building a workbench", kiln: "building a kiln", wellhouse: "building a well-house",
+  harvest: "harvesting the garden", bench: "building a workbench", kiln: "building a kiln", wellhouse: "building a well-house", mill: "building a mill",
   rack: "building a drying rack", search: "searching", repair: "mending gear",
 };
 export const taskLabel = (act: string): string => LABELS[act] ?? act;

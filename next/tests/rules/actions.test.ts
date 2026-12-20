@@ -34,7 +34,7 @@ test("duration table: 12.5 starting values retuned in S3-T6 (12.3)", () => {
     // Tools/buildings/sites (S6-T1): old ticks at the shelter tier.
     repair: 20, search: 26, hut: 72, expand: 45, insulate: 45,
     storage: 52, stash: 7, retrieve: 7, firepit: 36, hearth: 52,
-    lookout: 72, climb: 20, garden: 45, bench: 45, kiln: 72, wellhouse: 96, rack: 36,
+    lookout: 72, climb: 20, garden: 45, bench: 45, kiln: 72, wellhouse: 96, mill: 84, rack: 36,
     plant: 20, harvest: 20, inspect: 7,
     // Drying/curing, bed, raft, rescue (S6-T1 part B).
     bed: 36, dry: 20, collect: 7, salt: 26, cure: 20,

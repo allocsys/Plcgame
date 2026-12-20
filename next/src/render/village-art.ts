@@ -1,6 +1,6 @@
 // Village buildings (plan.md 16): the kiln (rung 2, a squat dome of fired
-// brick with a firebox mouth and a vent) and the well-house (rung 6, a stone
-// ring under a plank roof), painted like the other camp buildings.
+// brick with a firebox mouth and a vent), the mill (rung 5, a hand quern on a
+// stone bed) and the well-house (rung 6, a stone ring under a plank roof), painted like the other camp buildings.
 
 import type { Point } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
@@ -31,7 +31,23 @@ export function drawWellhouse(x: Ctx, p: Point, s: number): void {
   poly(x, [q(-9, -11), q(0, -17), q(0, -14.6), q(-7, -10)], "#6f4626");
 }
 
+export function drawMill(x: Ctx, p: Point, s: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  ell(x, p.x, p.y + 2.4 * s, 11 * s, 3.8 * s, "rgba(0,0,0,.3)");
+  // a low stone bed, a round quern on it and a wooden crank
+  poly(x, [q(-8, 2), q(-8, -2), q(-5, -4), q(5, -4), q(8, -2), q(8, 2)], "#9a948a");
+  poly(x, [q(-8, 2), q(-8, -2), q(-6, -2.8), q(-6, 2)], "#77716a");
+  ell(x, p.x, p.y - 5 * s, 6.2 * s, 2.3 * s, "#b9b2a6");
+  ell(x, p.x, p.y - 6.2 * s, 5.2 * s, 1.9 * s, "#cfc8bb");
+  ell(x, p.x, p.y - 6.4 * s, 1 * s, 0.5 * s, "#5d5850");
+  line(x, q(0, -6.4), q(4.6, -10.6), "#6b4a2a", 1.3 * s);
+  line(x, q(4.6, -10.6), q(4.6, -12.4), "#8a5a32", 1.6 * s);
+  // a sack of grain at the foot
+  poly(x, [q(-7.5, 3.6), q(-8.2, 0.4), q(-5.6, -0.4), q(-4.8, 3.2)], "#c9b27c");
+}
+
 export function drawVillage(x: Ctx, p: Point, s: number, t: number, kind: string): void {
   if (kind === "kiln") drawKiln(x, p, s, t);
+  else if (kind === "mill") drawMill(x, p, s);
   else drawWellhouse(x, p, s);
 }

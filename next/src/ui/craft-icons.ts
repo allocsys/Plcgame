@@ -17,7 +17,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   stew: "\u{1F958}", soup: "\u{1F35C}", dried: "\u{1F358}", herb: "\u{1F33F}",
   leaf: "\u{1F343}", hide: "\u{1F7EB}", feather: "\u{1FAB6}", shell: "\u{1F41A}",
   bamboo: "\u{1F38D}", flask: "\u{1F376}", claypot: "\u{1F3FA}", planks: "\u{1FAA7}",
-  clay: "\u{1F7E0}", bricks: "\u{1F9F1}", ore: "\u{1FAA8}", iron: "\u{1F529}", arrows: "\u{1F3AF}", medicine: "\u{1F48A}",
+  clay: "\u{1F7E0}", bricks: "\u{1F9F1}", grain: "\u{1F33E}", flour: "\u{1F95B}", bread: "\u{1F35E}", ore: "\u{1FAA8}", iron: "\u{1F529}", arrows: "\u{1F3AF}", medicine: "\u{1F48A}",
   rope: "\u{1FAA2}", salt: "\u{1F9C2}", salted: "\u{1F953}", jam: "\u{1F36F}",
   trailmix: "\u{1F95C}", tea: "\u{1F375}", torch: "\u{1F56F}",
   leafcloak: "\u{1F9E3}", feathercloak: "\u{1F99C}", hidecoat: "\u{1F9E5}", hidecap: "\u{1F9E2}",
@@ -29,7 +29,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   needle: "\u{1FAA1}", mortar: "\u{1F963}", hoe: "\u{1F9D1}\u200D\u{1F33E}",
   // Buildings (BUILDINGS icon ids).
   tent: "\u26FA", rack: "\u{1F362}", home: "\u{1F3E0}", chest: "\u{1F4E6}",
-  firepit: "\u{1FAA8}", lookout: "\u{1F5FC}", garden: "\u{1F331}", bench: "\u{1F6E0}", kiln: "\u{1F3FA}", wellhouse: "\u{1F6D6}",
+  firepit: "\u{1FAA8}", lookout: "\u{1F5FC}", garden: "\u{1F331}", bench: "\u{1F6E0}", kiln: "\u{1F3FA}", wellhouse: "\u{1F6D6}", mill: "\u{1F33E}",
   // Camp work and rescue, keyed by recipe id.
   campfire: "\u{1F525}", hearth: "\u2668", bed: "\u{1F6CF}", dry: "\u{1F362}",
   collect: "\u{1F9FA}", cure: "\u{1F953}", stash: "\u{1F4E5}", retrieve: "\u{1F4E4}",

@@ -143,7 +143,7 @@ export const mealVariety = (
   meals: readonly MealState[] | undefined, step: number,
 ): number => new Set(recentMeals(meals, step).map((m) => m.kind)).size;
 
-const COOKED_KINDS = ["cooked", "dried", "stew", "soup", "trailmix", "jam", "salted"];
+const COOKED_KINDS = ["cooked", "dried", "stew", "soup", "trailmix", "jam", "salted", "bread"];
 const RAW_KINDS = ["fish", "meat", "crab", "eggs"];
 
 export function mealAfter(
