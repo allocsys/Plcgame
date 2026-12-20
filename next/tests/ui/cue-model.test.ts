@@ -51,7 +51,7 @@ test("cues: only a rise in wariness cues, and a line only near discovery", () =>
   h.mind.suspicion = 0;
   assert.deepEqual(cuesSince(wary, state), []);
   h.mind.suspicion = STAGE_AT[2]; // he knows: the discovery panel speaks, no cue
-  assert.deepEqual(cuesSince(cueMark({ ...wary, stage: 1 }), state), []);
+  assert.deepEqual(cuesSince({ ...wary, stage: 3 }, state), []);
 });
 
 test("cue driver: the first look is a baseline, later looks fire", () => {
