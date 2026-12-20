@@ -30,7 +30,7 @@ test("food memory model: a source that worked and one that let him down read pla
   assert.equal(fish?.good, true);
   assert.equal(fish?.text, "Fishing has worked for him.");
   assert.equal(trap?.good, false);
-  assert.equal(trap?.text, "Traps has let him down.".replace("has", "have"));
+  assert.equal(trap?.text, "Trapping has let him down.");
 });
 
 test("food memory model: strong memories are said with more weight and sort first", () => {
