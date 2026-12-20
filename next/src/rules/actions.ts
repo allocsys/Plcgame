@@ -157,6 +157,7 @@ export const ACTION_DEFS: Readonly<Record<string, ActionDef>> = {
   garden: def("garden", 45, 5, "building", true, true, null, ["building"]),
   bench: def("bench", 45, 5, "building", true, true, null, ["building"]),
   kiln: def("kiln", 72, 8, "building", true, true, null, ["building"]),
+  wellhouse: def("wellhouse", 96, 10, "building", true, true, null, ["building"]),
   rack: def("rack", 36, 4, "building", true, true, null, ["building"]),
   plant: def("plant", SHORT_ACTION_SECONDS, 2, "foraging", true, true, null, ["foraging"]),
   harvest: def("harvest", SHORT_ACTION_SECONDS, 2, "foraging", true, false, null, ["foraging"]),

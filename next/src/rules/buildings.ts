@@ -35,6 +35,7 @@ export const BUILDINGS: Readonly<Record<string, BuildingDef>> = {
   lookout: { name: "lookout platform", icon: "lookout", make: { wood: 8, leaves: 2 }, max: 2, ground: ["G", "F", "S", "H", "R"], info: "from it places are spotted further off, the forecast is surer and predators are seen sooner" },
   garden: { name: "garden plot", icon: "garden", make: { wood: 3, leaves: 3 }, max: 3, ground: ["G", "F", "H"], info: "plant 2 berries, harvest about 5 after about three days; rain and summer hurry growth, cold, storm and winter slow it" },
   bench: { name: "workbench", icon: "bench", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "advanced tools and arrows are made and mended standing at it" },
+  wellhouse: { name: "well-house", icon: "wellhouse", make: { stones: 10, planks: 4 }, max: 1, ground: ["G", "S", "H"], info: "built beside the well: a cool cellar, so food kept in the village goes off a third slower" },
   kiln: { name: "kiln", icon: "kiln", make: { bricks: 6, clay: 2 }, max: 1, ground: ["G", "S", "H"], info: "clay fired standing at it gives twice the bricks; the first step toward ore and iron" },
 };
 
@@ -45,7 +46,7 @@ export function buildingDef(id: string): BuildingDef | undefined {
 // Building entity kinds in the sim (hut upgrades a shelter in
 // place, so it has no kind of its own).
 export const BUILDING_KINDS: readonly string[] = [
-  "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln",
+  "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse",
 ];
 
 // A bed of leaves (old acts-stores bed, clothing.js BED): 4
@@ -106,6 +107,11 @@ export const OVERRIPE_TICKS = 96;
 export const HOE_BONUS = 2;
 // Bricks made standing at a kiln come out in this multiple (plan.md 16, rung 2).
 export const KILN_BRICK_MULT = 2;
+// The well-house (plan.md 16, rung 6) must stand this near the well, and
+// food carried within COOL_RANGE of it ages at COOL_AGE_SHARE of the pace.
+export const WELLHOUSE_NEAR_WELL = 4;
+export const COOL_RANGE = 14;
+export const COOL_AGE_SHARE = 2 / 3;
 // Growth rate by weather (old tick.js), times the season's garden
 // share. Above 1 ripens sooner, below 1 later.
 export const GARDEN_WEATHER_RATE: Readonly<Record<string, number>> = {
