@@ -39,7 +39,7 @@ export interface EchoFoodRow {
 }
 
 export interface EchoModel {
-  any: boolean; // something to show at all
+  hasEchoes: boolean; // something to show at all
   rows: EchoRow[]; // strongest first
   food: EchoFoodRow[]; // strongest memory first
 }
@@ -64,5 +64,5 @@ export function echoModel(state: SimState): EchoModel {
       good: s.score > 0,
       text: `${FOOD_LABEL[s.id]} ${s.score > 0 ? "fed the hosts before him" : "let the hosts before him down"}.`,
     }));
-  return { any: rows.length > 0 || food.length > 0, rows, food };
+  return { hasEchoes: rows.length > 0 || food.length > 0, rows, food };
 }

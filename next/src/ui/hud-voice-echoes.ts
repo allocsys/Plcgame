@@ -13,7 +13,7 @@ function line(className: string, text: string): HTMLElement {
 
 export function renderEchoes(body: HTMLElement, state: SimState): void {
   const model = echoModel(state);
-  if (!model.any) return;
+  if (!model.hasEchoes) return;
   if (model.rows.length > 0) {
     body.append(line("hud-row-sub", "Thoughts about these land easier and cost less strain for the next host."));
     for (const row of model.rows) body.append(line("hud-empty", row.text));

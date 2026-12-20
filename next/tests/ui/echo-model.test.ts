@@ -13,7 +13,7 @@ function groupIds(state: ReturnType<typeof createState>): string[] {
 test("echo model: a fresh voice remembers nothing and the group stays hidden", () => {
   const state = createState(7);
   const model = echoModel(state);
-  assert.equal(model.any, false);
+  assert.equal(model.hasEchoes, false);
   assert.equal(model.rows.length, 0);
   assert.equal(model.food.length, 0);
   assert.equal(groupIds(state).includes("echoes"), false);
@@ -36,7 +36,7 @@ test("echo model: banked food memory shows by source, good or bad", () => {
   state.parasite.echo.food.trap = { score: 0.1, at: state.step }; // too faint
   const model = echoModel(state);
   assert.deepEqual(model.food.map((f) => [f.id, f.good]), [["hunt", true], ["fish", false]]);
-  assert.equal(model.any, true);
+  assert.equal(model.hasEchoes, true);
 });
 
 test("echo group: sits after wants and before stir, summary names the top domains", () => {

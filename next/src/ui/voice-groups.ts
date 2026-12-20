@@ -34,7 +34,7 @@ function wantsGroup(wants: WantsModel, food: FoodMemoryModel | null): VoiceGroup
 // What the voice itself remembers from its hosts (ECHOES-3); not tied to
 // the current host, so it shows once anything has been banked.
 function echoesGroup(echo: EchoModel | null): VoiceGroup | null {
-  if (echo === null || !echo.any) return null;
+  if (echo === null || !echo.hasEchoes) return null;
   const top = echo.rows.slice(0, 2).map((r) => `${r.label} ${r.level}`);
   return { id: "echoes", title: "What it remembers", summary: top.length > 0 ? top.join(" \u00b7 ") : "What its hosts learned about food", attention: false };
 }
