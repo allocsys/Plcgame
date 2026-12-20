@@ -8,11 +8,15 @@ export interface TabSpec {
   label: string;
 }
 
+// A short glow on a tab: how a thought went, or the voice levelled.
+export type PulseTone = "good" | "plain" | "bad" | "level";
+
 export interface Tabs {
   readonly element: HTMLElement;
   setActive(name: string | null): void;
   setCue(name: string, on: boolean): void;
   setBadge(name: string, on: boolean): void;
+  pulse(name: string, tone: PulseTone): void;
 }
 
 const GLYPH: Readonly<Record<string, string>> = {
@@ -42,6 +46,7 @@ export function createTabs(specs: readonly TabSpec[], onTap: (name: string) => v
     text.textContent = label;
     button.append(glyph, text);
     button.addEventListener("click", () => onTap(name));
+    button.addEventListener("animationend", () => button.classList.remove("pulse"));
     element.append(button);
     buttons.set(name, button);
   }
@@ -52,5 +57,13 @@ export function createTabs(specs: readonly TabSpec[], onTap: (name: string) => v
     },
     setCue(name, on) { buttons.get(name)?.classList.toggle("cue", on); },
     setBadge(name, on) { buttons.get(name)?.classList.toggle("badge", on); },
+    pulse(name, tone) {
+      const button = buttons.get(name);
+      if (!button) return;
+      button.dataset.pulse = tone;
+      button.classList.remove("pulse");
+      void button.offsetWidth; // restart the animation
+      button.classList.add("pulse");
+    },
   };
 }
