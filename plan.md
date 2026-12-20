@@ -409,13 +409,56 @@ The game no longer ends in rescue. Ships, signals and rescue are not the goal an
 
 **What stays:** death and fade endings, the voice's own run summary (level, hosts, days), Adrift and succession (section 8a), and the camp goal ladder (FLOW-1).
 
-**Open, needs the user:** the replacement story. Options on the table:
+**Decided 2026-12-20: option A (design in 15a, awaiting approval).** The options that were on the table:
 
 - **A. The island is the voice's origin.** The voice belongs to the island. Late game he learns what it is. Endings: leave and spread (a carrier takes the voice to the wider world), stay as the island's mind, or fade.
 - **B. Outsiders are hunters.** Ships are not help, they are the Order that hunts voices. Contact is a threat, and the goal is to stay hidden or to take a ship (and spread).
 - **C. The island is the whole world.** No outside. The story is what the voice becomes: Ascend (the island's mind), Merge (Ally host, one mind), Dissolve (dies with the host). A settlement ending (stay and build) is first class.
 
 The choice also decides what the late game asks of the player, so it comes before building (see 16, Goals).
+
+## 15a. Story A: the island is the voice's origin (PROPOSED 2026-12-20, awaiting approval)
+
+**Premise.** The voice did not drift in. It is the island's: a thread of something old that lives in the ground, and castaways are the wrecks it draws in. Hosts are how it moves. The hero never learns this at the start. The player learns it by finding the island's memory.
+
+**The Root.** A fourth site kind, `root`, placed from the seed far from the start (`rules/sites.ts`). It is not on the map until the voice knows it. Its location is revealed by island memory (below), never by search alone. It is where the island speaks.
+
+**Island memory.** The voice recalls fragments of what it was. Five fragments, each unlocked by a different act, one line each from the director with a template fallback:
+- voice level 3, 6 and 9 (one each);
+- the first time a host sleeps in the cave;
+- the first time a host drinks at the spring after a Hunch.
+The fifth fragment names the Root and marks it on the map. Fragments are saved on `ParasiteState.memory` (clean default for old saves) and survive host death.
+
+**The tether.** The voice is strongest on the island. Off the island (raft voyage) focus regen drops, nudge strain rises, and leap range shrinks, each step by distance in days at sea. It is the price of leaving and the reason a voyage is a real choice.
+
+**Endings (voice-run, all through the host).**
+- **Spread**: the raft reaches the mainland with a host or carrier aboard. The voice goes ashore. Needs a raft and the voyage; ships do not matter.
+- **Rooted**: at level 9, with the Root known, a host who is Ally or Partner (or a carrier) is brought to the Root and joins it. The voice becomes the island's mind and the run ends as "The island wakes".
+- **Fade**: no host in time, or the voice is purged (unchanged, 8a).
+- Death of the hero while others live is not an ending, it is a leap (unchanged).
+
+**The hero's side (the conflict source from 16).** The hero still wants to go home. A new dream `home` (leave the island) joins `craft`, `others` and `lookout` in `rules/wants.ts`. Nudges that feed it fit better, but a nudge toward the Root or against leaving fits worse. His want and the island's pull are the story's tension. Ally and Partner paths change how much he lets the voice steer him toward Rooted; Scare and Forget can push him toward Spread by driving him off the island.
+
+**Goals the hero plans toward.** Raft goes into `BUILDINGS` so the camp goal ladder (FLOW-1) continues past the lookout. A hero with the `home` dream plans the raft on his own. The Root is a goal only the voice can point at (Hunch and signs).
+
+**What changes in code.**
+- Remove: ships, signal fires, mirror, rescue boat window, rescue prompts (`launchRaft` stays as a voyage start, `boardRescue` and `dismissRescue` go), ship hints, rescue end text, `signal` and `flash` endings, escape HUD pieces that only serve rescue.
+- Keep: raft, voyage, supplies and sea odds (`raftOdds`, `raftLostOdds`), because the voyage now ends in Spread.
+- Add: `root` site, `ParasiteState.memory`, tether effects, endings `spread` and `rooted`, `home` dream, new end-screen text.
+
+**Series (one PR each, design first for each).**
+- STORY-1: this plan text, user approval.
+- STORY-2: remove rescue (ships, signals, mirror, boat, rescue prompts, `signal` and `flash` endings, old end text). Raft and voyage stay, a landed voyage is a temporary placeholder ending.
+- STORY-3: raft into `BUILDINGS`, goal ladder continues to raft; `home` dream.
+- STORY-4: `root` site and island memory fragments.
+- STORY-5: tether effects while at sea.
+- STORY-6: endings `spread` and `rooted`, end screen, director lines.
+- STORY-7: balance pass (24-seed run) on the new late game.
+
+**Open questions.**
+1. Does the voice speak to the player about the island directly (a narrator voice), or only through fragments and director lines?
+2. Rooted needs level 9: is that too long a game, or should a lower level plus the Root be enough?
+3. Can the hero die at the Root and still count as Rooted (the voice takes the body)?
 
 ## 16. Gap backlog (2026-12-20)
 
