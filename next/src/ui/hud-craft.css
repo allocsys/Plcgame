@@ -65,5 +65,10 @@
 /* Things the voice has not understood yet (CRAFT-UNKNOWN-3): dim rows,
    a darkened glyph; the unknown ones carry the question mark. */
 .hud-craft-hidden { opacity: 0.85; }
-.hud-craft-hidden.unknown .hud-icon { filter: grayscale(1) brightness(0.55); }
+.hud-icon-hidden { position: relative; }
+.hud-icon-hidden .hud-icon-glyph { display: block; filter: brightness(0) opacity(0.6); }
+.hud-icon-q {
+  position: absolute; right: 0; bottom: -2px; font-size: 13px; font-weight: 800;
+  line-height: 1; color: var(--gold, #e8b04a);
+}
 .hud-craft-hidden .hud-row-sub { font-size: 12px; }

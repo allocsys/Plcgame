@@ -6,8 +6,7 @@ import type { Command } from "../sim/commands.ts";
 import { CRAFT_GROUPS } from "./craft-model.ts";
 import type { CraftGroup, CraftRow } from "./craft-model.ts";
 import { craftSections, isShort, readyCounts } from "./craft-sections.ts";
-import { iconOf } from "./craft-icons.ts";
-import { shownIcon } from "./lore-view.ts";
+import { iconNode } from "./hud-icons.ts";
 
 export interface CraftView {
   tab: CraftGroup;
@@ -60,7 +59,7 @@ function craftRow(
   if (!row.ready && !row.unthought && !isShort(row) && row.note) {
     main.append(el("span", "hud-row-sub", row.note));
   }
-  div.append(el("span", "hud-icon", iconOf(row.recipe)), main);
+  div.append(iconNode(row.recipe, row.knowing), main);
   if (row.ready) {
     const button = el("button", "hud-row-btn", craftButtonLabel(row.recipe));
     button.type = "button";
@@ -78,7 +77,7 @@ function hiddenRow(row: CraftRow): HTMLElement {
   const main = el("span", "hud-row-main");
   main.append(el("span", "hud-craft-name hud-craft-dim", row.name));
   if (row.note) main.append(el("span", "hud-row-sub", row.note));
-  div.append(el("span", "hud-icon", shownIcon(row.recipe, row.knowing)), main);
+  div.append(iconNode(row.recipe, row.knowing), main);
   return div;
 }
 
