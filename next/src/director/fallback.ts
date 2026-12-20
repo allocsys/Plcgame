@@ -12,7 +12,7 @@ import type { BeatBatch, BeatInput, Director, DirectorSummary } from "./types.ts
 
 const DAWN_LINES: Record<string, string[]> = {
   spring: [
-    "Dawn, and the island is greening at the edges.",
+    "Dawn, and the fields are greening at the edges.",
     "Birdsong first, then light. Spring is doing its work.",
   ],
   summer: [
