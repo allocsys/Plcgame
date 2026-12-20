@@ -10,6 +10,7 @@ import {
 } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { DREAM_WINDOW_STEPS } from "../rules/dream-nudge.ts";
+import { detailOf } from "../rules/thought-log.ts";
 import { STEPS_PER_DAY, ticksToSteps } from "../rules/time-scale.ts";
 import type { Command } from "./commands.ts";
 import { updateVoiceDiscovery } from "./discovery.ts";
@@ -22,6 +23,7 @@ import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf } from "./state.ts";
 import { strainCollapse } from "./strain-collapse.ts";
+import { logThought } from "./thought-log.ts";
 
 const MOOD_BEAT_STEPS = 250; // strain refreshes its mood effect this often
 const NOON_STEP = STEPS_PER_DAY / 2; // daily stage effects fire at noon
@@ -99,7 +101,13 @@ export function updateMind(state: SimState, events: SimEvent[] = []): Command[] 
     return [];
   }
   if (pending.waitIdle && engaged(hero)) {
-    if (state.step >= pending.until) mind.pending = null; // the thought faded
+    if (state.step >= pending.until) {
+      mind.pending = null; // the thought faded
+      logThought(state, hero, {
+        kind: pending.kind, detail: detailOf(pending.act), outcome: "dropped",
+        text: "The thought faded before he had a free moment.",
+      });
+    }
     return [];
   }
   mind.pending = null;
@@ -107,6 +115,9 @@ export function updateMind(state: SimState, events: SimEvent[] = []): Command[] 
   // with the odds of how well it fits him, otherwise it drops.
   if (pending.follow !== undefined && nextFloat(state) >= pending.follow) {
     events.push({ type: "note", actor: hero.id, text: "On second thought, never mind." });
+    logThought(state, hero, {
+      kind: pending.kind, detail: detailOf(pending.act), outcome: "dropped", text: "On second thought, never mind.",
+    });
     return [];
   }
   return [toCommand(hero.id, pending.act)];

@@ -18,11 +18,13 @@ import { XP_GIFT, XP_HUNCH, XP_INSIGHT } from "../rules/parasite.ts";
 import { effectsOf } from "../rules/branches.ts";
 import { toneStrain } from "../rules/tone.ts";
 import { revealFit } from "../rules/wants.ts";
+import type { ThoughtOutcome } from "../rules/thought-log.ts";
 import type { SimEvent } from "./events.ts";
 import { feedVoice } from "./discovery-costs.ts";
 import { echoReveal } from "./echo-use.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
+import { logThought } from "./thought-log.ts";
 import { trainSkill } from "./skill-xp.ts";
 import { wantsOf } from "./wants.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -31,10 +33,21 @@ function thought(events: SimEvent[], actor: ActorState, text: string): void {
   events.push({ type: "note", actor: actor.id, text });
 }
 
+// What he thought of it: said aloud, and kept in the thought log.
+function reply(
+  state: SimState, actor: ActorState, events: SimEvent[],
+  kind: NudgeKind, detail: string, outcome: ThoughtOutcome, text: string,
+): void {
+  thought(events, actor, text);
+  logThought(state, actor, { kind, detail, outcome, text });
+}
+
 // Past the refuse band he hears nothing; true when that stopped it.
-function tooPressed(actor: ActorState, events: SimEvent[]): boolean {
+function tooPressed(
+  state: SimState, actor: ActorState, events: SimEvent[], kind: NudgeKind, detail: string,
+): boolean {
   if (actor.mind.strain < STRAIN_REFUSE) return false;
-  thought(events, actor, "My head is pounding. I can't think straight.");
+  reply(state, actor, events, kind, detail, "wall", "My head is pounding. I can't think straight.");
   return true;
 }
 
@@ -58,22 +71,22 @@ export function applyInsight(
   state: SimState, actor: ActorState, skill: unknown, events: SimEvent[],
 ): string | null {
   if (!isSkillName(skill)) return "insight needs a skill";
-  if (tooPressed(actor, events)) return null;
+  if (tooPressed(state, actor, events, "insight", skill)) return null;
   const have = actor.skillXp[skill];
   const gain = insightXp(have);
   if (gain <= 0) {
-    thought(events, actor, `There is nothing more I could learn about ${skill}.`);
+    reply(state, actor, events, "insight", skill, "refused", `There is nothing more I could learn about ${skill}.`);
     return null;
   }
   const insight = echoReveal(state, actor, skill, revealFit(wantsOf(actor), "insight", skill, insightFit(have)));
   if (roll(state, actor, "insight", insight)) {
     addSuspicion(actor.mind, INSIGHT_SUSPICION);
     trainSkill(state, actor, skill, gain, events);
-    thought(events, actor, `Something clicks. ${skill} makes sense to me in a way it never did.`);
+    reply(state, actor, events, "insight", skill, "taken", `Something clicks. ${skill} makes sense to me in a way it never did.`);
     earnXp(state, XP_INSIGHT, events);
   } else {
     addSuspicion(actor.mind, RESIST_SUSPICION);
-    thought(events, actor, `I almost had it... ${skill}. No. It's gone.`);
+    reply(state, actor, events, "insight", skill, "refused", `I almost had it... ${skill}. No. It's gone.`);
   }
   return null;
 }
@@ -86,9 +99,9 @@ export function applyHunch(
 ): string | null {
   const def = gatedDef(recipe);
   if (!def || typeof recipe !== "string") return "hunch needs a recipe he could still learn";
-  if (tooPressed(actor, events)) return null;
+  if (tooPressed(state, actor, events, "hunch", recipe)) return null;
   if (actor.mind.known.includes(recipe)) {
-    thought(events, actor, `I already know how to make a ${def.label}.`);
+    reply(state, actor, events, "hunch", recipe, "refused", `I already know how to make a ${def.label}.`);
     return null;
   }
   const fit = hunchFit(closeness(recipe, actor.stats, actor.skillXp, actor.inv));
@@ -96,11 +109,11 @@ export function applyHunch(
   if (roll(state, actor, "hunch", hunch)) {
     actor.mind.known.push(recipe);
     addSuspicion(actor.mind, HUNCH_SUSPICION);
-    thought(events, actor, `Wait... I think I see how a ${def.label} is made.`);
+    reply(state, actor, events, "hunch", recipe, "taken", `Wait... I think I see how a ${def.label} is made.`);
     earnXp(state, XP_HUNCH, events);
   } else {
     addSuspicion(actor.mind, RESIST_SUSPICION);
-    thought(events, actor, `It is on the tip of my mind... a ${def.label}. No. Gone.`);
+    reply(state, actor, events, "hunch", recipe, "refused", `It is on the tip of my mind... a ${def.label}. No. Gone.`);
   }
   return null;
 }
@@ -111,25 +124,25 @@ export function applyGift(
   state: SimState, actor: ActorState, stat: unknown, events: SimEvent[],
 ): string | null {
   if (!isStatKey(stat)) return "gift needs a stat";
-  if (tooPressed(actor, events)) return null;
+  if (tooPressed(state, actor, events, "gift", stat)) return null;
   if (!giftReady(actor.mind.lastGift, state.step)) {
-    thought(events, actor, "My mind can't take another change so soon.");
+    reply(state, actor, events, "gift", stat, "refused", "My mind can't take another change so soon.");
     return null;
   }
   const have = actor.stats[stat];
   if (!canGift(have)) {
-    thought(events, actor, "I could not be any better at that.");
+    reply(state, actor, events, "gift", stat, "refused", "I could not be any better at that.");
     return null;
   }
   if (roll(state, actor, "gift", giftFit(have))) {
     actor.stats[stat] = have + 1;
     actor.mind.lastGift = state.step;
     addSuspicion(actor.mind, GIFT_SUSPICION);
-    thought(events, actor, "Something settles in me for good. I am more than I was.");
+    reply(state, actor, events, "gift", stat, "taken", "Something settles in me for good. I am more than I was.");
     earnXp(state, XP_GIFT, events);
   } else {
     addSuspicion(actor.mind, RESIST_SUSPICION);
-    thought(events, actor, "For a moment I felt something shift, then it was gone.");
+    reply(state, actor, events, "gift", stat, "refused", "For a moment I felt something shift, then it was gone.");
   }
   return null;
 }

@@ -14,6 +14,7 @@ import { echoModel } from "./echo-model.ts";
 import { renderFood } from "./hud-voice-food.ts";
 import { foodMemoryModel } from "./food-memory-model.ts";
 import { renderHost } from "./hud-host.ts";
+import { renderLog } from "./hud-log.ts";
 import { renderOvershadow } from "./hud-voice-overshadow.ts";
 import { renderPaths } from "./hud-voice-paths.ts";
 import { renderSigns } from "./hud-voice-signs.ts";
@@ -40,18 +41,21 @@ function el(tag: "div" | "p" | "span", className: string, text?: string): HTMLEl
 }
 
 // Which pane the sheet shows: the host (who he is, how he stands toward
-// the voice) or the voice itself. Kept here so a rebuild keeps the choice.
-let pane: "host" | "voice" = "voice";
+// the voice), the voice itself, or the log of thoughts sent. Kept here so
+// a rebuild keeps the choice.
+type Pane = "host" | "voice" | "log";
+let pane: Pane = "voice";
 
-function renderPanes(body: HTMLElement, host: HTMLElement, voice: HTMLElement): void {
+function renderPanes(body: HTMLElement, host: HTMLElement, voice: HTMLElement, log: HTMLElement): void {
   const seg = el("div", "hud-seg hud-pane-seg");
-  const buttons = new Map<"host" | "voice", HTMLButtonElement>();
+  const buttons = new Map<Pane, HTMLButtonElement>();
   const sync = (): void => {
     for (const [id, button] of buttons) button.classList.toggle("active", pane === id);
     host.hidden = pane !== "host";
     voice.hidden = pane !== "voice";
+    log.hidden = pane !== "log";
   };
-  for (const [id, label] of [["host", "Host"], ["voice", "Voice"]] as const) {
+  for (const [id, label] of [["host", "Host"], ["voice", "Voice"], ["log", "Log"]] as const) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "hud-seg-btn";
@@ -63,7 +67,7 @@ function renderPanes(body: HTMLElement, host: HTMLElement, voice: HTMLElement): 
     buttons.set(id, button);
     seg.append(button);
   }
-  body.append(seg, host, voice);
+  body.append(seg, host, voice, log);
   sync();
 }
 
@@ -157,8 +161,10 @@ export function renderVoiceSheet(
   renderHeader(body, state);
   const hostPane = el("div", "hud-pane");
   const voicePane = el("div", "hud-pane");
+  const logPane = el("div", "hud-pane");
   renderHost(hostPane, state);
-  renderPanes(body, hostPane, voicePane);
+  renderLog(logPane, state);
+  renderPanes(body, hostPane, voicePane, logPane);
   renderTone(voicePane, model.tone, onCommand);
   const sections: Record<VoiceGroupId, Sections> = {
     wants: (b) => {

@@ -21,6 +21,7 @@ import {
   DREAM_ACCEPT, DREAM_STRAIN, DREAM_SUSPICION, DREAM_TELL_SUSPICION, DREAM_WINDOW_STEPS, dreamRefusal, dreamsOdd,
 } from "../rules/dream-nudge.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
+import { detailOf } from "../rules/thought-log.ts";
 import { toneAccept, toneResent, toneThought } from "../rules/tone.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import type { Command } from "./commands.ts";
@@ -35,6 +36,7 @@ import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
 import { ensureWants, wantFit } from "./wants.ts";
 import { carrierCount, earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
+import { logThought } from "./thought-log.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { findEntity, livingParty } from "./state.ts";
 import { craftAction, useAction } from "./validate.ts";
@@ -106,13 +108,16 @@ function sleepThought(
   const mind = actor.mind;
   if (actor.needs.energy >= TIRED_BELOW && !isNightAtStep(state.step)) {
     thought(events, actor, "I'm not tired.");
+    logThought(state, actor, { kind: "sleep", detail: null, outcome: "refused", text: "I'm not tired." });
     return null;
   }
   addStrain(mind, BASE_STRAIN.sleep);
   const due = state.step + nudgeLagSteps(mind.strain, stageOf(mind.suspicion));
   mind.pending = { kind: "sleep", act, due, waitIdle: false, until: due };
   recordNudge(mind, { kind: "sleep", target: null, step: state.step });
-  thought(events, actor, toneThought(state.parasite.tone, "sleep", "I could do with a rest."));
+  const text = toneThought(state.parasite.tone, "sleep", "I could do with a rest.");
+  thought(events, actor, text);
+  logThought(state, actor, { kind: "sleep", detail: null, outcome: "taken", text });
   return null;
 }
 
@@ -158,12 +163,18 @@ export function applyNudge(
   }
   if (mind.strain >= STRAIN_REFUSE) {
     thought(events, actor, "My head is pounding. I can't think straight.");
+    logThought(state, actor, {
+      kind: c.nudge, detail: detailOf(act), outcome: "wall", text: "My head is pounding. I can't think straight.",
+    });
     gainSuspicion(state, mind, WALL_SUSPICION * (dreaming ? DREAM_SUSPICION : 1));
     return null;
   }
   if (act.t === "sleep") return sleepThought(state, actor, act, events);
   if (overridden(state, actor, act)) {
     thought(events, actor, "That can wait. I have to see to myself first.");
+    logThought(state, actor, {
+      kind: c.nudge, detail: detailOf(act), outcome: "pressing", text: "That can wait. I have to see to myself first.",
+    });
     return null;
   }
   const stage = effStage(mind); // Partner, Cowed and Ally no longer test thoughts
@@ -171,6 +182,9 @@ export function applyNudge(
   // Ally: he refuses what clashes with his nature for good, at no cost.
   if (mind.path === "ally" && fit < CLASH_FIT) {
     thought(events, actor, "No. That would not be good for either of us.");
+    logThought(state, actor, {
+      kind: c.nudge, detail: detailOf(act), outcome: "refused", text: "No. That would not be good for either of us.",
+    });
     return null;
   }
   // The tutorial nudge (P8-1): the first thought a guided player plants
@@ -178,7 +192,12 @@ export function applyNudge(
   // without a penalty.
   const voice = state.parasite;
   const lesson = !sure && !dreaming && actor.id === state.actors[0]?.id && lessonPending(voice.guided, voice.taught);
-  if (!sure && !dreaming && !lesson && contestLost(state, actor, fit, events)) return null; // the rival's thought won (P7g-1)
+  if (!sure && !dreaming && !lesson && contestLost(state, actor, fit, events)) { // the rival's thought won (P7g-1)
+    logThought(state, actor, {
+      kind: c.nudge, detail: detailOf(act), outcome: "refused", text: "Another thought got there first.",
+    });
+    return null;
+  }
   const base = acceptChance(fit, openness(actor.stats, actor.traits), mind.strain, stage, mind.path);
   // The same thought given to other hosts close together is pooled: it
   // lands easier and the strain is split, for a little focus (plan.md 8c).
@@ -210,8 +229,10 @@ export function applyNudge(
   if (answer === "resist") {
     addStrain(mind, cost);
     gainSuspicion(state, mind, RESIST_SUSPICION * sus);
-    thought(events, actor, dreaming ? "He stirs, and the thought slips away."
-      : testing ? "Where did that come from? No." : "No... not now.");
+    const text = dreaming ? "He stirs, and the thought slips away."
+      : testing ? "Where did that come from? No." : "No... not now.";
+    thought(events, actor, text);
+    logThought(state, actor, { kind: c.nudge, detail: detailOf(act), outcome: "refused", text });
   } else {
     addStrain(mind, answer === "defer" ? cost / 2 : cost);
     if (answer === "accept") {
@@ -234,10 +255,14 @@ export function applyNudge(
     mind.pending = dreaming
       ? { kind: c.nudge, act: planned, due: state.step, waitIdle: true, until: state.step + DREAM_WINDOW_STEPS, dream: true }
       : { kind: c.nudge, act: planned, due, waitIdle: wait, until: due + DEFER_WINDOW_STEPS, ...(wait ? { follow: fit } : {}) };
-    thought(events, actor, dreaming ? "A half-formed thought drifts through his sleep."
+    const text = dreaming ? "A half-formed thought drifts through his sleep."
       : wait ? "Later, maybe."
       : opposite ? "Hmm. Why there? I'll go the other way."
-        : toneThought(state.parasite.tone, act.t, THOUGHT[act.t]));
+        : toneThought(state.parasite.tone, act.t, THOUGHT[act.t]);
+    thought(events, actor, text);
+    logThought(state, actor, {
+      kind: c.nudge, detail: detailOf(act), outcome: wait ? "later" : "taken", text,
+    });
   }
   if (repeat) gainSuspicion(state, mind, REPEAT_SUSPICION * sus);
   if (dreaming) {
