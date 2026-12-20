@@ -75,11 +75,7 @@ test("bank: only echo domains count, and it runs once an hour", () => {
   state.step += 1; // not an hour mark
   updateEchoBank(state);
   assert.deepEqual(state.parasite.echo.skills, {});
-  nextHour(state);
-  state.step -= 1;
-  nextHour(state);
-  assert.ok(state.step % STEPS_PER_OLD_TICK === 1);
-  state.step -= 1;
+  state.step += STEPS_PER_OLD_TICK - 1; // the next hour mark
   updateEchoBank(state);
   assert.deepEqual(Object.keys(state.parasite.echo.skills), ["hunting"]);
 });
@@ -93,10 +89,7 @@ test("bank: it survives a change of host and never banks the new host's starting
   const kept = state.parasite.echo.skills.building;
   assert.equal(kept, 100 * BANK_SHARE);
   // The next host: a different actor with skills of his own, lifted by an echo.
-  const other = state.actors[1] ?? { ...host, id: host.id + 100 };
-  const swapped = other as ActorState;
-  swapped.id = host.id + 100;
-  swapped.skillXp = { building: 80 };
+  const swapped = { ...host, id: host.id + 100, skillXp: { building: 80 } } as ActorState;
   state.actors[0] = swapped;
   nextHour(state);
   updateEchoBank(state);
