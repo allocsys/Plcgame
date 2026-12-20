@@ -321,8 +321,18 @@ async function runScenario(browser, port, scenario) {
     if (result.frameP99 > budget.frameP99Ms + frameTol)
       failures.push(`frame p99 ${fmt(result.frameP99)} > ${fmt(budget.frameP99Ms)}`);
     const resizeBudget = budget.resizeFrameMaxMs ?? budget.frameMaxMs;
-    if (steadyMax > budget.frameMaxMs + frameTol)
-      failures.push(`frame max ${fmt(steadyMax)} > ${fmt(budget.frameMaxMs)} (outside resize frames)`);
+    // One isolated hitch (a GC pause or a CPU-steal blip on a shared runner:
+    // CI flaked on single 116-150 ms frames in every scenario while p95, p99
+    // and sim time were fine) is tolerated up to frameHitchMaxMs. A recurring
+    // stall (more than frameHitchesAllowed frames over frameMaxMs) or one big
+    // stall still fails.
+    const hitchMax = budget.frameHitchMaxMs ?? budget.frameMaxMs;
+    const hitchesAllowed = budget.frameHitchesAllowed ?? 0;
+    const hitches = steadyFrames.filter((f) => f > budget.frameMaxMs + frameTol).length;
+    if (hitches > hitchesAllowed)
+      failures.push(`${hitches} frames over ${fmt(budget.frameMaxMs)} (allowed ${hitchesAllowed}, max ${fmt(steadyMax)}; outside resize frames)`);
+    else if (steadyMax > hitchMax + frameTol)
+      failures.push(`frame max ${fmt(steadyMax)} > ${fmt(hitchMax)} (outside resize frames)`);
     if (resizeMax > resizeBudget + frameTol)
       failures.push(`resize frame max ${fmt(resizeMax)} > ${fmt(resizeBudget)}`);
     if (result.simP95 > budget.simStepP95Ms)
