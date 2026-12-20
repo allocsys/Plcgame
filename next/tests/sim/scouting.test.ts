@@ -8,12 +8,13 @@ import { campCentre } from "../../src/sim/party-ai.ts";
 import { scoutDone, scoutJobs } from "../../src/sim/scouting.ts";
 import { siteEntities } from "../../src/sim/sites.ts";
 import type { ActorState, EntityState, SimState } from "../../src/sim/state.ts";
+import { createIslandState } from "../helpers/island-state.ts";
 import { party } from "./purger-helpers.ts";
 
 const at = (tick: number, day = 2): number => (day * 24 + tick) * STEPS_PER_OLD_TICK;
 
 function setup(): { state: SimState; scout: ActorState; mate: ActorState; wreck: EntityState } {
-  const { state, crew } = party(7);
+  const { state, crew } = party(7, createIslandState);
   const wreck = siteEntities(state).find((s) => s.species === "wreck") as EntityState;
   assert.ok(wreck);
   wreck.seen = true;

@@ -1,3 +1,4 @@
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Command } from "../../src/sim/commands.ts";
@@ -5,7 +6,7 @@ import type { SimEvent } from "../../src/sim/events.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import { countOf } from "../../src/sim/inventory.ts";
 import type { ActorState, EntityState, SimState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
+
 import { step } from "../../src/sim/step.ts";
 
 function hero(state: SimState): ActorState {
@@ -53,7 +54,7 @@ function interact(state: SimState, target: number, action?: string): SimEvent[] 
 }
 
 test("interact walks to a tree and chops it (tap = obvious action)", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   const tree = farthest(state, "tree");
   const spawn = { x: actor.x, y: actor.y };
@@ -69,7 +70,7 @@ test("interact walks to a tree and chops it (tap = obvious action)", () => {
 });
 
 test("interact with a named action runs that instead (long-press choice)", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const tree = nearest(state, "tree");
   const events = [...interact(state, tree.id, "forage"), ...runUntilIdle(state)];
   assert.ok(events.some((e) => e.type === "actionStarted" && e.action === "forage"));
@@ -77,7 +78,7 @@ test("interact with a named action runs that instead (long-press choice)", () =>
 });
 
 test("tap water: walk to the bank and drink", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.needs.thirst = 10;
   const water = nearest(state, "water");
@@ -91,7 +92,7 @@ test("tap water: walk to the bank and drink", () => {
 });
 
 test("tap a lit campfire: stoke by default, cook when carrying raw food", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.inv = { wood: 10 };
   // Light a fire where he stands, then burn it down a little.
@@ -115,7 +116,7 @@ test("tap a lit campfire: stoke by default, cook when carrying raw food", () => 
 });
 
 test("interact failures end the order with an event, never a lock", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   // Unknown target is rejected outright.
   const rejected = interact(state, 424242);
@@ -143,7 +144,7 @@ test("interact failures end the order with an event, never a lock", () => {
 });
 
 test("a new order mid-walk redirects; stop cancels the interact", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   const tree = farthest(state, "tree");
   interact(state, tree.id);
@@ -163,7 +164,7 @@ test("a new order mid-walk redirects; stop cancels the interact", () => {
 // save/reload in the middle.
 test("interact/craft/eat replay is deterministic across reload", () => {
   const script = (reloadAt: number | null): SimState => {
-    let state = createState(98);
+    let state = createIslandState(98);
     const heroId = hero(state).id;
     const tree = nearest(state, "tree");
     const bush = nearest(state, "bush");

@@ -3,12 +3,13 @@
 // actors acting in parallel on the same movement/action code,
 // personal packs with a shared campfire, death takeover, and
 // determinism with a full party.
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { candidatePool } from "../../src/rules/companions.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
+
 import { step } from "../../src/sim/step.ts";
 import type { Command } from "../../src/sim/commands.ts";
 
@@ -24,7 +25,7 @@ function run(state: SimState, steps: number, commands: Command[] = []) {
 }
 // Recruit the first two pool candidates; returns the companions.
 function fullParty(seed = 7): { state: SimState; hero: ActorState; crew: ActorState[] } {
-  const state = createState(seed);
+  const state = createIslandState(seed);
   const h = hero(state);
   const events = run(state, 1, [
     { kind: "recruit", actor: h.id, candidate: 0 },
@@ -53,7 +54,7 @@ test("candidate pool is seed-stable, distinct, and recruit picks join beside the
 });
 
 test("recruiting closes after day one", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   state.step = 18000;
   const events = step(state, [{ kind: "recruit", actor: hero(state).id, candidate: 0 }]);
   assert.ok(events.some((e) => e.type === "commandRejected"));
@@ -116,7 +117,7 @@ test("packs are personal, the campfire is one shared entity", () => {
 test("arrival newcomer: invite roll joins or counters, dismiss and leaving work", () => {
   // Force a newcomer through the ashore trigger on a storm seed is
   // weather-dependent; place one directly and drive the commands.
-  const state = createState(7);
+  const state = createIslandState(7);
   const h = hero(state);
   state.newcomer = {
     kind: "ashore", name: "Testa", age: 30, background: "fisher", traits: ["loyal"],
@@ -210,7 +211,7 @@ test("full party replays deterministically, reload included", () => {
     }
   };
   const play = (reloadAt: number | null): SimState => {
-    let state = createState(7);
+    let state = createIslandState(7);
     for (let n = 0; n < 6000; n++) {
       step(state, script(state, state.step));
       if (reloadAt !== null && state.step === reloadAt) {

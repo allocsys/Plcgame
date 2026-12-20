@@ -9,10 +9,10 @@ import {
   speedMultiplier,
   tileAt,
 } from "../../src/rules/terrain.ts";
-import { genWorld } from "../../src/rules/world-gen.ts";
+import { genWorld } from "../helpers/island-gen.ts";
 import { HERO_SPEED } from "../../src/sim/constants.ts";
 import type { ActorState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
+import { createIslandState as createState } from "../helpers/island-state.ts";
 
 // 20 fixed seeds, including edge values the old seeded() has to survive.
 const SEEDS = [

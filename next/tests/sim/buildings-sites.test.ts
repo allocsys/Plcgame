@@ -1,6 +1,7 @@
 // Buildings, tools-in-use and sites in the sim (S6-T1): build
 // costs/effects, capacity + insulation, fireplace levels, storage
 // and garden, bench gating, tool wear, discovery and loot-once.
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { campDuplicate, coverFor } from "../../src/sim/camp.ts";
@@ -8,7 +9,7 @@ import type { SimEvent } from "../../src/sim/events.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import type { ActorState, EntityState, SimState } from "../../src/sim/state.ts";
-import { allocateId, createState, makeEntity } from "../../src/sim/state.ts";
+import { allocateId, makeEntity } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import { craftModel } from "../../src/ui/craft-model.ts";
 
@@ -60,7 +61,7 @@ function stand(state: SimState, kind: string, dx = 0, dy = 0): EntityState {
 }
 
 test("shelter builds for 4 wood, covers the sleeper, expands and insulates", () => {
-  const state = createState(11);
+  const state = createIslandState(11);
   const actor = camp(state);
   actor.inv.wood = 20;
   actor.inv.leaves = 20;
@@ -91,7 +92,7 @@ test("shelter builds for 4 wood, covers the sleeper, expands and insulates", () 
 });
 
 test("capacity enforced: a second sleeper under a cap-1 tent sleeps rough, named", () => {
-  const state = createState(12);
+  const state = createIslandState(12);
   const actor = camp(state);
   const shelter = stand(state, "shelter");
   shelter.cap = 1;
@@ -107,7 +108,7 @@ test("capacity enforced: a second sleeper under a cap-1 tent sleeps rough, named
 });
 
 test("firepit then hearth then fireplace: costs, burn and stoke grow", () => {
-  const state = createState(13);
+  const state = createIslandState(13);
   const actor = camp(state);
   actor.inv.stones = 20;
   actor.inv.clay = 4;
@@ -136,7 +137,7 @@ test("firepit then hearth then fireplace: costs, burn and stoke grow", () => {
 });
 
 test("storage pit: stash caps at 12, retrieve returns it, food ages half rate", () => {
-  const state = createState(14);
+  const state = createIslandState(14);
   const actor = camp(state);
   actor.inv.wood = 4;
   actor.inv.stones = 2;
@@ -154,7 +155,7 @@ test("storage pit: stash caps at 12, retrieve returns it, food ages half rate", 
 });
 
 test("garden: plant 2, ripen, harvest more; rack and bench stand", () => {
-  const state = createState(15);
+  const state = createIslandState(15);
   const actor = camp(state);
   actor.inv.wood = 12;
   actor.inv.leaves = 3;
@@ -179,7 +180,7 @@ test("garden: plant 2, ripen, harvest more; rack and bench stand", () => {
 });
 
 test("bench gating: bow needs the bench, spear does not; mend before break", () => {
-  const state = createState(16);
+  const state = createIslandState(16);
   const actor = camp(state);
   actor.inv.wood = 10;
   actor.inv.leaves = 6;
@@ -205,7 +206,7 @@ test("bench gating: bow needs the bench, spear does not; mend before break", () 
 });
 
 test("tool wear in use: axe and saw wear chopping, hammer wears building", () => {
-  const state = createState(17);
+  const state = createIslandState(17);
   const actor = camp(state);
   // A tree underfoot for chopping.
   const tree = stand(state, "tree");
@@ -225,7 +226,7 @@ test("tool wear in use: axe and saw wear chopping, hammer wears building", () =>
 });
 
 test("camp sense redirects duplicates to goto/upgrade, full pit allows another", () => {
-  const state = createState(18);
+  const state = createIslandState(18);
   const actor = camp(state);
   actor.inv.wood = 20;
   actor.inv.leaves = 20;
@@ -257,7 +258,7 @@ test("camp sense redirects duplicates to goto/upgrade, full pit allows another",
 });
 
 test("sites: discovery by proximity, wreck loot once, spring and cave work", () => {
-  const state = createState(19);
+  const state = createIslandState(19);
   const actor = hero(state);
   const wreck = state.entities.find((e) => e.kind === "site" && e.species === "wreck");
   const spring = state.entities.find((e) => e.kind === "site" && e.species === "spring");
@@ -296,7 +297,7 @@ test("sites: discovery by proximity, wreck loot once, spring and cave work", () 
 });
 
 test("lookout climb spots sites and reads sign and forecast", () => {
-  const state = createState(20);
+  const state = createIslandState(20);
   const actor = camp(state);
   stand(state, "lookout");
   const wreck = state.entities.find((e) => e.kind === "site" && e.species === "wreck");
@@ -311,7 +312,7 @@ test("lookout climb spots sites and reads sign and forecast", () => {
 });
 
 test("craft panel lists tools, buildings and found sites; save round-trips", () => {
-  const state = createState(21);
+  const state = createIslandState(21);
   const actor = camp(state);
   actor.inv.wood = 30;
   actor.inv.stones = 10;
@@ -333,7 +334,7 @@ test("craft panel lists tools, buildings and found sites; save round-trips", () 
 
 test("determinism: same seed and orders, same hash with buildings and sites", () => {
   const play = (): number => {
-    const state = createState(22);
+    const state = createIslandState(22);
     const actor = camp(state);
     actor.inv.wood = 20;
     actor.inv.stones = 8;

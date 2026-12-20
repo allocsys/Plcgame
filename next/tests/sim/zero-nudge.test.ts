@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startHeroAutonomy } from "../../src/sim/party-decide.ts";
 import type { SimState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
+import { createIslandState as createState } from "../helpers/island-state.ts";
 import { step } from "../../src/sim/step.ts";
 import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 

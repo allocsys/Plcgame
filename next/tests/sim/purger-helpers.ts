@@ -18,8 +18,8 @@ export function levelTo(state: SimState, level: number): void {
   state.parasite.level = level;
 }
 
-export function party(seed: number): { state: SimState; host: ActorState; crew: [ActorState, ActorState] } {
-  const state = createState(seed);
+export function party(seed: number, make: (seed: number) => SimState = createState): { state: SimState; host: ActorState; crew: [ActorState, ActorState] } {
+  const state = make(seed);
   const host = state.actors[0] as ActorState;
   step(state, [
     { kind: "recruit", actor: host.id, candidate: 0 },

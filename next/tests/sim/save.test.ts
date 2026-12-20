@@ -1,14 +1,15 @@
 // Versioned save/load (S2-T7, plan.md 6.9): round-trip hash equality,
 // unknown/newer/corrupt saves refused with a reason, size sane.
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hashState } from "../../src/sim/hash.ts";
 import { SAVE_VERSION, parseSave, serializeSave } from "../../src/sim/save.ts";
-import { createState } from "../../src/sim/state.ts";
+
 import { step } from "../../src/sim/step.ts";
 
 function playedState() {
-  const state = createState(1234);
+  const state = createIslandState(1234);
   const hero = state.actors[0];
   assert.ok(hero);
   hero.inv.wood = 5;

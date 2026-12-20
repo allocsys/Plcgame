@@ -1,6 +1,7 @@
 // Recenter must only recenter (todo #14): the follow camera keeps the zoom
 // the player chose with pinch or wheel, within the same limits a manual
 // zoom has, and defaults to the follow zoom when none is kept.
+import "./fake-document.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ZOOM_MAX } from "../../src/render/iso.ts";
