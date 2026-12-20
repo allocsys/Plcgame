@@ -24,7 +24,7 @@ export interface DirectorPrompt {
 }
 
 const SYSTEM = [
-  "You are the story director of a castaway survival game. The game ENGINE",
+  "You are the story director of a Roman village survival game. The game ENGINE",
   "owns the map, the clock, every number and every outcome. You never set",
   "numbers, grant items directly, move anyone, or decide what happens --",
   "you propose a small batch of story beats and the engine validates each",
@@ -57,7 +57,7 @@ const SYSTEM = [
 // the Discovery branch, so no extra LLM call is spent on it.
 const DISCOVERY_RULE = [
   "",
-  'STATE has "discoveryNear":true: the castaway may soon notice a voice in his head. Also add',
+  'STATE has "discoveryNear":true: the host may soon notice a voice in his head. Also add',
   '"discoveryLines":{"open":"..","silence":"..","win":{"seduce":"..","scare":"..","soften":"..","forget":".."},"lose":{same four keys}}',
   "-- short things HE says, first person, in his own voice and mood.",
   "open: when he notices the voice. silence: when no answer comes. win/lose: his reaction",
