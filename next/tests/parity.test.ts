@@ -158,11 +158,9 @@ const CHECKLIST: [string, [string, string, string][]][] = [
   ]],
   ["rescue/raft endings", [
     ["signal rescue", "sim/endings.test.ts",
-      "signal: unseen without a ship, seen on a ship day, lone rescue ends"],
+      "signal: unseen without a ship, seen on a ship day, the third no longer ends the tale"],
     ["mirror flash", "sim/endings.test.ts",
       "mirror: flash counts on a ship day in clear daylight"],
-    ["rescue boat boarding", "sim/endings.test.ts",
-      "rescue boat: party window, hero boards and leaves one behind"],
     ["raft building", "sim/endings.test.ts",
       "raft: assemble, enlarge, mend"],
     ["raft launch success", "sim/endings.test.ts",

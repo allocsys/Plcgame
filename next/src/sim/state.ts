@@ -20,7 +20,7 @@ import { startMind, type MindState } from "../rules/mind.ts";
 import { startParasite, type ParasiteState } from "../rules/parasite.ts";
 import type { EffectState, MealState } from "../rules/mood.ts";
 import { startEscape, type EscapeState } from "./escape-state.ts";
-export type { EscapeState, RescueBoat } from "./escape-state.ts";
+export type { EscapeState } from "./escape-state.ts";
 export { startEscape } from "./escape-state.ts";
 import type { ArrivalKind, Stance } from "../rules/companions.ts";
 import type { Proposal } from "../rules/persuasion.ts";

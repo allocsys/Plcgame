@@ -21,7 +21,7 @@ import { beginOvershadow } from "./overshadow.ts";
 import { applySign } from "./signs.ts";
 import { applyDogErrand } from "./dog-host.ts";
 import { applyDiscoveryLines, applyDiscover } from "./discovery.ts";
-import { applyCreateCharacter } from "./character-commands.ts"; import { applyBoardRescue, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
+import { applyCreateCharacter } from "./character-commands.ts"; import { applyLaunch } from "./escape-commands.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
@@ -375,8 +375,6 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       return;
     }
     case "launchRaft":
-    case "boardRescue":
-    case "dismissRescue":
     case "createCharacter": {
       if (actor.id !== state.actors[0]?.id) {
         reject(events, command, "only the hero can give that order");
@@ -384,11 +382,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       }
       const reason = command.kind === "launchRaft"
         ? applyLaunch(state, actor, command.boarded, command.supplies, events)
-        : command.kind === "boardRescue"
-          ? applyBoardRescue(state, command.boarded, events)
-          : command.kind === "dismissRescue"
-            ? applyDismissRescue(state, events)
-            : applyCreateCharacter(state, command.sheet, events);
+        : applyCreateCharacter(state, command.sheet, events);
       if (reason) reject(events, command, reason);
       return;
     }

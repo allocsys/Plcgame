@@ -1,4 +1,4 @@
-// Escape HUD (S6-T1 part B): rescue-boat and raft-launch boarding panels and the end
+// Escape HUD (S6-T1 part B): the raft-launch boarding panel and the end
 // screen (the character-creation sheet moved to hud-character.ts). Models in
 // ui/escape-model.ts; this file only renders and sends
 // commands through the HUD callbacks.
@@ -21,8 +21,8 @@ export interface EscapePanel {
   update(state: SimState): void;
 }
 
-// Boarding panels. Selection is local UI state;
-// boarding/launch commands carry the chosen ids to the sim,
+// Raft boarding panel. Selection is local UI state;
+// the launch command carries the chosen ids to the sim,
 // which re-validates everything (consent included).
 export function createEscapePanel(
   heroId: () => number,
@@ -33,7 +33,6 @@ export function createEscapePanel(
   panel.hidden = true;
   root.append(panel);
   let signature = "";
-  let boatPick = new Set<number>();
   let raftPick = new Set<number>();
   let supplies = 4;
 
@@ -64,42 +63,17 @@ export function createEscapePanel(
     // Throttle: panel rebuild at most once a sim-second
     // unless the escape state itself changed (perf gate).
     const key = [Math.floor(state.step / 20), state.escape.signalDays.length,
-      state.escape.rescue?.untilStep ?? 0, state.escape.over,
+      state.escape.over,
       state.entities.some((e) => e.kind === "raft")].join("|");
     if (key === lastKey) return;
     lastKey = key;
     const model = escapeModel(state);
-    const sig = JSON.stringify([model.boat, model.launch,
-      [...boatPick], [...raftPick], supplies, state.escape.over]);
+    const sig = JSON.stringify([model.launch,
+      [...raftPick], supplies, state.escape.over]);
     if (sig === signature) return;
     signature = sig;
     panel.replaceChildren();
     if (state.escape.over) { panel.hidden = true; return; }
-    if (model.boat) {
-      panel.hidden = false;
-      if (state.heroAuto) {
-        panel.append(el("p", "hud-row-sub",
-          "He asks the voice. If you stay silent, the boat leaves without him."));
-      }
-      panel.append(el("p", "hud-empty",
-        `The rescue boat waits (${model.boat.ticksLeft}h, room for ${model.boat.room}). Who boards?`));
-      for (const c of model.boat.candidates) {
-        panel.append(candidateRow(c, boatPick, () => update(state)));
-      }
-      const row = el("div", "hud-row");
-      const board = el("button", "hud-row-btn", "Board the boat");
-      board.type = "button";
-      board.disabled = boatPick.size === 0 || boatPick.size > model.boat.room;
-      board.addEventListener("click", () =>
-        onCommand({ kind: "boardRescue", actor: heroId(), boarded: [...boatPick] }));
-      const wave = el("button", "hud-row-btn", "Wave it off");
-      wave.type = "button";
-      wave.addEventListener("click", () =>
-        onCommand({ kind: "dismissRescue", actor: heroId() }));
-      row.append(board, wave);
-      panel.append(row);
-      return;
-    }
     if (model.launch && model.launch.candidates.some((c) => c.here)) {
       panel.hidden = false;
       if (state.heroAuto) {

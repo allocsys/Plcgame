@@ -1,6 +1,6 @@
 // Escape/end-screen models (S6-T1 part B): pure reads of sim
-// state for the HUD — signals seen, the ship reading, raft and
-// boat boarding choices with odds, milestones, and the ending
+// state for the HUD — signals seen, the ship reading, raft
+// boarding choices with odds, milestones, and the ending
 // (hero mood moved to mood-model.ts, the creation sheet to
 // character-model.ts). The HUD only renders
 // these and sends commands back.
@@ -12,7 +12,7 @@ import {
 import { dayAtStep } from "../rules/time-scale.ts";
 import { weatherCodeAtStep } from "../rules/weather.ts";
 import { buildingNear } from "../sim/camp.ts";
-import { raftCandidates, raftEntity, rescueCandidates } from "../sim/escape.ts";
+import { raftCandidates, raftEntity } from "../sim/escape.ts";
 import type { BoardCandidate } from "../sim/escape.ts";
 import { raftLoad } from "../sim/voyage.ts";
 import { raftLostOdds, raftOdds } from "../rules/escape.ts";
@@ -25,7 +25,6 @@ export interface EscapeModel {
   shipText: string;
   shipToday: boolean;
   raft: { hull: number; size: number; capacity: number } | null;
-  boat: { room: number; ticksLeft: number; candidates: BoardCandidate[] } | null;
   launch: {
     capacity: number; candidates: BoardCandidate[];
     odds: number; lostOdds: number; supplies: number;
@@ -45,7 +44,6 @@ export function escapeModel(state: SimState): EscapeModel {
     intuition: hero?.stats.intuition ?? 3, lookout,
   });
   const raft = raftEntity(state);
-  const boat = state.escape.rescue;
   const candidates = raftCandidates(state);
   const here = livingParty(state).filter((a) =>
     candidates.find((c) => c.id === a.id)?.here);
@@ -58,11 +56,6 @@ export function escapeModel(state: SimState): EscapeModel {
     shipText: hint.text,
     shipToday: hint.today,
     raft: raft ? { hull: raft.hull, size: raft.size, capacity: raftCapacity(raft.size) } : null,
-    boat: boat ? {
-      room: boat.room,
-      ticksLeft: Math.max(0, Math.ceil((boat.untilStep - state.step) / 750)),
-      candidates: rescueCandidates(state),
-    } : null,
     launch: raft ? {
       capacity: raftCapacity(raft.size),
       candidates,

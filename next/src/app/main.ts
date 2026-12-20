@@ -292,7 +292,7 @@ async function main(): Promise<void> {
     openSheet: (name: "bag" | "craft" | "party" | "journal" | "menu" | null) => hud.openSheet(name),
     saveText: () => serializeSave(state),
     escape: () => ({ over: state.escape.over, ending: state.escape.ending,
-      signals: state.escape.signalDays, rescue: state.escape.rescue }),
+      signals: state.escape.signalDays }),
     perf: {
       // Sim step durations since the last reset, oldest first.
       simStepMs: (): number[] => {

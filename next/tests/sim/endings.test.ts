@@ -90,7 +90,7 @@ function crew(state: SimState, n = 2): ActorState[] {
   return state.actors.slice(1);
 }
 
-test("signal: unseen without a ship, seen on a ship day, lone rescue ends", () => {
+test("signal: unseen without a ship, seen on a ship day, the third no longer ends the tale", () => {
   const state = createState(15);
   const actor = hero(state);
   placeOn(state, "R");
@@ -108,13 +108,10 @@ test("signal: unseen without a ship, seen on a ship day, lone rescue ends", () =
   for (const e of state.entities) if (e.kind === "campfire") e.lit = false;
   actor.inv.wood = 40;
   const events = craft(state, "signal");
-  assert.ok(state.escape.over, "third seen signal rescues a lone hero");
-  assert.equal(state.escape.ending?.via, "signal");
-  assert.ok(events.some((e) => e.type === "gameOver"));
-  assert.ok(endModel(state));
-  const frozen = hashState(state);
-  run(state, 100);
-  assert.equal(hashState(state), frozen, "world freezes after ending");
+  assert.equal(state.escape.signalDays.length, 3, "the third signal is still counted");
+  assert.ok(!state.escape.over, "no rescue any more: the tale goes on");
+  assert.ok(!events.some((e) => e.type === "gameOver"));
+  assert.equal(state.escape.ending, null);
 });
 
 test("mirror: flash counts on a ship day in clear daylight", () => {
@@ -138,47 +135,17 @@ test("mirror: flash counts on a ship day in clear daylight", () => {
   assert.ok(seen, "a flash is eventually seen");
 });
 
-test("rescue boat: party window, hero boards and leaves one behind", () => {
+test("an older save's waiting rescue boat is dropped on load", () => {
   const state = createState(17);
-  const actor = hero(state);
-  const [a, b] = crew(state) as [ActorState, ActorState];
-  placeOn(state, "R");
-  for (const p of state.actors) { p.x = actor.x; p.y = actor.y; }
-  actor.inv.wood = 20;
-  state.escape.signalDays = [1, 2];
-  state.step = shipStep(state.seed, ["clear", "calm", "overcast", "heat", "cold", "fog"]);
-  craft(state, "signal");
-  assert.ok(state.escape.rescue, "boat window opens for a party");
-  assert.ok(!state.escape.over);
-  const room = state.escape.rescue?.room ?? 0;
-  assert.ok(room >= 2 && room <= 3);
-  const model = escapeModel(state);
-  assert.equal(model.boat?.candidates.length, 3);
-  const boarded = room >= 3 ? [actor.id, a.id, b.id] : [actor.id, a.id];
-  step(state, [{ kind: "boardRescue", actor: actor.id, boarded }]);
-  assert.ok(state.escape.over, "hero aboard ends the tale");
-  assert.equal(state.escape.ending?.boarded.length, boarded.length);
-  if (room < 3) assert.ok(state.escape.ending?.left.includes(b.name));
-});
-
-test("rescue boat: hero stays, companions rescued, wave-off resets", () => {
-  const state = createState(18);
-  const actor = hero(state);
-  const [a] = crew(state, 1) as [ActorState];
-  placeOn(state, "R");
-  a.x = actor.x; a.y = actor.y;
-  state.escape.signalDays = [1, 2];
-  state.escape.rescue = { untilStep: state.step + 9000, room: 1,
-    x: actor.x, y: actor.y, via: "signal" };
-  step(state, [{ kind: "boardRescue", actor: actor.id, boarded: [a.id] }]);
-  assert.equal(a.fate, "rescued");
-  assert.ok(!state.escape.over, "hero stays, tale continues");
-  assert.equal(state.escape.signalDays.length, 2);
-  state.escape.rescue = { untilStep: state.step + 9000, room: 1,
-    x: actor.x, y: actor.y, via: "flash" };
-  step(state, [{ kind: "dismissRescue", actor: actor.id }]);
-  assert.equal(state.escape.rescue, null);
-  assert.equal(state.escape.signalDays.length, 2);
+  const old = JSON.parse(serializeSave(state)) as { state: { escape: Record<string, unknown> } };
+  old.state.escape.rescue = { untilStep: state.step + 9000, room: 2, x: 1, y: 1, via: "signal" };
+  const back = parseSave(JSON.stringify(old));
+  assert.ok(back.ok);
+  if (back.ok) {
+    assert.equal((back.state.escape as { rescue?: unknown }).rescue, undefined);
+    run(back.state, 50);
+    assert.ok(!back.state.escape.over);
+  }
 });
 
 test("raft: assemble, enlarge, mend", () => {

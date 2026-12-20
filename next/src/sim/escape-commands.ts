@@ -1,12 +1,11 @@
 // Escape commands (S6-T1 part B): launch (plan + consent at
 // command time, then the timed launch action carries the
-// boarding choice encoded in its item), board/wave off the
-// rescue boat (character creation moved to character-commands.ts).
-// Called from step.ts; refusals come back as plain reasons.
+// boarding choice encoded in its item). The rescue boat commands
+// are gone (RESCUE-2a). Called from step.ts; refusals come back as plain reasons.
 
 import { interruptAction, startAction } from "./actions.ts";
 import type { SimEvent } from "./events.ts";
-import { boardRescue, dismissRescue, raftEntity } from "./escape.ts";
+import { raftEntity } from "./escape.ts";
 import { clearMovement } from "./movement.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { planLaunch } from "./voyage.ts";
@@ -33,15 +32,3 @@ export function applyLaunch(state: SimState, actor: ActorState,
   return null;
 }
 
-export function applyBoardRescue(state: SimState, boarded: number[],
-  events: SimEvent[]): string | null {
-  if (!Array.isArray(boarded) || !boarded.every((n) => Number.isInteger(n))) {
-    return "Choose who boards.";
-  }
-  return boardRescue(state, boarded, events);
-}
-
-export function applyDismissRescue(state: SimState,
-  events: SimEvent[]): string | null {
-  return dismissRescue(state, events);
-}

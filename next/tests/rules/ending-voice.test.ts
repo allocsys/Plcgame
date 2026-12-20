@@ -5,7 +5,7 @@ import { cleanEnding, endingText } from "../../src/rules/escape.ts";
 import type { EndingState } from "../../src/rules/escape.ts";
 
 const base: EndingState = {
-  via: "signal", day: 5, cause: "rescued", boarded: ["Ana"], left: [],
+  via: "raft", day: 5, cause: "rescued", boarded: ["Ana"], left: [],
   deserted: [], died: [], dog: false,
 };
 
@@ -43,4 +43,10 @@ test("cleanEnding keeps a valid summary and drops junk", () => {
     assert.equal("voice" in (cleaned ?? {}), false);
   }
   assert.equal(cleanEnding({ ...base, voice: { level: 500, hosts: 1 } })?.voice?.level, 99);
+});
+
+test("an older save's signal or flash ending reads as the raft ending", () => {
+  assert.equal(cleanEnding({ ...base, via: "signal" })?.via, "raft");
+  assert.equal(cleanEnding({ ...base, via: "flash" })?.via, "raft");
+  assert.equal(cleanEnding({ ...base, via: "death" })?.via, "death");
 });
