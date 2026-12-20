@@ -12,7 +12,7 @@ import type { ActorState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
 import { stockSpent, takeStock } from "../rules/entities.ts";
 import { garmentDef } from "../rules/gear.ts";
-import { siteDef } from "../rules/sites.ts";
+import { isStoneSite, isWaterSite, siteDef } from "../rules/sites.ts";
 import { TOOLS, repairCost, toolDef, toolUses, useTool } from "../rules/tools.ts";
 import { weatherCodeAtStep } from "../rules/weather.ts";
 
@@ -42,14 +42,17 @@ export const search: ActionEffect = (state, actor, action, events) => {
     }
     return "";
   };
-  if (kind === "spring") {
-    note(events, actor, "You search around the spring. The water bubbles up clear and cold, and the pool never seems to drop: drink or fill here whenever you like.");
+  if (isWaterSite(kind)) {
+    note(events, actor, kind === "well"
+      ? "You look over the well. The water below is cold and clean, and the well never runs dry: drink or fill here whenever you like."
+      : "You search around the spring. The water bubbles up clear and cold, and the pool never seems to drop: drink or fill here whenever you like.");
     return true;
   }
-  if (kind === "cave") {
+  if (isStoneSite(kind)) {
+    const place = siteDef(kind)?.title ?? "the cave";
     const stock = site.stocks.gather;
     if (stock && stockSpent(stock, "gather", state.step)) {
-      return fail(actor, action, events, "The loose stones in the cave are picked clean for now.");
+      return fail(actor, action, events, `The loose stones in ${place} are picked clean for now.`);
     }
     const n = 2 + Math.floor(nextFloat(state) * 2);
     addItem(state, actor, "stones", n, events);
@@ -57,8 +60,8 @@ export const search: ActionEffect = (state, actor, action, events) => {
     const safe = nearLitFire(state, actor.x, actor.y) !== null ||
       actor.torchUntilStep > state.step;
     note(events, actor,
-      `You search the cave and gather ${n} loose stones from the floor.` +
-      hurt(safe ? 0 : (siteDef("cave")?.hurt ?? 0),
+      `You search ${place} and gather ${n} loose stones from the floor.` +
+      hurt(safe ? 0 : (siteDef(kind)?.hurt ?? 0),
         "In the dark you slip on the wet rock and hurt yourself. A fire or a torch would have shown the way."));
     return true;
   }

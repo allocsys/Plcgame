@@ -15,10 +15,9 @@ export const WAKE_RANGE = 3;
 // plus 1 to 3 more game days (one seeded roll at the start).
 export const STRANGER_MIN_STEPS = STEPS_PER_DAY;
 export const STRANGER_SPREAD_STEPS = 2 * STEPS_PER_DAY;
-// Site species where daimones surface. The island's cave and spring
-// stand in for the village's cave and well until the village exists
-// (the mine arrives with it).
-export const SURFACE_SPECIES: readonly string[] = ["cave", "spring"];
+// Site species where daimones surface: the village's well, mine and
+// cave. The island's spring stays listed until the island is removed.
+export const SURFACE_SPECIES: readonly string[] = ["cave", "spring", "well", "mine"];
 
 export interface Dormant {
   strangerAt: number; // step a stranger comes if nobody lives by then

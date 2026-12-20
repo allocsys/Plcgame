@@ -9,7 +9,7 @@ import { tickAtStep, tickOfDay } from "./weather.ts";
 export const SCOUT_SCORE = 57; // above the goal ladder, below needs and the wood pile
 export const SCOUT_REASON = "scouting";
 export const RETURN_REASON = "bringing word home";
-export const SCOUT_KINDS: readonly string[] = ["wreck", "cave"]; // a spring gives nothing to carry
+export const SCOUT_KINDS: readonly string[] = ["wreck", "cave", "mine"]; // water gives nothing to carry
 export const SEARCH_SECONDS = 26;
 export const RETURN_MARGIN_HOURS = 1;
 export const SCOUT_DAYLIGHT = 0.5;
