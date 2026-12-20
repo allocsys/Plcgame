@@ -76,7 +76,7 @@ function dawnBatch(summary: DirectorSummary, rolls: number[]): BeatBatch {
       rNew < (summary.season === "winter" ? 0.15 : 0.35)) {
     beats.push({
       kind: "newcomerArrival", trigger: beforeDusk ? dusk : { kind: "now" },
-      params: { arrival: "ashore" },
+      params: { arrival: "neighbour" },
     });
   }
   const lowMood = summary.party.some((member) => !member.dead && member.mood < 55);
