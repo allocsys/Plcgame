@@ -64,6 +64,14 @@ function rowOf(entry: ThoughtEntry): LogRow {
   };
 }
 
+// A short key that changes whenever a thought is added, so an open sheet
+// knows to rebuild (the log stops growing at LOG_MAX but its newest entry moves).
+export function logKey(state: SimState): string {
+  const log = state.parasite.log;
+  const last = log.at(-1);
+  return `${log.length}:${last ? `${last.step}:${last.kind}:${last.outcome}` : ""}`;
+}
+
 export function logModel(state: SimState): LogModel {
   const log = state.parasite.log;
   const taken = log.filter((e) => e.outcome === "taken").length;
