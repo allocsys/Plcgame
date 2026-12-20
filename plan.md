@@ -421,7 +421,7 @@ The choice also decides what the late game asks of the player, so it comes befor
 
 **Premise.** The voice did not drift in. It is the island's: a thread of something old that lives in the ground, and castaways are the wrecks it draws in. Hosts are how it moves. The hero never learns this at the start. The player learns it by finding the island's memory.
 
-**No Root (decided 2026-12-20).** There is no Root site and no island entity. The only entities in the game are parasites and hosts.
+**No Root (decided 2026-12-20).** There is no Root site and no island entity. The only entities in the game are parasites (the voice IS the parasite, and the player is one) and hosts (the hero and the companions: characters, not entities that talk back).
 
 **Island memory.** The voice recalls fragments of what it was. Five fragments, each unlocked by a different act, one line each from the director with a template fallback:
 - voice level 3, 6 and 9 (one each);
@@ -431,7 +431,7 @@ The last fragment to unlock says where the voice came from. Fragments are saved 
 
 **No tether (decided 2026-12-20).** The voice is not weaker at sea or away from the island. Its strength never depends on where it is. Leaving the island costs the host what a voyage costs him (supplies, weather, the raft), and nothing extra to the voice.
 
-**Entities and evolution (decided 2026-12-20).** A parasite is an entity. It evolves (levels, branches and perks are its forms, not a leash) and it can talk to other entities, not only act through hosts. There are only two kinds of entity: parasites and hosts. So it talks to other parasites (the rival voice, where Cooperate, Outcompete, Expel and Absorb become a conversation with its own will; carriers' threads of itself; voices met on the mainland after Spread) and to hosts. How it talks (a dialogue sheet with choices, or thoughts and lines) is an open question below.
+**Entities and evolution (decided 2026-12-20).** A parasite is an entity. It evolves (levels, branches and perks are its forms, not a leash) and it can talk to other entities, not only act through hosts. There are only two kinds of entity: parasites (the player is one) and hosts (the hero and companions, who are characters). A parasite acts on hosts by nudging, as now. What is new is that it talks to other parasites: the rival voice (Cooperate, Outcompete, Expel and Absorb become a conversation with its own will) and parasites met on the mainland after Spread. How it talks (a dialogue sheet with choices, or thoughts and lines) is an open question below.
 
 **Endings (voice-run, all through the host).**
 - **Spread**: the raft reaches the mainland with a host or carrier aboard. The voice goes ashore. Needs a raft and the voyage; ships do not matter.
@@ -458,10 +458,9 @@ The last fragment to unlock says where the voice came from. Fragments are saved 
 - STORY-7: balance pass (24-seed run) on the new late game.
 
 **Open questions.**
-1. Does the voice speak to the player about the island directly (a narrator voice), or only through fragments and director lines?
+1. Island memory reaches the player as the voice's own first-person memories, or as director lines?
 2. With no Root, what is the second ending beside Spread, and what does the late game ask of the player?
-3. Can a parasite talk to a host directly (not only nudge him), and is that a new action on the Voice sheet?
-4. What does each entity want when it talks (parasites and hosts), and what interface carries it (a dialogue sheet with choices, or lines and thoughts only)?
+3. What does each parasite want when it talks, and what interface carries it (a dialogue sheet with choices, or lines and thoughts only)?
 
 ## 16. Gap backlog (2026-12-20)
 
