@@ -165,7 +165,7 @@ test("character sheet budget, clean and derived numbers", () => {
     stats: { int: 9, will: 1 } });
   assert.equal(cleaned.name, "Jo");
   assert.equal(cleaned.age, 70);
-  assert.equal(cleaned.background, "castaway");
+  assert.equal(cleaned.background, "farmer");
   assert.ok(!cleaned.traits.includes("cautious"));
   assert.ok(sheetMaxHp({ ...defaultSheet(),
     stats: { ...defaultSheet().stats, endurance: 5 } }) > 20);

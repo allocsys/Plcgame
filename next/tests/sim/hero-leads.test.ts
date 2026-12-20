@@ -13,6 +13,7 @@ function party(): { state: SimState; hero: ActorState; crew: ActorState[] } {
   const state = createState(7);
   startHeroAutonomy(state);
   const hero = state.actors[0] as ActorState;
+  hero.background = "castaway"; // his drawn want (care for others) leans on it
   step(state, [
     { kind: "recruit", actor: hero.id, candidate: 0 },
     { kind: "recruit", actor: hero.id, candidate: 1 },

@@ -15,6 +15,8 @@ import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
 import { toNudge } from "./nudge-input.ts";
+import { defaultSheet } from "../rules/character.ts";
+import { tradeOfSeed } from "../rules/household.ts";
 import { hashState } from "../sim/hash.ts";
 import { serializeSave } from "../sim/save.ts";
 import {
@@ -125,7 +127,9 @@ async function main(): Promise<void> {
     onDirectorConfig: (config) => wiring?.setConfig(config),
     onSay: (text) => director?.say(text),
     onCreateCharacter: (sheet) => {
-      if (sheet) enqueueCommand(queue, { kind: "createCharacter", actor: heroId(), sheet });
+      // Skipping still wakes the household: the seed picks his trade.
+      const chosen = sheet ?? { ...defaultSheet(), background: tradeOfSeed(state.seed) };
+      enqueueCommand(queue, { kind: "createCharacter", actor: heroId(), sheet: chosen });
       resumeLoop(loop);
     },
   });

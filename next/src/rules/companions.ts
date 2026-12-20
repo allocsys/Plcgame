@@ -75,12 +75,19 @@ const NAMES = [
 // each brings (simplified from old startXp: a trade reads as about
 // two skill levels, a knack as one).
 export const BACKGROUNDS: Readonly<Record<string, { weight: number; xp: Record<string, number> }>> = {
-  castaway: { weight: 3, xp: {} },
-  survivalist: { weight: 2, xp: { foraging: 10, firemaking: 10 } },
-  hunter: { weight: 2, xp: { hunting: 40 } },
+  // Village trades (plan.md 16): who the villagers are. Weight 0 keeps the old
+  // island backgrounds readable in old saves without drawing them any more.
+  farmer: { weight: 4, xp: { foraging: 40, building: 10 } },
+  shepherd: { weight: 2, xp: { foraging: 20, sneaking: 10, medicine: 10 } },
+  potter: { weight: 1, xp: { crafting: 40, firemaking: 10 } },
+  smith: { weight: 1, xp: { crafting: 30, firemaking: 20, building: 10 } },
+  woodcutter: { weight: 2, xp: { building: 40 } },
+  hunter: { weight: 1, xp: { hunting: 40 } },
   fisher: { weight: 2, xp: { fishing: 40 } },
   medic: { weight: 1, xp: { medicine: 40 } },
-  office: { weight: 2, xp: { crafting: 10 } },
+  castaway: { weight: 0, xp: {} },
+  survivalist: { weight: 0, xp: { foraging: 10, firemaking: 10 } },
+  office: { weight: 0, xp: { crafting: 10 } },
 };
 
 // Social traits (old gen.js SOCIAL plus cautious/reckless): at most
@@ -123,7 +130,7 @@ export function generateCandidate(rng: () => number, excludeNames: readonly stri
   const entries = Object.entries(BACKGROUNDS);
   const total = entries.reduce((n, [, def]) => n + def.weight, 0);
   let roll = rng() * total;
-  let background = "castaway";
+  let background = "farmer";
   for (const [key, def] of entries) {
     if ((roll -= def.weight) < 0) { background = key; break; }
   }
