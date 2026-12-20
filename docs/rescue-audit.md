@@ -49,7 +49,7 @@ Rescue is not one module. The escape files also hold things that stay. Deleting 
   - **2a (done):** the rescue boat, the `boardRescue` and `dismissRescue` commands, and the signal and flash endings. A seen signal is only counted and noted.
   - **2b (done):** signal fires and the mirror: actions `signal` and `flash`, `ESCAPE_SIGNALS`, `mirrorSky`, `mirrorOdds`, `signalDays`, `mirrorDay`, the signal milestone, the mirror glint, craft rows.
   - **2c (done):** ships: `SHIP_ODDS`, `shipDay`, `nextShipIn`, `shipHint`, `SAIL_NOTE`, the sail in the weather, ship dreams and the sail omen, the mood and escape-model ship reading, the director `shipSighting` beat and the `ship` trigger.
-  - **2d:** leftover wording: "hope of rescue" in the `hopeful` effect, the director prompt's "never promise rescue", signal and raft milestone lines.
+  - **2d (done):** leftover wording: "hope of rescue" in the `hopeful` effect, the director prompt's "never promise rescue", signal and raft milestone lines.
 - **RESCUE-3:** endings. Remove `EndingVia` and `endingText`, the end screen, `cleanEnding` (old saves load with it ignored). Replace `escape.over` (decision A).
 - **RESCUE-4:** raft and voyage (decision B).
 
