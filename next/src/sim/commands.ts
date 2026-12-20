@@ -105,11 +105,8 @@ export type Command =
   // go, do, make, use or suggest nudge for him.
   | { kind: "collect"; actor: ActorId; nudge: Command }
   // Escape + creation (S6-T1 part B): launch asks consent and
-  // carries the boarding choice; boardRescue/dismissRescue
-  // answer the boat window; createCharacter is new-game only.
+  // carries the boarding choice; createCharacter is new-game only.
   | { kind: "launchRaft"; actor: ActorId; boarded?: ActorId[]; supplies?: number }
-  | { kind: "boardRescue"; actor: ActorId; boarded: ActorId[] }
-  | { kind: "dismissRescue"; actor: ActorId }
   | { kind: "createCharacter"; actor: ActorId; sheet: CharacterSheet };
 
 export type CommandKind = Command["kind"];

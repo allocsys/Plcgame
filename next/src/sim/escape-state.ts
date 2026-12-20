@@ -1,6 +1,6 @@
 // Escape/endings state (S6-T1 part B), split from state.ts
 // for size: seen-signal days, the mirror's last day, a
-// waiting rescue boat, milestones and dream/omen memory, and
+// milestones and dream/omen memory, and
 // the ending once the tale is over (over stops the world;
 // the end screen reads ending).
 
@@ -9,20 +9,12 @@ import { emptyOmens } from "../rules/dreams.ts";
 import type { EndingState } from "../rules/escape.ts";
 
 // Escape and endings (S6-T1 part B): seen-signal days, the
-// mirror's last day, a waiting rescue boat, milestones and
+// mirror's last day, milestones and
 // dream/omen memory, and the ending once the tale is over
 // (over stops the world; the end screen reads ending).
-export interface RescueBoat {
-  untilStep: number;
-  room: number;
-  x: number;
-  y: number;
-  via: "signal" | "flash";
-}
 export interface EscapeState {
   signalDays: number[];
   mirrorDay: number;
-  rescue: RescueBoat | null;
   milestones: MilestoneState[];
   omens: OmensState;
   ending: EndingState | null;
@@ -32,7 +24,7 @@ export interface EscapeState {
   raftNo: { step: number; actorId: number; key: string; msg: string } | null;
 }
 export const startEscape = (): EscapeState => ({
-  signalDays: [], mirrorDay: 0, rescue: null, milestones: [],
+  signalDays: [], mirrorDay: 0, milestones: [],
   omens: emptyOmens(), ending: null, over: false, raftNo: null,
 });
 

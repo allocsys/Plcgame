@@ -104,15 +104,10 @@ export const mirrorOdds = (opts: {
       (opts.lookout ? 0.15 : 0) + 0.02 * opts.craftingLevel, 0.1, 0.85)
   : 0;
 
-// ---- The rescue boat window (party) ----
-// The boat waits half a day; it usually has room for all but
-// one, sometimes for everyone. Boarding reach is the signal
-// point and its neighbours (Manhattan 2, as the old game).
-export const RESCUE = { waitTicks: 12, fullChance: 0.35, gather: 2 } as const;
 export const RAFT_GATHER = 2;
 
 // ---- Endings ----
-export type EndingVia = "signal" | "flash" | "raft" | "death";
+export type EndingVia = "raft" | "death";
 export interface EndingState {
   via: EndingVia;
   // Day the tale ended and the cause line for the end screen.
@@ -133,8 +128,9 @@ export function cleanEnding(value: unknown): EndingState | null {
   const names = (v: unknown): string[] => Array.isArray(v)
     ? v.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
   return {
-    via: ["signal", "flash", "raft", "death"].includes(o.via as string)
-      ? o.via as EndingVia : "signal",
+    // Older saves ended by signal or flash (removed, RESCUE-2a): they
+    // read as a rescue, so they show as the raft ending.
+    via: o.via === "death" ? "death" : "raft",
     day: Number.isInteger(o.day) && (o.day as number) > 0 ? o.day as number : 1,
     cause: typeof o.cause === "string" ? o.cause.slice(0, 120) : "rescued",
     boarded: names(o.boarded), left: names(o.left), deserted: names(o.deserted),
@@ -164,17 +160,14 @@ export function endingText(ending: EndingState): { title: string; lines: string[
     list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
   const faded = ending.via === "death" && ending.cause === ADRIFT_CAUSE;
   const title = faded ? "The voice fades"
-    : ending.via === "death" ? "The island keeps you"
-    : ending.via === "raft" ? "Rescued by raft" : "Rescued";
+    : ending.via === "death" ? "The island keeps you" : "Rescued by raft";
   const lines: string[] = [];
   if (faded) {
     lines.push(`Day ${ending.day}: the host was gone and no head was found in time. The voice thinned out and was still.`);
   } else if (ending.via === "death") {
     lines.push(`Day ${ending.day}: ${ending.cause}.`);
-  } else if (ending.via === "raft") {
-    lines.push(`Day ${ending.day}: the raft made it. A ship's lookout spotted the sail, and ${join(ending.boarded) || "you"} came home.`);
   } else {
-    lines.push(`Day ${ending.day}: the third ${ending.via === "flash" ? "flash" : "signal"} was seen, and the boat took ${join(ending.boarded) || "you"} off the island.`);
+    lines.push(`Day ${ending.day}: the raft made it. A ship's lookout spotted the sail, and ${join(ending.boarded) || "you"} came home.`);
   }
   if (ending.dog) lines.push("The dog scrambled aboard too, and never left your side again.");
   if (ending.left.length) {

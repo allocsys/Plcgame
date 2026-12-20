@@ -11,7 +11,7 @@ import { garmentDef } from "../rules/gear.ts";
 import type { Held } from "./action-poses.ts";
 import { heldOf, poseFor } from "./action-poses.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
-import { drawCampfire, drawGroundItem, drawMirrorGlint, drawProgressRing, drawRescueBoat } from "./entities.ts";
+import { drawCampfire, drawGroundItem, drawMirrorGlint, drawProgressRing } from "./entities.ts";
 import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
 import { drawHero, drawNameTag, drawPartyDot, drawRing, drawTargetMarker } from "./figure.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
@@ -210,19 +210,7 @@ export function buildDynamicItems(
         }
       },
     });
-  }  // Rescue boat waiting at the signal point + mirror glint
-  // while flashing (S6-T1 part B): cheap shapes, no sprites.
-  const boat = state.escape.rescue;
-  if (boat) {
-    const p = toScreen(v, boat.x, boat.y);
-    const py = p.y - up(rows, Math.floor(boat.x), Math.floor(boat.y));
-    items.push({
-      band: Math.floor(boat.x) + Math.floor(boat.y) + 1,
-      occlude: false,
-      rect: { x: p.x - 20 * s, y: py - 22 * s, width: 40 * s, height: 30 * s },
-      draw: () => drawRescueBoat(x, { x: p.x, y: py }, s, t),
-    });
-  }
+  }  // Mirror glint while flashing (S6-T1 part B): cheap shapes, no sprites.
   if (hero?.action?.actionId === "flash" && heroAt) {
     const p = toScreen(v, heroAt.x, heroAt.y);
     const py = p.y - up(rows, Math.floor(heroAt.x), Math.floor(heroAt.y));

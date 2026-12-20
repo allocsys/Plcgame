@@ -356,14 +356,8 @@ function parseSaveInner(text: string): LoadResult {
   esc.signalDays = [...new Set((Array.isArray(esc.signalDays) ? esc.signalDays : [])
     .filter((d) => Number.isInteger(d) && d >= 1 && d <= day))].slice(-3);
   if (!Number.isInteger(esc.mirrorDay) || esc.mirrorDay < 0 || esc.mirrorDay > day) esc.mirrorDay = 0;
-  if (!esc.rescue || typeof esc.rescue !== "object" ||
-      !(esc.rescue.untilStep > state.step) ||
-      !Number.isFinite(esc.rescue.x) || !Number.isFinite(esc.rescue.y)) {
-    esc.rescue = null;
-  } else {
-    esc.rescue.room = Math.min(3, Math.max(1, Math.round(esc.rescue.room) || 1));
-    if (esc.rescue.via !== "flash") esc.rescue.via = "signal";
-  }
+  // A waiting rescue boat in an older save is dropped (RESCUE-2a).
+  delete (esc as { rescue?: unknown }).rescue;
   esc.milestones = cleanMilestones(esc.milestones, day);
   esc.omens = cleanOmens(esc.omens, state.step, day);
   esc.ending = cleanEnding(esc.ending);

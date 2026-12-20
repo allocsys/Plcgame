@@ -129,26 +129,6 @@ export function drawProgressRing(
   if (!drawActionGlyph(x, p.x, cy, s, actionId)) ell(x, p.x, cy, 1 * s, 1 * s, "rgba(240,231,211,.9)");
 }
 
-// The rescue boat waiting offshore of the signal point.
-export function drawRescueBoat(x: Ctx, p: Point, s: number, t: number): void {
-  const bob = Math.sin(t * 1.8) * 0.8 * s;
-  const y = p.y + bob;
-  ell(x, p.x, y + 3.4 * s, 15 * s, 3.4 * s, "rgba(0,0,0,.3)");
-  poly(x, [
-    { x: p.x - 14 * s, y: y - 2 * s }, { x: p.x + 14 * s, y: y - 2 * s },
-    { x: p.x + 9 * s, y: y + 3.6 * s }, { x: p.x - 9 * s, y: y + 3.6 * s },
-  ], "#5d6e7a");
-  poly(x, [
-    { x: p.x - 14 * s, y: y - 2 * s }, { x: p.x + 14 * s, y: y - 2 * s },
-    { x: p.x + 12 * s, y: y - 0.4 * s }, { x: p.x - 12 * s, y: y - 0.4 * s },
-  ], "#7d8f9c");
-  line(x, { x: p.x, y: y - 2 * s }, { x: p.x, y: y - 17 * s }, "#6b4a2e", 1.4 * s);
-  poly(x, [
-    { x: p.x, y: y - 17 * s }, { x: p.x + 7.6 * s, y: y - 4 * s },
-    { x: p.x, y: y - 4 * s },
-  ], "rgba(240,236,224,.95)");
-}
-
 // Sun glint off the signal mirror while flashing.
 export function drawMirrorGlint(x: Ctx, p: Point, s: number, t: number): void {
   const cy = p.y - 24 * s;
