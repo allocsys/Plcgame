@@ -2,6 +2,7 @@
 // stack in one long scroll fall into four collapsible groups, each with a
 // one-line status so the player sees the state without opening anything.
 // Pure: models in, plain data out; the DOM is in hud-voice.ts.
+import type { FoodMemoryModel } from "./food-memory-model.ts";
 import type { VoiceModel } from "./voice-model.ts";
 import type { WantsModel } from "./wants-model.ts";
 
@@ -18,9 +19,14 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function wantsGroup(wants: WantsModel): VoiceGroup | null {
-  if (!wants.hasHost || (wants.dream === null && wants.fear === null)) return null;
-  const summary = wants.restless ? "Restless" : wants.dream ? `Dream: ${wants.dream}` : `Fear: ${wants.fear}`;
+// His dream and fear, plus what he has learned about food (FORAGE-5): the
+// group shows when either has something to say.
+function wantsGroup(wants: WantsModel, food: FoodMemoryModel | null): VoiceGroup | null {
+  const hasWants = wants.hasHost && (wants.dream !== null || wants.fear !== null);
+  const hasFood = food !== null && food.hasHost && food.rows.length > 0;
+  if (!hasWants && !hasFood) return null;
+  const summary = !hasWants ? "Learning about food"
+    : wants.restless ? "Restless" : wants.dream ? `Dream: ${wants.dream}` : `Fear: ${wants.fear}`;
   return { id: "wants", title: "What he wants", summary, attention: wants.restless };
 }
 
@@ -61,8 +67,8 @@ function pathsGroup(model: VoiceModel): VoiceGroup {
   return { id: "paths", title: "Paths and answers", summary: parts.join(" \u00b7 "), attention };
 }
 
-export function voiceGroups(model: VoiceModel, wants: WantsModel): VoiceGroup[] {
-  const groups: (VoiceGroup | null)[] = [wantsGroup(wants), stirGroup(model), owedGroup(model), pathsGroup(model)];
+export function voiceGroups(model: VoiceModel, wants: WantsModel, food: FoodMemoryModel | null = null): VoiceGroup[] {
+  const groups: (VoiceGroup | null)[] = [wantsGroup(wants, food), stirGroup(model), owedGroup(model), pathsGroup(model)];
   return groups.filter((g): g is VoiceGroup => g !== null);
 }
 
