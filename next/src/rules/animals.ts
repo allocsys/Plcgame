@@ -129,6 +129,13 @@ export const FLEE_STEPS = 60; // 3 s
 export const GRAZE_STEPS_MIN = 80; // 4 s
 export const GRAZE_STEPS_SPAN = 160; // + up to 8 s
 
+// Second wind (HUNT-STAND): when a bolt runs out with a hunter still right
+// behind, the animal does not stand and wait for the strike: it bolts again
+// with this chance. "Right behind" is this many flee radii, as it feels the
+// distance (a sneaking hunter counts as further away).
+export const SECOND_WIND_RADIUS = 1.6;
+export const SECOND_WIND_CHANCE = 0.6;
+
 export interface AnimalSpawn {
   kind: AnimalKind;
   // Home tile and centre position.
