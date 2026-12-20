@@ -27,7 +27,7 @@ export const search: ActionEffect = (state, actor, action, events) => {
         Math.floor(e.y) === Math.floor(actor.y)) ?? null;
   if (!site?.species) {
     return fail(actor, action, events,
-      "There is nothing here worth searching. Find the wreck, the cave or the spring first.");
+      "There is nothing here worth searching. Find the well, the mine or the cave first.");
   }
   const kind = site.species;
   if (action.item && action.item !== kind) {

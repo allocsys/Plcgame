@@ -158,7 +158,7 @@ export function validateBuildAction(
           Math.floor(e.x) === Math.floor(actor.x) &&
           Math.floor(e.y) === Math.floor(actor.y)) ?? null;
       if (!site?.species) {
-        return "There is nothing here worth searching. Find the wreck, the cave or the spring first.";
+        return "There is nothing here worth searching. Find the well, the mine or the cave first.";
       }
       if (item && item !== site.species) {
         return `You are at ${siteDef(site.species)?.title}, not ${siteDef(item)?.title ?? item}.`;
