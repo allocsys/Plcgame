@@ -6,6 +6,7 @@ import { rebirth } from "../rules/branches.ts";
 import { raiseResidue, startMind } from "../rules/mind.ts";
 import { absorbTaint, taintResidue } from "../rules/taint.ts";
 import { applyEchoes } from "./echoes.ts";
+import { inheritEchoFood } from "./echo-use.ts";
 import type { SimEvent } from "./events.ts";
 import { earnXp } from "./parasite.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -24,6 +25,7 @@ export function enterHost(
   to.mind = startMind();
   raiseResidue(to.mind, taintResidue(state.parasite.taint));
   applyEchoes(state, from, to, handOver, events);
+  inheritEchoFood(state, to); // half of what the voice learned about food (ECHOES-2)
   rebirth(state.parasite.branches); // a new body: one picked path may change
 }
 
