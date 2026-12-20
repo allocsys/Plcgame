@@ -106,28 +106,27 @@ test("host death sets the voice adrift once, with the shock applied once", () =>
   assert.ok((adriftStepsLeft(state) ?? 0) < ADRIFT_WINDOW_STEPS);
 });
 
-test("an empty party is the ordinary ending, not adrift", () => {
+test("an empty party sends the voice dormant, not adrift and not over", () => {
   const state = createState(7);
   const hero = state.actors[0] as ActorState;
   hero.needs.hp = 0.001;
   hero.needs.thirst = 0;
   run(state, 200);
-  assert.equal(state.parasite.adrift, null);
-  assert.equal(state.escape.over, true);
-  assert.equal(state.escape.ending?.cause !== "the voice faded", true);
+  assert.equal(state.escape.over, false, "nothing ends");
+  assert.ok(state.parasite.adrift?.dormant, "the voice waits in the ground");
 });
 
-test("when the window runs out the voice fades and the tale ends", () => {
+test("when the window runs out the voice goes dormant and the tale goes on", () => {
   const { state } = adriftParty();
   assert.equal(state.escape.over, false);
   const adrift = state.parasite.adrift;
   assert.ok(adrift);
   adrift.sinceStep = state.step - ADRIFT_WINDOW_STEPS;
   const events = step(state, []);
-  assert.ok(events.some((e) => e.type === "gameOver"));
-  assert.equal(state.escape.over, true);
-  assert.equal(state.escape.ending?.via, "death");
-  assert.equal(state.escape.ending?.cause, "the voice faded");
+  assert.ok(!events.some((e) => e.type === "gameOver"));
+  assert.equal(state.escape.over, false);
+  assert.ok(state.parasite.adrift?.dormant, "dormant");
+  assert.equal(state.escape.ending, null);
 });
 
 test("leap candidates need reach, and carry an odds tag", () => {

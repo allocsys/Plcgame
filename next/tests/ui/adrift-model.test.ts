@@ -47,11 +47,23 @@ test("adrift lists every companion with a tag or a grey-out", () => {
   assert.equal(far?.ok, false);
   assert.equal(far?.odds, null);
   assert.equal(model.options[0]?.id, a.id, "reachable hosts come first");
-  assert.ok(model.hoursLeft > 0);
+  assert.ok((model.hoursLeft ?? 0) > 0);
 });
 
 test("no model once the tale is over", () => {
   const { state } = adriftParty();
   state.escape.over = true;
   assert.equal(adriftModel(state), null);
+});
+
+test("a dormant voice shows the waiting line, no options and no countdown", () => {
+  const { state } = adriftParty();
+  const adrift = state.parasite.adrift;
+  assert.ok(adrift);
+  adrift.dormant = { strangerAt: state.step + 1000 };
+  const model = adriftModel(state);
+  assert.ok(model);
+  assert.equal(model.hoursLeft, null);
+  assert.equal(model.options.length, 0);
+  assert.match(model.title, /sleeps in the ground/);
 });

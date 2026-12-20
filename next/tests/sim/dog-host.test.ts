@@ -155,7 +155,9 @@ test("the host falls with the dog holding the thread: a lifeboat with a longer w
   // The lifeboat window does end.
   adrift.sinceStep = state.step - DOG_LIFEBOAT_STEPS;
   run(state, 2);
-  assert.equal(state.escape.over, true);
+  assert.equal(state.escape.over, false, "nothing ends");
+  assert.ok(state.parasite.adrift?.dormant, "the voice goes dormant");
+  assert.equal(state.parasite.dog.inside, false, "and leaves the dog");
 });
 
 test("a leap from the dog reaches from where he stands and ends the lifeboat", () => {

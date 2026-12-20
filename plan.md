@@ -429,6 +429,12 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 - Rival daimones are daimones with a different agenda. Their agendas are not decided.
 - How an era change is shown to the player and what carries across it: not decided.
 
-**No host found (decided 2026-12-20).** When the hero dies and no host is within reach, the daimon goes **dormant**: it waits in the ground. It wakes when a person comes near a place where daimones surface (the well, the mine or the cave). Nothing ends and the world does not freeze for good. Open: what the world does while the daimon is dormant, how long it can wait, and whether years pass (does dormancy count toward an era change).
+**No host found (decided 2026-12-20, built in RESCUE-3).** When the hero dies and no host is within reach, the daimon goes **dormant**: it waits in the ground. It wakes when a person comes near a place where daimones surface (the well, the mine or the cave). Nothing ends and the world does not freeze.
+- *State.* `ParasiteState.adrift.dormant` (a dormant voice is an adrift voice that has stopped counting down), so every "no host" check still holds. Old saves load as before; a plain adrift voice gains nothing. Numbers in `rules/dormant.ts`, flow in `sim/dormant.ts`.
+- *When.* The adrift window runs out (the dog's lifeboat window too), or the hero dies with nobody left alive. The old fade and death endings are gone; the raft voyage is the only thing that still sets `escape.over` until RESCUE-4.
+- *Waking.* After a sleep of half a game day, the first living person within 3 tiles of a surfacing site takes the voice: no roll, no shock, one more host, a fresh mind with the taint's residue. A leap is refused while it sleeps.
+- *Nobody alive.* One seeded roll at the start fixes a stranger who comes to the place 1 to 3 game days after the sleep and takes the voice.
+- *Sites for now.* The island's cave and spring stand in for the well and cave; the mine arrives with the village.
+- *Open.* Whether years pass while it waits and whether dormancy counts toward an era change; how long it can wait (today: for ever). Old saves that already ended in a fade or death stay on their end screen.
 
 **The raft (decided 2026-12-20).** In the village the raft becomes a **river barge to a neighbour village**. The voyage reaches a second village (trade, new hosts, events for later eras). Open: the second village's generation and what the voyage risks.

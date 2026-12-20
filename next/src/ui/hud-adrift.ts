@@ -46,7 +46,7 @@ export function createAdriftPanel(onCommand: (command: Command) => void): Adrift
     panel.replaceChildren();
     if (!model) { panel.hidden = true; return; }
     panel.hidden = false;
-    panel.append(el("p", "hud-empty", `${model.title}. ${model.line} (${model.hoursLeft}h left)`));
+    panel.append(el("p", "hud-empty", `${model.title}. ${model.line}${model.hoursLeft === null ? "" : ` (${model.hoursLeft}h left)`}`));
     if (model.lifeboat) {
       panel.append(el("p", "hud-row-sub",
         `The voice rides in ${model.lifeboat.name}. He is its lifeboat: the window is longer, ` +

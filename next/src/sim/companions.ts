@@ -29,7 +29,7 @@ import type { ActorState, SimState } from "./state.ts";
 import { allocateId, companionsOf, heroOf, livingParty, makeActor } from "./state.ts";
 
 // A passable spot beside an actor, for a joiner to stand on.
-function besideSpot(state: SimState, actor: ActorState): { x: number; y: number } {
+export function besideSpot(state: SimState, actor: { x: number; y: number }): { x: number; y: number } {
   const offsets: [number, number][] = [
     [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, 2],
   ];

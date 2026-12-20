@@ -21,7 +21,7 @@ export interface AdriftOption {
 export interface AdriftModel {
   title: string;
   line: string;
-  hoursLeft: number; // game hours before the voice fades
+  hoursLeft: number | null; // game hours before the voice goes dormant, null once it is
   options: AdriftOption[];
   // The voice rides in the dog (a lifeboat): he can still run errands.
   lifeboat: DogModel | null;
@@ -49,6 +49,13 @@ function optionFor(actor: ActorState, reach: LeapCandidate | undefined): AdriftO
 export function adriftModel(state: SimState): AdriftModel | null {
   const fallen = heroOf(state);
   if (!fallen || !fallen.dead || !state.parasite.adrift || state.escape.over) return null;
+  if (state.parasite.adrift.dormant) {
+    return {
+      title: "The voice sleeps in the ground",
+      line: `${fallen.name} is gone and no one is near. It wakes in the first person to come close to a place where daimones surface.`,
+      hoursLeft: null, options: [], lifeboat: null,
+    };
+  }
   const left = adriftStepsLeft(state) ?? 0;
   const lifeboat = dogModel(state);
   const reach = new Map(leapCandidates(state).map((c) => [c.actor.id, c]));
@@ -59,7 +66,7 @@ export function adriftModel(state: SimState): AdriftModel | null {
     .map((entry) => entry.option);
   return {
     title: "The voice is adrift",
-    line: `${fallen.name} is gone. Reach a living mind before the voice fades. A miss costs time.`,
+    line: `${fallen.name} is gone. Reach a living mind before the voice goes under. A miss costs time.`,
     hoursLeft: Math.ceil(left / HOUR_STEPS),
     options,
     lifeboat: state.parasite.dog.inside && lifeboat.visible ? lifeboat : null,
