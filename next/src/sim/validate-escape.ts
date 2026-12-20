@@ -5,12 +5,9 @@
 // sim/voyage.ts at command time; here only the raft itself.
 
 import {
-  RAFT_ENLARGE, RAFT_MEND, RAFT_PARTS, mirrorSky,
+  RAFT_ENLARGE, RAFT_MEND, RAFT_PARTS,
 } from "../rules/escape.ts";
-import { WOOD } from "../rules/fire.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
-import { isNightAtStep, weatherCodeAtStep } from "../rules/weather.ts";
-import { buildingNear } from "./camp.ts";
 import { nearTileCode, tileCodeAt } from "./context.ts";
 import { raftEntity } from "./escape.ts";
 import { countOf } from "./inventory.ts";
@@ -18,7 +15,7 @@ import type { ActorState, EntityId, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
 
 const ESCAPE_ACTIONS = new Set([
-  "signal", "flash", "raft", "enlarge", "launch",
+  "raft", "enlarge", "launch",
 ]);
 
 export function validateEscapeAction(
@@ -34,43 +31,6 @@ export function validateEscapeAction(
   const code = tileCodeAt(state, actor.x, actor.y);
   const day = dayAtStep(state.step);
   switch (actionId) {
-    case "signal": {
-      if (code !== "R") return "A signal fire needs the high rocks.";
-      const weather = weatherCodeAtStep(state.seed, state.step);
-      if (["rain", "storm", "thunder"].includes(weather)) {
-        return "No signal fire will catch in this weather.";
-      }
-      if (state.escape.signalDays.includes(day)) {
-        return "You have already been seen today. Wait for a new day.";
-      }
-      if (state.entities.some((e) => e.kind === "campfire" && e.signal && e.lit)) {
-        return "A signal fire is already burning.";
-      }
-      if (countOf(actor, "wood") < WOOD.signal) {
-        return `You need ${WOOD.signal} wood for a signal fire.`;
-      }
-      return null;
-    }
-    case "flash": {
-      if (countOf(actor, "mirror") < 1) {
-        return "You need a signal mirror. Make one at a workbench.";
-      }
-      if (state.escape.signalDays.includes(day)) {
-        return "You have already been seen today. Wait for a new day.";
-      }
-      if (state.escape.mirrorDay === day) {
-        return "You have already flashed the mirror today.";
-      }
-      const weather = weatherCodeAtStep(state.seed, state.step);
-      if (!mirrorSky(weather, isNightAtStep(state.step))) {
-        return "The mirror needs clear daylight to catch the sun.";
-      }
-      const lookout = buildingNear(state, "lookout", actor.x, actor.y, 1.6);
-      if (code !== "R" && !lookout) {
-        return "Flash the mirror from high ground: the rocks or a lookout.";
-      }
-      return null;
-    }
     case "raft": {
       const raft = raftEntity(state);
       if (raft) {

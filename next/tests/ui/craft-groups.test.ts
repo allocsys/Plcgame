@@ -18,7 +18,7 @@ test("craft groups: every row lands on a rail tab", () => {
   }
   assert.equal(craftGroup("campfire"), "camp");
   assert.equal(craftGroup("shelter"), "build");
-  assert.equal(craftGroup("signal"), "rescue");
+  assert.equal(craftGroup("raft"), "rescue");
   assert.equal(craftGroup("search:wreck"), "rescue");
   assert.equal(craftGroup("spear"), "tools");
   assert.equal(craftGroup("repair:spear"), "tools");

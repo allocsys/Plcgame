@@ -1,7 +1,7 @@
 // Mood/dreams/escape/character rules (S6-T1 part B): bands
 // and modifier clamps, effect grant/refresh/opposites, meal
 // variety, mood drivers, milestones, dream/omen picks,
-// raft/ship/mirror numbers, character sheet budget.
+// raft/ship numbers, character sheet budget.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -14,7 +14,7 @@ import {
 } from "../../src/rules/dreams.ts";
 import { cureSaltNeeded, dryRate } from "../../src/rules/drying.ts";
 import {
-  endingText, mirrorOdds, mirrorSky,
+  endingText,
   raftCapacity, raftLostOdds, raftOdds, shipDay, shipHint,
 } from "../../src/rules/escape.ts";
 import {
@@ -75,10 +75,10 @@ test("meal variety grants well-fed, monotony homesick", () => {
   assert.ok(last.includes("homesick"), "five same meals homesick");
 });
 
-test("mood target drivers: cover, meals, signals, alone", () => {
+test("mood target drivers: cover, meals, alone", () => {
   const base = {
     weather: "clear", fire: false, hut: false, sheltered: false,
-    bed: false, discoveries: 0, signals: 0, raft: 0,
+    bed: false, discoveries: 0, raft: 0,
     day: 1, dog: false, party: 1, sharedMeal: false,
     traits: [] as string[], losses: 0, grit: 1,
     injury: 0, illness: 0,
@@ -88,7 +88,7 @@ test("mood target drivers: cover, meals, signals, alone", () => {
   };
   const rough = moodTargetFull(base).target;
   const homely = moodTargetFull({ ...base, hut: true, sheltered: true,
-    bed: true, fire: true, discoveries: 2, signals: 2, raft: 1, dog: true,
+    bed: true, fire: true, discoveries: 2, raft: 1, dog: true,
     meals: [{ kind: "berries", atStep: 0 }, { kind: "cooked", atStep: 0 },
       { kind: "dried", atStep: 0 }] }).target;
   assert.ok(homely > rough + 25, `${homely} vs ${rough}`);
@@ -128,7 +128,7 @@ test("dreams and omens are seeded and state-bent", () => {
   assert.ok(omen === null || typeof omen.kind === "string");
 });
 
-test("raft, ship, mirror and drying numbers", () => {
+test("raft, ship and drying numbers", () => {
   assert.equal(raftCapacity(1), 2);
   assert.equal(raftCapacity(2), 3);
   const calm = raftOdds({ weather: "calm", hull: 100, size: 1, supplies: 8, boarded: 1 });
@@ -139,10 +139,6 @@ test("raft, ship, mirror and drying numbers", () => {
   assert.equal(shipDay(1, 2), false);
   const hint = shipHint({ seed: 5, day: 10, intuition: 5, lookout: false });
   assert.ok(hint.text.length > 0);
-  assert.equal(mirrorSky("rain", false), false);
-  assert.equal(mirrorSky("clear", true), false);
-  assert.ok(mirrorOdds({ weather: "heat", night: false, lookout: true, craftingLevel: 2 }) >
-    mirrorOdds({ weather: "calm", night: false, lookout: false, craftingLevel: 0 }));
   assert.equal(cureSaltNeeded(7), 3);
   assert.equal(dryRate({ weatherDry: 0, sunny: false, onSand: false, smokeFire: false, firepit: false }), 0);
   assert.equal(dryRate({ weatherDry: 1, sunny: false, onSand: false, smokeFire: true, firepit: false }), 3);

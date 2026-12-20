@@ -33,7 +33,7 @@ export const BUILT_ACTS: readonly string[] = [...BUILD_ACTS, "hearth", "raft", "
 // Camp work that counts one sighting as itself.
 export const WORK_ACTS: readonly string[] = [
   "stash", "retrieve", "climb", "plant", "harvest", "bed", "dry", "collect",
-  "salt", "cure", "signal", "flash", "launch",
+  "salt", "cure", "launch",
 ];
 // Work that also shows the voice how a building is used.
 export const BUILDING_OF_WORK: Readonly<Record<string, string>> = {
@@ -44,8 +44,8 @@ export const BUILDING_OF_WORK: Readonly<Record<string, string>> = {
 const WORK_NAMES: Readonly<Record<string, string>> = {
   campfire: "campfire", hearth: "fireplace", bed: "bed of leaves", dry: "drying",
   collect: "dried food", cure: "salting", stash: "stash", retrieve: "stored food",
-  climb: "climbing", plant: "planting", harvest: "harvest", signal: "signal fire",
-  flash: "mirror signal", raft: "raft", enlarge: "larger raft", expand: "larger tent",
+  climb: "climbing", plant: "planting", harvest: "harvest",
+  raft: "raft", enlarge: "larger raft", expand: "larger tent",
   insulate: "insulated tent", salt: "salt boiling", launch: "launch", search: "searching",
 };
 

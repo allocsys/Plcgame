@@ -167,8 +167,6 @@ export const ACTION_DEFS: Readonly<Record<string, ActionDef>> = {
   collect: def("collect", QUICK_ACTION_SECONDS, 1, null, false, false),
   salt: def("salt", LONG_ACTION_SECONDS, 3, "cooking", true, true, null, ["cooking"]),
   cure: def("cure", SHORT_ACTION_SECONDS, 2, "cooking", true, false, null, ["cooking"]),
-  signal: def("signal", 36, 4, "firemaking", true, true, null, ["firemaking"]),
-  flash: def("flash", SHORT_ACTION_SECONDS, 2, null, true, false),
   raft: def("raft", 72, 8, "building", true, true, null, ["building"]),
   enlarge: def("enlarge", 72, 8, "building", true, true, null, ["building"]),
   launch: def("launch", SHELTER_SECONDS, 6, null, true, false),

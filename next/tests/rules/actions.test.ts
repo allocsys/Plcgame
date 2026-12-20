@@ -38,7 +38,7 @@ test("duration table: 12.5 starting values retuned in S3-T6 (12.3)", () => {
     plant: 20, harvest: 20, inspect: 7,
     // Drying/curing, bed, raft, rescue (S6-T1 part B).
     bed: 36, dry: 20, collect: 7, salt: 26, cure: 20,
-    signal: 36, flash: 20, raft: 72, enlarge: 72, launch: 52,
+    raft: 72, enlarge: 72, launch: 52,
   };
   assert.deepEqual(Object.keys(ACTION_DEFS).sort(), Object.keys(expected).sort());
   for (const [id, seconds] of Object.entries(expected)) {

@@ -62,8 +62,7 @@ export function createEscapePanel(
     if (!hero) return;
     // Throttle: panel rebuild at most once a sim-second
     // unless the escape state itself changed (perf gate).
-    const key = [Math.floor(state.step / 20), state.escape.signalDays.length,
-      state.escape.over,
+    const key = [Math.floor(state.step / 20), state.escape.over,
       state.entities.some((e) => e.kind === "raft")].join("|");
     if (key === lastKey) return;
     lastKey = key;

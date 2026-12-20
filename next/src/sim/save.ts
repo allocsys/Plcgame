@@ -128,6 +128,7 @@ function stateShapeProblem(state: Record<string, unknown>): string | null {
     if (Object.values(actor.inv).some((n) => !isFiniteNumber(n) || n < 0)) {
       return "an actor's pack holds a malformed count";
     }
+    delete actor.inv.mirror; // the signal mirror is gone (RESCUE-2b)
     for (const stack of actor.stacks as unknown[]) {
       if (!isRecord(stack) || typeof stack.item !== "string" ||
           !isFiniteNumber(stack.count) || !isFiniteNumber(stack.stockedStep)) {
@@ -327,7 +328,7 @@ function parseSaveInner(text: string): LoadResult {
       isFiniteNumber(stack.stockedStep) && isFiniteNumber(stack.storedStep));
     if (typeof entity.seen !== "boolean") entity.seen = false;
     if (typeof entity.looted !== "boolean") entity.looted = false;
-    // Drying/raft/signal (S6-T1 part B).
+    // Drying/raft (S6-T1 part B).
     if (!Array.isArray(entity.drying)) entity.drying = [];
     entity.drying = entity.drying.filter((b) => b &&
       typeof b.kind === "string" && Number.isInteger(b.count) && b.count > 0 &&
@@ -335,7 +336,7 @@ function parseSaveInner(text: string): LoadResult {
     if (typeof entity.hull !== "number") entity.hull = 100;
     entity.hull = Math.min(100, Math.max(0, entity.hull));
     if (entity.size !== 2) entity.size = 1;
-    if (typeof entity.signal !== "boolean") entity.signal = false;
+    delete (entity as { signal?: unknown }).signal;
   }
   if (!state.entities.some((e) => e.kind === "site")) {
     for (const site of siteSpawns(state.world, state.seed, state.world.start)) {
@@ -353,11 +354,8 @@ function parseSaveInner(text: string): LoadResult {
   const hadEscape = !!state.escape && typeof state.escape === "object";
   if (!hadEscape) state.escape = startEscape();
   const esc = state.escape;
-  esc.signalDays = [...new Set((Array.isArray(esc.signalDays) ? esc.signalDays : [])
-    .filter((d) => Number.isInteger(d) && d >= 1 && d <= day))].slice(-3);
-  if (!Number.isInteger(esc.mirrorDay) || esc.mirrorDay < 0 || esc.mirrorDay > day) esc.mirrorDay = 0;
-  // A waiting rescue boat in an older save is dropped (RESCUE-2a).
-  delete (esc as { rescue?: unknown }).rescue;
+  // Removed rescue fields in an older save are dropped (RESCUE-2a/2b).
+  for (const k of ["rescue", "signalDays", "mirrorDay"]) delete (esc as unknown as Record<string, unknown>)[k];
   esc.milestones = cleanMilestones(esc.milestones, day);
   esc.omens = cleanOmens(esc.omens, state.step, day);
   esc.ending = cleanEnding(esc.ending);

@@ -1,5 +1,5 @@
 // Escape/end-screen models (S6-T1 part B): pure reads of sim
-// state for the HUD — signals seen, the ship reading, raft
+// state for the HUD — the ship reading, raft
 // boarding choices with odds, milestones, and the ending
 // (hero mood moved to mood-model.ts, the creation sheet to
 // character-model.ts). The HUD only renders
@@ -7,7 +7,7 @@
 
 import { MILESTONE_ORDER, nextMilestones } from "../rules/dreams.ts";
 import {
-  ESCAPE_SIGNALS, endingText, raftCapacity, shipHint,
+  endingText, raftCapacity, shipHint,
 } from "../rules/escape.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import { weatherCodeAtStep } from "../rules/weather.ts";
@@ -20,8 +20,6 @@ import type { SimState } from "../sim/state.ts";
 import { heroOf, livingParty } from "../sim/state.ts";
 
 export interface EscapeModel {
-  signals: number;
-  signalsNeeded: number;
   shipText: string;
   shipToday: boolean;
   raft: { hull: number; size: number; capacity: number } | null;
@@ -51,8 +49,6 @@ export function escapeModel(state: SimState): EscapeModel {
   const weather = weatherCodeAtStep(state.seed, state.step);
   const next = nextMilestones(state.escape.milestones);
   return {
-    signals: state.escape.signalDays.length,
-    signalsNeeded: ESCAPE_SIGNALS,
     shipText: hint.text,
     shipToday: hint.today,
     raft: raft ? { hull: raft.hull, size: raft.size, capacity: raftCapacity(raft.size) } : null,

@@ -118,7 +118,7 @@ test("spoilage ages rescale from old ticks: risky and gone boundaries", () => {
 });
 
 test("fire numbers: costs ported, burn/stoke retuned S3-T6, rescaled", () => {
-  assert.deepEqual({ ...WOOD }, { fire: 2, shelter: 4, signal: 10, spear: 1, stoke: 1, rack: 4 });
+  assert.deepEqual({ ...WOOD }, { fire: 2, shelter: 4, spear: 1, stoke: 1, rack: 4 });
   assert.equal(FIRE_TICKS, 8); // old 20, retuned S3-T6
   assert.equal(FIRE_BURN_STEPS, FIRE_TICKS * STEPS_PER_OLD_TICK);
   assert.equal(STOKE_STEPS, 4 * STEPS_PER_OLD_TICK); // old 10, retuned S3-T6

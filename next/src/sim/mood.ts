@@ -83,14 +83,11 @@ function milestoneFacts(state: SimState): Record<string, boolean> {
   const day = dayAtStep(state.step);
   const hero = heroOf(state);
   return {
-    fire: state.entities.some((e) => e.kind === "campfire" && e.lit) ||
-      state.escape.signalDays.length > 0,
+    fire: state.entities.some((e) => e.kind === "campfire" && e.lit),
     shelter: state.entities.some((e) => e.kind === "shelter"),
     hut: state.entities.some((e) => e.kind === "shelter" && e.hut),
     dog: state.dog.state === "tamed",
     site: state.entities.some((e) => e.kind === "site" && e.seen),
-    signal: state.escape.signalDays.length > 0 ||
-      state.entities.some((e) => e.kind === "campfire" && e.signal),
     raftpart: (hero ? countOf(hero, "raftpart") > 0 : false) ||
       state.entities.some((e) => e.kind === "raft"),
     raft: state.entities.some((e) => e.kind === "raft"),
@@ -115,7 +112,6 @@ function moodContext(state: SimState, actor: ActorState) {
     sheltered: cover.sheltered, hut: cover.hut, bed: cover.bed,
     fire: nearLitFire(state, actor.x, actor.y) !== null,
     discoveries: state.entities.filter((e) => e.kind === "site" && e.seen).length,
-    signals: state.escape.signalDays.length,
     raft,
     day: dayAtStep(state.step),
     party: party.length,
@@ -148,8 +144,7 @@ function dreamOnWake(state: SimState, hero: ActorState, events: SimEvent[]): voi
   const omens = state.escape.omens;
   if (state.escape.over || hero.dead || omens.dreamDay === day) return;
   const recent = state.escape.milestones.some((m) =>
-    ["site", "signal"].includes(m.kind) && day - m.day <= 2) ||
-    state.escape.signalDays.some((d) => day - d <= 1);
+    m.kind === "site" && day - m.day <= 2);
   const rng = seeded(state.seed * 6151 + day * 31337 + 11);
   const dream = pickDream({
     mood: hero.mood, hunger: hero.needs.hunger, thirst: hero.needs.thirst,
@@ -158,7 +153,7 @@ function dreamOnWake(state: SimState, hero: ActorState, events: SimEvent[]): voi
     season: seasonAtStep(state.step),
     homesick: hasEffect(hero.effects, state.step, "homesick"),
     lonely: hasEffect(hero.effects, state.step, "lonely"),
-    recentDiscovery: recent, signals: state.escape.signalDays.length,
+    recentDiscovery: recent,
     predatorKnown: state.predators.signDay > 0 || state.predators.met,
     intuition: hero.stats.intuition,
   }, rng);

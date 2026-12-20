@@ -9,7 +9,7 @@
 import { ticksToSteps } from "./time-scale.ts";
 
 // Wood costs (old WOOD).
-export const WOOD = { fire: 2, shelter: 4, signal: 10, spear: 1, stoke: 1, rack: 4 } as const;
+export const WOOD = { fire: 2, shelter: 4, spear: 1, stoke: 1, rack: 4 } as const;
 
 // A campfire burns this many old ticks; a stone pit holds half again
 // as much. The old burn was 20 ticks, retuned to 8 in S3-T6
