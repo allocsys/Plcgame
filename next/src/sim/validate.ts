@@ -305,7 +305,7 @@ const CRAFT_ACTIONS: Readonly<Record<string, string>> = {
   lookout: "lookout", climb: "climb", garden: "garden",
   plant: "plant", harvest: "harvest", bench: "bench",
   bed: "bed", dry: "dry", collect: "collect", salt: "salt",
-  cure: "cure", signal: "signal", flash: "flash", raft: "raft",
+  cure: "cure", raft: "raft",
   enlarge: "enlarge", launch: "launch",
 };
 export function craftAction(recipe: string): { action: string; item: string | null } | null {

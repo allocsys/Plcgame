@@ -10,7 +10,7 @@
 import { refusesToLeave } from "../rules/bonds.ts";
 import type { EndingState, EndingVia } from "../rules/escape.ts";
 import {
-  ESCAPE_SIGNALS, RAFT_GATHER, SAIL_NOTE, shipDay,
+  RAFT_GATHER, SAIL_NOTE, shipDay,
 } from "../rules/escape.ts";
 import { STEPS_PER_DAY, dayAtStep } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
@@ -89,21 +89,6 @@ export function markBoarded(state: SimState, boarded: ActorState[],
 export const dogBoardsAt = (state: SimState, x: number, y: number): boolean =>
   state.dog.state === "tamed" && state.dog.hp > 0 &&
   state.entities.some((e) => e.kind === "dog" && distTo({ x: e.x, y: e.y } as ActorState, x, y) <= RAFT_GATHER);
-
-// ---- Seen signals ----
-// A seen signal is counted and noted. The third one no longer
-// brings a ship or a boat (rescue removed, RESCUE-2a); signals
-// themselves go in RESCUE-2b.
-export function seenSignal(state: SimState, actor: ActorState,
-  via: "signal" | "flash", events: SimEvent[]): void {
-  const day = dayAtStep(state.step);
-  if (!state.escape.signalDays.includes(day)) {
-    state.escape.signalDays = [...state.escape.signalDays, day].slice(-ESCAPE_SIGNALS);
-  }
-  note(events, actor, via === "flash"
-    ? "Far out, the sail dips in answer to your flash."
-    : "A ship dips its flag at your smoke.");
-}
 
 export interface BoardCandidate {
   id: number; name: string; hero: boolean; here: boolean; dist: number;

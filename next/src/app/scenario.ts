@@ -308,7 +308,7 @@ export function createRaftScenario(state: SimState): WalkScenario {
     }
     hero.needs.hunger = 95; hero.needs.thirst = 95;
     hero.needs.warmth = 95; hero.needs.energy = 95;
-    hero.inv.dried = 4; hero.inv.mirror = 1; hero.inv.salt = 2;
+    hero.inv.dried = 4; hero.inv.salt = 2;
     hero.water.clean = 4;
     hero.mood = 72;
     const raft = makeEntity(allocateId(state), "raft", hero.x + 1, hero.y);
@@ -320,13 +320,12 @@ export function createRaftScenario(state: SimState): WalkScenario {
       { kind: "fish", count: 3, doneStep: state.step + 9000 });
     const shelter = makeEntity(allocateId(state), "shelter", hero.x, hero.y - 2);
     shelter.hut = true; shelter.cap = 3; shelter.ins = 1;
-    const signal = makeEntity(allocateId(state), "campfire", hero.x + 1, hero.y - 2);
-    signal.lit = true; signal.signal = true; signal.fuelSteps = 20000;
-    state.entities.push(raft, bed, rack, shelter, signal);
-    state.escape.signalDays = [3, 5];
+    const fire = makeEntity(allocateId(state), "campfire", hero.x + 1, hero.y - 2);
+    fire.lit = true; fire.fuelSteps = 20000;
+    state.entities.push(raft, bed, rack, shelter, fire);
     state.escape.milestones = [
       { kind: "fire", day: 1 }, { kind: "shelter", day: 2 },
-      { kind: "raft", day: 6 }, { kind: "signal", day: 3 },
+      { kind: "raft", day: 6 },
     ];
     state.step = 6 * STEPS_PER_DAY + 4000; // day 7 morning-ish
   }

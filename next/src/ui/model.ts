@@ -185,7 +185,7 @@ export interface BagRow {
 
 // Carried things that are used rather than spent as materials.
 const TOOLISH = new Set([
-  "arrows", "spear", "mirror", "snare", "fishtrap", "torch", "medicine",
+  "arrows", "spear", "snare", "fishtrap", "torch", "medicine",
   "flask", "pot", "shell",
 ]);
 

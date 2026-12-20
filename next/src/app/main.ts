@@ -274,7 +274,7 @@ async function main(): Promise<void> {
         : null;
     },
     entities: (kind?: string) => state.entities.filter((e) => !kind || e.kind === kind)
-      .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, lit: e.lit, fuelSteps: e.fuelSteps, signal: e.signal, hull: e.hull, size: e.size })),
+      .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, lit: e.lit, fuelSteps: e.fuelSteps, hull: e.hull, size: e.size })),
     party: () => state.actors.map((a) => ({ id: a.id, name: a.name, kind: a.kind,
       stance: a.stance, queue: a.queue.length, x: a.x, y: a.y, dead: a.dead,
       task: a.task ? `${a.task.act} — ${a.task.reason}` : null })),
@@ -291,8 +291,7 @@ async function main(): Promise<void> {
     hash: () => hashState(state), timeScale: () => timeScaleFor(state),
     openSheet: (name: "bag" | "craft" | "party" | "journal" | "menu" | null) => hud.openSheet(name),
     saveText: () => serializeSave(state),
-    escape: () => ({ over: state.escape.over, ending: state.escape.ending,
-      signals: state.escape.signalDays }),
+    escape: () => ({ over: state.escape.over, ending: state.escape.ending }),
     perf: {
       // Sim step durations since the last reset, oldest first.
       simStepMs: (): number[] => {

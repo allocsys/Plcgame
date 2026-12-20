@@ -50,8 +50,7 @@ export function raftOdds(opts: {
 export const raftLostOdds = (weather: string, supplies: number): number =>
   clamp((RAFT_LOST[weather] ?? 0.08) - 0.01 * clamp(supplies, 0, 8), 0.02, 0.5);
 
-// ---- Ships, signal fires and the mirror ----
-export const ESCAPE_SIGNALS = 3; // seen signals on three days
+// ---- Ships ----
 export const SHIP_ODDS = 0.35; // a ship passes about one day in three
 export const SAIL_NOTE = "A sail shows far out on the horizon.";
 
@@ -90,19 +89,6 @@ export function shipHint(opts: {
       : `A ship is expected in ~${inDays} day${inDays > 1 ? "s" : ""}` +
         (sharp ? " (read from the horizon signs)." : `, give or take ${spread}.`) };
 }
-
-// The signal mirror: sun flashed at a passing ship from high
-// ground. Clear daytime only, one attempt a day; a seen flash
-// counts like a seen signal fire (old mirrorSky/mirrorOdds).
-const MIRROR_SKY: Readonly<Record<string, number>> = { heat: 0.6, clear: 0.55, calm: 0.5 };
-export const mirrorSky = (weather: string, night: boolean): boolean =>
-  Object.hasOwn(MIRROR_SKY, weather) && !night;
-export const mirrorOdds = (opts: {
-  weather: string; night: boolean; lookout: boolean; craftingLevel: number;
-}): number => mirrorSky(opts.weather, opts.night)
-  ? clamp((MIRROR_SKY[opts.weather] as number) +
-      (opts.lookout ? 0.15 : 0) + 0.02 * opts.craftingLevel, 0.1, 0.85)
-  : 0;
 
 export const RAFT_GATHER = 2;
 

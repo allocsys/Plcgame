@@ -6,73 +6,16 @@
 // step.ts) and resolves the voyage in sim/voyage.ts.
 
 import {
-  RAFT_ENLARGE, RAFT_MEND, RAFT_PARTS, mirrorOdds, shipDay,
+  RAFT_ENLARGE, RAFT_MEND, RAFT_PARTS,
 } from "../rules/escape.ts";
-import { WOOD } from "../rules/fire.ts";
-import { dayAtStep, ticksToSteps } from "../rules/time-scale.ts";
-import { isNightAtStep, weatherCodeAtStep } from "../rules/weather.ts";
-import { buildingNear } from "./camp.ts";
-import { actorSkillLevel } from "./context.ts";
 import type { ActionEffect } from "./effects-shared.ts";
 import { fail, note } from "./effects-shared.ts";
-import { raftEntity, seenSignal } from "./escape.ts";
+import { raftEntity } from "./escape.ts";
 import { removeItem } from "./inventory.ts";
 import { awardMilestones, grantMood } from "./mood.ts";
-import { nextFloat } from "./rng.ts";
 import { allocateId, makeEntity } from "./state.ts";
 import { validateEscapeAction } from "./validate-escape.ts";
 import { planLaunch, resolveLaunch } from "./voyage.ts";
-
-const SIGNAL_TICKS = 30; // old SIGNAL_TICKS: tall smoke, half a day and more
-const signal: ActionEffect = (state, actor, action, events) => {
-  const bad = validateEscapeAction(state, actor, "signal", undefined, null);
-  if (bad) return fail(actor, action, events, bad);
-  removeItem(actor, "wood", WOOD.signal, events);
-  let fire = state.entities.find((e) => e.kind === "campfire" && !e.lit &&
-    Math.floor(e.x) === Math.floor(actor.x) &&
-    Math.floor(e.y) === Math.floor(actor.y));
-  if (!fire) {
-    fire = makeEntity(allocateId(state), "campfire", actor.x, actor.y);
-    state.entities.push(fire);
-  }
-  fire.lit = true;
-  fire.signal = true;
-  fire.fuelSteps = ticksToSteps(SIGNAL_TICKS);
-  events.push({ type: "fireLit", actor: actor.id, entity: fire.id });
-  grantMood(state, actor, "hopeful", events);
-  awardMilestones(state, ["signal"], events);
-  if (shipDay(state.seed, dayAtStep(state.step))) {
-    seenSignal(state, actor, "signal", events);
-  } else {
-    note(events, actor,
-      "A tall column of smoke rises from the rocks. No ship is in sight today.");
-  }
-  return true;
-};
-
-const flash: ActionEffect = (state, actor, action, events) => {
-  const bad = validateEscapeAction(state, actor, "flash", undefined, null);
-  if (bad) return fail(actor, action, events, bad);
-  const day = dayAtStep(state.step);
-  state.escape.mirrorDay = day;
-  grantMood(state, actor, "hopeful", events);
-  const lookout = buildingNear(state, "lookout", actor.x, actor.y, 1.6) !== null;
-  if (!shipDay(state.seed, day)) {
-    note(events, actor, "You flash the mirror at an empty horizon. No ship today.");
-    return true;
-  }
-  const odds = mirrorOdds({
-    weather: weatherCodeAtStep(state.seed, state.step),
-    night: isNightAtStep(state.step), lookout,
-    craftingLevel: actorSkillLevel(actor, "crafting"),
-  });
-  if (nextFloat(state) < odds) {
-    seenSignal(state, actor, "flash", events);
-  } else {
-    note(events, actor, "The ship sails on, blind to your flash.");
-  }
-  return true;
-};
 
 const raft: ActionEffect = (state, actor, action, events) => {
   const bad = validateEscapeAction(state, actor, "raft", undefined, null);
@@ -131,5 +74,5 @@ const launch: ActionEffect = (state, actor, action, events) => {
 };
 
 export const ESCAPE_EFFECTS: Readonly<Record<string, ActionEffect>> = {
-  signal, flash, raft, enlarge, launch,
+  raft, enlarge, launch,
 };

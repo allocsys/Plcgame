@@ -11,7 +11,7 @@ import { garmentDef } from "../rules/gear.ts";
 import type { Held } from "./action-poses.ts";
 import { heldOf, poseFor } from "./action-poses.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
-import { drawCampfire, drawGroundItem, drawMirrorGlint, drawProgressRing } from "./entities.ts";
+import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
 import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
 import { drawHero, drawNameTag, drawPartyDot, drawRing, drawTargetMarker } from "./figure.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
@@ -139,14 +139,13 @@ export function buildDynamicItems(
     if (p.x + 24 * s < vp.x || p.x - 24 * s > vp.x + vp.width ||
         py + 8 * s < vp.y || py - 24 * s > vp.y + vp.height) continue;
     const lit = entity.lit;
-    const signal = entity.signal;
     const fuelShare = entity.fuelSteps / FIRE_BURN_STEPS;
     items.push({
       band: Math.floor(entity.x) + Math.floor(entity.y),
       rect: { x: p.x - 18 * s, y: py - 18 * s, width: 36 * s, height: 26 * s },
       draw: () =>
         entity.kind === "campfire"
-          ? drawCampfire(x, { x: p.x, y: py }, s, t, lit, fuelShare, signal)
+          ? drawCampfire(x, { x: p.x, y: py }, s, t, lit, fuelShare)
           : drawGroundItem(x, { x: p.x, y: py }, s, t),
     });
   }
@@ -209,16 +208,6 @@ export function buildDynamicItems(
           drawProgressRing(x, { x: p.x, y: py }, s, action.progressSteps / action.totalSteps, action.actionId);
         }
       },
-    });
-  }  // Mirror glint while flashing (S6-T1 part B): cheap shapes, no sprites.
-  if (hero?.action?.actionId === "flash" && heroAt) {
-    const p = toScreen(v, heroAt.x, heroAt.y);
-    const py = p.y - up(rows, Math.floor(heroAt.x), Math.floor(heroAt.y));
-    items.push({
-      band: Math.floor(heroAt.x) + Math.floor(heroAt.y) + 2,
-      occlude: false,
-      rect: { x: p.x - 14 * s, y: py - 34 * s, width: 28 * s, height: 28 * s },
-      draw: () => drawMirrorGlint(x, { x: p.x, y: py }, s, t),
     });
   }
   items.sort((a, b) => a.band - b.band);

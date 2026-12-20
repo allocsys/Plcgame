@@ -157,10 +157,8 @@ const CHECKLIST: [string, [string, string, string][]][] = [
       "no director: fallback dawn batch lands in journal and state"],
   ]],
   ["rescue/raft endings", [
-    ["signal rescue", "sim/endings.test.ts",
-      "signal: unseen without a ship, seen on a ship day, the third no longer ends the tale"],
-    ["mirror flash", "sim/endings.test.ts",
-      "mirror: flash counts on a ship day in clear daylight"],
+    ["old signal and mirror fields", "sim/endings.test.ts",
+      "an older save's signal days, mirror day and mirror are dropped on load"],
     ["raft building", "sim/endings.test.ts",
       "raft: assemble, enlarge, mend"],
     ["raft launch success", "sim/endings.test.ts",

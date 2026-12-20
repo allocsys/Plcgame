@@ -4,7 +4,6 @@
 // weather or ship day is needed, never assumed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { shipDay } from "../../src/rules/escape.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import { weatherCodeAtStep } from "../../src/rules/weather.ts";
 import type { Command } from "../../src/sim/commands.ts";
@@ -71,16 +70,6 @@ function stepWithWeather(seed: number, codes: string[], fromDay = 3): number {
   }
   throw new Error("no such weather");
 }
-function shipStep(seed: number, codes: string[] = []): number {
-  for (let d = 3; d < 120; d++) {
-    if (!shipDay(seed, d)) continue;
-    for (let tick = 6; tick < 14; tick++) {
-      const s = (d - 1) * STEPS_PER_DAY + tick * STEPS_PER_OLD_TICK;
-      if (!codes.length || codes.includes(weatherCodeAtStep(seed, s))) return s;
-    }
-  }
-  throw new Error("no ship day");
-}
 function crew(state: SimState, n = 2): ActorState[] {
   const h = hero(state);
   for (let i = 0; i < n; i++) {
@@ -90,49 +79,25 @@ function crew(state: SimState, n = 2): ActorState[] {
   return state.actors.slice(1);
 }
 
-test("signal: unseen without a ship, seen on a ship day, the third no longer ends the tale", () => {
+test("an older save's signal days, mirror day and mirror are dropped on load", () => {
   const state = createState(15);
   const actor = hero(state);
-  placeOn(state, "R");
-  actor.inv.wood = 40;
-  // A dry, shipless day first.
-  state.step = stepWithWeather(state.seed, ["clear", "calm", "overcast", "heat", "cold", "fog"]);
-  while (shipDay(state.seed, Math.floor(state.step / STEPS_PER_DAY) + 1)) {
-    state.step += STEPS_PER_DAY;
-  }
-  craft(state, "signal");
-  assert.equal(state.escape.signalDays.length, 0, "no ship, not seen");
-  assert.ok(actor.effects.some((e) => e.kind === "hopeful"));
-  state.escape.signalDays = [1, 2];
-  state.step = shipStep(state.seed, ["clear", "calm", "overcast", "heat", "cold", "fog"]);
-  for (const e of state.entities) if (e.kind === "campfire") e.lit = false;
-  actor.inv.wood = 40;
-  const events = craft(state, "signal");
-  assert.equal(state.escape.signalDays.length, 3, "the third signal is still counted");
-  assert.ok(!state.escape.over, "no rescue any more: the tale goes on");
-  assert.ok(!events.some((e) => e.type === "gameOver"));
-  assert.equal(state.escape.ending, null);
-});
-
-test("mirror: flash counts on a ship day in clear daylight", () => {
-  const state = createState(16);
-  const actor = hero(state);
-  placeOn(state, "R");
   actor.inv.mirror = 1;
-  let seen = false;
-  for (let tries = 0; tries < 12 && !seen; tries++) {
-    state.step = shipStep(state.seed, ["clear", "calm", "heat"]) +
-      tries * STEPS_PER_DAY * 7;
-    // Keep searching forward for ship+clear if the jump broke it.
-    let guard = 0;
-    while ((!shipDay(state.seed, Math.floor(state.step / STEPS_PER_DAY) + 1) ||
-      !["clear", "calm", "heat"].includes(weatherCodeAtStep(state.seed, state.step))) &&
-      guard++ < 400) state.step += STEPS_PER_OLD_TICK;
-    state.escape.mirrorDay = 0;
-    craft(state, "flash");
-    seen = state.escape.signalDays.length > 0;
+  const old = JSON.parse(serializeSave(state)) as {
+    state: { escape: Record<string, unknown>; actors: { inv: Record<string, number> }[] };
+  };
+  old.state.escape.signalDays = [1, 2];
+  old.state.escape.mirrorDay = 2;
+  const back = parseSave(JSON.stringify(old));
+  assert.ok(back.ok);
+  if (back.ok) {
+    const esc = back.state.escape as unknown as Record<string, unknown>;
+    assert.equal(esc.signalDays, undefined);
+    assert.equal(esc.mirrorDay, undefined);
+    assert.equal(back.state.actors[0]?.inv.mirror, undefined);
+    run(back.state, 50);
+    assert.ok(!back.state.escape.over);
   }
-  assert.ok(seen, "a flash is eventually seen");
 });
 
 test("an older save's waiting rescue boat is dropped on load", () => {
@@ -314,11 +279,9 @@ test("save round-trip keeps escape, effects, drying and raft; old save backfills
   const rack = stand(state, "rack", -1, 0);
   rack.drying.push({ kind: "meat", count: 2, doneStep: state.step + 5000 });
   actor.effects = [{ kind: "hopeful", untilStep: state.step + 5000 }];
-  state.escape.signalDays = [3];
   const loaded = parseSave(serializeSave(state));
   assert.ok(loaded.ok);
   if (loaded.ok) {
-    assert.equal(loaded.state.escape.signalDays[0], 3);
     assert.ok(loaded.state.entities.some((e) => e.kind === "raft" && e.size === 2));
     assert.ok(loaded.state.entities.some((e) => e.kind === "rack" && e.drying.length === 1));
     assert.ok(loaded.state.actors[0]?.effects.some((e) => e.kind === "hopeful"));
@@ -354,7 +317,7 @@ test("craft model lists the new work with refusals", () => {
   const actor = hero(state);
   const rows = craftModel(state, actor);
   for (const recipe of ["bed", "dry", "collect", "salt", "cure",
-    "signal", "flash", "raft", "enlarge"]) {
+    "raft", "enlarge"]) {
     assert.ok(rows.some((r) => r.recipe === recipe), recipe);
   }
 });

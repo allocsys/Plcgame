@@ -33,7 +33,7 @@ const GROUP_OF: Record<string, CraftGroup> = {
   stash: "camp", retrieve: "camp", garden: "camp", plant: "camp", harvest: "camp",
   shelter: "build", rack: "build", hut: "build", expand: "build",
   insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build",
-  signal: "rescue", flash: "rescue", raft: "rescue", enlarge: "rescue",
+  raft: "rescue", enlarge: "rescue",
 };
 
 // Tool make/remake/mend sit on the Tools tab; other items and anything
@@ -135,8 +135,6 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "collect", name: "Collect dried food", cost: {} },
     { recipe: "salt", name: "Boil seawater for salt", cost: {} },
     { recipe: "cure", name: "Salt raw food", cost: {} },
-    { recipe: "signal", name: "Light a signal fire", cost: { wood: WOOD.signal } },
-    { recipe: "flash", name: "Flash the signal mirror", cost: {} },
     { recipe: "raft", name: "Raft (assemble or mend)", cost: { raftpart: 3 } },
     { recipe: "enlarge", name: "Larger raft (room for three)",
       cost: { raftpart: 2, rope: 1 } },

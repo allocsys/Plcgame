@@ -19,7 +19,6 @@ export const MILESTONES: Readonly<Record<string, MilestoneDef>> = {
   hut: { label: "First hut built", hint: "Upgrade a shelter to a hut", mood: 8, effect: "inspired", effectDurTicks: 48, line: "Milestone: walls, a hide door, a proper roof. This is a home now, however rough." },
   dog: { label: "The dog won over", hint: "Win the wild dog's trust", mood: 8, effect: "hopeful", effectDurTicks: 48, line: "Milestone: you are not alone on the island any more." },
   site: { label: "First place found", hint: "Find a place the island hides", mood: 6, effect: "inspired", effectDurTicks: 48, line: "Milestone: the island has secrets, and you have found the first of them." },
-  signal: { label: "First signal lit", hint: "Light a signal fire on the rocks", mood: 8, effect: "hopeful", effectDurTicks: 72, line: "Milestone: your first signal smoke climbs over the island. Someone might see." },
   raftpart: { label: "First raft part made", hint: "Make a raft part at a workbench", mood: 6, effect: "inspired", effectDurTicks: 48, line: "Milestone: the first piece of a way off the island, made by your own hands." },
   raft: { label: "Raft assembled", hint: "Assemble a raft on the shore", mood: 8, effect: "hopeful", effectDurTicks: 72, line: "Milestone: she floats, or will. A way home waits on the shore." },
   day7: { label: "Survived a week", hint: "Survive to day 7", mood: 6, effect: "inspired", effectDurTicks: 24, line: "Milestone: a week on the island, and still standing. You mark it in the journal." },
@@ -101,7 +100,7 @@ export interface DreamContext {
   mood: number; hunger: number; thirst: number; illness: number; injury: number;
   dog: string; dogName?: string; season: string;
   homesick?: boolean; lonely?: boolean; recentDiscovery?: boolean;
-  signals?: number; predatorKnown?: boolean; intuition?: number;
+  predatorKnown?: boolean; intuition?: number;
 }
 // How likely each dream is, given the castaway's state (old
 // dreamWeights): fever and hunger dominate, a tamed dog and a
@@ -110,7 +109,7 @@ export function dreamWeights(ctx: DreamContext): Record<string, number> {
   const intuition = clamp(ctx.intuition ?? 3, 1, 5);
   return {
     quiet: 18,
-    hopeful: 8 + ctx.mood / 6 + 4 * (ctx.signals ?? 0),
+    hopeful: 8 + ctx.mood / 6,
     nightmare: 7 + (ctx.mood < 40 ? 11 : ctx.mood < 55 ? 4 : 0) +
       (ctx.predatorKnown ? 6 : 0) + 4 * ctx.injury,
     fever: ctx.illness > 0 ? 26 * ctx.illness : 0,

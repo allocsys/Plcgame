@@ -96,7 +96,6 @@ export const ITEMS: Readonly<Record<string, ItemDef>> = {
   trailmix: { name: "Trail mix", icon: "trailmix", from: "cook", eat: { gain: 21, order: 1, wellFed: 24 }, life: { gone: 240 } },
   tea: { name: "Herb tea", icon: "tea", from: "cook", eat: { gain: 2, order: 8, thirst: 30, warmth: 10, care: 24 }, life: { risky: 12, gone: 36 } },
   torch: { name: "Torch", icon: "torch", from: "make", make: { wood: 1, leaves: 2 } },
-  mirror: { name: "Signal mirror", icon: "mirror", from: "make", make: { shell: 1, stones: 2 }, bench: true },
   // Clothing, traps and the spear (S3-T3, rules/gear.ts): made like
   // any worked good, worn/set/held through use (sim/effects-gear.ts).
   leafcloak: { name: "Leaf cloak", icon: "leafcloak", from: "make", make: { leaves: 6 } },

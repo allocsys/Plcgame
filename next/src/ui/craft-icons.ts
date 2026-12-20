@@ -19,7 +19,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   bamboo: "\u{1F38D}", flask: "\u{1F376}", claypot: "\u{1F3FA}", planks: "\u{1FAA7}",
   clay: "\u{1F7E0}", bricks: "\u{1F9F1}", arrows: "\u{1F3AF}", medicine: "\u{1F48A}",
   rope: "\u{1FAA2}", salt: "\u{1F9C2}", salted: "\u{1F953}", jam: "\u{1F36F}",
-  trailmix: "\u{1F95C}", tea: "\u{1F375}", torch: "\u{1F56F}", mirror: "\u{1FA9E}",
+  trailmix: "\u{1F95C}", tea: "\u{1F375}", torch: "\u{1F56F}",
   leafcloak: "\u{1F9E3}", feathercloak: "\u{1F99C}", hidecoat: "\u{1F9E5}", hidecap: "\u{1F9E2}",
   snare: "\u{1FAA4}", fishtrap: "\u{1F9FA}", spear: "\u{1F531}", raftpart: "\u{1F6F6}",
   // Tools (TOOLS icon ids; spear and mortar share the item glyphs).
@@ -32,8 +32,8 @@ const GLYPHS: Readonly<Record<string, string>> = {
   // Camp work and rescue, keyed by recipe id.
   campfire: "\u{1F525}", hearth: "\u2668", bed: "\u{1F6CF}", dry: "\u{1F362}",
   collect: "\u{1F9FA}", cure: "\u{1F953}", stash: "\u{1F4E5}", retrieve: "\u{1F4E4}",
-  climb: "\u{1FA9C}", plant: "\u{1F331}", harvest: "\u{1F33E}", signal: "\u{1F6A9}",
-  flash: "\u{1FA9E}", raft: "\u{1F6F6}", enlarge: "\u26F5", expand: "\u26FA",
+  climb: "\u{1FA9C}", plant: "\u{1F331}", harvest: "\u{1F33E}",
+  raft: "\u{1F6F6}", enlarge: "\u26F5", expand: "\u26FA",
   insulate: "\u{1F9F6}", search: "\u{1F50D}",
 };
 

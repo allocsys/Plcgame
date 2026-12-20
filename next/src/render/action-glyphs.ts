@@ -17,7 +17,7 @@ export const ACTION_GLYPHS: Readonly<Record<string, GlyphKind>> = {
   drink: "drop", fill: "drop",
   eat: "apple",
   boil: "pot", cook: "pot", dry: "pot", salt: "pot", cure: "pot",
-  stoke: "flame", fire: "flame", light: "flame", signal: "flame", firepit: "flame", hearth: "flame",
+  stoke: "flame", fire: "flame", light: "flame", firepit: "flame", hearth: "flame",
   forage: "leaf", gather: "leaf", dig: "leaf", plant: "leaf", harvest: "leaf", garden: "leaf",
   chop: "axe",
   fish: "fish",
@@ -28,7 +28,6 @@ export const ACTION_GLYPHS: Readonly<Record<string, GlyphKind>> = {
   treat: "cross",
   pickup: "sack", stash: "sack", retrieve: "sack", collect: "sack", wear: "sack",
   search: "glass", inspect: "glass", climb: "glass",
-  flash: "spark",
   feeddog: "paw", dogstay: "paw", dogfollow: "paw",
 };
 

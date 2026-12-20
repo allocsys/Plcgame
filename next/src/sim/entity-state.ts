@@ -37,7 +37,6 @@ export interface EntityState {
   drying: DryingBatch[];
   hull: number;
   size: number;
-  signal: boolean;
   homeX: number;
   homeY: number;
   heading: number;
@@ -74,6 +73,6 @@ export function makeEntity(
     setStep: 0, usesLeft: 0,
     hut: false, cap: 1, ins: 0, level: 0, plantedStep: -1, doneStep: -1,
     stored: [], seen: false, looted: false,
-    drying: [], hull: 100, size: 1, signal: false,
+    drying: [], hull: 100, size: 1,
   };
 }

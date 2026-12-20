@@ -168,7 +168,7 @@ export function mealAfter(
 // knows; grit (willpower) damps the bad news.
 export interface MoodTargetContext {
   weather: string; sheltered?: boolean; hut?: boolean; bed?: boolean;
-  fire?: boolean; discoveries?: number; signals?: number; raft?: number;
+  fire?: boolean; discoveries?: number; raft?: number;
   day: number; party: number; dog?: boolean; dogName?: string;
   bond?: number; grievance?: number; sharedMeal?: boolean; conduct?: number;
   losses?: number; restQ?: number; grit?: number;
@@ -208,7 +208,6 @@ export function moodTargetFull(ctx: MoodTargetContext): {
   if (ctx.injury) add("injury", -6 * ctx.injury);
   if (ctx.illness) add("illness", -7 * ctx.illness);
   if (ctx.discoveries) add("places found", Math.min(9, 3 * ctx.discoveries));
-  if (ctx.signals) add(`signals seen (${ctx.signals})`, Math.min(12, 6 * ctx.signals));
   if (ctx.raft) {
     add(ctx.raft >= 1 ? "a raft ready on the shore" : "a raft taking shape",
       Math.round(8 * Math.min(1, ctx.raft)));
