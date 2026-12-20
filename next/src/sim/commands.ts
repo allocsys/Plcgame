@@ -71,7 +71,7 @@ export type Command =
   | { kind: "directorCall"; slot: "dawn" | "event" }
   | { kind: "directorSettle"; slot: "dawn" | "event" }
   | { kind: "narrate"; text: string; source?: string }
-  | { kind: "directorTrigger"; trigger: "discovery" | "ship" | "bigEvent" }
+  | { kind: "directorTrigger"; trigger: "discovery" | "bigEvent" }
   // The director's own words for the Discovery branch, from its normal
   // turn call (unknown data; the sim cleans it and the template lines
   // stay as fallback).

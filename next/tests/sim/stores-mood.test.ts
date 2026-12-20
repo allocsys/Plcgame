@@ -1,9 +1,8 @@
 // Drying/curing, bed and mood/dreams in the sim (S6-T1 B).
 // Deterministic: seeds/steps are searched in-test where a
-// weather or ship day is needed, never assumed.
+// weather is needed, never assumed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { shipDay } from "../../src/rules/escape.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import { seeded, weatherCodeAtStep } from "../../src/rules/weather.ts";
 import type { Command } from "../../src/sim/commands.ts";
@@ -69,16 +68,6 @@ function stepWithWeather(seed: number, codes: string[], fromDay = 3): number {
     }
   }
   throw new Error("no such weather");
-}
-function shipStep(seed: number, codes: string[] = []): number {
-  for (let d = 3; d < 120; d++) {
-    if (!shipDay(seed, d)) continue;
-    for (let tick = 6; tick < 14; tick++) {
-      const s = (d - 1) * STEPS_PER_DAY + tick * STEPS_PER_OLD_TICK;
-      if (!codes.length || codes.includes(weatherCodeAtStep(seed, s))) return s;
-    }
-  }
-  throw new Error("no ship day");
 }
 function crew(state: SimState, n = 2): ActorState[] {
   const h = hero(state);

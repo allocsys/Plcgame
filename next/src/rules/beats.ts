@@ -19,17 +19,17 @@ import { SEASONS, WEATHER, seasonOfDay, weatherOfDay } from "./weather.ts";
 
 export const BEAT_KINDS = [
   "weatherOmen", "animalMigration", "newcomerArrival", "dream",
-  "shipSighting", "resourceWindfall", "narration",
+  "resourceWindfall", "narration",
 ] as const;
 export type BeatKind = (typeof BEAT_KINDS)[number];
 
 export const BEAT_TRIGGER_KINDS = [
-  "now", "atStep", "dawn", "dusk", "bigEvent", "discovery", "ship",
+  "now", "atStep", "dawn", "dusk", "bigEvent", "discovery",
 ] as const;
 export type BeatTriggerKind = (typeof BEAT_TRIGGER_KINDS)[number];
 
 // Triggers that wait for something to happen instead of a clock time.
-export const EVENT_TRIGGERS: readonly BeatTriggerKind[] = ["bigEvent", "discovery", "ship"];
+export const EVENT_TRIGGERS: readonly BeatTriggerKind[] = ["bigEvent", "discovery"];
 
 export const MAX_BEATS_PER_BATCH = 6;
 export const MAX_PENDING_BEATS = 24;
@@ -59,7 +59,6 @@ export interface BeatParams {
   species?: string;
   arrival?: string;
   intensity?: string;
-  distance?: string;
 }
 
 // What a director sends. Fields are validated at runtime, so the
@@ -109,15 +108,13 @@ export interface DirectorState {
   dawnOpen: boolean;
   eventOpen: boolean;
   nextBeat: number;
-  shipSightings: number;
-  lastShipStep: number;
 }
 
 export function startDirector(): DirectorState {
   return {
     beats: [], journal: [], callDay: 0, dawnCalls: 0, eventCalls: 0,
     dawnOpen: false, eventOpen: false,
-    nextBeat: 1, shipSightings: 0, lastShipStep: -1,
+    nextBeat: 1,
   };
 }
 
@@ -175,7 +172,7 @@ export function cleanNarrationText(value: unknown): string | null {
   return cleaned === "bad" ? null : cleaned;
 }
 
-const PARAM_KEYS = ["item", "count", "species", "arrival", "intensity", "distance"];
+const PARAM_KEYS = ["item", "count", "species", "arrival", "intensity"];
 
 function validateParams(
   kind: BeatKind, raw: unknown, ctx: ValidateContext,
@@ -201,13 +198,6 @@ function validateParams(
         return { reason: `unknown dream intensity ${String(intensity)}` };
       }
       return { params: { intensity } };
-    }
-    case "shipSighting": {
-      const distance = given.distance ?? "far";
-      if (distance !== "far" && distance !== "near") {
-        return { reason: `unknown ship distance ${String(distance)}` };
-      }
-      return { params: { distance } };
     }
     case "newcomerArrival": {
       const arrival = given.arrival ?? "ashore";
@@ -372,8 +362,5 @@ export function cleanDirector(value: unknown, step: number): DirectorState {
   fresh.dawnOpen = value.dawnOpen === true;
   fresh.eventOpen = value.eventOpen === true;
   fresh.nextBeat = Math.max(1, int(value.nextBeat, 1000000));
-  fresh.shipSightings = int(value.shipSightings, 100000);
-  fresh.lastShipStep = Number.isInteger(value.lastShipStep)
-    ? (value.lastShipStep as number) : -1;
   return fresh;
 }

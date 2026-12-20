@@ -7,21 +7,17 @@
 
 import { MILESTONE_ORDER, nextMilestones } from "../rules/dreams.ts";
 import {
-  endingText, raftCapacity, shipHint,
+  endingText, raftCapacity,
 } from "../rules/escape.ts";
-import { dayAtStep } from "../rules/time-scale.ts";
 import { weatherCodeAtStep } from "../rules/weather.ts";
-import { buildingNear } from "../sim/camp.ts";
 import { raftCandidates, raftEntity } from "../sim/escape.ts";
 import type { BoardCandidate } from "../sim/escape.ts";
 import { raftLoad } from "../sim/voyage.ts";
 import { raftLostOdds, raftOdds } from "../rules/escape.ts";
 import type { SimState } from "../sim/state.ts";
-import { heroOf, livingParty } from "../sim/state.ts";
+import { livingParty } from "../sim/state.ts";
 
 export interface EscapeModel {
-  shipText: string;
-  shipToday: boolean;
   raft: { hull: number; size: number; capacity: number } | null;
   launch: {
     capacity: number; candidates: BoardCandidate[];
@@ -33,14 +29,6 @@ export interface EscapeModel {
 }
 
 export function escapeModel(state: SimState): EscapeModel {
-  const hero = heroOf(state);
-  const day = dayAtStep(state.step);
-  const lookout = hero
-    ? buildingNear(state, "lookout", hero.x, hero.y, 1.6) !== null : false;
-  const hint = shipHint({
-    seed: state.seed, day,
-    intuition: hero?.stats.intuition ?? 3, lookout,
-  });
   const raft = raftEntity(state);
   const candidates = raftCandidates(state);
   const here = livingParty(state).filter((a) =>
@@ -49,8 +37,6 @@ export function escapeModel(state: SimState): EscapeModel {
   const weather = weatherCodeAtStep(state.seed, state.step);
   const next = nextMilestones(state.escape.milestones);
   return {
-    shipText: hint.text,
-    shipToday: hint.today,
     raft: raft ? { hull: raft.hull, size: raft.size, capacity: raftCapacity(raft.size) } : null,
     launch: raft ? {
       capacity: raftCapacity(raft.size),

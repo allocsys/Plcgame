@@ -45,7 +45,7 @@ export interface DirectorSummary {
   version: 1;
   reason: DirectorReason;
   // For reason "bigEvent": what just happened ("death",
-  // "newcomer", "discovery", "ship", "takeover").
+  // "newcomer", "discovery", "takeover").
   bigEvent?: string;
   seed: number;
   day: number;
@@ -64,7 +64,6 @@ export interface DirectorSummary {
   discoveryNear?: true;
   dog: string;
   fireLit: boolean;
-  shipSightings: number;
   recentEvents: string[];
   // Rolling story memory line (director/memory.ts), capped.
   memory?: string;

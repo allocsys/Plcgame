@@ -55,7 +55,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   let directorTriggers: BeatTriggerKind[] | null = null;
   for (const command of commands) {
     if (command.kind === "directorTrigger" &&
-        ["discovery", "ship", "bigEvent"].includes(command.trigger)) {
+        ["discovery", "bigEvent"].includes(command.trigger)) {
       (directorTriggers ??= []).push(command.trigger);
     }
     applyCommand(state, command, events);

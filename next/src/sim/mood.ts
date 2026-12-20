@@ -13,7 +13,6 @@ import type { Awarded } from "../rules/dreams.ts";
 import {
   awardMilestone, pickDream, pickOmen, prophecy,
 } from "../rules/dreams.ts";
-import { nextShipIn } from "../rules/escape.ts";
 import {
   expireEffects, grantEffect, hasEffect, mealAfter, moodTargetFull,
 } from "../rules/mood.ts";
@@ -162,12 +161,10 @@ function dreamOnWake(state: SimState, hero: ActorState, events: SimEvent[]): voi
   let line = dream.line;
   if (dream.kind === "omen") {
     const tomorrow = weatherOfDay(state.seed, day + 1);
-    const ship = nextShipIn(state.seed, day + 1, 1);
     line = prophecy({
       intuition: hero.stats.intuition,
       weatherName: WEATHER[tomorrow].name,
       foul: ["rain", "storm", "thunder", "cold", "fog", "heat"].includes(tomorrow),
-      shipIn: ship === null ? null : ship + 1,
       predator: day >= 4 && state.predators.signDay > 0,
       weatherNames: WEATHER_DAILY.map((k) => WEATHER[k].name),
     }, rng).text;
@@ -204,7 +201,6 @@ function omenTick(state: SimState, hero: ActorState, events: SimEvent[]): void {
       Math.abs(j - Math.floor(hero.y)) <= 1 &&
       [...row].some((c, i) => c === "W" && Math.abs(i - Math.floor(hero.x)) <= 1)),
     signKnown: state.predators.signDay > 0 || state.predators.met,
-    shipSoon: (nextShipIn(state.seed, day, 1) ?? 99) <= 1,
     tomorrowFoul: ["rain", "storm", "thunder", "cold", "fog", "heat"].includes(tomorrow),
   }, seeded(state.seed * 271 + tick * 17 + 3));
   if (!omen) return;

@@ -48,11 +48,10 @@ const SYSTEM = [
   `- animalMigration: {"species": one of ${ANIMAL_KINDS.join("/")}, "count": 1..${MIGRATION_MAX}}.`,
   `- newcomerArrival: {"arrival": one of ${Object.keys(ARRIVALS).join("/")}}; only if the party is under 3.`,
   '- dream: {"intensity": "faint"|"vivid"}.',
-  '- shipSighting: {"distance": "far"|"near"}.',
   `- resourceWindfall: {"item": one of ${Object.keys(WINDFALL_MAX).join("/")}, "count": small}.`,
   "",
   "Favour mood over gifts: omens, dreams, migrations and narration most",
-  "days; a windfall only when stores are low; a newcomer or ship rarely.",
+  "days; a windfall only when stores are low; a newcomer rarely.",
 ].join("\n");
 
 // Added only while STATE says discoveryNear: the same call also words
