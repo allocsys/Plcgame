@@ -14,6 +14,8 @@ export interface MindGauge {
   // The voice's own pool (P7d-1): a thin bar that shows only while it is
   // not full, so a game that never spends focus never sees it.
   setFocus(focus: number, level: number): void;
+  // A short glow when he grows warier (PUI-4).
+  pulse(): void;
 }
 
 // Eye opening by stage 1..4: shut line, slit, half, wide.
@@ -88,6 +90,7 @@ export function createMindGauge(): MindGauge {
   text.className = "hud-mind-text";
   element.append(head, eye, text, focusTrack);
 
+  element.addEventListener("animationend", () => element.classList.remove("pulse"));
   let signature = "";
   let quietNow = true;
   let focusQuiet = true;
@@ -121,6 +124,11 @@ export function createMindGauge(): MindGauge {
       element.hidden = quietNow && focusQuiet;
       focusFill.style.width = `${Math.round(model.share * 100)}%`;
       focusTrack.title = model.title;
+    },
+    pulse() {
+      element.classList.remove("pulse");
+      void element.offsetWidth; // restart the animation
+      element.classList.add("pulse");
     },
   };
 }

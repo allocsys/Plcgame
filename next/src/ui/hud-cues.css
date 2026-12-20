@@ -1,0 +1,18 @@
+/* Feedback pulses (ui/hud-cues.ts): a short glow on the Voice tab when he
+   answers a thought or the voice levels, and on the mind gauge when he
+   grows warier. Pure decoration: no taps, no layout. */
+@keyframes hud-pulse {
+  0% { box-shadow: 0 0 0 0 var(--pulse); }
+  35% { box-shadow: 0 0 14px 4px var(--pulse); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.hud-tab[data-pulse="good"] { --pulse: rgba(110, 200, 130, 0.85); }
+.hud-tab[data-pulse="bad"] { --pulse: rgba(222, 92, 92, 0.85); }
+.hud-tab[data-pulse="plain"] { --pulse: rgba(159, 196, 232, 0.75); }
+.hud-tab[data-pulse="level"] { --pulse: rgba(232, 176, 74, 0.95); }
+.hud-tab.pulse { animation: hud-pulse 1.4s ease-out 1; }
+.hud-mind { --pulse: rgba(222, 92, 92, 0.85); }
+.hud-mind.pulse { animation: hud-pulse 1.4s ease-out 2; }
+@media (prefers-reduced-motion: reduce) {
+  .hud-tab.pulse, .hud-mind.pulse { animation: none; }
+}
