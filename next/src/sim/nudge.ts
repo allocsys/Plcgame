@@ -29,6 +29,7 @@ import { answerFavor, collected, isAsking } from "./debt.ts";
 import { pooledWith } from "./hive.ts";
 import { contestLost } from "./rival.ts";
 import { notThoughtOf } from "./hunch.ts";
+import { echoFit, echoStrain } from "./echo-use.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
 import { ensureWants, wantFit } from "./wants.ts";
@@ -166,7 +167,7 @@ export function applyNudge(
     return null;
   }
   const stage = effStage(mind); // Partner, Cowed and Ally no longer test thoughts
-  const fit = wantFit(state, actor, act, inspireFit(state, actor, act));
+  const fit = echoFit(state, actor, act, wantFit(state, actor, act, inspireFit(state, actor, act)));
   // Ally: he refuses what clashes with his nature for good, at no cost.
   if (mind.path === "ally" && fit < CLASH_FIT) {
     thought(events, actor, "No. That would not be good for either of us.");
@@ -192,6 +193,7 @@ export function applyNudge(
   const idea = ideaOf(act);
   const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
     * nudgeCostFactor(state.parasite, fit, idea) * nudgeUpkeep(carrierCount(state))
+    * echoStrain(state, actor, act)
     * (dreaming ? DREAM_STRAIN : 1) * (asked ? 0 : 1) * poolSplit(pooled)
     * (lesson ? 0 : paceFactor(voice.guided, state.step));
   const lag = nudgeLagSteps(mind.strain, stage);
