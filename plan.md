@@ -439,9 +439,17 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 
 **The raft (decided 2026-12-20).** In the village the raft becomes a **river barge to a neighbour village**. The voyage reaches a second village (trade, new hosts, events for later eras). Open: the second village's generation and what the voyage risks.
 
-## 16. The Roman village world (design, PROPOSED 2026-12-20, not approved, nothing built)
+## 16. The Roman village world (design, APPROVED 2026-12-20, nothing built yet)
 
-Goal: replace the island with a Roman village as the first era's world. Method: change only what makes the world and its start; every system that works (needs, nudges, strain, party, relations, hunting, crafting, the voice) stays. The island stays in code as a `setting` (default for old saves and the parity and sim tests) until a removal PR, so no test suite is rewritten up front.
+**Decisions (user, 2026-12-20).**
+- **Size:** bigger than the proposal: 40x40 (the grid clamps at 48), on the existing seven tile codes. The perf budget (`perf-budget.json`) is checked in VILLAGE-1/2 before it is fixed.
+- **Neighbours:** left to me. Recruitable people in the houses first (as proposed); ambient villagers stay a later step.
+- **Start: a basic village.** A roof and a few hand tools, nothing more: no granary surplus, no advanced tools, buildings or recipes. The voice is what pushes technology and advancements: better tools, buildings and crafts come from Hunch, Insight and Gift, and the hero's own discoveries are slow without it. So the start stocks are small and the knowledge gates (`mind.known`, `GATED`, the voice's lore) carry the progression (see "Technology push" below).
+- **Island: cut.** No `setting` field, no island kept alongside. The village replaces the island generator in `createState`, and the tests that use the island are rewritten in the same series.
+
+Goal: replace the island with a Roman village as the first era's world. Method: change only what makes the world and its start; every system that works (needs, nudges, strain, party, relations, hunting, crafting, the voice) stays. (The earlier plan kept the island as a `setting`; that is dropped, see the order below.)
+
+**Technology push (new, 2026-12-20).** The daimon's purpose in play is to move the village's technology forward. Design for it, in VILLAGE-3/4: a short ladder of village-level advances (for example a better plough or hoe, a kiln, iron tools from the mine, a mill or press, a stone well-house) each gated behind a Hunch or Insight, each fed by the mine, the quarry or the fields, and each making the household better off in a way the player can see. Exact list and numbers are written into this section before they are built.
 
 **What the island world is today (read from the code).** `rules/world-gen.ts` `genWorld(seed, w, h)` makes a 24x24 grid of seven terrain codes (grass, forest, sand, rocks, water, swamp, hills; water is the only wall) and a start tile near the lake. `sim/state.ts` `createState` then fills it: `spawnEntities` (trees, bushes from tile codes), `spawnAnimals`, and `siteSpawns` (`rules/sites.ts`: wreck, cave, spring, placed from the seed, hidden until found). The hero is built as background `castaway`. `rules/companions.ts` arrivals are `wreck`, `cave`, `ashore`. The old-engine map parity test (`tests/rules/world-gen.test.ts`) pins `genWorld`, so the village is a second generator, never an edit of the first.
 
@@ -457,19 +465,15 @@ Goal: replace the island with a Roman village as the first era's world. Method: 
 9. **Barge (RESCUE-4).** The river dock is the barge's start; the second village is another `genVillage` call with a different seed, entered by the voyage. Designed after the first village exists.
 10. **Eras.** Out of scope here. The village is the first era's map; an era change (host generations, years) is a separate design.
 
-**Setting switch.** `SimState.setting: "island" | "village"`, saved, default `island` for old saves and tests; `createState(seed, w, h, setting)`. The app starts `village` once VILLAGE-5 lands. The island code is deleted in its own PR after that, along with `tests/rules/world-gen.test.ts` (the old-engine parity).
+**No setting switch (island cut).** `createState` builds the village directly once VILLAGE-2 lands. Old saves are island saves and keep loading as far as the world rows are stored in the save; no new world is generated for them. `genWorld` and `tests/rules/world-gen.test.ts` (the old-engine parity) are deleted in VILLAGE-2 together with the test rewrites.
 
 **Order (one PR each, game works after every step).**
-- **VILLAGE-1** `rules/village-gen.ts` + tests. Not wired.
-- **VILLAGE-2** `setting` on the state and the save, `createState` branches on it, village sites (`well`, `mine`, `cave`), `SURFACE_SPECIES` follows the setting. Tests run a village for days with the nudge-free baseline.
-- **VILLAGE-3** the villager hero, the household, the pre-built house and stocks, `neighbour` arrivals and the neighbour candidate pool.
-- **VILLAGE-4** wording and art pass (mood, dreams, director, HUD strings; terrain look for road and yard if needed).
-- **VILLAGE-5** balance run (24 seeds, all difficulties), the app starts in the village, scenario and tutorial updates.
-- **VILLAGE-6** remove the island (generator, wreck, `ashore`, castaway, the old-engine parity test).
+- **VILLAGE-1** `rules/village-gen.ts` + tests, 40x40. Not wired.
+- **VILLAGE-2** `createState` uses the village, village sites (`well`, `mine`, `cave`) replace `wreck` and `spring`, `SURFACE_SPECIES` is the village sites, island generator and parity test removed, island tests rewritten. Tests run a village for days with the nudge-free baseline.
+- **VILLAGE-3** the villager hero, the household, the basic house and small stocks, `neighbour` arrivals and the neighbour candidate pool.
+- **VILLAGE-4** the technology push (the ladder above), wording and art pass (mood, dreams, director, HUD strings; terrain look for road and yard if needed).
+- **VILLAGE-5** balance run (24 seeds, all difficulties), scenario and tutorial updates.
+- **VILLAGE-6** remove the leftovers of the island (wreck, `ashore`, castaway wording).
 - Then RESCUE-4 (barge to a second village) and RESCUE-3b (end screen and `escape.over` removed).
 
-**To approve before VILLAGE-1.**
-- **Q1 Size and look:** 32x32 on the existing seven tile codes (proposed), or larger, or a new tile set first?
-- **Q2 Neighbours:** recruitable people in the houses first (proposed), or ambient villagers who live their own days from the start (needs a new actor kind, a bigger first step)?
-- **Q3 Start:** a household with a roof, a granary and tools, a working day (proposed), or a harsher start with the survival pressure of the island?
-- **Q4 Island:** keep it as a `setting` until the village is switched on (proposed), or cut it at once and rewrite the tests that use it?
+**Approved 2026-12-20** (answers to the four questions are in Decisions above). Still open: the exact technology ladder, how many houses fit 40x40, and the second village for the barge.
