@@ -6,6 +6,7 @@ import type { Command } from "../sim/commands.ts";
 import { CRAFT_GROUPS } from "./craft-model.ts";
 import type { CraftGroup, CraftRow } from "./craft-model.ts";
 import { craftSections, isShort, readyCounts } from "./craft-sections.ts";
+import { iconOf } from "./craft-icons.ts";
 
 export interface CraftView {
   tab: CraftGroup;
@@ -58,7 +59,7 @@ function craftRow(
   if (!row.ready && !row.unthought && !isShort(row) && row.note) {
     main.append(el("span", "hud-row-sub", row.note));
   }
-  div.append(main);
+  div.append(el("span", "hud-icon", iconOf(row.recipe)), main);
   if (row.ready) {
     const button = el("button", "hud-row-btn", craftButtonLabel(row.recipe));
     button.type = "button";
