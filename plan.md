@@ -429,7 +429,9 @@ The choice also decides what the late game asks of the player, so it comes befor
 - the first time a host drinks at the spring after a Hunch.
 The fifth fragment names the Root and marks it on the map. Fragments are saved on `ParasiteState.memory` (clean default for old saves) and survive host death.
 
-**The tether.** The voice is strongest on the island. Off the island (raft voyage) focus regen drops, nudge strain rises, and leap range shrinks, each step by distance in days at sea. It is the price of leaving and the reason a voyage is a real choice.
+**No tether (decided 2026-12-20).** The voice is not weaker at sea or away from the island. Its strength never depends on where it is. Leaving the island costs the host what a voyage costs him (supplies, weather, the raft), and nothing extra to the voice.
+
+**Entities and evolution (decided 2026-12-20).** A parasite is an entity. It evolves (levels, branches and perks are its forms, not a leash) and it can talk to other entities, not only act through hosts. Candidates, to be fixed in STORY-5: the rival voice (talk, so Cooperate, Outcompete, Expel and Absorb become a conversation with its own will), the Root (the island's own older entity, which the voice can speak to), and voices met on the mainland after Spread. How it talks (a dialogue sheet with choices, or thoughts and lines) is an open question below.
 
 **Endings (voice-run, all through the host).**
 - **Spread**: the raft reaches the mainland with a host or carrier aboard. The voice goes ashore. Needs a raft and the voyage; ships do not matter.
@@ -444,14 +446,14 @@ The fifth fragment names the Root and marks it on the map. Fragments are saved o
 **What changes in code.**
 - Remove: ships, signal fires, mirror, rescue boat window, rescue prompts (`launchRaft` stays as a voyage start, `boardRescue` and `dismissRescue` go), ship hints, rescue end text, `signal` and `flash` endings, escape HUD pieces that only serve rescue.
 - Keep: raft, voyage, supplies and sea odds (`raftOdds`, `raftLostOdds`), because the voyage now ends in Spread.
-- Add: `root` site, `ParasiteState.memory`, tether effects, endings `spread` and `rooted`, `home` dream, new end-screen text.
+- Add: `root` site, `ParasiteState.memory`, entity dialogue, endings `spread` and `rooted`, `home` dream, new end-screen text.
 
 **Series (one PR each, design first for each).**
 - STORY-1: this plan text, user approval.
 - STORY-2: remove rescue (ships, signals, mirror, boat, rescue prompts, `signal` and `flash` endings, old end text). Raft and voyage stay, a landed voyage is a temporary placeholder ending.
 - STORY-3: raft into `BUILDINGS`, goal ladder continues to raft; `home` dream.
 - STORY-4: `root` site and island memory fragments.
-- STORY-5: tether effects while at sea.
+- STORY-5: entities. The voice talks to other entities (rival voice, the Root), with dialogue outcomes feeding evolution.
 - STORY-6: endings `spread` and `rooted`, end screen, director lines.
 - STORY-7: balance pass (24-seed run) on the new late game.
 
@@ -459,6 +461,7 @@ The fifth fragment names the Root and marks it on the map. Fragments are saved o
 1. Does the voice speak to the player about the island directly (a narrator voice), or only through fragments and director lines?
 2. Rooted needs level 9: is that too long a game, or should a lower level plus the Root be enough?
 3. Can the hero die at the Root and still count as Rooted (the voice takes the body)?
+4. Which entities can the voice talk to, what does each want, and what interface carries it (a dialogue sheet with choices, or lines and thoughts only)?
 
 ## 16. Gap backlog (2026-12-20)
 
