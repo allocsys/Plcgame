@@ -11,16 +11,12 @@ export interface CraftView {
   tab: CraftGroup;
 }
 
-// Rows that act on the camp rather than make something read "Do".
-const DO_RECIPES = new Set([
-  "stash", "retrieve", "climb", "harvest", "collect", "flash",
-  "dry", "salt", "cure", "plant",
-]);
+// The voice makes nothing itself: every row, whether an item, a building
+// or camp work, plants a thought in the host's head. One word for all.
+export const INSPIRE_LABEL = "Inspire";
 
-export function craftButtonLabel(recipe: string): string {
-  if (recipe.startsWith("search:")) return "Search";
-  if (recipe.startsWith("repair:")) return "Mend";
-  return DO_RECIPES.has(recipe) ? "Do" : "Make";
+export function craftButtonLabel(_recipe: string): string {
+  return INSPIRE_LABEL;
 }
 
 // Whether the Not thought of yet list is open. Kept here so a rebuild of
