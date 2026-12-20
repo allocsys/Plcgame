@@ -157,12 +157,13 @@ test("a new order mid-walk redirects; stop cancels the interact", () => {
   assert.equal(actor.y, at.y);
 });
 
-// Determinism extended (plan.md 12.8): a scripted morning of
+// Determinism extended (plan.md 12.8): a scripted morning of (seed 98: the
+// script needs its chop to find wood, which is luck of the draw)
 // interact, craft, eat and drink replays identically across a
 // save/reload in the middle.
 test("interact/craft/eat replay is deterministic across reload", () => {
   const script = (reloadAt: number | null): SimState => {
-    let state = createState(99);
+    let state = createState(98);
     const heroId = hero(state).id;
     const tree = nearest(state, "tree");
     const bush = nearest(state, "bush");

@@ -17,6 +17,8 @@ import {
   FLEE_STEPS,
   GRAZE_STEPS_MIN,
   GRAZE_STEPS_SPAN,
+  SECOND_WIND_CHANCE,
+  SECOND_WIND_RADIUS,
   animalAct,
   animalDef,
 } from "../rules/animals.ts";
@@ -148,6 +150,13 @@ export function updateAnimals(state: SimState): void {
     if (entity.animalMode === "flee") {
       move(state, entity, def.fleeSpeed);
       if (entity.modeSteps <= 0) {
+        // A hunter still on its heels: it may bolt again instead of
+        // standing for the strike (the roll is drawn only then).
+        const onHeels = near !== null && def.fleeRadius > 0 && near.dist < def.fleeRadius * SECOND_WIND_RADIUS;
+        if (onHeels && nextFloat(state) < SECOND_WIND_CHANCE) {
+          fleeFrom(entity, near.actor.x, near.actor.y);
+          continue;
+        }
         entity.animalMode = "graze";
         entity.modeSteps = GRAZE_STEPS_MIN + Math.floor(nextFloat(state) * GRAZE_STEPS_SPAN);
       }
