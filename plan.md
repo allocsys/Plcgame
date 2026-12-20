@@ -451,6 +451,27 @@ Goal: replace the island with a Roman village as the first era's world. Method: 
 
 **Technology push (new, 2026-12-20).** The daimon's purpose in play is to move the village's technology forward. Design for it, in VILLAGE-3/4: a short ladder of village-level advances (for example a better plough or hoe, a kiln, iron tools from the mine, a mill or press, a stone well-house) each gated behind a Hunch or Insight, each fed by the mine, the quarry or the fields, and each making the household better off in a way the player can see. Exact list and numbers are written into this section before they are built.
 
+**The ladder (written 2026-12-20, for VILLAGE-4; autonomous call, adjust freely).** Method: reuse the gate that exists. A rung is a gated recipe in `rules/hunch.ts` `GATED` (`label`, `skill`, `mats`, `base`, `day`), so it already has the Hunch route, the unaided daily check, the Craft sheet's "Not thought of yet" and the lore (voice knowledge) gate. Two village differences: the unaided `day` is late (a rung is reached unaided only after about 10 to 20 days, so the voice is what makes it fast), and later rungs need the one before known (`after`). Rungs only unlock a recipe or building; the hero and household still need the materials and skill to make it. Hunch carries the idea, Insight the craft level the rung needs, Gift the stat that makes a host fit for it (smith work likes strength and endurance).
+
+| # | Rung | Kind | Needs known | Fed by | What the village sees | Unaided day |
+|---|------|------|-------------|--------|------------------------|-------------|
+| 1 | **Hoe** | tool (wood 2, stones 1) | none | fields | garden plots dig faster, a garden gives +2 | 12 |
+| 2 | **Kiln** | building (bricks 6, clay 2) | none | clay, bricks | clay pots and bricks in bulk, fires burn hotter, charcoal | 14 |
+| 3 | **Ore and iron** | item `ore` from the mine; smelted in the kiln to `iron` (ore 2, wood 2) | kiln | mine | the mine yields ore (stones as now) | 18 |
+| 4 | **Iron tools** | axe, knife, pickaxe in iron (iron 2, wood 1): double the uses of the stone ones, pickaxe digs ore faster | ore and iron | iron | tools last, chop and mine yield more | 22 |
+| 5 | **Mill (hand quern)** | building (stones 8, planks 2): grain from the fields to flour; bread as a food | hoe | fields | bread (gain and well-fed above cooked food), granary lasts | 16 |
+| 6 | **Well-house** | building at the well (stones 10, planks 4) | none | quarry (stones) | clean water never fouled, a cool store (food ages slower) | 20 |
+
+Each rung gets a Hunch node on the brain card as today (real odds and strain from `brain-model`), and the voice level gates how many rungs it can push at once (one per three voice levels, floor 1). A rung that the host thinks of unaided is a journal line, not a toast. Numbers above are first guesses and go through the balance run.
+
+**What this needs in code (VILLAGE-4a..c).**
+- **4a** rungs 1 and 5: `hoe` tool, `grain` from garden harvest, `quern` building, `flour`/`bread`; `GATED` entries with `after` (a new optional field read by `discoversUnaided` and the Hunch node); tests.
+- **4b** rungs 2, 3, 4: `kiln` building, `ore` item and mine yield, smelting recipe, iron tools; the mine site gets an `ore` stock.
+- **4c** rung 6 and wording/art: well-house, hidden-art glyphs for the new ids (`ui/craft-icons.ts` every-id test), village strings in mood, dreams and director (castaway/island wording out).
+- Existing island recipes (spear, bow, mortar) stay gated as today; no change to the hero's own autonomous crafting (the gate is only the voice and the host's knowledge, as built).
+
+**Open (needs the user):** whether iron should wait for a smith in the household (trade gate), and whether the barge (RESCUE-4) is a rung too (it would be rung 7, needs planks and rope).
+
 **What the island world is today (read from the code).** `rules/world-gen.ts` `genWorld(seed, w, h)` makes a 24x24 grid of seven terrain codes (grass, forest, sand, rocks, water, swamp, hills; water is the only wall) and a start tile near the lake. `sim/state.ts` `createState` then fills it: `spawnEntities` (trees, bushes from tile codes), `spawnAnimals`, and `siteSpawns` (`rules/sites.ts`: wreck, cave, spring, placed from the seed, hidden until found). The hero is built as background `castaway`. `rules/companions.ts` arrivals are `wreck`, `cave`, `ashore`. The old-engine map parity test (`tests/rules/world-gen.test.ts`) pins `genWorld`, so the village is a second generator, never an edit of the first.
 
 **Proposed design.**
