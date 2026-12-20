@@ -32,7 +32,7 @@ const GROUP_OF: Record<string, CraftGroup> = {
   dry: "camp", collect: "camp", salt: "camp", cure: "camp",
   stash: "camp", retrieve: "camp", garden: "camp", plant: "camp", harvest: "camp",
   shelter: "build", rack: "build", hut: "build", expand: "build",
-  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build",
+  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build", kiln: "build",
   raft: "rescue", enlarge: "rescue",
 };
 
@@ -129,6 +129,7 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "plant", name: "Plant berries", cost: { berries: 2 } },
     { recipe: "harvest", name: "Harvest the garden", cost: {} },
     { recipe: "bench", name: "Workbench", cost: BUILDINGS.bench?.make ?? {} },
+    { recipe: "kiln", name: "Kiln", cost: BUILDINGS.kiln?.make ?? {} },
     // Drying/curing, bed, raft, rescue (S6-T1 part B).
     { recipe: "bed", name: "Bed of leaves", cost: { leaves: 4 } },
     { recipe: "dry", name: "Hang raw food to dry", cost: {} },

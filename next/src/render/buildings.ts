@@ -3,8 +3,8 @@
 // items, culled like campfires; pennant/bubble move, rest still.
 
 import type { Point } from "./iso.ts";
-import type { Ctx } from "./paint.ts";
-import { ell, line, poly } from "./paint.ts";
+import { type Ctx, ell, line, poly } from "./paint.ts";
+import { drawKiln } from "./kiln-art.ts";
 
 type P = (dx: number, dy: number) => Point;
 const pt = (p: Point, s: number): P =>
@@ -338,6 +338,7 @@ function paintBuilding(
     case "lookout": drawLookout(x, p, s); return;
     case "garden": drawGarden(x, p, s, look); return;
     case "bench": drawBench(x, p, s); return;
+    case "kiln": drawKiln(x, p, s, t); return;
     case "rack": drawRack(x, p, s, look); return;
     case "bed": drawBed(x, p, s); return;
     case "raft": drawRaft(x, p, s, look); return;
@@ -347,7 +348,7 @@ function paintBuilding(
 }
 
 export const BUILDING_DRAW_KINDS: readonly string[] = [
-  "shelter", "storage", "firepit", "lookout", "garden", "bench", "rack", "site", "bed", "raft",
+  "shelter", "storage", "firepit", "lookout", "garden", "bench", "kiln", "rack", "site", "bed", "raft",
 ];
 
 // Still life: paint each look once to a sprite, blit per frame

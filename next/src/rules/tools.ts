@@ -43,7 +43,7 @@ export type ToolsState = Record<string, number>;
 // The jobs a hammer speeds (and wears on).
 export const BUILD_ACTS: readonly string[] = [
   "shelter", "rack", "hut", "expand", "insulate", "storage",
-  "firepit", "lookout", "garden", "bench",
+  "firepit", "lookout", "garden", "bench", "kiln",
 ];
 
 // The jobs each tool is used (and worn) on. Fish/hunt/chop/dig wear
