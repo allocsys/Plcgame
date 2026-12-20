@@ -53,7 +53,7 @@ export const SEASON_ORDER: readonly SeasonName[] = ["spring", "summer", "autumn"
 export const SEASONS: Readonly<Record<SeasonName, SeasonDef>> = {
   spring: { name: "spring", icon: "garden", temp: 0.5, nightFrom: 16, dusk: [14, 17], dawn: [21.5, 24], garden: 1, yield: 1, forage: 1, fish: 1, hunt: 1, eggs: 0.75,
     odds: [["clear", 0.48], ["calm", 0.18], ["fog", 0.06], ["rain", 0.12], ["heat", 0.04], ["cold", 0.03], ["storm", 0.04], ["thunder", 0.05]],
-    turn: "The season turns: spring is here, and the island greens again." },
+    turn: "The season turns: spring is here, and the fields green again." },
   summer: { name: "summer", icon: "sun", temp: 1.5, nightFrom: 17, dusk: [15, 18], dawn: [20.5, 23.5], garden: 1.3, yield: 1.2, forage: 1.15, fish: 1.1, hunt: 1, eggs: 0.55,
     odds: [["clear", 0.42], ["calm", 0.14], ["fog", 0.03], ["rain", 0.06], ["heat", 0.22], ["cold", 0], ["storm", 0.06], ["thunder", 0.07]],
     turn: "The season turns: summer is here, with long days and a hot sun." },
