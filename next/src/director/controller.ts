@@ -46,14 +46,13 @@ export function callStatus(state: SimState): CallStatus {
 }
 
 // What counts as a big event worth the reserve call (plan.md 6.8:
-// a death, a first discovery, a ship sighting). Returns the label
+// a death, a first discovery, a newcomer). Returns the label
 // the summary carries, or null.
 export function bigEventOf(event: SimEvent): string | null {
   switch (event.type) {
     case "actorDied": return "death";
     case "tookOver": return "takeover";
     case "newcomerArrived": return "newcomer";
-    case "beatFired": return event.kind === "shipSighting" ? "ship" : null;
     default: return null;
   }
 }

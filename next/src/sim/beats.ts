@@ -155,13 +155,6 @@ function applyBeat(
         ? "A kind dream, half remembered by morning."
         : "For a moment the island feels almost gentle.");
     }
-    case "shipSighting": {
-      state.director.shipSightings += 1;
-      state.director.lastShipStep = state.step;
-      return beat.narration ?? (beat.params.distance === "near"
-        ? "A ship, close enough to see figures on deck -- then the light goes."
-        : "Far off, a sail crosses the horizon and does not turn.");
-    }
     case "newcomerArrival": {
       const kind = (beat.params.arrival ?? "ashore") as ArrivalKind;
       const arrived = rollArrival(state, kind, effects);
@@ -243,7 +236,6 @@ function triggersFrom(events: SimEvent[]): Set<BeatTriggerKind> {
       triggers.add("bigEvent");
       triggers.add("discovery");
     }
-    if (event.type === "beatFired" && event.kind === "shipSighting") triggers.add("ship");
   }
   return triggers;
 }
@@ -273,7 +265,6 @@ export function updateDirector(
     if (narration) pushJournal(state, narration, beat.source);
     events.push({ type: "beatFired", beatId: beat.id, kind: beat.kind, narration });
     events.push(...effects);
-    if (beat.kind === "shipSighting") triggers.add("ship");
     if (effects.some((event) => event.type === "newcomerArrived")) {
       triggers.add("bigEvent");
       triggers.add("discovery");

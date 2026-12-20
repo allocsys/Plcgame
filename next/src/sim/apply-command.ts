@@ -95,7 +95,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     return;
   }
   if (command.kind === "directorTrigger") {
-    if (!["discovery", "ship", "bigEvent"].includes(command.trigger)) {
+    if (!["discovery", "bigEvent"].includes(command.trigger)) {
       reject(events, command, `unknown director trigger ${String(command.trigger)}`);
       return;
     }

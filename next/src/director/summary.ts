@@ -79,7 +79,6 @@ export function buildSummary(state: SimState, options: SummaryOptions): Director
     ...(discoveryNear(state) ? { discoveryNear: true as const } : {}),
     dog: state.dog.state,
     fireLit: state.entities.some((entity) => entity.kind === "campfire" && entity.lit),
-    shipSightings: state.director?.shipSightings ?? 0,
     recentEvents: (options.recentEvents ?? [])
       .slice(-SUMMARY_MAX_RECENT)
       .map((line) => line.slice(0, RECENT_LINE_MAX)),

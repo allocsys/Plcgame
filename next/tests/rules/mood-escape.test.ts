@@ -1,7 +1,7 @@
 // Mood/dreams/escape/character rules (S6-T1 part B): bands
 // and modifier clamps, effect grant/refresh/opposites, meal
 // variety, mood drivers, milestones, dream/omen picks,
-// raft/ship numbers, character sheet budget.
+// raft numbers, character sheet budget.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -15,7 +15,7 @@ import {
 import { cureSaltNeeded, dryRate } from "../../src/rules/drying.ts";
 import {
   endingText,
-  raftCapacity, raftLostOdds, raftOdds, shipDay, shipHint,
+  raftCapacity, raftLostOdds, raftOdds,
 } from "../../src/rules/escape.ts";
 import {
   expireEffects, grantEffect, hasEffect, mealAfter, mealVariety,
@@ -128,17 +128,13 @@ test("dreams and omens are seeded and state-bent", () => {
   assert.ok(omen === null || typeof omen.kind === "string");
 });
 
-test("raft, ship and drying numbers", () => {
+test("raft and drying numbers", () => {
   assert.equal(raftCapacity(1), 2);
   assert.equal(raftCapacity(2), 3);
   const calm = raftOdds({ weather: "calm", hull: 100, size: 1, supplies: 8, boarded: 1 });
   const storm = raftOdds({ weather: "storm", hull: 40, size: 1, supplies: 0, boarded: 2 });
   assert.ok(calm > 0.6 && storm < 0.1, `${calm} ${storm}`);
   assert.ok(raftLostOdds("storm", 0) > raftLostOdds("calm", 8));
-  assert.equal(shipDay(1, 1), false);
-  assert.equal(shipDay(1, 2), false);
-  const hint = shipHint({ seed: 5, day: 10, intuition: 5, lookout: false });
-  assert.ok(hint.text.length > 0);
   assert.equal(cureSaltNeeded(7), 3);
   assert.equal(dryRate({ weatherDry: 0, sunny: false, onSand: false, smokeFire: false, firepit: false }), 0);
   assert.equal(dryRate({ weatherDry: 1, sunny: false, onSand: false, smokeFire: true, firepit: false }), 3);

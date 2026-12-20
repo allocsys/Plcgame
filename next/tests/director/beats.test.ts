@@ -30,6 +30,8 @@ test("validation drops malformed beats with reasons, keeps good ones", () => {
   const ctx = { step: 100, source: "test" };
   const cases: [unknown, RegExp][] = [
     [{ kind: "meteor", trigger: { kind: "now" } }, /unknown beat kind/],
+    [{ kind: "shipSighting", trigger: { kind: "now" } }, /unknown beat kind/],
+    [{ kind: "dream", trigger: { kind: "ship" } }, /unknown trigger/],
     [{ kind: "dream", trigger: { kind: "whenever" } }, /unknown trigger/],
     [{ kind: "dream", trigger: { kind: "atStep", step: 50 } }, /already past/],
     [{ kind: "dream", trigger: { kind: "atStep", step: 100 + 3 * STEPS_PER_DAY } }, /horizon/],
@@ -111,20 +113,13 @@ test("scheduler fires atStep, dusk and dawn beats on the sim clock", () => {
   assert.equal(state.director.beats.length, 0);
 });
 
-test("event-trigger beats fire on big event, discovery and ship", () => {
+test("event-trigger beats fire on big event and discovery", () => {
   const state = createState(11);
   schedule(state, [
-    { id: "after-ship", kind: "narration", trigger: { kind: "ship" }, narration: "after ship" },
     { id: "after-big", kind: "narration", trigger: { kind: "bigEvent" }, narration: "after big" },
     { id: "after-find", kind: "narration", trigger: { kind: "discovery" }, narration: "after find" },
   ]);
   assert.equal(fired(step(state, [])).length, 0);
-  // A ship beat firing raises the ship trigger in the same step.
-  const shipEvents = schedule(state, [
-    { kind: "shipSighting", trigger: { kind: "now" }, params: { distance: "near" } },
-  ]);
-  assert.deepEqual(fired(shipEvents).map((e) => e.kind), ["shipSighting", "narration"]);
-  assert.equal(state.director.shipSightings, 1);
   const big = step(state, [{ kind: "directorTrigger", trigger: "bigEvent" }]);
   assert.deepEqual(fired(big).map((e) => e.beatId), ["after-big"]);
   const find = step(state, [{ kind: "directorTrigger", trigger: "discovery" }]);

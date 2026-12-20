@@ -154,7 +154,7 @@ export const prophecyAccuracy = (intuition?: number): number =>
   clamp(0.45 + 0.09 * (clamp(intuition ?? 3, 1, 5) - 1), 0.45, 0.81);
 export interface ProphecyContext {
   intuition?: number; weatherName: string; foul: boolean;
-  shipIn: number | null; predator: boolean; weatherNames: readonly string[];
+  predator: boolean; weatherNames: readonly string[];
 }
 export function prophecy(ctx: ProphecyContext, rng: () => number): {
   topic: string; claim: boolean | string; truthful: boolean; accuracy: number; text: string;
@@ -162,13 +162,7 @@ export function prophecy(ctx: ProphecyContext, rng: () => number): {
   const accuracy = prophecyAccuracy(ctx.intuition);
   const truthful = rng() < accuracy;
   const topic = pickWeighted(
-    { ship: ctx.shipIn ? 3 : 1, predator: ctx.predator ? 2.5 : 1, weather: ctx.foul ? 3 : 1.5 }, rng);
-  if (topic === "ship") {
-    const claim = truthful ? !!ctx.shipIn : !ctx.shipIn;
-    return { topic, claim, truthful, accuracy, text: claim
-      ? "You dream of a sail far out, white against the morning, growing as you watch. You wake looking at the horizon."
-      : "You dream of an empty horizon, glassy and endless, and wake in no hurry to watch it." };
-  }
+    { predator: ctx.predator ? 2.5 : 1, weather: ctx.foul ? 3 : 1.5 }, rng);
   if (topic === "predator") {
     const claim = truthful ? ctx.predator : !ctx.predator;
     return { topic, claim, truthful, accuracy, text: claim
@@ -191,11 +185,10 @@ export const OMENS: Readonly<Record<string, OmenDef>> = {
   birds: { label: "a flock of birds", mood: 2, sky: true, lines: ["A flock of birds crosses the island in a long ribbon, all heading the same way. You read the sky a little clearer for it.", "Birds burst from the trees and settle again in a pattern that means something. Tomorrow's sky feels easier to call."] },
   redSky: { label: "a red sky", mood: 3, sky: true, lines: ["The sky burns red at the edge of the day. Sailors' warning or promise, you watch it a long while."] },
   tracks: { label: "strange tracks", mood: -2, sign: true, lines: ["Strange tracks cross your path, too large for anything you hunt. Whatever made them, a fire would keep it away.", "You find tracks circling where you walk, fresh since the dew. Something hunts here; fire is the answer."] },
-  sail: { label: "a sail on the horizon", mood: 4, effect: "hopeful", effectDurTicks: 24, lines: ["Far out, a sail shows white against the water. Real or not, your heart is up and watching."] },
 };
 export interface OmenContext {
   hour: number; weather: string; code: string | null; nearWater: boolean;
-  signKnown: boolean; shipSoon: boolean; tomorrowFoul: boolean;
+  signKnown: boolean; tomorrowFoul: boolean;
 }
 export function omenKinds(ctx: OmenContext): string[] {
   const out: string[] = [];
@@ -203,7 +196,6 @@ export function omenKinds(ctx: OmenContext): string[] {
   if ((ctx.hour <= 1 || (ctx.hour >= 13 && ctx.hour <= 15)) &&
     !["fog", "rain", "storm", "thunder"].includes(ctx.weather)) out.push("redSky");
   if (ctx.hour <= 15 && ctx.code && ["F", "G", "M", "H"].includes(ctx.code)) out.push("tracks");
-  if (ctx.hour <= 15 && ctx.nearWater && !["fog", "storm", "thunder"].includes(ctx.weather)) out.push("sail");
   return out;
 }
 export interface PickedOmen {
@@ -213,7 +205,7 @@ export interface PickedOmen {
 export function pickOmen(ctx: OmenContext, rng: () => number): PickedOmen | null {
   const kinds = omenKinds(ctx);
   if (!kinds.length) return null;
-  const weights: Record<string, number> = { birds: 3, redSky: 2, tracks: 2, sail: 2 };
+  const weights: Record<string, number> = { birds: 3, redSky: 2, tracks: 2 };
   const kind = pickWeighted(
     Object.fromEntries(kinds.map((k) => [k, weights[k] as number])), rng);
   const def = OMENS[kind] as OmenDef;
@@ -221,10 +213,6 @@ export function pickOmen(ctx: OmenContext, rng: () => number): PickedOmen | null
   const base = { kind, label: def.label, mood: def.mood, sky: !!def.sky,
     sign: !!def.sign, effect: def.effect ?? null,
     effectDurTicks: def.effectDurTicks ?? null, line };
-  if (kind === "sail" && !ctx.shipSoon) {
-    return { ...base, mood: -3, sky: false, effect: null, effectDurTicks: null,
-      line: "Far out, something white shows on the water — a sail? You watch until your eyes ache, and it is only light on the waves." };
-  }
   if (kind === "redSky" && ctx.tomorrowFoul) {
     return { ...base, mood: -2,
       line: "The sky burns red at the edge of the day, and the air feels heavy with coming weather. You read it as a warning." };

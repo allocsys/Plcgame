@@ -15,7 +15,7 @@ import { escapeModel } from "./escape-model.ts";
 import { moodModel } from "./mood-model.ts";
 import { journalModel } from "./model.ts";
 
-// Ship, mood, raft and milestones: the Journal head.
+// Mood, raft and milestones: the Journal head.
 export function statusLines(state: SimState): string[] {
   const hero = state.actors[0];
   if (!hero) return [];
@@ -23,7 +23,6 @@ export function statusLines(state: SimState): string[] {
   const mood = moodModel(state, hero);
   const fx = mood.effects.map((e) => e.label).join(", ");
   return [
-    model.shipText,
     `Mood ${mood.band} ${mood.value}${fx ? ` (${fx})` : ""}`,
     ...(model.raft ? [`Raft hull ${model.raft.hull}, room ${model.raft.capacity}`] : []),
     `Milestones ${model.milestonesDone}/${model.milestonesTotal}`,

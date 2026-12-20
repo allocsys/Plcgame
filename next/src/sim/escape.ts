@@ -9,10 +9,8 @@
 
 import { refusesToLeave } from "../rules/bonds.ts";
 import type { EndingState, EndingVia } from "../rules/escape.ts";
-import {
-  RAFT_GATHER, SAIL_NOTE, shipDay,
-} from "../rules/escape.ts";
-import { STEPS_PER_DAY, dayAtStep } from "../rules/time-scale.ts";
+import { RAFT_GATHER } from "../rules/escape.ts";
+import { dayAtStep } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
 import { applyRelEvent, recordConduct } from "./relations.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
@@ -106,13 +104,8 @@ export function raftCandidates(state: SimState): BoardCandidate[] {
 // ---- Per-step escape upkeep ----
 // Drying batches move with the weather/smoke rate (old tick.js
 // rack ageing, garden-style doneStep shift), ready and rotted
-// notes once; a ship sighting is
-// noted at dawn; nobody left alive ends the tale.
+// notes once; nobody left alive ends the tale.
 export function updateEscape(state: SimState, events: SimEvent[]): void {
-  if (state.step > 0 && state.step % STEPS_PER_DAY === 0 &&
-    shipDay(state.seed, dayAtStep(state.step)) && !state.escape.over) {
-    note(events, null, SAIL_NOTE);
-  }
   const hero = heroOf(state);
   if (!state.escape.over && hero && livingParty(state).length === 0) {
     const cause = hero.deathCause ||

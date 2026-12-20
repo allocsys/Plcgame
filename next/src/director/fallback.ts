@@ -47,7 +47,7 @@ function pick<T>(rows: readonly T[], roll: number): T {
 }
 
 function dawnBatch(summary: DirectorSummary, rolls: number[]): BeatBatch {
-  const [rLine, rPick, rNew, rShip, rDream] = rolls as [number, number, number, number, number];
+  const [rLine, rPick, rNew, , rDream] = rolls as [number, number, number, number, number];
   const lines = DAWN_LINES[summary.season] ?? DAWN_LINES.spring as string[];
   const beforeDusk = summary.step < duskStep(summary.day);
   const dusk = { kind: "dusk", day: summary.day };
@@ -78,11 +78,6 @@ function dawnBatch(summary: DirectorSummary, rolls: number[]): BeatBatch {
       kind: "newcomerArrival", trigger: beforeDusk ? dusk : { kind: "now" },
       params: { arrival: "ashore" },
     });
-  } else if (summary.day >= 5 && rShip < 0.18) {
-    beats.push({
-      kind: "shipSighting", trigger: beforeDusk ? dusk : { kind: "now" },
-      params: { distance: "far" },
-    });
   }
   const lowMood = summary.party.some((member) => !member.dead && member.mood < 55);
   if (lowMood || rDream < 0.4) {
@@ -103,7 +98,6 @@ function bigEventBatch(summary: DirectorSummary, rolls: number[]): BeatBatch {
     takeover: "Someone has to keep the fire. Someone does.",
     newcomer: "A new face changes every plan, a little.",
     discovery: "The island gives up one of its secrets.",
-    ship: "A sail, and then only sea again. Hope is a ration too.",
     event: "Something has changed. The day bends around it.",
   };
   const beats: BeatInput[] = [

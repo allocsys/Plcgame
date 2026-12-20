@@ -10,13 +10,11 @@
 
 import type { SeasonName, WeatherCode } from "../rules/weather.ts";
 import { daylightAtStep, seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
-import { shipDay } from "../rules/escape.ts";
-import { STEPS_PER_DAY, dayAtStep } from "../rules/time-scale.ts";
 import type { SimState } from "../sim/state.ts";
 import type { IsoView } from "./iso.ts";
 import { toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
-import { ell, jitter, line, poly, up } from "./paint.ts";
+import { ell, jitter, line, up } from "./paint.ts";
 import type { ViewportRect } from "./terrain.ts";
 
 // Wind by weather code (old WIND): smoke drift / flame lean, kept
@@ -241,19 +239,6 @@ export function drawSkyForState(
   const dark = 1 - daylightAtStep(state.step);
   // Clear spring/summer day: no particles, no glow, nothing to paint
   // (and no entity scan to find fires that would not glow).
-  // A passing ship's sail on the horizon (S6-T1 part B):
-  // seeded schedule, drifting across the day, daylight only.
-  if (dark < 0.6 && shipDay(state.seed, dayAtStep(state.step))) {
-    const frac = (state.step % STEPS_PER_DAY) / STEPS_PER_DAY;
-    const sx = vp.x + vp.width * (0.12 + 0.76 * frac);
-    const sy = vp.y + 26 * scale;
-    poly(x, [{ x: sx, y: sy - 13 * scale }, { x: sx + 7 * scale, y: sy },
-      { x: sx, y: sy }], "rgba(245,242,232,.92)");
-    poly(x, [{ x: sx, y: sy - 13 * scale }, { x: sx - 5 * scale, y: sy },
-      { x: sx, y: sy }], "rgba(225,220,205,.85)");
-    line(x, { x: sx - 6 * scale, y: sy + 1.4 * scale },
-      { x: sx + 7 * scale, y: sy + 1.4 * scale }, "rgba(70,55,40,.9)", 1.6 * scale);
-  }
   const particles = season === "winter" || season === "autumn" ||
     ["fog", "heat", "calm", "cold", "drizzle", "rain", "storm", "thunder"].includes(code);
   if (!particles && dark <= 0) return;

@@ -1,7 +1,7 @@
 // Drying/curing, mood/dreams, raft/rescue endings, bed,
 // character creation and mutiny in the sim (S6-T1 part B).
 // Deterministic: seeds/steps are searched in-test where a
-// weather or ship day is needed, never assumed.
+// weather is needed, never assumed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";

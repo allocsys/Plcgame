@@ -7,7 +7,6 @@
 import { ADRIFT_CAUSE } from "./adrift.ts";
 import { clamp } from "./bonds.ts";
 import { FOOD, itemDef } from "./items.ts";
-import { seeded } from "./weather.ts";
 
 // ---- The raft ----
 export const RAFT_PARTS = 3; // bench-made parts for a raft of two
@@ -49,46 +48,6 @@ export function raftOdds(opts: {
 }
 export const raftLostOdds = (weather: string, supplies: number): number =>
   clamp((RAFT_LOST[weather] ?? 0.08) - 0.01 * clamp(supplies, 0, 8), 0.02, 0.5);
-
-// ---- Ships ----
-export const SHIP_ODDS = 0.35; // a ship passes about one day in three
-export const SAIL_NOTE = "A sail shows far out on the horizon.";
-
-// Ships pass from the world seed, never on days 1-2 (old shipDay,
-// same seeded stream so the schedule reads identically).
-export const shipDay = (seed: number, day: number): boolean =>
-  day > 2 && seeded((Number.isInteger(seed) ? seed : 1) * 3571 + day * 92821 + 5)() < SHIP_ODDS;
-export const nextShipIn = (seed: number, day: number, within = 21): number | null => {
-  for (let d = 0; d <= within; d++) if (shipDay(seed, day + d)) return d;
-  return null;
-};
-
-export interface ShipHint {
-  today: boolean; inDays: number | null; sure: boolean; text: string;
-}
-// The castaway's reading of the schedule: only as good as his
-// intuition (a lookout sharpens it to exact), rolled once from
-// seed+day so it holds still all day (old shipHint).
-export function shipHint(opts: {
-  seed: number; day: number; intuition: number; lookout: boolean;
-}): ShipHint {
-  const truth = nextShipIn(opts.seed, opts.day);
-  if (truth === 0) {
-    return { today: true, inDays: 0, sure: true,
-      text: "A sail is in sight today: a ship is passing." };
-  }
-  const sharp = opts.intuition >= 5 || opts.lookout;
-  const spread = sharp ? 0 : opts.intuition >= 3 ? 1 : 2;
-  const err = spread
-    ? Math.floor(seeded((Number.isInteger(opts.seed) ? opts.seed : 1) * 7919 +
-        opts.day * 104729 + 3)() * (2 * spread + 1)) - spread
-    : 0;
-  const inDays = truth === null ? null : Math.max(1, truth + err);
-  return { today: false, inDays, sure: sharp,
-    text: inDays === null ? "No sail is expected for a good while."
-      : `A ship is expected in ~${inDays} day${inDays > 1 ? "s" : ""}` +
-        (sharp ? " (read from the horizon signs)." : `, give or take ${spread}.`) };
-}
 
 export const RAFT_GATHER = 2;
 
