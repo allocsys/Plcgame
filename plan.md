@@ -438,3 +438,38 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 - *Open.* Whether years pass while it waits and whether dormancy counts toward an era change; how long it can wait (today: for ever). Old saves that already ended in a fade or death stay on their end screen.
 
 **The raft (decided 2026-12-20).** In the village the raft becomes a **river barge to a neighbour village**. The voyage reaches a second village (trade, new hosts, events for later eras). Open: the second village's generation and what the voyage risks.
+
+## 16. The Roman village world (design, PROPOSED 2026-12-20, not approved, nothing built)
+
+Goal: replace the island with a Roman village as the first era's world. Method: change only what makes the world and its start; every system that works (needs, nudges, strain, party, relations, hunting, crafting, the voice) stays. The island stays in code as a `setting` (default for old saves and the parity and sim tests) until a removal PR, so no test suite is rewritten up front.
+
+**What the island world is today (read from the code).** `rules/world-gen.ts` `genWorld(seed, w, h)` makes a 24x24 grid of seven terrain codes (grass, forest, sand, rocks, water, swamp, hills; water is the only wall) and a start tile near the lake. `sim/state.ts` `createState` then fills it: `spawnEntities` (trees, bushes from tile codes), `spawnAnimals`, and `siteSpawns` (`rules/sites.ts`: wreck, cave, spring, placed from the seed, hidden until found). The hero is built as background `castaway`. `rules/companions.ts` arrivals are `wreck`, `cave`, `ashore`. The old-engine map parity test (`tests/rules/world-gen.test.ts`) pins `genWorld`, so the village is a second generator, never an edit of the first.
+
+**Proposed design.**
+1. **Same tile grid, same seven codes.** The village is drawn with the existing codes so the renderer, pathing and the static band cache need no change: dirt road and yard = sand `S`, fields and meadow = grass `G`, woods = forest `F`, the river = water `W` with one sand ford, the quarry and mine mouth = rocks `R`, the ridge = hills `H`. A new code (field, paved street) is a later, separate art task.
+2. **A second generator, `rules/village-gen.ts`.** `genVillage(seed, w = 32, h = 32)` returns rows, a start tile, and a layout: `houses[]` (tile, size), `well`, `mine`, `cave`, `dock` (river bank tile for the barge), `fields[]`. Own private seeded stream like `genWorld`, so it never moves the sim PRNG. Pure, deterministic, unit-tested for invariants: every house, the well, the mine, the cave and the dock are reachable on foot from the start; the sites are apart from each other; houses sit on walkable ground around the well.
+3. **Layout.** The well at the centre of the village on a sand yard; 5 to 7 houses in a loose ring with a road to the ford; fields on the near side of the houses, woods beyond; the river along one edge with the dock; the ridge on the far side holding the mine (rocks at the foot) and the cave (hills, set apart and the furthest, so it feels like a place people avoid). 32x32 first (the grid clamps at 48); the perf budget (`perf-budget.json`) is checked before going larger.
+4. **Sites.** `well`, `mine` and `cave` replace `wreck` and `spring` (and the `cave` stays). Same entity kind `site`, same discovery model, but known from the start in the village (people know their own well). Mechanics reuse the old sites: the well is the spring (clean water, never dry); the cave keeps its shelter and loose stones; the mine is a cave variant (stones now, ore later, higher injury chance). These three are exactly `SURFACE_SPECIES` in `rules/dormant.ts`, where the island's cave and spring stand in today.
+5. **The hero and the start.** `genVillage` gives the start tile on the road by the hero's own house. Background `villager` (new in `rules/companions.ts` BACKGROUNDS next to `castaway`), with a trade drawn from the seed (farmer, smith's help, shepherd, potter: it sets starting skill xp, as backgrounds do today). The household (1 or 2 companions: a spouse or sibling, a child old enough to work, or a parent) is generated at day 0 with high starting bond and joins the party; the cap and persuasion rules stay.
+6. **Neighbours.** First step: the starting candidate pool (`candidatePool`) becomes the neighbours, living in the other houses, recruited by the hero's charisma as today. A neighbour who visits is an arrival of a new kind, `neighbour`, replacing `wreck`, `cave` and `ashore` in `ArrivalKind`. Neighbours that walk about on their own (ambient villagers who do not belong to the party) are a later step, because the sim has no actor that is neither party nor animal.
+7. **Survival pressure.** Needs, weather, predators (wolf, boar) stay, but the start is a household with a roof (a pre-built shelter on the hero's house tile), a granary stock and a few tools, so day one is a working day and not a washed-up scramble. Balance is re-run (24 seeds) before the switch.
+8. **No rescue words.** The castaway background, the wreck, `ashore` arrivals and the island wording are removed from the village setting; the setting changes the strings the director and the HUD use (`rules/mood.ts`, `rules/dreams.ts`, `director/prompt.ts`), checked per file in the wiring PR.
+9. **Barge (RESCUE-4).** The river dock is the barge's start; the second village is another `genVillage` call with a different seed, entered by the voyage. Designed after the first village exists.
+10. **Eras.** Out of scope here. The village is the first era's map; an era change (host generations, years) is a separate design.
+
+**Setting switch.** `SimState.setting: "island" | "village"`, saved, default `island` for old saves and tests; `createState(seed, w, h, setting)`. The app starts `village` once VILLAGE-5 lands. The island code is deleted in its own PR after that, along with `tests/rules/world-gen.test.ts` (the old-engine parity).
+
+**Order (one PR each, game works after every step).**
+- **VILLAGE-1** `rules/village-gen.ts` + tests. Not wired.
+- **VILLAGE-2** `setting` on the state and the save, `createState` branches on it, village sites (`well`, `mine`, `cave`), `SURFACE_SPECIES` follows the setting. Tests run a village for days with the nudge-free baseline.
+- **VILLAGE-3** the villager hero, the household, the pre-built house and stocks, `neighbour` arrivals and the neighbour candidate pool.
+- **VILLAGE-4** wording and art pass (mood, dreams, director, HUD strings; terrain look for road and yard if needed).
+- **VILLAGE-5** balance run (24 seeds, all difficulties), the app starts in the village, scenario and tutorial updates.
+- **VILLAGE-6** remove the island (generator, wreck, `ashore`, castaway, the old-engine parity test).
+- Then RESCUE-4 (barge to a second village) and RESCUE-3b (end screen and `escape.over` removed).
+
+**To approve before VILLAGE-1.**
+- **Q1 Size and look:** 32x32 on the existing seven tile codes (proposed), or larger, or a new tile set first?
+- **Q2 Neighbours:** recruitable people in the houses first (proposed), or ambient villagers who live their own days from the start (needs a new actor kind, a bigger first step)?
+- **Q3 Start:** a household with a roof, a granary and tools, a working day (proposed), or a harsher start with the survival pressure of the island?
+- **Q4 Island:** keep it as a `setting` until the village is switched on (proposed), or cut it at once and rewrite the tests that use it?
