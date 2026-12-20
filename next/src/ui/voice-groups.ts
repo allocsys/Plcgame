@@ -2,11 +2,12 @@
 // stack in one long scroll fall into four collapsible groups, each with a
 // one-line status so the player sees the state without opening anything.
 // Pure: models in, plain data out; the DOM is in hud-voice.ts.
+import type { EchoModel } from "./echo-model.ts";
 import type { FoodMemoryModel } from "./food-memory-model.ts";
 import type { VoiceModel } from "./voice-model.ts";
 import type { WantsModel } from "./wants-model.ts";
 
-export type VoiceGroupId = "wants" | "stir" | "owed" | "paths";
+export type VoiceGroupId = "wants" | "echoes" | "stir" | "owed" | "paths";
 
 export interface VoiceGroup {
   id: VoiceGroupId;
@@ -28,6 +29,14 @@ function wantsGroup(wants: WantsModel, food: FoodMemoryModel | null): VoiceGroup
   const summary = !hasWants ? "Learning about food"
     : wants.restless ? "Restless" : wants.dream ? `Dream: ${wants.dream}` : `Fear: ${wants.fear}`;
   return { id: "wants", title: "What he wants", summary, attention: wants.restless };
+}
+
+// What the voice itself remembers from its hosts (ECHOES-3); not tied to
+// the current host, so it shows once anything has been banked.
+function echoesGroup(echo: EchoModel | null): VoiceGroup | null {
+  if (echo === null || !echo.any) return null;
+  const top = echo.rows.slice(0, 2).map((r) => `${r.label} ${r.level}`);
+  return { id: "echoes", title: "What it remembers", summary: top.length > 0 ? top.join(" \u00b7 ") : "What its hosts learned about food", attention: false };
 }
 
 function stirGroup(model: VoiceModel): VoiceGroup {
@@ -67,8 +76,15 @@ function pathsGroup(model: VoiceModel): VoiceGroup {
   return { id: "paths", title: "Paths and answers", summary: parts.join(" \u00b7 "), attention };
 }
 
-export function voiceGroups(model: VoiceModel, wants: WantsModel, food: FoodMemoryModel | null = null): VoiceGroup[] {
-  const groups: (VoiceGroup | null)[] = [wantsGroup(wants, food), stirGroup(model), owedGroup(model), pathsGroup(model)];
+export function voiceGroups(
+  model: VoiceModel,
+  wants: WantsModel,
+  food: FoodMemoryModel | null = null,
+  echo: EchoModel | null = null,
+): VoiceGroup[] {
+  const groups: (VoiceGroup | null)[] = [
+    wantsGroup(wants, food), echoesGroup(echo), stirGroup(model), owedGroup(model), pathsGroup(model),
+  ];
   return groups.filter((g): g is VoiceGroup => g !== null);
 }
 
