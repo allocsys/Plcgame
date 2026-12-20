@@ -21,6 +21,8 @@ import type { Difficulty } from "./difficulty.ts";
 import type { PurgerState } from "./purger.ts";
 import { cleanRival, startRival } from "./rival.ts";
 import type { RivalState } from "./rival.ts";
+import { cleanThoughtLog } from "./thought-log.ts";
+import type { ThoughtEntry } from "./thought-log.ts";
 import { cleanToneAt, toneOf } from "./tone.ts";
 import type { VoiceTone } from "./tone.ts";
 
@@ -82,10 +84,11 @@ export interface ParasiteState {
   taught: boolean; // the first thought has landed, so the lesson is over (P8-1)
   difficulty: Difficulty; // how fast the host grows wary; normal unless the player sets it (P8-2)
   echo: EchoBank; // what the voice itself learned from its hosts, per domain (ECHOES-1)
+  log: ThoughtEntry[]; // the last thoughts sent and what became of them, oldest first (PUI-3)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false, difficulty: DEFAULT_DIFFICULTY, echo: startEchoBank() };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false, difficulty: DEFAULT_DIFFICULTY, echo: startEchoBank(), log: [] };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -228,6 +231,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     taught: raw.taught === true,
     difficulty: cleanDifficulty(raw.difficulty),
     echo: cleanEchoBank(raw.echo),
+    log: cleanThoughtLog(raw.log),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),
