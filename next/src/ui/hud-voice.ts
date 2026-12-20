@@ -9,6 +9,8 @@ import { renderAnswers } from "./hud-voice-answers.ts";
 import { renderDebt } from "./hud-voice-debt.ts";
 import { renderDog } from "./hud-voice-dog.ts";
 import { renderDreams } from "./hud-voice-dream.ts";
+import { renderEchoes } from "./hud-voice-echoes.ts";
+import { echoModel } from "./echo-model.ts";
 import { renderFood } from "./hud-voice-food.ts";
 import { foodMemoryModel } from "./food-memory-model.ts";
 import { renderOvershadow } from "./hud-voice-overshadow.ts";
@@ -130,6 +132,7 @@ export function renderVoiceSheet(
       renderWants(b, state);
       renderFood(b, state);
     },
+    echoes: (b) => renderEchoes(b, state),
     stir: (b) => {
       renderSigns(b, state, onCommand, rowButton);
       renderDreams(b, state, onCommand, rowButton);
@@ -144,5 +147,5 @@ export function renderVoiceSheet(
       renderAnswers(b, state, onCommand, rowButton);
     },
   };
-  renderGroups(body, voiceGroups(model, wantsModel(state), foodMemoryModel(state)), sections);
+  renderGroups(body, voiceGroups(model, wantsModel(state), foodMemoryModel(state), echoModel(state)), sections);
 }
