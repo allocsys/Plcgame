@@ -7,6 +7,7 @@ import { BACKGROUNDS } from "../rules/companions.ts";
 import type { SimEvent } from "./events.ts";
 import type { SimState } from "./state.ts";
 import { heroOf } from "./state.ts";
+import { startVillage } from "./village-start.ts";
 
 // Character creation: only before the tale starts (step 0, no
 // companions yet), a valid sheet applied to the hero — name,
@@ -31,6 +32,7 @@ export function applyCreateCharacter(state: SimState, sheetIn: unknown,
   hero.needs.maxHp = sheetMaxHp(sheet);
   hero.needs.hp = hero.needs.maxHp;
   events.push({ type: "note", actor: hero.id,
-    text: `${hero.name}, ${sheet.age}, ${sheet.background}, wakes on the shore.` });
+    text: `${hero.name}, ${sheet.age}, ${sheet.background}, wakes in the village.` });
+  startVillage(state, events);
   return null;
 }

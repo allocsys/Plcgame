@@ -25,6 +25,11 @@ export const STAT_INFO: Readonly<Record<keyof CharStats, { name: string; info: s
   will: { name: "Willpower", info: "hunger, pain and illness hamper him less; bad news lands softer" },
 };
 export const BACKGROUND_INFO: Readonly<Record<string, { name: string; info: string }>> = {
+  farmer: { name: "Farmer", info: "Knows the fields, the seasons and what grows wild." },
+  shepherd: { name: "Shepherd", info: "Quiet on the hills, knows herbs and weather." },
+  potter: { name: "Potter", info: "Clay, kilns and patient hands." },
+  smith: { name: "Smith's help", info: "Has blown the bellows and held the tongs." },
+  woodcutter: { name: "Woodcutter", info: "Fells and splits timber for the village." },
   castaway: { name: "Castaway", info: "Nobody in particular. No special training." },
   survivalist: { name: "Survivalist", info: "Knows to boil water, cook meat and keep off the bare ground." },
   hunter: { name: "Hunter", info: "Quiet feet and a steady hand." },
@@ -51,7 +56,7 @@ export interface CharacterSheet {
   stats: CharStats;
 }
 export const defaultSheet = (): CharacterSheet => ({
-  name: "", age: AGE_DEFAULT, background: "castaway",
+  name: "", age: AGE_DEFAULT, background: "farmer",
   traits: [], stats: defaultStats(),
 });
 export const sheetSpent = (sheet: CharacterSheet): number =>
@@ -82,7 +87,7 @@ export function cleanSheet(value: unknown, forgive = true): CharacterSheet {
     name: typeof o.name === "string" ? o.name.trim().slice(0, 30) : "",
     age: clampInt(o.age, AGE_MIN, AGE_MAX, AGE_DEFAULT),
     background: typeof o.background === "string" && BACKGROUNDS[o.background]
-      ? o.background : "castaway",
+      ? o.background : "farmer",
     traits,
     stats,
   };

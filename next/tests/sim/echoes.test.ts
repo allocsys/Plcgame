@@ -106,6 +106,7 @@ test("a leap into a companion carries the fallen host's skills over", () => {
   const cap = ECHO_CAP_PER_LEVEL * state.parasite.level;
   const expected = Math.min(160 * ECHO_SHARE, cap);
   const events: SimEvent[] = [];
+  mate.x = hero.x + 0.5; mate.y = hero.y; mate.mood = 90; // close and willing, so the roll is fair
   for (let tries = 0; tries < 5 && state.parasite.adrift; tries++) {
     events.push(...run(state, 1, [{ kind: "leap", target: mate.id }]));
   }

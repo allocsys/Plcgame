@@ -57,9 +57,11 @@ const HERO: Readonly<Record<string, [number, number]>> = {
 // companion with that background of their own needs less leading.
 const LEAD_BG: Readonly<Record<string, number>> = {
   survivalist: 8, medic: 8, hunter: 5, fisher: 5, castaway: 0, office: -6,
+  farmer: 0, shepherd: 2, potter: 0, smith: 4, woodcutter: 3,
 };
 const OWN_BG: Readonly<Record<string, number>> = {
   survivalist: -4, hunter: -2, fisher: -2, medic: -2, castaway: 0, office: 3,
+  farmer: 0, shepherd: 0, potter: 1, smith: -1, woodcutter: -1,
 };
 
 // Starting relation of a companion toward a hero (either may be

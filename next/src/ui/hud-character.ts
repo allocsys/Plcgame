@@ -6,6 +6,7 @@ import {
   AGE_MAX, AGE_MIN, BACKGROUND_INFO, STAT_INFO, TRAIT_INFO, defaultSheet,
 } from "../rules/character.ts";
 import type { CharacterSheet } from "../rules/character.ts";
+import { BACKGROUNDS } from "../rules/companions.ts";
 import { sheetModel } from "./character-model.ts";
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -50,6 +51,7 @@ export function createCreationSheet(
     });
     const bg = el("select", "hud-seed");
     for (const [key, info] of Object.entries(BACKGROUND_INFO)) {
+      if (!(BACKGROUNDS[key]?.weight)) continue; // old island backgrounds stay loadable, not offered
       const opt = el("option", "", `${info.name} — ${info.info}`);
       opt.value = key;
       opt.selected = sheet.background === key;
