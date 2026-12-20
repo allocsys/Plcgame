@@ -200,7 +200,7 @@ function validateParams(
       return { params: { intensity } };
     }
     case "newcomerArrival": {
-      const arrival = given.arrival ?? "ashore";
+      const arrival = given.arrival ?? "neighbour";
       if (typeof arrival !== "string" || !Object.hasOwn(ARRIVALS, arrival)) {
         return { reason: `unknown arrival kind ${String(arrival)}` };
       }
