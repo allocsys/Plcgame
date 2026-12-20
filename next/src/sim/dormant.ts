@@ -20,7 +20,7 @@ import { XP_LEAP } from "../rules/adrift.ts";
 
 export const isDormant = (state: SimState): boolean => !!state.parasite.adrift?.dormant;
 
-// Places where daimones surface (the island's cave and spring for now).
+// Places where daimones surface (the village's well, mine and cave; old island saves keep their spring).
 export const surfaceSites = (state: SimState): EntityState[] =>
   state.entities.filter((e) => e.kind === "site" && SURFACE_SPECIES.includes(e.species ?? ""));
 

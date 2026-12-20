@@ -16,7 +16,7 @@ export const WAKE_RANGE = 3;
 export const STRANGER_MIN_STEPS = STEPS_PER_DAY;
 export const STRANGER_SPREAD_STEPS = 2 * STEPS_PER_DAY;
 // Site species where daimones surface: the village's well, mine and
-// cave. The island's spring stays listed until the island is removed.
+// cave. The island's spring stays listed so old island saves still work.
 export const SURFACE_SPECIES: readonly string[] = ["cave", "spring", "well", "mine"];
 
 export interface Dormant {
