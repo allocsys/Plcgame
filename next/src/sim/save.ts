@@ -254,6 +254,7 @@ function parseSaveInner(text: string): LoadResult {
   if (!isRecord(state.newcomer)) state.newcomer = null;
   if (state.newcomer) {
     const n = state.newcomer;
+    n.kind = "neighbour"; // old wreck/cave/ashore arrivals load as neighbours
     if (typeof n.name !== "string") n.name = "Stranger";
     if (typeof n.background !== "string") n.background = "";
     if (!Array.isArray(n.traits)) n.traits = [];

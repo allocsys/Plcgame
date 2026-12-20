@@ -96,7 +96,7 @@ test("candidate and newcomer details carry age, traits, stats", () => {
   assert.equal(candidates.length, 4);
   assert.match(candidates[0]?.detail ?? "", /Int \d/);
   state.newcomer = {
-    kind: "ashore", name: "Testa", age: 33, background: "fisher",
+    kind: "neighbour", name: "Testa", age: 33, background: "fisher",
     traits: ["loyal"],
     stats: { int: 3, intuition: 4, strength: 3, endurance: 3, dex: 3, will: 3 },
     rel: { bond: 62, respect: 55, grievance: 0, together: 0, meals: 0 },

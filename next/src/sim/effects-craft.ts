@@ -91,9 +91,6 @@ export const search: ActionEffect = (state, actor, action, events) => {
     `You search the wreck and haul out ${list}.` +
     hurt(stormy ? (siteDef("wreck")?.hurtStorm ?? 0) : (siteDef("wreck")?.hurt ?? 0),
       "A broken timber shifts and cuts you as you climb out."));
-  // Arrival hook: searching the wreck or cave may turn up a
-  // survivor (sim/companions.ts rollArrival, called by the
-  // action system after a successful search).
   return true;
 };
 

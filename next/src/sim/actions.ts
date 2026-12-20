@@ -29,7 +29,6 @@ import { companionsOf, heroOf } from "./state.ts";
 import { nearLitFire } from "./context.ts";
 import { toolDurationShare } from "../rules/tools.ts";
 import { coverFor } from "./camp.ts";
-import { rollArrival } from "./companions.ts";
 import { ACTION_EFFECTS } from "./effects.ts";
 import type { InterruptReason, SimEvent } from "./events.ts";
 import type { ActionState, ActorId, ActorState, EntityId, SimState } from "./state.ts";
@@ -183,18 +182,6 @@ export function updateActions(state: SimState, events: SimEvent[]): void {
       ? mealSnapshot(state, actor, running.actionId === "eat" ? "hunger" : "thirst")
       : null;
     const ok = effect ? effect(state, actor, running, events) : true;
-    // Arrival hook (S6-T1): searching the wreck or cave may turn
-    // up a survivor (old doact.js), rolled on the sim PRNG.
-    if (ok && running.actionId === "search" && running.targetId !== null) {
-      const site = findEntity(state, running.targetId);
-      if (site?.species === "wreck" || site?.species === "cave") {
-        if (rollArrival(state, site.species, events) && state.newcomer) {
-          events.push({ type: "note", actor: actor.id,
-            text: `${state.newcomer.name} is here — ${site.species === "wreck"
-              ? "another survivor of the wreck" : "a hermit in the cave"}, watching to see what you do.` });
-        }
-      }
-    }
     if (ok && meal) applySharedMeal(state, actor, running.actionId, meal, events);
     // An ordered job's outcome is relation (old planWorked/Failed);
     // the hero hunting themselves is conduct the party credits.

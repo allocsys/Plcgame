@@ -120,7 +120,7 @@ test("arrival newcomer: invite roll joins or counters, dismiss and leaving work"
   const state = createIslandState(7);
   const h = hero(state);
   state.newcomer = {
-    kind: "ashore", name: "Testa", age: 30, background: "fisher", traits: ["loyal"],
+    kind: "neighbour", name: "Testa", age: 30, background: "fisher", traits: ["loyal"],
     stats: { int: 3, intuition: 3, strength: 3, endurance: 3, dex: 3, will: 3 },
     rel: { bond: 60, respect: 55, grievance: 0, together: 0, meals: 0 }, mood: 55,
     x: h.x + 1, y: h.y, arrivedStep: 0, leavesStep: 36000, askWaitStep: 0, counter: false,
@@ -141,11 +141,11 @@ test("arrival newcomer: invite roll joins or counters, dismiss and leaving work"
   const companion = state.actors[1];
   assert.equal(companion?.name, "Testa");
   assert.ok(["work", "guard"].includes(companion?.stance ?? ""));
-  assert.ok(Math.abs((companion?.needs.hunger ?? 0) - 45) < 1, "arrival needs carried in");
+  assert.ok(Math.abs((companion?.needs.hunger ?? 0) - 80) < 1, "arrival needs carried in");
 
   // Dismissal and the leaving timer.
   state.newcomer = {
-    kind: "cave", name: "Hermit", age: 40, background: "survivalist", traits: [],
+    kind: "neighbour", name: "Hermit", age: 40, background: "survivalist", traits: [],
     stats: { int: 3, intuition: 3, strength: 3, endurance: 3, dex: 3, will: 3 },
     rel: { bond: 45, respect: 50, grievance: 0, together: 0, meals: 0 }, mood: 55,
     x: h.x + 1, y: h.y, arrivedStep: state.step, leavesStep: state.step + 10,
