@@ -30,6 +30,7 @@ import { answerFavor, collected, isAsking } from "./debt.ts";
 import { pooledWith } from "./hive.ts";
 import { contestLost } from "./rival.ts";
 import { notThoughtOf } from "./hunch.ts";
+import { voiceKnows } from "./lore.ts";
 import { echoFit, echoStrain } from "./echo-use.ts";
 import { inspireFit, overridden } from "./inspire-fit.ts";
 import { applyGift, applyHunch, applyInsight } from "./revelation.ts";
@@ -160,6 +161,11 @@ export function applyNudge(
   if (act.t === "make") {
     const unknown = notThoughtOf(state, actor, act.recipe);
     if (unknown) return unknown;
+  }
+  // The voice cannot inspire what it has not yet learned (CRAFT-UNKNOWN-2).
+  if (actor.id === state.actors[0]?.id && (act.t === "make" || act.t === "use") &&
+      !voiceKnows(state, act.t === "make" ? act.recipe : act.item)) {
+    return "the voice does not know this yet: watch him make it";
   }
   if (mind.strain >= STRAIN_REFUSE) {
     thought(events, actor, "My head is pounding. I can't think straight.");

@@ -27,6 +27,7 @@ import { nextFloat } from "./rng.ts";
 import { logThought } from "./thought-log.ts";
 import { trainSkill } from "./skill-xp.ts";
 import { wantsOf } from "./wants.ts";
+import { revealLore } from "./lore.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 function thought(events: SimEvent[], actor: ActorState, text: string): void {
@@ -108,6 +109,7 @@ export function applyHunch(
   const hunch = echoReveal(state, actor, def.skill, revealFit(wantsOf(actor), "hunch", recipe, fit));
   if (roll(state, actor, "hunch", hunch)) {
     actor.mind.known.push(recipe);
+    revealLore(state, recipe); // the voice sees it too (CRAFT-UNKNOWN-2)
     addSuspicion(actor.mind, HUNCH_SUSPICION);
     reply(state, actor, events, "hunch", recipe, "taken", `Wait... I think I see how a ${def.label} is made.`);
     earnXp(state, XP_HUNCH, events);

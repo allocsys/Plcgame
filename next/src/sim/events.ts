@@ -27,7 +27,7 @@ export type SimEvent =
       totalSteps: number;
       resumedSteps: number;
     }
-  | { type: "actionCompleted"; actor: ActorId; action: ActionId; target: EntityId | null }
+  | { type: "actionCompleted"; actor: ActorId; action: ActionId; target: EntityId | null; item?: string }
   | {
       type: "actionInterrupted";
       actor: ActorId;
