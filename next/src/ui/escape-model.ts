@@ -1,16 +1,14 @@
-// Escape/mood/end-screen models (S6-T1 part B): pure reads of
-// sim state for the HUD — signals seen, the ship reading, raft
-// and boat boarding choices with odds, hero mood and named
-// effects, milestones, and the ending. The HUD only renders
+// Escape/end-screen models (S6-T1 part B): pure reads of sim
+// state for the HUD — signals seen, the ship reading, raft and
+// boat boarding choices with odds, milestones, and the ending
+// (hero mood moved to mood-model.ts, the creation sheet to
+// character-model.ts). The HUD only renders
 // these and sends commands back.
 
-import { defaultSheet, sheetPointsLeft, sheetProblem } from "../rules/character.ts";
-import type { CharacterSheet } from "../rules/character.ts";
 import { MILESTONE_ORDER, nextMilestones } from "../rules/dreams.ts";
 import {
   ESCAPE_SIGNALS, endingText, raftCapacity, shipHint,
 } from "../rules/escape.ts";
-import { activeEffects, effectDef, moodBandFx } from "../rules/mood.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import { weatherCodeAtStep } from "../rules/weather.ts";
 import { buildingNear } from "../sim/camp.ts";
@@ -18,7 +16,7 @@ import { raftCandidates, raftEntity, rescueCandidates } from "../sim/escape.ts";
 import type { BoardCandidate } from "../sim/escape.ts";
 import { raftLoad } from "../sim/voyage.ts";
 import { raftLostOdds, raftOdds } from "../rules/escape.ts";
-import type { ActorState, SimState } from "../sim/state.ts";
+import type { SimState } from "../sim/state.ts";
 import { heroOf, livingParty } from "../sim/state.ts";
 
 export interface EscapeModel {
@@ -79,29 +77,6 @@ export function escapeModel(state: SimState): EscapeModel {
   };
 }
 
-export interface MoodModel {
-  value: number;
-  band: string;
-  effects: { kind: string; label: string; good: boolean; why: string; ticksLeft: number }[];
-  lastRest: number | null;
-}
-
-export function moodModel(state: SimState, actor: ActorState): MoodModel {
-  return {
-    value: Math.round(actor.mood),
-    band: moodBandFx(actor.mood).kind,
-    effects: activeEffects(actor.effects, state.step).map((e) => {
-      const def = effectDef(e.kind);
-      return {
-        kind: e.kind, label: def?.label ?? e.kind, good: def?.good ?? true,
-        why: def?.why ?? "",
-        ticksLeft: Math.max(0, Math.ceil((e.untilStep - state.step) / 750)),
-      };
-    }),
-    lastRest: actor.lastRest,
-  };
-}
-
 export interface EndModel {
   title: string;
   lines: string[];
@@ -114,14 +89,4 @@ export function endModel(state: SimState): EndModel | null {
   if (!state.escape.over || !ending) return null;
   const text = endingText(ending);
   return { title: text.title, lines: text.lines, day: ending.day, via: ending.via };
-}
-
-// Character creation sheet model: points and problem live.
-export interface SheetModel {
-  sheet: CharacterSheet;
-  pointsLeft: number;
-  problem: string | null;
-}
-export function sheetModel(sheet: CharacterSheet = defaultSheet()): SheetModel {
-  return { sheet, pointsLeft: sheetPointsLeft(sheet), problem: sheetProblem(sheet) };
 }

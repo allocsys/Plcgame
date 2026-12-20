@@ -12,8 +12,9 @@ import {
   awardMilestone, cleanMilestones, nextMilestones, pickDream,
   pickOmen, prophecyAccuracy,
 } from "../../src/rules/dreams.ts";
+import { cureSaltNeeded, dryRate } from "../../src/rules/drying.ts";
 import {
-  cureSaltNeeded, dryRate, endingText, mirrorOdds, mirrorSky,
+  endingText, mirrorOdds, mirrorSky,
   raftCapacity, raftLostOdds, raftOdds, shipDay, shipHint,
 } from "../../src/rules/escape.ts";
 import {

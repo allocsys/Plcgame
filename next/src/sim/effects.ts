@@ -47,6 +47,7 @@ import {
 import { benchNear, fireLevelNear } from "./camp.ts";
 import { BUILD_EFFECTS } from "./effects-build.ts";
 import { ESCAPE_EFFECTS } from "./effects-escape.ts";
+import { STORES_EFFECTS } from "./effects-stores.ts";
 import { inspect, repair, search } from "./effects-craft.ts";
 import { chop, dig, fish, forage, gather, hunt } from "./effects-gather.ts";
 import { rollPlain, wearTools } from "./effects-roll.ts";
@@ -236,6 +237,7 @@ export const ACTION_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   ...GEAR_EFFECTS,
   ...BUILD_EFFECTS,
   ...ESCAPE_EFFECTS,
+  ...STORES_EFFECTS,
   search,
   repair,
   inspect,

@@ -16,7 +16,8 @@ import type { ActorState, EntityState, SimState } from "../../src/sim/state.ts";
 import { allocateId, createState, makeEntity } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import { craftModel } from "../../src/ui/craft-model.ts";
-import { endModel, escapeModel, moodModel } from "../../src/ui/escape-model.ts";
+import { endModel, escapeModel } from "../../src/ui/escape-model.ts";
+import { moodModel } from "../../src/ui/mood-model.ts";
 
 function hero(state: SimState): ActorState {
   const actor = state.actors[0] as ActorState;

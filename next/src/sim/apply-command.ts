@@ -21,7 +21,7 @@ import { beginOvershadow } from "./overshadow.ts";
 import { applySign } from "./signs.ts";
 import { applyDogErrand } from "./dog-host.ts";
 import { applyDiscoveryLines, applyDiscover } from "./discovery.ts";
-import { applyBoardRescue, applyCreateCharacter, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
+import { applyCreateCharacter } from "./character-commands.ts"; import { applyBoardRescue, applyDismissRescue, applyLaunch } from "./escape-commands.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";

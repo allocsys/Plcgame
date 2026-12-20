@@ -26,6 +26,7 @@ import { updateParty } from "./party-turn.ts";
 import { applyNarrate, updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
 import { dailyExtremes, expireCrisis } from "./crisis.ts";
+import { updateDrying } from "./drying.ts";
 import { updateEscape } from "./escape.ts";
 import { updateMind } from "./mind.ts";
 import { updateCarrierMinds } from "./carrier-mind.ts";
@@ -77,6 +78,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateRelations(state, events);
   updatePartyCare(state, events);
   updateMood(state, events);
+  updateDrying(state, events);
   updateEscape(state, events);
   dailyExtremes(state, events);
   expireCrisis(state, events);

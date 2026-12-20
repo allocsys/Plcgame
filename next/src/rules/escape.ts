@@ -1,6 +1,5 @@
-// Drying, curing, raft and rescue numbers, ported from
-// engine/items/food.js + spoilage.js (racks), acts-escape.js
-// (salt/cure), engine/items/raft.js, engine/world/ship.js and
+// Raft and rescue numbers, ported from
+// engine/items/raft.js, engine/world/ship.js and
 // engine/actors/rescue.js (S6-T1 part B). Pure: the sim owns
 // entities, rolls and endings; weather/seed facts arrive as
 // plain inputs. Durations in old ticks unless named Steps.
@@ -9,27 +8,6 @@ import { ADRIFT_CAUSE } from "./adrift.ts";
 import { clamp } from "./bonds.ts";
 import { FOOD, itemDef } from "./items.ts";
 import { seeded } from "./weather.ts";
-
-// ---- Drying racks and salt curing ----
-export const DRY_TICKS = 24; // a day on the rack at rate 1
-export const SMOKE_TICKS = 8; // beside a fire, three times as fast
-export const RACK_BATCH_MAX = 4; // batches hanging on one rack
-export const SALT_YIELD = 2; // salt from one seawater boil
-export const CURE_PER_SALT = 3; // portions one salt cures
-export const cureSaltNeeded = (raw: number): number =>
-  raw > 0 ? Math.ceil(raw / CURE_PER_SALT) : 0;
-
-// How fast a hanging batch dries this tick (old tick.js): a fire
-// beside the rack smokes it (a firepit half again as fast),
-// otherwise the weather's dry rate, doubled by sun on sand,
-// capped. Rain and drizzle pause it (dry rate 0).
-export function dryRate(opts: {
-  weatherDry: number; sunny: boolean; onSand: boolean;
-  smokeFire: boolean; firepit: boolean;
-}): number {
-  if (opts.smokeFire) return (DRY_TICKS / SMOKE_TICKS) * (opts.firepit ? 1.5 : 1);
-  return Math.min(2.5, opts.weatherDry * (opts.sunny && opts.onSand ? 2 : 1));
-}
 
 // ---- The raft ----
 export const RAFT_PARTS = 3; // bench-made parts for a raft of two
