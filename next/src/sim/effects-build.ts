@@ -324,5 +324,6 @@ export const BUILD_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   lookout: buildEffect("lookout", "You raise a lookout platform on lashed poles."),
   garden: buildEffect("garden", "You clear a garden plot and fence it with sticks and leaves."),
   bench: buildEffect("bench", "You build a workbench: a flat top on stout legs, with room to work."),
+  kiln: buildEffect("kiln", "You stack clay bricks into a squat kiln, with a firebox below and a vent above."),
   hut, expand, insulate, hearth, stash, retrieve, plant, harvest, climb,
 };

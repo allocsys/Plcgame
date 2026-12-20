@@ -23,6 +23,7 @@ import {
 } from "../rules/actions.ts";
 import { takeStock, thinnedShare } from "../rules/entities.ts";
 import { FIRE_BURN_STEPS, TORCH_STEPS, WOOD, canStokeFuel, stokedFuelSteps } from "../rules/fire.ts";
+import { KILN_BRICK_MULT } from "../rules/buildings.ts";
 import { itemDef } from "../rules/items.ts";
 import {
   SEASONS,
@@ -44,7 +45,7 @@ import { garmentDef } from "../rules/gear.ts";
 import {
   garmentMake, hasTool, toolChanceBonus, toolDef, toolPlentyBonus, useTool,
 } from "../rules/tools.ts";
-import { benchNear, fireLevelNear } from "./camp.ts";
+import { benchNear, fireLevelNear, kilnNear } from "./camp.ts";
 import { BUILD_EFFECTS } from "./effects-build.ts";
 import { ESCAPE_EFFECTS } from "./effects-escape.ts";
 import { STORES_EFFECTS } from "./effects-stores.ts";
@@ -174,7 +175,8 @@ const make: ActionEffect = (state, actor, action, events) => {
     // Grinding remedies teaches medicine; treat alone needs a patient (todo #17).
     trainSkill(state, actor, "medicine", MAKE_MEDICINE_XP, events);
   }
-  addItem(state, actor, item, def.yields ?? 1, events);
+  const fired = item === "bricks" && kilnNear(state, actor) ? KILN_BRICK_MULT : 1;
+  addItem(state, actor, item, (def.yields ?? 1) * fired, events);
   return true;
 };
 

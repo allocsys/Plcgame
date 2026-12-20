@@ -304,7 +304,7 @@ const CRAFT_ACTIONS: Readonly<Record<string, string>> = {
   insulate: "insulate", storage: "storage", stash: "stash",
   retrieve: "retrieve", firepit: "firepit", hearth: "hearth",
   lookout: "lookout", climb: "climb", garden: "garden",
-  plant: "plant", harvest: "harvest", bench: "bench",
+  plant: "plant", harvest: "harvest", bench: "bench", kiln: "kiln",
   bed: "bed", dry: "dry", collect: "collect", salt: "salt",
   cure: "cure", raft: "raft",
   enlarge: "enlarge", launch: "launch",
