@@ -15,7 +15,7 @@ const LABEL: Record<SourceId, string> = {
   farther: "Foraging farther out",
   fish: "Fishing",
   hunt: "Hunting",
-  trap: "Traps",
+  trap: "Trapping",
   garden: "The garden",
 };
 
