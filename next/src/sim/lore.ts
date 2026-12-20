@@ -7,6 +7,7 @@
 // the hero and his companions are never held back.
 
 import { knowing, loreName, reveal, sight, BUILDING_OF_WORK, BUILT_ACTS, WORK_ACTS } from "../rules/lore.ts";
+import type { Knowing } from "../rules/lore.ts";
 import { TOOL_FOR, toolKnown } from "../rules/tools.ts";
 import { buildingNear } from "./camp.ts";
 import type { SimEvent } from "./events.ts";
@@ -54,9 +55,15 @@ export function revealLore(state: SimState, id: string): void {
   reveal(state.parasite.lore, id);
 }
 
-// Whether the voice may inspire this id. Held back only in a real game
-// (heroAuto); water is never held back.
+// How well the voice knows this id. In a real game (heroAuto) it starts
+// knowing nothing; water is always known. Elsewhere (scenarios, tests)
+// everything is known so nothing is hidden.
+export function voiceKnowing(state: SimState, id: string): Knowing {
+  if (!state.heroAuto || id === "water") return "known";
+  return knowing(state.parasite.lore, id, state.parasite.level);
+}
+
+// Whether the voice may inspire this id: only what it fully knows.
 export function voiceKnows(state: SimState, id: string): boolean {
-  return !state.heroAuto || id === "water" ||
-    knowing(state.parasite.lore, id, state.parasite.level) === "known";
+  return voiceKnowing(state, id) === "known";
 }

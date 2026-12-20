@@ -61,3 +61,9 @@
 #hud[data-sheet="craft"] .hud-sheet { max-height: 72dvh; }
 /* Row icon on the Craft and Bag sheets (ui/craft-icons.ts). */
 .hud-icon { flex: none; width: 30px; text-align: center; font-size: 22px; line-height: 1; }
+
+/* Things the voice has not understood yet (CRAFT-UNKNOWN-3): dim rows,
+   a darkened glyph; the unknown ones carry the question mark. */
+.hud-craft-hidden { opacity: 0.85; }
+.hud-craft-hidden.unknown .hud-icon { filter: grayscale(1) brightness(0.55); }
+.hud-craft-hidden .hud-row-sub { font-size: 12px; }

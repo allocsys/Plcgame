@@ -1,5 +1,6 @@
 // Turns the cue model into small signals: a pulse on the Voice tab for an
-// answered thought or a level-up, a pulse on the mind gauge when he grows
+// answered thought or a level-up, a gold pulse on the Craft tab when the
+// voice learns a thing, a pulse on the mind gauge when he grows
 // warier, and a toast line for the rare moments worth words. The first
 // look after a load only records a baseline, so a saved game never
 // replays old cues. DOM work is left to the callbacks.
@@ -9,7 +10,7 @@ import type { PulseTone } from "./hud-tabs.ts";
 import type { SimState } from "../sim/state.ts";
 
 export interface CueTargets {
-  tab(tone: PulseTone): void;
+  tab(tone: PulseTone, name?: string): void;
   eye(): void;
   say(line: string): void;
 }
@@ -30,6 +31,9 @@ export function createCues(targets: CueTargets): Cues {
         else if (cue.kind === "level") {
           targets.tab("level");
           targets.say(cue.line);
+        } else if (cue.kind === "learn") {
+          targets.tab("level", "craft");
+          if (cue.line) targets.say(cue.line);
         } else {
           targets.eye();
           if (cue.line) targets.say(cue.line);
