@@ -141,7 +141,7 @@ export function renderJournal(
   const input = el("input", "hud-seed");
   input.type = "text";
   input.maxLength = 200;
-  input.placeholder = "Say something to the island…";
+  input.placeholder = "Say something to the village…";
   input.setAttribute("aria-label", "Say something");
   const send = (): void => {
     const text = input.value.trim();

@@ -63,7 +63,7 @@ function recentLine(event: SimEvent): string | null {
     case "narration": return event.text;
     case "beatFired": return event.narration || null;
     case "actorDied": return `Someone died (${event.cause}).`;
-    case "newcomerArrived": return `${event.name} arrived on the island.`;
+    case "newcomerArrived": return `${event.name} arrived in the village.`;
     case "companionJoined": return `${event.name} joined the party.`;
     case "companionLeft": return `${event.name} left the party.`;
     case "fireLit": return "A fire was lit.";

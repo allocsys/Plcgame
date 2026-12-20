@@ -242,7 +242,7 @@ export function resolveCrisis(
 
 const WARNING_TEXT: Readonly<Record<CrisisKind, (name: string) => string>> = {
   theft: (name) => `${name} has been eyeing the stores and counting shares aloud. Supplies may go missing — confront them, share, or let it go.`,
-  desertion: (name) => `${name} packs and repacks their bag and talks about the far side of the island. They may desert — confront them, share, or let them go.`,
+  desertion: (name) => `${name} packs and repacks their bag and talks about the road to the next village. They may desert — confront them, share, or let them go.`,
   mutiny: (name) => `${name} is done taking orders and is sounding out the party. A mutiny is brewing — confront them, share, or let them go.`,
 };
 
