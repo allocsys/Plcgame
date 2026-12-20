@@ -53,7 +53,7 @@ export function renderMenuSheet(
   rowButton: RowButton,
   rebuild: () => void,
 ): void {
-  body.append(el("p", "hud-empty", `Island seed ${state.seed} · Autosaves every 30 s`));
+  body.append(el("p", "hud-empty", `World seed ${state.seed} · Autosaves every 30 s`));
   const seedRow = el("div", "hud-row");
   const seedInput = el("input", "hud-seed") as HTMLInputElement;
   seedInput.type = "number";
