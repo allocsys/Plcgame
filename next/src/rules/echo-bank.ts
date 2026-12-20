@@ -15,7 +15,7 @@ export const ECHO_DOMAINS = [
 ] as const;
 export type EchoDomain = (typeof ECHO_DOMAINS)[number];
 
-export const BANK_SHARE = 0.2; // share of a host's new skill xp that is banked
+export const BANK_SHARE = 0.1; // share of a host's new skill xp that is banked
 export const BANK_CAP = 150; // most xp a domain can hold
 // Bank xp at which a domain reaches echo level 1, 2, 3...
 export const ECHO_LEVEL_AT: readonly number[] = [10, 30, 60, 100, 140];
