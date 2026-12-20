@@ -63,6 +63,8 @@ export interface CraftRow {
   unthought: boolean;
 }
 
+const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 function costChips(cost: Record<string, number>, inv: Record<string, number>): CostChip[] {
   return Object.entries(cost).map(([item, need]) => ({
     item,
@@ -92,7 +94,7 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
   for (const [tool, def] of Object.entries(TOOLS)) {
     const uses = actor.tools[tool];
     if (uses === undefined || uses === 0) {
-      entries.push({ recipe: tool, name: `${uses === 0 ? "Remake" : "Make"} ${def.name}`, cost: def.make });
+      entries.push({ recipe: tool, name: uses === 0 ? `${cap(def.name)} (broken)` : cap(def.name), cost: def.make });
     } else {
       const mend = repairCost(actor.tools, tool);
       if (mend) entries.push({ recipe: `repair:${tool}`, name: `Mend ${def.name}`, cost: mend });
@@ -104,33 +106,33 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
   const buildEntries: { recipe: string; name: string; cost: Record<string, number> }[] = [
     { recipe: "shelter", name: "Shelter", cost: BUILDINGS.shelter?.make ?? {} },
     { recipe: "rack", name: "Drying rack", cost: BUILDINGS.rack?.make ?? {} },
-    { recipe: "hut", name: "Upgrade shelter to a hut", cost: BUILDINGS.hut?.make ?? {} },
-    { recipe: "expand", name: "Expand tent (sleep more)",
+    { recipe: "hut", name: "Hut (upgrades the shelter)", cost: BUILDINGS.hut?.make ?? {} },
+    { recipe: "expand", name: "Larger tent (sleeps more)",
       cost: TENT_EXPAND[(shelter?.cap ?? 1) + 1] ?? {} },
-    { recipe: "insulate", name: "Insulate tent",
+    { recipe: "insulate", name: "Insulated tent",
       cost: TENT_INSULATE[shelter?.ins ?? 0]?.make ?? {} },
-    { recipe: "storage", name: "Build a storage pit", cost: BUILDINGS.storage?.make ?? {} },
+    { recipe: "storage", name: "Storage pit", cost: BUILDINGS.storage?.make ?? {} },
     { recipe: "stash", name: "Stash food in the pit", cost: {} },
     { recipe: "retrieve", name: "Fetch stored food", cost: {} },
-    { recipe: "firepit", name: "Build a stone firepit", cost: BUILDINGS.firepit?.make ?? {} },
-    { recipe: "hearth", name: "Upgrade fireplace",
+    { recipe: "firepit", name: "Stone firepit", cost: BUILDINGS.firepit?.make ?? {} },
+    { recipe: "hearth", name: "Better fireplace",
       cost: FIRE_LEVELS[(pit?.level ?? 1) + 1]?.make ?? {} },
-    { recipe: "lookout", name: "Build a lookout platform", cost: BUILDINGS.lookout?.make ?? {} },
+    { recipe: "lookout", name: "Lookout platform", cost: BUILDINGS.lookout?.make ?? {} },
     { recipe: "climb", name: "Climb the lookout", cost: {} },
-    { recipe: "garden", name: "Build a garden plot", cost: BUILDINGS.garden?.make ?? {} },
+    { recipe: "garden", name: "Garden plot", cost: BUILDINGS.garden?.make ?? {} },
     { recipe: "plant", name: "Plant berries", cost: { berries: 2 } },
     { recipe: "harvest", name: "Harvest the garden", cost: {} },
-    { recipe: "bench", name: "Build a workbench", cost: BUILDINGS.bench?.make ?? {} },
+    { recipe: "bench", name: "Workbench", cost: BUILDINGS.bench?.make ?? {} },
     // Drying/curing, bed, raft, rescue (S6-T1 part B).
-    { recipe: "bed", name: "Make a bed of leaves", cost: { leaves: 4 } },
+    { recipe: "bed", name: "Bed of leaves", cost: { leaves: 4 } },
     { recipe: "dry", name: "Hang raw food to dry", cost: {} },
     { recipe: "collect", name: "Collect dried food", cost: {} },
     { recipe: "salt", name: "Boil seawater for salt", cost: {} },
     { recipe: "cure", name: "Salt raw food", cost: {} },
     { recipe: "signal", name: "Light a signal fire", cost: { wood: WOOD.signal } },
     { recipe: "flash", name: "Flash the signal mirror", cost: {} },
-    { recipe: "raft", name: "Assemble / mend the raft", cost: { raftpart: 3 } },
-    { recipe: "enlarge", name: "Enlarge the raft (room for three)",
+    { recipe: "raft", name: "Raft (assemble or mend)", cost: { raftpart: 3 } },
+    { recipe: "enlarge", name: "Larger raft (room for three)",
       cost: { raftpart: 2, rope: 1 } },
   ];
   entries.push(...buildEntries);
