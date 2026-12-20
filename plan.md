@@ -420,9 +420,11 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 
 **Where daimones surface.** In the village, at a well, a mine and a cave. All three.
 
+**Hero (decided).** The hero is a villager with a household and neighbours.
+
 **Open.**
 - The era list after the early Roman era, and how far it goes.
 - What the village needs in place of the island world generator, the start, and the hero's role (villager, household, neighbours).
-- How rescue code is removed (`rules/escape.ts` endings, ships, signals, mirror, boat, rescue prompts, escape HUD) and what stays (raft and voyage may not apply to a village).
-- What the rival voice (another daimon) does in the new setting.
-- How an era change is shown to the player and what carries across it.
+- How rescue code is removed: audited in `docs/rescue-audit.md`, removal PRs follow it. Two decisions are waiting there (what happens when the hero dies and no host is found, and whether raft and voyage are cut).
+- Rival daimones are daimones with a different agenda. Their agendas are not decided.
+- How an era change is shown to the player and what carries across it: not decided.
