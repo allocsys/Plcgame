@@ -158,6 +158,9 @@ const make: ActionEffect = (state, actor, action, events) => {
   if (def.bench && !benchNear(state, actor)) {
     return fail(actor, action, events, `${def.name} needs a workbench: stand at one to make it.`);
   }
+  if (def.kiln && !kilnNear(state, actor)) {
+    return fail(actor, action, events, `${def.name} is fired in a kiln: stand at one to make it.`);
+  }
   if (def.mortar && !hasTool(actor.tools, "mortar")) {
     return fail(actor, action, events, `You need a mortar to grind ${def.name.toLowerCase()}.`);
   }

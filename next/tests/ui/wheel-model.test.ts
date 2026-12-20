@@ -165,7 +165,8 @@ test("hunch wheel: recipes he has not thought of, nearest first, then Back; none
   const wheel = hunchWheel(hero, root);
   const ids = wheel.items.map((i) => i.id);
   assert.equal(ids[ids.length - 1], "back");
-  assert.equal(ids.length, GATED_RECIPES.length + 1);
+  assert.equal(ids.length, GATED_RECIPES.length, "every recipe but iron (it waits on the kiln), plus Back");
+  assert.ok(!ids.includes("hunch-iron"));
   assert.ok(ids.indexOf("hunch-mortar") > ids.indexOf("hunch-spear"), "the mortar is a bigger stretch");
   assert.deepEqual(wheel.items.find((i) => i.id === "hunch-spear")?.command,
     { kind: "nudge", actor: hero.id, nudge: "hunch", recipe: "spear" });

@@ -7,7 +7,7 @@
 import { SKILLS, SKILL_MAX_LEVEL, skillLevelFromXp } from "../rules/actions.ts";
 import { STAT_KEYS } from "../rules/bonds.ts";
 import { effectsOf } from "../rules/branches.ts";
-import { GATED, GATED_RECIPES, HUNCH_SUSPICION, closeness, hunchFit } from "../rules/hunch.ts";
+import { GATED, HUNCH_SUSPICION, closeness, hunchFit, plantable } from "../rules/hunch.ts";
 import type { StrainBand } from "../rules/mind.ts";
 import {
   STRAIN_REFUSE, acceptChance, nudgeCost, openness, stageOf, strainBand,
@@ -113,8 +113,7 @@ export function brainModel(state: SimState): BrainModel {
       };
     });
 
-  const hunch: BrainNode[] = GATED_RECIPES
-    .filter((recipe) => !mind.known.includes(recipe))
+  const hunch: BrainNode[] = plantable(mind.known)
     .map((recipe) => ({ recipe, close: closeness(recipe, hero.stats, hero.skillXp, hero.inv) }))
     .sort((a, b) => b.close - a.close)
     .slice(0, NODE_MAX)

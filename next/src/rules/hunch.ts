@@ -16,6 +16,7 @@ export interface GatedDef {
   mats: Readonly<Record<string, number>>; // what in his pack nudges the idea
   base: number; // closeness from nothing at all
   day: number; // game day by which he thinks of it unaided
+  after?: string; // a recipe he must already know first (plan.md 16)
 }
 
 export const GATED: Readonly<Record<string, GatedDef>> = {
@@ -27,6 +28,7 @@ export const GATED: Readonly<Record<string, GatedDef>> = {
   // makes the village faster; unaided he gets there late.
   hoe: { label: "hoe", skill: "building", mats: { wood: 2, stones: 1 }, base: 0.15, day: 12 },
   kiln: { label: "kiln", skill: "building", mats: { bricks: 6, clay: 2 }, base: 0.1, day: 14 },
+  iron: { label: "bar of iron", skill: "crafting", mats: { ore: 2, wood: 2 }, base: 0.1, day: 18, after: "kiln" },
 };
 
 export const GATED_RECIPES: readonly string[] = Object.keys(GATED);
@@ -72,6 +74,17 @@ export const HUNCH_SUSPICION = 5;
 export function discoversUnaided(recipe: string, close: number, day: number): boolean {
   const def = gatedDef(recipe);
   return !!def && (close >= NATURAL_AT || day >= def.day);
+}
+
+// Whether the recipe it waits on (if any) is already known.
+export function prerequisiteKnown(recipe: string, known: readonly string[]): boolean {
+  const after = gatedDef(recipe)?.after;
+  return !after || known.includes(after);
+}
+
+// The gated recipes the voice could plant now: not known, prerequisite known.
+export function plantable(known: readonly string[]): string[] {
+  return GATED_RECIPES.filter((recipe) => !known.includes(recipe) && prerequisiteKnown(recipe, known));
 }
 
 // Save backfill: only gated recipe ids survive, once each.

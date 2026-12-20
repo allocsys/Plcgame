@@ -59,6 +59,9 @@ export const isWaterSite = (species: string | null | undefined): boolean =>
 export const isStoneSite = (species: string | null | undefined): boolean =>
   species === "cave" || species === "mine";
 
+// Gathering at the mine turns up iron ore this often (plan.md 16, rung 3).
+export const MINE_ORE_CHANCE = 0.4;
+
 export const SITE_KINDS: readonly IslandSite[] = ["wreck", "cave", "spring"];
 
 export function siteDef(kind: string | null | undefined): SiteDef | undefined {

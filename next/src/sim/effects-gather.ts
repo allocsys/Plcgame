@@ -4,6 +4,7 @@
 import { animalDef, boarChargeOdds } from "../rules/animals.ts";
 import { MELEE_HUNT_FIGHT_XP, haul } from "../rules/actions.ts";
 import { HUNT_REACH } from "../rules/entities.ts";
+import { MINE_ORE_CHANCE } from "../rules/sites.ts";
 import { hasTool } from "../rules/tools.ts";
 import { SEASONS, seasonAtStep } from "../rules/weather.ts";
 import { afterTake, fleeFrom, isAnimal } from "./animals.ts";
@@ -78,6 +79,10 @@ export const gather: ActionEffect = (state, actor, action, events) => {
   if (!roll.ok) return fail(actor, action, events, "You find no stones worth carrying.");
   const n = haul(2 + Math.floor(nextFloat(state) * 2), roll.plenty) + roll.bonus;
   addItem(state, actor, "stones", n, events);
+  const site = action.targetId !== null ? findEntity(state, action.targetId) : undefined;
+  if (site?.kind === "site" && site.species === "mine" && nextFloat(state) < MINE_ORE_CHANCE) {
+    addItem(state, actor, "ore", 1, events);
+  }
   return true;
 };
 
