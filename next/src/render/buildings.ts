@@ -338,7 +338,7 @@ function paintBuilding(
     case "lookout": drawLookout(x, p, s); return;
     case "garden": drawGarden(x, p, s, look); return;
     case "bench": drawBench(x, p, s); return;
-    case "kiln": case "wellhouse": drawVillage(x, p, s, t, kind); return;
+    case "kiln": case "wellhouse": case "mill": drawVillage(x, p, s, t, kind); return;
     case "rack": drawRack(x, p, s, look); return;
     case "bed": drawBed(x, p, s); return;
     case "raft": drawRaft(x, p, s, look); return;
@@ -348,7 +348,7 @@ function paintBuilding(
 }
 
 export const BUILDING_DRAW_KINDS: readonly string[] = [
-  "shelter", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "rack", "site", "bed", "raft",
+  "shelter", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "rack", "site", "bed", "raft",
 ];
 
 // Still life: paint each look once to a sprite, blit per frame

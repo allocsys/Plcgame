@@ -23,7 +23,7 @@ export type EntityKind =
   | "tree" | "bush" | "rocks" | "water" | "swamp" | "campfire" | "item" | "animal"
   | "trap" | "dog" | "predator"
   // Buildings and exploration sites (S6-T1).
-  | "shelter" | "rack" | "storage" | "firepit" | "lookout" | "garden" | "bench" | "kiln" | "wellhouse"
+  | "shelter" | "rack" | "storage" | "firepit" | "lookout" | "garden" | "bench" | "kiln" | "wellhouse" | "mill"
   | "site";
 
 // Stock capacity and regrowth (old ticks per unit back), per act.
@@ -323,6 +323,8 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
       return [{ action: "inspect", label: "Kiln" }];
     case "wellhouse":
       return [{ action: "inspect", label: "Well-house" }];
+    case "mill":
+      return [{ action: "inspect", label: "Mill" }];
     case "site": {
       // Tap does the obvious thing (old tiles.js): spring drink,
       // wreck/cave search; long press lists the rest.

@@ -36,6 +36,7 @@ export const BUILDINGS: Readonly<Record<string, BuildingDef>> = {
   garden: { name: "garden plot", icon: "garden", make: { wood: 3, leaves: 3 }, max: 3, ground: ["G", "F", "H"], info: "plant 2 berries, harvest about 5 after about three days; rain and summer hurry growth, cold, storm and winter slow it" },
   bench: { name: "workbench", icon: "bench", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "advanced tools and arrows are made and mended standing at it" },
   wellhouse: { name: "well-house", icon: "wellhouse", make: { stones: 10, planks: 4 }, max: 1, ground: ["G", "S", "H"], info: "built beside the well: a cool cellar, so food kept in the village goes off a third slower" },
+  mill: { name: "mill", icon: "mill", make: { stones: 8, planks: 2 }, max: 1, ground: ["G", "S", "H"], info: "a hand quern on a stone bed: grain ground standing at it gives twice the flour; with a hoe and seed grain the fields can be sown to grain" },
   kiln: { name: "kiln", icon: "kiln", make: { bricks: 6, clay: 2 }, max: 1, ground: ["G", "S", "H"], info: "clay fired standing at it gives twice the bricks; the first step toward ore and iron" },
 };
 
@@ -46,7 +47,7 @@ export function buildingDef(id: string): BuildingDef | undefined {
 // Building entity kinds in the sim (hut upgrades a shelter in
 // place, so it has no kind of its own).
 export const BUILDING_KINDS: readonly string[] = [
-  "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse",
+  "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill",
 ];
 
 // A bed of leaves (old acts-stores bed, clothing.js BED): 4
@@ -102,6 +103,12 @@ export const STORE_RATE = 0.5; // stored food ages at this share of the pack rat
 export const GROW_TICKS = 72;
 export const GARDEN_YIELD = 5;
 export const PLANT_BERRIES = 2;
+// Grain (plan.md 16, rung 5): sown once a mill stands, with a hoe in hand
+// and seed grain in the pack; slower to ripen than berries, a smaller share
+// of the berry yield per portion but kept, ground and baked.
+export const PLANT_GRAIN = 2;
+export const GRAIN_GROW_TICKS = 96;
+export const GRAIN_YIELD_SHARE = 0.8;
 export const OVERRIPE_TICKS = 96;
 // A hoe in hand adds this many portions at harvest (plan.md 16, rung 1).
 export const HOE_BONUS = 2;

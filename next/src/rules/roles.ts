@@ -55,7 +55,7 @@ export const ACT_ROLE: Readonly<Record<string, Role>> = {
   forage: "forager", gather: "forager",
   chop: "builder", make: "builder", repair: "builder",
   shelter: "builder", firepit: "builder", rack: "builder", storage: "builder",
-  bench: "builder", garden: "builder", lookout: "builder", kiln: "builder", wellhouse: "builder",
+  bench: "builder", garden: "builder", lookout: "builder", kiln: "builder", wellhouse: "builder", mill: "builder",
   hut: "builder", expand: "builder", insulate: "builder",
   cook: "cook", salt: "cook", cure: "cook",
   treat: "medic",
@@ -65,7 +65,7 @@ export const ACT_ROLE: Readonly<Record<string, Role>> = {
 };
 // Raising a camp goal: only builders do it when stubborn or proud.
 export const BUILD_ACTS: readonly string[] = [
-  "shelter", "firepit", "rack", "storage", "bench", "garden", "lookout", "kiln", "wellhouse",
+  "shelter", "firepit", "rack", "storage", "bench", "garden", "lookout", "kiln", "wellhouse", "mill",
 ];
 
 export const ROLE_IN = 10; // the role's own acts

@@ -26,7 +26,7 @@ export const HOUSEHOLD_SIZE = 1;
 export const HOUSE = { cap: 3, ins: 1 } as const;
 
 // The basic start: what any household would have on a shelf, no surplus.
-export const START_PACK: Readonly<Record<string, number>> = { wood: 3, dried: 2, pot: 1 };
+export const START_PACK: Readonly<Record<string, number>> = { wood: 3, dried: 2, pot: 1, grain: 2 };
 export const START_TOOLS: Readonly<Record<string, number>> = { axe: 30, knife: 40 };
 export const KIN_PACK: Readonly<Record<string, number>> = { wood: 2, dried: 1 };
 export const KIN_TOOLS: Readonly<Record<string, number>> = { knife: 40 };

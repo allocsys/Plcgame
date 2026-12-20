@@ -86,7 +86,8 @@ export function updateCamp(state: SimState, events: SimEvent[]): void {
         e.plantedStep = -1;
         e.doneStep = -1;
         events.push({ type: "note", actor: null,
-          text: "The berries in your garden plot have rotted on the bush." });
+          text: e.item === "grain" ? "The grain in your garden plot has rotted standing." : "The berries in your garden plot have rotted on the bush." });
+        e.item = null;
         continue;
       }
       const wasRipe = state.step - 1 >= e.doneStep;
@@ -95,7 +96,7 @@ export function updateCamp(state: SimState, events: SimEvent[]): void {
       }
       if (!wasRipe && state.step >= e.doneStep) {
         events.push({ type: "note", actor: null,
-          text: "Berries are ripe in your garden plot." });
+          text: e.item === "grain" ? "Grain is ripe in your garden plot." : "Berries are ripe in your garden plot." });
       }
     }
     if (e.kind === "storage" && e.stored.length) {

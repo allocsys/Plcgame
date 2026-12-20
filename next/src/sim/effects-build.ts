@@ -5,7 +5,7 @@
 // its context on completion, as every effect does.
 
 import {
-  GROW_TICKS, HOE_BONUS, PLANT_BERRIES, STORE_CAP, STORE_RATE, TENT_EXPAND,
+  GRAIN_YIELD_SHARE, HOE_BONUS, PLANT_BERRIES, PLANT_GRAIN, STORE_CAP, STORE_RATE, TENT_EXPAND,
   TENT_INSULATE, buildPayment, buildingDef, canPayBuild, gardenYield,
 } from "../rules/buildings.ts";
 import { takeStock, stockSpent } from "../rules/entities.ts";
@@ -27,6 +27,7 @@ import { fail, note } from "./effects-shared.ts";
 import { addItem, countOf, removeItem } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
 import { nearWell } from "./cool-store.ts";
+import { cropOf, cropWord, growTicks, sowsGrain } from "./grain.ts";
 import { scanLookout } from "./sites.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { allocateId, findEntity, makeEntity } from "./state.ts";
@@ -272,15 +273,24 @@ const plant: ActionEffect = (state, actor, action, events) => {
   if (!plot) return fail(actor, action, events, "There is no garden plot here.");
   if (plot.plantedStep >= 0) {
     return fail(actor, action, events, state.step >= plot.doneStep
-      ? "The berries are ripe: harvest them first."
+      ? `The ${cropWord(plot)} is ripe: harvest it first.`
       : "Something is already growing here.");
+  }
+  if (sowsGrain(state, actor)) {
+    removeItem(actor, "grain", PLANT_GRAIN, events);
+    plot.item = "grain";
+    plot.plantedStep = state.step;
+    plot.doneStep = state.step + ticksToSteps(growTicks("grain"));
+    note(events, actor, "You hoe the plot and sow grain. It should ripen in about four days; rain will hurry it.");
+    return true;
   }
   if (countOf(actor, "berries") < PLANT_BERRIES) {
     return fail(actor, action, events, `You need ${PLANT_BERRIES} berries to plant.`);
   }
   removeItem(actor, "berries", PLANT_BERRIES, events);
+  plot.item = null;
   plot.plantedStep = state.step;
-  plot.doneStep = state.step + ticksToSteps(GROW_TICKS);
+  plot.doneStep = state.step + ticksToSteps(growTicks("berries"));
   note(events, actor, "You plant berries in the garden plot. They should ripen in about three days; rain will hurry them.");
   return true;
 };
@@ -292,15 +302,20 @@ const harvest: ActionEffect = (state, actor, action, events) => {
   if (state.step < plot.doneStep) {
     const days = Math.max(1, Math.ceil((plot.doneStep - state.step) / ticksToSteps(24)));
     return fail(actor, action, events,
-      `The berries are not ripe yet (about ${days} day${days > 1 ? "s" : ""} to go).`);
+      `The ${cropWord(plot)} is not ripe yet (about ${days} day${days > 1 ? "s" : ""} to go).`);
   }
+  const crop = cropOf(plot);
   plot.plantedStep = -1;
   plot.doneStep = -1;
+  plot.item = null;
   const hoe = hasTool(actor.tools, "hoe");
-  const n = gardenYield(seasonAtStep(state.step)) + (hoe ? HOE_BONUS : 0);
+  const base = gardenYield(seasonAtStep(state.step));
+  const n = (crop === "grain" ? Math.max(1, Math.round(base * GRAIN_YIELD_SHARE)) : base) + (hoe ? HOE_BONUS : 0);
   if (hoe) wearTools(actor, ["hoe"], events);
-  addItem(state, actor, "berries", n, events);
-  note(events, actor, `You harvest ${n} portions of berries from the garden plot.`);
+  addItem(state, actor, crop, n, events);
+  note(events, actor, crop === "grain"
+    ? `You reap ${n} measures of grain from the garden plot.`
+    : `You harvest ${n} portions of berries from the garden plot.`);
   return true;
 };
 
@@ -329,6 +344,7 @@ export const BUILD_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   garden: buildEffect("garden", "You clear a garden plot and fence it with sticks and leaves."),
   bench: buildEffect("bench", "You build a workbench: a flat top on stout legs, with room to work."),
   wellhouse: buildEffect("wellhouse", "You raise a stone well-house over the well: a low roof, a lid and a cool cellar beside it."),
+  mill: buildEffect("mill", "You set a round quern on a stone bed and fit a wooden crank: a hand mill for the village grain."),
   kiln: buildEffect("kiln", "You stack clay bricks into a squat kiln, with a firebox below and a vent above."),
   hut, expand, insulate, hearth, stash, retrieve, plant, harvest, climb,
 };

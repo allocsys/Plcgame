@@ -17,6 +17,7 @@ import {
 import { tileCodeAt } from "./context.ts";
 import { garmentState, repairTarget } from "./effects-craft.ts";
 import { nearWell } from "./cool-store.ts";
+import { cropWord, sowsGrain } from "./grain.ts";
 import { countOf } from "./inventory.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
@@ -31,7 +32,7 @@ function targetOf(
   return target?.kind === kind ? target : null;
 }
 
-const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse"];
+const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill"];
 
 export function validateBuildAction(
   state: SimState,
@@ -130,10 +131,10 @@ export function validateBuildAction(
       if (!plot) return "There is no garden plot here.";
       if (plot.plantedStep >= 0) {
         return state.step >= plot.doneStep
-          ? "The berries are ripe: harvest them first."
+          ? `The ${cropWord(plot)} is ripe: harvest it first.`
           : "Something is already growing here.";
       }
-      return countOf(actor, "berries") >= PLANT_BERRIES
+      return sowsGrain(state, actor) || countOf(actor, "berries") >= PLANT_BERRIES
         ? null : `You need ${PLANT_BERRIES} berries to plant.`;
     }
     case "harvest": {
@@ -143,7 +144,7 @@ export function validateBuildAction(
       if (plot.plantedStep < 0) return "Nothing is planted here.";
       if (state.step < plot.doneStep) {
         const days = Math.max(1, Math.ceil((plot.doneStep - state.step) / 18000));
-        return `The berries are not ripe yet (about ${days} day${days > 1 ? "s" : ""} to go).`;
+        return `The ${cropWord(plot)} is not ripe yet (about ${days} day${days > 1 ? "s" : ""} to go).`;
       }
       return null;
     }

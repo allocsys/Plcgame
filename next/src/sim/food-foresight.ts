@@ -18,6 +18,7 @@ import { STOCKS, stockAvailable } from "../rules/entities.ts";
 import { costMissing, itemDef } from "../rules/items.ts";
 import { buildingsOf } from "./camp.ts";
 import { actorSkillLevel } from "./context.ts";
+import { sowsGrain } from "./grain.ts";
 import { countOf } from "./inventory.ts";
 import type { Job } from "./party-ai.ts";
 import { campCentre, jobForAct } from "./party-ai.ts";
@@ -106,7 +107,7 @@ function sourceJob(
       const ripe = plots.find((p) => p.plantedStep >= 0 && state.step >= p.doneStep);
       if (ripe) return jobForAct(state, actor, "harvest", score, `${why}: the garden is ripe`, { target: ripe.id });
       const bare = plots.find((p) => p.plantedStep < 0);
-      if (bare && countOf(actor, "berries") >= PLANT_BERRIES) {
+      if (bare && (countOf(actor, "berries") >= PLANT_BERRIES || sowsGrain(state, actor))) {
         return jobForAct(state, actor, "plant", score, `${why}: planting the garden`, { target: bare.id });
       }
       if (!plots.length && canPayBuild(actor.inv, BUILDINGS.garden?.make ?? {})) {
