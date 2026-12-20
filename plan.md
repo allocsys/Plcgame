@@ -425,6 +425,10 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 **Open.**
 - The era list after the early Roman era, and how far it goes.
 - What the village needs in place of the island world generator, the start, and the hero's role (villager, household, neighbours).
-- How rescue code is removed: audited in `docs/rescue-audit.md`, removal PRs follow it. Raft and voyage are kept as travel (decided). What happens when the hero dies and no host is found is for the user to decide later.
+- How rescue code is removed: audited in `docs/rescue-audit.md`, removal PRs follow it. Raft and voyage are kept as travel (decided, see below). The no-host case is decided (see below).
 - Rival daimones are daimones with a different agenda. Their agendas are not decided.
 - How an era change is shown to the player and what carries across it: not decided.
+
+**No host found (decided 2026-12-20).** When the hero dies and no host is within reach, the daimon goes **dormant**: it waits in the ground. It wakes when a person comes near a place where daimones surface (the well, the mine or the cave). Nothing ends and the world does not freeze for good. Open: what the world does while the daimon is dormant, how long it can wait, and whether years pass (does dormancy count toward an era change).
+
+**The raft (decided 2026-12-20).** In the village the raft becomes a **river barge to a neighbour village**. The voyage reaches a second village (trade, new hosts, events for later eras). Open: the second village's generation and what the voyage risks.
