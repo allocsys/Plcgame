@@ -11,7 +11,7 @@ import type { SimState } from "../sim/state.ts";
 export const SHOW_AT = 0.5; // a memory fainter than this stays quiet
 export const STRONG_AT = 2; // from here it is said with more weight
 
-const LABEL: Record<SourceId, string> = {
+export const LABEL: Record<SourceId, string> = {
   farther: "Foraging farther out",
   fish: "Fishing",
   hunt: "Hunting",
