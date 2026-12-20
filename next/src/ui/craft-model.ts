@@ -8,8 +8,11 @@ import { BUILDINGS, TENT_EXPAND, TENT_INSULATE } from "../rules/buildings.ts";
 import { TOOLS, repairCost } from "../rules/tools.ts";
 import { buildingNear } from "../sim/camp.ts";
 import { notThoughtOf } from "../sim/hunch.ts";
+import { voiceKnowing } from "../sim/lore.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
 import { craftAction, validateAction } from "../sim/validate.ts";
+import type { Knowing } from "../rules/lore.ts";
+import { craftNote, shownName } from "./lore-view.ts";
 
 // ---- Craft panel: ready first, costs and refusals spelled out ----
 
@@ -61,6 +64,9 @@ export interface CraftRow {
   chips: CostChip[];
   // The host has not thought of it yet (auto host only): no cost, no button.
   unthought: boolean;
+  // How well the voice knows it (CRAFT-UNKNOWN-3): unknown shows a
+  // placeholder, glimpsed only the name, known everything. Missing = known.
+  knowing?: Knowing;
 }
 
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -148,18 +154,22 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
       ? validateAction(state, actor, craft.action, undefined, craft.item)
       : "unknown recipe";
     // A recipe the host has not thought of yet: no cost chips, one plain note.
-    const unthought = notThoughtOf(state, actor, entry.recipe) !== null;
+    // A thing the voice has not learned yet is hidden before that matters.
+    const k = voiceKnowing(state, entry.recipe);
+    const hidden = k !== "known";
+    const unthought = !hidden && notThoughtOf(state, actor, entry.recipe) !== null;
     return {
       index,
       row: {
         recipe: entry.recipe,
-        name: entry.name,
-        costText: costText(entry.cost),
-        ready: reason === null && !unthought,
-        note: unthought ? "Not thought of yet" : reason,
+        name: shownName(entry.recipe, entry.name, k),
+        costText: hidden ? "" : costText(entry.cost),
+        ready: reason === null && !unthought && !hidden,
+        note: hidden ? craftNote(k) : unthought ? "Not thought of yet" : reason,
         group: craftGroup(entry.recipe),
-        chips: unthought ? [] : costChips(entry.cost, actor.inv),
+        chips: unthought || hidden ? [] : costChips(entry.cost, actor.inv),
         unthought,
+        knowing: k,
       } satisfies CraftRow,
     };
   });

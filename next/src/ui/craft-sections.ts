@@ -3,8 +3,9 @@
 // has not thought of yet. Pure: rows in, plain data out.
 import { CRAFT_GROUPS } from "./craft-model.ts";
 import type { CraftGroup, CraftRow } from "./craft-model.ts";
+import { isHiddenKnowing } from "./lore-view.ts";
 
-export type CraftSectionId = "ready" | "short" | "unthought";
+export type CraftSectionId = "ready" | "short" | "unthought" | "unseen";
 
 export interface CraftSection {
   id: CraftSectionId;
@@ -13,7 +14,10 @@ export interface CraftSection {
 }
 
 export function craftSections(rows: CraftRow[], tab: CraftGroup): CraftSection[] {
-  const shown = rows.filter((row) => row.group === tab);
+  const inTab = rows.filter((row) => row.group === tab);
+  const unseen = inTab.filter((row) => isHiddenKnowing(row.knowing))
+    .sort((a, b) => Number(b.knowing === "glimpsed") - Number(a.knowing === "glimpsed"));
+  const shown = inTab.filter((row) => !isHiddenKnowing(row.knowing));
   const ready = shown.filter((row) => row.ready);
   const short = shown.filter((row) => !row.ready && !row.unthought);
   const unthought = shown.filter((row) => !row.ready && row.unthought);
@@ -21,6 +25,7 @@ export function craftSections(rows: CraftRow[], tab: CraftGroup): CraftSection[]
   if (ready.length) sections.push({ id: "ready", title: "Ready now", rows: ready });
   if (short.length) sections.push({ id: "short", title: "Missing something", rows: short });
   if (unthought.length) sections.push({ id: "unthought", title: "Not thought of yet", rows: unthought });
+  if (unseen.length) sections.push({ id: "unseen", title: "Not yet understood", rows: unseen });
   return sections;
 }
 

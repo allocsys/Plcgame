@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CRAFT_GROUPS, craftGroup, craftModel } from "../../src/ui/craft-model.ts";
+import { reveal } from "../../src/rules/lore.ts";
 import { createState } from "../../src/sim/state.ts";
 
 test("craft groups: every row lands on a rail tab", () => {
@@ -48,6 +49,7 @@ test("craft sheet: gated recipes read 'Not thought of yet' for an auto host unti
   const free = craftModel(state, hero).find((r) => r.recipe === "shelter");
   assert.ok(free && free.note !== "Not thought of yet", "direct play is never gated");
   state.heroAuto = true;
+  reveal(state.parasite.lore, "shelter"); // the voice knows it; the host has not thought of it
   const gated = craftModel(state, hero).find((r) => r.recipe === "shelter");
   assert.ok(gated);
   assert.equal(gated.ready, false);

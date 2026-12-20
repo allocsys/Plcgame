@@ -21,7 +21,9 @@ import { toneStrain } from "../rules/tone.ts";
 import { revealFit, revealWant, wantChip } from "../rules/wants.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { voiceKnowing } from "../sim/lore.ts";
 import { wantsOf } from "../sim/wants.ts";
+import { hiddenName } from "./lore-view.ts";
 import { SKILL_LABEL, STAT_LABEL } from "./wheel-model.ts";
 
 export const NODE_MAX = 6;
@@ -118,12 +120,16 @@ export function brainModel(state: SimState): BrainModel {
     .slice(0, NODE_MAX)
     .map(({ recipe, close }): BrainNode => {
       const fit = revealFit(wants, "hunch", recipe, hunchFit(close));
-      const label = cap(GATED[recipe]?.label ?? recipe);
+      // A recipe the voice has never seen made stays unnamed until the Hunch lands.
+      const unnamed = voiceKnowing(state, recipe) === "unknown";
+      const label = unnamed ? hiddenName(recipe) : cap(GATED[recipe]?.label ?? recipe);
       return {
         id: `hunch-${recipe}`, label, chance: chance(fit), want: feeds("hunch", recipe),
         strain: cost("hunch", fit, toneStrain(state.parasite.tone, "hunch") * reveal),
         suspicion: HUNCH_SUSPICION,
-        line: `Plants how to make a ${label.toLowerCase()}. The nearer he already was, the less it costs.`,
+        line: unnamed
+          ? "Plants how to make something the voice cannot name yet, and shows it to the voice. The nearer he already was, the less it costs."
+          : `Plants how to make a ${label.toLowerCase()}. The nearer he already was, the less it costs.`,
         command: { kind: "nudge", actor: hero.id, nudge: "hunch", recipe },
       };
     });

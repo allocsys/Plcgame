@@ -7,6 +7,7 @@ import { CRAFT_GROUPS } from "./craft-model.ts";
 import type { CraftGroup, CraftRow } from "./craft-model.ts";
 import { craftSections, isShort, readyCounts } from "./craft-sections.ts";
 import { iconOf } from "./craft-icons.ts";
+import { shownIcon } from "./lore-view.ts";
 
 export interface CraftView {
   tab: CraftGroup;
@@ -20,9 +21,9 @@ export function craftButtonLabel(_recipe: string): string {
   return INSPIRE_LABEL;
 }
 
-// Whether the Not thought of yet list is open. Kept here so a rebuild of
-// the sheet keeps the player's choice.
-let unthoughtOpen = false;
+// Whether each folded list is open. Kept here so a rebuild of the sheet
+// keeps the player's choice.
+const foldOpen: Record<"unthought" | "unseen", boolean> = { unthought: false, unseen: false };
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -70,6 +71,49 @@ function craftRow(
   return div;
 }
 
+// A row the voice has not understood yet: placeholder or name only, no
+// recipe and no button (CRAFT-UNKNOWN-3).
+function hiddenRow(row: CraftRow): HTMLElement {
+  const div = el("div", `hud-row hud-craft-row hud-craft-hidden ${row.knowing ?? "unknown"}`);
+  const main = el("span", "hud-row-main");
+  main.append(el("span", "hud-craft-name hud-craft-dim", row.name));
+  if (row.note) main.append(el("span", "hud-row-sub", row.note));
+  div.append(el("span", "hud-icon", shownIcon(row.recipe, row.knowing)), main);
+  return div;
+}
+
+function foldSummary(id: "unthought" | "unseen", rows: CraftRow[]): string {
+  if (id === "unthought") {
+    return `${rows.length} recipe${rows.length === 1 ? "" : "s"}. Ideas come as he lives it.`;
+  }
+  const glimpsed = rows.filter((row) => row.knowing === "glimpsed").length;
+  const things = `${rows.length} thing${rows.length === 1 ? "" : "s"}`;
+  return `${things}${glimpsed ? `, ${glimpsed} glimpsed` : ""}. Watch him work.`;
+}
+
+// A collapsed list under its own head: Not thought of yet (names only) or
+// Not yet understood (what the voice has not learned).
+function foldSection(
+  id: "unthought" | "unseen", title: string, rows: CraftRow[],
+): HTMLElement[] {
+  const head = el("button", "hud-craft-fold");
+  head.type = "button";
+  const text = el("span", "hud-craft-fold-text");
+  text.append(el("span", "hud-craft-fold-title", title), el("span", "hud-row-sub", foldSummary(id, rows)));
+  head.append(text, el("span", "hud-vgroup-chev"));
+  const body = el("div", "hud-craft-unthought");
+  for (const row of rows) {
+    body.append(id === "unseen" ? hiddenRow(row) : el("p", "hud-craft-name hud-craft-dim", row.name));
+  }
+  const sync = (): void => {
+    head.setAttribute("aria-expanded", String(foldOpen[id]));
+    body.hidden = !foldOpen[id];
+  };
+  head.addEventListener("click", () => { foldOpen[id] = !foldOpen[id]; sync(); });
+  sync();
+  return [head, body];
+}
+
 export function renderCraftSheet(
   body: HTMLElement,
   rows: CraftRow[],
@@ -93,22 +137,8 @@ export function renderCraftSheet(
   const sections = craftSections(rows, view.tab);
   if (!sections.length) list.append(el("p", "hud-empty", "Nothing here yet."));
   for (const section of sections) {
-    if (section.id === "unthought") {
-      const head = el("button", "hud-craft-fold");
-      head.type = "button";
-      const text = el("span", "hud-craft-fold-text");
-      text.append(el("span", "hud-craft-fold-title", section.title),
-        el("span", "hud-row-sub", `${section.rows.length} recipe${section.rows.length === 1 ? "" : "s"}. Ideas come as he lives it.`));
-      head.append(text, el("span", "hud-vgroup-chev"));
-      const names = el("div", "hud-craft-unthought");
-      for (const row of section.rows) names.append(el("p", "hud-craft-name hud-craft-dim", row.name));
-      const sync = (): void => {
-        head.setAttribute("aria-expanded", String(unthoughtOpen));
-        names.hidden = !unthoughtOpen;
-      };
-      head.addEventListener("click", () => { unthoughtOpen = !unthoughtOpen; sync(); });
-      sync();
-      list.append(head, names);
+    if (section.id === "unthought" || section.id === "unseen") {
+      list.append(...foldSection(section.id, section.title, section.rows));
       continue;
     }
     list.append(el("p", "hud-craft-heading", section.title));

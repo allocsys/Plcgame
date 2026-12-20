@@ -16,7 +16,7 @@ import type { Command } from "../sim/commands.ts";
 import type { SimEvent } from "../sim/events.ts";
 import type { SimState } from "../sim/state.ts";
 import {
-  actionModel, bagModel, clockModel, craftModel, eventMessage,
+  actionModel, clockModel, craftModel, eventMessage,
   journalModel, needBars, pushMessage, visibleMessages,
 } from "./model.ts";
 import { renderJournal, statusLines } from "./hud-director.ts";
@@ -43,6 +43,7 @@ import { createDiscoveryPanel } from "./hud-discovery.ts";
 import { createAdriftPanel } from "./hud-adrift.ts";
 import { renderCraftSheet } from "./hud-craft.ts";
 import { renderBagSheet } from "./hud-bag.ts";
+import { bagLoreModel } from "./bag-lore.ts";
 import type { BagGroup } from "./model.ts";
 import type { CraftGroup } from "./craft-model.ts";
 import type { Wheel } from "./wheel-model.ts";
@@ -205,7 +206,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     openSheet(sheet === name ? null : (name as SheetName)));
 
   const cues = createCues({
-    tab: (tone) => tabs.pulse("voice", tone), eye: () => mind.pulse(),
+    tab: (tone, name = "voice") => tabs.pulse(name, tone), eye: () => mind.pulse(),
     say: (line) => { feed = pushMessage(feed, line); },
   });
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
@@ -250,7 +251,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     if (!hero || !sheet) return;
     const signature = JSON.stringify([
       sheet,
-      sheet === "bag" ? [bagModel(hero), bagView.tab] : null,
+      sheet === "bag" ? [bagLoreModel(state, hero), bagView.tab] : null,
       sheet === "craft" ? [craftModel(state, hero), craftView.tab] : null,
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
       sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.(), state.parasite.difficulty] : null,
@@ -267,7 +268,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     const sayFocused = sayInput !== null && document.activeElement === sayInput;
     sheetBody.replaceChildren();
     if (sheet === "bag") {
-      renderBagSheet(sheetBody, bagModel(hero), bagView, heroId(), cb.onCommand, (tab) => {
+      renderBagSheet(sheetBody, bagLoreModel(state, hero), bagView, heroId(), cb.onCommand, (tab) => {
         bagView.tab = tab;
         sheetSignature = "";
         if (lastState) renderSheet(lastState);
