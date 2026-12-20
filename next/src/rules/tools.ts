@@ -29,6 +29,10 @@ export const TOOLS: Readonly<Record<string, ToolDef>> = {
   shovel: { name: "shovel", icon: "shovel", uses: 30, make: { wood: 2, stones: 1 }, repair: { wood: 1 }, bench: true, info: "dig clay twice as fast and twice as much; a storage pit or garden is dug two ticks faster" },
   rod: { name: "fishing rod", icon: "rod", uses: 20, make: { wood: 2, leaves: 2 }, repair: { leaves: 1 }, bench: true, info: "fishing is 25% likelier to catch, better than a line" },
   bow: { name: "bow", icon: "bow", uses: 25, make: { wood: 2, leaves: 2 }, repair: { leaves: 1 }, bench: true, info: "hunt from a distance with arrows: likelier, and nothing charges or bites" },
+  // Village ladder rung 4 (plan.md 16): iron tools, smelted iron from a kiln.
+  ironaxe: { name: "iron axe", icon: "ironaxe", uses: 60, make: { iron: 2, wood: 1 }, repair: { iron: 1 }, bench: true, info: "chop brings in two more wood, and it lasts twice as long as stone" },
+  ironknife: { name: "iron knife", icon: "ironknife", uses: 80, make: { iron: 2, wood: 1 }, repair: { iron: 1 }, bench: true, info: "a kill gives two more meat, and a deer or boar two more hides" },
+  ironpick: { name: "iron pick", icon: "ironpick", uses: 60, make: { iron: 2, wood: 1 }, repair: { iron: 1 }, bench: true, info: "gathering at the mine brings one more stone and turns up ore far more often" },
   hoe: { name: "hoe", icon: "hoe", uses: 30, make: { wood: 2, stones: 1 }, repair: { wood: 1 }, info: "a garden plot gives 2 more portions at harvest" },
   needle: { name: "sewing kit", icon: "needle", uses: 25, make: { feathers: 1, leaves: 2 }, repair: { leaves: 1 }, info: "garments cost half to sew and half to mend" },
   mortar: { name: "mortar", icon: "mortar", uses: 20, make: { stones: 2, wood: 1 }, repair: { stones: 1 }, bench: true, info: "grind 2 herbs into medicine that treats injury and illness together" },
@@ -51,8 +55,9 @@ export const BUILD_ACTS: readonly string[] = [
 // jobs wear hammer (and shovel for pit/garden) on completion.
 export const TOOL_FOR: Readonly<Record<string, readonly string[]>> = {
   fish: ["spear", "line", "rod"],
-  hunt: ["spear", "knife", "bow"],
-  chop: ["axe", "saw"],
+  hunt: ["spear", "knife", "ironknife", "bow"],
+  chop: ["axe", "ironaxe", "saw"],
+  gather: ["ironpick"],
   dig: ["shovel"],
   ...Object.fromEntries(BUILD_ACTS.map((a) => [
     a, a === "storage" || a === "garden" ? ["hammer", "shovel"] : ["hammer"],
@@ -142,6 +147,21 @@ export function toolWork(
       : toolNearly(tools, k)
         ? [{ tool: k, name: def.name, step: "repair", cost: { ...def.repair } }] : [];
   });
+}
+
+// Iron over stone (plan.md 16, rung 4): the better blade stands in for the
+// stone one, never stacked. Extra wood a chop brings in, extra meat and
+// hides a kill gives, and what the pick adds at the mine.
+export const IRON_PICK_ORE = 0.25; // added to MINE_ORE_CHANCE
+export function axeBonus(tools: ToolsState): number {
+  return hasTool(tools, "ironaxe") ? 2 : hasTool(tools, "axe") ? 1 : 0;
+}
+export function knifeBonus(tools: ToolsState): number {
+  return hasTool(tools, "ironknife") ? 2 : hasTool(tools, "knife") ? 1 : 0;
+}
+// The blade that wears: iron when it is in hand, else the stone one.
+export function bladeOf(tools: ToolsState, iron: string, stone: string): string {
+  return hasTool(tools, iron) ? iron : stone;
 }
 
 // Chance bonus (old conditions.js chance): spear helps fish/hunt,

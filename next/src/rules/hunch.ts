@@ -28,6 +28,9 @@ export const GATED: Readonly<Record<string, GatedDef>> = {
   // makes the village faster; unaided he gets there late.
   hoe: { label: "hoe", skill: "building", mats: { wood: 2, stones: 1 }, base: 0.15, day: 12 },
   kiln: { label: "kiln", skill: "building", mats: { bricks: 6, clay: 2 }, base: 0.1, day: 14 },
+  ironaxe: { label: "iron axe", skill: "crafting", mats: { iron: 2, wood: 1 }, base: 0.1, day: 22, after: "iron" },
+  ironknife: { label: "iron knife", skill: "crafting", mats: { iron: 2, wood: 1 }, base: 0.1, day: 22, after: "iron" },
+  ironpick: { label: "iron pick", skill: "crafting", mats: { iron: 2, wood: 1 }, base: 0.1, day: 22, after: "iron" },
   iron: { label: "bar of iron", skill: "crafting", mats: { ore: 2, wood: 2 }, base: 0.1, day: 18, after: "kiln" },
 };
 

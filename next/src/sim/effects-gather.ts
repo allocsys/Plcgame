@@ -5,7 +5,7 @@ import { animalDef, boarChargeOdds } from "../rules/animals.ts";
 import { MELEE_HUNT_FIGHT_XP, haul } from "../rules/actions.ts";
 import { HUNT_REACH } from "../rules/entities.ts";
 import { MINE_ORE_CHANCE } from "../rules/sites.ts";
-import { hasTool } from "../rules/tools.ts";
+import { IRON_PICK_ORE, axeBonus, bladeOf, hasTool, knifeBonus } from "../rules/tools.ts";
 import { SEASONS, seasonAtStep } from "../rules/weather.ts";
 import { afterTake, fleeFrom, isAnimal } from "./animals.ts";
 import { actorSkillLevel, distanceTo, tileCodeAt } from "./context.ts";
@@ -20,13 +20,13 @@ import { findEntity } from "./state.ts";
 
 export const chop: ActionEffect = (state, actor, action, events) => {
   const building = actorSkillLevel(actor, "building");
-  const axe = hasTool(actor.tools, "axe");
   const saw = hasTool(actor.tools, "saw");
   const roll = rollGather(state, actor, action);
-  wearTools(actor, ["axe", "saw"], events);
+  const axe = axeBonus(actor.tools);
+  wearTools(actor, [bladeOf(actor.tools, "ironaxe", "axe"), "saw"], events);
   if (!roll.ok) return fail(actor, action, events, "You find no usable wood.");
   const n = haul(2 + (building >= 4 ? 1 : 0), roll.plenty) + roll.bonus +
-    (axe ? 1 : 0) + (saw ? 1 : 0);
+    axe + (saw ? 1 : 0);
   addItem(state, actor, "wood", n, events);
   if (saw) addItem(state, actor, "planks", 2, events);
   return true;
@@ -80,7 +80,13 @@ export const gather: ActionEffect = (state, actor, action, events) => {
   const n = haul(2 + Math.floor(nextFloat(state) * 2), roll.plenty) + roll.bonus;
   addItem(state, actor, "stones", n, events);
   const site = action.targetId !== null ? findEntity(state, action.targetId) : undefined;
-  if (site?.kind === "site" && site.species === "mine" && nextFloat(state) < MINE_ORE_CHANCE) {
+  const atMine = site?.kind === "site" && site.species === "mine";
+  const pick = atMine && hasTool(actor.tools, "ironpick");
+  if (pick) {
+    addItem(state, actor, "stones", 1, events);
+    wearTools(actor, ["ironpick"], events);
+  }
+  if (atMine && nextFloat(state) < MINE_ORE_CHANCE + (pick ? IRON_PICK_ORE : 0)) {
     addItem(state, actor, "ore", 1, events);
   }
   return true;
@@ -120,7 +126,7 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
   if (prey && prey.animalMode === "gone") {
     return fail(actor, action, events, "The game has moved off from here.");
   }
-  const knife = hasTool(actor.tools, "knife");
+  const knife = knifeBonus(actor.tools);
   const bowShot = bowReady(actor);
   // No remote kills (todo #3): prey that has slipped past arm's length, or
   // bow range with a bow, is lost and bolts.
@@ -130,7 +136,7 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
   }
   const roll = rollGather(state, actor, action, def?.hunt ?? 0, prey ? 0.15 : 0);
   if (bowShot) removeItem(actor, "arrows", 1, events, false);
-  wearTools(actor, [bowShot ? "bow" : "spear", "knife"], events);
+  wearTools(actor, [bowShot ? "bow" : "spear", bladeOf(actor.tools, "ironknife", "knife")], events);
   if (!roll.ok) {
     if (prey) fleeFrom(prey, actor.x, actor.y);
     if (!bowShot && prey?.species === "snake" && def?.bite && nextFloat(state) < def.bite.lose) {
@@ -153,8 +159,8 @@ export const hunt: ActionEffect = (state, actor, action, events) => {
     return fail(actor, action, events, "The game escapes.");
   }
   addItem(state, actor, "meat",
-    haul(def?.meat ?? 1, roll.plenty) + roll.bonus + (knife ? 1 : 0), events);
-  if (def?.hide) addItem(state, actor, "hides", 1 + (knife ? 1 : 0), events);
+    haul(def?.meat ?? 1, roll.plenty) + roll.bonus + knife, events);
+  if (def?.hide) addItem(state, actor, "hides", 1 + knife, events);
   if (def?.shell) addItem(state, actor, "shell", 1, events);
   if (def?.feathers) addItem(state, actor, "feathers", def.feathers, events);
   if (!bowShot && prey?.species === "snake" && def?.bite && nextFloat(state) < def.bite.win) {
