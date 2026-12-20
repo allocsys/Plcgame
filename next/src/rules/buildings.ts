@@ -101,6 +101,8 @@ export const GROW_TICKS = 72;
 export const GARDEN_YIELD = 5;
 export const PLANT_BERRIES = 2;
 export const OVERRIPE_TICKS = 96;
+// A hoe in hand adds this many portions at harvest (plan.md 16, rung 1).
+export const HOE_BONUS = 2;
 // Growth rate by weather (old tick.js), times the season's garden
 // share. Above 1 ripens sooner, below 1 later.
 export const GARDEN_WEATHER_RATE: Readonly<Record<string, number>> = {

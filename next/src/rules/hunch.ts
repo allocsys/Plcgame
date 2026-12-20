@@ -23,6 +23,9 @@ export const GATED: Readonly<Record<string, GatedDef>> = {
   shelter: { label: "shelter", skill: "building", mats: { wood: 2, leaves: 2 }, base: 0.3, day: 3 },
   bow: { label: "bow", skill: "hunting", mats: { wood: 2, leaves: 2 }, base: 0.15, day: 6 },
   mortar: { label: "mortar", skill: "crafting", mats: { stones: 2 }, base: 0.1, day: 8 },
+  // Village technology ladder (plan.md 16, rung 1): the voice's push is what
+  // makes the village faster; unaided he gets there late.
+  hoe: { label: "hoe", skill: "building", mats: { wood: 2, stones: 1 }, base: 0.15, day: 12 },
 };
 
 export const GATED_RECIPES: readonly string[] = Object.keys(GATED);
