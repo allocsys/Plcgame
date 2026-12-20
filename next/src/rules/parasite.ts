@@ -12,6 +12,8 @@ import type { BranchState } from "./branches.ts";
 import { cleanEchoBank, startEchoBank } from "./echo-bank.ts";
 import type { EchoBank } from "./echo-bank.ts";
 import { cleanDogThread, startDogThread } from "./dog-host.ts";
+import { cleanDormant } from "./dormant.ts";
+import type { Dormant } from "./dormant.ts";
 import type { DogThread } from "./dog-host.ts";
 import { cleanFocus, focusCap } from "./focus.ts";
 import { CLASH_FIT } from "./mind.ts";
@@ -62,7 +64,7 @@ export interface ParasiteState {
   xp: number; // 0..XP_CAP
   taint: Taint;
   hosts: number; // hosts carried this run, the first one counts
-  adrift: { sinceStep: number } | null; // set while it has no host (P7b-3)
+  adrift: { sinceStep: number; dormant?: Dormant } | null; // set while it has no host (P7b-3); dormant once it waits in the ground (RESCUE-3)
   memory: string[]; // ideas given before, oldest first (see MEMORY_MAX)
   focus: number; // 0..focusCap(level), spent by omens and the like (P7d-1)
   tone: VoiceTone | null; // null until chosen (P7d-2)
@@ -209,6 +211,7 @@ export function cleanParasite(value: unknown): ParasiteState {
   const adrift = typeof raw.adrift === "object" && raw.adrift !== null && !Array.isArray(raw.adrift)
     ? raw.adrift as Record<string, unknown> : null;
   const since = adrift ? num(adrift.sinceStep, -1) : -1;
+  const dormant = adrift ? cleanDormant(adrift.dormant) : null;
   const level = levelAt(xp);
   return {
     level,
@@ -242,7 +245,7 @@ export function cleanParasite(value: unknown): ParasiteState {
       resentment: clamp(num(taint.resentment, 0), 0, 100),
     },
     hosts: Math.max(1, Math.floor(num(raw.hosts, 1))),
-    adrift: since >= 0 ? { sinceStep: since } : null,
+    adrift: since >= 0 ? { sinceStep: since, ...(dormant ? { dormant } : {}) } : null,
     memory: Array.isArray(raw.memory)
       ? [...new Set(raw.memory.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length < 64))]
         .slice(-MEMORY_MAX)

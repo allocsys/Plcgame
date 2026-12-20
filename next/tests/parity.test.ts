@@ -165,8 +165,8 @@ const CHECKLIST: [string, [string, string, string][]][] = [
       "raft launch: success ends rescued, supplies spent"],
     ["raft launch failure", "sim/endings.test.ts",
       "raft launch: failure washes back hurt or loses at sea"],
-    ["death ending", "sim/endings.test.ts",
-      "death ending when nobody is left; promotion when a companion remains"],
+    ["dormant when nobody is left", "sim/endings.test.ts",
+      "dormant when nobody is left; promotion when a companion remains"],
   ]],
   ["character creation", [
     ["sheet applies once", "sim/endings.test.ts",

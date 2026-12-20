@@ -11,6 +11,7 @@ import { refusesToLeave } from "../rules/bonds.ts";
 import type { EndingState, EndingVia } from "../rules/escape.ts";
 import { RAFT_GATHER } from "../rules/escape.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
+import { enterDormant } from "./dormant.ts";
 import type { SimEvent } from "./events.ts";
 import { applyRelEvent, recordConduct } from "./relations.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
@@ -104,13 +105,12 @@ export function raftCandidates(state: SimState): BoardCandidate[] {
 // ---- Per-step escape upkeep ----
 // Drying batches move with the weather/smoke rate (old tick.js
 // rack ageing, garden-style doneStep shift), ready and rotted
-// notes once; nobody left alive ends the tale.
+// notes once; nobody left alive sends the voice dormant (RESCUE-3).
 export function updateEscape(state: SimState, events: SimEvent[]): void {
   const hero = heroOf(state);
   if (!state.escape.over && hero && livingParty(state).length === 0) {
-    const cause = hero.deathCause ||
-      (hero.fate === "rescued" ? "rescued" : "died");
-    finishGame(state, hero.fate === "rescued" ? "raft" : "death",
-      cause, false, events);
+    if (hero.fate === "rescued") { // the raft voyage still ends the tale (RESCUE-4)
+      finishGame(state, "raft", hero.deathCause || "rescued", false, events);
+    } else enterDormant(state, events); // nobody left: the voice waits in the ground
   }
 }

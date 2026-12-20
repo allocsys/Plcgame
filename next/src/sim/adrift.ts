@@ -1,17 +1,17 @@
 // The voice without a host (plan.md 8a, "Host death"). When the host
 // dies and someone is left, the voice takes a shock and drifts. While
 // adrift the player may leap into a living companion in reach; if the
-// window runs out, the voice fades and the tale ends. Replaces the
+// window runs out, the voice goes dormant (RESCUE-3). Replaces the
 // instant takeover that sim/companions.ts promoteNext used to do.
 import {
-  ADRIFT_CAUSE, ADRIFT_WINDOW_STEPS, LEAP_FAIL_COST_STEPS, XP_LEAP, adriftLeft, leapChance,
+  ADRIFT_WINDOW_STEPS, LEAP_FAIL_COST_STEPS, XP_LEAP, adriftLeft, leapChance,
   oddsTag, shockXp,
 } from "../rules/adrift.ts";
 import { levelAt } from "../rules/parasite.ts";
 import { DOG_LIFEBOAT_STEPS } from "../rules/dog-host.ts";
 import { promoteActor } from "./companions.ts";
 import { dogHolds, dogOrigin, intoDog, leaveDog, loseDog } from "./dog-host.ts";
-import { finishGame } from "./escape.ts";
+import { enterDormant, updateDormant } from "./dormant.ts";
 import type { SimEvent } from "./events.ts";
 import { enterHost, takeTaint } from "./host-change.ts";
 import { leapIntoCarrier } from "./infection.ts";
@@ -78,6 +78,7 @@ const windowOf = (state: SimState): number =>
 // someone lives: shock and drift. Already adrift: fade at the end of
 // the window. Nobody left is the ordinary ending (sim/escape.ts).
 export function updateAdrift(state: SimState, events: SimEvent[]): void {
+  if (state.parasite.adrift?.dormant) { updateDormant(state, events); return; }
   const fallen = heroOf(state);
   if (!fallen || !fallen.dead || companionsOf(state).length === 0) return;
   const parasite = state.parasite;
@@ -102,7 +103,7 @@ export function updateAdrift(state: SimState, events: SimEvent[]): void {
     return;
   }
   if (state.step - parasite.adrift.sinceStep >= windowOf(state)) {
-    finishGame(state, "death", ADRIFT_CAUSE, false, events);
+    enterDormant(state, events); // the window ran out: it waits in the ground, the tale goes on
   }
 }
 
@@ -111,6 +112,7 @@ export function updateAdrift(state: SimState, events: SimEvent[]): void {
 export function applyLeap(state: SimState, targetId: ActorId, events: SimEvent[]): string | null {
   const parasite = state.parasite;
   if (!parasite.adrift) return "the voice has a host";
+  if (parasite.adrift.dormant) return "the voice sleeps in the ground";
   const target = findActor(state, targetId);
   if (!target) return `unknown actor ${String(targetId)}`;
   const candidate = leapCandidates(state).find((c) => c.actor === target);

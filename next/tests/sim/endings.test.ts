@@ -202,15 +202,15 @@ test("raft launch: ambiguous boarding and consent refusal cost nothing", () => {
   void b;
 });
 
-test("death ending when nobody is left; promotion when a companion remains", () => {
+test("dormant when nobody is left; promotion when a companion remains", () => {
   const lone = createState(22);
   const actor = hero(lone);
   actor.needs.hp = 0.001;
   actor.needs.thirst = 0; actor.needs.hunger = 0; actor.needs.warmth = 0;
   run(lone, 4000);
   assert.ok(actor.dead);
-  assert.ok(lone.escape.over);
-  assert.equal(lone.escape.ending?.via, "death");
+  assert.ok(!lone.escape.over, "nothing ends");
+  assert.ok(lone.parasite.adrift?.dormant, "the voice waits in the ground");
 
   const state = createState(23);
   const h = hero(state);

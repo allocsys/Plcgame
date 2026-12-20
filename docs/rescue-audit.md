@@ -50,7 +50,8 @@ Rescue is not one module. The escape files also hold things that stay. Deleting 
   - **2b (done):** signal fires and the mirror: actions `signal` and `flash`, `ESCAPE_SIGNALS`, `mirrorSky`, `mirrorOdds`, `signalDays`, `mirrorDay`, the signal milestone, the mirror glint, craft rows.
   - **2c (done):** ships: `SHIP_ODDS`, `shipDay`, `nextShipIn`, `shipHint`, `SAIL_NOTE`, the sail in the weather, ship dreams and the sail omen, the mood and escape-model ship reading, the director `shipSighting` beat and the `ship` trigger.
   - **2d (done):** leftover wording: "hope of rescue" in the `hopeful` effect, the director prompt's "never promise rescue", signal and raft milestone lines.
-- **RESCUE-3:** endings. Remove `EndingVia` and `endingText`, the end screen, `cleanEnding` (old saves load with it ignored). Replace `escape.over` (decision A).
+- **RESCUE-3a (done):** the death and fade endings are replaced by the dormant state (decision A): `rules/dormant.ts`, `sim/dormant.ts`, `adrift.dormant`. `finishGame` now only serves the raft voyage.
+- **RESCUE-3b (with RESCUE-4):** remove `EndingVia`, `endingText`, the end screen and `cleanEnding`, and `escape.over`, once the voyage no longer ends the tale.
 - **RESCUE-4:** raft and voyage (decision B).
 
 ## 6. Decisions needed before RESCUE-3 and RESCUE-4
