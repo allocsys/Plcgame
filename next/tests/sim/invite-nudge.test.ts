@@ -15,7 +15,7 @@ function withNewcomer(seed: number): SimState {
   const h = state.actors[0];
   assert.ok(h);
   state.newcomer = {
-    kind: "ashore", name: "Testa", age: 30, background: "fisher", traits: [],
+    kind: "neighbour", name: "Testa", age: 30, background: "fisher", traits: [],
     stats: { int: 3, intuition: 3, strength: 3, endurance: 3, dex: 3, will: 3 },
     rel: { bond: 35, respect: 40, grievance: 0, together: 0, meals: 0 }, mood: 50,
     x: h.x + 1, y: h.y, arrivedStep: 0, leavesStep: 36000, askWaitStep: 0, counter: false,

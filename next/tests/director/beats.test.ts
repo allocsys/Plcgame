@@ -168,7 +168,7 @@ test("effects stay inside engine bounds", () => {
   // A newcomer beat is a request: someone arrives or the shore
   // stays empty, but the beat always resolves with narration.
   const arrival = schedule(state, [{
-    kind: "newcomerArrival", trigger: { kind: "now" }, params: { arrival: "cave" },
+    kind: "newcomerArrival", trigger: { kind: "now" }, params: { arrival: "neighbour" },
   }]);
   assert.ok((fired(arrival)[0]?.narration.length ?? 0) > 0);
 });

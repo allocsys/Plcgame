@@ -99,18 +99,11 @@ export function recruitCandidate(state: SimState, index: number, events: SimEven
 }
 
 // Roll an arrival trigger (old gen.js rollArrival). A neighbour may
-// come at any dawn; ashore (old saves) only after a storm night;
-// wreck/cave come from searching those sites. On success the newcomer waits beside the hero. Fixed draw
-// order: chance, then generation, so seeded replays match.
+// come at any dawn. On success the newcomer waits beside the hero.
+// Fixed draw order: chance, then generation, so seeded replays match.
 export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent[]): boolean {
   const hero = heroOf(state);
   if (!hero || hero.dead) return false;
-  if (kind === "ashore") {
-    const day = dayAtStep(state.step);
-    const stormy = (d: number): boolean =>
-      d >= 1 && ["storm", "thunder"].includes(weatherOfDay(state.seed, d));
-    if (!stormy(day) && !stormy(day - 1)) return false;
-  }
   const chance = arrivalChance(kind, livingParty(state).length, state.newcomer !== null);
   if (!chance || nextFloat(state) >= chance) return false;
   const candidate = generateCandidate(

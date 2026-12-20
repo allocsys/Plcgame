@@ -176,18 +176,14 @@ export function candidatePool(seed: number, n: number = POOL_SIZE): Candidate[] 
 
 // Arrivals in game (old gen.js ARRIVALS): where they come from, the
 // base chance when its trigger fires, and what they arrive with.
-// In the village (plan.md 16) the one live kind is a neighbour who
-// walks over: fed, rested, empty-handed, rolled at each dawn. Wreck,
-// cave and ashore stay readable for old saves and tests until
-// VILLAGE-6 removes them.
-export type ArrivalKind = "neighbour" | "wreck" | "cave" | "ashore";
+// In the village (plan.md 16) the one kind is a neighbour who walks
+// over: fed, rested, empty-handed, rolled at each dawn. Old saves
+// with a wreck/cave/ashore newcomer load as a neighbour (save.ts).
+export type ArrivalKind = "neighbour";
 export const ARRIVALS: Readonly<Record<ArrivalKind, {
   chance: number; hunger: number; thirst: number; energy: number; inv: Record<string, number>;
 }>> = {
   neighbour: { chance: 0.15, hunger: 80, thirst: 85, energy: 80, inv: {} },
-  wreck: { chance: 0.18, hunger: 55, thirst: 60, energy: 65, inv: { wood: 2, rope: 1 } },
-  cave: { chance: 0.15, hunger: 70, thirst: 70, energy: 80, inv: { berries: 2, herbs: 1 } },
-  ashore: { chance: 0.12, hunger: 45, thirst: 50, energy: 50, inv: {} },
 };
 // How long a refused or ignored newcomer waits before moving on
 // (old NEWCOMER_STAYS, 48 old ticks).
