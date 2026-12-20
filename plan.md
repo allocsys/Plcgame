@@ -425,6 +425,6 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 **Open.**
 - The era list after the early Roman era, and how far it goes.
 - What the village needs in place of the island world generator, the start, and the hero's role (villager, household, neighbours).
-- How rescue code is removed: audited in `docs/rescue-audit.md`, removal PRs follow it. Two decisions are waiting there (what happens when the hero dies and no host is found, and whether raft and voyage are cut).
+- How rescue code is removed: audited in `docs/rescue-audit.md`, removal PRs follow it. Raft and voyage are kept as travel (decided). What happens when the hero dies and no host is found is for the user to decide later.
 - Rival daimones are daimones with a different agenda. Their agendas are not decided.
 - How an era change is shown to the player and what carries across it: not decided.
