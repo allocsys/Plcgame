@@ -19,8 +19,8 @@ export const MILESTONES: Readonly<Record<string, MilestoneDef>> = {
   hut: { label: "First hut built", hint: "Upgrade a shelter to a hut", mood: 8, effect: "inspired", effectDurTicks: 48, line: "Milestone: walls, a hide door, a proper roof. This is a home now, however rough." },
   dog: { label: "The dog won over", hint: "Win the wild dog's trust", mood: 8, effect: "hopeful", effectDurTicks: 48, line: "Milestone: you are not alone on the island any more." },
   site: { label: "First place found", hint: "Find a place the island hides", mood: 6, effect: "inspired", effectDurTicks: 48, line: "Milestone: the island has secrets, and you have found the first of them." },
-  raftpart: { label: "First raft part made", hint: "Make a raft part at a workbench", mood: 6, effect: "inspired", effectDurTicks: 48, line: "Milestone: the first piece of a way off the island, made by your own hands." },
-  raft: { label: "Raft assembled", hint: "Assemble a raft on the shore", mood: 8, effect: "hopeful", effectDurTicks: 72, line: "Milestone: she floats, or will. A way home waits on the shore." },
+  raftpart: { label: "First raft part made", hint: "Make a raft part at a workbench", mood: 6, effect: "inspired", effectDurTicks: 48, line: "Milestone: the first piece of a raft, made by your own hands." },
+  raft: { label: "Raft assembled", hint: "Assemble a raft on the shore", mood: 8, effect: "hopeful", effectDurTicks: 72, line: "Milestone: she floats, or will. The water is open to you now." },
   day7: { label: "Survived a week", hint: "Survive to day 7", mood: 6, effect: "inspired", effectDurTicks: 24, line: "Milestone: a week on the island, and still standing. You mark it in the journal." },
   day30: { label: "Survived a month", hint: "Survive to day 30", mood: 8, effect: "inspired", effectDurTicks: 48, line: "Milestone: a month cast away. The island is becoming a place you know." },
   day100: { label: "Survived a hundred days", hint: "Survive to day 100", mood: 10, effect: "hopeful", effectDurTicks: 72, line: "Milestone: a hundred days. Whatever comes next, you have outlasted the island's worst." },
@@ -85,7 +85,7 @@ export interface DreamDef {
 }
 export const DREAMS: Readonly<Record<string, DreamDef>> = {
   quiet: { label: "a quiet dream of surf", mood: 1, lines: ["You dream of surf on an empty shore and wake unhurried.", "You dream of rain on leaves, far away, and wake calm."] },
-  hopeful: { label: "a hopeful dream", mood: 6, effect: "inspired", effectChance: 0.5, lines: ["You dream of a sail growing on the horizon, and wake with your heart lifting.", "You dream of a harbour light and a voice calling your name, and wake determined.", "You dream of walking a street at home, unremarkable and wonderful, and wake smiling."] },
+  hopeful: { label: "a hopeful dream", mood: 6, effect: "inspired", effectChance: 0.5, lines: ["You dream of a path opening through the hills, and wake with your heart lifting.", "You dream of a lamp in a window and a voice calling your name, and wake determined.", "You dream of walking a street at home, unremarkable and wonderful, and wake smiling."] },
   nightmare: { label: "a nightmare", mood: -6, effect: "sore", effectDurTicks: 12, lines: ["You dream of eyes circling in the dark, always just behind you, and wake with your heart hammering.", "You dream the island is sinking under black water and wake clawing at the ground.", "You dream of something breathing outside the shelter, patient as the tide, and wake sore and unrested."] },
   fever: { label: "a fever dream", mood: -4, lines: ["Fever dreams: the trees lean in and whisper, and the surf says your name over and over.", "You dream in hot, broken pieces and wake wrung out, the illness still on you."] },
   hunger: { label: "a hungry dream", mood: -3, lines: ["You dream of a laden table just out of reach and wake with your stomach aching.", "You dream of bread, of soup, of anything cooked, and wake hungrier than you slept."] },

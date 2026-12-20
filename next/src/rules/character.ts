@@ -18,7 +18,7 @@ export const STAT_MAX = 5;
 
 export const STAT_INFO: Readonly<Record<keyof CharStats, { name: string; info: string }>> = {
   int: { name: "Intelligence", info: "learns faster, works more out unaided, thinks further ahead" },
-  intuition: { name: "Intuition", info: "finds food, senses danger, reads ships and dreams" },
+  intuition: { name: "Intuition", info: "finds food, senses danger, reads weather and dreams" },
   strength: { name: "Strength", info: "brings back more wood and meat and fights better, but eats more" },
   endurance: { name: "Endurance", info: "more health, tires and chills slower" },
   dex: { name: "Dexterity", info: "better and quicker work, quieter feet" },

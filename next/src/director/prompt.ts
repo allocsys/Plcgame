@@ -38,7 +38,7 @@ const SYSTEM = [
   ' "beats":[{"kind":"...","trigger":{"kind":"now"},"params":{},"narration":"optional line shown when the beat fires"}]}',
   "",
   `At most ${MAX_BEATS_PER_BATCH} beats. Narration lines at most ${MAX_NARRATION_CHARS} characters,`,
-  "plain sentences, no numbers about outcomes, never promise rescue.",
+  "plain sentences, no numbers about outcomes, never promise what comes next.",
   `Beat kinds: ${BEAT_KINDS.join(", ")}.`,
   `Trigger kinds: ${BEAT_TRIGGER_KINDS.join(", ")}` +
     ' ("atStep" takes an integer "step"; "dawn"/"dusk" take a "day" of today or tomorrow;',
@@ -103,7 +103,7 @@ const SAY_SYSTEM = [
   "You narrate a castaway survival game. The ENGINE owns every number and",
   "outcome; you only word the moment. The castaway just spoke or wished",
   "aloud. Reply with ONLY JSON:",
-  '{"narration":"1-2 short sentences of mood and response, no outcomes, no numbers, never promise rescue"}',
+  '{"narration":"1-2 short sentences of mood and response, no outcomes, no numbers, never promise what comes next"}',
   `Narration at most ${MAX_NARRATION_CHARS} characters.`,
 ].join("\n");
 
