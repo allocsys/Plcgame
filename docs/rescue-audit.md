@@ -51,5 +51,5 @@ Rescue is not one module. The escape files also hold things that stay. Deleting 
 
 ## 6. Decisions needed before RESCUE-3 and RESCUE-4
 
-- **A. What happens when the hero dies and no host is found?** Today the run ends. With no endings: does the daimon fade into the next era, restart the era, or something else?
-- **B. Raft and voyage.** The village has no sea voyage. Cut them (and the raft item, building art, milestones, craft rows), or keep them as travel?
+- **A. What happens when the hero dies and no host is found?** Today the run ends. With no endings: does the daimon fade into the next era, restart the era, or something else? Deferred: the user decides later. RESCUE-3 waits for it.
+- **B. Raft and voyage: decided, keep as travel.** RESCUE-4 reworks them from a rescue voyage into travel. What the raft links to in a village is not decided.
