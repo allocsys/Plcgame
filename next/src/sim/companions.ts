@@ -98,9 +98,9 @@ export function recruitCandidate(state: SimState, index: number, events: SimEven
   return actor ? { actor } : { reason: "the party is full" };
 }
 
-// Roll an arrival trigger (old gen.js rollArrival). Ashore only
-// after a storm night; wreck/cave triggers arrive with exploration
-// sites. On success the newcomer waits beside the hero. Fixed draw
+// Roll an arrival trigger (old gen.js rollArrival). A neighbour may
+// come at any dawn; ashore (old saves) only after a storm night;
+// wreck/cave come from searching those sites. On success the newcomer waits beside the hero. Fixed draw
 // order: chance, then generation, so seeded replays match.
 export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent[]): boolean {
   const hero = heroOf(state);
@@ -217,14 +217,14 @@ export function dismissNewcomer(state: SimState, events: SimEvent[]): JoinResult
 }
 
 // Per-step arrival bookkeeping: a waiting newcomer who was refused
-// or ignored moves on; at each dawn the ashore trigger rolls.
+// or ignored moves on; at each dawn a neighbour may walk over.
 export function updateArrivals(state: SimState, events: SimEvent[]): void {
   if (state.newcomer && state.step >= state.newcomer.leavesStep) {
     events.push({ type: "newcomerLeft", name: state.newcomer.name });
     state.newcomer = null;
   }
   if (state.step > 0 && state.step % STEPS_PER_DAY === 0) {
-    rollArrival(state, "ashore", events);
+    rollArrival(state, "neighbour", events);
   }
 }
 
