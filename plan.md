@@ -400,3 +400,29 @@ Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then t
 ### 14.7 Cap-safe changes (P0b)
 
 `step.ts` (400 lines) and `party-decide.ts` (near the 400 cap, `candidates()` is the largest part) cannot take more lines. Extract before adding: `applyCommand` to its own file, and `candidates()` to `party-candidates.ts`. No behaviour change, and the existing tests are the proof. Keep the repo guards: no `busy` or `lock` words in `src`.
+
+## 15. Telchines: the new direction (user decisions, 2026-12-20)
+
+Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue). This section is the direction it moves to. Only decisions the user made are written here. Nothing below is built yet, and sections 1 to 14 stay until each part is replaced.
+
+**Names.** The game is **Telchines**. The parasites are **daimones** (one is a daimon). The daimon is the player. Hosts are the hero and the companions: characters, not entities that talk back.
+
+**Origin.** Daimones are ancient entities that came from the deep tunnels of the earth. They possess humans and control them psychologically (the nudge, strain and suspicion model, sections 2 to 7, is how that works).
+
+**Rescue is removed.** There is no rescue, no ship, no signal and no ending. The game has no end state: it has eras.
+
+**Eras.** The game moves through eras instead of ending.
+- An era advances after a few host generations: 3 to 4 (a host dies, the daimon leaps to a new host, years pass; sections 8a).
+- The first era is the early Roman era. Eras follow human advancement, so the daimones advance as humans do.
+- Later, significant historical events and advancements of humanity are tied to the daimones too.
+
+**Setting.** Full change. The first era is played in a Roman village, replacing the island. The island world, the castaway start and the survival sites (wreck, cave, spring) are replaced.
+
+**Where daimones surface.** In the village, at a well, a mine and a cave. All three.
+
+**Open.**
+- The era list after the early Roman era, and how far it goes.
+- What the village needs in place of the island world generator, the start, and the hero's role (villager, household, neighbours).
+- How rescue code is removed (`rules/escape.ts` endings, ships, signals, mirror, boat, rescue prompts, escape HUD) and what stays (raft and voyage may not apply to a village).
+- What the rival voice (another daimon) does in the new setting.
+- How an era change is shown to the player and what carries across it.
