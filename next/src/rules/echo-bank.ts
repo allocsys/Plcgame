@@ -46,7 +46,7 @@ export function echoLevel(bank: number | undefined): number {
 }
 
 function cleanXp(value: unknown, cap: number): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value > 0
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
     ? Math.min(cap, value) : null;
 }
 
