@@ -13,6 +13,7 @@ import { renderEchoes } from "./hud-voice-echoes.ts";
 import { echoModel } from "./echo-model.ts";
 import { renderFood } from "./hud-voice-food.ts";
 import { foodMemoryModel } from "./food-memory-model.ts";
+import { renderHost } from "./hud-host.ts";
 import { renderOvershadow } from "./hud-voice-overshadow.ts";
 import { renderPaths } from "./hud-voice-paths.ts";
 import { renderSigns } from "./hud-voice-signs.ts";
@@ -36,6 +37,34 @@ function el(tag: "div" | "p" | "span", className: string, text?: string): HTMLEl
   node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+// Which pane the sheet shows: the host (who he is, how he stands toward
+// the voice) or the voice itself. Kept here so a rebuild keeps the choice.
+let pane: "host" | "voice" = "voice";
+
+function renderPanes(body: HTMLElement, host: HTMLElement, voice: HTMLElement): void {
+  const seg = el("div", "hud-seg hud-pane-seg");
+  const buttons = new Map<"host" | "voice", HTMLButtonElement>();
+  const sync = (): void => {
+    for (const [id, button] of buttons) button.classList.toggle("active", pane === id);
+    host.hidden = pane !== "host";
+    voice.hidden = pane !== "voice";
+  };
+  for (const [id, label] of [["host", "Host"], ["voice", "Voice"]] as const) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "hud-seg-btn";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      pane = id;
+      sync();
+    });
+    buttons.set(id, button);
+    seg.append(button);
+  }
+  body.append(seg, host, voice);
+  sync();
 }
 
 function renderHeader(body: HTMLElement, state: SimState): void {
@@ -126,7 +155,11 @@ export function renderVoiceSheet(
 ): void {
   const model = voiceModel(state);
   renderHeader(body, state);
-  renderTone(body, model.tone, onCommand);
+  const hostPane = el("div", "hud-pane");
+  const voicePane = el("div", "hud-pane");
+  renderHost(hostPane, state);
+  renderPanes(body, hostPane, voicePane);
+  renderTone(voicePane, model.tone, onCommand);
   const sections: Record<VoiceGroupId, Sections> = {
     wants: (b) => {
       renderWants(b, state);
@@ -147,5 +180,5 @@ export function renderVoiceSheet(
       renderAnswers(b, state, onCommand, rowButton);
     },
   };
-  renderGroups(body, voiceGroups(model, wantsModel(state), foodMemoryModel(state), echoModel(state)), sections);
+  renderGroups(voicePane, voiceGroups(model, wantsModel(state), foodMemoryModel(state), echoModel(state)), sections);
 }

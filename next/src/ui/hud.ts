@@ -24,6 +24,7 @@ import { renderMenuSheet } from "./hud-menu.ts";
 import { createTabs } from "./hud-tabs.ts";
 import { renderVoiceSheet } from "./hud-voice.ts";
 import { voiceModel } from "./voice-model.ts";
+import { hostModel } from "./host-model.ts";
 import { tagFeed } from "./feed-tag.ts";
 import { createToasts } from "./hud-toast.ts";
 import {
@@ -247,7 +248,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
       sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.(), state.parasite.difficulty] : null,
       sheet === "party" ? [partySheetSignature(state), partyView.focus] : null,
-      sheet === "voice" ? voiceModel(state) : null,
+      sheet === "voice" ? [voiceModel(state), hostModel(state)] : null,
     ]);
     if (signature === sheetSignature) return;
     sheetSignature = signature;
