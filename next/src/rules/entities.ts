@@ -14,6 +14,7 @@
 // companions (Slice 4); a lone hero is exactly the old numbers.
 
 import { itemDef } from "./items.ts";
+import { isWaterSite } from "./sites.ts";
 import type { TileGrid } from "./terrain.ts";
 import { tileAt } from "./terrain.ts";
 import { ticksToSteps } from "./time-scale.ts";
@@ -321,11 +322,18 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
     case "site": {
       // Tap does the obvious thing (old tiles.js): spring drink,
       // wreck/cave search; long press lists the rest.
-      if (ctx.species === "spring") {
+      if (isWaterSite(ctx.species)) {
+        const place = ctx.species === "well" ? "well" : "spring";
         return [
-          { action: "drink", label: "Drink from the spring" },
+          { action: "drink", label: `Drink from the ${place}` },
           { action: "fill", label: "Fill containers" },
-          { action: "search", label: "Search the spring" },
+          { action: "search", label: `Search the ${place}` },
+        ];
+      }
+      if (ctx.species === "mine") {
+        return [
+          { action: "search", label: "Search the mine" },
+          { action: "gather", label: "Gather loose stones" },
         ];
       }
       if (ctx.species === "cave") {

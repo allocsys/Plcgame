@@ -27,6 +27,7 @@ import {
 } from "./context.ts";
 import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
+import { isStoneSite, isWaterSite } from "../rules/sites.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
 import { benchNear } from "./camp.ts";
 import { huntRangeOf } from "./ranged.ts";
@@ -95,8 +96,8 @@ export function validateAction(
     }
     if (target.kind === "site") {
       const allowed = actionId === "search" ? true
-        : actionId === "gather" ? target.species === "cave"
-        : target.species === "spring"; // drink/fill
+        : actionId === "gather" ? isStoneSite(target.species)
+        : isWaterSite(target.species); // drink/fill
       if (!allowed) return `cannot ${actionId} at the ${target.species ?? "site"}`;
     }
     const ranged = actionId === "hunt" ? huntRangeOf(actor) : 0;
@@ -125,7 +126,7 @@ export function validateAction(
       return target || code === "F" ? null : "There is nothing to hunt here.";
     case "gather": {
       const cave = state.entities.some((e) =>
-        e.kind === "site" && e.species === "cave" &&
+        e.kind === "site" && isStoneSite(e.species) &&
         Math.floor(e.x) === Math.floor(actor.x) &&
         Math.floor(e.y) === Math.floor(actor.y));
       return target || code === "R" || code === "H" || cave

@@ -10,7 +10,9 @@ import { genWorld } from "../rules/world-gen.ts";
 import type { WornState } from "../rules/gear.ts";
 import { GARMENTS } from "../rules/gear.ts";
 import { dogName } from "../rules/predators.ts";
-import { siteSpawns } from "../rules/sites.ts";
+import { siteSpawns, villageSiteSpawns } from "../rules/sites.ts";
+import type { SiteSpawn } from "../rules/sites.ts";
+import { genVillage } from "../rules/village-gen.ts";
 import type { CharStats, RelState } from "../rules/bonds.ts";
 import { MOOD_START, defaultStats, startRel } from "../rules/bonds.ts";
 import type { DirectorState } from "../rules/beats.ts";
@@ -255,6 +257,23 @@ export function companionsOf(state: SimState): ActorState[] {
 export function createState(seed: number, width = 24, height = 24): SimState {
   const normalized = normalizeSeed(seed);
   const generated = genWorld(normalized, width, height);
+  return assembleState(normalized, generated, (grid) => siteSpawns(grid, normalized, generated.start), false);
+}
+
+// A fresh village game (plan.md 16): the village from the seed, its well,
+// mine and cave known from the start, the hero at his own door.
+export function createVillageState(seed: number, width = 40, height = 40): SimState {
+  const normalized = normalizeSeed(seed);
+  const village = genVillage(normalized, width, height);
+  return assembleState(normalized, village, () => villageSiteSpawns(village.layout), true);
+}
+
+function assembleState(
+  normalized: number,
+  generated: { rows: string[]; start: [number, number] },
+  sitesOf: (grid: { width: number; height: number; tiles: string[] }) => SiteSpawn[],
+  knownSites: boolean,
+): SimState {
   const worldWidth = generated.rows[0]?.length ?? 0;
   const worldHeight = generated.rows.length;
   const state: SimState = {
@@ -312,13 +331,14 @@ export function createState(seed: number, width = 24, height = 24): SimState {
   // Exploration sites (S6-T1): placed from the seed, hidden until
   // discovered by proximity (sim/sites.ts); cave carries the
   // gather stock its loose stones draw on.
-  for (const site of siteSpawns(state.world, normalized, generated.start)) {
+  for (const site of sitesOf(state.world)) {
     const entity = makeEntity(
       allocateId(state), "site", site.x + 0.5, site.y + 0.5,
       state.world.tiles[site.y]?.[site.x] ?? "",
-      site.kind === "cave" ? { gather: fullStock("gather") } : {},
+      site.kind === "cave" || site.kind === "mine" ? { gather: fullStock("gather") } : {},
     );
     entity.species = site.kind;
+    if (knownSites) entity.seen = true; // people know their own well
     state.entities.push(entity);
   }
   return state;

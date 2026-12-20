@@ -8,8 +8,11 @@
 
 import type { TileGrid } from "./terrain.ts";
 import { tileAt } from "./terrain.ts";
+import type { VillageLayout } from "./village-gen.ts";
 
-export type SiteKind = "wreck" | "cave" | "spring";
+// The island trio, and the village places that stand beside them until the island goes.
+export type IslandSite = "wreck" | "cave" | "spring";
+export type SiteKind = IslandSite | "well" | "mine";
 
 export interface SiteDef {
   name: string;
@@ -38,9 +41,25 @@ export const SITES: Readonly<Record<SiteKind, SiteDef>> = {
     found: "Water bubbles up clear and cold between the stones: a spring. It runs clean, and it never runs dry.",
     lead: "Found a spring of clean water that never runs dry; drinking and filling there is safe.",
   },
+  well: {
+    name: "well", title: "the well", hurt: 0,
+    found: "The village well: a ring of old stones over cold, clean water that never runs dry.",
+    lead: "The village well gives clean water that never runs dry; drinking and filling there is safe.",
+  },
+  mine: {
+    name: "mine", title: "the mine", hurt: 0.3,
+    found: "The mine mouth gapes in the foot of the ridge, dark and cold. Loose stones lie about the entrance; deeper in it is dangerous.",
+    lead: "The mine has loose stones to gather; searching it in the dark is dangerous without a fire.",
+  },
 };
 
-export const SITE_KINDS: readonly SiteKind[] = ["wreck", "cave", "spring"];
+// Water that never runs dry, and ground with loose stones to gather.
+export const isWaterSite = (species: string | null | undefined): boolean =>
+  species === "spring" || species === "well";
+export const isStoneSite = (species: string | null | undefined): boolean =>
+  species === "cave" || species === "mine";
+
+export const SITE_KINDS: readonly IslandSite[] = ["wreck", "cave", "spring"];
 
 export function siteDef(kind: string | null | undefined): SiteDef | undefined {
   return kind !== null && kind !== undefined && Object.hasOwn(SITES, kind)
@@ -66,7 +85,7 @@ function nearWater(grid: TileGrid, x: number, y: number): boolean {
     .some(([dx, dy]) => tileAt(grid, x + dx, y + dy) === "W");
 }
 // Ground each site prefers, best first.
-const PREF: Record<SiteKind, (grid: TileGrid, x: number, y: number) => number> = {
+const PREF: Record<IslandSite, (grid: TileGrid, x: number, y: number) => number> = {
   wreck: (g, x, y) => tileAt(g, x, y) === "S" && nearWater(g, x, y) ? 0
     : tileAt(g, x, y) === "S" ? 1 : nearWater(g, x, y) ? 2 : 3,
   cave: (g, x, y) => tileAt(g, x, y) === "R" ? 0
@@ -111,4 +130,14 @@ export function siteSpawns(
     out.push({ kind, x, y });
   }
   return out;
+}
+
+// The village's three places, from its layout: the well in the yard, the
+// mine at the foot of the ridge, the cave far in the hills.
+export function villageSiteSpawns(layout: VillageLayout): SiteSpawn[] {
+  return [
+    { kind: "well", x: layout.well.x, y: layout.well.y },
+    { kind: "mine", x: layout.mine.x, y: layout.mine.y },
+    { kind: "cave", x: layout.cave.x, y: layout.cave.y },
+  ];
 }

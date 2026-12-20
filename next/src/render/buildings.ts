@@ -304,13 +304,14 @@ function drawSite(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): v
     line(x, q(2.6, -17), q(7.4, -12.4), "rgba(217,201,163,.8)", 0.7 * s);
     poly(x, [q(2.6, -17), q(7.4, -12.4), q(3.4, -12.8)], "rgba(217,201,163,.55)");
     if (!look.looted) ell(x, p.x + 4.6 * s, p.y - 1.2 * s, 2.2 * s, 1.6 * s, "#a9825a");
-  } else if (look.species === "cave") {
+  } else if (look.species === "cave" || look.species === "mine") {
     poly(x, [q(-10, 3), q(10, 3), q(7, -9), q(2, -14), q(-5, -13), q(-9, -6)], "#7d7f7a");
     poly(x, [q(0, 3), q(10, 3), q(7, -9), q(2, -14), q(0, -12)], "#8a8f93");
     poly(x, [q(-4.6, 3), q(4.6, 3), q(3.4, -5.4), q(0, -9.6), q(-3.4, -5.4)], "#241c14");
     poly(x, [q(-3, 3), q(3, 3), q(2, -4), q(0, -7.4), q(-2, -4)], "#120d08");
     for (const dx of [-7.6, 6.8, 8.8]) ell(x, p.x + dx * s, p.y + 2.2 * s, 1.7 * s, 1.1 * s, "#9aa0a4");
     ell(x, p.x - 6 * s, p.y - 8.6 * s, 2.4 * s, 1.1 * s, "rgba(90,130,80,.7)");
+    if (look.species === "mine") for (const dx of [-5, 5]) line(x, q(dx, 3), q(dx * 0.88, -7), "#6b4a2e", 1.6 * s); // timber props
   } else {
     ell(x, p.x, p.y + 1.6 * s, 9.6 * s, 3.8 * s, "#5d7a52");
     ell(x, p.x, p.y + 1.2 * s, 7.8 * s, 3 * s, "#3d7ea6");
