@@ -1,0 +1,19 @@
+// The well-house (plan.md 16, rung 6): it must stand beside the well, and
+// food carried near it keeps longer in its cool cellar. Reads entities only,
+// so inventory.ts can use it without an import cycle.
+
+import { COOL_AGE_SHARE, COOL_RANGE, WELLHOUSE_NEAR_WELL } from "../rules/buildings.ts";
+import type { ActorState, SimState } from "./state.ts";
+
+// Whether the actor stands near a well (where a well-house may be raised).
+export function nearWell(state: SimState, actor: ActorState): boolean {
+  return state.entities.some((e) => e.kind === "site" && e.species === "well" &&
+    Math.hypot(e.x - actor.x, e.y - actor.y) <= WELLHOUSE_NEAR_WELL);
+}
+
+// The share of its real age his food counts as: less near a well-house.
+export function coolShare(state: SimState, actor: ActorState): number {
+  const cool = state.entities.some((e) => e.kind === "wellhouse" &&
+    Math.hypot(e.x - actor.x, e.y - actor.y) <= COOL_RANGE);
+  return cool ? COOL_AGE_SHARE : 1;
+}

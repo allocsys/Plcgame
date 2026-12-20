@@ -14,6 +14,7 @@ import {
   isRottedAge,
   itemDef,
 } from "../rules/items.ts";
+import { coolShare } from "./cool-store.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, ItemStack, SimState } from "./state.ts";
 
@@ -107,9 +108,10 @@ export function foodName(item: string): string {
 export function updateSpoilage(state: SimState, events: SimEvent[]): void {
   for (const actor of state.actors) {
     if (!actor.stacks.length) continue;
+    const cool = coolShare(state, actor);
     const rotted = new Map<string, number>();
     actor.stacks = actor.stacks.filter((stack) => {
-      if (!isRottedAge(stack.item, state.step - stack.stockedStep)) return true;
+      if (!isRottedAge(stack.item, (state.step - stack.stockedStep) * cool)) return true;
       rotted.set(stack.item, (rotted.get(stack.item) ?? 0) + stack.count);
       return false;
     });

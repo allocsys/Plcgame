@@ -16,6 +16,7 @@ import {
 } from "./camp.ts";
 import { tileCodeAt } from "./context.ts";
 import { garmentState, repairTarget } from "./effects-craft.ts";
+import { nearWell } from "./cool-store.ts";
 import { countOf } from "./inventory.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
@@ -30,7 +31,7 @@ function targetOf(
   return target?.kind === kind ? target : null;
 }
 
-const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln"];
+const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse"];
 
 export function validateBuildAction(
   state: SimState,
@@ -57,6 +58,9 @@ export function validateBuildAction(
       return code === "M" ? "The swamp is too wet to build on."
         : code === "W" ? "You cannot build on water."
         : `The ground here will not take a ${def.name}.`;
+    }
+    if (actionId === "wellhouse" && !nearWell(state, actor)) {
+      return "A well-house goes beside the well: stand within a few steps of it.";
     }
     const missing = buildMissing(actor.inv, def.make);
     if (missing.length) {

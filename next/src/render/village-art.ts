@@ -1,0 +1,37 @@
+// Village buildings (plan.md 16): the kiln (rung 2, a squat dome of fired
+// brick with a firebox mouth and a vent) and the well-house (rung 6, a stone
+// ring under a plank roof), painted like the other camp buildings.
+
+import type { Point } from "./iso.ts";
+import type { Ctx } from "./paint.ts";
+import { ell, line, poly } from "./paint.ts";
+
+export function drawKiln(x: Ctx, p: Point, s: number, t: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  ell(x, p.x, p.y + 2.4 * s, 11 * s, 3.8 * s, "rgba(0,0,0,.3)");
+  poly(x, [q(-8, 2), q(-7, -6), q(-3, -10), q(3, -10), q(7, -6), q(8, 2)], "#b5654a");
+  poly(x, [q(-8, 2), q(-7, -6), q(-5, -6), q(-5.5, 2)], "#8e4b36");
+  for (const dy of [-6.5, -2.5]) line(x, q(-7.4, dy), q(7.4, dy), "rgba(80,40,28,.45)", 0.8 * s);
+  poly(x, [q(-3, 2), q(-3, -2), q(0, -3.6), q(3, -2), q(3, 2)], "#2b1d18");
+  const glow = 0.45 + 0.2 * Math.sin(t * 5);
+  ell(x, p.x, p.y - 0.2 * s, 1.8 * s, 1.1 * s, `rgba(255,150,50,${glow.toFixed(2)})`);
+  poly(x, [q(-1.6, -10), q(-1.2, -13.4), q(1.2, -13.4), q(1.6, -10)], "#7c4130");
+  ell(x, p.x, p.y - 13.8 * s, 1.5 * s, 0.7 * s, "rgba(60,60,60,.55)");
+}
+
+export function drawWellhouse(x: Ctx, p: Point, s: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  ell(x, p.x, p.y + 2.4 * s, 11 * s, 3.8 * s, "rgba(0,0,0,.3)");
+  poly(x, [q(-7, 2), q(-7, -3), q(-4, -5), q(4, -5), q(7, -3), q(7, 2)], "#9a948a");
+  poly(x, [q(-7, 2), q(-7, -3), q(-5, -3.6), q(-5, 2)], "#77716a");
+  ell(x, p.x, p.y - 4.4 * s, 4.6 * s, 1.5 * s, "#1c2a33");
+  line(x, q(-6, -3), q(-6, -12), "#6b4a2a", 1.4 * s);
+  line(x, q(6, -3), q(6, -12), "#6b4a2a", 1.4 * s);
+  poly(x, [q(-9, -11), q(0, -17), q(9, -11), q(7, -10), q(0, -14.6), q(-7, -10)], "#8a5a32");
+  poly(x, [q(-9, -11), q(0, -17), q(0, -14.6), q(-7, -10)], "#6f4626");
+}
+
+export function drawVillage(x: Ctx, p: Point, s: number, t: number, kind: string): void {
+  if (kind === "kiln") drawKiln(x, p, s, t);
+  else drawWellhouse(x, p, s);
+}

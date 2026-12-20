@@ -144,7 +144,7 @@ export interface CampRedirect {
   why: string;
 }
 
-const DUPLICATE_KINDS = ["shelter", "rack", "storage", "firepit", "bench", "garden", "lookout", "kiln"];
+const DUPLICATE_KINDS = ["shelter", "rack", "storage", "firepit", "bench", "garden", "lookout", "kiln", "wellhouse"];
 
 // Is building `act` here a wasted duplicate? Returns a redirect
 // to walk to / upgrade what stands, or null when building anew
@@ -194,7 +194,7 @@ export function campDuplicate(
   }
   const names: Record<string, string> = {
     shelter: "shelter", rack: "drying rack", storage: "storage pit",
-    firepit: "firepit", bench: "workbench", garden: "garden plot", lookout: "lookout", kiln: "kiln",
+    firepit: "firepit", bench: "workbench", garden: "garden plot", lookout: "lookout", kiln: "kiln", wellhouse: "well-house",
   };
   return { act: "goto", target: r.e, upgrade: false,
     why: `No sense in two ${names[act] ?? act}s — the camp already has one, so you go to it instead.` };

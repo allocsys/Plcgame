@@ -26,6 +26,7 @@ import { wearTools } from "./effects-roll.ts";
 import { fail, note } from "./effects-shared.ts";
 import { addItem, countOf, removeItem } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
+import { nearWell } from "./cool-store.ts";
 import { scanLookout } from "./sites.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { allocateId, findEntity, makeEntity } from "./state.ts";
@@ -78,6 +79,9 @@ function buildEffect(kind: string, done: string): ActionEffect {
         ? "The swamp is too wet to build on."
         : code === "W" ? "You cannot build on water."
         : `The ground here will not take a ${def.name}.`);
+    }
+    if (kind === "wellhouse" && !nearWell(state, actor)) {
+      return fail(actor, action, events, "A well-house goes beside the well.");
     }
     if (!canPayBuild(actor.inv, def.make)) {
       return fail(actor, action, events,
@@ -324,6 +328,7 @@ export const BUILD_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   lookout: buildEffect("lookout", "You raise a lookout platform on lashed poles."),
   garden: buildEffect("garden", "You clear a garden plot and fence it with sticks and leaves."),
   bench: buildEffect("bench", "You build a workbench: a flat top on stout legs, with room to work."),
+  wellhouse: buildEffect("wellhouse", "You raise a stone well-house over the well: a low roof, a lid and a cool cellar beside it."),
   kiln: buildEffect("kiln", "You stack clay bricks into a squat kiln, with a firebox below and a vent above."),
   hut, expand, insulate, hearth, stash, retrieve, plant, harvest, climb,
 };

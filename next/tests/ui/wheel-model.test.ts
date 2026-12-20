@@ -166,7 +166,9 @@ test("hunch wheel: recipes he has not thought of, nearest first, then Back; none
   const ids = wheel.items.map((i) => i.id);
   assert.equal(ids[ids.length - 1], "back");
   // Iron waits on the kiln and the three iron tools on iron: four left out, plus Back.
-  assert.equal(ids.length, GATED_RECIPES.length - 3, "every recipe but iron and its tools, plus Back");
+  // The old wheel shows at most WHISPER_WHEEL_MAX - 1 recipes (the brain card lists them all).
+  assert.equal(ids.length, Math.min(GATED_RECIPES.length - 4, WHISPER_WHEEL_MAX - 1) + 1,
+    "the plantable recipes (capped), plus Back");
   for (const waits of ["iron", "ironaxe", "ironknife", "ironpick"]) assert.ok(!ids.includes(`hunch-${waits}`), waits);
   assert.ok(ids.indexOf("hunch-mortar") > ids.indexOf("hunch-spear"), "the mortar is a bigger stretch");
   assert.deepEqual(wheel.items.find((i) => i.id === "hunch-spear")?.command,
