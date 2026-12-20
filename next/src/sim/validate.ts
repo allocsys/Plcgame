@@ -29,7 +29,7 @@ import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
 import { isStoneSite, isWaterSite } from "../rules/sites.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
-import { benchNear } from "./camp.ts";
+import { benchNear, kilnNear } from "./camp.ts";
 import { huntRangeOf } from "./ranged.ts";
 import { validateBuildAction } from "./validate-build.ts";
 import { validateEscapeAction } from "./validate-escape.ts";
@@ -235,6 +235,9 @@ export function validateAction(
       if (!item || !def?.make) return `You do not know how to make ${item ?? "that"}.`;
       if (def.bench && !benchNear(state, actor)) {
         return `${def.name} needs a workbench: stand at one to make it.`;
+      }
+      if (def.kiln && !kilnNear(state, actor)) {
+        return `${def.name} is fired in a kiln: stand at one to make it.`;
       }
       if (def.mortar && !hasTool(actor.tools, "mortar")) {
         return `You need a mortar to grind ${def.name.toLowerCase()}.`;

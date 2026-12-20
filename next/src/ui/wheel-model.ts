@@ -12,7 +12,7 @@ import type { SkillName } from "../rules/actions.ts";
 import { STAT_KEYS } from "../rules/bonds.ts";
 import type { CharStats } from "../rules/bonds.ts";
 import type { EntityAction } from "../rules/entities.ts";
-import { GATED, GATED_RECIPES, closeness } from "../rules/hunch.ts";
+import { GATED, closeness, plantable } from "../rules/hunch.ts";
 import { canGift } from "../rules/revelations.ts";
 import type { Command } from "../sim/commands.ts";
 import type { ActorState } from "../sim/state.ts";
@@ -83,8 +83,7 @@ export function giftWheel(hero: ActorState, back: Wheel): Wheel {
 // Hunch: the gated recipes he has not thought of, the nearest to his
 // own idea first (cheapest to plant), then Back.
 export function hunchWheel(hero: ActorState, back: Wheel): Wheel {
-  const items = GATED_RECIPES
-    .filter((recipe) => !hero.mind.known.includes(recipe))
+  const items = plantable(hero.mind.known)
     .map((recipe) => ({ recipe, close: closeness(recipe, hero.stats, hero.skillXp, hero.inv) }))
     .sort((a, b) => b.close - a.close)
     .slice(0, WHISPER_WHEEL_MAX - 1)
@@ -104,7 +103,7 @@ export function whisperWheel(hero: ActorState, back: Wheel): Wheel {
     { id: "insight", label: "Insight", wheel: insightWheel(hero, whisper) },
     { id: "gift", label: "Gift", wheel: giftWheel(hero, whisper) },
   );
-  if (GATED_RECIPES.some((recipe) => !hero.mind.known.includes(recipe))) {
+  if (plantable(hero.mind.known).length > 0) {
     whisper.items.push({ id: "hunch", label: "Hunch", wheel: hunchWheel(hero, whisper) });
   }
   whisper.items.push({ id: "back", label: "Back", wheel: back });

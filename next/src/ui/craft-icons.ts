@@ -17,7 +17,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   stew: "\u{1F958}", soup: "\u{1F35C}", dried: "\u{1F358}", herb: "\u{1F33F}",
   leaf: "\u{1F343}", hide: "\u{1F7EB}", feather: "\u{1FAB6}", shell: "\u{1F41A}",
   bamboo: "\u{1F38D}", flask: "\u{1F376}", claypot: "\u{1F3FA}", planks: "\u{1FAA7}",
-  clay: "\u{1F7E0}", bricks: "\u{1F9F1}", arrows: "\u{1F3AF}", medicine: "\u{1F48A}",
+  clay: "\u{1F7E0}", bricks: "\u{1F9F1}", ore: "\u{1FAA8}", iron: "\u{1F529}", arrows: "\u{1F3AF}", medicine: "\u{1F48A}",
   rope: "\u{1FAA2}", salt: "\u{1F9C2}", salted: "\u{1F953}", jam: "\u{1F36F}",
   trailmix: "\u{1F95C}", tea: "\u{1F375}", torch: "\u{1F56F}",
   leafcloak: "\u{1F9E3}", feathercloak: "\u{1F99C}", hidecoat: "\u{1F9E5}", hidecap: "\u{1F9E2}",

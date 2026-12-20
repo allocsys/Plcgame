@@ -58,6 +58,7 @@ export interface ItemDef {
   yields?: number;
   bench?: boolean;
   mortar?: boolean;
+  kiln?: boolean; // fired standing at a kiln (plan.md 16, rung 3)
 }
 
 // The old ITEMS table, in pack order, with eat gains retuned in
@@ -86,6 +87,8 @@ export const ITEMS: Readonly<Record<string, ItemDef>> = {
   pot: { name: "Clay pot", icon: "claypot", from: "make", holds: 4, boils: true, make: { stones: 3 } },
   planks: { name: "Planks", icon: "planks", from: "chop" },
   clay: { name: "Clay", icon: "clay", from: "dig" },
+  ore: { name: "Iron ore", icon: "ore", from: "gather" },
+  iron: { name: "Iron", icon: "iron", from: "make", make: { ore: 2, wood: 2 }, yields: 1, kiln: true },
   bricks: { name: "Clay bricks", icon: "bricks", from: "make", make: { clay: 2 }, yields: 2 },
   arrows: { name: "Arrows", icon: "arrows", from: "make", make: { wood: 1, feathers: 1 }, yields: 3, bench: true },
   medicine: { name: "Medicine", icon: "medicine", from: "make", make: { herbs: 2 }, mortar: true },
