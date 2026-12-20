@@ -6,7 +6,7 @@
 
 import { STORE_CAP } from "../rules/buildings.ts";
 import { CAMP_RANGE } from "../rules/companions.ts";
-import { RACK_BATCH_MAX, cureSaltNeeded } from "../rules/escape.ts";
+import { RACK_BATCH_MAX, cureSaltNeeded } from "../rules/drying.ts";
 import {
   COLLECT_SCORE, COOK_OFF_SCORE, CURE_OFF_SCORE, DRY_OFF_SCORE, EAT_SOON_SCORE,
   RETRIEVE_BASE, RETRIEVE_BELOW, SPOIL_SOON, STASH_MIN, STASH_SCORE, fitsMeal,

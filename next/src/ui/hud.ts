@@ -33,7 +33,8 @@ import {
   partyAlert, partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
 } from "./hud-party.ts";
 import type { PartyView } from "./hud-party.ts";
-import { createCreationSheet, createEndScreen, createEscapePanel } from "./hud-escape.ts";
+import { createCreationSheet } from "./hud-character.ts";
+import { createEndScreen, createEscapePanel } from "./hud-escape.ts";
 import { createWheel } from "./hud-wheel.ts";
 import { createBrain } from "./hud-brain.ts";
 import { createVitals } from "./hud-vitals.ts";

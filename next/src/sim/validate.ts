@@ -32,6 +32,7 @@ import { benchNear } from "./camp.ts";
 import { huntRangeOf } from "./ranged.ts";
 import { validateBuildAction } from "./validate-build.ts";
 import { validateEscapeAction } from "./validate-escape.ts";
+import { validateStoresAction } from "./validate-stores.ts";
 import { DOG_FOOD } from "../rules/predators.ts";
 import { dogEntity, trapSetProblem } from "./effects-gear.ts";
 import type { ActorState, EntityId, SimState } from "./state.ts";
@@ -286,6 +287,8 @@ export function validateAction(
     default: {
       const build = validateBuildAction(state, actor, actionId, targetId, item);
       if (build !== undefined) return build;
+      const stores = validateStoresAction(state, actor, actionId, targetId, item);
+      if (stores !== undefined) return stores;
       const escape = validateEscapeAction(state, actor, actionId, targetId, item);
       return escape === undefined ? null : escape;
     }

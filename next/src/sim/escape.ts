@@ -10,13 +10,9 @@
 import { refusesToLeave } from "../rules/bonds.ts";
 import type { EndingState, EndingVia } from "../rules/escape.ts";
 import {
-  ESCAPE_SIGNALS, RAFT_GATHER, RESCUE, SAIL_NOTE, dryRate, shipDay,
+  ESCAPE_SIGNALS, RAFT_GATHER, RESCUE, SAIL_NOTE, shipDay,
 } from "../rules/escape.ts";
-import { itemDef } from "../rules/items.ts";
 import { STEPS_PER_DAY, dayAtStep, ticksToSteps } from "../rules/time-scale.ts";
-import { wxAtStep } from "../rules/weather.ts";
-import { buildingNear } from "./camp.ts";
-import { tileCodeAt } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { applyRelEvent, recordConduct } from "./relations.ts";
 import { nextFloat } from "./rng.ts";
@@ -211,31 +207,6 @@ export function dismissRescue(state: SimState, events: SimEvent[],
 // notes once; the boat window expires; a ship sighting is
 // noted at dawn; nobody left alive ends the tale.
 export function updateEscape(state: SimState, events: SimEvent[]): void {
-  const wx = wxAtStep(state.seed, state.step);
-  const sunny = ["clear", "calm", "heat"].includes(wx.code);
-  for (const rack of state.entities) {
-    if (rack.kind !== "rack" || !rack.drying.length) continue;
-    const smoke = state.entities.some((e) => e.kind === "campfire" && e.lit &&
-      Math.abs(Math.floor(e.x) - Math.floor(rack.x)) +
-      Math.abs(Math.floor(e.y) - Math.floor(rack.y)) <= 1);
-    const firepit = buildingNear(state, "firepit", rack.x, rack.y, 1.6) !== null;
-    const rate = dryRate({ weatherDry: wx.dry, sunny,
-      onSand: tileCodeAt(state, rack.x, rack.y) === "S",
-      smokeFire: smoke, firepit });
-    const goneTicks = itemDef("dried")?.life?.gone ?? 240;
-    rack.drying = rack.drying.filter((batch) => {
-      if (state.step >= batch.doneStep + ticksToSteps(goneTicks) / Math.max(0.1, wx.spoil)) {
-        note(events, null, `The dried ${batch.kind} on the rack has rotted.`);
-        return false;
-      }
-      const wasReady = state.step - 1 >= batch.doneStep;
-      if (state.step < batch.doneStep) batch.doneStep -= rate - 1;
-      if (!wasReady && state.step >= batch.doneStep) {
-        note(events, null, `The ${batch.kind} on the rack has dried.`);
-      }
-      return true;
-    });
-  }
   const boat = state.escape.rescue;
   if (boat && state.step >= boat.untilStep) dismissRescue(state, events, true);
   if (state.step > 0 && state.step % STEPS_PER_DAY === 0 &&

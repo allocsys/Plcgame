@@ -11,7 +11,8 @@ import {
 } from "../director/config.ts";
 import type { DirectorConfig, ProviderId } from "../director/config.ts";
 import type { SimState } from "../sim/state.ts";
-import { escapeModel, moodModel } from "./escape-model.ts";
+import { escapeModel } from "./escape-model.ts";
+import { moodModel } from "./mood-model.ts";
 import { journalModel } from "./model.ts";
 
 // Signals, ship, mood, raft and milestones: the Journal head.
