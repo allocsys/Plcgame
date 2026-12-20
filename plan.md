@@ -389,6 +389,13 @@ Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then t
      - *Ignored.* Fed means he finished an act that matches the dream. After 5 days unfed he turns restless (a mood effect: a little worse odds, slower work, learns slower), checked at dawn, one line when it starts. Feeding it again ends the count.
      - *Grudge: dropped (2026-12-19).* Measured over 6 seeds x 5 days: 1 steal, 0 failed interacts on his target, because task claims stop a companion taking the thing he is after. Companions finishing the same act near him is plain teamwork, so it cannot be the trigger. The code is removed; a grudge can return later from a real conflict (refused suggestion, shared food).
      - *Fears stay.* Fears are not fulfilled and do not fade.
+7. **The voice's lore (CRAFT-UNKNOWN, decided 2026-12-20).** The voice starts knowing no item, building or craft, raw materials and food included. The hiding is only from the voice, that is the player's UI and what it can inspire. The hero and companions craft, build and use anything per their own intel, skills and stats, and their behaviour and balance do not change.
+   - **States.** Per id: unknown (a silhouette, no name, no button), glimpsed (name only, after the first sighting), known (full row, Inspire button). Lore is `ParasiteState.lore` (`rules/lore.ts`): sightings per id. It belongs to the voice, so it survives host death and swaps. Old saves load with nothing known.
+   - **Sightings.** What the host does on his own, read from the step's events like `sim/forage-learn.ts`, no RNG: an item gained or made counts 1, a finished build counts 2, using a tool or a building (tool wear, sleeping in the shelter, tending a fire, using storage) counts 1, camp work (stash, dry, salt, plant, harvest, climb) counts 1.
+   - **Pace (slower, chosen).** Known after 3 sightings for raw materials and food, 5 for crafted items, tools, buildings and gear, 3 for camp work. From voice level 3 every id needs one fewer (never under 2).
+   - **Gate.** Only the voice's inspiring: no make or use nudge for an id it does not know, no button for it, and in a real game (heroAuto) `toNudge` and validation refuse it too. A Hunch or Insight that names a thing reveals it at once. The hero's own jobs are never gated, and the existing host gate (`mind.known`, `GATED`) stays as it is.
+   - **UI.** Craft and Bag rows show the hidden silhouette until glimpsed, then the name, then everything. Nothing is removed from the lists. Becoming known fires a cue (PUI-4) and a line.
+   - **Art.** Hidden art is derived from the known art (dark silhouette plus a ? mark), so one icon set keyed by icon id serves both.
 
 ### 14.7 Cap-safe changes (P0b)
 
