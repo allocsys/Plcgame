@@ -4,6 +4,7 @@
 
 import type { Point } from "./iso.ts";
 import { type Ctx, ell, line, poly } from "./paint.ts";
+import { drawCrop } from "./garden-crops.ts";
 import { drawVillage } from "./village-art.ts";
 
 type P = (dx: number, dy: number) => Point;
@@ -17,6 +18,7 @@ export interface BuildingLook {
   level?: number;
   planted?: boolean;
   ripe?: boolean;
+  grain?: boolean;
   looted?: boolean;
   species?: string | null;
   // Drying/raft looks (S6-T1 part B).
@@ -205,17 +207,7 @@ function drawGarden(x: Ctx, p: Point, s: number, look: BuildingLook): void {
   }
   line(x, q(-10, -1.2), q(0, -4.6), "rgba(125,88,54,.8)", 0.8 * s);
   line(x, q(0, -4.6), q(10, -1.2), "rgba(125,88,54,.8)", 0.8 * s);
-  if (look.planted) {
-    for (const [dx, dy] of [[-6, 0.6], [-2, -0.8], [2.4, -0.4], [6.4, 1], [-3.6, 2.6], [1.2, 3], [5.4, 3.4]] as [number, number][]) {
-      ell(x, p.x + dx * s, p.y + (dy - 1.6) * s, 2.3 * s, 1.8 * s, look.ripe ? "#33703f" : "#4a8a4a");
-      ell(x, p.x + (dx - 0.7) * s, p.y + (dy - 2.4) * s, 1.4 * s, 1.1 * s, look.ripe ? "#3d7f47" : "#5d9b52");
-      if (look.ripe) {
-        for (const [bx, by] of [[-1.2, -1.8], [0.8, -2.6], [0, -1]] as [number, number][]) {
-          ell(x, p.x + (dx + bx) * s, p.y + (dy + by) * s, 0.62 * s, 0.62 * s, "#c94a5a");
-        }
-      }
-    }
-  }
+  drawCrop(x, p, s, look);
 }
 
 function drawBench(x: Ctx, p: Point, s: number): void {
@@ -369,7 +361,7 @@ export function drawBuilding(
   const phase = kind === "shelter" || kind === "site" ? Math.floor(t * 2) % 4 : 0;
   const bake = Math.min(4, Math.max(1, bakeScale));
   const key = [kind, look.hut ? 1 : 0, look.cap ?? 1, look.ins ?? 0,
-    look.level ?? 0, look.planted ? 1 : 0, look.ripe ? 1 : 0,
+    look.level ?? 0, look.planted ? 1 : 0, look.ripe ? 1 : 0, look.grain ? 1 : 0,
     look.looted ? 1 : 0, look.species ?? "", look.drying ?? 0,
     look.dryingReady ? 1 : 0, Math.round((look.hull ?? 100) / 25),
     look.size ?? 1, s.toFixed(2), bake.toFixed(2), phase].join("|");

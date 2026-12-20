@@ -316,7 +316,7 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
         ? [{ action: "harvest", label: "Harvest the garden" }]
         : ctx.planted
           ? [{ action: "harvest", label: "Check the garden" }]
-          : [{ action: "plant", label: "Plant berries" }];
+          : [{ action: "plant", label: "Plant the garden" }];
     case "bench":
       return [{ action: "inspect", label: "Workbench" }];
     case "kiln":

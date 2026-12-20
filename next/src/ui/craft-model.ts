@@ -126,7 +126,7 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "lookout", name: "Lookout platform", cost: BUILDINGS.lookout?.make ?? {} },
     { recipe: "climb", name: "Climb the lookout", cost: {} },
     { recipe: "garden", name: "Garden plot", cost: BUILDINGS.garden?.make ?? {} },
-    { recipe: "plant", name: "Plant berries", cost: { berries: 2 } },
+    { recipe: "plant", name: "Plant the garden", cost: { berries: 2 } },
     { recipe: "harvest", name: "Harvest the garden", cost: {} },
     { recipe: "bench", name: "Workbench", cost: BUILDINGS.bench?.make ?? {} },
     { recipe: "kiln", name: "Kiln", cost: BUILDINGS.kiln?.make ?? {} },
