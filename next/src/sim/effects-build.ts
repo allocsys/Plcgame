@@ -5,7 +5,7 @@
 // its context on completion, as every effect does.
 
 import {
-  GROW_TICKS, PLANT_BERRIES, STORE_CAP, STORE_RATE, TENT_EXPAND,
+  GROW_TICKS, HOE_BONUS, PLANT_BERRIES, STORE_CAP, STORE_RATE, TENT_EXPAND,
   TENT_INSULATE, buildPayment, buildingDef, canPayBuild, gardenYield,
 } from "../rules/buildings.ts";
 import { takeStock, stockSpent } from "../rules/entities.ts";
@@ -13,7 +13,7 @@ import { FIRE_LEVELS } from "../rules/fire.ts";
 import { FOOD, INV_CAP, itemDef } from "../rules/items.ts";
 import { siteDef } from "../rules/sites.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
-import { TOOLS, repairCost, toolDef, toolUses, useTool } from "../rules/tools.ts";
+import { TOOLS, hasTool, repairCost, toolDef, toolUses, useTool } from "../rules/tools.ts";
 import { seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import { garmentDef } from "../rules/gear.ts";
 import {
@@ -22,6 +22,7 @@ import {
 } from "./camp.ts";
 import { nearLitFire, tileCodeAt } from "./context.ts";
 import type { ActionEffect } from "./effects-shared.ts";
+import { wearTools } from "./effects-roll.ts";
 import { fail, note } from "./effects-shared.ts";
 import { addItem, countOf, removeItem } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
@@ -291,7 +292,9 @@ const harvest: ActionEffect = (state, actor, action, events) => {
   }
   plot.plantedStep = -1;
   plot.doneStep = -1;
-  const n = gardenYield(seasonAtStep(state.step));
+  const hoe = hasTool(actor.tools, "hoe");
+  const n = gardenYield(seasonAtStep(state.step)) + (hoe ? HOE_BONUS : 0);
+  if (hoe) wearTools(actor, ["hoe"], events);
   addItem(state, actor, "berries", n, events);
   note(events, actor, `You harvest ${n} portions of berries from the garden plot.`);
   return true;

@@ -25,7 +25,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   // Tools (TOOLS icon ids; spear and mortar share the item glyphs).
   axe: "\u{1FA93}", knife: "\u{1F52A}", line: "\u{1F9F5}", hammer: "\u{1F528}",
   saw: "\u{1FA9A}", shovel: "\u26CF", rod: "\u{1F3A3}", bow: "\u{1F3F9}",
-  needle: "\u{1FAA1}", mortar: "\u{1F963}",
+  needle: "\u{1FAA1}", mortar: "\u{1F963}", hoe: "\u{1F9D1}\u200D\u{1F33E}",
   // Buildings (BUILDINGS icon ids).
   tent: "\u26FA", rack: "\u{1F362}", home: "\u{1F3E0}", chest: "\u{1F4E6}",
   firepit: "\u{1FAA8}", lookout: "\u{1F5FC}", garden: "\u{1F331}", bench: "\u{1F6E0}",
