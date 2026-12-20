@@ -59,3 +59,5 @@
 .hud-craft-unthought[hidden] { display: none; }
 .hud-craft-dim { margin: 4px 0; font-size: 14px; color: var(--mute); opacity: 0.8; }
 #hud[data-sheet="craft"] .hud-sheet { max-height: 72dvh; }
+/* Row icon on the Craft and Bag sheets (ui/craft-icons.ts). */
+.hud-icon { flex: none; width: 30px; text-align: center; font-size: 22px; line-height: 1; }

@@ -6,6 +6,7 @@ import type { Command } from "../sim/commands.ts";
 import { BAG_GROUPS } from "./model.ts";
 import type { BagGroup, BagModel } from "./model.ts";
 import { createRail } from "./hud-rail.ts";
+import { iconOf } from "./craft-icons.ts";
 
 export interface BagView {
   tab: BagGroup;
@@ -78,7 +79,7 @@ export function renderBagSheet(
     const main = el("span", "hud-row-main");
     main.append(el("span", "hud-craft-name", row.title));
     if (row.sub) main.append(el("span", "hud-row-sub", row.sub));
-    div.append(main);
+    div.append(el("span", "hud-icon", iconOf(row.item)), main);
     if (row.count > 1) div.append(el("span", "hud-bag-count", `\u00d7${row.count}`));
     if (row.useLabel) {
       const button = el("button", "hud-row-btn", row.useLabel);
