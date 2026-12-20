@@ -153,7 +153,7 @@ function applyBeat(
       }
       return beat.narration ?? (slept
         ? "A kind dream, half remembered by morning."
-        : "For a moment the island feels almost gentle.");
+        : "For a moment the village feels almost gentle.");
     }
     case "newcomerArrival": {
       const kind = (beat.params.arrival ?? "neighbour") as ArrivalKind;
