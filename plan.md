@@ -400,3 +400,45 @@ Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then t
 ### 14.7 Cap-safe changes (P0b)
 
 `step.ts` (400 lines) and `party-decide.ts` (near the 400 cap, `candidates()` is the largest part) cannot take more lines. Extract before adding: `applyCommand` to its own file, and `candidates()` to `party-candidates.ts`. No behaviour change, and the existing tests are the proof. Keep the repo guards: no `busy` or `lock` words in `src`.
+
+## 15. Rescue is scratched (decided 2026-12-20)
+
+The game no longer ends in rescue. Ships, signals and rescue are not the goal and will be removed once the replacement story is chosen. Until then nothing is deleted.
+
+**What goes (when the story is fixed):** the rescue endings (`signal`, `flash`, `raft` in `rules/escape.ts` `EndingVia`), ship days and `shipHint`, signal fires and the mirror, the rescue boat window (`RESCUE`), the "he asks the voice" rescue prompts (`launchRaft`, `boardRescue`, `dismissRescue`, 14.6 decision 1), the escape HUD (`ui/escape-model.ts`, `ui/hud-escape.ts`) and the "rescued" end text. The raft and the lookout may stay as buildings if the new story uses them.
+
+**What stays:** death and fade endings, the voice's own run summary (level, hosts, days), Adrift and succession (section 8a), and the camp goal ladder (FLOW-1).
+
+**Open, needs the user:** the replacement story. Options on the table:
+
+- **A. The island is the voice's origin.** The voice belongs to the island. Late game he learns what it is. Endings: leave and spread (a carrier takes the voice to the wider world), stay as the island's mind, or fade.
+- **B. Outsiders are hunters.** Ships are not help, they are the Order that hunts voices. Contact is a threat, and the goal is to stay hidden or to take a ship (and spread).
+- **C. The island is the whole world.** No outside. The story is what the voice becomes: Ascend (the island's mind), Merge (Ally host, one mind), Dissolve (dies with the host). A settlement ending (stay and build) is first class.
+
+The choice also decides what the late game asks of the player, so it comes before building (see 16, Goals).
+
+## 16. Gap backlog (2026-12-20)
+
+Found by reading this plan and `rules/` (escape, buildings, sites, animals, needs). Not built, not scheduled. Each item is its own design-first PR series.
+
+**World and exploration**
+- Only three sites per island (one wreck, one cave, one spring, `rules/sites.ts`). Add more site kinds and more than one of each, so exploring stays worth it past the first days.
+- No other islands, ruins or other survivor groups. Outside pressure is only the rival voice and the purger. Needs the story (15).
+
+**Goals and endgame**
+- With rescue gone, the game needs its own end states (15). Add a second ending axis beyond death.
+- No late-game for the voice. Branches stop at level 9 and the level cap is open (12, Q7). Define what a mature voice does.
+- The camp goal ladder stops at the lookout (raft is not in `BUILDINGS`). Give the chosen story a goal the hero plans toward on his own.
+
+**Survival depth**
+- Only 8 buildings and none defends. Add defences (wall, fence, trap line) against predators.
+- 8 animal species, only the dog is tamed. Add taming or herding, and hunting tiers.
+- Needs are hunger, thirst, warmth, energy, injury, illness. Add longer health (scars, disability) and a medicine chain.
+
+**Social**
+- The grudge was dropped (14.6 item 6), so companions have no real source of conflict. Build one from a real cause: a refused suggestion, shared food, a jealous bond, a disputed claim.
+- Open questions in 12 that may be decided in code but are not written back: grief on host death (Q8), leaving a living host on purpose (Q9), carriers infecting each other (Q4), branch picks across hosts (Q13), Hostile host dying from his own expulsion (Q3).
+
+**Balance**
+- Steady 1 thought an hour drives strain to about 93 in a week. Re-check once the new late game exists.
+- Full 24-seed run (`tools/balance-nudge-run.ts --difficulty=x`) still not done.
