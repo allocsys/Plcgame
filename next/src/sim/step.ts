@@ -35,6 +35,7 @@ import { updateRelations } from "./relations.ts";
 import { updateForagePonder } from "./forage-ponder.ts";
 import { updateForageLearn } from "./forage-learn.ts";
 import { updateWantLife } from "./want-life.ts";
+import { updateEchoBank } from "./echo-bank.ts";
 import type { SimState } from "./state.ts";
 import { applyCommand, reject } from "./apply-command.ts";
 
@@ -85,6 +86,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateWantLife(state, events); // a dream is lived out, a want goes stale (FLOW-6b)
   updateForageLearn(state, events); // what each food source gave him is remembered (FORAGE-3)
   updateForagePonder(state, events); // the thinning berries come to mind once (FORAGE-1)
+  updateEchoBank(state); // the voice banks a share of what its host learned (ECHOES-1)
   updateFeeding(state, events); // strong feelings feed the voice a little (P7e-3)
   updateHive(state); // linked carriers share strain once a game hour (P7f-2)
   updateDebt(state, events); // a host who knows the voice may ask it for an answer (P7e-3b)
