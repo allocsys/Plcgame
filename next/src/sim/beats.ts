@@ -156,10 +156,10 @@ function applyBeat(
         : "For a moment the island feels almost gentle.");
     }
     case "newcomerArrival": {
-      const kind = (beat.params.arrival ?? "ashore") as ArrivalKind;
+      const kind = (beat.params.arrival ?? "neighbour") as ArrivalKind;
       const arrived = rollArrival(state, kind, effects);
-      if (arrived) return beat.narration ?? "Someone new has come to the island.";
-      return "The shore stays empty. Whoever the story promised, not today.";
+      if (arrived) return beat.narration ?? "A neighbour has come by.";
+      return "The road stays empty. Whoever the story promised, not today.";
     }
     case "animalMigration": {
       const species = beat.params.species ?? "";
