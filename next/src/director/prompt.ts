@@ -12,7 +12,6 @@ import {
   MIGRATION_MAX, WINDFALL_MAX,
 } from "../rules/beats.ts";
 import { ANIMAL_KINDS } from "../rules/animals.ts";
-import { ARRIVALS } from "../rules/companions.ts";
 import { LINE_MAX_CHARS } from "../rules/discovery.ts";
 import type { DirectorSummary } from "./types.ts";
 
@@ -46,7 +45,7 @@ const SYSTEM = [
   "Params by kind:",
   `- weatherOmen, narration: no params (narration beat needs its narration text).`,
   `- animalMigration: {"species": one of ${ANIMAL_KINDS.join("/")}, "count": 1..${MIGRATION_MAX}}.`,
-  `- newcomerArrival: {"arrival": one of ${Object.keys(ARRIVALS).join("/")}}; only if the party is under 3.`,
+  `- newcomerArrival: {"arrival": "neighbour"}; only if the party is under 3.`,
   '- dream: {"intensity": "faint"|"vivid"}.',
   `- resourceWindfall: {"item": one of ${Object.keys(WINDFALL_MAX).join("/")}, "count": small}.`,
   "",
