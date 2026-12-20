@@ -7,6 +7,9 @@
 // skills). The one-shot skill lift on a host change is rules/echoes.ts and
 // is separate. Leaf: numbers and pure functions; sim/echo-bank.ts writes.
 
+import { cleanMemory } from "./forage-memory.ts";
+import type { ForageMemory } from "./forage-memory.ts";
+
 export const ECHO_DOMAINS = [
   "foraging", "fishing", "hunting", "building", "crafting", "sneaking",
 ] as const;
@@ -22,10 +25,12 @@ export interface EchoBank {
   skills: Partial<Record<EchoDomain, number>>; // banked xp per domain, 0..BANK_CAP
   seen: Partial<Record<EchoDomain, number>>; // the current host's skill xp when last counted
   host: number; // id of the host being counted, -1 for none yet
+  food: ForageMemory; // what each food source gave the voice's hosts (ECHOES-2)
+  foodAt: number; // step the host's food memory was last folded in
 }
 
 export function startEchoBank(): EchoBank {
-  return { skills: {}, seen: {}, host: -1 };
+  return { skills: {}, seen: {}, host: -1, food: {}, foodAt: 0 };
 }
 
 // Xp added to a bank of `bank` by a host's `delta` new skill xp. The share
@@ -70,5 +75,7 @@ export function cleanEchoBank(value: unknown): EchoBank {
     skills: cleanRecord(raw.skills, BANK_CAP),
     seen: cleanRecord(raw.seen, Number.MAX_SAFE_INTEGER),
     host: Math.max(-1, host),
+    food: cleanMemory(raw.food),
+    foodAt: typeof raw.foodAt === "number" && Number.isFinite(raw.foodAt) ? Math.max(0, raw.foodAt) : 0,
   };
 }
