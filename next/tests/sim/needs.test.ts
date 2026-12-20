@@ -1,10 +1,11 @@
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RATE } from "../../src/rules/needs.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
+
 import { step } from "../../src/sim/step.ts";
 
 function hero(state: SimState): ActorState {
@@ -22,7 +23,7 @@ function run(state: SimState, steps: number): SimEvent[] {
 const near = (a: number, b: number, eps = 1e-6): boolean => Math.abs(a - b) < eps;
 
 test("needs drain exactly the RATE per-tick rates over one old tick of steps", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   run(state, STEPS_PER_OLD_TICK); // one game hour, all daylight
   assert.ok(near(actor.needs.hunger, 80 - RATE.hunger), String(actor.needs.hunger));
@@ -33,7 +34,7 @@ test("needs drain exactly the RATE per-tick rates over one old tick of steps", (
 });
 
 test("one game day drains a day of RATE hunger/thirst/energy; warmth dips at night", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   let maxWarmth = actor.needs.warmth;
   for (let i = 0; i < STEPS_PER_DAY; i++) {
@@ -55,7 +56,7 @@ test("one game day drains a day of RATE hunger/thirst/energy; warmth dips at nig
 });
 
 test("starvation damages hp at the old rate and kills with a cause", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.needs.hunger = 0;
   actor.needs.thirst = 100;
@@ -77,7 +78,7 @@ test("starvation damages hp at the old rate and kills with a cause", () => {
 });
 
 test("thirst damages twice as fast as hunger (old DMG)", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.needs.thirst = 0;
   actor.needs.hunger = 100;
@@ -87,7 +88,7 @@ test("thirst damages twice as fast as hunger (old DMG)", () => {
 });
 
 test("hp regenerates 1 per 3 old ticks when fed, watered and warm", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.needs.hp = 10;
   run(state, STEPS_PER_OLD_TICK * 3);
@@ -99,7 +100,7 @@ test("hp regenerates 1 per 3 old ticks when fed, watered and warm", () => {
 });
 
 test("crossing below LOW emits needLow once", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.needs.thirst = 20.5;
   const events = run(state, STEPS_PER_OLD_TICK); // thirst 20.5 -> 19
@@ -111,7 +112,7 @@ test("crossing below LOW emits needLow once", () => {
 });
 
 test("exhaustion collapses the actor into sleep, then they wake rested", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.needs.energy = 0.001;
   const first = step(state, [{ kind: "doAction", actor: actor.id, action: "chop" }]);
@@ -133,7 +134,7 @@ test("exhaustion collapses the actor into sleep, then they wake rested", () => {
 });
 
 test("an order wakes a collapsed actor at once", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.needs.energy = 0;
   run(state, 1);
@@ -146,7 +147,7 @@ test("an order wakes a collapsed actor at once", () => {
 });
 
 test("death interrupts a running action", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const actor = hero(state);
   actor.needs.hp = 0.001;
   actor.needs.thirst = 0;

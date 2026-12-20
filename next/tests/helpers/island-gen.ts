@@ -5,8 +5,8 @@
 // island and the same start tile as the old game. A test compares the maps
 // against the old engine for 20 fixed seeds.
 
-import { TERRAIN } from "./terrain.ts";
-import type { TerrainCode } from "./terrain.ts";
+import { TERRAIN } from "../../src/rules/terrain.ts";
+import type { TerrainCode } from "../../src/rules/terrain.ts";
 
 export interface GeneratedWorld {
   rows: string[];

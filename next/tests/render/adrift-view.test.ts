@@ -1,6 +1,7 @@
 // Adrift camera (P7b-3b): no controlled actor, so the follow camera
 // pulls back from the fallen host, never past the fit zoom, and a zoom
 // the player chose still wins.
+import "./fake-document.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ADRIFT_ZOOM_SHARE, adriftFollowZoom, isAdrift } from "../../src/render/adrift-view.ts";

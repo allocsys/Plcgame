@@ -2,6 +2,7 @@
 // character creation and mutiny in the sim (S6-T1 part B).
 // Deterministic: seeds/steps are searched in-test where a
 // weather is needed, never assumed.
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
@@ -12,7 +13,7 @@ import { hashState } from "../../src/sim/hash.ts";
 import { countOf } from "../../src/sim/inventory.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import type { ActorState, EntityState, SimState } from "../../src/sim/state.ts";
-import { allocateId, createState, makeEntity } from "../../src/sim/state.ts";
+import { allocateId, makeEntity } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import { craftModel } from "../../src/ui/craft-model.ts";
 import { endModel, escapeModel } from "../../src/ui/escape-model.ts";
@@ -80,7 +81,7 @@ function crew(state: SimState, n = 2): ActorState[] {
 }
 
 test("an older save's signal days, mirror day and mirror are dropped on load", () => {
-  const state = createState(15);
+  const state = createIslandState(15);
   const actor = hero(state);
   actor.inv.mirror = 1;
   const old = JSON.parse(serializeSave(state)) as {
@@ -101,7 +102,7 @@ test("an older save's signal days, mirror day and mirror are dropped on load", (
 });
 
 test("an older save's waiting rescue boat is dropped on load", () => {
-  const state = createState(17);
+  const state = createIslandState(17);
   const old = JSON.parse(serializeSave(state)) as { state: { escape: Record<string, unknown> } };
   old.state.escape.rescue = { untilStep: state.step + 9000, room: 2, x: 1, y: 1, via: "signal" };
   const back = parseSave(JSON.stringify(old));
@@ -114,7 +115,7 @@ test("an older save's waiting rescue boat is dropped on load", () => {
 });
 
 test("raft: assemble, enlarge, mend", () => {
-  const state = createState(19);
+  const state = createIslandState(19);
   const actor = hero(state);
   placeOn(state, "S", true);
   actor.inv.raftpart = 6; actor.inv.rope = 2;
@@ -129,7 +130,7 @@ test("raft: assemble, enlarge, mend", () => {
 });
 
 function raftReady(seed: number): { state: SimState; actor: ActorState; raft: EntityState } {
-  const state = createState(seed);
+  const state = createIslandState(seed);
   const actor = hero(state);
   placeOn(state, "S", true);
   const raft = stand(state, "raft", 1, 0);
@@ -173,7 +174,7 @@ test("raft launch: failure washes back hurt or loses at sea", () => {
 });
 
 test("raft launch: ambiguous boarding and consent refusal cost nothing", () => {
-  const state = createState(21);
+  const state = createIslandState(21);
   const actor = hero(state);
   const [a, b] = crew(state) as [ActorState, ActorState];
   placeOn(state, "S", true);
@@ -203,7 +204,7 @@ test("raft launch: ambiguous boarding and consent refusal cost nothing", () => {
 });
 
 test("dormant when nobody is left; promotion when a companion remains", () => {
-  const lone = createState(22);
+  const lone = createIslandState(22);
   const actor = hero(lone);
   actor.needs.hp = 0.001;
   actor.needs.thirst = 0; actor.needs.hunger = 0; actor.needs.warmth = 0;
@@ -212,7 +213,7 @@ test("dormant when nobody is left; promotion when a companion remains", () => {
   assert.ok(!lone.escape.over, "nothing ends");
   assert.ok(lone.parasite.adrift?.dormant, "the voice waits in the ground");
 
-  const state = createState(23);
+  const state = createIslandState(23);
   const h = hero(state);
   const [a] = crew(state, 1) as [ActorState];
   h.needs.hp = 0.001;
@@ -237,11 +238,11 @@ test("character creation applies at new game and refuses late/overspent", () => 
     stats: { int: 3, intuition: 4, strength: 3, endurance: 4, dex: 3, will: 3 },
   };
   // loyal + two stat steps up = overspent.
-  const badState = createState(24);
+  const badState = createIslandState(24);
   const badActor = hero(badState);
   const bad = step(badState, [{ kind: "createCharacter", actor: badActor.id, sheet }]);
   assert.ok(bad.some((e) => e.type === "commandRejected"));
-  const state = createState(24);
+  const state = createIslandState(24);
   const actor = hero(state);
   step(state, [{ kind: "createCharacter", actor: actor.id,
     sheet: { ...sheet, traits: [] } }]);
@@ -257,7 +258,7 @@ test("character creation applies at new game and refuses late/overspent", () => 
 });
 
 test("mutiny: threshold, let-go with supporters, takeover", () => {
-  const state = createState(25);
+  const state = createIslandState(25);
   const actor = hero(state);
   const [a, b] = crew(state) as [ActorState, ActorState];
   state.conduct.score = 5;
@@ -313,7 +314,7 @@ test("determinism: same seed and commands, same hash through an ending", () => {
 });
 
 test("craft model lists the new work with refusals", () => {
-  const state = createState(28);
+  const state = createIslandState(28);
   const actor = hero(state);
   const rows = craftModel(state, actor);
   for (const recipe of ["bed", "dry", "collect", "salt", "cure",

@@ -1,5 +1,6 @@
 // Tools, buildings and sites tables (S6-T1): old values ported,
 // substitution payment, cover shares, deterministic site spawns.
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -13,7 +14,7 @@ import {
   TOOLS, cleanTools, repairCost, toolChanceBonus, toolDurationShare,
   toolNearly, toolPlentyBonus, useTool,
 } from "../../src/rules/tools.ts";
-import { createState } from "../../src/sim/state.ts";
+
 
 test("tool table: old uses, make/repair costs, bench flags", () => {
   assert.deepEqual(Object.keys(TOOLS).sort(), [
@@ -103,7 +104,7 @@ test("fireplace levels: burn/drain/stoke and upgrade costs", () => {
 });
 
 test("site spawns are deterministic and placed on land away from spawn", () => {
-  const state = createState(4242);
+  const state = createIslandState(4242);
   const a = siteSpawns(state.world, 4242, state.world.start);
   const b = siteSpawns(state.world, 4242, state.world.start);
   assert.deepEqual(a, b);

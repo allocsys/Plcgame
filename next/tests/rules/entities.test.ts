@@ -13,7 +13,7 @@ import {
   thinnedShare,
   tileJitter,
 } from "../../src/rules/entities.ts";
-import { genWorld } from "../../src/rules/world-gen.ts";
+import { genWorld } from "../helpers/island-gen.ts";
 import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 
 test("entities spawn deterministically from terrain, same seed same things", () => {

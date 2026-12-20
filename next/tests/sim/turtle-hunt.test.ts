@@ -1,10 +1,11 @@
 // Turtle hunt (todo #25): a slow, shy-free shore animal that a plain hero
 // can walk up to and take. It used to bolt from 0.9 tiles and slip out of
 // reach during the stalk, so about 1 hunt in 5 landed.
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ANIMAL_MOVE, ANIMALS } from "../../src/rules/animals.ts";
-import { createState } from "../../src/sim/state.ts";
+
 import { step } from "../../src/sim/step.ts";
 
 const SEEDS = 40;
@@ -21,7 +22,7 @@ test("a novice hero takes a turtle on most first tries", () => {
   let tried = 0;
   let taken = 0;
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const state = createState(seed);
+    const state = createIslandState(seed);
     const hero = state.actors[0];
     const turtle = state.entities.find((e) => e.kind === "animal" && e.species === "turtle");
     if (!hero || !turtle) continue;

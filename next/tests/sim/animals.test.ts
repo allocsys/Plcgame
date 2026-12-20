@@ -1,3 +1,4 @@
+import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { OLD } from "../old-parity.ts";
@@ -7,7 +8,7 @@ import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import { nextFloat } from "../../src/sim/rng.ts";
 import type { EntityState, SimState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
+
 import { step } from "../../src/sim/step.ts";
 
 function animalsOf(state: SimState): EntityState[] {
@@ -70,7 +71,7 @@ test("S3-T2 equality: species table and spawn spots match the old engine", () =>
   for (const seed of [1, 2, 3, 7, 13, 42, 99, 777, 2024, 31337]) {
     const expected = OLD.animalSpawns[String(seed)];
     assert.ok(expected, `fixture spawns for seed ${seed}`);
-    const state = createState(seed);
+    const state = createIslandState(seed);
     const mine = spawnAnimals(state.world, seed).map((a) => ({ x: a.tileX, y: a.tileY, kind: a.kind }));
     assert.deepEqual(mine, expected, `seed ${seed}`);
     // Entities in state carry the same spots, capped for perf.
@@ -94,8 +95,8 @@ test("depletion stocks: old caps and messages, regrowth retuned S3-T6", () => {
 });
 
 test("animals wander deterministically and flee a close hero", () => {
-  const a = createState(7);
-  const b = createState(7);
+  const a = createIslandState(7);
+  const b = createIslandState(7);
   for (let i = 0; i < 3000; i++) {
     step(a, []);
     step(b, []);
@@ -106,7 +107,7 @@ test("animals wander deterministically and flee a close hero", () => {
   );
   assert.ok(moved, "some animal wandered from home");
 
-  const state = createState(7);
+  const state = createIslandState(7);
   const deer = findAnimal(state, "deer");
   const hero = state.actors[0];
   assert.ok(hero);
@@ -124,7 +125,7 @@ test("animals wander deterministically and flee a close hero", () => {
 
 test("hunt yields are per species: deer meat+hide, turtle meat+shell, bird meat+feathers", () => {
   for (const [species, extra] of [["deer", "hides"], ["turtle", "shell"], ["bird", "feathers"]] as const) {
-    const state = createState(7);
+    const state = createIslandState(7);
     const prey = findAnimal(state, species);
     actOn(state, "hunt", prey);
     const hero = state.actors[0];
@@ -138,12 +139,12 @@ test("hunt yields are per species: deer meat+hide, turtle meat+shell, bird meat+
 });
 
 test("crabs are foraged and shoals are fished, not hunted", () => {
-  const crabState = createState(7);
+  const crabState = createIslandState(7);
   const crab = findAnimal(crabState, "crab");
   actOn(crabState, "forage", crab);
   assert.ok((crabState.actors[0]?.inv.crab ?? 0) >= 1);
 
-  const fishState = createState(7);
+  const fishState = createIslandState(7);
   const shoal = findAnimal(fishState, "fish");
   const hero = fishState.actors[0];
   assert.ok(hero);
@@ -160,7 +161,7 @@ test("crabs are foraged and shoals are fished, not hunted", () => {
   assert.ok((hero.inv.fish ?? 0) >= 1);
 
   // Hunting a crab is refused by validation.
-  const state = createState(7);
+  const state = createIslandState(7);
   const crab2 = findAnimal(state, "crab");
   const hero2 = state.actors[0];
   assert.ok(hero2);
@@ -171,7 +172,7 @@ test("crabs are foraged and shoals are fished, not hunted", () => {
 });
 
 test("depletion: spent prey is gone until regrowth brings a whole unit back", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const deer = findAnimal(state, "deer");
   const stock = deer.stocks.hunt;
   assert.ok(stock);
@@ -193,7 +194,7 @@ test("depletion: spent prey is gone until regrowth brings a whole unit back", ()
 });
 
 test("tap-to-hunt chases a fleeing animal instead of failing at its old spot", () => {
-  const state = createState(7);
+  const state = createIslandState(7);
   const deer = findAnimal(state, "deer");
   const hero = state.actors[0];
   assert.ok(hero);

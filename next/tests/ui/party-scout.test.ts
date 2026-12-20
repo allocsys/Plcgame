@@ -4,10 +4,11 @@ import { test } from "node:test";
 import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import { siteEntities } from "../../src/sim/sites.ts";
 import { companionSheetModel } from "../../src/ui/party-model.ts";
+import { createIslandState } from "../helpers/island-state.ts";
 import { party } from "../sim/purger-helpers.ts";
 
 test("party model: known sites to scout, and a call-back while out", () => {
-  const { state, crew } = party(7);
+  const { state, crew } = party(7, createIslandState);
   const mate = crew[0];
   for (const site of siteEntities(state)) site.seen = false;
   const row = (): ReturnType<typeof companionSheetModel>[number] =>

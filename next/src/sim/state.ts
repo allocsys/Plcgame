@@ -6,11 +6,10 @@ export type { DryingBatch, EntityState, StoredStack } from "./entity-state.ts";
 export { makeEntity } from "./entity-state.ts";
 import type { NeedsState } from "../rules/needs.ts";
 import { startingNeeds } from "../rules/needs.ts";
-import { genWorld } from "../rules/world-gen.ts";
 import type { WornState } from "../rules/gear.ts";
 import { GARMENTS } from "../rules/gear.ts";
 import { dogName } from "../rules/predators.ts";
-import { siteSpawns, villageSiteSpawns } from "../rules/sites.ts";
+import { villageSiteSpawns } from "../rules/sites.ts";
 import type { SiteSpawn } from "../rules/sites.ts";
 import { genVillage } from "../rules/village-gen.ts";
 import type { CharStats, RelState } from "../rules/bonds.ts";
@@ -253,22 +252,17 @@ export function companionsOf(state: SimState): ActorState[] {
     !actor.dead && actor.fate !== "deserted" && actor.fate !== "rescued");
 }
 
-// A fresh game: island from the seed, hero at the start tile (sim PRNG starts at the seed).
-export function createState(seed: number, width = 24, height = 24): SimState {
-  const normalized = normalizeSeed(seed);
-  const generated = genWorld(normalized, width, height);
-  return assembleState(normalized, generated, (grid) => siteSpawns(grid, normalized, generated.start), false);
-}
-
-// A fresh village game (plan.md 16): the village from the seed, its well,
-// mine and cave known from the start, the hero at his own door.
-export function createVillageState(seed: number, width = 40, height = 40): SimState {
+// A fresh game (plan.md 16): the village from the seed, its well, mine and
+// cave known from the start, the hero at his own door.
+export function createState(seed: number, width = 40, height = 40): SimState {
   const normalized = normalizeSeed(seed);
   const village = genVillage(normalized, width, height);
   return assembleState(normalized, village, () => villageSiteSpawns(village.layout), true);
 }
 
-function assembleState(
+export const createVillageState = createState;
+
+export function assembleState(
   normalized: number,
   generated: { rows: string[]; start: [number, number] },
   sitesOf: (grid: { width: number; height: number; tiles: string[] }) => SiteSpawn[],

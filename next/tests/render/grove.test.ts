@@ -2,6 +2,7 @@
 // forest tile still stand), the layer that polls the sim and keeps the
 // falling animations, the felling items, the tint rev, and a renderer
 // frame that patches the cache in place instead of rebuilding it.
+import "./fake-document.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STOCKS, takeStock } from "../../src/rules/entities.ts";

@@ -2,6 +2,7 @@
 // composited scene once each, plus only the front bands intersecting the
 // hero rect for occlusion — never every band. A fake canvas records the
 // drawImage calls; all other context methods are no-ops.
+import "./fake-document.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { view } from "../../src/render/iso.ts";
@@ -169,7 +170,7 @@ test("a ratio raise builds its cache over several frames", () => {
       }
     }
   };
-  run(33.4, 4);
+  run(33.4, 12);
   assert.equal(main.width, 390);
   run(16.7, 20);
   assert.equal(main.width, 488);
