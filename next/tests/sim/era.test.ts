@@ -96,10 +96,10 @@ test("the last generation of an era opens the next: date jumps, count restarts",
   state.parasite.era.length = 3;
   state.parasite.era.generation = 2;
   countGeneration(state, hero, []);
-  assert.deepEqual(state.parasite.era, { index: 1, generation: 0, length: 0, year: 100 });
+  assert.deepEqual(state.parasite.era, { index: 1, generation: 0, length: 0, year: 1000 });
   const card = eraCardModel(state);
-  assert.equal(card?.title, "Late Roman");
-  assert.equal(card?.year, "AD 100");
+  assert.equal(card?.title, "High medieval");
+  assert.equal(card?.year, "AD 1000");
   // Later eras are not designed: it only counts from here.
   state.parasite.era.length = 3;
   state.parasite.era.generation = 2;

@@ -16,8 +16,9 @@ test("old and junk saves start in era 0; a saved era is kept", () => {
   assert.deepEqual(cleanEra(undefined), startEra());
   assert.deepEqual(cleanEra([1]), startEra());
   assert.deepEqual(cleanEra({ index: 99, generation: -2, length: 7, year: "x" }),
-    { index: 4, generation: 0, length: 0, year: 1400 });
-  const kept = { index: 1, generation: 2, length: 4, year: 180 };
+    { index: 2, generation: 0, length: 0, year: 1400 });
+  const kept = { index: 1, generation: 2, length: 4, year: 1080 };
+  assert.equal(cleanEra({ index: 0, year: -90 }).year, 500);
   assert.deepEqual(cleanEra(kept), kept);
 });
 

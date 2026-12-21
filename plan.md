@@ -413,10 +413,10 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 
 **Eras.** The game moves through eras instead of ending.
 - An era advances after a few host generations: 3 to 4 (a host dies, the daimon leaps to a new host, years pass; sections 8a).
-- The first era is the early Roman era. Eras follow human advancement, so the daimones advance as humans do.
+- The first era is the early medieval era, about AD 500 (changed 2026-12-21). Daimones help humans advance. Eras follow human advancement, so the daimones advance as humans do.
 - Later, significant historical events and advancements of humanity are tied to the daimones too.
 
-**Setting.** Full change. The first era is played in a Roman village, replacing the island. The island world, the castaway start and the survival sites (wreck, cave, spring) are replaced.
+**Setting.** Full change. The first era is played in an early medieval village (changed 2026-12-21, it was early Roman), replacing the island. The island world, the castaway start and the survival sites (wreck, cave, spring) are replaced.
 
 **Where daimones surface.** In the village, at a well, a mine and a cave. All three.
 
@@ -439,7 +439,7 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 
 **The raft (decided 2026-12-20).** In the village the raft becomes a **river barge to a neighbour village**. The voyage reaches a second village (trade, new hosts, events for later eras). Open: the second village's generation and what the voyage risks.
 
-## 16. The Roman village world (design, APPROVED 2026-12-20; BUILT, except the barge)
+## 16. The village world (written as Roman; early medieval since 2026-12-21) (design, APPROVED 2026-12-20; BUILT, except the barge)
 
 **Decisions (user, 2026-12-20).**
 - **Size:** bigger than the proposal: 40x40 (the grid clamps at 48), on the existing seven tile codes. The perf budget (`perf-budget.json`) is checked in VILLAGE-1/2 before it is fixed.
@@ -509,13 +509,12 @@ Section 15 fixes the frame: no ending, only eras; an era lasts 3 to 4 host gener
 
 **1. What a generation is.** One generation = one host the daimon leaves because he died or was lost (the leap in section 8a). A host who is swapped while alive does not count. Dormancy does not count as a generation. At the start of an era a seeded roll fixes its length at 3 or 4 generations, so the player cannot count on the exact moment. State: `ParasiteState.era { index, generation, length, year }`, clean default so old saves load as era 0 (early Roman), generation 0.
 
-**2. The era list.** Eras follow human advancement. Eras 0 and 1 are built. The rest is a roadmap, and each later era is designed when the one before it plays well.
-- 0 **Early Roman** (about 100 BC to AD 100): the village and the ladder in section 16.
-- 1 **Late Roman** (about AD 100 to 500): roads, taxes, soldiers leave, the villa and the estate.
-- 2 **Early medieval** (about 500 to 1000): the manor, the monastery, plague years.
-- 3 **High medieval** (about 1000 to 1400): the watermill, the heavy plough, the market town.
-- 4 **Renaissance** (about 1400 to 1600): print, the lens, the first clocks.
-**Rec:** stop the roadmap at five eras for now. The daimones advance as humans do, and each era adds a new ladder (like section 16) and a changed look and wording, not a new engine. Later historical events tied to daimones (section 15) are era events: one scripted beat per era, written when that era is designed.
+**2. The era list (changed 2026-12-21, user: the game starts in the medieval era).** The daimones help humans advance, and eras follow that advance.
+- 0 **Early medieval** (about 500 to 1000): the village and the ladder in section 16. Built.
+- 1 **High medieval** (about 1000 to 1400): the iron-share plough, busier roads. Built in part.
+- 2 **Renaissance** (about 1400 to 1600): print, the lens, the first clocks. Not designed.
+
+The Roman eras are dropped. Older Roman names and dates elsewhere in sections 16 and 17 are history. Each era adds a ladder and a changed look and wording, not a new engine.
 
 **3. Years pass.** When a host dies and the daimon leaps, the era calendar jumps a few years (2 to 6, one seeded roll), enough for the next host to be someone who grew up in the meantime. (The 12 to 25 years first proposed are dropped, see 3a.) During the jump the village ages in a small, pure pass: people get older or die, children of the household and neighbours become adults and fill the candidate pool, buildings stand, stocks and tools persist at reduced amounts, trees and bushes regrow, animals reset to a fresh population. The map does not change inside an era. `era.year` records the date so the journal, the director and the era card can name it.
 
@@ -561,7 +560,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 ## 18. The second village (PROPOSAL 2026-12-21, not approved, nothing built)
 
-**Next era design (DECIDED 2026-12-21, user: "we start at early medieval").** Design work starts with era 2 (early medieval), ahead of late Roman visuals.
+**Start (DECIDED 2026-12-21, user).** The game opens in the early medieval era. Daimones help humans advance.
 
 **Proposal: a smithing village up the river.**
 - **What it is.** A smaller second `genVillage` map with its own seed: fewer houses, woods and hills, a forge. It has what home lacks: a smith.
@@ -569,7 +568,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 - **Barge.** Rung 7 (planks and rope, after the kiln). It replaces the raft.
 - **Voyage risks.** Lost cargo, soaking and cold, injury, a day or more away while home runs without the voice. No sudden death on the water.
 - **The daimon.** New hosts there, and a natural home for the rival daimon. A dead or lost host can leave the voice in that village.
-- **Eras.** The map stays across eras; in early medieval the forge village can grow around a manor or monastery.
+- **Eras.** The map stays across eras; in later eras the forge village can grow around a manor or monastery.
 
 **Open.** Whether the barge is rung 7, whether the household can ever have its own smith, and whether home keeps running while the party is away.
 

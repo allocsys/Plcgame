@@ -33,7 +33,7 @@ export const TOOLS: Readonly<Record<string, ToolDef>> = {
   ironaxe: { name: "iron axe", icon: "ironaxe", uses: 60, make: { iron: 2, wood: 1 }, repair: { iron: 1 }, bench: true, info: "chop brings in two more wood, and it lasts twice as long as stone" },
   ironknife: { name: "iron knife", icon: "ironknife", uses: 80, make: { iron: 2, wood: 1 }, repair: { iron: 1 }, bench: true, info: "a kill gives two more meat, and a deer or boar two more hides" },
   ironpick: { name: "iron pick", icon: "ironpick", uses: 60, make: { iron: 2, wood: 1 }, repair: { iron: 1 }, bench: true, info: "gathering at the mine brings one more stone and turns up ore far more often" },
-  // Late Roman rung (ERA-5, plan.md 17): an iron share on the plough, worth more than a hoe.
+  // High medieval rung (ERA-5, plan.md 17): an iron share on the plough, worth more than a hoe.
   plough: { name: "plough", icon: "plough", uses: 40, make: { iron: 2, wood: 2 }, repair: { iron: 1 }, bench: true, info: "a garden plot gives 3 more portions at harvest, one more than a hoe" },
   hoe: { name: "hoe", icon: "hoe", uses: 30, make: { wood: 2, stones: 1 }, repair: { wood: 1 }, info: "a garden plot gives 2 more portions at harvest" },
   needle: { name: "sewing kit", icon: "needle", uses: 25, make: { feathers: 1, leaves: 2 }, repair: { leaves: 1 }, info: "garments cost half to sew and half to mend" },

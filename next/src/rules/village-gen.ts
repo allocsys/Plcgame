@@ -1,4 +1,4 @@
-// Roman village generation (plan.md 16, VILLAGE-1). A second generator next
+// Village generation (plan.md 16, VILLAGE-1). A second generator next
 // to genWorld, drawn on the same seven terrain codes so the renderer, pathing
 // and the static band cache need no change: road and yard = sand, fields and
 // meadow = grass, woods = forest, the river = water with one sand ford, the

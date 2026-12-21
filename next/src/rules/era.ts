@@ -4,15 +4,15 @@
 // play days. Leaf: numbers and pure functions; sim/era.ts writes.
 
 export interface EraState {
-  index: number; // 0 = early Roman, the only era built
+  index: number; // 0 = early medieval, where the game opens
   generation: number; // hosts lost to death in this era
   length: number; // generations this era lasts, 0 until first rolled
   year: number; // label year, negative = BC
 }
 
-// Label year each era opens on (early Roman, late Roman, early
-// medieval, high medieval, renaissance).
-export const ERA_START_YEAR: readonly number[] = [-100, 100, 500, 1000, 1400];
+// Label year each era opens on (early medieval, high medieval,
+// renaissance).
+export const ERA_START_YEAR: readonly number[] = [500, 1000, 1400];
 export const ERA_LENGTH_MIN = 3;
 export const ERA_LENGTH_MAX = 4;
 
@@ -58,23 +58,21 @@ export function rollDormantYears(seed: number, hosts: number): number {
 }
 
 // What the era card and the Log say (ERA-4). Era wording lives here.
-export const ERA_NAMES: readonly string[] = [
-  "Early Roman", "Late Roman", "Early medieval", "High medieval", "Renaissance",
-];
+export const ERA_NAMES: readonly string[] = ["Early medieval", "High medieval", "Renaissance"];
 // The last era the game moves into; later ones are not designed yet, and
 // generations only keep counting there.
 export const LAST_OPEN_ERA = 1;
 export const ERA_LINES: Readonly<Record<number, readonly string[]>> = {
   1: [
-    "The voice slept in the ground while Rome became an empire.",
-    "Its roads run nearer now, and the tax man knows the village by name.",
+    "The voice slept in the ground while lords raised their halls.",
+    "The roads are busier now, and the steward knows the village by name.",
     "More travellers stop here, and the smiths speak of a plough with an iron share.",
   ],
 };
 
-// Late Roman roads bring more people to the village (ERA-5): the share of
-// the neighbour arrival chance by era index; the first era is the base.
-export const ERA_ARRIVAL_SHARE: readonly number[] = [1, 1.5, 1.5, 1.5, 1.5];
+// Busier roads bring more people to the village (ERA-5): the share of the
+// neighbour arrival chance by era index; the first era is the base.
+export const ERA_ARRIVAL_SHARE: readonly number[] = [1, 1.5, 1.5];
 export const eraArrivalShare = (index: number): number =>
   ERA_ARRIVAL_SHARE[Math.min(ERA_ARRIVAL_SHARE.length - 1, Math.max(0, Math.floor(index)))] as number;
 
@@ -112,6 +110,7 @@ export function cleanEra(value: unknown): EraState {
     index,
     generation: Math.max(0, whole(raw.generation, 0)),
     length: length >= ERA_LENGTH_MIN && length <= ERA_LENGTH_MAX ? length : 0,
-    year: whole(raw.year, ERA_START_YEAR[index] as number),
+    // Saves from the Roman start carry older years: lift them to the era's own.
+    year: Math.max(ERA_START_YEAR[index] as number, whole(raw.year, ERA_START_YEAR[index] as number)),
   };
 }
