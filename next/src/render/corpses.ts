@@ -56,6 +56,8 @@ export class Corpses {
   private seen = new Map<number, { x: number; y: number; species: string }>();
   private fresh: { species: string; x: number; y: number; id: number }[] = [];
 
+  private map: string[] | null = null;
+
   // Call with each step's events.
   note(events: readonly SimEvent[]): void {
     for (const id of killedTargets(events)) {
@@ -67,6 +69,12 @@ export class Corpses {
   // Once a frame, before the items are used: stamp new kills with the
   // frame time, drop the finished, remember where the animals stand.
   update(state: SimState, now: number): void {
+    if (this.map && this.map !== state.world.tiles) { // the other map's animals
+      this.list = [];
+      this.fresh.length = 0;
+      this.seen.clear();
+    }
+    this.map = state.world.tiles;
     for (const k of this.fresh) {
       this.list.push({ species: k.species, x: k.x, y: k.y, start: now, dir: k.id % 2 ? 1 : -1 });
     }
