@@ -35,38 +35,38 @@ export function validateEscapeAction(
       const raft = raftEntity(state);
       if (raft) {
         const near = Math.abs(actor.x - raft.x) + Math.abs(actor.y - raft.y) <= 2.2;
-        if (!near) return "The raft is not here to mend.";
-        if (raft.hull >= 100) return "The raft is already sound.";
+        if (!near) return "The barge is not here to mend.";
+        if (raft.hull >= 100) return "The barge is already sound.";
         if (countOf(actor, "raftpart") < RAFT_MEND.raftpart || countOf(actor, "rope") < 1) {
-          return "Mending takes 1 raft part and 1 rope.";
+          return "Mending takes 1 barge part and 1 rope.";
         }
         return null;
       }
       const shore = code === "S" && nearTileCode(state, actor.x, actor.y, "W");
-      if (!shore) return "Assemble the raft on the shore.";
+      if (!shore) return "Assemble the barge on the shore.";
       if (countOf(actor, "raftpart") < RAFT_PARTS) {
-        return `You need ${RAFT_PARTS} raft parts. Make them at a workbench.`;
+        return `You need ${RAFT_PARTS} barge parts. Make them at a workbench.`;
       }
       return null;
     }
     case "enlarge": {
       const raft = raftEntity(state);
-      if (!raft) return "You have no raft to enlarge.";
+      if (!raft) return "You have no barge to enlarge.";
       if (Math.abs(actor.x - raft.x) + Math.abs(actor.y - raft.y) > 2.2) {
-        return "The raft is not here to enlarge.";
+        return "The barge is not here to enlarge.";
       }
-      if (raft.size >= 2) return "The raft already has room for three.";
-      if (raft.hull < 100) return "Mend the raft before enlarging her.";
+      if (raft.size >= 2) return "The barge already has room for three.";
+      if (raft.hull < 100) return "Mend the barge before enlarging her.";
       if (countOf(actor, "raftpart") < RAFT_ENLARGE.raftpart || countOf(actor, "rope") < 1) {
-        return `Enlarging takes ${RAFT_ENLARGE.raftpart} raft parts and 1 rope.`;
+        return `Enlarging takes ${RAFT_ENLARGE.raftpart} barge parts and 1 rope.`;
       }
       return null;
     }
     case "launch": {
       const raft = raftEntity(state);
-      if (!raft) return "You have no raft. Assemble one on the shore from raft parts.";
+      if (!raft) return "You have no barge. Assemble one on the shore from barge parts.";
       if (Math.abs(actor.x - raft.x) + Math.abs(actor.y - raft.y) > 2.2) {
-        return "The raft is not here to launch.";
+        return "The barge is not here to launch.";
       }
       return null;
     }
