@@ -28,6 +28,7 @@ import { countOf } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
 import { wakeForDanger } from "./sleep.ts";
+import { householdHas } from "./village-tools.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { allocateId, makeEntity } from "./state.ts";
 
@@ -263,6 +264,15 @@ function resolveAttack(state: SimState, predator: EntityState, target: ActorStat
   state.predators.cooldownUntilStep = state.step + PREDATOR_COOLDOWN_SECONDS * STEP_HZ;
 }
 
+// The spyglass (plan.md 20): the beast is seen while still far off, so
+// sleepers are up and there is time to reach a fire.
+function spotted(state: SimState, hero: ActorState, events: SimEvent[]): void {
+  for (const actor of state.actors) {
+    if (!actor.dead) wakeForDanger(state, actor.id, events);
+  }
+  note(events, hero, "Through the spyglass you see something moving far out in the dark. Make for a fire.");
+}
+
 function updatePredator(state: SimState, events: SimEvent[]): void {
   const hero = heroOf(state);
   const predator = state.entities.find((e) => e.kind === "predator");
@@ -301,6 +311,7 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
       entity.animalMode = "stalk";
       entity.modeSteps = 0;
       state.entities.push(entity);
+      if (householdHas(state, "spyglass")) spotted(state, hero, events);
       return;
     }
     state.predators.cooldownUntilStep = state.step + 10 * STEP_HZ;

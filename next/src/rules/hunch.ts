@@ -39,6 +39,9 @@ export const GATED: Readonly<Record<string, GatedDef>> = {
   raftpart: { label: "river barge", skill: "building", mats: { planks: 2, rope: 1 }, base: 0.1, day: 17, after: "kiln" },
   // High medieval (era 1, ERA-5): the iron share, one rung the new era adds.
   plough: { label: "plough", skill: "building", mats: { iron: 2, wood: 2 }, base: 0.1, day: 30, after: "iron", era: 1 },
+  // Renaissance (era 2, plan.md 20): glass from fired clay, and a clock.
+  spyglass: { label: "spyglass", skill: "crafting", mats: { clay: 4, wood: 2 }, base: 0.1, day: 35, after: "kiln", era: 2 },
+  clock: { label: "clock", skill: "crafting", mats: { iron: 3, planks: 2 }, base: 0.05, day: 40, after: "ironaxe", era: 2 },
   iron: { label: "bar of iron", skill: "crafting", mats: { ore: 2, wood: 2 }, base: 0.1, day: 18, after: "kiln" },
 };
 
