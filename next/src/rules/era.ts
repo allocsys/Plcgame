@@ -31,6 +31,12 @@ function mix(seed: number, salt: number): number {
 
 const between = (h: number, min: number, max: number): number => min + (h % (max - min + 1));
 
+// A seeded whole number in min..max for any salt; shared by the small rolls
+// around eras (old age, rivals). Never touches the sim PRNG.
+export function rollBetween(seed: number, salt: number, min: number, max: number): number {
+  return between(mix(seed, salt), min, max);
+}
+
 // Seeded by world and era.
 export function rollEraLength(seed: number, index: number): number {
   return between(mix(seed, index), ERA_LENGTH_MIN, ERA_LENGTH_MAX);
