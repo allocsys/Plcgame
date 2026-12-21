@@ -503,7 +503,7 @@ Each rung gets a Hunch node on the brain card as today (real odds and strain fro
 
 **Approved 2026-12-20** (answers to the four questions are in Decisions above). Still open: the exact technology ladder, how many houses fit 40x40, and the second village for the barge.
 
-## 17. Eras (design, partly decided 2026-12-21; eras 0-1 and one rival BUILT, eras 2-4 not)
+## 17. Eras (design, partly decided 2026-12-21; eras 0-2 and one rival BUILT)
 
 Section 15 fixes the frame: no ending, only eras; an era lasts 3 to 4 host generations; the first era is the early Roman village. This section proposes the rest. **Decided by the user (2026-12-21):** five eras are fine for now; dormant waits skip a few short years; the rival agendas (Hoarder, Shepherd, Zealot, Leech) are fine; and the time scale must be rethought, because one game year takes days of real play (see 3a). Everything else here is a proposal. Each open choice has a recommendation (marked **Rec**).
 
@@ -512,7 +512,7 @@ Section 15 fixes the frame: no ending, only eras; an era lasts 3 to 4 host gener
 **2. The era list (changed 2026-12-21, user: the game starts in the medieval era).** The daimones help humans advance, and eras follow that advance.
 - 0 **Early medieval** (about 500 to 1000): the village and the ladder in section 16. Built.
 - 1 **High medieval** (about 1000 to 1400): the iron-share plough, busier roads. Built in part.
-- 2 **Renaissance** (about 1400 to 1600): print, the lens, the first clocks. Not designed.
+- 2 **Renaissance** (about 1400 to 1600): print, the lens, the first clocks. Built (section 20).
 
 The Roman eras are dropped. Older Roman names and dates elsewhere in sections 16 and 17 are history. Each era adds a ladder and a changed look and wording, not a new engine.
 
@@ -599,7 +599,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 **Open for the user.** Whether scenery houses are enough (**Rec:** yes for now), and whether the chapel fits the setting (**Rec:** yes; no daimon rules attach to it).
 
-## 20. Renaissance, era 2 (APPROVED 2026-12-22; building)
+## 20. Renaissance, era 2 (APPROVED 2026-12-22; BUILT)
 
 **Scope.** Open era 2 (about AD 1400) after the high medieval era: `LAST_OPEN_ERA` 1 to 2, an era card, three gated rungs, a new look. No new engine; rungs use `GatedDef.era` and `after` as the plough does.
 
@@ -615,7 +615,7 @@ Numbers are first guesses and go through the balance run.
 
 **Era change.** As at era 1: taint halved, village and known rungs kept. Arrivals stay at 1.5x.
 
-**Steps (one PR each).** RN-1 era 2 opens (card, wording, tests). RN-2 spyglass and clock. RN-3 press. RN-4 visuals. RN-5 balance run.
+**Steps (one PR each).** RN-1 era 2 opens (card, wording, tests). RN-2 spyglass and clock. RN-3 press. RN-4 visuals. RN-5 balance run (done: 24 seeds, reference survived 24/24; the run stays in the early eras, so era 2 rungs are untested for balance).
 
 **Decided (user, 2026-12-22: the recommendations).**
 1. Are these three rungs right? **Rec:** yes.
