@@ -100,12 +100,19 @@ test("the last generation of an era opens the next: date jumps, count restarts",
   const card = eraCardModel(state);
   assert.equal(card?.title, "High medieval");
   assert.equal(card?.year, "AD 1000");
-  // Later eras are not designed: it only counts from here.
+  // The Renaissance follows, and is the last: generations only count after it.
   state.parasite.era.length = 3;
   state.parasite.era.generation = 2;
   other.dead = true;
   countGeneration(state, other, []);
-  assert.equal(state.parasite.era.index, 1);
+  assert.deepEqual(state.parasite.era, { index: 2, generation: 0, length: 0, year: 1400 });
+  assert.equal(eraCardModel(state)?.title, "Renaissance");
+  assert.equal(eraCardModel(state)?.year, "AD 1400");
+  assert.ok((eraCardModel(state)?.lines.length ?? 0) >= 3);
+  state.parasite.era.length = 3;
+  state.parasite.era.generation = 2;
+  countGeneration(state, other, []);
+  assert.equal(state.parasite.era.index, 2);
 });
 
 test("no card in the first era; the cue fires once when the era turns", () => {

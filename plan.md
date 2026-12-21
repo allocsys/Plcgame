@@ -599,7 +599,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 **Open for the user.** Whether scenery houses are enough (**Rec:** yes for now), and whether the chapel fits the setting (**Rec:** yes; no daimon rules attach to it).
 
-## 20. Renaissance, era 2 (PROPOSED 2026-12-22, awaiting user approval)
+## 20. Renaissance, era 2 (APPROVED 2026-12-22; building)
 
 **Scope.** Open era 2 (about AD 1400) after the high medieval era: `LAST_OPEN_ERA` 1 to 2, an era card, three gated rungs, a new look. No new engine; rungs use `GatedDef.era` and `after` as the plough does.
 
@@ -617,7 +617,7 @@ Numbers are first guesses and go through the balance run.
 
 **Steps (one PR each).** RN-1 era 2 opens (card, wording, tests). RN-2 spyglass and clock. RN-3 press. RN-4 visuals. RN-5 balance run.
 
-**Open for the user.**
+**Decided (user, 2026-12-22: the recommendations).**
 1. Are these three rungs right? **Rec:** yes.
 2. Should print also make the villagers warier of the voice (books on daimones)? **Rec:** later, not in the first pass.
 3. After era 2, do generations just keep counting, as they do now after era 1? **Rec:** yes.

@@ -61,12 +61,17 @@ export function rollDormantYears(seed: number, hosts: number): number {
 export const ERA_NAMES: readonly string[] = ["Early medieval", "High medieval", "Renaissance"];
 // The last era the game moves into; later ones are not designed yet, and
 // generations only keep counting there.
-export const LAST_OPEN_ERA = 1;
+export const LAST_OPEN_ERA = 2;
 export const ERA_LINES: Readonly<Record<number, readonly string[]>> = {
   1: [
     "The voice slept in the ground while lords raised their halls.",
     "The roads are busier now, and the steward knows the village by name.",
     "More travellers stop here, and the smiths speak of a plough with an iron share.",
+  ],
+  2: [
+    "The voice slept while the old halls fell and towns grew rich.",
+    "Peddlers carry printed sheets now, and some in the village can read them.",
+    "Men speak of glass that brings far things near, and of iron that counts the hours.",
   ],
 };
 
