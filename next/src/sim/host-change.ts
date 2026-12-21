@@ -22,8 +22,9 @@ export function takeTaint(state: SimState, from: ActorState): void {
 // willing hand-over doubles it, plan.md 8c).
 export function enterHost(
   state: SimState, to: ActorState, from: ActorState, handOver: boolean, events: SimEvent[],
+  slept = 0, // years the voice lay dormant first (ERA-3)
 ): void {
-  countGeneration(state, from, events); // a host lost to death: a generation, and years pass (ERA)
+  countGeneration(state, from, events, slept); // a host lost to death: a generation, and years pass (ERA)
   to.mind = startMind();
   raiseResidue(to.mind, taintResidue(state.parasite.taint));
   applyEchoes(state, from, to, handOver, events);

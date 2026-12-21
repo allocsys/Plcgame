@@ -43,6 +43,14 @@ export function rollLeapYears(seed: number, index: number, generation: number): 
   return between(mix(seed, 100 * (index + 1) + generation), LEAP_YEARS_MIN, LEAP_YEARS_MAX);
 }
 
+// Extra years a dormant voice sleeps through (ERA-3). `hosts` tells
+// one sleep from the next.
+export const DORMANT_YEARS_MIN = 1;
+export const DORMANT_YEARS_MAX = 3;
+export function rollDormantYears(seed: number, hosts: number): number {
+  return between(mix(seed, 5000 + hosts), DORMANT_YEARS_MIN, DORMANT_YEARS_MAX);
+}
+
 export const yearLabel = (year: number): string =>
   year < 0 ? `${-year} BC` : `AD ${Math.max(1, year)}`;
 

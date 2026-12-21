@@ -8,6 +8,7 @@ import { generateCandidate } from "../rules/companions.ts";
 import {
   SURFACE_SPECIES, WAKE_RANGE, sleepOver, strangerStep,
 } from "../rules/dormant.ts";
+import { rollDormantYears } from "../rules/era.ts";
 import { addCompanion, besideSpot, promoteActor } from "./companions.ts";
 import { leaveDog } from "./dog-host.ts";
 import type { SimEvent } from "./events.ts";
@@ -50,7 +51,8 @@ function visitor(state: SimState, sites: EntityState[]): ActorState | null {
 function wakeInto(state: SimState, target: ActorState, events: SimEvent[]): void {
   const fallen = heroOf(state);
   promoteActor(state, target, events);
-  if (fallen) enterHost(state, target, fallen, false, events);
+  const slept = rollDormantYears(state.seed, state.parasite.hosts);
+  if (fallen) enterHost(state, target, fallen, false, events, slept);
   state.parasite.adrift = null;
   state.parasite.hosts += 1;
   earnXp(state, XP_LEAP, events);
