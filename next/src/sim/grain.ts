@@ -21,7 +21,7 @@ export function cropWord(plot: EntityState): string {
 // the pack holds seed.
 export function sowsGrain(state: SimState, actor: ActorState): boolean {
   return buildingsOf(state, "mill").length > 0 &&
-    hasTool(actor.tools, "hoe") && countOf(actor, "grain") >= PLANT_GRAIN;
+    (hasTool(actor.tools, "hoe") || hasTool(actor.tools, "plough")) && countOf(actor, "grain") >= PLANT_GRAIN;
 }
 
 export function growTicks(crop: "grain" | "berries"): number {

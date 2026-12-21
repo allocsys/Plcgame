@@ -5,7 +5,7 @@
 // its context on completion, as every effect does.
 
 import {
-  GRAIN_YIELD_SHARE, HOE_BONUS, PLANT_BERRIES, PLANT_GRAIN, STORE_CAP, STORE_RATE, TENT_EXPAND,
+  GRAIN_YIELD_SHARE, HOE_BONUS, PLANT_BERRIES, PLOUGH_BONUS, PLANT_GRAIN, STORE_CAP, STORE_RATE, TENT_EXPAND,
   TENT_INSULATE, buildPayment, buildingDef, canPayBuild, gardenYield,
 } from "../rules/buildings.ts";
 import { takeStock, stockSpent } from "../rules/entities.ts";
@@ -308,10 +308,10 @@ const harvest: ActionEffect = (state, actor, action, events) => {
   plot.plantedStep = -1;
   plot.doneStep = -1;
   plot.item = null;
-  const hoe = hasTool(actor.tools, "hoe");
+  const tilling = hasTool(actor.tools, "plough") ? "plough" : hasTool(actor.tools, "hoe") ? "hoe" : null;
   const base = gardenYield(seasonAtStep(state.step));
-  const n = (crop === "grain" ? Math.max(1, Math.round(base * GRAIN_YIELD_SHARE)) : base) + (hoe ? HOE_BONUS : 0);
-  if (hoe) wearTools(actor, ["hoe"], events);
+  const n = (crop === "grain" ? Math.max(1, Math.round(base * GRAIN_YIELD_SHARE)) : base) + (tilling === "plough" ? PLOUGH_BONUS : tilling === "hoe" ? HOE_BONUS : 0);
+  if (tilling) wearTools(actor, [tilling], events);
   addItem(state, actor, crop, n, events);
   note(events, actor, crop === "grain"
     ? `You reap ${n} measures of grain from the garden plot.`

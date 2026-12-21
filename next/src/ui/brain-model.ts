@@ -113,7 +113,7 @@ export function brainModel(state: SimState): BrainModel {
       };
     });
 
-  const hunch: BrainNode[] = plantable(mind.known)
+  const hunch: BrainNode[] = plantable(mind.known, state.parasite.era.index)
     .map((recipe) => ({ recipe, close: closeness(recipe, hero.stats, hero.skillXp, hero.inv) }))
     .sort((a, b) => b.close - a.close)
     .slice(0, NODE_MAX)

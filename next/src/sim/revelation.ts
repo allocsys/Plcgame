@@ -13,7 +13,7 @@ import {
   GIFT_SUSPICION, INSIGHT_SUSPICION, canGift, giftFit, giftReady, insightFit, insightXp,
   isSkillName, isStatKey,
 } from "../rules/revelations.ts";
-import { HUNCH_SUSPICION, closeness, gatedDef, hunchFit, prerequisiteKnown } from "../rules/hunch.ts";
+import { HUNCH_SUSPICION, closeness, eraReached, gatedDef, hunchFit, prerequisiteKnown } from "../rules/hunch.ts";
 import { XP_GIFT, XP_HUNCH, XP_INSIGHT } from "../rules/parasite.ts";
 import { effectsOf } from "../rules/branches.ts";
 import { toneStrain } from "../rules/tone.ts";
@@ -105,7 +105,7 @@ export function applyHunch(
     reply(state, actor, events, "hunch", recipe, "refused", `I already know how to make a ${def.label}.`);
     return null;
   }
-  if (!prerequisiteKnown(recipe, actor.mind.known)) {
+  if (!prerequisiteKnown(recipe, actor.mind.known) || !eraReached(recipe, state.parasite.era.index)) {
     reply(state, actor, events, "hunch", recipe, "refused", `I cannot see how, not yet: a ${def.label} needs something I do not know.`);
     return null;
   }

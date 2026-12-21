@@ -2,7 +2,7 @@
 // ERA-1 to ERA-4). Called from enterHost, the one road into a new
 // host. A host left alive (expulsion, mutiny) is not a generation; a
 // dormant wait adds none of its own. No sim RNG.
-import { eraOver, nextEra, rollEraLength, rollLeapYears, yearLabel } from "../rules/era.ts";
+import { eraOver, fadedTaint, nextEra, rollEraLength, rollLeapYears, yearLabel } from "../rules/era.ts";
 import { fullStock } from "../rules/entities.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
@@ -22,6 +22,9 @@ export function countGeneration(
   if (years > 0) passYears(state, years, events);
   if (eraOver(state.parasite.era)) {
     state.parasite.era = nextEra(state.parasite.era);
+    const taint = state.parasite.taint;
+    taint.corruption = fadedTaint(taint.corruption);
+    taint.resentment = fadedTaint(taint.resentment);
     events.push({ type: "note", actor: null,
       text: `A long sleep. It is ${yearLabel(state.parasite.era.year)}.` });
   }

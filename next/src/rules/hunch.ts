@@ -17,6 +17,7 @@ export interface GatedDef {
   base: number; // closeness from nothing at all
   day: number; // game day by which he thinks of it unaided
   after?: string; // a recipe he must already know first (plan.md 16)
+  era?: number; // the first era in which it can be thought of (ERA-5), 0 when omitted
 }
 
 export const GATED: Readonly<Record<string, GatedDef>> = {
@@ -33,6 +34,8 @@ export const GATED: Readonly<Record<string, GatedDef>> = {
   ironpick: { label: "iron pick", skill: "crafting", mats: { iron: 2, wood: 1 }, base: 0.1, day: 22, after: "iron" },
   mill: { label: "mill", skill: "building", mats: { stones: 8, planks: 2 }, base: 0.1, day: 16, after: "hoe" },
   wellhouse: { label: "well-house", skill: "building", mats: { stones: 10, planks: 4 }, base: 0.1, day: 20 },
+  // Late Roman (era 1, ERA-5): the iron share, one rung the new era adds.
+  plough: { label: "plough", skill: "building", mats: { iron: 2, wood: 2 }, base: 0.1, day: 30, after: "iron", era: 1 },
   iron: { label: "bar of iron", skill: "crafting", mats: { ore: 2, wood: 2 }, base: 0.1, day: 18, after: "kiln" },
 };
 
@@ -87,9 +90,15 @@ export function prerequisiteKnown(recipe: string, known: readonly string[]): boo
   return !after || known.includes(after);
 }
 
-// The gated recipes the voice could plant now: not known, prerequisite known.
-export function plantable(known: readonly string[]): string[] {
-  return GATED_RECIPES.filter((recipe) => !known.includes(recipe) && prerequisiteKnown(recipe, known));
+// Whether the era has come far enough for the recipe to be thought of.
+export function eraReached(recipe: string, era: number): boolean {
+  return (gatedDef(recipe)?.era ?? 0) <= era;
+}
+
+// The gated recipes the voice could plant now: not known, prerequisite known,
+// and the era far enough on.
+export function plantable(known: readonly string[], era = 0): string[] {
+  return GATED_RECIPES.filter((recipe) => !known.includes(recipe) && prerequisiteKnown(recipe, known) && eraReached(recipe, era));
 }
 
 // Save backfill: only gated recipe ids survive, once each.

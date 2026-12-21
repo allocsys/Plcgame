@@ -112,6 +112,8 @@ export const GRAIN_YIELD_SHARE = 0.8;
 export const OVERRIPE_TICKS = 96;
 // A hoe in hand adds this many portions at harvest (plan.md 16, rung 1).
 export const HOE_BONUS = 2;
+// An iron plough adds one more than a hoe (plan.md 17, ERA-5).
+export const PLOUGH_BONUS = 3;
 // Bricks made standing at a kiln come out in this multiple (plan.md 16, rung 2).
 export const KILN_BRICK_MULT = 2;
 // The well-house (plan.md 16, rung 6) must stand this near the well, and
