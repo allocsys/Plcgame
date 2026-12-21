@@ -8,9 +8,10 @@ import { focusCap, spendFocus } from "../rules/focus.ts";
 import { isCarrier } from "../rules/infection.ts";
 import { addStrain } from "../rules/mind.ts";
 import {
-  ABSORB_CORRUPTION, ABSORB_FOCUS, COOPERATE_FOCUS, DRIVEN_MAX, EXPEL_FOCUS, FAIL_SUSPICION, LOST_STRAIN,
-  RIVAL_DAY, RIVAL_HOLD, RIVAL_LEVEL_MAX, RIVAL_WHISPER_HOURS, RIVAL_WINDOW_STEPS,
-  absorbChance, absorbXp, arrivalLevel, canAbsorb, contest, expelChance, isRivalAction, startRival,
+  ABSORB_CORRUPTION, ABSORB_FOCUS, AGENDA_LINES, COOPERATE_FOCUS, DRIVEN_MAX, EXPEL_FOCUS, FAIL_SUSPICION,
+  LEECH_DRAIN, LOST_STRAIN, RIVAL_DAY, RIVAL_HOLD, RIVAL_LEVEL_MAX, RIVAL_WHISPER_HOURS, RIVAL_WINDOW_STEPS,
+  absorbChance, absorbXp, agendaEdge, arrivalLevel, canAbsorb, contest, expelChance, isRivalAction, rollAgenda,
+  startRival, worldStartsRival,
 } from "../rules/rival.ts";
 import type { RivalAction } from "../rules/rival.ts";
 import { STEPS_PER_OLD_TICK, dayAtStep } from "../rules/time-scale.ts";
@@ -54,8 +55,13 @@ function rivalLeaves(state: SimState, events: SimEvent[]): void {
 // Once a game hour while the voice has a living host and the setting is on.
 export function updateRival(state: SimState, events: SimEvent[]): void {
   const rival = state.parasite.rival;
-  if (!rival.on || rival.gone) return;
+  if (rival.gone) return;
   if (state.step === 0 || state.step % STEPS_PER_OLD_TICK !== 0) return;
+  if (worldStartsRival(state.parasite.era, rival)) { // the world brings one (ERA-R)
+    rival.on = true;
+    rival.agenda = rollAgenda(state.seed, state.parasite.era.generation);
+  }
+  if (!rival.on) return;
   const hero = state.actors[0];
   const parasite = state.parasite;
   if (!hero || hero.dead || parasite.adrift) return;
@@ -76,18 +82,24 @@ export function updateRival(state: SimState, events: SimEvent[]): void {
   if (state.step % (RIVAL_WHISPER_HOURS * STEPS_PER_OLD_TICK) === 0) rival.lastWhisper = state.step;
   if (rival.stance === "cooperate") {
     parasite.focus = Math.min(focusCap(parasite.level), parasite.focus + COOPERATE_FOCUS);
+  } else if (rival.agenda === "leech") {
+    parasite.focus = Math.max(0, parasite.focus - LEECH_DRAIN);
   }
 }
 
 // Called from applyNudge once the fit is known. True when the rival won
 // the contest: our thought is lost. Any contest shows the player there
 // is a second voice.
-export function contestLost(state: SimState, actor: ActorState, fit: number, events: SimEvent[]): boolean {
+export function contestLost(
+  state: SimState, actor: ActorState, fit: number, events: SimEvent[], kind?: string,
+): boolean {
   const rival = state.parasite.rival;
   if (!rival.on || rival.gone || rival.host !== actor.id || rival.lastWhisper === null) return false;
   if (state.step - rival.lastWhisper >= RIVAL_WINDOW_STEPS) return false;
-  const verdict = contest(fit, rival.level, rival.stance);
+  const verdict = contest(fit, rival.level, rival.stance, agendaEdge(rival.agenda, kind));
+  const first = !rival.known;
   rival.known = true;
+  if (first && rival.agenda !== null) events.push({ type: "note", actor: actor.id, text: AGENDA_LINES[rival.agenda] });
   if (verdict === "rival") {
     addStrain(actor.mind, LOST_STRAIN);
     events.push({ type: "note", actor: actor.id, text: "Someone else is whispering to him. His own thought wins out." });
@@ -113,7 +125,7 @@ export function applyRival(state: SimState, action: unknown, events: SimEvent[])
     return null;
   }
   if (act === "off") {
-    parasite.rival = startRival();
+    parasite.rival = { ...startRival(), declined: true }; // and the world does not bring it back
     return null;
   }
   const hero = state.actors[0];
