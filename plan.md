@@ -474,7 +474,7 @@ Each rung gets a Hunch node on the brain card as today (real odds and strain fro
 
 **Iron needs smithing (DECIDED 2026-12-21, user; not built).** Iron cannot be made without a smith working somewhere. Where is proposed in section 18.
 
-**Open (needs the user):** the second village and the barge (section 18).
+**Open (needs the user):** the open points in section 18.
 
 **What the island world is today (read from the code).** `rules/world-gen.ts` `genWorld(seed, w, h)` makes a 24x24 grid of seven terrain codes (grass, forest, sand, rocks, water, swamp, hills; water is the only wall) and a start tile near the lake. `sim/state.ts` `createState` then fills it: `spawnEntities` (trees, bushes from tile codes), `spawnAnimals`, and `siteSpawns` (`rules/sites.ts`: wreck, cave, spring, placed from the seed, hidden until found). The hero is built as background `castaway`. `rules/companions.ts` arrivals are `wreck`, `cave`, `ashore`. The old-engine map parity test (`tests/rules/world-gen.test.ts`) pins `genWorld`, so the village is a second generator, never an edit of the first.
 
@@ -558,7 +558,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 **Open for the user (old, answered by 3b).** Is the two-clocks rule (3a) right: years only on cards and in the Log, the long sleep between eras? How long should one era take to play: a few hours, a day, longer? Is the Roman start (about 100 BC) the date you want?
 
-## 18. The second village (PROPOSAL 2026-12-21, not approved, nothing built)
+## 18. The second village (APPROVED 2026-12-21; map generator built, not wired)
 
 **Start (DECIDED 2026-12-21, user).** The game opens in the early medieval era. Daimones help humans advance.
 
@@ -572,4 +572,4 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 **Open.** Whether the barge is rung 7, whether the household can ever have its own smith, and whether home keeps running while the party is away.
 
-**Order if approved.** Smith gate for iron, second map, barge voyage, then removal of the end screen and `escape.over`.
+**Order.** Map generator (done, rules/forge-gen.ts), barge voyage, smith gate for iron (together, so iron stays obtainable), then removal of the end screen and `escape.over`.
