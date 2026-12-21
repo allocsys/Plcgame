@@ -1,8 +1,8 @@
 // Host generations and the years between them (plan.md section 17,
-// ERA-1 to ERA-3). Called from enterHost, the one road into a new
+// ERA-1 to ERA-4). Called from enterHost, the one road into a new
 // host. A host left alive (expulsion, mutiny) is not a generation; a
 // dormant wait adds none of its own. No sim RNG.
-import { rollEraLength, rollLeapYears } from "../rules/era.ts";
+import { eraOver, nextEra, rollEraLength, rollLeapYears, yearLabel } from "../rules/era.ts";
 import { fullStock } from "../rules/entities.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
@@ -20,6 +20,11 @@ export function countGeneration(
     years += rollLeapYears(state.seed, era.index, era.generation);
   }
   if (years > 0) passYears(state, years, events);
+  if (eraOver(state.parasite.era)) {
+    state.parasite.era = nextEra(state.parasite.era);
+    events.push({ type: "note", actor: null,
+      text: `A long sleep. It is ${yearLabel(state.parasite.era.year)}.` });
+  }
 }
 
 // What the years do to one place or creature: the land recovers, the

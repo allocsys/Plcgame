@@ -5,7 +5,9 @@ import { ADRIFT_WINDOW_STEPS } from "../../src/rules/adrift.ts";
 import { DORMANT_SLEEP_STEPS } from "../../src/rules/dormant.ts";
 import { rollDormantYears, rollEraLength, rollLeapYears, startEra } from "../../src/rules/era.ts";
 import { surfaceSites } from "../../src/sim/dormant.ts";
-import { passYears } from "../../src/sim/era.ts";
+import { countGeneration, passYears } from "../../src/sim/era.ts";
+import { cueMark, cuesSince } from "../../src/ui/cue-model.ts";
+import { eraCardModel } from "../../src/ui/era-card-model.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import { followVoice } from "../../src/sim/host-change.ts";
 import type { ActorState } from "../../src/sim/state.ts";
@@ -86,4 +88,31 @@ test("a death leap moves the year by the seeded amount", () => {
   assert.equal(state.parasite.era.generation, 1);
   assert.equal(state.parasite.era.year, startEra().year + rollLeapYears(state.seed, 0, 1));
   assert.equal(typeof hashState(state), "number");
+});
+
+test("the last generation of an era opens the next: date jumps, count restarts", () => {
+  const { state, hero, other } = party();
+  hero.dead = true;
+  state.parasite.era.length = 3;
+  state.parasite.era.generation = 2;
+  countGeneration(state, hero, []);
+  assert.deepEqual(state.parasite.era, { index: 1, generation: 0, length: 0, year: 100 });
+  const card = eraCardModel(state);
+  assert.equal(card?.title, "Late Roman");
+  assert.equal(card?.year, "AD 100");
+  // Later eras are not designed: it only counts from here.
+  state.parasite.era.length = 3;
+  state.parasite.era.generation = 2;
+  other.dead = true;
+  countGeneration(state, other, []);
+  assert.equal(state.parasite.era.index, 1);
+});
+
+test("no card in the first era; the cue fires once when the era turns", () => {
+  const { state } = party();
+  assert.equal(eraCardModel(state), null);
+  const mark = cueMark(state);
+  state.parasite.era.index = 1;
+  assert.deepEqual(cuesSince(mark, state), [{ kind: "era" }]);
+  assert.deepEqual(cuesSince(cueMark(state), state), []);
 });

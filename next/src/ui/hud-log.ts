@@ -1,6 +1,8 @@
 // The Log pane in the Voice sheet: the thoughts the voice sent and what he
 // made of each (ui/log-model.ts). Read-only; sends no command. DOM only.
 import type { SimState } from "../sim/state.ts";
+import { eraCardModel } from "./era-card-model.ts";
+import { eraCardBody } from "./hud-era-card.ts";
 import { logModel } from "./log-model.ts";
 
 function el(tag: "div" | "p" | "span", className: string, text?: string): HTMLElement {
@@ -12,6 +14,8 @@ function el(tag: "div" | "p" | "span", className: string, text?: string): HTMLEl
 
 export function renderLog(body: HTMLElement, state: SimState): void {
   const model = logModel(state);
+  const era = eraCardModel(state);
+  if (era) body.append(eraCardBody(era));
   if (model.rows.length === 0) {
     body.append(el("p", "hud-empty", model.empty));
     return;

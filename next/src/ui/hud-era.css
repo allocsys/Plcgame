@@ -1,0 +1,20 @@
+/* The era card (ui/hud-era-card.ts) and its copy at the top of the Log. */
+.hud-era-veil {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(8, 6, 4, 0.82);
+}
+.hud-era-card {
+  max-width: 340px; max-height: 100%; overflow-y: auto; padding: 18px;
+  border: 1px solid var(--lamp); border-radius: 12px;
+  background: #1b1712; color: var(--ink); text-align: center;
+}
+.hud-era-title { margin: 0; color: var(--lamp); }
+.hud-era-year { margin: 4px 0 12px; color: var(--mute); }
+.hud-era-line { margin: 0 0 8px; line-height: 1.45; }
+.hud-era-close {
+  margin-top: 8px; min-height: 44px; padding: 0 28px;
+  border: 1px solid var(--lamp); border-radius: 8px;
+  background: transparent; color: var(--lamp); font: inherit;
+}
+.hud-sheet .hud-era-card { max-width: none; margin-bottom: 10px; }

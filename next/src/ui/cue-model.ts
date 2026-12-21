@@ -14,10 +14,12 @@ export interface CueMark {
   level: number; // the voice's level
   stage: number; // how awake he is to the voice, 1..4
   known: string[]; // lore ids the voice fully knows
+  era: number; // the era index
 }
 
 export type Cue =
   | { kind: "thought"; tone: LogTone } // he answered a thought: taken, refused, put off...
+  | { kind: "era" } // a new era opened: show its card
   | { kind: "level"; line: string } // the voice grew
   | { kind: "learn"; line: string | null } // the voice learned a thing; a line only for several at once
   | { kind: "eye"; line: string | null }; // he grew warier; a line only near discovery
@@ -35,6 +37,7 @@ export function cueMark(state: SimState): CueMark {
     level: state.parasite.level,
     stage: hero && !hero.dead ? stageOf(hero.mind.suspicion) : 1,
     known: knownIds(state),
+    era: state.parasite.era.index,
   };
 }
 
@@ -47,6 +50,7 @@ export function cuesSince(mark: CueMark, state: SimState): Cue[] {
   if (now.log !== mark.log && last) {
     cues.push({ kind: "thought", tone: OUTCOME_WORDS[last.outcome].tone });
   }
+  if (now.era > mark.era) cues.push({ kind: "era" });
   if (now.level > mark.level) {
     cues.push({ kind: "level", line: `The voice grows stronger: level ${now.level}.` });
   }
