@@ -89,19 +89,6 @@ export const dogBoardsAt = (state: SimState, x: number, y: number): boolean =>
   state.dog.state === "tamed" && state.dog.hp > 0 &&
   state.entities.some((e) => e.kind === "dog" && distTo({ x: e.x, y: e.y } as ActorState, x, y) <= RAFT_GATHER);
 
-export interface BoardCandidate {
-  id: number; name: string; hero: boolean; here: boolean; dist: number;
-}
-export function raftCandidates(state: SimState): BoardCandidate[] {
-  const raft = raftEntity(state);
-  if (!raft) return [];
-  const hero = heroOf(state);
-  return livingParty(state).map((a) => ({
-    id: a.id, name: a.name, hero: a === hero,
-    dist: distTo(a, raft.x, raft.y), here: distTo(a, raft.x, raft.y) <= RAFT_GATHER,
-  }));
-}
-
 // ---- Per-step escape upkeep ----
 // Drying batches move with the weather/smoke rate (old tick.js
 // rack ageing, garden-style doneStep shift), ready and rotted
