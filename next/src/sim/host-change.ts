@@ -23,7 +23,7 @@ export function takeTaint(state: SimState, from: ActorState): void {
 export function enterHost(
   state: SimState, to: ActorState, from: ActorState, handOver: boolean, events: SimEvent[],
 ): void {
-  countGeneration(state, from); // a host lost to death ends a generation (ERA-1)
+  countGeneration(state, from, events); // a host lost to death: a generation, and years pass (ERA)
   to.mind = startMind();
   raiseResidue(to.mind, taintResidue(state.parasite.taint));
   applyEchoes(state, from, to, handOver, events);

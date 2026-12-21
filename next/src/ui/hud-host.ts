@@ -24,7 +24,7 @@ export function renderHost(body: HTMLElement, state: SimState): void {
   }
   const card = el("div", "hud-voice-tone");
   card.append(el("div", "hud-voice-tone-title", model.name));
-  card.append(row("Doing", model.doing), row("Mood", model.mood));
+  card.append(row("Year", model.year), row("Doing", model.doing), row("Mood", model.mood));
   if (model.lacking.length > 0) card.append(row("Lacking", model.lacking.join(", ")));
   if (model.effects.length > 0) card.append(row("Feeling", model.effects.join(", ")));
   body.append(card);

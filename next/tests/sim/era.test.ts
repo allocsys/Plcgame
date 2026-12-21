@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ADRIFT_WINDOW_STEPS } from "../../src/rules/adrift.ts";
 import { DORMANT_SLEEP_STEPS } from "../../src/rules/dormant.ts";
-import { rollEraLength, startEra } from "../../src/rules/era.ts";
+import { rollEraLength, rollLeapYears, startEra } from "../../src/rules/era.ts";
 import { surfaceSites } from "../../src/sim/dormant.ts";
+import { passYears } from "../../src/sim/era.ts";
+import { hashState } from "../../src/sim/hash.ts";
 import { followVoice } from "../../src/sim/host-change.ts";
 import type { ActorState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
@@ -47,4 +49,39 @@ test("a host lost to death is one generation, a dormant wait adds none", () => {
   assert.equal(state.parasite.adrift, null, "it woke");
   assert.equal(state.parasite.era.generation, 1);
   assert.equal(state.parasite.era.length, rollEraLength(state.seed, 0));
+});
+
+test("years pass: people age, land and game recover, stores and plots thin", () => {
+  const { state, hero, other } = party();
+  const age = other.age;
+  hero.dead = true;
+  const animal = state.entities.find((e) => e.kind === "animal");
+  const tree = state.entities.find((e) => e.kind === "tree");
+  assert.ok(animal && tree);
+  animal.animalMode = "gone";
+  animal.stocks.hunt = { left: 0, atStep: state.step };
+  tree.stocks.chop = { left: 0, atStep: state.step };
+  tree.stored = [{ item: "wood", count: 5, stockedStep: 0, storedStep: 0 }];
+  tree.lit = true;
+  passYears(state, 4, []);
+  assert.equal(state.parasite.era.year, startEra().year + 4);
+  assert.equal(other.age, age + 4);
+  assert.equal(animal.animalMode, "graze");
+  assert.equal(animal.stocks.hunt.left, 3);
+  assert.equal(tree.stocks.chop.left, 6);
+  assert.equal(tree.stored[0]?.count, 3);
+});
+
+test("a death leap moves the year by the seeded amount", () => {
+  const { state, hero, other } = party();
+  hero.dead = true;
+  const events: Parameters<typeof followVoice>[3] = [];
+  // Die, then leap from the adrift window until it takes.
+  for (let n = 0; n < 40 && state.parasite.era.generation === 0; n++) {
+    other.x = hero.x; other.y = hero.y; other.rel.bond = 100;
+    events.push(...step(state, state.parasite.adrift ? [{ kind: "leap", target: other.id }] : []));
+  }
+  assert.equal(state.parasite.era.generation, 1);
+  assert.equal(state.parasite.era.year, startEra().year + rollLeapYears(state.seed, 0, 1));
+  assert.equal(typeof hashState(state), "number");
 });
