@@ -106,7 +106,7 @@ export type Command =
   | { kind: "collect"; actor: ActorId; nudge: Command }
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; createCharacter is new-game only.
-  | { kind: "launchRaft"; actor: ActorId; boarded?: ActorId[]; supplies?: number }
+  | { kind: "launchRaft"; actor: ActorId }
   | { kind: "createCharacter"; actor: ActorId; sheet: CharacterSheet };
 
 export type CommandKind = Command["kind"];
