@@ -1,7 +1,8 @@
 // Home village houses (plan.md 19, HM-1): scenery read from the layout.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { homeHouses, paintHouse, paintTimberHouse } from "../../src/render/houses.ts";
+import { groundAt, groundKey, markGround } from "../../src/render/ground-marks.ts";
+import { homeHouses, homeScenery, paintChapel, paintHouse, paintTimberHouse } from "../../src/render/houses.ts";
 import { genVillage } from "../../src/rules/village-gen.ts";
 import { createState } from "../../src/sim/state.ts";
 import type { Ctx } from "../../src/render/paint.ts";
@@ -25,4 +26,22 @@ test("both era looks paint", () => {
   }) as unknown as Ctx;
   paintHouse(noop, { x: 0, y: 0 }, 1);
   paintTimberHouse(noop, { x: 0, y: 0 }, 1);
+  paintChapel(noop, { x: 0, y: 0 }, 1);
+});
+
+test("the high medieval village gains a chapel, strips and cobbles", () => {
+  for (let seed = 1; seed <= 24; seed++) {
+    const state = createState(seed);
+    const rows = state.world.tiles;
+    markGround(state);
+    assert.equal(groundKey(rows), "");
+    assert.ok(homeScenery(state).every((plot) => !plot.chapel));
+    state.parasite.era.index = 1;
+    markGround(state);
+    assert.equal(groundKey(rows), "tilled");
+    assert.equal(homeScenery(state).filter((plot) => plot.chapel).length, 1, `seed ${seed}`);
+    const { fields, well } = genVillage(seed, state.world.width, state.world.height).layout;
+    assert.equal(groundAt(rows, fields[1]!.x + 2, fields[1]!.y + 1), "strip");
+    assert.equal(groundAt(rows, well.x + 1, well.y), "cobble");
+  }
 });

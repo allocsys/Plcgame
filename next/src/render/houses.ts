@@ -3,26 +3,63 @@
 // village has real shelter entities and is left alone.
 
 import { genVillage } from "../rules/village-gen.ts";
-import type { Rect } from "../rules/village-gen.ts";
+import type { Rect, VillageLayout } from "../rules/village-gen.ts";
 import type { SimState } from "../sim/state.ts";
 import type { Point } from "./iso.ts";
 import { type Ctx, ell, line, poly } from "./paint.ts";
 
 const NONE: readonly Rect[] = [];
-const cache = new WeakMap<string[], readonly Rect[]>();
+const cache = new WeakMap<string[], VillageLayout | null>();
 
-// House footprints of the map in view: the home village only, matched
-// against the generator so other maps (forge, old island saves) get none.
-export function homeHouses(state: SimState): readonly Rect[] {
+// The layout of the map in view: the home village only, matched against
+// the generator so other maps (forge, old island saves) get none.
+export function homeLayout(state: SimState): VillageLayout | null {
   const rows = state.world.tiles;
-  if (state.trip?.atForge) return NONE;
+  if (state.trip?.atForge) return null;
   let found = cache.get(rows);
-  if (!found) {
+  if (found === undefined) {
     const made = genVillage(state.seed, state.world.width, state.world.height);
-    found = made.rows.join("/") === rows.join("/") ? made.layout.houses : NONE;
+    found = made.rows.join("/") === rows.join("/") ? made.layout : null;
     cache.set(rows, found);
   }
   return found;
+}
+
+export function homeHouses(state: SimState): readonly Rect[] {
+  return homeLayout(state)?.houses ?? NONE;
+}
+
+// HM-3: the chapel stands on the first clear 2x2 patch beside the well.
+const CHAPEL_SPOTS: readonly [number, number][] = [
+  [-4, -4], [3, -4], [-5, -1], [4, -1], [-4, 3], [3, 3],
+];
+
+export function chapelPlot(rows: readonly string[], layout: VillageLayout): Rect | null {
+  const { well, houses, fields } = layout;
+  for (const [dx, dy] of CHAPEL_SPOTS) {
+    const at: Rect = { x: well.x + dx, y: well.y + dy, w: 2, h: 2 };
+    const open = [0, 1].every((a) => [0, 1].every((b) => {
+      const code = rows[at.y + b]?.[at.x + a];
+      return code === "G" || code === "S";
+    }));
+    const clear = [...houses, ...fields].every((o) =>
+      at.x + at.w <= o.x || o.x + o.w <= at.x || at.y + at.h <= o.y || o.y + o.h <= at.y);
+    if (open && clear) return at;
+  }
+  return null;
+}
+
+export interface Plot extends Rect {
+  chapel?: boolean;
+}
+
+// Every scenery building of the home village in this era.
+export function homeScenery(state: SimState): readonly Plot[] {
+  const layout = homeLayout(state);
+  if (!layout) return NONE;
+  if (state.parasite.era.index < 1) return layout.houses;
+  const chapel = chapelPlot(state.world.tiles, layout);
+  return chapel ? [...layout.houses, { ...chapel, chapel: true }] : layout.houses;
 }
 
 // Early medieval: wattle walls under a steep thatch. p is the ground
@@ -78,6 +115,23 @@ export function paintTimberHouse(x: Ctx, p: Point, s: number): void {
   line(x, q(-7, -41), q(7, -34), "#5d2c22", 2 * s);
 }
 
+// HM-3: a small stone chapel, one tall window and a cross on the gable.
+export function paintChapel(x: Ctx, p: Point, s: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  const wall = 16;
+  ell(x, p.x, p.y + 2 * s, 25 * s, 11 * s, "rgba(0,0,0,.28)");
+  poly(x, [q(-18, 0), q(0, 9), q(0, 9 - wall), q(-9, -wall - 14), q(-18, -wall)], "#b9b4a8");
+  poly(x, [q(0, 9), q(21, -1.5), q(21, -1.5 - wall), q(0, 9 - wall)], "#928d82");
+  poly(x, [q(-12, 3), q(-6, 6), q(-6, -3), q(-9, -7), q(-12, -6)], "#4a3220"); // door
+  poly(x, [q(9, -3), q(12, -4.5), q(12, -11), q(10.5, -12.5), q(9, -9.5)], "#2b2a30");
+  poly(x, [q(-9, -wall - 14), q(12, -wall - 24), q(21, -wall - 1.5), q(0, 9 - wall)], "#5f6370");
+  line(x, q(-18, -wall), q(-9, -wall - 14), "#6d685f", 1.4 * s);
+  line(x, q(-9, -wall - 14), q(0, 9 - wall), "#6d685f", 1.4 * s);
+  line(x, q(-9, -wall - 14), q(12, -wall - 24), "#454955", 2 * s);
+  line(x, q(-9, -wall - 13), q(-9, -wall - 21), "#e3d6b8", 1.4 * s);
+  line(x, q(-11.5, -wall - 18), q(-6.5, -wall - 18), "#e3d6b8", 1.4 * s);
+}
+
 // Sprite box in world units around the footprint middle.
 const W = 60;
 const H = 60;
@@ -85,10 +139,12 @@ const OX = 30;
 const OY = 44;
 const sprites = new Map<string, HTMLCanvasElement>();
 
-export function drawHouse(x: Ctx, p: Point, s: number, bakeScale: number, era: number): void {
-  const paint = era >= 1 ? paintTimberHouse : paintHouse;
+export function drawHouse(
+  x: Ctx, p: Point, s: number, bakeScale: number, era: number, chapel = false,
+): void {
+  const paint = chapel ? paintChapel : era >= 1 ? paintTimberHouse : paintHouse;
   const bake = Math.min(4, Math.max(1, bakeScale));
-  const key = `${era >= 1 ? 1 : 0}|${s.toFixed(2)}|${bake.toFixed(2)}`;
+  const key = `${chapel ? "c" : era >= 1 ? 1 : 0}|${s.toFixed(2)}|${bake.toFixed(2)}`;
   let sprite = sprites.get(key);
   if (!sprite) {
     if (sprites.size > 8) sprites.clear();

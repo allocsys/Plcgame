@@ -17,6 +17,7 @@ import { Corpses } from "./corpses.ts";
 import { buildDynamicItems } from "./dynamic-items.ts";
 import { withFalls } from "./felling.ts";
 import type { TreeChange } from "./grove.ts";
+import { groundKey, markGround } from "./ground-marks.ts";
 import { GroveLayer } from "./grove-layer.ts";
 import { blitScene } from "./scene-blit.ts";
 import { repaintOcclusion } from "./occlusion.ts";
@@ -157,6 +158,7 @@ export class Renderer {
     const x = this.ctx;
     const rows = input.curr.world.tiles;
     if (!x || !rows.length || !rows[0]?.length || this.cssWidth <= 0 || this.cssHeight <= 0) return null;
+    markGround(input.curr);
     const v = view(input.curr.world.width, input.curr.world.height, { lift: LIFT });
     const hero = input.curr.actors[0];
     const heroAt = hero ? interpolateActor(input.prev[hero.id], hero, input.alpha) : null;
@@ -293,7 +295,7 @@ export class Renderer {
       this.geometryRows = rows;
       this.geometryKey = [rows.join("/"), v.tw, v.th, v.ox, v.oy, v.width, v.height].join("|");
     }
-    return this.geometryKey;
+    return `${this.geometryKey}|${groundKey(rows)}`;
   }
 
   // Advance the raise; swap ratio and cache together when complete.
