@@ -51,3 +51,20 @@ export function drawVillage(x: Ctx, p: Point, s: number, t: number, kind: string
   else if (kind === "mill") drawMill(x, p, s);
   else drawWellhouse(x, p, s);
 }
+
+// The smithy in the forge village (plan.md 18): a stone hearth and
+// chimney under a lean-to, a glowing fire and an anvil out front.
+export function drawForge(x: Ctx, p: Point, s: number, t: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  ell(x, p.x, p.y + 2.4 * s, 13 * s, 4.2 * s, "rgba(0,0,0,.32)");
+  poly(x, [q(-11, 3), q(-1, 3), q(-1, -9), q(-11, -7)], "#7d7f7a");
+  poly(x, [q(-9.5, -7), q(-5.5, -7.8), q(-5.5, -18), q(-9.5, -17)], "#8a8f93");
+  poly(x, [q(-8.6, 2.4), q(-3.4, 2.4), q(-4, -3.6), q(-8, -3.6)], "#241c14");
+  const glow = 0.8 + Math.sin(t * 8) * 0.2;
+  ell(x, p.x - 6 * s, p.y + 0.4 * s, 2 * s * glow, 1.6 * s * glow, "#ff8a2a");
+  ell(x, p.x - 6 * s, p.y + 0.8 * s, 1 * s, 0.8 * s, "#ffd36b");
+  for (const dx of [0, 10]) line(x, q(dx, 3), q(dx, -8), "#6b4a2e", 1.4 * s);
+  poly(x, [q(-1, -11), q(12.5, -7), q(12.5, -5.4), q(-1, -9)], "#5d4028");
+  poly(x, [q(3.4, -2.4), q(9.6, -2.4), q(8, -0.8), q(5, -0.8)], "#3b3f44");
+  poly(x, [q(5.4, -0.8), q(7.6, -0.8), q(8.4, 3), q(4.6, 3)], "#2b2e32");
+}
