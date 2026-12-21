@@ -11,6 +11,8 @@ import { cleanBranches, effectsOf, startBranches } from "./branches.ts";
 import type { BranchState } from "./branches.ts";
 import { cleanEchoBank, startEchoBank } from "./echo-bank.ts";
 import type { EchoBank } from "./echo-bank.ts";
+import { cleanEra, startEra } from "./era.ts";
+import type { EraState } from "./era.ts";
 import { cleanDogThread, startDogThread } from "./dog-host.ts";
 import { cleanDormant } from "./dormant.ts";
 import type { Dormant } from "./dormant.ts";
@@ -90,10 +92,11 @@ export interface ParasiteState {
   echo: EchoBank; // what the voice itself learned from its hosts, per domain (ECHOES-1)
   log: ThoughtEntry[]; // the last thoughts sent and what became of them, oldest first (PUI-3)
   lore: Lore; // sightings per thing the host has handled; what the voice knows (CRAFT-UNKNOWN-2)
+  era: EraState; // the era, its host generations and label year (ERA-1)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false, difficulty: DEFAULT_DIFFICULTY, echo: startEchoBank(), log: [], lore: startLore() };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false, difficulty: DEFAULT_DIFFICULTY, echo: startEchoBank(), log: [], lore: startLore(), era: startEra() };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -239,6 +242,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     echo: cleanEchoBank(raw.echo),
     log: cleanThoughtLog(raw.log),
     lore: cleanLore(raw.lore),
+    era: cleanEra(raw.era),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),

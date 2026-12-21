@@ -7,6 +7,7 @@ import { raiseResidue, startMind } from "../rules/mind.ts";
 import { absorbTaint, taintResidue } from "../rules/taint.ts";
 import { applyEchoes } from "./echoes.ts";
 import { inheritEchoFood } from "./echo-use.ts";
+import { countGeneration } from "./era.ts";
 import type { SimEvent } from "./events.ts";
 import { earnXp } from "./parasite.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -22,6 +23,7 @@ export function takeTaint(state: SimState, from: ActorState): void {
 export function enterHost(
   state: SimState, to: ActorState, from: ActorState, handOver: boolean, events: SimEvent[],
 ): void {
+  countGeneration(state, from); // a host lost to death ends a generation (ERA-1)
   to.mind = startMind();
   raiseResidue(to.mind, taintResidue(state.parasite.taint));
   applyEchoes(state, from, to, handOver, events);
