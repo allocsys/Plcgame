@@ -60,7 +60,7 @@ export function awardMilestones(
   state: SimState, kinds: readonly string[], events: SimEvent[],
 ): Awarded[] {
   const hero = heroOf(state);
-  if (!hero || hero.dead || state.escape.over) return [];
+  if (!hero || hero.dead) return [];
   const out: Awarded[] = [];
   for (const kind of kinds) {
     const res = awardMilestone(state.escape.milestones, kind, dayAtStep(state.step));
@@ -141,7 +141,7 @@ function moodContext(state: SimState, actor: ActorState) {
 function dreamOnWake(state: SimState, hero: ActorState, events: SimEvent[]): void {
   const day = dayAtStep(state.step);
   const omens = state.escape.omens;
-  if (state.escape.over || hero.dead || omens.dreamDay === day) return;
+  if (hero.dead || omens.dreamDay === day) return;
   const recent = state.escape.milestones.some((m) =>
     m.kind === "site" && day - m.day <= 2);
   const rng = seeded(state.seed * 6151 + day * 31337 + 11);
@@ -187,7 +187,7 @@ const OMEN_GAP_DAYS = 3;
 function omenTick(state: SimState, hero: ActorState, events: SimEvent[]): void {
   const day = dayAtStep(state.step);
   const omens = state.escape.omens;
-  if (hero.asleep || state.escape.over || hero.dead || day < 2) return;
+  if (hero.asleep || hero.dead || day < 2) return;
   if (day - omens.omenDay < OMEN_GAP_DAYS) return;
   const tick = tickAtStep(state.step);
   if (seeded(state.seed * 97 + tick * 131 + 17)() >= OMEN_P) return;

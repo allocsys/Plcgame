@@ -17,7 +17,6 @@ import type { SimState } from "./state.ts";
 import { allocateId, makeEntity, startEscape } from "./state.ts";
 import { cleanEffects, cleanMeals } from "../rules/mood.ts";
 import { cleanMilestones, cleanOmens } from "../rules/dreams.ts";
-import { cleanEnding } from "../rules/escape.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import { seasonAtStep } from "../rules/weather.ts";
 import { fullStock } from "../rules/entities.ts";
@@ -359,8 +358,10 @@ function parseSaveInner(text: string): LoadResult {
   for (const k of ["rescue", "signalDays", "mirrorDay"]) delete (esc as unknown as Record<string, unknown>)[k];
   esc.milestones = cleanMilestones(esc.milestones, day);
   esc.omens = cleanOmens(esc.omens, state.step, day);
-  esc.ending = cleanEnding(esc.ending);
-  esc.over = esc.over === true || esc.ending !== null;
+  // The end screen is gone (RESCUE-3b): an ended save plays on, and
+  // whoever had sailed away is back.
+  for (const k of ["ending", "over"]) delete (esc as unknown as Record<string, unknown>)[k];
+  for (const a of state.actors) if (a.fate === "rescued") a.fate = "";
   delete (esc as { raftNo?: unknown }).raftNo; // boarding refusals are gone
   if (!hadEscape) {
     const hero = state.actors[0];

@@ -26,7 +26,6 @@ export function validateEscapeAction(
   _item: string | null,
 ): string | null | undefined {
   if (!ESCAPE_ACTIONS.has(actionId)) return undefined;
-  if (state.escape.over) return "The tale is over.";
   const target = targetId !== undefined ? findEntity(state, targetId) : undefined;
   const code = tileCodeAt(state, actor.x, actor.y);
   const day = dayAtStep(state.step);

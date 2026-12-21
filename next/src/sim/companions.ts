@@ -228,7 +228,7 @@ export function updateArrivals(state: SimState, events: SimEvent[]): void {
 export function promoteNext(state: SimState, events: SimEvent[]): ActorState | null {
   const hero = heroOf(state);
   if (!hero || !hero.dead) return null;
-  const next = state.actors.find((a) => !a.dead && a.fate !== "deserted" && a.fate !== "rescued");
+  const next = state.actors.find((a) => !a.dead && a.fate !== "deserted");
   return next ? promoteActor(state, next, events) : null;
 }
 
@@ -251,7 +251,7 @@ export function promoteActor(state: SimState, next: ActorState, events: SimEvent
   // resets, the rest re-read toward them, grievance halved.
   next.rel = startRel(personOf(next), null);
   for (const actor of state.actors.slice(1)) {
-    if (actor.dead || (actor.fate === "deserted" || actor.fate === "rescued")) continue;
+    if (actor.dead || actor.fate === "deserted") continue;
     const old = actor.rel;
     actor.rel = {
       ...startRel(personOf(actor), personOf(next)),
@@ -264,7 +264,7 @@ export function promoteActor(state: SimState, next: ActorState, events: SimEvent
   if (player) {
     player.actorId = next.id;
     player.companionIds = state.actors.slice(1)
-      .filter((a) => !a.dead && a.fate !== "deserted" && a.fate !== "rescued").map((a) => a.id);
+      .filter((a) => !a.dead && a.fate !== "deserted").map((a) => a.id);
   }
   events.push({ type: "tookOver", actor: next.id, name: next.name });
   return next;

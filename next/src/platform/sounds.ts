@@ -20,7 +20,6 @@ export function soundForEvent(event: SimEvent, heroId: number): string | null {
     case "fireLit":
       return "fire";
     case "actorDied":
-    case "gameOver":
       return "death";
     case "newcomerArrived":
     case "beatFired":

@@ -442,13 +442,13 @@
   pointer-events: auto;
 }
 .hud-escape-panel[hidden] { display: none; }
-.hud-end, .hud-create {
+.hud-create {
   position: absolute; inset: 0;
   display: grid; place-items: center;
   background: rgba(10, 14, 18, 0.55);
   pointer-events: auto; z-index: 5;
 }
-.hud-end[hidden], .hud-create[hidden] { display: none; }
+.hud-create[hidden] { display: none; }
 .hud-end-card {
   max-width: min(92vw, 420px); max-height: 88dvh; overflow-y: auto;
   background: rgba(24, 28, 24, 0.94);
@@ -456,7 +456,6 @@
   display: grid; gap: 8px;
 }
 .hud-end-title { margin: 0; font-size: 22px; }
-.hud-end-line { margin: 0; line-height: 1.45; }
 .hud-create-card .hud-seed { width: 100%; }
 
 /* Radial wheel (todo #7): opens at the tap point, a tap outside closes

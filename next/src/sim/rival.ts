@@ -75,7 +75,7 @@ export function updateRival(state: SimState, events: SimEvent[]): void {
     return;
   }
   const host = state.actors.find((a) => a.id === rival.host);
-  if (!host || host.dead || host.fate === "rescued" || host.fate === "deserted") {
+  if (!host || host.dead || host.fate === "deserted") {
     rivalLeaves(state, events);
     return;
   }

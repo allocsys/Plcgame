@@ -56,7 +56,7 @@ export function wakeForDanger(state: SimState, actorId: ActorId, events: SimEven
 export function allAsleep(state: SimState): boolean {
   let living = 0;
   for (const actor of state.actors) {
-    if (actor.dead || (actor.fate === "deserted" || actor.fate === "rescued")) continue;
+    if (actor.dead || actor.fate === "deserted") continue;
     living += 1;
     if (!actor.asleep) return false;
   }

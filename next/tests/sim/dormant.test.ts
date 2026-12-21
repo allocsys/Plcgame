@@ -67,7 +67,6 @@ test("a companion at a surfacing site wakes it, but not before its sleep is over
   assert.equal(state.parasite.adrift, null, "awake");
   assert.equal(state.actors[0]?.id, a.id, "in the one who came near");
   assert.equal(state.parasite.hosts, hosts + 1);
-  assert.equal(state.escape.over, false);
 });
 
 test("someone far from every site does not wake it", () => {
@@ -117,6 +116,5 @@ test("the world runs on for days with a dormant voice, and replays match", () =>
   const b = make();
   run(a, 3000);
   run(b, 3000);
-  assert.equal(a.escape.over, false);
   assert.equal(hashState(a), hashState(b));
 });

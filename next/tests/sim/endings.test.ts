@@ -1,4 +1,4 @@
-// Drying/curing, mood/dreams, raft/rescue endings, bed,
+// Drying/curing, mood/dreams, barge crossing, bed,
 // character creation and mutiny in the sim (S6-T1 part B).
 // Deterministic: seeds/steps are searched in-test where a
 // weather is needed, never assumed.
@@ -16,7 +16,7 @@ import type { ActorState, EntityState, SimState } from "../../src/sim/state.ts";
 import { allocateId, makeEntity } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import { craftModel } from "../../src/ui/craft-model.ts";
-import { endModel, escapeModel } from "../../src/ui/escape-model.ts";
+import { escapeModel } from "../../src/ui/escape-model.ts";
 import { moodModel } from "../../src/ui/mood-model.ts";
 
 function hero(state: SimState): ActorState {
@@ -97,7 +97,6 @@ test("an older save's signal days, mirror day and mirror are dropped on load", (
     assert.equal(esc.mirrorDay, undefined);
     assert.equal(back.state.actors[0]?.inv.mirror, undefined);
     run(back.state, 50);
-    assert.ok(!back.state.escape.over);
   }
 });
 
@@ -110,7 +109,6 @@ test("an older save's waiting rescue boat is dropped on load", () => {
   if (back.ok) {
     assert.equal((back.state.escape as { rescue?: unknown }).rescue, undefined);
     run(back.state, 50);
-    assert.ok(!back.state.escape.over);
   }
 });
 
@@ -145,8 +143,6 @@ test("barge launch: the household crosses, supplies spent, nothing ends", () => 
     const { state, actor } = raftReady(seed);
     const events = command(state, { kind: "launchRaft", actor: actor.id });
     if (!state.trip?.atForge) continue;
-    assert.ok(!state.escape.over);
-    assert.ok(!events.some((e) => e.type === "gameOver"));
     assert.equal(countOf(actor, "dried"), 0, "supplies spent");
     run(state, 200);
     assert.ok(state.trip.atForge, "still upriver");
@@ -185,7 +181,6 @@ test("dormant when nobody is left; promotion when a companion remains", () => {
   actor.needs.thirst = 0; actor.needs.hunger = 0; actor.needs.warmth = 0;
   run(lone, 4000);
   assert.ok(actor.dead);
-  assert.ok(!lone.escape.over, "nothing ends");
   assert.ok(lone.parasite.adrift?.dormant, "the voice waits in the ground");
 
   const state = createIslandState(23);
@@ -197,7 +192,6 @@ test("dormant when nobody is left; promotion when a companion remains", () => {
   a.rel.bond = 100; a.stats.intuition = 5; a.stats.will = 1; // an easy mark
   run(state, 200);
   assert.ok(h.dead);
-  assert.ok(!state.escape.over, "companion carries on");
   assert.ok(state.parasite.adrift, "the voice is adrift, nobody is promoted yet");
   assert.equal(state.actors[0]?.id, h.id);
   for (let tries = 0; tries < 5 && state.parasite.adrift; tries++) {
@@ -278,7 +272,7 @@ test("save round-trip keeps escape, effects, drying and raft; old save backfills
   }
 });
 
-test("determinism: same seed and commands, same hash through an ending", () => {
+test("determinism: same seed and commands, same hash through a crossing", () => {
   const play = (): number => {
     const { state, actor } = raftReady(27);
     command(state, { kind: "launchRaft", actor: actor.id });
@@ -295,5 +289,24 @@ test("craft model lists the new work with refusals", () => {
   for (const recipe of ["bed", "dry", "collect", "salt", "cure",
     "raft", "enlarge"]) {
     assert.ok(rows.some((r) => r.recipe === recipe), recipe);
+  }
+});
+
+test("an older save that had ended plays on, with the travellers back", () => {
+  const state = createIslandState(29);
+  const old = JSON.parse(serializeSave(state)) as {
+    state: { escape: Record<string, unknown>; actors: { fate: string }[] };
+  };
+  old.state.escape.over = true;
+  old.state.escape.ending = { via: "raft", day: 4 };
+  (old.state.actors[0] as { fate: string }).fate = "rescued";
+  const back = parseSave(JSON.stringify(old));
+  assert.ok(back.ok);
+  if (back.ok) {
+    assert.equal((back.state.escape as { over?: unknown }).over, undefined);
+    assert.equal(back.state.actors[0]?.fate, "");
+    const before = back.state.step;
+    run(back.state, 50);
+    assert.equal(back.state.step, before + 50);
   }
 });

@@ -254,11 +254,11 @@ export function heroOf(state: SimState): ActorState | undefined {
 }
 export function livingParty(state: SimState): ActorState[] {
   return state.actors.filter((actor) =>
-    !actor.dead && actor.fate !== "deserted" && actor.fate !== "rescued");
+    !actor.dead && actor.fate !== "deserted");
 }
 export function companionsOf(state: SimState): ActorState[] {
   return state.actors.slice(1).filter((actor) =>
-    !actor.dead && actor.fate !== "deserted" && actor.fate !== "rescued");
+    !actor.dead && actor.fate !== "deserted");
 }
 
 // A fresh game (plan.md 16): the village from the seed, its well, mine and

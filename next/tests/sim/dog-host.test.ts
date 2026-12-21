@@ -150,12 +150,10 @@ test("the host falls with the dog holding the thread: a lifeboat with a longer w
   // Past the ordinary window the run is still on.
   adrift.sinceStep = state.step - ADRIFT_WINDOW_STEPS - 5;
   run(state, 3);
-  assert.equal(state.escape.over, false, "the dog's window is longer");
   assert.ok((adriftStepsLeft(state) ?? 0) > 0);
   // The lifeboat window does end.
   adrift.sinceStep = state.step - DOG_LIFEBOAT_STEPS;
   run(state, 2);
-  assert.equal(state.escape.over, false, "nothing ends");
   assert.ok(state.parasite.adrift?.dormant, "the voice goes dormant");
   assert.equal(state.parasite.dog.inside, false, "and leaves the dog");
 });

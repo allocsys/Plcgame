@@ -1,14 +1,11 @@
-// Escape/end-screen models (S6-T1 part B): pure reads of sim
+// Escape models (S6-T1 part B): pure reads of sim
 // state for the HUD — the ship reading, the barge
-// and its odds, milestones, and the ending
+// and its odds, milestones
 // (hero mood moved to mood-model.ts, the creation sheet to
 // character-model.ts). The HUD only renders
 // these and sends commands back.
 
 import { MILESTONE_ORDER, nextMilestones } from "../rules/dreams.ts";
-import {
-  endingText,
-} from "../rules/escape.ts";
 import { bargeOdds } from "../sim/barge.ts";
 import { raftEntity } from "../sim/escape.ts";
 import { atForge } from "../sim/trip.ts";
@@ -36,18 +33,4 @@ export function escapeModel(state: SimState): EscapeModel {
     milestonesTotal: MILESTONE_ORDER.length,
     nextMilestone: next[0]?.hint ?? null,
   };
-}
-
-export interface EndModel {
-  title: string;
-  lines: string[];
-  day: number;
-  via: string;
-}
-
-export function endModel(state: SimState): EndModel | null {
-  const ending = state.escape.ending;
-  if (!state.escape.over || !ending) return null;
-  const text = endingText(ending);
-  return { title: text.title, lines: text.lines, day: ending.day, via: ending.via };
 }
