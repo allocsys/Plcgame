@@ -598,3 +598,26 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 **Rules.** Canvas shapes as in `render/village-art.ts`, no image files. The perf gate must pass on every step. People behind a house stay visible (`render/occlusion.ts`).
 
 **Open for the user.** Whether scenery houses are enough (**Rec:** yes for now), and whether the chapel fits the setting (**Rec:** yes; no daimon rules attach to it).
+
+## 20. Renaissance, era 2 (PROPOSED 2026-12-22, awaiting user approval)
+
+**Scope.** Open era 2 (about AD 1400) after the high medieval era: `LAST_OPEN_ERA` 1 to 2, an era card, three gated rungs, a new look. No new engine; rungs use `GatedDef.era` and `after` as the plough does.
+
+| Rung | Needs known | Effect | Seen in the village |
+|---|---|---|---|
+| **Spyglass** | kiln (glass from sand, fired) | predator warnings come earlier | a glass at the lookout |
+| **Clock** | iron tools | household work 10% faster | a clock face on the chapel tower |
+| **Printing press** | clock | unaided discovery days halved | a press shed by the well |
+
+Numbers are first guesses and go through the balance run.
+
+**Look.** Brick and plaster houses with glazed windows, a tower on the chapel, a paved road from the well to the dock. Fields and river as in era 1.
+
+**Era change.** As at era 1: taint halved, village and known rungs kept. Arrivals stay at 1.5x.
+
+**Steps (one PR each).** RN-1 era 2 opens (card, wording, tests). RN-2 spyglass and clock. RN-3 press. RN-4 visuals. RN-5 balance run.
+
+**Open for the user.**
+1. Are these three rungs right? **Rec:** yes.
+2. Should print also make the villagers warier of the voice (books on daimones)? **Rec:** later, not in the first pass.
+3. After era 2, do generations just keep counting, as they do now after era 1? **Rec:** yes.
