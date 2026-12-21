@@ -50,12 +50,6 @@ test("adrift lists every companion with a tag or a grey-out", () => {
   assert.ok((model.hoursLeft ?? 0) > 0);
 });
 
-test("no model once the tale is over", () => {
-  const { state } = adriftParty();
-  state.escape.over = true;
-  assert.equal(adriftModel(state), null);
-});
-
 test("a dormant voice shows the waiting line, no options and no countdown", () => {
   const { state } = adriftParty();
   const adrift = state.parasite.adrift;

@@ -23,7 +23,7 @@ import { updatePurger } from "./purger.ts";
 import { updateLesson } from "./onboarding.ts";
 import { updateOvershadow } from "./overshadow.ts";
 import { updateParty } from "./party-turn.ts";
-import { applyNarrate, updateDirector } from "./beats.ts";
+import { updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
 import { dailyExtremes, expireCrisis } from "./crisis.ts";
 import { updateDrying } from "./drying.ts";
@@ -40,19 +40,10 @@ import { updateEchoBank } from "./echo-bank.ts";
 import { updateOldAge } from "./old-age.ts";
 import { updateLore } from "./lore.ts";
 import type { SimState } from "./state.ts";
-import { applyCommand, reject } from "./apply-command.ts";
+import { applyCommand } from "./apply-command.ts";
 
 export function step(state: SimState, commands: Command[]): SimEvent[] {
   const events: SimEvent[] = [];
-  // The tale is over (S6-T1 part B): the world freezes on the
-  // end screen; only the director may still narrate.
-  if (state.escape.over) {
-    for (const command of commands) {
-      if (command.kind === "narrate") applyNarrate(state, command.text, command.source, events);
-      else reject(events, command as { kind: unknown }, "The tale is over.");
-    }
-    return events;
-  }
   let directorTriggers: BeatTriggerKind[] | null = null;
   for (const command of commands) {
     if (command.kind === "directorTrigger" &&

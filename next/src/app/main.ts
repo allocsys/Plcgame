@@ -304,7 +304,6 @@ async function main(): Promise<void> {
     hash: () => hashState(state), timeScale: () => timeScaleFor(state),
     openSheet: (name: "bag" | "craft" | "party" | "journal" | "menu" | null) => hud.openSheet(name),
     saveText: () => serializeSave(state),
-    escape: () => ({ over: state.escape.over, ending: state.escape.ending }),
     perf: {
       // Sim step durations since the last reset, oldest first.
       simStepMs: (): number[] => {

@@ -21,7 +21,6 @@ export function validateStoresAction(
   _item: string | null,
 ): string | null | undefined {
   if (!STORES_ACTIONS.has(actionId)) return undefined;
-  if (state.escape.over) return "The tale is over.";
   const target = targetId !== undefined ? findEntity(state, targetId) : undefined;
   const code = tileCodeAt(state, actor.x, actor.y);
   switch (actionId) {

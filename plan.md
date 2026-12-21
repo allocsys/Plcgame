@@ -1,6 +1,6 @@
 # Plan: Inspiration (the parasite rework)
 
-Status: 2026-12-21. Owner: user. Built and merged: roadmap P0-P9 and its UI (section 10), strain collapse, the Roman village with six tech rungs (section 16), eras 0-1, old age and one rival (section 17). Built since: the second village, the barge and the smith gate for iron. Not built: eras 2-4, the barge as rung 7. The island, rescue and ending in sections 1-14 are replaced by sections 15-17 (only the end screen code remains). Lower survival is acceptable: this is a game, not a simulator (user, 2026-12-21).
+Status: 2026-12-21. Owner: user. Built and merged: roadmap P0-P9 and its UI (section 10), strain collapse, the Roman village with six tech rungs (section 16), eras 0-1, old age and one rival (section 17). Built since: the second village, the barge and the smith gate for iron. Not built: eras 2-4, the barge as rung 7. The island, rescue and ending in sections 1-14 are replaced by sections 15-17 (the end screen is removed, RESCUE-3b). Lower survival is acceptable: this is a game, not a simulator (user, 2026-12-21).
 Note: older code comments cite "plan.md 12.x" sections of an earlier plan that is not in this repo. This file is new and does not renumber them.
 
 ## 1. Premise
@@ -435,7 +435,7 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 - *Waking.* After a sleep of half a game day, the first living person within 3 tiles of a surfacing site takes the voice: no roll, no shock, one more host, a fresh mind with the taint's residue. A leap is refused while it sleeps.
 - *Nobody alive.* One seeded roll at the start fixes a stranger who comes to the place 1 to 3 game days after the sleep and takes the voice.
 - *Sites for now.* The island's cave and spring stand in for the well and cave; the mine arrives with the village.
-- *Open.* Whether years pass while it waits and whether dormancy counts toward an era change; how long it can wait (today: for ever). Old saves that already ended in a fade or death stay on their end screen.
+- *Open.* Whether years pass while it waits and whether dormancy counts toward an era change; how long it can wait (today: for ever). Old saves that had ended now load and play on (RESCUE-3b).
 
 **The raft (decided 2026-12-20).** In the village the raft becomes a **river barge to a neighbour village**. The voyage reaches a second village (trade, new hosts, events for later eras). Open: the second village's generation and what the voyage risks.
 
@@ -572,4 +572,4 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 **Open.** Whether the barge is rung 7, whether the household can ever have its own smith, and whether home keeps running while the party is away.
 
-**Order.** Map generator (done, rules/forge-gen.ts), barge voyage, smith gate for iron (together, so iron stays obtainable), then removal of the end screen and `escape.over`.
+**Order.** Map generator (done, rules/forge-gen.ts), barge voyage, smith gate for iron (together, so iron stays obtainable), then removal of the end screen and `escape.over` (all done).

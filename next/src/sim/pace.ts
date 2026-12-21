@@ -26,7 +26,7 @@ export function isAlert(event: SimEvent): boolean {
     case "needLow": case "actorSick": case "actorDied": case "collapsed":
     case "newcomerArrived": case "newcomerLeft": case "companionRefused":
     case "companionLeft": case "proposalAnswered": case "beatFired":
-    case "tookOver": case "gameOver":
+    case "tookOver":
       return true;
     case "woke":
       return event.reason === "danger" || event.reason === "critical";

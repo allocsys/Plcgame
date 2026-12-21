@@ -17,7 +17,7 @@ export function applyCreateCharacter(state: SimState, sheetIn: unknown,
   events: SimEvent[]): string | null {
   const hero = heroOf(state);
   if (!hero) return "No hero to create.";
-  if (state.step > 0 || state.actors.length > 1 || state.escape.over) {
+  if (state.step > 0 || state.actors.length > 1) {
     return "The tale has already started.";
   }
   const sheet = cleanSheet(sheetIn, false);

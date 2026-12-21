@@ -1,103 +1,15 @@
-// Raft and endings in the sim (S6-T1 part B), ported
-// from engine/actors/voyage.js + rescue.js and acts-rescue.js
-// (the rescue boat is gone, RESCUE-2a):
-// departure is a party choice (who boards, who stays, supplies
-// aboard, each companion's consent), the voyage is seeded (one
-// roll, then a lost-at-sea roll per boarded actor), and the
-// ending names who boarded, stayed and died. Numbers in
-// rules/escape.ts.
+// The barge entity and the per-step "nobody left" check. Nothing
+// ends the game (plan.md 15, RESCUE-3b).
 
-import { refusesToLeave } from "../rules/bonds.ts";
-import type { EndingState, EndingVia } from "../rules/escape.ts";
-import { RAFT_GATHER } from "../rules/escape.ts";
-import { dayAtStep } from "../rules/time-scale.ts";
 import { enterDormant } from "./dormant.ts";
 import type { SimEvent } from "./events.ts";
-import { applyRelEvent, recordConduct } from "./relations.ts";
-import type { ActorState, EntityState, SimState } from "./state.ts";
+import type { EntityState, SimState } from "./state.ts";
 import { heroOf, livingParty } from "./state.ts";
 
-const note = (events: SimEvent[], actor: ActorState | null, text: string): void => {
-  events.push({ type: "note", actor: actor?.id ?? null, text });
-};
-export const names = (list: ActorState[]): string => list.map((a) => a.name).join(" and ");
 export const raftEntity = (state: SimState): EntityState | null =>
   state.entities.find((e) => e.kind === "raft") ?? null;
-const distTo = (a: ActorState, x: number, y: number): number =>
-  Math.abs(a.x - x) + Math.abs(a.y - y);
 
-// ---- Endings ----
-export function endingFacts(state: SimState, via: EndingVia, cause: string,
-  dog: boolean): EndingState {
-  return {
-    via, day: dayAtStep(state.step), cause, dog,
-    voice: { level: state.parasite.level, hosts: state.parasite.hosts },
-    boarded: state.actors.filter((a) => a.fate === "rescued").map((a) => a.name),
-    left: state.actors.filter((a) => !a.dead && !a.fate).map((a) => a.name),
-    deserted: state.actors.filter((a) => !a.dead && a.fate === "deserted")
-      .map((a) => a.name),
-    died: state.actors.filter((a) => a.dead)
-      .map((a) => ({ name: a.name, cause: a.deathCause || "died" })),
-  };
-}
-export function finishGame(state: SimState, via: EndingVia, cause: string,
-  dog: boolean, events: SimEvent[]): void {
-  if (state.escape.over) return;
-  state.escape.ending = endingFacts(state, via, cause, dog);
-  state.escape.over = true;
-  events.push({ type: "gameOver", via, cause });
-}
-// Boarded actors leave the island (fate rescued); whoever stays
-// is left behind at the usual conduct cost when the hero goes,
-// and sending companions while staying is credited (old
-// boardRescue/finishRaftEscape shared tail).
-export function markBoarded(state: SimState, boarded: ActorState[],
-  events: SimEvent[], how: string): ActorState[] {
-  const hero = heroOf(state);
-  const left = livingParty(state).filter((a) => !boarded.includes(a));
-  const heroBoarded = hero !== undefined && boarded.includes(hero);
-  if (heroBoarded && left.length) {
-    recordConduct(state, "leftBehind", { targets: left }, events);
-    for (const a of left) {
-      if (refusesToLeave(a.rel, a.traits)) {
-        applyRelEvent(a, "leftBehind", 0.5);
-        note(events, a, `${a.name} has to be held back from the ${how}.`);
-      }
-    }
-  }
-  if (!heroBoarded && boarded.length) {
-    recordConduct(state, "rescueCompanion",
-      { targets: left.filter((a) => a !== hero) }, events);
-  }
-  for (const a of boarded) {
-    a.fate = "rescued";
-    a.fateStep = state.step;
-    a.task = null;
-    a.queue = [];
-    a.order = null;
-    a.action = null;
-    a.asleep = false;
-  }
-  const player = state.players[0];
-  if (player) {
-    player.companionIds = player.companionIds
-      .filter((id) => !boarded.some((a) => a.id === id));
-  }
-  return left;
-}
-export const dogBoardsAt = (state: SimState, x: number, y: number): boolean =>
-  state.dog.state === "tamed" && state.dog.hp > 0 &&
-  state.entities.some((e) => e.kind === "dog" && distTo({ x: e.x, y: e.y } as ActorState, x, y) <= RAFT_GATHER);
-
-// ---- Per-step escape upkeep ----
-// Drying batches move with the weather/smoke rate (old tick.js
-// rack ageing, garden-style doneStep shift), ready and rotted
-// notes once; nobody left alive sends the voice dormant (RESCUE-3).
+// Nobody left alive sends the voice dormant (RESCUE-3).
 export function updateEscape(state: SimState, events: SimEvent[]): void {
-  const hero = heroOf(state);
-  if (!state.escape.over && hero && livingParty(state).length === 0) {
-    if (hero.fate === "rescued") { // the raft voyage still ends the tale (RESCUE-4)
-      finishGame(state, "raft", hero.deathCause || "rescued", false, events);
-    } else enterDormant(state, events); // nobody left: the voice waits in the ground
-  }
+  if (heroOf(state) && livingParty(state).length === 0) enterDormant(state, events);
 }

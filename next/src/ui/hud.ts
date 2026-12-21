@@ -34,7 +34,7 @@ import {
 } from "./hud-party.ts";
 import type { PartyView } from "./hud-party.ts";
 import { createCreationSheet } from "./hud-character.ts";
-import { createEndScreen, createEscapePanel } from "./hud-escape.ts";
+import { createEscapePanel } from "./hud-escape.ts";
 import { createWheel } from "./hud-wheel.ts";
 import { createBrain } from "./hud-brain.ts";
 import { createVitals } from "./hud-vitals.ts";
@@ -215,7 +215,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const discovery = createDiscoveryPanel(heroId, cb.onCommand);
   const adrift = createAdriftPanel(cb.onCommand);
   const tutorial = createTutorialCue();
-  const endScreen = createEndScreen(() => cb.onNewGame(null));
   const creation = createCreationSheet(cb.onCreateCharacter);
   const brain = createBrain(cb.onCommand);
   const wheel = createWheel((item) => {
@@ -224,7 +223,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     else if (item.brain && lastState) brain.open(lastState);
   });
   root.append(top, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, tutorial.element,
-    actionRow, sheetEl, tabs.element, wheel.element, brain.element, endScreen.element, creation.element);
+    actionRow, sheetEl, tabs.element, wheel.element, brain.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
     sheet = name;
@@ -372,7 +371,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     tabs.setCue("voice", lesson === "tone");
     tabs.setBadge("party", partyAlert(state));
     cues.update(state);
-    endScreen.update(state);
     if (sheet) renderSheet(state);
   }
 

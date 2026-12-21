@@ -33,7 +33,7 @@ export function beginOvershadow(
   const parasite = state.parasite;
   if (!host || host.dead || parasite.adrift) return "the voice has no host";
   const man = findActor(state, target);
-  if (!man || man.dead || man.fate === "rescued") return "there is nobody there";
+  if (!man || man.dead) return "there is nobody there";
   if (!overshadowOrder(order.kind) || order.actor !== target) return "the voice can only give him a plain order";
   const hold = parasite.overshadow;
   const already = holding(state, target);

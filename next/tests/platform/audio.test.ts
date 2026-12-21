@@ -136,7 +136,6 @@ test("every sound name the event map returns exists in the table", () => {
     { type: "needLow", actor: 1, need: "hunger", value: 10 },
     { type: "woke", actor: 1, reason: "danger" },
     { type: "fireLit", actor: 1, entity: 2 },
-    { type: "gameOver", via: "x", cause: "y" },
     { type: "newcomerArrived", name: "A", arrival: "raft" },
   ];
   for (const event of events) {

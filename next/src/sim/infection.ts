@@ -23,10 +23,10 @@ import type { ActorState, SimState } from "./state.ts";
 import { companionsOf } from "./state.ts";
 
 // Companions who hold the thread, seeded or full carriers. The dead
-// and the rescued are gone and do not count against the cap.
+// are gone and do not count against the cap.
 export function infectedCount(state: SimState): number {
   return state.actors.slice(1).filter((actor) =>
-    !actor.dead && actor.fate !== "rescued" && isInfected(actor.mind.infection)).length;
+    !actor.dead && isInfected(actor.mind.infection)).length;
 }
 
 const ateRecently = (actor: ActorState, step: number): boolean =>
@@ -85,7 +85,7 @@ export function updateInfection(state: SimState, events: SimEvent[]): void {
   if (!host || host.dead || state.parasite.adrift) return;
   for (const actor of state.actors.slice(1)) {
     const inf = actor.mind.infection;
-    if (actor.dead || actor.fate === "rescued") {
+    if (actor.dead) {
       clearInfection(inf);
       continue;
     }

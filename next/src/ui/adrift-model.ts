@@ -48,7 +48,7 @@ function optionFor(actor: ActorState, reach: LeapCandidate | undefined): AdriftO
 // Null unless the voice is adrift and the tale is still running.
 export function adriftModel(state: SimState): AdriftModel | null {
   const fallen = heroOf(state);
-  if (!fallen || !fallen.dead || !state.parasite.adrift || state.escape.over) return null;
+  if (!fallen || !fallen.dead || !state.parasite.adrift) return null;
   if (state.parasite.adrift.dormant) {
     return {
       title: "The voice sleeps in the ground",

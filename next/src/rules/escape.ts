@@ -4,7 +4,6 @@
 // entities, rolls and endings; weather/seed facts arrive as
 // plain inputs. Durations in old ticks unless named Steps.
 
-import { ADRIFT_CAUSE } from "./adrift.ts";
 import { clamp } from "./bonds.ts";
 import { FOOD, itemDef } from "./items.ts";
 
@@ -48,83 +47,3 @@ export function raftOdds(opts: {
 }
 export const raftLostOdds = (weather: string, supplies: number): number =>
   clamp((RAFT_LOST[weather] ?? 0.08) - 0.01 * clamp(supplies, 0, 8), 0.02, 0.5);
-
-export const RAFT_GATHER = 2;
-
-// ---- Endings ----
-export type EndingVia = "raft" | "death";
-export interface EndingState {
-  via: EndingVia;
-  // Day the tale ended and the cause line for the end screen.
-  day: number;
-  cause: string;
-  boarded: string[]; // names who got away (hero first)
-  left: string[]; // living names left on the island
-  deserted: string[];
-  died: { name: string; cause: string }[];
-  dog: boolean; // the dog got away too
-  // What the voice made of the run (plan.md 8a). Absent on endings
-  // saved before the parasite existed; the end screen then skips it.
-  voice?: { level: number; hosts: number };
-}
-export function cleanEnding(value: unknown): EndingState | null {
-  if (!value || typeof value !== "object") return null;
-  const o = value as Record<string, unknown>;
-  const names = (v: unknown): string[] => Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
-  return {
-    // Older saves ended by signal or flash (removed, RESCUE-2a): they
-    // read as a rescue, so they show as the raft ending.
-    via: o.via === "death" ? "death" : "raft",
-    day: Number.isInteger(o.day) && (o.day as number) > 0 ? o.day as number : 1,
-    cause: typeof o.cause === "string" ? o.cause.slice(0, 120) : "rescued",
-    boarded: names(o.boarded), left: names(o.left), deserted: names(o.deserted),
-    died: Array.isArray(o.died) ? o.died
-      .filter((d): d is { name: string; cause: string } =>
-        !!d && typeof d === "object" &&
-        typeof (d as { name: unknown }).name === "string")
-      .map((d) => ({ name: d.name, cause: typeof d.cause === "string" ? d.cause : "died" }))
-      .slice(0, 8) : [],
-    dog: o.dog === true,
-    ...cleanVoice(o.voice),
-  };
-}
-function cleanVoice(value: unknown): { voice?: { level: number; hosts: number } } {
-  if (!value || typeof value !== "object") return {};
-  const v = value as Record<string, unknown>;
-  const whole = (n: unknown): number | null =>
-    typeof n === "number" && Number.isInteger(n) && n >= 1 ? Math.min(n, 99) : null;
-  const level = whole(v.level);
-  const hosts = whole(v.hosts);
-  return level !== null && hosts !== null ? { voice: { level, hosts } } : {};
-}
-// The end-screen wording (old story/events.js endText, party
-// form): who boarded, who stayed, who died, the dog.
-export function endingText(ending: EndingState): { title: string; lines: string[] } {
-  const join = (list: string[]): string =>
-    list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
-  const faded = ending.via === "death" && ending.cause === ADRIFT_CAUSE;
-  const title = faded ? "The voice fades"
-    : ending.via === "death" ? "The island keeps you" : "Rescued by raft";
-  const lines: string[] = [];
-  if (faded) {
-    lines.push(`Day ${ending.day}: the host was gone and no head was found in time. The voice thinned out and was still.`);
-  } else if (ending.via === "death") {
-    lines.push(`Day ${ending.day}: ${ending.cause}.`);
-  } else {
-    lines.push(`Day ${ending.day}: the raft made it. A ship's lookout spotted the sail, and ${join(ending.boarded) || "you"} came home.`);
-  }
-  if (ending.dog) lines.push("The dog scrambled aboard too, and never left your side again.");
-  if (ending.left.length) {
-    lines.push(`${join(ending.left)} ${ending.left.length > 1 ? "were" : "was"} left behind on the island.`);
-  }
-  if (ending.deserted.length) {
-    lines.push(`${join(ending.deserted)} had already walked out of camp, and the island kept their secret.`);
-  }
-  for (const d of ending.died) lines.push(`${d.name} ${d.cause}.`);
-  if (ending.voice) {
-    const { level, hosts } = ending.voice;
-    lines.push(`The voice ended at level ${level}, having worn ${hosts} host${hosts > 1 ? "s" : ""} in ${ending.day} day${ending.day > 1 ? "s" : ""}.`);
-  }
-  return { title, lines };
-}

@@ -43,7 +43,7 @@ const BLURB: Readonly<Record<Approach, string>> = {
 // Null unless he is waiting for an answer.
 export function discoveryModel(state: SimState): DiscoveryModel | null {
   const hero = heroOf(state);
-  if (!hero || hero.dead || state.escape.over) return null;
+  if (!hero || hero.dead) return null;
   const open = hero.mind.discovery.open;
   if (open === null) return null;
   const left = Math.max(0, DISCOVERY_WAIT_STEPS - (state.step - open));

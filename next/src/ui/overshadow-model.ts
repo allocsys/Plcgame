@@ -43,7 +43,7 @@ export function overshadowModel(state: SimState): OvershadowModel {
   const targets: OvershadowTarget[] = [];
   for (const man of state.actors) {
     const isHost = man === host;
-    if (man.dead || man.fate === "rescued" || man.fate === "deserted") continue;
+    if (man.dead || man.fate === "deserted") continue;
     if (isHost ? !partner : !isCarrier(man.mind.infection)) continue;
     const taken = holding(state, man.id);
     const other = hold !== null && !taken && state.step < hold.until;

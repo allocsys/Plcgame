@@ -14,7 +14,6 @@ import {
 } from "../../src/rules/dreams.ts";
 import { cureSaltNeeded, dryRate } from "../../src/rules/drying.ts";
 import {
-  endingText,
   raftCapacity, raftLostOdds, raftOdds,
 } from "../../src/rules/escape.ts";
 import {
@@ -139,17 +138,6 @@ test("raft and drying numbers", () => {
   assert.equal(dryRate({ weatherDry: 0, sunny: false, onSand: false, smokeFire: false, firepit: false }), 0);
   assert.equal(dryRate({ weatherDry: 1, sunny: false, onSand: false, smokeFire: true, firepit: false }), 3);
   assert.equal(dryRate({ weatherDry: 1, sunny: true, onSand: true, smokeFire: false, firepit: false }), 2);
-});
-
-test("ending text names boarded, left and died", () => {
-  const text = endingText({
-    via: "raft", day: 12, cause: "rescued by raft", dog: true,
-    boarded: ["You", "Ana"], left: ["Bo"], deserted: [],
-    died: [{ name: "Cy", cause: "lost at sea" }],
-  });
-  assert.match(text.title, /Rescued/);
-  assert.ok(text.lines.some((l) => l.includes("Bo")));
-  assert.ok(text.lines.some((l) => l.includes("Cy")));
 });
 
 test("character sheet budget, clean and derived numbers", () => {
