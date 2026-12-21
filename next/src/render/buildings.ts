@@ -26,6 +26,7 @@ export interface BuildingLook {
   dryingReady?: boolean;
   hull?: number;
   size?: number;
+  roofed?: boolean; // the well from the high medieval era on (plan.md 19)
 }
 
 function pennant(x: Ctx, p: Point, s: number, t: number, top: number, color: string): void {
@@ -314,6 +315,11 @@ function drawSite(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): v
     }
     const bubble = Math.sin(t * 3) * 0.5;
     line(x, q(0, -2.2), q(0.8, -5.4 + bubble), "rgba(190,225,250,.8)", 0.9 * s);
+    if (look.roofed) {
+      for (const dx of [-8, 8]) line(x, q(dx, 1), q(dx, -10), "#5a3d26", 1.4 * s);
+      poly(x, [q(-11, -9), q(0, -17), q(11, -9), q(0, -11.5)], "#b35a42");
+      poly(x, [q(-11, -9), q(0, -17), q(0, -11.5)], "#984a37");
+    }
   }
 }
 
@@ -365,7 +371,7 @@ export function drawBuilding(
     look.level ?? 0, look.planted ? 1 : 0, look.ripe ? 1 : 0, look.grain ? 1 : 0,
     look.looted ? 1 : 0, look.species ?? "", look.drying ?? 0,
     look.dryingReady ? 1 : 0, Math.round((look.hull ?? 100) / 25),
-    look.size ?? 1, s.toFixed(2), bake.toFixed(2), phase].join("|");
+    look.size ?? 1, look.roofed ? 1 : 0, s.toFixed(2), bake.toFixed(2), phase].join("|");
   let sprite = spriteCache.get(key);
   if (!sprite) {
     if (spriteCache.size > 128) spriteCache.clear();
