@@ -15,12 +15,9 @@ export interface EscapeState {
   omens: OmensState;
   ending: EndingState | null;
   over: boolean;
-  // A refused raft launch stands until time passes (old raftNo):
-  // same ask, same step, same answer, no re-roll farming.
-  raftNo: { step: number; actorId: number; key: string; msg: string } | null;
 }
 export const startEscape = (): EscapeState => ({
   milestones: [],
-  omens: emptyOmens(), ending: null, over: false, raftNo: null,
+  omens: emptyOmens(), ending: null, over: false,
 });
 
