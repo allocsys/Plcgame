@@ -19,6 +19,11 @@ export const RESTED_ENERGY = 100;
 // A need at or below this while asleep is critical and wakes them:
 // hunger, thirst or warmth hitting empty starts costing HP.
 export const CRITICAL_NEED = 0;
+// Cold wakes earlier: warmth is slow to win back, so waking at empty
+// left a sleeper in the rain already dying. By a lit fire they sleep on.
+export const COLD_WAKE = 20;
+// Someone who was cold stays by a lit fire until warmth is back here.
+export const WARMED = 55;
 
 // Wake an asleep actor. The grace period stops zero energy from
 // instantly re-collapsing someone woken early.

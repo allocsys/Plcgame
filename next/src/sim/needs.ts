@@ -32,7 +32,7 @@ import {
 import { perStep } from "../rules/time-scale.ts";
 import { interruptAction } from "./actions.ts";
 import { clothesShare, garmentDef, garmentWearPerTick } from "../rules/gear.ts";
-import { CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
+import { COLD_WAKE, CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
 import { nearLitFire } from "./context.ts";
 import { moodModifiers } from "../rules/mood.ts";
 import { coverFor } from "./camp.ts";
@@ -174,7 +174,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       else if (
         needs.hunger <= CRITICAL_NEED ||
         needs.thirst <= CRITICAL_NEED ||
-        needs.warmth <= CRITICAL_NEED
+        needs.warmth <= (inputs.nearFire ? CRITICAL_NEED : COLD_WAKE)
       ) {
         wakeActor(actor, events, "critical");
       }
