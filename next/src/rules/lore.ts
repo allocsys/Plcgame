@@ -45,7 +45,7 @@ const WORK_NAMES: Readonly<Record<string, string>> = {
   campfire: "campfire", hearth: "fireplace", bed: "bed of leaves", dry: "drying",
   collect: "dried food", cure: "salting", stash: "stash", retrieve: "stored food",
   climb: "climbing", plant: "planting", harvest: "harvest",
-  raft: "raft", enlarge: "larger raft", expand: "larger tent",
+  raft: "raft", enlarge: "larger barge", expand: "larger tent",
   insulate: "insulated tent", salt: "salt boiling", launch: "launch", search: "searching",
 };
 
