@@ -4,6 +4,7 @@
 // working in him. No numbers: the voice senses, it does not measure.
 // Pure: state in, plain data out; it never changes state.
 import { moodBand } from "../rules/bonds.ts";
+import { yearLabel } from "../rules/era.ts";
 import { HOST_WORDS } from "./host-words.ts";
 import { activeEffects, effectDef } from "../rules/mood.ts";
 import { acceptChance, effStage, openness, strainBand } from "../rules/mind.ts";
@@ -14,6 +15,7 @@ import { needBars } from "./model.ts";
 export interface HostModel {
   hasHost: boolean;
   name: string;
+  year: string; // the label year, "100 BC"
   doing: string;
   mood: string;
   lacking: string[]; // needs that are low, worst first
@@ -25,7 +27,7 @@ export interface HostModel {
 }
 
 const NONE: HostModel = {
-  hasHost: false, name: "", doing: "", mood: "", lacking: [], effects: [],
+  hasHost: false, name: "", year: "", doing: "", mood: "", lacking: [], effects: [],
   open: { label: "", hint: "" }, voice: "", path: null, pending: null,
 };
 
@@ -55,6 +57,7 @@ export function hostModel(state: SimState): HostModel {
   return {
     hasHost: true,
     name: host.name,
+    year: yearLabel(state.parasite.era.year),
     doing,
     mood: moodBand(host.mood).kind,
     lacking: needBars(host.needs).filter((bar) => bar.state !== "ok")

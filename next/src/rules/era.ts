@@ -20,15 +20,31 @@ export function startEra(): EraState {
   return { index: 0, generation: 0, length: 0, year: ERA_START_YEAR[0] as number };
 }
 
-// Seeded by world and era, from a private mix: it never moves the sim
-// PRNG, so old replays stay as they were.
-export function rollEraLength(seed: number, index: number): number {
-  let h = (seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0;
+// A private mix of small numbers: it never moves the sim PRNG, so old
+// replays stay as they were.
+function mix(seed: number, salt: number): number {
+  let h = (seed ^ Math.imul(salt + 1, 0x9e3779b1)) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
-  h = (h ^ (h >>> 16)) >>> 0;
-  return ERA_LENGTH_MIN + (h % (ERA_LENGTH_MAX - ERA_LENGTH_MIN + 1));
+  return (h ^ (h >>> 16)) >>> 0;
 }
+
+const between = (h: number, min: number, max: number): number => min + (h % (max - min + 1));
+
+// Seeded by world and era.
+export function rollEraLength(seed: number, index: number): number {
+  return between(mix(seed, index), ERA_LENGTH_MIN, ERA_LENGTH_MAX);
+}
+
+// Years that pass at a leap after a death (ERA-2).
+export const LEAP_YEARS_MIN = 2;
+export const LEAP_YEARS_MAX = 6;
+export function rollLeapYears(seed: number, index: number, generation: number): number {
+  return between(mix(seed, 100 * (index + 1) + generation), LEAP_YEARS_MIN, LEAP_YEARS_MAX);
+}
+
+export const yearLabel = (year: number): string =>
+  year < 0 ? `${-year} BC` : `AD ${Math.max(1, year)}`;
 
 const whole = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? Math.floor(value) : fallback;
