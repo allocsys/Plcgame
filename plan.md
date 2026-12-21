@@ -1,6 +1,6 @@
 # Plan: Inspiration (the parasite rework)
 
-Status: 2026-12-21. Owner: user. Built and merged: roadmap P0-P9 and its UI (section 10), strain collapse, the Roman village with six tech rungs (section 16), eras 0-1, old age and one rival (section 17). Built since: the second village, the barge and the smith gate for iron. Not built: eras 2-4, the barge as rung 7. The island, rescue and ending in sections 1-14 are replaced by sections 15-17 (the end screen is removed, RESCUE-3b). Lower survival is acceptable: this is a game, not a simulator (user, 2026-12-21).
+Status: 2026-12-21. Owner: user. Built and merged: roadmap P0-P9 and its UI (section 10), strain collapse, the Roman village with six tech rungs (section 16), eras 0-1, old age and one rival (section 17). Built since: the second village, the barge and the smith gate for iron. Not built: eras 2-4. The island, rescue and ending in sections 1-14 are replaced by sections 15-17 (the end screen is removed, RESCUE-3b). Lower survival is acceptable: this is a game, not a simulator (user, 2026-12-21).
 Note: older code comments cite "plan.md 12.x" sections of an earlier plan that is not in this repo. This file is new and does not renumber them.
 
 ## 1. Premise
@@ -558,7 +558,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 **Open for the user (old, answered by 3b).** Is the two-clocks rule (3a) right: years only on cards and in the Log, the long sleep between eras? How long should one era take to play: a few hours, a day, longer? Is the Roman start (about 100 BC) the date you want?
 
-## 18. The second village (APPROVED 2026-12-21; BUILT except the barge as rung 7)
+## 18. The second village (APPROVED 2026-12-21; BUILT)
 
 **Start (DECIDED 2026-12-21, user).** The game opens in the early medieval era. Daimones help humans advance.
 
@@ -570,6 +570,8 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 - **The daimon.** New hosts there, and a natural home for the rival daimon. A dead or lost host can leave the voice in that village.
 - **Eras.** The map stays across eras; in later eras the forge village can grow around a manor or monastery.
 
-**Open.** Whether the barge is rung 7, whether the household can ever have its own smith, and whether home keeps running while the party is away.
+**Barge rung (built 2026-12-22).** `raftpart` is gated after the kiln, unaided day 17; saves that already have a barge or parts know it.
+
+**Open.** Whether the household can ever have its own smith, and whether home keeps running while the party is away.
 
 **Order.** Map generator (done, rules/forge-gen.ts), barge voyage, smith gate for iron (together, so iron stays obtainable), then removal of the end screen and `escape.over` (all done).

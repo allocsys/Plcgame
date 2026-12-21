@@ -34,6 +34,9 @@ export const GATED: Readonly<Record<string, GatedDef>> = {
   ironpick: { label: "iron pick", skill: "crafting", mats: { iron: 2, wood: 1 }, base: 0.1, day: 22, after: "iron" },
   mill: { label: "mill", skill: "building", mats: { stones: 8, planks: 2 }, base: 0.1, day: 16, after: "hoe" },
   wellhouse: { label: "well-house", skill: "building", mats: { stones: 10, planks: 4 }, base: 0.1, day: 20 },
+  // Rung 7 (plan.md 18): barge parts wait on the kiln. Thought of before
+  // iron, which needs the voyage upriver to the smith.
+  raftpart: { label: "river barge", skill: "building", mats: { planks: 2, rope: 1 }, base: 0.1, day: 17, after: "kiln" },
   // High medieval (era 1, ERA-5): the iron share, one rung the new era adds.
   plough: { label: "plough", skill: "building", mats: { iron: 2, wood: 2 }, base: 0.1, day: 30, after: "iron", era: 1 },
   iron: { label: "bar of iron", skill: "crafting", mats: { ore: 2, wood: 2 }, base: 0.1, day: 18, after: "kiln" },

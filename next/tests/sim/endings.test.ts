@@ -133,6 +133,7 @@ function raftReady(seed: number): { state: SimState; actor: ActorState; raft: En
   placeOn(state, "S", true);
   const raft = stand(state, "raft", 1, 0);
   raft.hull = 100; raft.size = 2;
+  actor.mind.known.push("raftpart"); // a barge stands, so its parts are known
   actor.inv.dried = 4; actor.water.clean = 4;
   state.step = stepWithWeather(seed, ["calm", "clear"]);
   return { state, actor, raft };
