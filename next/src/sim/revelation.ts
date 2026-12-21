@@ -13,9 +13,10 @@ import {
   GIFT_SUSPICION, INSIGHT_SUSPICION, canGift, giftFit, giftReady, insightFit, insightXp,
   isSkillName, isStatKey,
 } from "../rules/revelations.ts";
-import { HUNCH_SUSPICION, closeness, eraReached, gatedDef, hunchFit, prerequisiteKnown } from "../rules/hunch.ts";
+import { closeness, eraReached, gatedDef, hunchFit, hunchSuspicion, prerequisiteKnown } from "../rules/hunch.ts";
 import { XP_GIFT, XP_HUNCH, XP_INSIGHT } from "../rules/parasite.ts";
 import { effectsOf } from "../rules/branches.ts";
+import { householdHas } from "./village-tools.ts";
 import { toneStrain } from "../rules/tone.ts";
 import { revealFit } from "../rules/wants.ts";
 import type { ThoughtOutcome } from "../rules/thought-log.ts";
@@ -114,7 +115,7 @@ export function applyHunch(
   if (roll(state, actor, "hunch", hunch)) {
     actor.mind.known.push(recipe);
     revealLore(state, recipe); // the voice sees it too (CRAFT-UNKNOWN-2)
-    addSuspicion(actor.mind, HUNCH_SUSPICION);
+    addSuspicion(actor.mind, hunchSuspicion(householdHas(state, "press")));
     reply(state, actor, events, "hunch", recipe, "taken", `Wait... I think I see how a ${def.label} is made.`);
     earnXp(state, XP_HUNCH, events);
   } else {

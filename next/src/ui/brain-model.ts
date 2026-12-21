@@ -7,7 +7,8 @@
 import { SKILLS, SKILL_MAX_LEVEL, skillLevelFromXp } from "../rules/actions.ts";
 import { STAT_KEYS } from "../rules/bonds.ts";
 import { effectsOf } from "../rules/branches.ts";
-import { GATED, HUNCH_SUSPICION, closeness, hunchFit, plantable } from "../rules/hunch.ts";
+import { GATED, closeness, hunchFit, hunchSuspicion, plantable } from "../rules/hunch.ts";
+import { householdHas } from "../sim/village-tools.ts";
 import type { StrainBand } from "../rules/mind.ts";
 import {
   STRAIN_REFUSE, acceptChance, nudgeCost, openness, stageOf, strainBand,
@@ -125,7 +126,7 @@ export function brainModel(state: SimState): BrainModel {
       return {
         id: `hunch-${recipe}`, label, chance: chance(fit), want: feeds("hunch", recipe),
         strain: cost("hunch", fit, toneStrain(state.parasite.tone, "hunch") * reveal),
-        suspicion: HUNCH_SUSPICION,
+        suspicion: hunchSuspicion(householdHas(state, "press")),
         line: unnamed
           ? "Plants how to make something the voice cannot name yet, and shows it to the voice. The nearer he already was, the less it costs."
           : `Plants how to make a ${label.toLowerCase()}. The nearer he already was, the less it costs.`,

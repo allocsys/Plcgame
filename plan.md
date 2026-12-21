@@ -607,7 +607,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 |---|---|---|---|
 | **Spyglass** | kiln (glass from sand, fired) | predator warnings come earlier | a glass at the lookout |
 | **Clock** | iron tools | household work 10% faster | a clock face on the chapel tower |
-| **Printing press** | clock | unaided discovery days halved | a press shed by the well |
+| **Printing press** | clock | a planted idea (Hunch) raises half the suspicion (changed 2026-12-22: halving unaided days did nothing this late) | a press shed by the well |
 
 Numbers are first guesses and go through the balance run.
 

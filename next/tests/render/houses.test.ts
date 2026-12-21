@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundAt, groundKey, markGround } from "../../src/render/ground-marks.ts";
-import { homeHouses, homeScenery, paintBrickHouse, paintChapel, paintHouse, paintTowerChapel, paintTimberHouse } from "../../src/render/houses.ts";
+import { homeHouses, homeScenery, paintBrickHouse, paintChapel, paintHouse, paintPressShed, paintTowerChapel, paintTimberHouse } from "../../src/render/houses.ts";
 import { genVillage } from "../../src/rules/village-gen.ts";
 import { createState } from "../../src/sim/state.ts";
 import type { Ctx } from "../../src/render/paint.ts";
@@ -29,6 +29,7 @@ test("both era looks paint", () => {
   paintChapel(noop, { x: 0, y: 0 }, 1);
   paintBrickHouse(noop, { x: 0, y: 0 }, 1);
   paintTowerChapel(noop, { x: 0, y: 0 }, 1, true);
+  paintPressShed(noop, { x: 0, y: 0 }, 1);
 });
 
 test("the high medieval village gains a chapel, strips and cobbles", () => {
@@ -58,6 +59,8 @@ test("the Renaissance paves a road to the dock and shows the clock", () => {
     const { dock } = genVillage(seed, state.world.width, state.world.height).layout;
     assert.equal(groundAt(rows, dock.x, dock.y), "cobble", `seed ${seed}`);
     state.actors[0]!.tools.clock = 1;
+    state.actors[0]!.tools.press = 1;
+    assert.equal(homeScenery(state).filter((plot) => plot.press).length, 1, `seed ${seed}`);
     assert.equal(homeScenery(state).find((plot) => plot.chapel)?.clock, true);
   }
 });
