@@ -9,6 +9,7 @@
 // xp and taint). A leaf: numbers and pure formulas; sim/rival.ts
 // mutates. No RNG here.
 import { clamp } from "./bonds.ts";
+import { rollBetween } from "./era.ts";
 import { ticksToSteps } from "./time-scale.ts";
 
 export const RIVAL_DAY = 4; // the first day it may arrive
@@ -38,6 +39,39 @@ export type RivalAction = (typeof RIVAL_ACTIONS)[number];
 export const isRivalAction = (value: unknown): value is RivalAction =>
   typeof value === "string" && (RIVAL_ACTIONS as readonly string[]).includes(value);
 
+// ERA-R (plan.md 17): the world brings one rival daimon in the first era,
+// once two hosts have been lost, unless the player has sent the idea away.
+// Each has an agenda: it fights the thoughts that cross it harder, or (the
+// leech) feeds on the voice itself.
+export const RIVAL_AGENDAS = ["hoarder", "shepherd", "zealot", "leech"] as const;
+export type RivalAgenda = (typeof RIVAL_AGENDAS)[number];
+export const RIVAL_ERA = 0;
+export const RIVAL_GENERATION = 2;
+export const AGENDA_EDGE = 0.15; // added to its fit against a thought it fights
+export const LEECH_DRAIN = 1; // focus a leech takes from the voice each game hour
+export const AGENDA_FIGHTS: Readonly<Record<RivalAgenda, readonly string[]>> = {
+  hoarder: ["use", "make"], shepherd: ["go", "invite"], zealot: ["hunch", "insight", "gift"], leech: [],
+};
+export const AGENDA_LINES: Readonly<Record<RivalAgenda, string>> = {
+  hoarder: "It hoards: it fights any thought that spends or makes.",
+  shepherd: "It keeps the flock close: it fights any thought that sends him off or brings someone in.",
+  zealot: "It is a zealot: it fights new ideas, gifts and insights.",
+  leech: "It is a leech: it feeds on the voice's focus every hour.",
+};
+export const isRivalAgenda = (value: unknown): value is RivalAgenda =>
+  typeof value === "string" && (RIVAL_AGENDAS as readonly string[]).includes(value);
+export function rollAgenda(seed: number, generation: number): RivalAgenda {
+  return RIVAL_AGENDAS[rollBetween(seed, 9000 + generation, 0, RIVAL_AGENDAS.length - 1)] as RivalAgenda;
+}
+export const agendaEdge = (agenda: RivalAgenda | null, kind: string | undefined): number =>
+  agenda !== null && kind !== undefined && AGENDA_FIGHTS[agenda].includes(kind) ? AGENDA_EDGE : 0;
+// Whether the world brings the rival now: first era, two hosts lost, not
+// sent away, not already here or gone.
+export function worldStartsRival(era: { index: number; generation: number }, rival: RivalState): boolean {
+  return !rival.on && !rival.gone && !rival.declined && rival.agenda === null &&
+    era.index === RIVAL_ERA && era.generation >= RIVAL_GENERATION;
+}
+
 export interface RivalState {
   on: boolean; // the setting; off by default
   host: number | null; // actor id it speaks through, null before it arrives and after it is gone
@@ -48,10 +82,12 @@ export interface RivalState {
   stance: RivalStance;
   lastWhisper: number | null; // step it last whispered to its host
   driven: number[]; // hosts it was forced out of
+  agenda: RivalAgenda | null; // what it wants, set when the world starts it (ERA-R)
+  declined: boolean; // the player sent it away: the world does not start it again
 }
 
 export function startRival(): RivalState {
-  return { on: false, host: null, gone: false, known: false, level: RIVAL_START_LEVEL, hold: RIVAL_HOLD, stance: "none", lastWhisper: null, driven: [] };
+  return { on: false, host: null, gone: false, known: false, level: RIVAL_START_LEVEL, hold: RIVAL_HOLD, stance: "none", lastWhisper: null, driven: [], agenda: null, declined: false };
 }
 
 const num = (value: unknown, fallback: number): number =>
@@ -76,6 +112,8 @@ export function cleanRival(value: unknown): RivalState {
     driven: Array.isArray(raw.driven)
       ? raw.driven.filter((id): id is number => typeof id === "number" && Number.isInteger(id) && id >= 0).slice(-DRIVEN_MAX)
       : [],
+    agenda: on && isRivalAgenda(raw.agenda) ? raw.agenda : null,
+    declined: raw.declined === true,
   };
 }
 
@@ -92,10 +130,10 @@ export type Verdict = "ours" | "rival";
 // A contested nudge goes to whichever fits the host better. A tie goes
 // to us. Cooperating always lets ours through; outcompeting gives ours
 // an edge.
-export function contest(ourFit: number, rivalLevel: number, stance: RivalStance): Verdict {
+export function contest(ourFit: number, rivalLevel: number, stance: RivalStance, agendaBonus = 0): Verdict {
   if (stance === "cooperate") return "ours";
   const ours = num(ourFit, 0) + (stance === "outcompete" ? OUTCOMPETE_EDGE : 0);
-  return ours >= rivalFit(rivalLevel) ? "ours" : "rival";
+  return ours >= rivalFit(rivalLevel) + agendaBonus ? "ours" : "rival";
 }
 
 // The rival's own focus, a half of what a voice of its level holds.

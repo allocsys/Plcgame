@@ -50,6 +50,7 @@ export function renderAnswers(
   body.append(setting);
   if (rival.on && rival.options.length > 0) {
     body.append(el("hud-empty", `Another voice whispers (level ${rival.level}). It holds its host ${rival.hold} of 3.`));
+    if (rival.agenda !== null) body.append(el("hud-row-sub", rival.agenda));
     renderOptions(body, rival.options, onCommand, rowButton);
   } else if (rival.on && rival.gone) {
     body.append(el("hud-row-sub", "The other voice is gone."));

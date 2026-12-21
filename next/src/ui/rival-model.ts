@@ -4,7 +4,7 @@
 // decides: the sim re-validates the command). Pure: state in, plain data out.
 import { canSpendFocus } from "../rules/focus.ts";
 import {
-  ABSORB_CORRUPTION, ABSORB_FOCUS, COOPERATE_FOCUS, EXPEL_FOCUS, FAIL_SUSPICION, OUTCOMPETE_EDGE,
+  ABSORB_CORRUPTION, ABSORB_FOCUS, AGENDA_LINES, COOPERATE_FOCUS, EXPEL_FOCUS, FAIL_SUSPICION, OUTCOMPETE_EDGE,
   absorbChance, absorbXp, canAbsorb, expelChance,
 } from "../rules/rival.ts";
 import type { RivalAction, RivalStance } from "../rules/rival.ts";
@@ -29,6 +29,7 @@ export interface RivalModel {
   level: number; // its level, 0 when it is not in play
   hold: number;
   stance: RivalStance;
+  agenda: string | null; // what it wants, once the player knows it is there
   setting: { label: string; warn: string | null; command: Command };
   options: AnswerOption[]; // only while a known rival has a host
 }
@@ -41,7 +42,7 @@ export function rivalModel(state: SimState): RivalModel {
   const setting = r.on
     ? { label: "Allow the other voice: on", warn: "Turning it off sends it away for good.", command: rival("off") }
     : { label: "Allow the other voice: off", warn: null, command: rival("on") };
-  const base = { on: r.on, known: r.known, gone: r.gone, level: r.host === null ? 0 : r.level, hold: r.hold, stance: r.stance, setting };
+  const base = { on: r.on, known: r.known, gone: r.gone, level: r.host === null ? 0 : r.level, hold: r.hold, stance: r.stance, setting, agenda: r.known && r.agenda !== null ? AGENDA_LINES[r.agenda] : null };
   if (!r.on || !r.known || r.host === null || r.gone) return { ...base, options: [] };
   const hero = state.actors[0];
   const hostless = !hero || hero.dead || parasite.adrift ? "the voice has no host" : null;

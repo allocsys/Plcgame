@@ -198,7 +198,7 @@ export function applyNudge(
   // without a penalty.
   const voice = state.parasite;
   const lesson = !sure && !dreaming && actor.id === state.actors[0]?.id && lessonPending(voice.guided, voice.taught);
-  if (!sure && !dreaming && !lesson && contestLost(state, actor, fit, events)) { // the rival's thought won (P7g-1)
+  if (!sure && !dreaming && !lesson && contestLost(state, actor, fit, events, c.nudge)) { // the rival's thought won (P7g-1)
     logThought(state, actor, {
       kind: c.nudge, detail: detailOf(act), outcome: "refused", text: "Another thought got there first.",
     });

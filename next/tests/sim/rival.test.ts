@@ -113,7 +113,7 @@ test("the setting: on once, off resets, and the answers need a rival you know of
   }
   assert.equal(rejected(step(state, [{ kind: "rival", action: "dance" as never }])).length, 1);
   assert.deepEqual(rejected(step(state, [{ kind: "rival", action: "off" }])), []);
-  assert.deepEqual(state.parasite.rival, startRival());
+  assert.deepEqual(state.parasite.rival, { ...startRival(), declined: true }, "sent away for good");
 });
 
 test("once on, it arrives unseen on day 4, in one of our carriers if there is one", () => {
