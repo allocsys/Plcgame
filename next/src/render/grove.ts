@@ -52,6 +52,11 @@ export class TreeState {
   // What the cache is painted with: only tiles that are not full.
   readonly lookup: Grove = (i, j) => this.shown.get(j * this.width + i);
 
+  // Another map: nothing shown so far applies to it.
+  reset(): void {
+    this.shown.clear();
+  }
+
   // Bring the shown counts up to the sim's; the tiles that changed.
   refresh(state: SimState): TreeChange[] {
     const width = state.world.width;
