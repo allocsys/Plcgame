@@ -79,15 +79,17 @@ test("iron tools: iron stands in for stone, never stacked", () => {
   assert.ok(toolWork({ ironaxe: 0 }, "chop").some((w) => w.tool === "ironaxe" && w.step === "make"));
 });
 
-test("iron axe: made at a workbench from iron, and a chop brings in more wood", () => {
+test("iron axe: made at the smithy from iron, and a chop brings in more wood", () => {
   const state = createVillageState(15);
   const actor = hero(state);
   actor.inv.iron = 2;
   actor.inv.wood = 1;
   step(state, [{ kind: "craft", actor: actor.id, recipe: "ironaxe" }]);
   run(state, actor);
-  assert.equal(actor.tools.ironaxe, undefined, "no bench, no iron axe");
-  state.entities.push(makeEntity(allocateId(state), "bench", actor.x + 0.2, actor.y));
+  assert.equal(actor.tools.ironaxe, undefined, "no smithy, no iron axe");
+  const smithy = makeEntity(allocateId(state), "shelter", actor.x + 0.2, actor.y);
+  smithy.species = "forge";
+  state.entities.push(smithy);
   step(state, [{ kind: "craft", actor: actor.id, recipe: "ironaxe" }]);
   run(state, actor);
   assert.equal(actor.tools.ironaxe, TOOLS.ironaxe?.uses);
