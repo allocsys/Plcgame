@@ -52,6 +52,14 @@ export function benchNear(state: SimState, actor: ActorState): EntityState | nul
 export function kilnNear(state: SimState, actor: ActorState): EntityState | null {
   return buildingNear(state, "kiln", actor.x, actor.y);
 }
+// Smith work (plan.md 18): iron is only made beside the smithy upriver,
+// which stands in for the kiln and the workbench.
+export const SMITH_WORK: ReadonlySet<string> = new Set(["iron", "ironaxe", "ironknife", "ironpick", "plough"]);
+export const SMITH_REFUSAL = "Iron needs a smith: take ore and wood upriver to the smithy.";
+export function smithNear(state: SimState, actor: ActorState): boolean {
+  return state.entities.some((e) => e.kind === "shelter" && e.species === "forge" &&
+    Math.abs(e.x - actor.x) + Math.abs(e.y - actor.y) <= 3);
+}
 export function millNear(state: SimState, actor: ActorState): EntityState | null {
   return buildingNear(state, "mill", actor.x, actor.y);
 }
