@@ -35,6 +35,9 @@ export const TOOLS: Readonly<Record<string, ToolDef>> = {
   ironpick: { name: "iron pick", icon: "ironpick", uses: 60, make: { iron: 2, wood: 1 }, repair: { iron: 1 }, bench: true, info: "gathering at the mine brings one more stone and turns up ore far more often" },
   // High medieval rung (ERA-5, plan.md 17): an iron share on the plough, worth more than a hoe.
   plough: { name: "plough", icon: "plough", uses: 40, make: { iron: 2, wood: 2 }, repair: { iron: 1 }, bench: true, info: "a garden plot gives 3 more portions at harvest, one more than a hoe" },
+  // Renaissance rungs (plan.md 20). Neither wears: one in the household serves everyone.
+  spyglass: { name: "spyglass", icon: "spyglass", uses: 1, make: { clay: 4, wood: 2 }, repair: { clay: 1 }, bench: true, info: "a prowling beast is seen as it comes out of the dark, not when it is already close" },
+  clock: { name: "clock", icon: "clock", uses: 1, make: { iron: 3, planks: 2 }, repair: { iron: 1 }, bench: true, info: "the household keeps hours: all skilled work goes a tenth faster" },
   hoe: { name: "hoe", icon: "hoe", uses: 30, make: { wood: 2, stones: 1 }, repair: { wood: 1 }, info: "a garden plot gives 2 more portions at harvest" },
   needle: { name: "sewing kit", icon: "needle", uses: 25, make: { feathers: 1, leaves: 2 }, repair: { leaves: 1 }, info: "garments cost half to sew and half to mend" },
   mortar: { name: "mortar", icon: "mortar", uses: 20, make: { stones: 2, wood: 1 }, repair: { stones: 1 }, bench: true, info: "grind 2 herbs into medicine that treats injury and illness together" },

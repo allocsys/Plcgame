@@ -18,8 +18,8 @@ import {
 
 test("tool table: old uses, make/repair costs, bench flags", () => {
   assert.deepEqual(Object.keys(TOOLS).sort(), [
-    "axe", "bow", "hammer", "hoe", "ironaxe", "ironknife", "ironpick", "knife", "line", "mortar",
-    "needle", "plough", "rod", "saw", "shovel", "spear",
+    "axe", "bow", "clock", "hammer", "hoe", "ironaxe", "ironknife", "ironpick", "knife", "line", "mortar",
+    "needle", "plough", "rod", "saw", "shovel", "spear", "spyglass",
   ]);
   assert.equal(TOOLS.axe?.uses, 30);
   assert.deepEqual(TOOLS.axe?.make, { stones: 2, wood: 1 });
