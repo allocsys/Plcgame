@@ -500,3 +500,40 @@ Each rung gets a Hunch node on the brain card as today (real odds and strain fro
 - Then RESCUE-4 (barge to a second village) and RESCUE-3b (end screen and `escape.over` removed).
 
 **Approved 2026-12-20** (answers to the four questions are in Decisions above). Still open: the exact technology ladder, how many houses fit 40x40, and the second village for the barge.
+
+## 17. Eras (design, PROPOSED 2026-12-21, nothing built, needs the user's approval)
+
+Section 15 fixes the frame: no ending, only eras; an era lasts 3 to 4 host generations; the first era is the early Roman village. This section proposes the rest. Everything here is a proposal except what section 15 already says. Each open choice has a recommendation (marked **Rec**).
+
+**1. What a generation is.** One generation = one host the daimon leaves because he died or was lost (the leap in section 8a). A host who is swapped while alive does not count. Dormancy does not count as a generation. At the start of an era a seeded roll fixes its length at 3 or 4 generations, so the player cannot count on the exact moment. State: `ParasiteState.era { index, generation, length, year }`, clean default so old saves load as era 0 (early Roman), generation 0.
+
+**2. The era list.** Eras follow human advancement. Only era 0 is built. The rest is a roadmap, and each later era is designed when the one before it plays well.
+- 0 **Early Roman** (about 100 BC to AD 100): the village and the ladder in section 16.
+- 1 **Late Roman** (about AD 100 to 500): roads, taxes, soldiers leave, the villa and the estate.
+- 2 **Early medieval** (about 500 to 1000): the manor, the monastery, plague years.
+- 3 **High medieval** (about 1000 to 1400): the watermill, the heavy plough, the market town.
+- 4 **Renaissance** (about 1400 to 1600): print, the lens, the first clocks.
+**Rec:** stop the roadmap at five eras for now. The daimones advance as humans do, and each era adds a new ladder (like section 16) and a changed look and wording, not a new engine. Later historical events tied to daimones (section 15) are era events: one scripted beat per era, written when that era is designed.
+
+**3. Years pass.** When a host dies and the daimon leaps, the calendar jumps by about one working life of the next host's generation: 12 to 25 years, one seeded roll. During the jump the village ages in a small, pure pass: people get older or die, children of the household and neighbours become adults and fill the candidate pool, buildings stand, stocks and tools persist at reduced amounts, trees and bushes regrow, animals reset to a fresh population. The map does not change inside an era. `era.year` records the date so the journal, the director and the era card can name it.
+
+**4. Dormancy and years.** Open in section 15. **Rec:** a dormant daimon skips years too, 3 to 12 (seeded), applied when it wakes; it does not count as a generation, but it does move `era.year`, so a long wait costs the player time and the world moves on without it. No maximum wait for now (as built). If the era's years reach the next era's start while it sleeps, it wakes into the next era.
+
+**5. What carries across an era change.** Daimon side, kept whole: level, tone, echo bank and food memory, lore (what the voice knows), thought log, the journal. Village side: the map, the sites, the buildings that still stand and every ladder rung already known (knowledge is the village's, so tools are not forgotten). Reset or softened: wariness (suspicion) drops to a floor, because a new generation does not remember the last daimon, and the wants of the new hosts are fresh. The new era adds its own rungs, wording and art, and retires nothing the player earned.
+
+**6. How an era change is shown.** No end screen and no reload. When the generation counter reaches the length, the next leap plays a short card: the era name, the new year line (for example "AD 104"), three or four lines on what changed (who grew up, which rungs the village now has, one historical beat), then play resumes with the new host. The Log pane keeps the card as an entry. The director prompt and mood strings read `era.index` for wording, so era wording lives in `rules/era.ts` and is not scattered.
+
+**7. Rival daimones.** A rival is a daimon holding a neighbour host. Reuse what is built (the rival and purger answers of UI-8, clash suspicion in `rules/mind.ts`): the agenda only changes which nudges the rival sends and what it wants the village to do. Proposed agendas, all flavour on top of the same mechanics: **Hoarder** (wants the mine and its ore for itself, nudges its host against sharing), **Shepherd** (guards the village, nudges against risky advances, so it clashes with the ladder), **Zealot** (pushes a cult at the well or the cave), **Leech** (feeds on its host's strain and wears him down). **Rec:** at most one rival in era 0, from generation 2 on, chosen by a seeded roll; more rivals and the other agendas arrive with later eras.
+
+**8. The barge and the second village.** Open in section 15 and independent of eras. Eras give it a reason: a barge voyage can carry the daimon to a neighbour village in the same era, or the second village can be the next era's map. **Rec:** decide after the era card exists.
+
+**Order (one PR each, game works after every step).**
+- **ERA-1** `rules/era.ts` and `sim/era.ts`: `ParasiteState.era`, generation counted at the leap after a death, era length roll, tests, no visible change.
+- **ERA-2** the time-skip pass at a leap (years, ageing, candidate pool refill, stock and animal reset), `era.year` shown on the Host pane.
+- **ERA-3** dormancy years (section 4 above).
+- **ERA-4** the era card and the Log entry; era wording moved into `rules/era.ts`.
+- **ERA-5** carry-over rules (wariness floor) and the first era-1 content, designed with the user.
+- **ERA-R** one rival with an agenda in era 0.
+ERA-1 to ERA-4 are the minimum for the first era change to play.
+
+**Open for the user.** Is the five-era roadmap right, and is the Roman start (about 100 BC) the date you want? Do dormant years count as in section 4? Are the rival agendas in section 7 the ones you mean, or a different set? Is a time skip of 12 to 25 years per generation too long or too short?
