@@ -6,6 +6,7 @@
 // persuasion live in sim/party-orders.ts.
 
 import { actionDef, skillLevelFromXp } from "../rules/actions.ts";
+import { COLD_WAKE, WARMED } from "./sleep.ts";
 import {
   DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, HERO_IDLE_STEPS, HERO_LEASH, LENDING,
 } from "../rules/companions.ts";
@@ -56,7 +57,7 @@ export const partyFood = (state: SimState): number =>
       (m, k) => m + (itemDef(k)?.eat ? countOf(a, k) : 0), 0), 0);
 
 // Ranked candidate jobs for one companion. Pure reading of state.
-function candidates(state: SimState, actor: ActorState): Job[] {
+export function candidates(state: SimState, actor: ActorState): Job[] {
   const hero = heroOf(state);
   // The hero runs this same list when idle (hero autonomy): the Work
   // branch, never follow/guard, with gathering kept near the camp.
@@ -109,12 +110,12 @@ function candidates(state: SimState, actor: ActorState): Job[] {
     job("forage", hurt - 2, "ill, looking for herbs", { ...leash, kinds: ["tree"] });
     job("forage", hurt - 4, "ill, looking for herbs", { kinds: ["swamp"] });
   }
-  if (needs.energy < 32) add({ act: "sleep", score: 112 - needs.energy, reason: "worn out" });
+  if (needs.energy < 32 && (needs.warmth > COLD_WAKE || nearLitFire(state, actor.x, actor.y))) add({ act: "sleep", score: 112 - needs.energy, reason: "worn out" });
   if (needs.warmth < 42 && !nearLitFire(state, actor.x, actor.y)) {
     if (fire && dist(actor, fire) <= 8) {
       add({ act: "goto", score: 104 - needs.warmth, reason: "cold, the camp fire is near", x: fire.x, y: fire.y });
     } else fireJob(104 - needs.warmth, "cold");
-  }
+  } else if (needs.warmth < WARMED && nearLitFire(state, actor.x, actor.y)) add({ act: "wait", score: 85, reason: "warming by the fire" });
 
   if (!isHero && actor.stance === "follow" && hero && !hero.dead) {
     const heroMoving = hero.order?.kind === "moveTo" ||
