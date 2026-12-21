@@ -112,7 +112,7 @@ export const ITEMS: Readonly<Record<string, ItemDef>> = {
   snare: { name: "Snare", icon: "snare", from: "make", make: { wood: 2, leaves: 2 } },
   fishtrap: { name: "Fish trap", icon: "fishtrap", from: "make", make: { wood: 3, leaves: 3 } },
   spear: { name: "Spear", icon: "spear", from: "make", make: { wood: 1 } },
-  raftpart: { name: "Raft parts", icon: "raftpart", from: "make", make: { planks: 2, rope: 1, wood: 2 }, yields: 1, bench: true },
+  raftpart: { name: "Barge parts", icon: "raftpart", from: "make", make: { planks: 2, rope: 1, wood: 2 }, yields: 1, bench: true },
 };
 
 export function itemDef(id: string): ItemDef | undefined {
