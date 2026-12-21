@@ -42,6 +42,7 @@ export const GATED: Readonly<Record<string, GatedDef>> = {
   // Renaissance (era 2, plan.md 20): glass from fired clay, and a clock.
   spyglass: { label: "spyglass", skill: "crafting", mats: { clay: 4, wood: 2 }, base: 0.1, day: 35, after: "kiln", era: 2 },
   clock: { label: "clock", skill: "crafting", mats: { iron: 3, planks: 2 }, base: 0.05, day: 40, after: "ironaxe", era: 2 },
+  press: { label: "printing press", skill: "building", mats: { iron: 3, planks: 6 }, base: 0.05, day: 45, after: "clock", era: 2 },
   iron: { label: "bar of iron", skill: "crafting", mats: { ore: 2, wood: 2 }, base: 0.1, day: 18, after: "kiln" },
 };
 
@@ -82,6 +83,11 @@ export function hunchFit(close: number): number {
 
 // Suspicion a Hunch adds when it lands (plan.md section 6).
 export const HUNCH_SUSPICION = 5;
+// With a printing press in the household new ideas seem less strange.
+export const PRESS_SUSPICION_SHARE = 0.5;
+export function hunchSuspicion(press: boolean): number {
+  return press ? Math.round(HUNCH_SUSPICION * PRESS_SUSPICION_SHARE) : HUNCH_SUSPICION;
+}
 
 // Whether the daily check lets him think of it: close enough, or the
 // recipe's latest day has come.

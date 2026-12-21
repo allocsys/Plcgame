@@ -1,7 +1,7 @@
 // Renaissance rungs (plan.md 20, RN-2): the spyglass and the clock.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { plantable } from "../../src/rules/hunch.ts";
+import { HUNCH_SUSPICION, hunchSuspicion, plantable } from "../../src/rules/hunch.ts";
 import { createState } from "../../src/sim/state.ts";
 import { CLOCK_SHARE, clockShare, householdHas } from "../../src/sim/village-tools.ts";
 
@@ -23,4 +23,11 @@ test("a clock anywhere in the household speeds skilled work only", () => {
   assert.equal(clockShare(state, false), 1);
   state.actors[state.actors.length - 1]!.dead = true;
   assert.equal(clockShare(state, true), 1);
+});
+
+test("the press waits on the clock and halves what a planted idea raises", () => {
+  assert.ok(!plantable(["kiln", "iron", "ironaxe"], 2).includes("press"));
+  assert.ok(plantable(["kiln", "iron", "ironaxe", "clock"], 2).includes("press"));
+  assert.ok(hunchSuspicion(true) < hunchSuspicion(false));
+  assert.equal(hunchSuspicion(false), HUNCH_SUSPICION);
 });

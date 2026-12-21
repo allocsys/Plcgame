@@ -53,6 +53,7 @@ export function chapelPlot(rows: readonly string[], layout: VillageLayout): Rect
 export interface Plot extends Rect {
   chapel?: boolean;
   clock?: boolean; // the household's clock shows on the chapel tower
+  press?: boolean; // the shed that holds the printing press
 }
 
 // Every scenery building of the home village in this era.
@@ -62,7 +63,12 @@ export function homeScenery(state: SimState): readonly Plot[] {
   if (state.parasite.era.index < 1) return layout.houses;
   const chapel = chapelPlot(state.world.tiles, layout);
   const clock = householdHas(state, "clock");
-  return chapel ? [...layout.houses, { ...chapel, chapel: true, clock }] : layout.houses;
+  const built: Plot[] = chapel ? [...layout.houses, { ...chapel, chapel: true, clock }] : [...layout.houses];
+  // The press shed takes the next clear patch beside the well.
+  const shed = householdHas(state, "press")
+    ? chapelPlot(state.world.tiles, { ...layout, houses: built }) : null;
+  if (shed) built.push({ ...shed, press: true });
+  return built;
 }
 
 // Early medieval: wattle walls under a steep thatch. p is the ground
@@ -181,6 +187,22 @@ export function paintTowerChapel(x: Ctx, p: Point, s: number, clock = false): vo
   }
 }
 
+// Renaissance (RN-3): an open shed with the printing press under it.
+export function paintPressShed(x: Ctx, p: Point, s: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  ell(x, p.x, p.y + 2 * s, 23 * s, 10 * s, "rgba(0,0,0,.28)");
+  for (const [dx, dy] of [[-18, 0], [0, -9], [18, 0]] as const) line(x, q(dx, dy), q(dx, dy - 15), "#5a3d26", 1.6 * s);
+  poly(x, [q(-7, 2), q(0, 5.5), q(7, 2), q(0, -1.5)], "#6b4a2e"); // press bed
+  line(x, q(-5, 1), q(-5, -10), "#7d5836", 1.6 * s);
+  line(x, q(5, 1), q(5, -10), "#7d5836", 1.6 * s);
+  line(x, q(-6, -10), q(6, -10), "#7d5836", 2 * s);
+  line(x, q(0, -10), q(0, -2), "#5d5850", 1.8 * s); // screw
+  poly(x, [q(-3, 1), q(0, 2.5), q(3, 1), q(0, -0.5)], "#f1ead8"); // sheet
+  line(x, q(0, 9), q(0, -5), "#5a3d26", 1.6 * s);
+  poly(x, [q(-21, -15), q(0, -26), q(21, -15), q(0, -5)], "#8a5a32");
+  poly(x, [q(-21, -15), q(0, -26), q(0, -5)], "#a06d40");
+}
+
 // Sprite box in world units around the footprint middle.
 const W = 60;
 const H = 70;
@@ -195,11 +217,12 @@ export function drawHouse(
 ): void {
   const level = Math.max(0, Math.min(2, era));
   const chapel = !!plot?.chapel;
-  const paint = !chapel ? LOOKS[level]!
+  const paint = plot?.press ? paintPressShed
+    : !chapel ? LOOKS[level]!
     : level < 2 ? paintChapel
     : (c: Ctx, at: Point, size: number): void => paintTowerChapel(c, at, size, plot?.clock);
   const bake = Math.min(4, Math.max(1, bakeScale));
-  const key = `${level}|${chapel ? 1 : 0}|${plot?.clock ? 1 : 0}|${s.toFixed(2)}|${bake.toFixed(2)}`;
+  const key = `${level}|${chapel ? 1 : 0}|${plot?.clock ? 1 : 0}|${plot?.press ? 1 : 0}|${s.toFixed(2)}|${bake.toFixed(2)}`;
   let sprite = sprites.get(key);
   if (!sprite) {
     if (sprites.size > 12) sprites.clear();
