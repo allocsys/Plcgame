@@ -1,6 +1,6 @@
 # Plan: Inspiration (the parasite rework)
 
-Status: 2026-12-19. Owner: user. Roadmap P0-P9 is built and merged (see section 10). Still owed: the UI for several P7 systems (listed under section 10), strain collapse at 100, and a full 24-seed balance pass.
+Status: 2026-12-21. Owner: user. Built and merged: roadmap P0-P9 and its UI (section 10), strain collapse, the Roman village with six tech rungs (section 16), eras 0-1, old age and one rival (section 17). Not built: the second village and barge, eras 2-4. The island, rescue and ending in sections 1-14 are replaced by sections 15-17 (only the raft voyage and end screen remain). Lower survival is acceptable: this is a game, not a simulator (user, 2026-12-21).
 Note: older code comments cite "plan.md 12.x" sections of an earlier plan that is not in this repo. This file is new and does not renumber them.
 
 ## 1. Premise
@@ -252,7 +252,7 @@ Design rule: keep the command layer, add an influence layer above it.
 
 ## 10. Roadmap (one PR per item, branches only)
 
-Status 2026-12-19: every item below is merged. UI debt (sim and rules are done, no player-facing UI yet): tone picker and start choice, sign picker, focus gauge, dream and overshadow controls, debt ask and collect, dog errand picker, branch (path) picker, rival and purger answers, difficulty setting, tutorial prompt beyond hint notes. Balance debt: strain collapse at 100 with a suspicion spike (plan 5) is not built, steady 1 thought an hour drives strain to about 93 in a week, and the full 24-seed run (`tools/balance-nudge-run.ts --difficulty=x`) has not been done.
+Status 2026-12-21: every item below is merged, including the UI and strain collapse that were still owed on 2026-12-19.
 
 - **P0 Audit**: done, see section 14.
 - **P0b Make room** (no behaviour change): extract `applyCommand` from `step.ts` and `candidates()` from `party-decide.ts` into new files, both at the 400-line cap. Add the cap-safe hook points listed in section 14.
@@ -403,7 +403,7 @@ Today: apply commands, `updateParty`, `updateInteract`, `updateMovement`, then t
 
 ## 15. Telchines: the new direction (user decisions, 2026-12-20)
 
-Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue). This section is the direction it moves to. Only decisions the user made are written here. Nothing below is built yet, and sections 1 to 14 stay until each part is replaced.
+Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue). This section is the direction it moves to. Only decisions the user made are written here. Much of it is now built (sections 16 and 17); the barge to a second village is not.
 
 **Names.** The game is **Telchines**. The parasites are **daimones** (one is a daimon). The daimon is the player. Hosts are the hero and the companions: characters, not entities that talk back.
 
@@ -439,7 +439,7 @@ Sections 1 to 14 describe the game as built (a castaway island, a voice, rescue)
 
 **The raft (decided 2026-12-20).** In the village the raft becomes a **river barge to a neighbour village**. The voyage reaches a second village (trade, new hosts, events for later eras). Open: the second village's generation and what the voyage risks.
 
-## 16. The Roman village world (design, APPROVED 2026-12-20, nothing built yet)
+## 16. The Roman village world (design, APPROVED 2026-12-20; BUILT, except the barge)
 
 **Decisions (user, 2026-12-20).**
 - **Size:** bigger than the proposal: 40x40 (the grid clamps at 48), on the existing seven tile codes. The perf budget (`perf-budget.json`) is checked in VILLAGE-1/2 before it is fixed.
@@ -501,13 +501,13 @@ Each rung gets a Hunch node on the brain card as today (real odds and strain fro
 
 **Approved 2026-12-20** (answers to the four questions are in Decisions above). Still open: the exact technology ladder, how many houses fit 40x40, and the second village for the barge.
 
-## 17. Eras (design, partly decided 2026-12-21, nothing built)
+## 17. Eras (design, partly decided 2026-12-21; eras 0-1 and one rival BUILT, eras 2-4 not)
 
 Section 15 fixes the frame: no ending, only eras; an era lasts 3 to 4 host generations; the first era is the early Roman village. This section proposes the rest. **Decided by the user (2026-12-21):** five eras are fine for now; dormant waits skip a few short years; the rival agendas (Hoarder, Shepherd, Zealot, Leech) are fine; and the time scale must be rethought, because one game year takes days of real play (see 3a). Everything else here is a proposal. Each open choice has a recommendation (marked **Rec**).
 
 **1. What a generation is.** One generation = one host the daimon leaves because he died or was lost (the leap in section 8a). A host who is swapped while alive does not count. Dormancy does not count as a generation. At the start of an era a seeded roll fixes its length at 3 or 4 generations, so the player cannot count on the exact moment. State: `ParasiteState.era { index, generation, length, year }`, clean default so old saves load as era 0 (early Roman), generation 0.
 
-**2. The era list.** Eras follow human advancement. Only era 0 is built. The rest is a roadmap, and each later era is designed when the one before it plays well.
+**2. The era list.** Eras follow human advancement. Eras 0 and 1 are built. The rest is a roadmap, and each later era is designed when the one before it plays well.
 - 0 **Early Roman** (about 100 BC to AD 100): the village and the ladder in section 16.
 - 1 **Late Roman** (about AD 100 to 500): roads, taxes, soldiers leave, the villa and the estate.
 - 2 **Early medieval** (about 500 to 1000): the manor, the monastery, plague years.
