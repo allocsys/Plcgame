@@ -361,10 +361,7 @@ function parseSaveInner(text: string): LoadResult {
   esc.omens = cleanOmens(esc.omens, state.step, day);
   esc.ending = cleanEnding(esc.ending);
   esc.over = esc.over === true || esc.ending !== null;
-  if (!esc.raftNo || typeof esc.raftNo !== "object" ||
-      !Number.isInteger(esc.raftNo.step) || typeof esc.raftNo.msg !== "string") {
-    esc.raftNo = null;
-  }
+  delete (esc as { raftNo?: unknown }).raftNo; // boarding refusals are gone
   if (!hadEscape) {
     const hero = state.actors[0];
     const facts: Record<string, number> = {};
