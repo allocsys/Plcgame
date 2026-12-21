@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ADRIFT_WINDOW_STEPS } from "../../src/rules/adrift.ts";
 import { DORMANT_SLEEP_STEPS } from "../../src/rules/dormant.ts";
-import { rollEraLength, rollLeapYears, startEra } from "../../src/rules/era.ts";
+import { rollDormantYears, rollEraLength, rollLeapYears, startEra } from "../../src/rules/era.ts";
 import { surfaceSites } from "../../src/sim/dormant.ts";
 import { passYears } from "../../src/sim/era.ts";
 import { hashState } from "../../src/sim/hash.ts";
@@ -49,6 +49,8 @@ test("a host lost to death is one generation, a dormant wait adds none", () => {
   assert.equal(state.parasite.adrift, null, "it woke");
   assert.equal(state.parasite.era.generation, 1);
   assert.equal(state.parasite.era.length, rollEraLength(state.seed, 0));
+  assert.equal(state.parasite.era.year,
+    startEra().year + rollLeapYears(state.seed, 0, 1) + rollDormantYears(state.seed, 1));
 });
 
 test("years pass: people age, land and game recover, stores and plots thin", () => {

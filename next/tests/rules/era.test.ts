@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanEra, rollEraLength, rollLeapYears, startEra, yearLabel } from "../../src/rules/era.ts";
+import { cleanEra, rollDormantYears, rollEraLength, rollLeapYears, startEra, yearLabel } from "../../src/rules/era.ts";
 
 test("an era lasts 3 or 4 generations, fixed by seed and era, and both happen", () => {
   const seen = new Set<number>();
@@ -27,4 +27,10 @@ test("a leap takes 2 to 6 years, and years read as BC or AD", () => {
   assert.deepEqual([...seen].sort(), [2, 3, 4, 5, 6]);
   assert.equal(yearLabel(-100), "100 BC");
   assert.equal(yearLabel(104), "AD 104");
+});
+
+test("a dormant sleep adds 1 to 3 years", () => {
+  const seen = new Set<number>();
+  for (let seed = 1; seed <= 60; seed++) seen.add(rollDormantYears(seed, 1));
+  assert.deepEqual([...seen].sort(), [1, 2, 3]);
 });
