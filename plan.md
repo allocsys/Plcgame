@@ -472,7 +472,9 @@ Each rung gets a Hunch node on the brain card as today (real odds and strain fro
 
 **Rung 5 built (2026-12-21, user chose a separate grain crop).** `mill` building (stones 8 + planks 2, gated after the hoe, unaided day 16). Items: `grain` (seed, not food), `flour` (ground at a mill: 2 grain gives 2 flour), `bread` (2 flour baked at a fire: +34 hunger, well-fed 60, keeps about ten days). Once a mill stands, a villager with a hoe in hand and 2 seed grain sows grain in a garden plot instead of berries (about four days to ripen, 80% of the berry yield plus the hoe bonus); without a mill, a hoe or seed the plot takes berries as before. The crop is kept on the plot's `item` field (null = berries), so saves need no new field. The hero's household starts with 2 seed grain. Art: a grain plot draws green rows, then golden stalks when ripe (render/garden-crops.ts); the plant action reads "Plant the garden" because the crop is chosen at sowing.
 
-**Open (needs the user):** whether iron should wait for a smith in the household (trade gate), and whether the barge (RESCUE-4) is a rung too (it would be rung 7, needs planks and rope).
+**Iron needs smithing (DECIDED 2026-12-21, user; not built).** Iron cannot be made without a smith working somewhere. Where is proposed in section 18.
+
+**Open (needs the user):** the second village and the barge (section 18).
 
 **What the island world is today (read from the code).** `rules/world-gen.ts` `genWorld(seed, w, h)` makes a 24x24 grid of seven terrain codes (grass, forest, sand, rocks, water, swamp, hills; water is the only wall) and a start tile near the lake. `sim/state.ts` `createState` then fills it: `spawnEntities` (trees, bushes from tile codes), `spawnAnimals`, and `siteSpawns` (`rules/sites.ts`: wreck, cave, spring, placed from the seed, hidden until found). The hero is built as background `castaway`. `rules/companions.ts` arrivals are `wreck`, `cave`, `ashore`. The old-engine map parity test (`tests/rules/world-gen.test.ts`) pins `genWorld`, so the village is a second generator, never an edit of the first.
 
@@ -556,3 +558,19 @@ Section 15 fixes the frame: no ending, only eras; an era lasts 3 to 4 host gener
 ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 **Open for the user (old, answered by 3b).** Is the two-clocks rule (3a) right: years only on cards and in the Log, the long sleep between eras? How long should one era take to play: a few hours, a day, longer? Is the Roman start (about 100 BC) the date you want?
+
+## 18. The second village (PROPOSAL 2026-12-21, not approved, nothing built)
+
+**Next era design (DECIDED 2026-12-21, user: "we start at early medieval").** Design work starts with era 2 (early medieval), ahead of late Roman visuals.
+
+**Proposal: a smithing village up the river.**
+- **What it is.** A smaller second `genVillage` map with its own seed: fewer houses, woods and hills, a forge. It has what home lacks: a smith.
+- **Iron.** Smelting and iron tools need a smith at a forge. At first that means a barge trip with ore and wood. Later the household gets its own: a smith is recruited from there and a smithy is built at home.
+- **Barge.** Rung 7 (planks and rope, after the kiln). It replaces the raft.
+- **Voyage risks.** Lost cargo, soaking and cold, injury, a day or more away while home runs without the voice. No sudden death on the water.
+- **The daimon.** New hosts there, and a natural home for the rival daimon. A dead or lost host can leave the voice in that village.
+- **Eras.** The map stays across eras; in early medieval the forge village can grow around a manor or monastery.
+
+**Open.** Whether the barge is rung 7, whether the household can ever have its own smith, and whether home keeps running while the party is away.
+
+**Order if approved.** Smith gate for iron, second map, barge voyage, then removal of the end screen and `escape.over`.
