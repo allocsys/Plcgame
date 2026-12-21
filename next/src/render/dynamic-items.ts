@@ -13,7 +13,7 @@ import { heldOf, poseFor } from "./action-poses.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
 import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
-import { drawHouse, homeHouses } from "./houses.ts";
+import { drawHouse, homeScenery } from "./houses.ts";
 import { drawHero, drawNameTag, drawPartyDot, drawRing, drawTargetMarker } from "./figure.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
@@ -70,9 +70,9 @@ export function buildDynamicItems(
       });
     }
   }
-  // Home village houses (scenery). One fades while someone is behind
+  // Home village houses and chapel (scenery). One fades while someone is behind
   // it; a building the player put on the plot takes its place.
-  for (const plot of homeHouses(state)) {
+  for (const plot of homeScenery(state)) {
     const taken = state.entities.some((e) => BUILDING_KIND_SET.has(e.kind) && e.kind !== "site" &&
       e.x >= plot.x && e.x < plot.x + plot.w && e.y >= plot.y && e.y < plot.y + plot.h);
     if (taken) continue;
@@ -94,7 +94,7 @@ export function buildDynamicItems(
       rect: { x: p.x - 30 * s, y: py - 44 * s, width: 60 * s, height: 60 * s },
       draw: () => {
         if (behind) x.globalAlpha = 0.4;
-        drawHouse(x, { x: p.x, y: py }, s, backingZoom, state.parasite.era.index);
+        drawHouse(x, { x: p.x, y: py }, s, backingZoom, state.parasite.era.index, plot.chapel);
         if (behind) x.globalAlpha = 1;
       },
     });

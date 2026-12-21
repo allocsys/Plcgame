@@ -3,6 +3,7 @@
 // tile back to front. Deterministic for a given time t in seconds (sway and
 // shimmer); the static-layer cache paints at t=0 with mode "static", which
 // skips the water sparkle that is repainted per frame over the blit.
+import { paintGround } from "./ground-marks.ts";
 import type { Grove } from "./grove.ts";
 import { BERRY_COUNT, treeSpotCount } from "./grove.ts";
 import type { IsoView, Point } from "./iso.ts";
@@ -203,6 +204,7 @@ export function drawTile(
   const mx = (d1.x + d3.x) / 2;
   const my = (d0.y + d2.y) / 2;
   const u = v.tw / TW;
+  if (paintGround(x, rows, i, j, d, u)) return; // tilled or cobbled: no wild detail
   // A soft light from the top-left corner, so the island reads as one lit
   // surface, not a checkerboard.
   poly(x, [d0, d1, { x: mx, y: my }, d3], "rgba(255,246,200,.05)");

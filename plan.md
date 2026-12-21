@@ -576,7 +576,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 **Order.** Map generator (done, rules/forge-gen.ts), barge voyage, smith gate for iron (together, so iron stays obtainable), then removal of the end screen and `escape.over` (all done).
 
-## 19. High medieval visuals (PROPOSED 2026-12-22, awaiting user approval)
+## 19. High medieval visuals (BUILT: HM-1 #495, HM-2 #496, HM-3)
 
 **Gap.** The home village draws no houses: `layout.houses` is used only by the forge village (`sim/trip.ts`). So an era change has little to change.
 
