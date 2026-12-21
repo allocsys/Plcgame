@@ -4,6 +4,7 @@
 // follow camera without a finger on the screen. ?scenario=sleep orders
 // sleep so the gate covers the all-asleep speed-up (12.16). Deterministic
 // for a given island: targets are derived from the tile grid alone.
+import { sail } from "../sim/trip.ts";
 import { passable } from "../rules/terrain.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { weatherOfDay } from "../rules/weather.ts";
@@ -329,5 +330,12 @@ export function createRaftScenario(state: SimState): WalkScenario {
     ];
     state.step = 6 * STEPS_PER_DAY + 4000; // day 7 morning-ish
   }
+  return { nextCommand: () => null };
+}
+
+// The forge village up the river (plan.md 18), to look at it before the
+// barge is playable: ?scenario=forge.
+export function createForgeScenario(state: SimState): WalkScenario {
+  sail(state);
   return { nextCommand: () => null };
 }

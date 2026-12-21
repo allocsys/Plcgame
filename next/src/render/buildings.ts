@@ -5,7 +5,7 @@
 import type { Point } from "./iso.ts";
 import { type Ctx, ell, line, poly } from "./paint.ts";
 import { drawCrop } from "./garden-crops.ts";
-import { drawVillage } from "./village-art.ts";
+import { drawForge, drawVillage } from "./village-art.ts";
 
 type P = (dx: number, dy: number) => Point;
 const pt = (p: Point, s: number): P =>
@@ -322,7 +322,8 @@ function paintBuilding(
 ): void {
   switch (kind) {
     case "shelter":
-      if (look.hut) drawHut(x, p, s, t, look);
+      if (look.species === "forge") drawForge(x, p, s, t);
+      else if (look.hut) drawHut(x, p, s, t, look);
       else drawTent(x, p, s, t, look);
       return;
     case "storage": drawStore(x, p, s); return;

@@ -33,7 +33,7 @@ import { startHeroAutonomy } from "../sim/party-decide.ts";
 import { attachInput } from "./input.ts";
 import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
-import { createCampScenario, createNightScenario, createPartyScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
+import { createCampScenario, createNightScenario, createPartyScenario, createForgeScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts";
 import { companionWheel, selfWheel } from "../ui/wheel-model.ts";
 import { entityWheelFor, pickActorAt, pickEntityAt } from "./pick.ts";
@@ -62,7 +62,7 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const platform = selectPlatform();
   const scenarioName = params.get("scenario");
-  const inScenario = ["walk", "sleep", "weather", "night", "party", "camp", "raft"].includes(scenarioName ?? "");
+  const inScenario = ["walk", "sleep", "weather", "night", "party", "camp", "raft", "forge"].includes(scenarioName ?? "");
 
   // ?seed= only seeds a new island; a stored save always loads (#246).
   const boot = await bootFromParams(platform.storage, params, inScenario);
@@ -84,7 +84,8 @@ async function main(): Promise<void> {
     : scenarioName === "night" ? createNightScenario(state)
     : scenarioName === "party" ? createPartyScenario(state)
     : scenarioName === "camp" ? createCampScenario(state)
-    : scenarioName === "raft" ? createRaftScenario(state) : null;
+    : scenarioName === "raft" ? createRaftScenario(state)
+    : scenarioName === "forge" ? createForgeScenario(state) : null;
   const wiring = inScenario ? null : await createDirectorWiring({
     storage: platform.storage, getState: () => state,
     visibility: platform.lifecycle,

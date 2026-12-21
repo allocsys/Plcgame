@@ -27,10 +27,17 @@ export class GroveLayer {
   falls: Fall[] = [];
   private last = Number.NEGATIVE_INFINITY;
   private primed = false;
+  private map: string[] | null = null;
 
   // The tiles whose tree or berry count changed since the last poll. The first
   // poll only learns the state: a loaded game fells nothing on screen.
   poll(state: SimState, now: number): TreeChange[] {
+    if (this.map !== state.world.tiles) { // the barge changed maps: learn it afresh
+      this.map = state.world.tiles;
+      this.trees.reset();
+      this.falls = [];
+      this.primed = false;
+    }
     if (this.primed && Math.abs(now - this.last) < POLL_S) return [];
     this.last = now;
     const changes = this.trees.refresh(state);

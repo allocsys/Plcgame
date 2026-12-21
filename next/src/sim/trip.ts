@@ -11,7 +11,7 @@ import type { PlaceState, SimState, WorldState } from "./state.ts";
 import { allocateId, livingParty, makeEntity } from "./state.ts";
 
 // The forge village as first found: its trees and plants, the three
-// sites, and a roof over the forge plot.
+// sites, a roof on each home, and the forge.
 function newForgePlace(state: SimState): PlaceState {
   const village = genForgeVillage(state.seed);
   const world: WorldState = {
@@ -28,10 +28,13 @@ function newForgePlace(state: SimState): PlaceState {
     entity.seen = true;
     entities.push(entity);
   }
-  const { forge } = village.layout;
-  const roof = makeEntity(allocateId(state), "shelter", forge.x + 0.5, forge.y + 0.5, tile(forge.x, forge.y));
-  roof.hut = true;
-  entities.push(roof);
+  const { forge, houses } = village.layout;
+  for (const plot of [...houses, forge]) {
+    const roof = makeEntity(allocateId(state), "shelter", plot.x + 0.5, plot.y + 0.5, tile(plot.x, plot.y));
+    roof.hut = true;
+    if (plot === forge) roof.species = "forge";
+    entities.push(roof);
+  }
   return { world, entities };
 }
 
