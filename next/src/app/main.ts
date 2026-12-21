@@ -24,6 +24,8 @@ import {
   restorePrevious,
 } from "./autosave.ts";
 import { timeScaleFor } from "../sim/sleep.ts";
+import { createPace, noteAlerts, paceScale } from "../sim/pace.ts";
+import { createPaceControl } from "../ui/hud-pace.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
@@ -134,6 +136,9 @@ async function main(): Promise<void> {
     },
   });
   if (loadNotice) hud.notice(loadNotice);
+  // Fast-forward (plan.md 17, 3b): the player's speed choice, not saved.
+  const pace = createPace();
+  const paceControl = createPaceControl(hudRoot, () => pace.setting, (setting) => { pace.setting = setting; });
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
@@ -221,7 +226,7 @@ async function main(): Promise<void> {
     requestAnimationFrame(frame);
     // All asleep: time runs fast as more fixed steps per real second
     // (plan.md 12.16); the scale is read before the frame's steps.
-    const scale = timeScaleFor(state);
+    const scale = paceScale(state, pace, hud.menuOpen);
     const { steps, alpha } = frameAdvance(loop, nowMs, scale);
     if (scenario) {
       const command = scenario.nextCommand(state);
@@ -237,6 +242,7 @@ async function main(): Promise<void> {
       simSampleCount += 1;
       if (events.length) { hud.pushEvents(events); playEventSounds(platform.audio, events, heroId()); renderer.corpses.note(events); }
       frameEvents?.push(...events);
+      noteAlerts(pace, state, events);
     }
     director?.tick(frameEvents ?? []); // never blocks; beats land as commands
     autosave.tick(nowMs); // every 30 s (plan.md 11.6)
@@ -256,7 +262,9 @@ async function main(): Promise<void> {
     // messages update it at once through pushEvents above.
     if (nowMs - hudAt > 250) {
       hudAt = nowMs;
-      hud.update(state, timeScaleFor(state));
+      const live = paceScale(state, pace, hud.menuOpen);
+      hud.update(state, live);
+      paceControl.update(pace.setting, live);
     }
   };
   hud.update(state, timeScaleFor(state));

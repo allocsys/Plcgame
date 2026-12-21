@@ -1,0 +1,17 @@
+/* Fast-forward control: a small pill under the clock. */
+.hud-pace {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 46px);
+  left: calc(env(safe-area-inset-left) + 12px);
+  min-width: 44px;
+  min-height: 32px;
+  padding: 4px 12px;
+  pointer-events: auto;
+  background: var(--glass);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 99px;
+  color: var(--ink);
+  font: 600 13px var(--serif);
+  text-shadow: 0 1px 8px #000;
+}
+.hud-pace.running { border-color: rgba(232, 176, 74, 0.65); color: var(--lamp); }
