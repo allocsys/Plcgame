@@ -104,7 +104,7 @@ export function recruitCandidate(state: SimState, index: number, events: SimEven
 export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent[]): boolean {
   const hero = heroOf(state);
   if (!hero || hero.dead) return false;
-  const chance = arrivalChance(kind, livingParty(state).length, state.newcomer !== null);
+  const chance = arrivalChance(kind, livingParty(state).length, state.newcomer !== null, state.parasite.era.index);
   if (!chance || nextFloat(state) >= chance) return false;
   const candidate = generateCandidate(
     () => nextFloat(state),

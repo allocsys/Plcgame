@@ -8,6 +8,7 @@
 
 import type { CharStats } from "./bonds.ts";
 import { STAT_KEYS, defaultStats } from "./bonds.ts";
+import { eraArrivalShare } from "./era.ts";
 import { ticksToSteps } from "./time-scale.ts";
 import { seeded } from "./weather.ts";
 
@@ -192,7 +193,7 @@ export const NEWCOMER_STAYS_STEPS = ticksToSteps(48);
 // Chance an arrival trigger produces someone: base by kind, a
 // quarter of it at the living cap (rarer, not impossible -- a death
 // may free a slot), zero while a newcomer is already waiting.
-export function arrivalChance(kind: ArrivalKind, livingParty: number, newcomerWaiting: boolean): number {
+export function arrivalChance(kind: ArrivalKind, livingParty: number, newcomerWaiting: boolean, era = 0): number {
   if (newcomerWaiting) return 0;
-  return ARRIVALS[kind].chance * (livingParty >= PARTY_CAP ? 0.25 : 1);
+  return ARRIVALS[kind].chance * eraArrivalShare(era) * (livingParty >= PARTY_CAP ? 0.25 : 1);
 }

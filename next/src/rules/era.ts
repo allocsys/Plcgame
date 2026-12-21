@@ -68,8 +68,22 @@ export const ERA_LINES: Readonly<Record<number, readonly string[]>> = {
   1: [
     "The voice slept in the ground while Rome became an empire.",
     "Its roads run nearer now, and the tax man knows the village by name.",
+    "More travellers stop here, and the smiths speak of a plough with an iron share.",
   ],
 };
+
+// Late Roman roads bring more people to the village (ERA-5): the share of
+// the neighbour arrival chance by era index; the first era is the base.
+export const ERA_ARRIVAL_SHARE: readonly number[] = [1, 1.5, 1.5, 1.5, 1.5];
+export const eraArrivalShare = (index: number): number =>
+  ERA_ARRIVAL_SHARE[Math.min(ERA_ARRIVAL_SHARE.length - 1, Math.max(0, Math.floor(index)))] as number;
+
+// A new generation does not remember the last daimon: at an era change the
+// taint the voice carries is halved (ERA-5).
+export const ERA_TAINT_KEEP = 0.5;
+export function fadedTaint(value: number): number {
+  return Math.floor(value * ERA_TAINT_KEEP);
+}
 
 export function eraOver(era: EraState): boolean {
   return era.index < LAST_OPEN_ERA && era.length > 0 && era.generation >= era.length;
