@@ -74,6 +74,7 @@ export interface PlaceState {
 }
 export interface TripState {
   atForge: boolean; other: PlaceState;
+  berth?: { x: number; y: number }; // where the barge is moored at home
 }
 export interface PlayerState {
   id: PlayerId; actorId: ActorId; companionIds: ActorId[];

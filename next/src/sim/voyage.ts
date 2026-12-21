@@ -162,7 +162,7 @@ export function planLaunch(state: SimState,
 
 // Supplies go aboard and are spent win or lose, boarded packs
 // in fixed actor order: ready food first, then clean water.
-function takeSupplies(state: SimState, plan: LaunchPlan, events: SimEvent[]): void {
+export function takeSupplies(state: SimState, plan: Pick<LaunchPlan, "load" | "boarded">, events: SimEvent[]): void {
   let foodLeft = plan.load.food;
   let waterLeft = plan.load.water;
   for (const a of plan.boarded) {

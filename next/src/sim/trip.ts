@@ -38,29 +38,39 @@ function newForgePlace(state: SimState): PlaceState {
 export const atForge = (state: SimState): boolean => state.trip?.atForge === true;
 
 // Take the whole living party to the other map, landing at its start.
-// A following dog comes along; a waiting newcomer does not.
+// The barge and a following dog come along; a waiting newcomer does not.
+// The barge ties up at the forge dock, and at home where it left from.
 export function sail(state: SimState): void {
   const there = state.trip?.other ?? newForgePlace(state);
   const dogs = state.dog.following ? state.entities.filter((e) => e.kind === "dog") : [];
+  const barge = state.entities.find((e) => e.kind === "raft") ?? null;
   const here: PlaceState = {
-    world: state.world, entities: state.entities.filter((e) => !dogs.includes(e)),
+    world: state.world, entities: state.entities.filter((e) => e !== barge && !dogs.includes(e)),
   };
+  const leaving = !atForge(state);
+  const berth = leaving && barge ? { x: barge.x, y: barge.y } : state.trip?.berth;
   state.world = there.world;
-  state.entities = [...there.entities, ...dogs];
-  state.trip = { atForge: !atForge(state), other: here };
+  state.entities = [...there.entities, ...(barge ? [barge] : []), ...dogs];
+  state.trip = { atForge: leaving, other: here, ...(berth ? { berth } : {}) };
   state.newcomer = null;
-  const [x, y] = state.world.start;
+  const [sx, sy] = state.world.start;
+  const mooring = !leaving && berth ? berth : { x: sx + 0.5, y: sy + 0.5 };
+  if (barge) {
+    barge.x = mooring.x;
+    barge.y = mooring.y;
+    barge.tile = state.world.tiles[Math.floor(barge.y)]?.[Math.floor(barge.x)] ?? "";
+  }
   for (const actor of livingParty(state)) {
     clearMovement(actor);
-    actor.x = x + 0.5;
-    actor.y = y + 0.5;
+    actor.x = mooring.x;
+    actor.y = mooring.y;
     actor.order = null;
     actor.action = null;
     actor.task = null;
     actor.queue = [];
   }
   for (const dog of dogs) {
-    dog.x = x + 0.5;
-    dog.y = y + 0.5;
+    dog.x = mooring.x;
+    dog.y = mooring.y;
   }
 }
