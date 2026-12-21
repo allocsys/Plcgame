@@ -517,11 +517,18 @@ Section 15 fixes the frame: no ending, only eras; an era lasts 3 to 4 host gener
 
 **3. Years pass.** When a host dies and the daimon leaps, the era calendar jumps a few years (2 to 6, one seeded roll), enough for the next host to be someone who grew up in the meantime. (The 12 to 25 years first proposed are dropped, see 3a.) During the jump the village ages in a small, pure pass: people get older or die, children of the household and neighbours become adults and fill the candidate pool, buildings stand, stocks and tools persist at reduced amounts, trees and bushes regrow, animals reset to a fresh population. The map does not change inside an era. `era.year` records the date so the journal, the director and the era card can name it.
 
-**3a. Two clocks (the time scale problem, user 2026-12-21).** Read from the code: a game day is 15 real minutes (`DAY_SECONDS` 900), a season is 30 days, so one in-play year is 120 days, about 30 hours of play. A host will not live through many such years in play, so years cannot be the unit of an era. Proposal: two separate clocks.
+**3a. Two clocks (SUPERSEDED by 3b: the user said it does not fit).** Read from the code: a game day is 15 real minutes (`DAY_SECONDS` 900), a season is 30 days, so one in-play year is 120 days, about 30 hours of play. A host will not live through many such years in play, so years cannot be the unit of an era. Proposal: two separate clocks.
 - **Play clock** (as built): days and seasons, 15 minutes a day. It runs inside a generation and nothing about it changes. The HUD keeps showing the season and the day; it never shows a year.
 - **Era clock** (new): `era.year`, which moves only at skips. A leap after a death adds 2 to 6 years, a dormant wake adds 1 to 3, and the era change adds a long jump (a century or more). Years appear only in the Log, the journal and the era card, as dates (for example AD 104).
 - **The long sleep.** At an era change the daimon sleeps through the gap between eras. That is the lore: ancient things that wait in the ground. The era card is the moment it wakes, the date jumps (about AD 100 to about AD 500), and the world is the next era's village. So an era is short in years and long in play, and the eras are far apart.
 - **Generation length in play** is how long a host survives, not a set count of days. The balance run should report host lifespan in play days, so the era length (3 to 4 generations) can be tuned to a play time the user wants (a few hours per era is a first guess to check, not a decision).
+
+**3b. Pacing instead of a calendar (DECIDED 2026-12-21, user: proceed).** Research: a 15-minute day is normal (Stardew Valley about 14 minutes, Project Zomboid 60 by default), so the day length is probably not the boredom; the quiet stretches inside a day are. Strategy games do not tie time to a calendar: Civilization changes how much time a turn covers by era, and Romancing SaGa 2 skips decades or centuries when a generation ends and carries skills down.
+- Day length and season length are NOT changed.
+- Years are labels only. A small table in `rules/era.ts` gives the year for each era and each leap (2 to 6 years at a leap, 1 to 3 at a dormant wake, a century or more at an era change). Years show only on the era card, in the Log and in the journal. Nothing computes them from play days, and the HUD shows season and day only.
+- **Fast-forward comes first (PACE-1).** A speed control (x1, x2, x4, x8) at any time, and an automatic speed-up while the party is idle and nothing threatens (the same mechanism as the sleep speed-up, `SLEEP_TIME_SCALE` 8: more steps per real second, never longer steps, so the sim stays deterministic). It stops at once on a threat, a hurt or starving person, an arrival or a toast that needs an answer.
+- The era length (3 to 4 generations) is tuned after the balance run reports host lifespan in play days.
+- Order: PACE-1 (fast-forward), then ERA-1 to ERA-4 as in the order below.
 
 **4. Dormancy and years.** Decided: a dormant daimon skips a few short years. **Rec:** it skips 1 to 3 (seeded), applied when it wakes; it does not count as a generation, but it does move `era.year`, so a long wait costs the player time and the world moves on without it. No maximum wait for now (as built). If the era's years reach the next era's start while it sleeps, it wakes into the next era.
 
@@ -542,4 +549,4 @@ Section 15 fixes the frame: no ending, only eras; an era lasts 3 to 4 host gener
 - **ERA-R** one rival with an agenda in era 0.
 ERA-1 to ERA-4 are the minimum for the first era change to play.
 
-**Open for the user.** Is the two-clocks rule (3a) right: years only on cards and in the Log, the long sleep between eras? How long should one era take to play: a few hours, a day, longer? Is the Roman start (about 100 BC) the date you want?
+**Open for the user (old, answered by 3b).** Is the two-clocks rule (3a) right: years only on cards and in the Log, the long sleep between eras? How long should one era take to play: a few hours, a day, longer? Is the Roman start (about 100 BC) the date you want?
