@@ -29,7 +29,7 @@ import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
 import { isStoneSite, isWaterSite } from "../rules/sites.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
-import { benchNear, kilnNear, millNear } from "./camp.ts";
+import { benchNear, kilnNear, millNear, SMITH_REFUSAL, SMITH_WORK, smithNear } from "./camp.ts";
 import { huntRangeOf } from "./ranged.ts";
 import { validateBuildAction } from "./validate-build.ts";
 import { validateEscapeAction } from "./validate-escape.ts";
@@ -211,10 +211,12 @@ export function validateAction(
       // Tools, garments and worked goods (S6-T1): bench work needs
       // a workbench to stand at, medicine a mortar in hand, a
       // sewing kit halves garment cloth.
+      const smith = !!item && SMITH_WORK.has(item);
       const tool = item ? toolDef(item) : undefined;
       if (item && tool) {
         if (hasTool(actor.tools, item)) return `You already have a ${tool.name}.`;
-        if (tool.bench && !benchNear(state, actor)) {
+        if (smith && !smithNear(state, actor)) return SMITH_REFUSAL;
+        if (!smith && tool.bench && !benchNear(state, actor)) {
           return `A ${tool.name} needs a workbench: stand at one to make it.`;
         }
         const missing = costMissing(actor.inv, tool.make);
@@ -233,10 +235,11 @@ export function validateAction(
       }
       const def = item ? itemDef(item) : undefined;
       if (!item || !def?.make) return `You do not know how to make ${item ?? "that"}.`;
-      if (def.bench && !benchNear(state, actor)) {
+      if (smith && !smithNear(state, actor)) return SMITH_REFUSAL;
+      if (!smith && def.bench && !benchNear(state, actor)) {
         return `${def.name} needs a workbench: stand at one to make it.`;
       }
-      if (def.kiln && !kilnNear(state, actor)) {
+      if (!smith && def.kiln && !kilnNear(state, actor)) {
         return `${def.name} is fired in a kiln: stand at one to make it.`;
       }
       if (def.mill && !millNear(state, actor)) {

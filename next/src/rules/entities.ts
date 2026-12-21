@@ -291,9 +291,9 @@ export function actionsFor(kind: string, ctx: ActionsContext = {}): EntityAction
     case "bed":
       return [{ action: "sleep", label: "Sleep on the bed" }];
     case "raft": {
-      const rows: EntityAction[] = [{ action: "launch", label: "Launch the raft" }];
-      if ((ctx.hull ?? 100) < 100) rows.push({ action: "raft", label: "Mend the raft" });
-      if ((ctx.size ?? 1) < 2) rows.push({ action: "enlarge", label: "Enlarge the raft (room for three)" });
+      const rows: EntityAction[] = [{ action: "launch", label: "Launch the barge" }];
+      if ((ctx.hull ?? 100) < 100) rows.push({ action: "raft", label: "Mend the barge" });
+      if ((ctx.size ?? 1) < 2) rows.push({ action: "enlarge", label: "Enlarge the barge (room for three)" });
       rows.push({ action: "inspect", label: "Raft" });
       return rows;
     }

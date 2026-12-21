@@ -20,12 +20,16 @@ function hero(state: SimState): ActorState {
   return actor;
 }
 
-function smelt(withKiln: boolean): number {
+function smelt(station: "kiln" | "forge" | null): number {
   const state = createIslandState(15);
   const actor = hero(state);
   actor.inv.ore = 2;
   actor.inv.wood = 2;
-  if (withKiln) state.entities.push(makeEntity(allocateId(state), "kiln", actor.x + 0.2, actor.y));
+  if (station) {
+    const built = makeEntity(allocateId(state), station === "kiln" ? "kiln" : "shelter", actor.x + 0.2, actor.y);
+    if (station === "forge") built.species = "forge";
+    state.entities.push(built);
+  }
   step(state, [{ kind: "craft", actor: actor.id, recipe: "iron" }]);
   for (let guard = 0; actor.action && guard < 6000; guard++) step(state, []);
   return actor.inv.iron ?? 0;
@@ -56,8 +60,9 @@ test("iron: a Hunch for it is refused until the kiln is known; the daily check f
   assert.ok(actor.mind.known.includes("iron"));
 });
 
-test("iron: smelted from ore and wood, only standing at a kiln", () => {
+test("iron: smelted from ore and wood, only beside the smithy", () => {
   assert.equal(itemDef("iron")?.kiln, true);
-  assert.equal(smelt(false), 0);
-  assert.equal(smelt(true), 1);
+  assert.equal(smelt(null), 0);
+  assert.equal(smelt("kiln"), 0, "a home kiln is not enough");
+  assert.equal(smelt("forge"), 1);
 });

@@ -1,28 +1,23 @@
 // Escape/end-screen models (S6-T1 part B): pure reads of sim
-// state for the HUD — the ship reading, raft
-// boarding choices with odds, milestones, and the ending
+// state for the HUD — the ship reading, the barge
+// and its odds, milestones, and the ending
 // (hero mood moved to mood-model.ts, the creation sheet to
 // character-model.ts). The HUD only renders
 // these and sends commands back.
 
 import { MILESTONE_ORDER, nextMilestones } from "../rules/dreams.ts";
 import {
-  endingText, raftCapacity,
+  endingText,
 } from "../rules/escape.ts";
-import { weatherCodeAtStep } from "../rules/weather.ts";
-import { raftCandidates, raftEntity } from "../sim/escape.ts";
-import type { BoardCandidate } from "../sim/escape.ts";
-import { raftLoad } from "../sim/voyage.ts";
-import { raftLostOdds, raftOdds } from "../rules/escape.ts";
+import { bargeOdds } from "../sim/barge.ts";
+import { raftEntity } from "../sim/escape.ts";
+import { atForge } from "../sim/trip.ts";
 import type { SimState } from "../sim/state.ts";
-import { livingParty } from "../sim/state.ts";
 
 export interface EscapeModel {
-  raft: { hull: number; size: number; capacity: number } | null;
-  launch: {
-    capacity: number; candidates: BoardCandidate[];
-    odds: number; lostOdds: number; supplies: number;
-  } | null;
+  raft: { hull: number; size: number } | null;
+  // Set while the host stands at the barge.
+  launch: { odds: number; supplies: number; home: boolean } | null;
   milestonesDone: number;
   milestonesTotal: number;
   nextMilestone: string | null;
@@ -30,22 +25,13 @@ export interface EscapeModel {
 
 export function escapeModel(state: SimState): EscapeModel {
   const raft = raftEntity(state);
-  const candidates = raftCandidates(state);
-  const here = livingParty(state).filter((a) =>
-    candidates.find((c) => c.id === a.id)?.here);
-  const load = raftLoad(here.slice(0, raft ? raftCapacity(raft.size) : 0), 4);
-  const weather = weatherCodeAtStep(state.seed, state.step);
+  const hero = state.actors[0];
+  const near = !!raft && !!hero && !hero.dead &&
+    Math.abs(hero.x - raft.x) + Math.abs(hero.y - raft.y) <= 2.2;
   const next = nextMilestones(state.escape.milestones);
   return {
-    raft: raft ? { hull: raft.hull, size: raft.size, capacity: raftCapacity(raft.size) } : null,
-    launch: raft ? {
-      capacity: raftCapacity(raft.size),
-      candidates,
-      odds: raftOdds({ weather, hull: raft.hull, size: raft.size,
-        supplies: load.score, boarded: Math.max(1, Math.min(here.length, raftCapacity(raft.size))) }),
-      lostOdds: raftLostOdds(weather, load.score),
-      supplies: load.score,
-    } : null,
+    raft: raft ? { hull: raft.hull, size: raft.size } : null,
+    launch: near ? { ...bargeOdds(state), home: atForge(state) } : null,
     milestonesDone: state.escape.milestones.length,
     milestonesTotal: MILESTONE_ORDER.length,
     nextMilestone: next[0]?.hint ?? null,

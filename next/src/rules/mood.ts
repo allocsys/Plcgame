@@ -46,7 +46,7 @@ export const EFFECTS: Readonly<Record<string, EffectDef>> = {
   wellFed: { label: "well-fed", good: true, durTicks: 24, mood: 3, fx: { odds: 0.02, pace: 0.97, drain: 0.9, rest: 1.05, xp: 1.05 }, why: "a varied, cooked meal: better odds, quicker work, slower hunger", gain: "A proper meal leaves you well-fed.", end: "The well-fed feeling fades." },
   rested: { label: "rested", good: true, durTicks: 24, opposite: "sore", mood: 3, fx: { odds: 0.02, pace: 0.96, drain: 0.95, wake: 0.05, xp: 1.1 }, why: "a good sleep under cover: better odds, quicker work, learns faster", gain: "You wake rested.", end: "The rested feeling wears off." },
   inspired: { label: "inspired", good: true, durTicks: 48, opposite: "homesick", mood: 6, fx: { odds: 0.03, pace: 0.96, xp: 1.15 }, why: "a discovery or a lesson mastered: better odds, quicker work, learns much faster", gain: "The find leaves you inspired.", end: "The inspiration fades." },
-  hopeful: { label: "hopeful", good: true, durTicks: 72, opposite: "lonely", mood: 6, fx: { odds: 0.02, pace: 0.97, drain: 0.95, rest: 1.05, wake: 0.05 }, why: "a raft built or a good dream: better odds, slower drain, better rest, wakes easier", gain: "Hope steadies you.", end: "The hope fades." },
+  hopeful: { label: "hopeful", good: true, durTicks: 72, opposite: "lonely", mood: 6, fx: { odds: 0.02, pace: 0.97, drain: 0.95, rest: 1.05, wake: 0.05 }, why: "a barge built or a good dream: better odds, slower drain, better rest, wakes easier", gain: "Hope steadies you.", end: "The hope fades." },
   warmed: { label: "warmed", good: true, durTicks: 12, opposite: "chilled", mood: 2, fx: { odds: 0.01, pace: 0.98, rest: 1.05, wake: 0.02 }, why: "time by the fire: a little quicker, better rest", gain: "The fire warms you through.", end: "The warmth from the fire fades." },
   homesick: { label: "homesick", good: false, durTicks: 48, opposite: "inspired", mood: -6, fx: { odds: -0.02, pace: 1.05, rest: 0.9, xp: 0.9 }, why: "raw monotony or a storm night in the open: worse odds, slower work, poor rest", gain: "Homesickness settles over you.", end: "The homesickness lifts." },
   chilled: { label: "chilled", good: false, durTicks: 12, opposite: "warmed", mood: -4, fx: { odds: -0.02, pace: 1.06, drain: 1.05, rest: 0.9 }, why: "cold and wet through: worse odds, slower work, tires faster", gain: "The cold gets into your bones: you are chilled.", end: "You shake off the chill." },
@@ -209,7 +209,7 @@ export function moodTargetFull(ctx: MoodTargetContext): {
   if (ctx.illness) add("illness", -7 * ctx.illness);
   if (ctx.discoveries) add("places found", Math.min(9, 3 * ctx.discoveries));
   if (ctx.raft) {
-    add(ctx.raft >= 1 ? "a raft ready on the shore" : "a raft taking shape",
+    add(ctx.raft >= 1 ? "a barge ready on the shore" : "a barge taking shape",
       Math.round(8 * Math.min(1, ctx.raft)));
   }
   const alone = ctx.dog || ctx.party > 1

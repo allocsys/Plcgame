@@ -24,7 +24,7 @@ export function statusLines(state: SimState): string[] {
   const fx = mood.effects.map((e) => e.label).join(", ");
   return [
     `Mood ${mood.band} ${mood.value}${fx ? ` (${fx})` : ""}`,
-    ...(model.raft ? [`Raft hull ${model.raft.hull}, room ${model.raft.capacity}`] : []),
+    ...(model.raft ? [`Barge hull ${model.raft.hull}`] : []),
     `Milestones ${model.milestonesDone}/${model.milestonesTotal}`,
   ];
 }

@@ -140,67 +140,42 @@ function raftReady(seed: number): { state: SimState; actor: ActorState; raft: En
   return { state, actor, raft };
 }
 
-test("raft launch: success ends rescued, supplies spent", () => {
+test("barge launch: the household crosses, supplies spent, nothing ends", () => {
   for (let seed = 20; seed < 60; seed++) {
     const { state, actor } = raftReady(seed);
-    const events = command(state,
-      { kind: "launchRaft", actor: actor.id, boarded: [actor.id], supplies: 4 });
-    if (!state.escape.over) continue;
-    assert.equal(state.escape.ending?.via, "raft");
+    const events = command(state, { kind: "launchRaft", actor: actor.id });
+    if (!state.trip?.atForge) continue;
+    assert.ok(!state.escape.over);
+    assert.ok(!events.some((e) => e.type === "gameOver"));
     assert.equal(countOf(actor, "dried"), 0, "supplies spent");
-    assert.ok(events.some((e) => e.type === "gameOver"));
+    run(state, 200);
+    assert.ok(state.trip.atForge, "still upriver");
     return;
   }
-  assert.fail("no successful voyage in seed range");
+  assert.fail("no successful crossing in seed range");
 });
 
-test("raft launch: failure washes back hurt or loses at sea", () => {
-  for (let seed = 20; seed < 80; seed++) {
+test("barge launch: a bad crossing soaks and hurts, and keeps them home", () => {
+  for (let seed = 20; seed < 120; seed++) {
     const { state, actor, raft } = raftReady(seed);
     state.step = stepWithWeather(seed, ["storm", "thunder", "rain"]);
     raft.hull = 40;
-    command(state, { kind: "launchRaft", actor: actor.id, boarded: [actor.id] });
-    if (state.escape.over && state.escape.ending?.via === "raft") continue;
-    if (actor.dead) {
-      assert.equal(actor.deathCause, "lost at sea");
-      assert.ok(state.escape.over);
-    } else {
-      assert.ok(actor.wet > 90, `washed back soaked (${actor.wet})`);
-      assert.ok(actor.injury >= 1);
-    }
+    command(state, { kind: "launchRaft", actor: actor.id });
+    if (state.trip?.atForge) continue;
+    assert.ok(!actor.dead);
+    assert.ok(actor.wet > 90, `soaked (${actor.wet})`);
+    assert.ok(actor.injury >= 1);
     return;
   }
-  assert.fail("no failed voyage in seed range");
+  assert.fail("no failed crossing in seed range");
 });
 
-test("raft launch: ambiguous boarding and consent refusal cost nothing", () => {
-  const state = createIslandState(21);
-  const actor = hero(state);
-  const [a, b] = crew(state) as [ActorState, ActorState];
-  placeOn(state, "S", true);
-  const raft = stand(state, "raft", 1, 0);
-  raft.size = 1; // room for two of three
-  for (const p of state.actors) { p.x = actor.x; p.y = actor.y; }
-  const refused = step(state, [{ kind: "launchRaft", actor: actor.id }]);
-  assert.ok(refused.some((e) => e.type === "commandRejected" &&
-    /room for 2 of 3/.test(e.reason)), "must choose who boards");
-  // A devoted-but-aggrieved companion in a storm refuses.
-  state.step = stepWithWeather(state.seed, ["storm", "thunder"]);
-  a.rel.grievance = 90; a.rel.bond = 5; a.mood = 5;
-  a.traits = ["cautious", "stubborn", "proud"];
-  actor.inv.dried = 2;
-  const before = countOf(actor, "dried");
-  let sawRefusal = false;
-  for (let i = 0; i < 6 && !sawRefusal; i++) {
-    const events = step(state, [{ kind: "launchRaft", actor: actor.id,
-      boarded: [actor.id, a.id] }]);
-    sawRefusal = events.some((e) => e.type === "commandRejected" &&
-      /refuses to sail/.test(e.reason));
-    if (!sawRefusal) { state.step += 1; actor.action = null; actor.order = null; }
-  }
-  assert.ok(sawRefusal, "consent can refuse a foul sea");
-  assert.equal(countOf(actor, "dried"), before, "refusal spends no supplies");
-  void b;
+test("barge launch: refused away from the barge", () => {
+  const { state, actor, raft } = raftReady(21);
+  raft.x += 8;
+  const events = step(state, [{ kind: "launchRaft", actor: actor.id }]);
+  assert.ok(events.some((e) => e.type === "commandRejected" && /barge is not here/.test(e.reason)));
+  assert.equal(countOf(actor, "dried"), 4);
 });
 
 test("dormant when nobody is left; promotion when a companion remains", () => {
@@ -306,7 +281,7 @@ test("save round-trip keeps escape, effects, drying and raft; old save backfills
 test("determinism: same seed and commands, same hash through an ending", () => {
   const play = (): number => {
     const { state, actor } = raftReady(27);
-    command(state, { kind: "launchRaft", actor: actor.id, boarded: [actor.id] });
+    command(state, { kind: "launchRaft", actor: actor.id });
     run(state, 500);
     return hashState(state);
   };
