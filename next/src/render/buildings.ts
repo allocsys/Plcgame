@@ -5,7 +5,7 @@
 import type { Point } from "./iso.ts";
 import { type Ctx, ell, line, poly } from "./paint.ts";
 import { drawCrop } from "./garden-crops.ts";
-import { drawForge, drawVillage } from "./village-art.ts";
+import { drawForge, drawGlass, drawVillage } from "./village-art.ts";
 
 type P = (dx: number, dy: number) => Point;
 const pt = (p: Point, s: number): P =>
@@ -334,7 +334,7 @@ function paintBuilding(
       return;
     case "storage": drawStore(x, p, s); return;
     case "firepit": drawFirepit(x, p, s, look.level ?? 1); return;
-    case "lookout": drawLookout(x, p, s); return;
+    case "lookout": drawLookout(x, p, s); if (look.species === "glass") drawGlass(x, p, s); return;
     case "garden": drawGarden(x, p, s, look); return;
     case "bench": drawBench(x, p, s); return;
     case "kiln": case "wellhouse": case "mill": drawVillage(x, p, s, t, kind); return;

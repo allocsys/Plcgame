@@ -5,6 +5,7 @@
 
 import { FIRE_BURN_STEPS } from "../rules/fire.ts";
 import type { SimState } from "../sim/state.ts";
+import { householdHas } from "../sim/village-tools.ts";
 import { drawAnimal } from "./animals.ts";
 import { drawDog, drawPredator, drawTrap } from "./creatures.ts";
 import { garmentDef } from "../rules/gear.ts";
@@ -81,7 +82,7 @@ export function buildDynamicItems(
     const p = toScreen(v, mx, my);
     const py = p.y - up(rows, Math.floor(mx), Math.floor(my));
     if (p.x + 30 * s < vp.x || p.x - 30 * s > vp.x + vp.width ||
-        py + 16 * s < vp.y || py - 44 * s > vp.y + vp.height) continue;
+        py + 16 * s < vp.y || py - 56 * s > vp.y + vp.height) continue;
     const band = plot.x + plot.y + plot.w - 1 + plot.h - 1;
     const behind = state.actors.some((a) => {
       if (a.dead || Math.floor(a.x) + Math.floor(a.y) >= band) return false;
@@ -91,10 +92,10 @@ export function buildDynamicItems(
     items.push({
       band,
       occlude: false,
-      rect: { x: p.x - 30 * s, y: py - 44 * s, width: 60 * s, height: 60 * s },
+      rect: { x: p.x - 30 * s, y: py - 56 * s, width: 60 * s, height: 72 * s },
       draw: () => {
         if (behind) x.globalAlpha = 0.4;
-        drawHouse(x, { x: p.x, y: py }, s, backingZoom, state.parasite.era.index, plot.chapel);
+        drawHouse(x, { x: p.x, y: py }, s, backingZoom, state.parasite.era.index, plot);
         if (behind) x.globalAlpha = 1;
       },
     });
@@ -150,7 +151,8 @@ export function buildDynamicItems(
         level: entity.level, planted: entity.plantedStep >= 0,
         ripe: entity.plantedStep >= 0 && state.step >= entity.doneStep,
         grain: entity.item === "grain",
-        looted: entity.looted, species: entity.species,
+        looted: entity.looted,
+        species: entity.kind === "lookout" && householdHas(state, "spyglass") ? "glass" : entity.species,
         drying: entity.kind === "rack" ? entity.drying.length : 0,
         dryingReady: entity.kind === "rack" &&
           entity.drying.some((b) => state.step >= b.doneStep),

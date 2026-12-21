@@ -611,7 +611,7 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 
 Numbers are first guesses and go through the balance run.
 
-**Look.** Brick and plaster houses with glazed windows, a tower on the chapel, a paved road from the well to the dock. Fields and river as in era 1.
+**Look.** Brick and plaster houses with glazed windows, a tower on the chapel, a paved road from the well to the dock (built in RN-4). Fields and river as in era 1.
 
 **Era change.** As at era 1: taint halved, village and known rungs kept. Arrivals stay at 1.5x.
 

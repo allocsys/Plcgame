@@ -5,6 +5,7 @@
 import { genVillage } from "../rules/village-gen.ts";
 import type { Rect, VillageLayout } from "../rules/village-gen.ts";
 import type { SimState } from "../sim/state.ts";
+import { householdHas } from "../sim/village-tools.ts";
 import type { Point } from "./iso.ts";
 import { type Ctx, ell, line, poly } from "./paint.ts";
 
@@ -51,6 +52,7 @@ export function chapelPlot(rows: readonly string[], layout: VillageLayout): Rect
 
 export interface Plot extends Rect {
   chapel?: boolean;
+  clock?: boolean; // the household's clock shows on the chapel tower
 }
 
 // Every scenery building of the home village in this era.
@@ -59,7 +61,8 @@ export function homeScenery(state: SimState): readonly Plot[] {
   if (!layout) return NONE;
   if (state.parasite.era.index < 1) return layout.houses;
   const chapel = chapelPlot(state.world.tiles, layout);
-  return chapel ? [...layout.houses, { ...chapel, chapel: true }] : layout.houses;
+  const clock = householdHas(state, "clock");
+  return chapel ? [...layout.houses, { ...chapel, chapel: true, clock }] : layout.houses;
 }
 
 // Early medieval: wattle walls under a steep thatch. p is the ground
@@ -132,22 +135,74 @@ export function paintChapel(x: Ctx, p: Point, s: number): void {
   line(x, q(-11.5, -wall - 18), q(-6.5, -wall - 18), "#e3d6b8", 1.4 * s);
 }
 
+// Renaissance (RN-4): brick ground floor, plaster above, glazed windows
+// and a chimney.
+export function paintBrickHouse(x: Ctx, p: Point, s: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  const wall = 18;
+  ell(x, p.x, p.y + 2 * s, 27 * s, 12 * s, "rgba(0,0,0,.28)");
+  poly(x, [q(-21, 0), q(0, 10.5), q(0, 10.5 - wall), q(-21, -wall)], "#eadfc4");
+  poly(x, [q(0, 10.5), q(21, 0), q(21, -wall), q(0, 10.5 - wall)], "#cbbd9e");
+  poly(x, [q(-21, 0), q(0, 10.5), q(0, 1.5), q(-21, -9)], "#a85440");
+  poly(x, [q(0, 10.5), q(21, 0), q(21, -9), q(0, 1.5)], "#8a4434");
+  for (const h of [3, 6]) {
+    line(x, q(-21, -h), q(0, 10.5 - h), "rgba(230,200,170,.45)", 0.6 * s);
+    line(x, q(0, 10.5 - h), q(21, -h), "rgba(230,200,170,.45)", 0.6 * s);
+  }
+  poly(x, [q(8, 6.5), q(13, 4), q(13, -4), q(10.5, -4), q(8, -1.5)], "#4a3220"); // door
+  for (const dx of [-17, -9, 15]) {
+    const base = 10.5 - Math.abs(dx) / 2 - 11;
+    const lean = dx < 0 ? 2 : -2;
+    poly(x, [q(dx - 2, base - lean / 2), q(dx + 2, base + lean / 2), q(dx + 2, base + lean / 2 - 5), q(dx - 2, base - lean / 2 - 5)], "#7fa8c4");
+    line(x, q(dx, base), q(dx, base - 5), "#f1ead8", 0.7 * s);
+  }
+  poly(x, [q(-24, -wall), q(0, -wall - 11), q(24, -wall), q(7, -34), q(-7, -41)], "#4f5665");
+  poly(x, [q(-24, -wall), q(0, 12 - wall), q(7, -34), q(-7, -41)], "#7a8294");
+  poly(x, [q(0, 12 - wall), q(24, -wall), q(7, -34)], "#656d7f");
+  line(x, q(-7, -41), q(7, -34), "#3c4250", 2 * s);
+  poly(x, [q(9, -29), q(13, -27), q(13, -40), q(9, -42)], "#8a4434"); // chimney
+}
+
+// Renaissance chapel: a bell tower stands at its side, with a clock face
+// once the household has a clock.
+export function paintTowerChapel(x: Ctx, p: Point, s: number, clock = false): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  paintChapel(x, p, s);
+  poly(x, [q(8, 3), q(16, 7), q(16, -34), q(8, -38)], "#b9b4a8");
+  poly(x, [q(16, 7), q(23, 3.5), q(23, -37.5), q(16, -34)], "#928d82");
+  poly(x, [q(10, -29), q(14, -27), q(14, -33), q(12, -35), q(10, -33)], "#2b2a30");
+  poly(x, [q(7, -38), q(15.5, -54), q(16, -34)], "#7a8294");
+  poly(x, [q(16, -34), q(15.5, -54), q(24, -38)], "#4f5665");
+  if (clock) {
+    ell(x, p.x + 12 * s, p.y - 18 * s, 3.4 * s, 4 * s, "#3c3428");
+    ell(x, p.x + 12 * s, p.y - 18 * s, 2.7 * s, 3.3 * s, "#f1ead8");
+    line(x, q(12, -18), q(12, -20.6), "#2b2a30", 0.7 * s);
+    line(x, q(12, -18), q(13.8, -17.1), "#2b2a30", 0.7 * s);
+  }
+}
+
 // Sprite box in world units around the footprint middle.
 const W = 60;
-const H = 60;
+const H = 70;
 const OX = 30;
-const OY = 44;
+const OY = 56;
 const sprites = new Map<string, HTMLCanvasElement>();
 
+const LOOKS = [paintHouse, paintTimberHouse, paintBrickHouse] as const;
+
 export function drawHouse(
-  x: Ctx, p: Point, s: number, bakeScale: number, era: number, chapel = false,
+  x: Ctx, p: Point, s: number, bakeScale: number, era: number, plot?: Plot,
 ): void {
-  const paint = chapel ? paintChapel : era >= 1 ? paintTimberHouse : paintHouse;
+  const level = Math.max(0, Math.min(2, era));
+  const chapel = !!plot?.chapel;
+  const paint = !chapel ? LOOKS[level]!
+    : level < 2 ? paintChapel
+    : (c: Ctx, at: Point, size: number): void => paintTowerChapel(c, at, size, plot?.clock);
   const bake = Math.min(4, Math.max(1, bakeScale));
-  const key = `${chapel ? "c" : era >= 1 ? 1 : 0}|${s.toFixed(2)}|${bake.toFixed(2)}`;
+  const key = `${level}|${chapel ? 1 : 0}|${plot?.clock ? 1 : 0}|${s.toFixed(2)}|${bake.toFixed(2)}`;
   let sprite = sprites.get(key);
   if (!sprite) {
-    if (sprites.size > 8) sprites.clear();
+    if (sprites.size > 12) sprites.clear();
     sprite = document.createElement("canvas");
     sprite.width = Math.ceil(W * s * bake);
     sprite.height = Math.ceil(H * s * bake);

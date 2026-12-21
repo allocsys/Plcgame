@@ -68,3 +68,11 @@ export function drawForge(x: Ctx, p: Point, s: number, t: number): void {
   poly(x, [q(3.4, -2.4), q(9.6, -2.4), q(8, -0.8), q(5, -0.8)], "#3b3f44");
   poly(x, [q(5.4, -0.8), q(7.6, -0.8), q(8.4, 3), q(4.6, 3)], "#2b2e32");
 }
+
+// The spyglass on the lookout platform (plan.md 20, RN-4).
+export function drawGlass(x: Ctx, p: Point, s: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  line(x, q(1, -21), q(1.5, -25), "#5a3d26", 1 * s);
+  line(x, q(-1.5, -24.4), q(6.5, -27), "#c9a045", 2.4 * s);
+  line(x, q(6, -26.8), q(8, -27.5), "#7fa8c4", 2.8 * s);
+}
