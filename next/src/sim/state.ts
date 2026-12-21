@@ -68,6 +68,13 @@ export interface NewcomerState {
 export interface WorldState {
   width: number; height: number; tiles: string[]; start: [number, number];
 }
+// The barge trip (sim/trip.ts): the map not in play waits here.
+export interface PlaceState {
+  world: WorldState; entities: EntityState[];
+}
+export interface TripState {
+  atForge: boolean; other: PlaceState;
+}
 export interface PlayerState {
   id: PlayerId; actorId: ActorId; companionIds: ActorId[];
 }
@@ -205,6 +212,7 @@ export interface SimState {
   // per-day call counters, all plain data (rules/beats.ts).
   director: DirectorState;
   escape: EscapeState;
+  trip?: TripState; // set by the first barge trip (sim/trip.ts)
   parasite: ParasiteState; // the voice itself: level, xp, taint; outlives any host (plan.md 8a)
   heroAuto?: boolean; heroAutoHold?: boolean; // #8 opt-in; hold: UI sets per frame while a menu is open (not saved)
   nextId: number;
