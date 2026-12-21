@@ -1,4 +1,4 @@
-// Escape HUD (S6-T1 part B): the raft-launch boarding panel and the end
+// Escape HUD (S6-T1 part B): the barge panel and the end
 // screen (the character-creation sheet moved to hud-character.ts). Models in
 // ui/escape-model.ts; this file only renders and sends
 // commands through the HUD callbacks.
@@ -21,9 +21,7 @@ export interface EscapePanel {
   update(state: SimState): void;
 }
 
-// Raft boarding panel. Selection is local UI state;
-// the launch command carries the chosen ids to the sim,
-// which re-validates everything (consent included).
+// The barge panel: shown while the host stands at the barge.
 export function createEscapePanel(
   heroId: () => number,
   onCommand: (command: Command) => void,
@@ -33,79 +31,30 @@ export function createEscapePanel(
   panel.hidden = true;
   root.append(panel);
   let signature = "";
-  let raftPick = new Set<number>();
-  let supplies = 4;
-
-  function candidateRow(
-    c: { id: number; name: string; hero: boolean; here: boolean },
-    pick: Set<number>, rebuild: () => void,
-  ): HTMLElement {
-    const row = el("div", "hud-row");
-    const label = `${pick.has(c.id) ? "☑" : "☐"} ${c.name}${c.hero ? " (you)" : ""}` +
-      (c.here ? "" : " — not here yet");
-    row.append(el("span", "hud-row-main", label));
-    const btn = el("button", "hud-row-btn", pick.has(c.id) ? "Stay" : "Board");
-    btn.type = "button";
-    btn.disabled = !c.here;
-    btn.addEventListener("click", () => {
-      if (pick.has(c.id)) pick.delete(c.id); else pick.add(c.id);
-      signature = "";
-      rebuild();
-    });
-    row.append(btn);
-    return row;
-  }
-
   let lastKey = "";
   function update(state: SimState): void {
-    const hero = state.actors[0];
-    if (!hero) return;
-    // Throttle: panel rebuild at most once a sim-second
-    // unless the escape state itself changed (perf gate).
-    const key = [Math.floor(state.step / 20), state.escape.over,
+    if (!state.actors[0]) return;
+    // Throttle: look again at most once a sim-second (perf gate).
+    const key = [Math.floor(state.step / 20), state.escape.over, state.trip?.atForge,
       state.entities.some((e) => e.kind === "raft")].join("|");
     if (key === lastKey) return;
     lastKey = key;
-    const model = escapeModel(state);
-    const sig = JSON.stringify([model.launch,
-      [...raftPick], supplies, state.escape.over]);
+    const launch = state.escape.over ? null : escapeModel(state).launch;
+    const sig = JSON.stringify(launch);
     if (sig === signature) return;
     signature = sig;
     panel.replaceChildren();
-    if (state.escape.over) { panel.hidden = true; return; }
-    if (model.launch && model.launch.candidates.some((c) => c.here)) {
-      panel.hidden = false;
-      if (state.heroAuto) {
-        panel.append(el("p", "hud-row-sub",
-          "He asks the voice who sails. He will not launch on his own."));
-      }
-      panel.append(el("p", "hud-empty",
-        `Raft ready: room ${model.launch.capacity}, odds ~${Math.round(model.launch.odds * 100)}% ` +
-        `(lost at sea ~${Math.round(model.launch.lostOdds * 100)}% if she fails), ` +
-        `${model.launch.supplies} supplies aboard. Who sails?`));
-      for (const c of model.launch.candidates) {
-        panel.append(candidateRow(c, raftPick, () => update(state)));
-      }
-      const row = el("div", "hud-row");
-      const sup = el("button", "hud-row-btn", `Supplies: ${supplies} of each`);
-      sup.type = "button";
-      sup.addEventListener("click", () => {
-        supplies = supplies === 4 ? 2 : supplies === 2 ? 0 : 4;
-        signature = "";
-        update(state);
-      });
-      const launch = el("button", "hud-row-btn", "Launch the raft");
-      launch.type = "button";
-      launch.disabled = raftPick.size === 0 || raftPick.size > model.launch.capacity;
-      launch.addEventListener("click", () => onCommand({
-        kind: "launchRaft", actor: heroId(),
-        boarded: [...raftPick], supplies,
-      }));
-      row.append(sup, launch);
-      panel.append(row);
-      return;
-    }
-    panel.hidden = true;
+    panel.hidden = !launch;
+    if (!launch) return;
+    panel.append(el("p", "hud-empty",
+      `Barge ready: odds ~${Math.round(launch.odds * 100)}%, ${launch.supplies} supplies to pack. ` +
+      "The whole household goes. A bad crossing costs cargo and health."));
+    const row = el("div", "hud-row");
+    const go = el("button", "hud-row-btn", launch.home ? "Sail home" : "Sail upriver");
+    go.type = "button";
+    go.addEventListener("click", () => onCommand({ kind: "launchRaft", actor: heroId() }));
+    row.append(go);
+    panel.append(row);
   }
   return { element: root, update };
 }
