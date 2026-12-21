@@ -81,20 +81,20 @@ export function buildDynamicItems(
     const p = toScreen(v, mx, my);
     const py = p.y - up(rows, Math.floor(mx), Math.floor(my));
     if (p.x + 30 * s < vp.x || p.x - 30 * s > vp.x + vp.width ||
-        py + 16 * s < vp.y || py - 40 * s > vp.y + vp.height) continue;
+        py + 16 * s < vp.y || py - 44 * s > vp.y + vp.height) continue;
     const band = plot.x + plot.y + plot.w - 1 + plot.h - 1;
     const behind = state.actors.some((a) => {
       if (a.dead || Math.floor(a.x) + Math.floor(a.y) >= band) return false;
       const at = toScreen(v, a.x, a.y);
-      return Math.abs(at.x - p.x) < 26 * s && at.y > py - 38 * s && at.y < py + 8 * s;
+      return Math.abs(at.x - p.x) < 26 * s && at.y > py - 40 * s && at.y < py + 8 * s;
     });
     items.push({
       band,
       occlude: false,
-      rect: { x: p.x - 30 * s, y: py - 40 * s, width: 60 * s, height: 56 * s },
+      rect: { x: p.x - 30 * s, y: py - 44 * s, width: 60 * s, height: 60 * s },
       draw: () => {
         if (behind) x.globalAlpha = 0.4;
-        drawHouse(x, { x: p.x, y: py }, s, backingZoom);
+        drawHouse(x, { x: p.x, y: py }, s, backingZoom, state.parasite.era.index);
         if (behind) x.globalAlpha = 1;
       },
     });
@@ -155,6 +155,7 @@ export function buildDynamicItems(
         dryingReady: entity.kind === "rack" &&
           entity.drying.some((b) => state.step >= b.doneStep),
         hull: entity.hull, size: entity.size,
+        roofed: entity.species === "well" && state.parasite.era.index >= 1,
       };
       items.push({
         band: Math.floor(entity.x) + Math.floor(entity.y),

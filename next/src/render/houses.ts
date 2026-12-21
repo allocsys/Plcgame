@@ -48,16 +48,47 @@ export function paintHouse(x: Ctx, p: Point, s: number): void {
   line(x, q(-8, -35), q(8, -27), "#6f5a30", 2 * s);
 }
 
+// High medieval (HM-2): taller plaster walls in a timber frame under a
+// steep tiled roof.
+export function paintTimberHouse(x: Ctx, p: Point, s: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  const wall = 17;
+  const beam = "#5a3d26";
+  ell(x, p.x, p.y + 2 * s, 27 * s, 12 * s, "rgba(0,0,0,.28)");
+  poly(x, [q(-21, 0), q(0, 10.5), q(0, 10.5 - wall), q(-21, -wall)], "#e3d6b8");
+  poly(x, [q(0, 10.5), q(21, 0), q(21, -wall), q(0, 10.5 - wall)], "#c2b496");
+  for (const dx of [-21, -14, -7, 0, 7, 14, 21]) {
+    const base = 10.5 - Math.abs(dx) / 2;
+    line(x, q(dx, base), q(dx, base - wall), beam, 1.2 * s);
+  }
+  for (const h of [0, 8.5, wall]) {
+    line(x, q(-21, -h), q(0, 10.5 - h), beam, 1.2 * s);
+    line(x, q(0, 10.5 - h), q(21, -h), beam, 1.2 * s);
+  }
+  line(x, q(-14, -5), q(-7, -5), beam, 1 * s); // braces
+  line(x, q(-14, 3.5 - 8.5), q(-7, 7 - wall), beam, 1 * s);
+  poly(x, [q(8, 6.5), q(13, 4), q(13, -5), q(8, -2.5)], "#4a3220"); // door
+  poly(x, [q(-18, -10), q(-16, -9), q(-16, -13), q(-18, -14)], "#2b2a30"); // window
+  poly(x, [q(-24, -wall), q(0, -wall - 12), q(24, -wall), q(7, -34), q(-7, -41)], "#7d3f30");
+  poly(x, [q(-24, -wall), q(0, 12 - wall), q(7, -34), q(-7, -41)], "#b35a42");
+  poly(x, [q(0, 12 - wall), q(24, -wall), q(7, -34)], "#984a37");
+  for (const k of [0.25, 0.5, 0.75]) {
+    line(x, q(-24 + 24 * k, -wall + 12 * k), q(-7 + 14 * k, -41 + 7 * k), "rgba(80,30,22,.5)", 0.8 * s);
+  }
+  line(x, q(-7, -41), q(7, -34), "#5d2c22", 2 * s);
+}
+
 // Sprite box in world units around the footprint middle.
 const W = 60;
-const H = 56;
+const H = 60;
 const OX = 30;
-const OY = 40;
+const OY = 44;
 const sprites = new Map<string, HTMLCanvasElement>();
 
-export function drawHouse(x: Ctx, p: Point, s: number, bakeScale: number): void {
+export function drawHouse(x: Ctx, p: Point, s: number, bakeScale: number, era: number): void {
+  const paint = era >= 1 ? paintTimberHouse : paintHouse;
   const bake = Math.min(4, Math.max(1, bakeScale));
-  const key = `${s.toFixed(2)}|${bake.toFixed(2)}`;
+  const key = `${era >= 1 ? 1 : 0}|${s.toFixed(2)}|${bake.toFixed(2)}`;
   let sprite = sprites.get(key);
   if (!sprite) {
     if (sprites.size > 8) sprites.clear();
@@ -65,9 +96,9 @@ export function drawHouse(x: Ctx, p: Point, s: number, bakeScale: number): void 
     sprite.width = Math.ceil(W * s * bake);
     sprite.height = Math.ceil(H * s * bake);
     const sx = sprite.getContext("2d");
-    if (!sx) { paintHouse(x, p, s); return; }
+    if (!sx) { paint(x, p, s); return; }
     sx.setTransform(bake, 0, 0, bake, 0, 0);
-    paintHouse(sx, { x: OX * s, y: OY * s }, s);
+    paint(sx, { x: OX * s, y: OY * s }, s);
     sprites.set(key, sprite);
   }
   x.drawImage(sprite, p.x - OX * s, p.y - OY * s, W * s, H * s);
