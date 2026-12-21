@@ -25,12 +25,13 @@ export interface EchoBank {
   skills: Partial<Record<EchoDomain, number>>; // banked xp per domain, 0..BANK_CAP
   seen: Partial<Record<EchoDomain, number>>; // the current host's skill xp when last counted
   host: number; // id of the host being counted, -1 for none yet
+  since: number; // step the voice first counted this host, -1 for none yet (PACE-AGE)
   food: ForageMemory; // what each food source gave the voice's hosts (ECHOES-2)
   foodAt: number; // step the host's food memory was last folded in
 }
 
 export function startEchoBank(): EchoBank {
-  return { skills: {}, seen: {}, host: -1, food: {}, foodAt: 0 };
+  return { skills: {}, seen: {}, host: -1, since: -1, food: {}, foodAt: 0 };
 }
 
 // Xp added to a bank of `bank` by a host's `delta` new skill xp. The share
@@ -75,6 +76,7 @@ export function cleanEchoBank(value: unknown): EchoBank {
     skills: cleanRecord(raw.skills, BANK_CAP),
     seen: cleanRecord(raw.seen, Number.MAX_SAFE_INTEGER),
     host: Math.max(-1, host),
+    since: typeof raw.since === "number" && Number.isFinite(raw.since) ? Math.max(-1, Math.floor(raw.since)) : -1,
     food: cleanMemory(raw.food),
     foodAt: typeof raw.foodAt === "number" && Number.isFinite(raw.foodAt) ? Math.max(0, raw.foodAt) : 0,
   };

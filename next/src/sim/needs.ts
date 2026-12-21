@@ -145,13 +145,14 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       }
     }
 
-    if (needs.hp <= 0) {
+    if (needs.hp <= 0 || actor.deathCause === "age") {
+      needs.hp = 0;
       actor.dead = true;
       actor.asleep = false;
       actor.collapseStepsLeft = 0;
       interruptAction(actor, "died", events);
       actor.order = null;
-      const cause = deathCause(needs, inputs);
+      const cause = actor.deathCause === "age" ? "age" : deathCause(needs, inputs);
       actor.deathCause = cause;
       events.push({ type: "actorDied", actor: actor.id, cause });
       continue;

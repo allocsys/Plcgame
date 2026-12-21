@@ -17,6 +17,7 @@ export function updateEchoBank(state: SimState): void {
   const echo = state.parasite.echo;
   if (echo.host !== host.id) {
     echo.host = host.id;
+    echo.since = state.step;
     echo.seen = {};
     for (const domain of ECHO_DOMAINS) echo.seen[domain] = host.skillXp[domain] ?? 0;
     return;

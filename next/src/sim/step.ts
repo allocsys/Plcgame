@@ -37,6 +37,7 @@ import { updateForagePonder } from "./forage-ponder.ts";
 import { updateForageLearn } from "./forage-learn.ts";
 import { updateWantLife } from "./want-life.ts";
 import { updateEchoBank } from "./echo-bank.ts";
+import { updateOldAge } from "./old-age.ts";
 import { updateLore } from "./lore.ts";
 import type { SimState } from "./state.ts";
 import { applyCommand, reject } from "./apply-command.ts";
@@ -74,6 +75,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateCamp(state, events);
   updateFires(state, events);
   updateSpoilage(state, events);
+  updateOldAge(state, events); // the voice wears its host out (PACE-AGE)
   updateNeeds(state, events);
   updateRelations(state, events);
   updatePartyCare(state, events);
