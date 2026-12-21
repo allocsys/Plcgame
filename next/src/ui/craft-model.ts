@@ -138,8 +138,8 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "collect", name: "Collect dried food", cost: {} },
     { recipe: "salt", name: "Boil seawater for salt", cost: {} },
     { recipe: "cure", name: "Salt raw food", cost: {} },
-    { recipe: "raft", name: "Raft (assemble or mend)", cost: { raftpart: 3 } },
-    { recipe: "enlarge", name: "Larger raft (room for three)",
+    { recipe: "raft", name: "Barge (assemble or mend)", cost: { raftpart: 3 } },
+    { recipe: "enlarge", name: "Larger barge (room for three)",
       cost: { raftpart: 2, rope: 1 } },
   ];
   entries.push(...buildEntries);
