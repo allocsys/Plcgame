@@ -51,6 +51,30 @@ export function rollDormantYears(seed: number, hosts: number): number {
   return between(mix(seed, 5000 + hosts), DORMANT_YEARS_MIN, DORMANT_YEARS_MAX);
 }
 
+// What the era card and the Log say (ERA-4). Era wording lives here.
+export const ERA_NAMES: readonly string[] = [
+  "Early Roman", "Late Roman", "Early medieval", "High medieval", "Renaissance",
+];
+// The last era the game moves into; later ones are not designed yet, and
+// generations only keep counting there.
+export const LAST_OPEN_ERA = 1;
+export const ERA_LINES: Readonly<Record<number, readonly string[]>> = {
+  1: [
+    "The voice slept in the ground while Rome became an empire.",
+    "Its roads run nearer now, and the tax man knows the village by name.",
+  ],
+};
+
+export function eraOver(era: EraState): boolean {
+  return era.index < LAST_OPEN_ERA && era.length > 0 && era.generation >= era.length;
+}
+
+// The long jump: the next era opens, its own count not yet begun.
+export function nextEra(era: EraState): EraState {
+  const index = era.index + 1;
+  return { index, generation: 0, length: 0, year: Math.max(era.year, ERA_START_YEAR[index] as number) };
+}
+
 export const yearLabel = (year: number): string =>
   year < 0 ? `${-year} BC` : `AD ${Math.max(1, year)}`;
 

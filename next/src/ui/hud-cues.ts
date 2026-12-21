@@ -5,6 +5,8 @@
 // look after a load only records a baseline, so a saved game never
 // replays old cues. DOM work is left to the callbacks.
 import { cueMark, cuesSince } from "./cue-model.ts";
+import { eraCardModel } from "./era-card-model.ts";
+import { showEraCard } from "./hud-era-card.ts";
 import type { CueMark } from "./cue-model.ts";
 import type { PulseTone } from "./hud-tabs.ts";
 import type { SimState } from "../sim/state.ts";
@@ -28,6 +30,10 @@ export function createCues(targets: CueTargets): Cues {
       mark = next;
       for (const cue of cues) {
         if (cue.kind === "thought") targets.tab(cue.tone);
+        else if (cue.kind === "era") {
+          const card = eraCardModel(state);
+          if (card) showEraCard(card);
+        }
         else if (cue.kind === "level") {
           targets.tab("level");
           targets.say(cue.line);
