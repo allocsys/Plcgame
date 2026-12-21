@@ -13,6 +13,7 @@ import { heldOf, poseFor } from "./action-poses.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
 import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
+import { drawHouse, homeHouses } from "./houses.ts";
 import { drawHero, drawNameTag, drawPartyDot, drawRing, drawTargetMarker } from "./figure.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
@@ -68,6 +69,35 @@ export function buildDynamicItems(
         draw: () => drawTargetMarker(x, { x: p.x, y: py }, s, t),
       });
     }
+  }
+  // Home village houses (scenery). One fades while someone is behind
+  // it; a building the player put on the plot takes its place.
+  for (const plot of homeHouses(state)) {
+    const taken = state.entities.some((e) => BUILDING_KIND_SET.has(e.kind) && e.kind !== "site" &&
+      e.x >= plot.x && e.x < plot.x + plot.w && e.y >= plot.y && e.y < plot.y + plot.h);
+    if (taken) continue;
+    const mx = plot.x + plot.w / 2;
+    const my = plot.y + plot.h / 2;
+    const p = toScreen(v, mx, my);
+    const py = p.y - up(rows, Math.floor(mx), Math.floor(my));
+    if (p.x + 30 * s < vp.x || p.x - 30 * s > vp.x + vp.width ||
+        py + 16 * s < vp.y || py - 40 * s > vp.y + vp.height) continue;
+    const band = plot.x + plot.y + plot.w - 1 + plot.h - 1;
+    const behind = state.actors.some((a) => {
+      if (a.dead || Math.floor(a.x) + Math.floor(a.y) >= band) return false;
+      const at = toScreen(v, a.x, a.y);
+      return Math.abs(at.x - p.x) < 26 * s && at.y > py - 38 * s && at.y < py + 8 * s;
+    });
+    items.push({
+      band,
+      occlude: false,
+      rect: { x: p.x - 30 * s, y: py - 40 * s, width: 60 * s, height: 56 * s },
+      draw: () => {
+        if (behind) x.globalAlpha = 0.4;
+        drawHouse(x, { x: p.x, y: py }, s, backingZoom);
+        if (behind) x.globalAlpha = 1;
+      },
+    });
   }
   // Campfires and ground items: the dynamic entities. Culled to the
   // viewport; everything else an entity can be is already painted
