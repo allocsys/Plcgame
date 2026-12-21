@@ -45,7 +45,7 @@ import { garmentDef } from "../rules/gear.ts";
 import {
   garmentMake, hasTool, toolChanceBonus, toolDef, toolPlentyBonus, useTool,
 } from "../rules/tools.ts";
-import { benchNear, fireLevelNear, kilnNear, millNear } from "./camp.ts";
+import { benchNear, fireLevelNear, kilnNear, millNear, SMITH_REFUSAL, SMITH_WORK, smithNear } from "./camp.ts";
 import { BUILD_EFFECTS } from "./effects-build.ts";
 import { ESCAPE_EFFECTS } from "./effects-escape.ts";
 import { STORES_EFFECTS } from "./effects-stores.ts";
@@ -116,7 +116,8 @@ const make: ActionEffect = (state, actor, action, events) => {
   const tool = toolDef(item);
   if (tool) {
     if (hasTool(actor.tools, item)) return fail(actor, action, events, `You already have a ${tool.name}.`);
-    if (tool.bench && !benchNear(state, actor)) {
+    if (SMITH_WORK.has(item) && !smithNear(state, actor)) return fail(actor, action, events, SMITH_REFUSAL);
+    if (!SMITH_WORK.has(item) && tool.bench && !benchNear(state, actor)) {
       return fail(actor, action, events, `A ${tool.name} needs a workbench: stand at one to make it.`);
     }
     for (const [m, n] of Object.entries(tool.make)) {
@@ -155,10 +156,11 @@ const make: ActionEffect = (state, actor, action, events) => {
   }
   const def = itemDef(item);
   if (!def?.make) return fail(actor, action, events, "You do not know what to make.");
-  if (def.bench && !benchNear(state, actor)) {
+  if (SMITH_WORK.has(item) && !smithNear(state, actor)) return fail(actor, action, events, SMITH_REFUSAL);
+  if (!SMITH_WORK.has(item) && def.bench && !benchNear(state, actor)) {
     return fail(actor, action, events, `${def.name} needs a workbench: stand at one to make it.`);
   }
-  if (def.kiln && !kilnNear(state, actor)) {
+  if (!SMITH_WORK.has(item) && def.kiln && !kilnNear(state, actor)) {
     return fail(actor, action, events, `${def.name} is fired in a kiln: stand at one to make it.`);
   }
   if (def.mill && !millNear(state, actor)) {
