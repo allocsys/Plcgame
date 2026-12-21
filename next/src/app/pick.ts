@@ -78,7 +78,7 @@ const KIND_NAMES: Record<string, string> = {
   trap: "Trap", dog: "Dog", shelter: "Shelter", rack: "Drying rack",
   storage: "Storage pit", firepit: "Firepit", lookout: "Lookout",
   garden: "Garden plot", bench: "Workbench", kiln: "Kiln", wellhouse: "Well-house", site: "Found place",
-  bed: "Bed of leaves", raft: "Raft",
+  bed: "Bed of leaves", raft: "Barge",
 };
 
 // The tap wheel for a thing: its actions (obvious first), each
