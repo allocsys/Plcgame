@@ -363,6 +363,11 @@ function parseSaveInner(text: string): LoadResult {
   for (const k of ["ending", "over"]) delete (esc as unknown as Record<string, unknown>)[k];
   for (const a of state.actors) if (a.fate === "rescued") a.fate = "";
   delete (esc as { raftNo?: unknown }).raftNo; // boarding refusals are gone
+  // Barge parts became rung 7: a save that already has them knows how.
+  const host = state.actors[0];
+  const hasBarge = state.entities.some((e) => e.kind === "raft") ||
+    state.actors.some((a) => (a.inv.raftpart ?? 0) > 0);
+  if (host && hasBarge && !host.mind.known.includes("raftpart")) host.mind.known.push("raftpart");
   if (!hadEscape) {
     const hero = state.actors[0];
     const facts: Record<string, number> = {};
