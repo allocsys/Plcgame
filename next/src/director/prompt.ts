@@ -24,7 +24,7 @@ export interface DirectorPrompt {
 }
 
 const SYSTEM = [
-  "You are the story director of a Roman village survival game. The game ENGINE",
+  "You are the story director of an early medieval village survival game. The game ENGINE",
   "owns the map, the clock, every number and every outcome. You never set",
   "numbers, grant items directly, move anyone, or decide what happens --",
   "you propose a small batch of story beats and the engine validates each",
