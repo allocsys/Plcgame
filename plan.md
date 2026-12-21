@@ -575,3 +575,26 @@ ERA-1 to ERA-4 are the minimum for the first era change to play.
 **Open.** Whether the household can ever have its own smith, and whether home keeps running while the party is away.
 
 **Order.** Map generator (done, rules/forge-gen.ts), barge voyage, smith gate for iron (together, so iron stays obtainable), then removal of the end screen and `escape.over` (all done).
+
+## 19. High medieval visuals (PROPOSED 2026-12-22, awaiting user approval)
+
+**Gap.** The home village draws no houses: `layout.houses` is used only by the forge village (`sim/trip.ts`). So an era change has little to change.
+
+**Proposal.** One `look` value from `era.index`, read by the renderer. Scenery only: no new sim state, no new warmth, storage or collision, no change to saves or balance.
+
+| Thing | Era 0, early medieval | Era 1, high medieval |
+|---|---|---|
+| Houses | low, thatch, wattle walls | taller, timber frame, steep tiled or thatched roof |
+| Well | stone ring | stone ring with a small roof |
+| Landmark | none | a small stone chapel near the well |
+| Fields | plain plots | long ploughed strips |
+| Roads | dirt | cobbles around the well only |
+
+**Steps (one PR each).**
+1. **HM-1** draw the houses at home for era 0, derived from `genVillage(seed)`.
+2. **HM-2** the era 1 house and well look; the static cache key includes the era.
+3. **HM-3** chapel, field strips, cobbles.
+
+**Rules.** Canvas shapes as in `render/village-art.ts`, no image files. The perf gate must pass on every step. People behind a house stay visible (`render/occlusion.ts`).
+
+**Open for the user.** Whether scenery houses are enough (**Rec:** yes for now), and whether the chapel fits the setting (**Rec:** yes; no daimon rules attach to it).
