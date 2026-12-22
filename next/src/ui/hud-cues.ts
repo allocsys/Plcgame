@@ -6,7 +6,9 @@
 // replays old cues. DOM work is left to the callbacks.
 import { cueMark, cuesSince } from "./cue-model.ts";
 import { eraCardModel } from "./era-card-model.ts";
+import { gainLine, gainWatch } from "./gain-model.ts";
 import { showEraCard } from "./hud-era-card.ts";
+import type { GainWatch } from "./gain-model.ts";
 import type { CueMark } from "./cue-model.ts";
 import type { PulseTone } from "./hud-tabs.ts";
 import type { SimState } from "../sim/state.ts";
@@ -23,8 +25,12 @@ export interface Cues {
 
 export function createCues(targets: CueTargets): Cues {
   let mark: CueMark | null = null;
+  let watch: GainWatch | null = null;
   return {
     update(state) {
+      watch ??= gainWatch(state);
+      const gained = gainLine(watch, state);
+      if (gained) targets.say(gained);
       const next = cueMark(state);
       const cues = mark ? cuesSince(mark, state) : [];
       mark = next;
