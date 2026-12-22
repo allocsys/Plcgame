@@ -51,12 +51,7 @@
 .hud-vitals-fill { stroke: #8fbf6f; }
 .hud-vitals-fill[data-state="low"],
 .hud-vitals-fill[data-state="critical"] { stroke: #e05a4a; }
-.hud-vitals-core {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: rgba(232, 217, 181, 0.85);
-}
+.hud-vitals-mark { font-size: 11px; text-anchor: middle; dominant-baseline: central; }
 .hud-needs {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 72px);

@@ -142,6 +142,7 @@ function detail(
     why.hidden = !explained.has(row.id);
   });
   box.append(doing, why);
+  if (row.queue.length) box.append(grid([wide("Clear queue", { kind: "clearQueue", actor: row.id })]));
   if (row.reaction) box.append(el("p", "hud-party-reaction", row.reaction));
   if (row.counter) {
     box.append(grid([wide(`Accept counter: ${row.counter}`, { kind: "acceptCounter", actor: row.id })]));
