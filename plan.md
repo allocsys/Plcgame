@@ -623,3 +623,26 @@ Numbers are first guesses and go through the balance run.
 3. After era 2, do generations just keep counting, as they do now after era 1? **Rec:** yes.
 
 **Unaided ideas (2026-12-22, user).** A rung tied to an era (plough, spyglass, clock, press) counts its unaided day from the day that era opened, not from the start of the game. A skilled host can still work one out sooner from closeness.
+
+## 21. The game does not feel like a game (findings 2026-12-22; proposals NOT APPROVED, nothing built)
+
+User: "The game doesn't feel like a game really." First look only: about a minute of headless play at phone size (seed 7, no taps in the world) plus a read of this plan. Not a full playtest.
+
+### Findings
+
+1. **No goal.** The rescue and end screen were removed, and nothing seen on screen says what the player is working toward.
+2. **The player is not needed.** By design (section 2) he must survive and progress with no nudges. He chopped wood and fetched water unprompted.
+3. **The player's tools are invisible.** We are a voice in his head, but the screen reads as a village sim. Apart from the tap hint, the only gauge is an unlabelled ring.
+4. **Slow and quiet.** At x1, about 50 seconds moved the clock just over an hour, with little happening.
+5. **Muddled opening.** A long form (role, stats, traits) comes before anything happens.
+6. **Leftover island text.** "Who washes ashore?" and "Wash ashore" (`ui/hud-character.ts`), "Luck at the shore" (`director/fallback.ts`), and a note about old turn-based saves on the start screen.
+
+### Proposals
+
+Findings 1 and 2 are the main problem; more eras or art will not fix them.
+
+1. Always show one clear ambition with a deadline (e.g. get him to build a kiln before winter).
+2. Make him stall or choose badly at key moments, so a nudge changes the outcome.
+3. Show each nudge's result at once: whether he took it, what it cost, what was gained.
+
+Next step: a short design for user approval, starting with the goal.
