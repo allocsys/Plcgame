@@ -21,10 +21,14 @@ test("cues: an answered thought pulses with its tone", () => {
   const state = createState(1);
   const mark = cueMark(state);
   state.parasite.log.push({ step: 5, kind: "go", detail: null, outcome: "refused", text: "No." });
-  assert.deepEqual(cuesSince(mark, state), [{ kind: "thought", tone: "bad" }]);
+  assert.deepEqual(cuesSince(mark, state), [{ kind: "thought", tone: "bad", line: "He turns it down." }]);
   const next = cueMark(state);
   state.parasite.log.push({ step: 9, kind: "make", detail: "rope", outcome: "taken", text: "Yes." });
-  assert.deepEqual(cuesSince(next, state), [{ kind: "thought", tone: "good" }]);
+  hero(state).mind.strain += 5;
+  hero(state).mind.suspicion += 1;
+  assert.deepEqual(cuesSince(next, state), [{
+    kind: "thought", tone: "good", line: "He takes the thought: it strains his head and he grows warier.",
+  }]);
 });
 
 test("cues: a level-up gets a line", () => {
