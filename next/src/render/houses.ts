@@ -221,7 +221,7 @@ export function drawHouse(
     : !chapel ? LOOKS[level]!
     : level < 2 ? paintChapel
     : (c: Ctx, at: Point, size: number): void => paintTowerChapel(c, at, size, plot?.clock);
-  const bake = Math.min(4, Math.max(1, bakeScale));
+  const bake = Math.min(4, Math.max(1, Math.ceil(bakeScale * 2) / 2));
   const key = `${level}|${chapel ? 1 : 0}|${plot?.clock ? 1 : 0}|${plot?.press ? 1 : 0}|${s.toFixed(2)}|${bake.toFixed(2)}`;
   let sprite = sprites.get(key);
   if (!sprite) {

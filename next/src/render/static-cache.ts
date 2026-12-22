@@ -40,9 +40,14 @@ export type MakeCanvas = (width: number, height: number) => HTMLCanvasElement;
 // (nearest 1/8 octave, from scene.js) forced a filtered blit every frame,
 // which software canvas raster pays for per pixel. Rebuilds during a pinch
 // are avoided by the renderer's settle policy, not by bucketing.
-export function layerScaleFor(want: number): number {
+// The whole island is one canvas, so its size is capped: at scale 4 it
+// was ~14 MP (55 MB) per copy and pinching in could hang a phone.
+export const MAX_SCENE_PIXELS = 10e6;
+
+export function layerScaleFor(want: number, world?: { width: number; height: number }): number {
   const w = Number.isFinite(want) && want > 0 ? want : 1;
-  return Math.min(4, Math.max(0.25, w));
+  const max = world ? Math.min(4, Math.sqrt(MAX_SCENE_PIXELS / (world.width * world.height))) : 4;
+  return Math.min(max, Math.max(0.25, w));
 }
 
 // Paint every tile once into its band and once into the scene, in painter

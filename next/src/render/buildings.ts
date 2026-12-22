@@ -366,7 +366,7 @@ export function drawBuilding(
   // Only pennant (shelter)/bubble (site) move; still kinds keep
   // one sprite. Bake at backing resolution: 1:1 blit, no resample.
   const phase = kind === "shelter" || kind === "site" ? Math.floor(t * 2) % 4 : 0;
-  const bake = Math.min(4, Math.max(1, bakeScale));
+  const bake = Math.min(4, Math.max(1, Math.ceil(bakeScale * 2) / 2));
   const key = [kind, look.hut ? 1 : 0, look.cap ?? 1, look.ins ?? 0,
     look.level ?? 0, look.planted ? 1 : 0, look.ripe ? 1 : 0, look.grain ? 1 : 0,
     look.looted ? 1 : 0, look.species ?? "", look.drying ?? 0,
