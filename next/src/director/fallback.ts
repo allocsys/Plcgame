@@ -61,7 +61,7 @@ function dawnBatch(summary: DirectorSummary, rolls: number[]): BeatBatch {
     beats.push({
       kind: "resourceWindfall", trigger: { kind: "now" },
       params: { item: summary.season === "winter" ? "fish" : "berries", count: 3 },
-      narration: "Luck at the shore: food within reach, as if left there.",
+      narration: "Luck by the house: food within reach, as if left there.",
     });
   } else {
     const species = pick(MIGRATION_BY_SEASON[summary.season] ?? ["deer"], rPick);

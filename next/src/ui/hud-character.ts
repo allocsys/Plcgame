@@ -27,13 +27,12 @@ export function createCreationSheet(
   const root = el("div", "hud-create");
   root.hidden = true;
   const sheet = defaultSheet();
+  let custom = false; // stats and traits stay folded until asked for
   function render(): void {
     const model = sheetModel(sheet);
     root.replaceChildren();
     const card = el("div", "hud-end-card hud-create-card");
-    card.append(el("h2", "hud-end-title", "Who washes ashore?"));
-    card.append(el("p", "hud-empty",
-      "The new real-time game — saves from the old turn-based game don't carry over."));
+    card.append(el("h2", "hud-end-title", "Whose head do you live in?"));
     const name = el("input", "hud-seed");
     name.placeholder = "Name";
     name.value = sheet.name;
@@ -59,7 +58,11 @@ export function createCreationSheet(
     }
     bg.addEventListener("change", () => { sheet.background = bg.value; });
     card.append(name, age, bg);
-    card.append(el("p", "hud-empty",
+    const more = el("details", "");
+    more.open = custom;
+    more.addEventListener("toggle", () => { custom = more.open; });
+    more.append(el("summary", "hud-empty", "Change stats and traits"));
+    more.append(el("p", "hud-empty",
       `Points left: ${model.pointsLeft} (a stat step up costs 2, down buys 2 back)`));
     for (const [key, info] of Object.entries(STAT_INFO)) {
       const k = key as keyof CharacterSheet["stats"];
@@ -74,7 +77,7 @@ export function createCreationSheet(
       up.disabled = sheet.stats[k] >= 5;
       up.addEventListener("click", () => { sheet.stats[k] += 1; render(); });
       row.append(down, up);
-      card.append(row);
+      more.append(row);
     }
     for (const [key, info] of Object.entries(TRAIT_INFO)) {
       const row = el("div", "hud-row");
@@ -89,11 +92,12 @@ export function createCreationSheet(
         render();
       });
       row.append(btn);
-      card.append(row);
+      more.append(row);
     }
+    card.append(more);
     if (model.problem) card.append(el("p", "hud-empty", model.problem));
     const row = el("div", "hud-row");
-    const start = el("button", "hud-row-btn", "Wash ashore");
+    const start = el("button", "hud-row-btn", "Begin");
     start.type = "button";
     start.disabled = model.problem !== null;
     start.addEventListener("click", () => { root.hidden = true; onDone({ ...sheet }); });
