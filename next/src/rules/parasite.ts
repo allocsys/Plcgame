@@ -27,6 +27,8 @@ import { cleanRival, startRival } from "./rival.ts";
 import type { RivalState } from "./rival.ts";
 import { cleanLore, startLore } from "./lore.ts";
 import type { Lore } from "./lore.ts";
+import { cleanCrossroads, startCrossroads } from "./crossroads.ts";
+import type { Crossroads } from "./crossroads.ts";
 import { cleanThoughtLog } from "./thought-log.ts";
 import type { ThoughtEntry } from "./thought-log.ts";
 import { cleanToneAt, toneOf } from "./tone.ts";
@@ -93,10 +95,11 @@ export interface ParasiteState {
   log: ThoughtEntry[]; // the last thoughts sent and what became of them, oldest first (PUI-3)
   lore: Lore; // sightings per thing the host has handled; what the voice knows (CRAFT-UNKNOWN-2)
   era: EraState; // the era, its host generations and label year (ERA-1)
+  crossroads: Crossroads; // the moment he leans to the worse choice (FEEL-CHOICE)
 }
 
 export function startParasite(): ParasiteState {
-  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false, difficulty: DEFAULT_DIFFICULTY, echo: startEchoBank(), log: [], lore: startLore(), era: startEra() };
+  return { level: 1, xp: 0, taint: { corruption: 0, resentment: 0 }, hosts: 1, adrift: null, memory: [], focus: focusCap(1), tone: null, toneAt: 1, lastSign: null, lastDream: null, dreams: 0, overshadow: null, lastOvershadow: null, fedDay: 0, fedCount: 0, debt: 0, sour: 0, ask: null, askDay: -1, dog: startDogThread(), branches: startBranches(), rival: startRival(), purger: startPurger(), guided: false, taught: false, difficulty: DEFAULT_DIFFICULTY, echo: startEchoBank(), log: [], lore: startLore(), era: startEra(), crossroads: startCrossroads() };
 }
 
 // What each level gives (plan.md 8a). Small steps: every multiplier is
@@ -243,6 +246,7 @@ export function cleanParasite(value: unknown): ParasiteState {
     log: cleanThoughtLog(raw.log),
     lore: cleanLore(raw.lore),
     era: cleanEra(raw.era),
+    crossroads: cleanCrossroads(raw.crossroads),
     xp,
     taint: {
       corruption: clamp(num(taint.corruption, 0), 0, 100),

@@ -173,7 +173,9 @@ export function threatPass(state: SimState, actor: ActorState, jobs: Job[], isHe
       if (logs) extra.push(logs);
     }
   }
-  return extra.length ? [...kept, ...extra] : kept;
+  const all = extra.length ? [...kept, ...extra] : kept;
+  // A crossroads (FEEL-CHOICE): the host leaves the wood alone unless told.
+  return isHero && state.parasite.crossroads.live ? all.filter((j) => j.ordered || j.act !== "chop") : all;
 }
 
 // One camp line the step a threat starts: the storm warning window opens,

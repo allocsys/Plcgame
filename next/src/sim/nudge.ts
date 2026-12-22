@@ -38,6 +38,8 @@ import { ensureWants, wantFit } from "./wants.ts";
 import { carrierCount, earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import { logThought } from "./thought-log.ts";
+import { turnsHim } from "./crossroads.ts";
+import { TURN_ACCEPT, TURN_STRAIN } from "../rules/crossroads.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { findEntity, livingParty } from "./state.ts";
 import { craftAction, useAction } from "./validate.ts";
@@ -211,14 +213,15 @@ export function applyNudge(
   const pooled = others > 0 && spendFocus(state.parasite, POOL_FOCUS) ? poolExtra(others) : 0;
   const bonus = toneAccept(state.parasite.tone, fit, actor.stats.will) + (dreaming ? DREAM_ACCEPT : 0)
     + poolAccept(pooled) * effectsOf(state.parasite.branches, state.parasite.level).pool;
-  const chance = base > 0 ? Math.min(0.95, base + bonus) : 0;
+  const turning = turnsHim(state, actor, act);
+  const chance = base > 0 ? Math.min(0.95, base + bonus + (turning ? TURN_ACCEPT : 0)) : 0;
   const sus = lesson ? 0 : dreaming ? DREAM_SUSPICION : 1; // half the suspicion in a dream, none in the lesson
   const roll = sure || lesson ? 0 : nextFloat(state); // a collection or the lesson takes no roll
   const asked = !sure && isAsking(state, actor); // he asked: our answer is a favor, no strain
   const idea = ideaOf(act);
   const cost = nudgeCost(c.nudge, fit, mind.strain) * PATH_STRAIN[mind.path]
     * nudgeCostFactor(state.parasite, fit, idea) * nudgeUpkeep(carrierCount(state))
-    * echoStrain(state, actor, act)
+    * echoStrain(state, actor, act) * (turning ? TURN_STRAIN : 1)
     * (dreaming ? DREAM_STRAIN : 1) * (asked ? 0 : 1) * poolSplit(pooled)
     * (lesson ? 0 : paceFactor(voice.guided, state.step));
   const lag = nudgeLagSteps(mind.strain, stage);
@@ -242,6 +245,7 @@ export function applyNudge(
   } else {
     addStrain(mind, answer === "defer" ? cost / 2 : cost);
     if (answer === "accept") {
+      if (turning) state.parasite.crossroads.live = false;
       mind.discovery.helped = helpedAfter(mind.discovery.helped, fit);
       earnXp(state, nudgeXp(fit), events); // a thought he took as his own
       remember(state.parasite, idea);
