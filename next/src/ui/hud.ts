@@ -23,6 +23,7 @@ import { renderJournal, statusLines } from "./hud-director.ts";
 import { renderMenuSheet } from "./hud-menu.ts";
 import { createTabs } from "./hud-tabs.ts";
 import { createCues } from "./hud-cues.ts";
+import { createGoalPill } from "./hud-goal.ts";
 import { renderVoiceSheet } from "./hud-voice.ts";
 import { voiceModel } from "./voice-model.ts";
 import { hostModel } from "./host-model.ts";
@@ -207,6 +208,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const tabs = createTabs(SHEETS, (name) =>
     openSheet(sheet === name ? null : (name as SheetName)));
 
+  const goalPill = createGoalPill();
   const cues = createCues({
     tab: (tone, name = "voice") => tabs.pulse(name, tone), eye: () => mind.pulse(),
     say: (line) => { feed = pushMessage(feed, line); },
@@ -222,7 +224,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     else if (item.sheet) openSheet(item.sheet);
     else if (item.brain && lastState) brain.open(lastState);
   });
-  root.append(top, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, tutorial.element,
+  root.append(top, goalPill.element, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, tutorial.element,
     actionRow, sheetEl, tabs.element, wheel.element, brain.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
@@ -370,7 +372,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     const lesson = tutorial.update(state, sheet !== null || wheel.isOpen || brain.isOpen);
     tabs.setCue("voice", lesson === "tone");
     tabs.setBadge("party", partyAlert(state));
-    cues.update(state);
+    cues.update(state), goalPill.update(state);
     if (sheet) renderSheet(state);
   }
 
