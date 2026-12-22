@@ -1,3 +1,4 @@
+import { updateCrossroads } from "./crossroads.ts";
 import { updateActions } from "./actions.ts";
 import { updateAnimals } from "./animals.ts";
 import { updateFires } from "./fire.ts";
@@ -91,6 +92,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
   updateRival(state, events); // another voice, if the player allowed it (P7g-1)
   updatePurger(state, events); // a keen companion hunts the carriers (P7g-2)
+  updateCrossroads(state, events); // he leans to the worse choice (FEEL-CHOICE)
   updateGoal(state, events); // the ambition on screen (FEEL-GOAL)
   updateLesson(state, events); // a guided new game hints at nudging until the first lands (P8-1)
   updateAdrift(state, events); // host dead: the voice drifts and may leap (P7b-3)
