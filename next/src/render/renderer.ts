@@ -306,7 +306,7 @@ export class Renderer {
       this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
       return;
     }
-    const scale = layerScaleFor(raise.ratio * zoom);
+    const scale = layerScaleFor(raise.ratio * zoom, v);
     const key = `${this.geometry(v, rows)}|${scale}`;
     if (this.spare?.cache.key === key) {
       this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
@@ -332,8 +332,9 @@ export class Renderer {
       const warm = raise.warm;
       if (!warm || !warm.warm(this.makeCanvas, raise.built, tint, 2)) return;
       const done = raise.built;
+      const zoomOnly = raise.ratio === this.pixelRatio; // then free the old copy
       this.resize(this.cssWidth, this.cssHeight, this.basePixelRatio);
-      this.spare = this.layers(this.cache);
+      this.spare = zoomOnly ? null : this.layers(this.cache);
       this.cache = done;
       this.tint = warm;
       this.lastBackingZoom = raise.ratio * zoom;
@@ -346,9 +347,7 @@ export class Renderer {
     }
   }
 
-  private layers(cache: BandCache): Layers {
-    return { cache, tint: this.tint };
-  }
+  private layers(cache: BandCache): Layers { return { cache, tint: this.tint }; }
 
   // Exchange the current layers with the spare ones.
   private swapSpare(): BandCache {
@@ -368,21 +367,23 @@ export class Renderer {
   }
 
   private ensureCache(v: IsoView, rows: string[], backingZoom: number): BandCache | null {
-    // Settle policy: during a pinch keep the stale scale until
-    // the zoom is stable for a few frames.
     if (backingZoom === this.lastBackingZoom) this.stableZoomFrames += 1;
     else {
       this.lastBackingZoom = backingZoom;
       this.stableZoomFrames = 0;
     }
+    // While the zoom moves, drop a rebuild that is for zoom alone.
+    if (this.stableZoomFrames === 0 && this.raise?.ratio === this.pixelRatio) this.raise = null;
     const geometry = this.geometry(v, rows);
-    if (this.cache && this.cache.key.startsWith(`${geometry}|`)) {
-      const drift = Math.abs(this.cache.scale / layerScaleFor(backingZoom) - 1);
-      if (drift < 1e-9) return this.cache;
-      if (drift <= 0.08 && this.stableZoomFrames < 15) return this.cache;
-    }
-    const scale = layerScaleFor(backingZoom);
+    const scale = layerScaleFor(backingZoom, v);
+    const current = this.cache?.key.startsWith(`${geometry}|`) ? this.cache : null;
+    if (current?.scale === scale) return current;
     if (this.spare?.cache.key === `${geometry}|${scale}`) return this.swapSpare();
+    if (current) {
+      // Stretch the old picture during a pinch, then rebuild a slice a frame.
+      if (this.stableZoomFrames >= 15) this.raise ??= { ratio: this.pixelRatio };
+      return current;
+    }
     this.spare = null;
     try {
       this.cache = buildStaticCache(this.makeCanvas, v, rows, `${geometry}|${scale}`, scale, this.grove.trees.lookup);
