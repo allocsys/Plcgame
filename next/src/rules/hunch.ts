@@ -96,6 +96,12 @@ export function discoversUnaided(recipe: string, close: number, day: number): bo
   return !!def && (close >= NATURAL_AT || day >= def.day);
 }
 
+// The day count the unaided check uses: a rung of the current era waits
+// from that era's opening, older ones from the start of the game.
+export function waitedDays(recipe: string, day: number, era: number, since = 0): number {
+  return (gatedDef(recipe)?.era ?? 0) === era ? day - since : day;
+}
+
 // Whether the recipe it waits on (if any) is already known.
 export function prerequisiteKnown(recipe: string, known: readonly string[]): boolean {
   const after = gatedDef(recipe)?.after;

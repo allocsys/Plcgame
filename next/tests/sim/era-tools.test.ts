@@ -1,7 +1,10 @@
 // Renaissance rungs (plan.md 20, RN-2): the spyglass and the clock.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HUNCH_SUSPICION, hunchSuspicion, plantable } from "../../src/rules/hunch.ts";
+import { cleanEra } from "../../src/rules/era.ts";
+import { HUNCH_SUSPICION, discoversUnaided, hunchSuspicion, plantable, waitedDays } from "../../src/rules/hunch.ts";
+import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
+import { countGeneration } from "../../src/sim/era.ts";
 import { createState } from "../../src/sim/state.ts";
 import { CLOCK_SHARE, clockShare, householdHas } from "../../src/sim/village-tools.ts";
 
@@ -30,4 +33,22 @@ test("the press waits on the clock and halves what a planted idea raises", () =>
   assert.ok(plantable(["kiln", "iron", "ironaxe", "clock"], 2).includes("press"));
   assert.ok(hunchSuspicion(true) < hunchSuspicion(false));
   assert.equal(hunchSuspicion(false), HUNCH_SUSPICION);
+});
+
+test("a new era's rungs wait from its opening day", () => {
+  assert.equal(waitedDays("press", 200, 2, 190), 10);
+  assert.equal(waitedDays("plough", 200, 2, 190), 200);
+  assert.equal(waitedDays("hoe", 200, 2, 190), 200);
+  assert.ok(!discoversUnaided("press", 0.1, waitedDays("press", 200, 2, 190)));
+  assert.ok(discoversUnaided("press", 0.1, waitedDays("press", 235, 2, 190)));
+  assert.equal(cleanEra({ index: 2, since: 190 }).since, 190);
+
+  const state = createState(7);
+  state.step = 100 * STEPS_PER_DAY;
+  state.parasite.era.length = 3;
+  state.parasite.era.generation = 2;
+  const hero = state.actors[0]!;
+  hero.dead = true;
+  countGeneration(state, hero, []);
+  assert.equal(state.parasite.era.since, 100);
 });

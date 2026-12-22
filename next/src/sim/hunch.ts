@@ -2,7 +2,7 @@
 // cannot make a gated recipe until he has thought of it, either from a
 // Hunch nudge (sim/revelation.ts) or unaided at noon (below). Direct
 // commands in tests (heroAuto off) and companions are never gated.
-import { GATED_RECIPES, closeness, discoversUnaided, eraReached, gatedDef, prerequisiteKnown } from "../rules/hunch.ts";
+import { GATED_RECIPES, closeness, discoversUnaided, eraReached, gatedDef, prerequisiteKnown, waitedDays } from "../rules/hunch.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -23,7 +23,8 @@ export function discoverDaily(state: SimState, hero: ActorState, events: SimEven
     if (!prerequisiteKnown(recipe, hero.mind.known)) continue;
     if (!eraReached(recipe, state.parasite.era.index)) continue;
     const close = closeness(recipe, hero.stats, hero.skillXp, hero.inv);
-    if (!discoversUnaided(recipe, close, day)) continue;
+    const { index, since } = state.parasite.era;
+    if (!discoversUnaided(recipe, close, waitedDays(recipe, day, index, since))) continue;
     hero.mind.known.push(recipe);
     const label = gatedDef(recipe)?.label ?? recipe;
     events.push({ type: "note", actor: hero.id, text: `It comes to you how a ${label} is made.` });

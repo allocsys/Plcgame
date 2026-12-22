@@ -4,6 +4,7 @@
 // dormant wait adds none of its own. No sim RNG.
 import { eraOver, fadedTaint, nextEra, rollEraLength, rollLeapYears, yearLabel } from "../rules/era.ts";
 import { fullStock } from "../rules/entities.ts";
+import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 
@@ -22,6 +23,8 @@ export function countGeneration(
   if (years > 0) passYears(state, years, events);
   if (eraOver(state.parasite.era)) {
     state.parasite.era = nextEra(state.parasite.era);
+    const since = Math.floor(state.step / STEPS_PER_DAY);
+    if (since > 0) state.parasite.era.since = since; // new rungs wait from today
     const taint = state.parasite.taint;
     taint.corruption = fadedTaint(taint.corruption);
     taint.resentment = fadedTaint(taint.resentment);

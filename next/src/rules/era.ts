@@ -8,6 +8,7 @@ export interface EraState {
   generation: number; // hosts lost to death in this era
   length: number; // generations this era lasts, 0 until first rolled
   year: number; // label year, negative = BC
+  since?: number; // game day the era opened on, omitted when 0
 }
 
 // Label year each era opens on (early medieval, high medieval,
@@ -111,7 +112,9 @@ export function cleanEra(value: unknown): EraState {
   const raw = value as Record<string, unknown>;
   const index = Math.min(ERA_START_YEAR.length - 1, Math.max(0, whole(raw.index, 0)));
   const length = whole(raw.length, 0);
+  const since = Math.max(0, whole(raw.since, 0));
   return {
+    ...(since > 0 ? { since } : {}),
     index,
     generation: Math.max(0, whole(raw.generation, 0)),
     length: length >= ERA_LENGTH_MIN && length <= ERA_LENGTH_MAX ? length : 0,
