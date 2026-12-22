@@ -29,7 +29,10 @@ export function createCues(targets: CueTargets): Cues {
       const cues = mark ? cuesSince(mark, state) : [];
       mark = next;
       for (const cue of cues) {
-        if (cue.kind === "thought") targets.tab(cue.tone);
+        if (cue.kind === "thought") {
+          targets.tab(cue.tone);
+          targets.say(cue.line);
+        }
         else if (cue.kind === "era") {
           const card = eraCardModel(state);
           if (card) showEraCard(card);
