@@ -7,6 +7,7 @@
 import { cueMark, cuesSince } from "./cue-model.ts";
 import { eraCardModel } from "./era-card-model.ts";
 import { gainLine, gainWatch } from "./gain-model.ts";
+import { murmurLine, murmurWatch } from "./murmur-model.ts";
 import { showEraCard } from "./hud-era-card.ts";
 import type { GainWatch } from "./gain-model.ts";
 import type { CueMark } from "./cue-model.ts";
@@ -20,14 +21,17 @@ export interface CueTargets {
 }
 
 export interface Cues {
-  update(state: SimState): void;
+  update(state: SimState, heard?: string): void;
 }
 
 export function createCues(targets: CueTargets): Cues {
   let mark: CueMark | null = null;
   let watch: GainWatch | null = null;
+  const quiet = murmurWatch();
   return {
-    update(state) {
+    update(state, heard) {
+      const murmur = murmurLine(quiet, state, heard);
+      if (murmur) targets.say(murmur);
       watch ??= gainWatch(state);
       const gained = gainLine(watch, state);
       if (gained) targets.say(gained);

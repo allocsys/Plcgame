@@ -372,7 +372,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     const lesson = tutorial.update(state, sheet !== null || wheel.isOpen || brain.isOpen);
     tabs.setCue("voice", lesson === "tone");
     tabs.setBadge("party", partyAlert(state));
-    cues.update(state), goalPill.update(state);
+    cues.update(state, feed.at(-1)), goalPill.update(state);
     if (sheet) renderSheet(state);
   }
 
