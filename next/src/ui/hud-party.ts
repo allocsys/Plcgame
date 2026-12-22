@@ -161,7 +161,7 @@ export function renderPartySheet(
   const candidates = candidateModel(state);
   if (candidates.length && candidates.some((c) => !c.joined)) {
     body.append(el("p", "hud-empty",
-      "Castaways who washed up with you. Invite up to two to join the party."));
+      "People who have come to the village. Invite up to two to join the party."));
     for (const candidate of candidates) {
       const div = el("div", "hud-row hud-party-row");
       const main = el("span", "hud-row-main", candidate.name);
