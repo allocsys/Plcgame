@@ -621,3 +621,5 @@ Numbers are first guesses and go through the balance run.
 1. Are these three rungs right? **Rec:** yes.
 2. Should print also make the villagers warier of the voice (books on daimones)? **Rec:** later, not in the first pass.
 3. After era 2, do generations just keep counting, as they do now after era 1? **Rec:** yes.
+
+**Unaided ideas (2026-12-22, user).** A rung tied to an era (plough, spyglass, clock, press) counts its unaided day from the day that era opened, not from the start of the game. A skilled host can still work one out sooner from closeness.
