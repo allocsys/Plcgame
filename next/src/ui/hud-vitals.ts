@@ -10,6 +10,8 @@ const SLOTS = 5;
 const SLOT = (2 * Math.PI * R) / SLOTS;
 const SEG = SLOT - 5;
 const GAP_TAIL = SLOT * SLOTS;
+// One mark inside each arc, in needBars order: health, food, water, warmth, energy.
+const MARKS = ["\u2764\uFE0F", "\u{1F356}", "\u{1F4A7}", "\u{1F525}", "\u26A1"];
 
 export interface Vitals {
   readonly element: HTMLButtonElement;
@@ -41,10 +43,15 @@ export function createVitals(onTap: () => void): Vitals {
     fill.style.strokeDasharray = `0 ${GAP_TAIL}`;
     svg.append(track, fill);
     fills.push(fill);
+    const mid = ((i + SEG / SLOT / 2) / SLOTS) * 2 * Math.PI - Math.PI / 2;
+    const mark = document.createElementNS(SVG_NS, "text");
+    mark.setAttribute("class", "hud-vitals-mark");
+    mark.setAttribute("x", String(32 + 15 * Math.cos(mid)));
+    mark.setAttribute("y", String(32 + 15 * Math.sin(mid)));
+    mark.textContent = MARKS[i] ?? "";
+    svg.append(mark);
   }
-  const core = document.createElement("span");
-  core.className = "hud-vitals-core";
-  element.append(svg, core);
+  element.append(svg);
   element.addEventListener("click", onTap);
 
   let signature = "";
