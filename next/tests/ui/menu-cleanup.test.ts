@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createState } from "../../src/sim/state.ts";
 import type { ActorState } from "../../src/sim/state.ts";
-import { gaugeText } from "../../src/ui/hud-mind.ts";
+import { gaugeHelp, gaugeText } from "../../src/ui/hud-mind.ts";
 import { partyAlert } from "../../src/ui/hud-party.ts";
 import { selfWheel } from "../../src/ui/wheel-model.ts";
 
@@ -34,4 +34,9 @@ test("host wheel: no Bag, Craft, Stop or Wake; those have one home each", () => 
 
 test("party tab: no alert while there are no companions", () => {
   assert.equal(partyAlert(createState(11)), false);
+});
+
+test("gauge help names strain, suspicion and focus", () => {
+  assert.equal(gaugeHelp("clear", 1, false), "Strain: clear. Suspicion: he is unaware.");
+  assert.match(gaugeHelp("headache", 4, true), /a headache.*he knows.*Focus:/);
 });

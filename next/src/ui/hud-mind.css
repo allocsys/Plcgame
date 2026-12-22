@@ -8,7 +8,8 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 99px;
   padding: 4px 10px;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   min-width: 0;
   flex: 0 1 auto;
 }
