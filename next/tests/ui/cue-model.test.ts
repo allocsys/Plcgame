@@ -75,7 +75,7 @@ test("cue driver: the first look is a baseline, later looks fire", () => {
   cues.update(state);
   assert.deepEqual(tabs, ["plain", "level"]);
   assert.equal(eyes, 1);
-  assert.equal(lines.length, 2);
+  assert.equal(lines.length, 3); // the thought's result, the level, the eye
   cues.update(state);
   assert.equal(tabs.length, 2);
 });
