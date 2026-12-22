@@ -139,7 +139,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const vitals = createVitals(() => needs.classList.toggle("open"));
   const top = el("div", "hud-top");
   const clock = el("div", "hud-clock");
-  const mind = createMindGauge();
+  const mind = createMindGauge((line) => { feed = pushMessage(feed, line); });
   top.append(vitals.element, clock, mind.element);
   const barFills = new Map<string, HTMLElement>();
   const barRows = new Map<string, HTMLElement>();

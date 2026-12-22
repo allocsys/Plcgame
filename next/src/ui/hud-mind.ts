@@ -69,7 +69,16 @@ export function focusModel(focus: number, level: number): FocusModel {
   return { share, shown, title };
 }
 
-export function createMindGauge(): MindGauge {
+// What the chip's marks mean, said when it is tapped. No numbers.
+export function gaugeHelp(band: StrainBand, stage: number, focusShown: boolean): string {
+  return [
+    `Strain: ${BAND_LABEL[band]}.`,
+    `Suspicion: he ${stage === 4 ? "knows" : `is ${STAGE_LABEL[stage] ?? "unaware"}`}.`,
+    focusShown ? "Focus: the voice's own strength, refilling." : "",
+  ].filter((part) => part !== "").join(" ");
+}
+
+export function createMindGauge(onTap: (line: string) => void): MindGauge {
   const element = document.createElement("div");
   element.className = "hud-mind";
   element.hidden = true;
@@ -82,13 +91,19 @@ export function createMindGauge(): MindGauge {
   eye.append(lid, pupil);
   const focusTrack = document.createElement("span");
   focusTrack.className = "hud-mind-focus";
+  const focusLabel = document.createElement("span");
+  focusLabel.className = "hud-mind-text";
+  focusLabel.textContent = "Focus";
+  focusLabel.hidden = true;
   const focusFill = document.createElement("span");
   focusFill.className = "hud-mind-focus-fill";
   focusTrack.append(focusFill);
   focusTrack.hidden = true;
   const text = document.createElement("span");
   text.className = "hud-mind-text";
-  element.append(head, eye, text, focusTrack);
+  element.append(head, eye, text, focusLabel, focusTrack);
+  let shown: { band: StrainBand; stage: number } = { band: "clear", stage: 1 };
+  element.addEventListener("click", () => onTap(gaugeHelp(shown.band, shown.stage, !focusTrack.hidden)));
 
   element.addEventListener("animationend", () => element.classList.remove("pulse"));
   let signature = "";
@@ -103,6 +118,7 @@ export function createMindGauge(): MindGauge {
       if (next === signature) return;
       signature = next;
       quietNow = quiet;
+      shown = { band, stage };
       element.hidden = quietNow && focusQuiet;
       head.dataset.band = band;
       text.textContent = gaugeText(band, stage);
@@ -121,6 +137,7 @@ export function createMindGauge(): MindGauge {
       focusSignature = next;
       focusQuiet = !model.shown;
       focusTrack.hidden = focusQuiet;
+      focusLabel.hidden = focusQuiet;
       element.hidden = quietNow && focusQuiet;
       focusFill.style.width = `${Math.round(model.share * 100)}%`;
       focusTrack.title = model.title;
