@@ -289,7 +289,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         if (lastState) renderSheet(lastState);
       });
     } else if (sheet === "voice") {
-      renderVoiceSheet(sheetBody, state, cb.onCommand, rowButton);
+      renderVoiceSheet(sheetBody, state, cb.onCommand, rowButton, () => { openSheet(null); brain.open(state); });
     } else if (sheet === "journal") {
       renderJournal(sheetBody, state, feed, cb.onSay, rowButton);
       if (sayDraft || sayFocused) {

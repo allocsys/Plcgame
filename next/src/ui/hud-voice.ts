@@ -1,8 +1,7 @@
-// The Voice sheet: what the parasite is, and what the player can set on
-// it. A header (level, progress, hosts), the tone switch, then four
-// collapsible groups (voice-groups.ts) holding the sections, each from
-// its own file. One group is open at a time. DOM only; the models are in
-// voice-model.ts and voice-groups.ts.
+// The Voice sheet: a Host pane, a Powers pane and the Log. Powers has a
+// header (level, progress, hosts), a "do this now" card and a grid of
+// tiles (voice-groups.ts), each opening sections from their own files.
+// DOM only; the models are in voice-model.ts and voice-groups.ts.
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { renderAnswers } from "./hud-voice-answers.ts";
@@ -28,10 +27,10 @@ import { wantsModel } from "./wants-model.ts";
 type RowButton = (label: string, onClick: () => void, disabled?: boolean) => HTMLButtonElement;
 type Sections = (body: HTMLElement) => void;
 
-// Which group is open. undefined = not chosen yet (the first group that
-// wants an answer opens); null = the player closed them all. Kept here so
-// a rebuild of the sheet keeps the player's choice.
-let openGroup: VoiceGroupId | null | undefined;
+// Which tile is open; null = the grid. Kept here so a rebuild of the
+// sheet keeps the player's choice.
+type Tile = VoiceGroupId | "tone";
+let openTile: Tile | null = null;
 
 function el(tag: "div" | "p" | "span", className: string, text?: string): HTMLElement {
   const node = document.createElement(tag);
@@ -116,39 +115,55 @@ function renderTone(body: HTMLElement, tone: ToneModel, onCommand: (c: Command) 
   body.append(card);
 }
 
-function renderGroups(body: HTMLElement, groups: VoiceGroup[], sections: Record<VoiceGroupId, Sections>): void {
-  if (openGroup === undefined || (openGroup !== null && !groups.some((g) => g.id === openGroup))) {
-    openGroup = defaultOpenGroup(groups);
-  }
-  const parts = new Map<VoiceGroupId, { head: HTMLButtonElement; content: HTMLElement }>();
-  const sync = (): void => {
-    for (const [id, part] of parts) {
-      const open = openGroup === id;
-      part.head.setAttribute("aria-expanded", String(open));
-      part.content.hidden = !open;
-    }
+// The tiles, or the one section opened from them. "tone" is a tile too.
+function renderTiles(body: HTMLElement, groups: VoiceGroup[], tone: ToneModel, sections: Record<Tile, Sections>): void {
+  if (openTile !== null && openTile !== "tone" && !groups.some((g) => g.id === openTile)) openTile = null;
+  const root = el("div", "hud-tiles-root");
+  body.append(root);
+  const show = (tile: Tile | null): void => {
+    openTile = tile;
+    draw();
   };
-  for (const group of groups) {
-    const wrap = el("div", "hud-vgroup");
-    const head = document.createElement("button");
-    head.type = "button";
-    head.className = "hud-vgroup-head";
-    const text = el("span", "hud-vgroup-text");
-    text.append(el("span", "hud-vgroup-title", group.title), el("span", "hud-row-sub", group.summary));
-    head.append(text);
-    if (group.attention) head.append(el("span", "hud-vgroup-dot"));
-    head.append(el("span", "hud-vgroup-chev"));
-    const content = el("div", "hud-vgroup-body");
-    sections[group.id](content);
-    head.addEventListener("click", () => {
-      openGroup = openGroup === group.id ? null : group.id;
-      sync();
-    });
-    parts.set(group.id, { head, content });
-    wrap.append(head, content);
-    body.append(wrap);
-  }
-  sync();
+  const action = (className: string, text: string, tile: Tile | null): HTMLButtonElement => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = text;
+    button.addEventListener("click", () => show(tile));
+    return button;
+  };
+  const draw = (): void => {
+    root.replaceChildren();
+    if (openTile !== null) {
+      const content = el("div", "hud-tile-body");
+      sections[openTile](content);
+      root.append(action("hud-tile-back", "\u2039 All powers", null), content);
+      return;
+    }
+    const due = tone.firstChoice ? "tone" : defaultOpenGroup(groups);
+    const now = el("div", "hud-donow");
+    now.append(el("div", "hud-donow-kicker", "Do this now"));
+    if (due === null) {
+      now.append(el("div", "hud-donow-text", "Nothing waits on you. Watch him."));
+    } else {
+      const group = groups.find((g) => g.id === due);
+      const text = group ? `${group.title}: ${group.summary}` : "Choose how the voice speaks. The first choice is free.";
+      now.append(el("div", "hud-donow-text", text), action("hud-donow-btn", "Open", due));
+    }
+    const grid = el("div", "hud-tiles");
+    const tiles: { id: Tile; title: string; summary: string; attention: boolean }[] = [
+      ...groups,
+      { id: "tone", title: "Tone", summary: tone.options.find((o) => o.active)?.label ?? "Not chosen", attention: tone.firstChoice },
+    ];
+    for (const tile of tiles) {
+      const button = action("hud-tile", "", tile.id);
+      button.classList.toggle("attention", tile.attention);
+      button.append(el("span", "hud-tile-title", tile.title), el("span", "hud-row-sub", tile.summary));
+      grid.append(button);
+    }
+    root.append(now, grid);
+  };
+  draw();
 }
 
 export function renderVoiceSheet(
@@ -156,17 +171,18 @@ export function renderVoiceSheet(
   state: SimState,
   onCommand: (command: Command) => void,
   rowButton: RowButton,
+  onMore: () => void,
 ): void {
   const model = voiceModel(state);
-  renderHeader(body, state);
   const hostPane = el("div", "hud-pane");
   const voicePane = el("div", "hud-pane");
   const logPane = el("div", "hud-pane");
-  renderHost(hostPane, state);
+  renderHost(hostPane, state, onCommand, onMore);
   renderLog(logPane, state);
   renderPanes(body, hostPane, voicePane, logPane);
-  renderTone(voicePane, model.tone, onCommand);
-  const sections: Record<VoiceGroupId, Sections> = {
+  renderHeader(voicePane, state);
+  const sections: Record<Tile, Sections> = {
+    tone: (b) => renderTone(b, model.tone, onCommand),
     wants: (b) => {
       renderWants(b, state);
       renderFood(b, state);
@@ -186,5 +202,6 @@ export function renderVoiceSheet(
       renderAnswers(b, state, onCommand, rowButton);
     },
   };
-  renderGroups(voicePane, voiceGroups(model, wantsModel(state), foodMemoryModel(state), echoModel(state)), sections);
+  const groups = voiceGroups(model, wantsModel(state), foodMemoryModel(state), echoModel(state));
+  renderTiles(voicePane, groups, model.tone, sections);
 }

@@ -1,4 +1,4 @@
-/* Voice sheet: level header, tone switch, collapsible groups. */
+/* Voice sheet: panes, host card, power tiles. */
 #hud[data-sheet="voice"] .hud-sheet { max-height: 72dvh; }
 .hud-voice-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 4px; }
 .hud-voice-level { font-weight: 700; font-size: 16px; }
@@ -64,9 +64,6 @@
 .hud-vgroup-body .hud-empty { margin: 8px 0; font-size: 14px; }
 .hud-pane-seg { margin-bottom: 8px; }
 .hud-pane[hidden] { display: none; }
-.hud-host-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 14px; }
-.hud-host-label { color: var(--mute); flex: none; }
-.hud-host-value { text-align: right; font-weight: 600; text-transform: capitalize; }
 .hud-log-row { padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); display: grid; gap: 2px; }
 .hud-log-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .hud-log-label { font-weight: 700; font-size: 14px; text-transform: capitalize; }
@@ -75,3 +72,40 @@
 .hud-log-bad .hud-log-outcome { color: #e08a7a; }
 .hud-log-text { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink); }
 .hud-log-day { font-size: 11px; color: var(--mute); }
+.hud-card { border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 16px; padding: 12px 14px; margin-bottom: 8px; }
+.hud-card p { margin: 6px 0 0; }
+.hud-host-name { font-weight: 700; font-size: 19px; }
+.hud-host-doing { font-size: 13px; color: var(--mute); text-transform: capitalize; }
+.hud-host-says { font-size: 14px; color: #ffd9a0; }
+.hud-need { display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: center; min-height: 22px; }
+.hud-need-label { font-size: 13px; color: var(--mute); }
+.hud-need.low .hud-need-label { color: #ffb98a; font-weight: 700; }
+.hud-need-track { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.hud-need-fill { display: block; height: 100%; background: #c9a7ff; }
+.hud-need-warmth { background: #ff9f6b; }
+.hud-need-hunger { background: #8fd18a; }
+.hud-need-thirst { background: #8cb8ff; }
+.hud-need-hp { background: #e08a7a; }
+.hud-host-send { font-weight: 700; font-size: 16px; margin-top: 4px; }
+.hud-thought {
+  display: grid; gap: 2px; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; background: rgba(255, 255, 255, 0.06);
+  color: var(--ink); font-weight: 600; font-size: 14px; text-align: left;
+}
+.hud-thought.best { background: rgba(255, 159, 107, 0.22); border-color: #ff9f6b; }
+.hud-thought-why { font-size: 12px; color: #ffb98a; }
+.hud-thought.more { background: none; border: 0; color: var(--mute); }
+.hud-donow { border: 1px solid #7a5cb0; background: rgba(201, 167, 255, 0.14); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; display: grid; gap: 6px; }
+.hud-donow-kicker { font-size: 12px; font-weight: 700; color: #d9c2ff; }
+.hud-donow-text { font-weight: 700; font-size: 15px; }
+.hud-donow-btn { min-height: 44px; border: 0; border-radius: 12px; background: #c9a7ff; color: #1a1523; font-weight: 700; font-size: 14px; }
+.hud-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hud-tile {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 88px; padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 16px; background: rgba(255, 255, 255, 0.06);
+  color: var(--ink); text-align: left;
+}
+.hud-tile.attention { border-color: #c9a7ff; }
+.hud-tile-title { font-weight: 700; font-size: 16px; }
+.hud-tile-back { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #c9a7ff; font-weight: 700; font-size: 14px; }
+.hud-tile-body .hud-empty { margin: 8px 0; font-size: 14px; }
