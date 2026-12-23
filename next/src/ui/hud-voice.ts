@@ -41,8 +41,8 @@ function el(tag: "div" | "p" | "span", className: string, text?: string): HTMLEl
 }
 
 // Which pane the sheet shows: the host (who he is, how he stands toward
-// the voice), the voice itself, or the log of thoughts sent. Kept here so
-// a rebuild keeps the choice.
+// the voice), the voice's powers, or the log of thoughts sent. Kept here
+// so a rebuild keeps the choice.
 type Pane = "host" | "voice" | "log";
 let pane: Pane = "voice";
 
@@ -55,7 +55,7 @@ function renderPanes(body: HTMLElement, host: HTMLElement, voice: HTMLElement, l
     voice.hidden = pane !== "voice";
     log.hidden = pane !== "log";
   };
-  for (const [id, label] of [["host", "Host"], ["voice", "Voice"], ["log", "Log"]] as const) {
+  for (const [id, label] of [["host", "Host"], ["voice", "Powers"], ["log", "Log"]] as const) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "hud-seg-btn";
