@@ -1,5 +1,5 @@
 // How the Voice sheet is grouped (UI redesign): the sections that used to
-// stack in one long scroll fall into four collapsible groups, each with a
+// stack in one long scroll fall into tiles, each with a
 // one-line status so the player sees the state without opening anything.
 // Pure: models in, plain data out; the DOM is in hud-voice.ts.
 import type { EchoModel } from "./echo-model.ts";
@@ -28,7 +28,7 @@ function wantsGroup(wants: WantsModel, food: FoodMemoryModel | null): VoiceGroup
   if (!hasWants && !hasFood) return null;
   const summary = !hasWants ? "Learning about food"
     : wants.restless ? "Restless" : wants.dream ? `Dream: ${wants.dream}` : `Fear: ${wants.fear}`;
-  return { id: "wants", title: "What he wants", summary, attention: wants.restless };
+  return { id: "wants", title: "Wants", summary, attention: wants.restless };
 }
 
 // What the voice itself remembers from its hosts (ECHOES-3); not tied to
@@ -36,7 +36,7 @@ function wantsGroup(wants: WantsModel, food: FoodMemoryModel | null): VoiceGroup
 function echoesGroup(echo: EchoModel | null): VoiceGroup | null {
   if (echo === null || !echo.hasEchoes) return null;
   const top = echo.rows.slice(0, 2).map((r) => `${r.label} ${r.level}`);
-  return { id: "echoes", title: "What it remembers", summary: top.length > 0 ? top.join(" \u00b7 ") : "What its hosts learned about food", attention: false };
+  return { id: "echoes", title: "Echoes", summary: top.length > 0 ? top.join(" \u00b7 ") : "What its hosts learned about food", attention: false };
 }
 
 function stirGroup(model: VoiceModel): VoiceGroup {
@@ -48,7 +48,7 @@ function stirGroup(model: VoiceModel): VoiceGroup {
   else if (dream.hasHost && dream.asleep) parts.push("he sleeps: dreams open");
   if (model.overshadow.visible && model.overshadow.targets.length > 0) parts.push("overshadow ready");
   const attention = dream.hasHost && dream.asleep && dream.options.length > 0 && dream.reason === null;
-  return { id: "stir", title: "Signs and dreams", summary: parts.join(" \u00b7 "), attention };
+  return { id: "stir", title: "Stir", summary: parts.join(" \u00b7 "), attention };
 }
 
 function owedGroup(model: VoiceModel): VoiceGroup | null {
@@ -59,7 +59,7 @@ function owedGroup(model: VoiceModel): VoiceGroup | null {
   if (dog.visible) parts.push(dog.away ? `${dog.name} is away` : dog.carrier ? `${dog.name} can run an errand` : "A thread is taking hold");
   return {
     id: "owed",
-    title: "Debts and the dog",
+    title: "Owed",
     summary: parts.join(" \u00b7 "),
     attention: debt.visible && (debt.asking || debt.nearHostile),
   };
@@ -73,7 +73,7 @@ function pathsGroup(model: VoiceModel): VoiceGroup {
   if (model.purger.known) parts.push("a hunter is near");
   else if (model.rival.on && model.rival.known) parts.push("another voice");
   const attention = open.some((t) => t.picked === null) || model.paths.respec;
-  return { id: "paths", title: "Paths and answers", summary: parts.join(" \u00b7 "), attention };
+  return { id: "paths", title: "Paths", summary: parts.join(" \u00b7 "), attention };
 }
 
 export function voiceGroups(
@@ -88,7 +88,7 @@ export function voiceGroups(
   return groups.filter((g): g is VoiceGroup => g !== null);
 }
 
-// The group that starts open: the first one that wants an answer, else none.
+// The tile "do this now" points at: the first that wants an answer, else none.
 export function defaultOpenGroup(groups: VoiceGroup[]): VoiceGroupId | null {
   return groups.find((g) => g.attention)?.id ?? null;
 }
