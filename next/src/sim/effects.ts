@@ -144,7 +144,7 @@ const make: ActionEffect = (state, actor, action, events) => {
     actor.gearWear[item] = garment.life;
     // Put it on when it beats what is worn (old make).
     const worse = garmentDef(actor.worn[garment.slot]);
-    if (!worse || garment.warm + garment.rain > worse.warm + worse.rain) {
+    if (actor.worn[garment.slot] !== "backpack" && (!worse || garment.warm + garment.rain > worse.warm + worse.rain)) {
       const old = actor.worn[garment.slot];
       if (old && old !== "shirt") actor.inv[old] = 1;
       delete actor.inv[item];

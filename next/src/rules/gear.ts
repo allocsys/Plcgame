@@ -32,6 +32,7 @@ export const GARMENTS: Readonly<Record<string, GarmentDef>> = {
   leafcloak: { name: "leaf cloak", slot: "body", warm: 0.15, rain: 0.35, life: 336, make: { leaves: 6 }, color: "#4e7a3a" },
   feathercloak: { name: "feather cloak", slot: "body", warm: 0.22, rain: 0.45, life: 720, make: { feathers: 6, leaves: 2 }, color: "#7a9ab8" },
   hidecoat: { name: "hide coat", slot: "body", warm: 0.35, rain: 0.55, life: 960, make: { hides: 3 }, color: "#8a5f3a" },
+  backpack: { name: "backpack", slot: "body", warm: 0, rain: 0, life: 960, make: { leaves: 4, wood: 2 }, color: "#6b5a3a" },
   hidecap: { name: "hide cap", slot: "head", warm: 0.1, rain: 0.2, life: 720, make: { hides: 1 }, color: "#7a5230" },
 };
 

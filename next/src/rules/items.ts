@@ -108,6 +108,7 @@ export const ITEMS: Readonly<Record<string, ItemDef>> = {
   leafcloak: { name: "Leaf cloak", icon: "leafcloak", from: "make", make: { leaves: 6 } },
   feathercloak: { name: "Feather cloak", icon: "feathercloak", from: "make", make: { feathers: 6, leaves: 2 } },
   hidecoat: { name: "Hide coat", icon: "hidecoat", from: "make", make: { hides: 3 } },
+  backpack: { name: "Backpack", icon: "backpack", from: "make", make: { leaves: 4, wood: 2 } },
   hidecap: { name: "Hide cap", icon: "hidecap", from: "make", make: { hides: 1 } },
   snare: { name: "Snare", icon: "snare", from: "make", make: { wood: 2, leaves: 2 } },
   fishtrap: { name: "Fish trap", icon: "fishtrap", from: "make", make: { wood: 3, leaves: 3 } },

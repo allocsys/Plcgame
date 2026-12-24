@@ -26,6 +26,7 @@ import {
   waterSourceAt,
 } from "./context.ts";
 import { bestFood, countOf, foodName, rawCount, packRoom } from "./inventory.ts";
+import { packSlots, slotsUsed } from "../rules/slots.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
 import { isStoneSite, isWaterSite } from "../rules/sites.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
@@ -225,6 +226,7 @@ export function validateAction(
       }
       const garment = item ? garmentDef(item) : undefined;
       if (item && garment?.make) {
+        if (item === "backpack" && !state.newPlay) return "You do not know how to make that.";
         if (actor.worn[garment.slot] === item || countOf(actor, item) > 0) {
           return `You already have a ${garment.name}.`;
         }
@@ -270,6 +272,10 @@ export function validateAction(
       const def = item ? garmentDef(item) : undefined;
       if (!item || !def) return "That is not clothing.";
       if (actor.worn[def.slot] === item) return `You already wear the ${def.name}.`;
+      if (state.newPlay && actor === state.actors[0] && actor.worn[def.slot] === "backpack") {
+        const after = { ...actor.inv, backpack: 1, [item]: countOf(actor, item) - 1 };
+        if (slotsUsed(after) > packSlots(item)) return "Too much in your bag to take the backpack off.";
+      }
       return countOf(actor, item) > 0 ? null : `You have no ${def.name}.`;
     }
     case "feeddog": {
