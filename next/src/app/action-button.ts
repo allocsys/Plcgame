@@ -1,0 +1,71 @@
+// The main button of direct control (plan.md section 4): names what it
+// will do, rings the target, and repeats while held.
+import type { Point } from "../render/iso.ts";
+import { toScreen } from "../render/iso.ts";
+import { up } from "../render/paint.ts";
+import type { FrameInfo } from "../render/renderer.ts";
+import type { SimState } from "../sim/state.ts";
+import { pickTarget, type Target } from "./target.ts";
+
+export interface ActionButtonHooks {
+  state(): SimState;
+  act(target: Target): void;
+  refuse(reason: string): void;
+}
+
+export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) {
+  const button = document.createElement("button");
+  const ring = document.createElement("div");
+  button.className = "main-action";
+  button.type = "button";
+  ring.className = "target-ring";
+  button.hidden = ring.hidden = true;
+  root.append(ring, button);
+  let target: Target | null = null;
+  let tapped: number | null = null;
+  let held = false;
+
+  const press = (): void => {
+    if (!target) return;
+    if (target.reason) hooks.refuse(target.reason);
+    else hooks.act(target);
+  };
+  const release = (): void => { held = false; };
+  button.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    held = true;
+    press();
+  });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(type, release);
+  window.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" || e.repeat) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    e.preventDefault();
+    held = true;
+    press();
+  });
+  window.addEventListener("keyup", (e) => { if (e.code === "Space") release(); });
+  window.addEventListener("blur", release);
+
+  return {
+    tap(entityId: number): void { tapped = entityId; },
+    // Once a frame: the camera moves, so the ring does too.
+    update(frame: FrameInfo): void {
+      const state = hooks.state();
+      const hero = state.actors[0];
+      target = pickTarget(state, tapped);
+      const entity = state.entities.find((e) => e.id === target?.id);
+      button.hidden = ring.hidden = !target || !entity;
+      if (!target || !entity || !hero) return;
+      const text = target.reason ? `${target.label}: ${target.reason}` : target.label;
+      if (button.textContent !== text) button.textContent = text;
+      button.classList.toggle("blocked", target.reason !== null);
+      const p: Point = toScreen(frame.view, entity.x, entity.y);
+      const lift = up(state.world.tiles, Math.floor(entity.x), Math.floor(entity.y));
+      ring.style.left = `${p.x * frame.cam.zoom + frame.cam.tx}px`;
+      ring.style.top = `${(p.y - lift) * frame.cam.zoom + frame.cam.ty}px`;
+      // Held: start the next one once he is idle.
+      if (held && !hero.order && !hero.action && !target.reason) hooks.act(target);
+    },
+  };
+}

@@ -32,6 +32,7 @@ import { step } from "../sim/step.ts";
 import { startHeroAutonomy } from "../sim/party-decide.ts";
 import { attachInput } from "./input.ts";
 import { attachKeys, createStick, inStickZone } from "./controls.ts";
+import { createActionButton } from "./action-button.ts";
 import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createForgeScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
@@ -190,6 +191,14 @@ async function main(): Promise<void> {
   };
   const stick = direct ? createStick(hudRoot, steer) : null;
   if (direct) attachKeys(steer);
+  const actionButton = direct ? createActionButton(hudRoot, {
+    state: () => state,
+    act: (target) => {
+      send({ kind: "interact", actor: heroId(), target: target.id, action: target.action });
+      platform.haptics.tap();
+    },
+    refuse: (reason) => hud.notice(reason),
+  }) : null;
   const openWheelAt = (point: Point): void => {
     const actorId = pickActor(point);
     const entityId = actorId === null ? pickEntity(point) : null;
@@ -218,6 +227,7 @@ async function main(): Promise<void> {
       // In direct control a tap on a thing does its usual action instead.
       const entityId = direct && pickActor(point) === null ? pickEntity(point) : null;
       if (entityId === null) return openWheelAt(point);
+      actionButton?.tap(entityId);
       send({ kind: "interact", actor: heroId(), target: entityId });
       platform.haptics.tap();
     },
@@ -277,6 +287,7 @@ async function main(): Promise<void> {
       followScale,
       time: nowMs / 1000,
     });
+    if (lastFrame) actionButton?.update(lastFrame);
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
     minRatio = Math.min(minRatio, renderer.ratio);
