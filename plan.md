@@ -42,14 +42,14 @@ Why: in the old design the hero did not need the player, and the game read as a 
 | Dodge button | Short step in the stick direction, or away from the threat |
 | Daimon button | Only shown with an offer or a takeover. Tap accepts an offer; holding resists |
 | Sneak toggle | Walk slowly and quietly |
-| Tap a thing or person | Makes it the target; long press lists all its actions |
-| Hotbar (5 slots) | Tap to eat, drink or equip; long press to assign, drop or give |
-| Bag / Craft / People | Buttons along the top edge, open a bottom sheet |
+| Tap a thing or person | Walk there and do its main action; long press lists all its actions |
+| Inventory bar | Tap to use or equip; drag to move, split, give or drop (section 18) |
+| Craft / People | Craft tabs and the companion sheet; the bag opens from its own slot |
 | Pinch | Zoom; the camera follows the hero |
 
 ### Keyboard and mouse
 
-WASD move, Shift run, Ctrl sneak, Space main action, J or left click attack, K dodge, Q accept, hold R resist, Tab next target, 1-5 hotbar, I bag, C craft, P people, Esc close or pause.
+WASD move, Shift run, Ctrl sneak, Space main action, J or left click attack, K dodge, Q accept, hold R resist, Tab next target, 1-9 inventory slots, I bag, C craft, P people, Esc close or pause.
 
 ### Choosing the target
 
@@ -134,7 +134,7 @@ A day is 15 minutes (`DAY_SECONDS` 900), so a game hour is 37.5 s.
 - Injury 0-3 slows work and movement; treat with herbs or medicine.
 - Skills (10 kinds, up to level 10) grow by doing and shorten work by 5% a level.
 - Seasons, weather, wetness, clothing and food spoiling stay as built.
-- Recipes past the basics come from the daimon or, late, on your own (built unaided days).
+- Recipes past the basics are learned at research stations (section 18); the daimon can grant one early.
 - **Death:** at 0 health. No reload; the daimon moves on (section 10).
 - **Difficulty:** gentle, normal, hard, scaling drain, damage and hold gain (0.7, 1, 1.3).
 - **Saving:** autosave as built.
@@ -244,7 +244,7 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 | Screen edge | hold as a creeping frame; strain as a pulse |
 | Above the buttons | daimon line, offer ring, resist ring |
 | Over heads | short speech, companion mood |
-| Bottom | stick, hotbar, buttons |
+| Bottom | stick, inventory and equip slots, buttons |
 
 - No numbers for hold and strain.
 - Every action has a sound, a small motion and, on phones, a vibration. Strong effects only for hits, takeovers and deaths.
@@ -280,10 +280,12 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 
 - [x] **RW-0** Audit: done, section 17.
 - [ ] **RW-1** Move and act. `steer` command, stick, keys, target choice, highlight, main button, new action times under the flag. *Accept when:* walk, chop, gather, forage, drink, eat and sleep on a phone for one day without menus or misfires.
-- [ ] **RW-2** Hand work. Hotbar, bag, craft, cooking, fire, building placement (ghost, green or red, confirm). *Accept:* reach a fire, a cooked meal and a shelter.
+- [ ] **RW-2a** Items. Slots, stacks, equip slots, backpack, durability, spoiling, drop and pick up. *Accept:* gather, equip, wear out and replace a tool.
+- [ ] **RW-2b** Creations. Craft tabs, research stations, free building with a ghost, fire, chest, cooking pot, drying rack. *Accept:* build a camp where you choose and cook a meal.
+- [ ] **RW-2c** Night and light, torch, night danger, character levels and perks. *Accept:* a night without light is deadly, with fair warning.
 - [ ] **RW-3** Combat. Health on animals, strike, heavy, bow, dodge, wolf and boar wind-ups. *Accept:* a lone wolf can be beaten or escaped by skill; fire keeps it out.
 - [ ] **RW-4** Daimon slice. Hold and strain, offers Strength and Sight, the slip-action takeover, resist ring. *Accept:* the fairness rules have sim tests.
-- [ ] **Gate: the user plays RW-1 to RW-4 and decides whether to go on.**
+- [ ] **Gate: the user plays RW-1 to RW-4 (with 2a-2c) and decides whether to go on.**
 - [ ] **RW-5** Feeling and thought takeovers, the other offers, wants, levels, breaking point, rite.
 - [ ] **RW-6** Talk menu, signs, telling the truth, companions in combat.
 - [ ] **RW-7** Flag on by default, old panes and nudge input removed, save migration, first day.
@@ -334,3 +336,50 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 - **Hero autonomy:** `state.heroAuto` and `heroAutonomous` in `sim/party-decide.ts`, also used by `sim/party-turn.ts`, `sim/goal.ts`, `sim/hunch.ts`, `sim/lore.ts`, `app/main.ts`, `ui/hud-party.ts`. With `heroAuto` false the hero already obeys direct commands.
 - **Movement:** path based only (`sim/movement.ts`); `HERO_SPEED` 2.0.
 - **Not yet checked:** how buildings pick their spot, which UI tests depend on the removed panes. Do both at the start of RW-2 and RW-7.
+
+## 18. Items, crafting, building and levels [D: play like Don't Starve; numbers P]
+
+Our own names, art and story. Where this section differs from an earlier one, this one wins. The daimon and companions stay.
+
+### Actions
+- Tap a thing: the hero walks to it and works until it is done, the tool breaks or you move. Holding the main button does the same for the nearest thing.
+- The equipped hand tool decides what is possible: axe chops, pick mines, spade digs, rod fishes. Bare hands pick and gather.
+
+### Items and bags
+- 9 inventory slots; equip slots for hand, body and head.
+- Materials stack to 20, food to 10; tools and clothes do not stack.
+- Backpack: worn in the body slot, +6 slots, so it competes with clothing. Chest: 12 slots.
+- Tools, weapons and clothes have durability and break. Food goes fresh, stale, spoiled.
+- Items lie on the ground when dropped. On death they stay where you fell.
+
+### Creations
+| Tab | First recipes |
+|---|---|
+| Tools | axe, pick, spade, hammer, rod |
+| Light | torch, campfire, firepit |
+| Survival | backpack, poultice, trap, warm and rain clothing |
+| Food | drying rack, cooking pot, garden plot |
+| War | spear, bow, arrows, hide armour |
+| Science | work bench, then forge |
+| Structures | lean-to, hut, chest, wall, gate, well |
+
+- A card shows what you have and what is missing.
+- Standing by a station once learns a recipe for good: bench is tier 1, forge tier 2.
+- Cooking pot: 3 ingredients; the mix decides the dish.
+
+### Building
+- Pick a recipe, move the ghost (green or red), confirm. Free placement on open ground.
+- Built work keeps its progress. A hammer takes it down and returns half.
+- Companions use what you build and can be asked to help.
+
+### Night and danger
+- Night is dark: only light shows the ground. Without it you are attacked after a 5 s warning.
+- Seasons bite as built (cold, rain); predators come more often as days pass.
+
+### Levels
+- Character xp from crafting something new, surviving a day, fights and finished builds. Cap 10.
+- Each level: pick 1 of 2 small perks (faster chopping, one more slot, warmer, quieter).
+- Perks are lost with the host; learned recipes stay. The daimon keeps its own level (section 7).
+
+### To check before RW-2a
+How stock, tools and buildings are stored today, how a save migrates to slots, and how buildings pick their spot.
