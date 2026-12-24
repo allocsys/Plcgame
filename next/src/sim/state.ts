@@ -43,7 +43,8 @@ export type Order =
   | { kind: "use"; item: ItemId }
   | { kind: "craft"; recipe: RecipeId }
   | { kind: "sleep" }
-  | { kind: "say"; text: string };
+  | { kind: "say"; text: string }
+  | { kind: "steer"; dx: number; dy: number; run: boolean };
 
 export type { Stance };
 

@@ -19,6 +19,14 @@ export interface InputHooks {
   onTap(point: Point): void;
   // Manual camera changed; null means back to following.
   onManual(cam: Camera | null): void;
+  // Direct control only: a press held still, and the thumb stick.
+  onHold?(point: Point): void;
+  stick?: {
+    claims(point: Point): boolean;
+    start(x: number, y: number): void;
+    move(x: number, y: number): void;
+    end(): void;
+  };
   // First pointer down, for audio unlock and the like.
   onGestureStart(): void;
 }
@@ -36,6 +44,8 @@ type Gesture =
 export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () => void {
   const pointers = new Map<number, TrackedPointer>();
   let gesture: Gesture | null = null;
+  let stickId: number | null = null;
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
 
   const pointAt = (e: PointerEvent | WheelEvent): Point => {
     const rect = canvas.getBoundingClientRect();
@@ -56,9 +66,20 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
       // Capture is a nicety; losing it only ends the gesture early.
     }
     const p = pointAt(e);
+    if (stickId === null && hooks.stick?.claims(p)) {
+      stickId = e.pointerId;
+      hooks.stick.start(e.clientX, e.clientY);
+      return;
+    }
     pointers.set(e.pointerId, p);
+    clearTimeout(holdTimer);
     if (pointers.size === 1) {
       gesture = { kind: "maybe", id: e.pointerId, from: p, start: cam };
+      if (hooks.onHold) holdTimer = setTimeout(() => {
+        if (gesture?.kind !== "maybe" || gesture.id !== e.pointerId) return;
+        gesture = null;
+        hooks.onHold?.(p);
+      }, 450);
     } else if (pointers.size === 2) {
       // A second finger turns a maybe-tap or a pan into a pinch.
       const [a, b] = [...pointers.values()] as [TrackedPointer, TrackedPointer];
@@ -67,6 +88,7 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
   };
 
   const onPointerMove = (e: PointerEvent): void => {
+    if (e.pointerId === stickId) return hooks.stick?.move(e.clientX, e.clientY);
     const tracked = pointers.get(e.pointerId);
     const frame = hooks.getFrame();
     if (!tracked || !gesture || !frame) return;
@@ -87,6 +109,10 @@ export function attachInput(canvas: HTMLCanvasElement, hooks: InputHooks): () =>
   };
 
   const endPointer = (e: PointerEvent, cancelled: boolean): void => {
+    if (e.pointerId === stickId) {
+      stickId = null;
+      return hooks.stick?.end();
+    }
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
     if (gesture?.kind === "pinch") {

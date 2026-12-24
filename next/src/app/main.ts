@@ -31,6 +31,7 @@ import { createState } from "../sim/state.ts";
 import { step } from "../sim/step.ts";
 import { startHeroAutonomy } from "../sim/party-decide.ts";
 import { attachInput } from "./input.ts";
+import { attachKeys, createStick, inStickZone } from "./controls.ts";
 import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createForgeScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
@@ -68,7 +69,10 @@ async function main(): Promise<void> {
   const boot = await bootFromParams(platform.storage, params, inScenario);
   const state: SimState = boot.state;
   // Hero idle autonomy (#8) is for real games; scripted/perf scenarios keep a passive hero.
-  if (!inScenario) startHeroAutonomy(state);
+  // Direct control preview (plan.md RW-1): the player is the hero.
+  const direct = !inScenario && params.get("play") === "new";
+  if (direct) state.heroAuto = false;
+  else if (!inScenario) startHeroAutonomy(state);
   await loadMute(platform.storage, platform.audio);
   const loadNotice = boot.notice;
   const saveBlocked = boot.saveBlocked;
@@ -139,7 +143,7 @@ async function main(): Promise<void> {
   if (loadNotice) hud.notice(loadNotice);
   // Fast-forward (plan.md 17, 3b): the player's speed choice, not saved.
   const pace = createPace();
-  const paceControl = createPaceControl(hudRoot, () => pace.setting, (setting) => { pace.setting = setting; });
+  const paceControl = direct ? null : createPaceControl(hudRoot, () => pace.setting, (setting) => { pace.setting = setting; });
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
@@ -179,7 +183,31 @@ async function main(): Promise<void> {
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", resize);
 
+  const steer = (dx: number, dy: number, run: boolean): void => {
+    if (state.parasite.adrift) return;
+    if (dx || dy) { setManual(null); hud.closeWheel(); }
+    enqueueCommand(queue, { kind: "steer", actor: heroId(), dx, dy, run });
+  };
+  const stick = direct ? createStick(hudRoot, steer) : null;
+  if (direct) attachKeys(steer);
+  const openWheelAt = (point: Point): void => {
+    const actorId = pickActor(point);
+    const entityId = actorId === null ? pickEntity(point) : null;
+    if (actorId !== null) showActorWheel(actorId, point);
+    else if (entityId !== null) showEntityWheel(entityId, point);
+    else return;
+    platform.haptics.tap();
+  };
+
   attachInput(canvas, {
+    ...(stick ? {
+      stick: {
+        ...stick,
+        claims: (p: Point) => inStickZone(p.x, p.y, window.innerWidth, window.innerHeight)
+          && pickActor(p) === null && pickEntity(p) === null,
+      },
+      onHold: openWheelAt,
+    } : {}),
     getFrame: () => lastFrame,
     getManual: () => manual,
     onTap: (point) => {
@@ -187,18 +215,11 @@ async function main(): Promise<void> {
       if (!lastFrame || state.parasite.adrift) return;
       hud.closeWheel();
       // A tap only opens a wheel (its items are thoughts, nudge-input.ts).
-      // Bare ground does nothing: the voice does not walk him.
-      const actorId = pickActor(point);
-      if (actorId !== null) {
-        showActorWheel(actorId, point);
-        platform.haptics.tap();
-        return;
-      }
-      const entityId = pickEntity(point);
-      if (entityId !== null) {
-        showEntityWheel(entityId, point);
-        platform.haptics.tap();
-      }
+      // In direct control a tap on a thing does its usual action instead.
+      const entityId = direct && pickActor(point) === null ? pickEntity(point) : null;
+      if (entityId === null) return openWheelAt(point);
+      send({ kind: "interact", actor: heroId(), target: entityId });
+      platform.haptics.tap();
     },
     onManual: setManual,
     onGestureStart: () => platform.audio.unlock(),
@@ -227,7 +248,7 @@ async function main(): Promise<void> {
     requestAnimationFrame(frame);
     // All asleep: time runs fast as more fixed steps per real second
     // (plan.md 12.16); the scale is read before the frame's steps.
-    const scale = paceScale(state, pace, hud.menuOpen);
+    const scale = direct ? timeScaleFor(state) : paceScale(state, pace, hud.menuOpen);
     const { steps, alpha } = frameAdvance(loop, nowMs, scale);
     if (scenario) {
       const command = scenario.nextCommand(state);
@@ -263,9 +284,9 @@ async function main(): Promise<void> {
     // messages update it at once through pushEvents above.
     if (nowMs - hudAt > 250) {
       hudAt = nowMs;
-      const live = paceScale(state, pace, hud.menuOpen);
+      const live = direct ? timeScaleFor(state) : paceScale(state, pace, hud.menuOpen);
       hud.update(state, live);
-      paceControl.update(pace.setting, live);
+      paceControl?.update(pace.setting, live);
     }
   };
   hud.update(state, timeScaleFor(state));
