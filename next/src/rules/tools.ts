@@ -235,3 +235,14 @@ export function inHand(actor: { tools: ToolsState; hand?: string | null }): Tool
   return Object.fromEntries(Object.entries(actor.tools)
     .filter(([k]) => k === actor.hand || !isHandTool(k)));
 }
+
+// New play: a job a tool helps with takes longer with nothing fitting
+// in hand (plan.md section 18). No hand slot, no change.
+export function bareHandShare(
+  actor: { tools: ToolsState; hand?: string | null }, act: string,
+): number {
+  if (actor.hand === undefined || act === "gather") return 1;
+  const fits = TOOL_FOR[act];
+  if (!fits || fits.some((k) => hasTool(inHand(actor), k))) return 1;
+  return act === "chop" ? 2 : 1.5;
+}

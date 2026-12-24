@@ -8,7 +8,7 @@ import { freshness } from "../../src/rules/freshness.ts";
 import { ticksToSteps } from "../../src/rules/time-scale.ts";
 import { step } from "../../src/sim/step.ts";
 import { wearTools } from "../../src/sim/effects-roll.ts";
-import { inHand } from "../../src/rules/tools.ts";
+import { bareHandShare, inHand } from "../../src/rules/tools.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
 test("food stacks to 10, materials to 20, pots not at all", () => {
@@ -75,4 +75,14 @@ test("gather, equip, wear out and replace a tool", () => {
   assert.deepEqual(inHand(hero), { axe: 1 });
   wearTools(hero, ["axe", "hammer"], []);
   assert.deepEqual(hero.tools, { axe: 0, hammer: 5 });
+});
+
+test("a job takes longer with no fitting tool in hand", () => {
+  const actor = { tools: { axe: 5 }, hand: null as string | null };
+  assert.equal(bareHandShare(actor, "chop"), 2);
+  assert.equal(bareHandShare(actor, "fish"), 1.5);
+  assert.equal(bareHandShare(actor, "forage"), 1);
+  actor.hand = "axe";
+  assert.equal(bareHandShare(actor, "chop"), 1);
+  assert.equal(bareHandShare({ tools: {} }, "chop"), 1);
 });

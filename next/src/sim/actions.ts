@@ -28,7 +28,7 @@ import {
 } from "./relations.ts";
 import { companionsOf, heroOf } from "./state.ts";
 import { nearLitFire } from "./context.ts";
-import { toolDurationShare, inHand } from "../rules/tools.ts";
+import { toolDurationShare, inHand, bareHandShare } from "../rules/tools.ts";
 import { coverFor } from "./camp.ts";
 import { ACTION_EFFECTS } from "./effects.ts";
 import type { InterruptReason, SimEvent } from "./events.ts";
@@ -90,6 +90,7 @@ export function startAction(
   const totalSteps = Math.max(1, Math.round(
     actionDurationSteps(action, skillLevel, paceInputs(state, actor)) *
     toolDurationShare(inHand(actor), actionId, action.oldTicks) *
+    bareHandShare(actor, actionId) *
     clockShare(state, !!action.skill) /
     strainWorkFactor(actor.mind.strain))); // a strained host works slower (plan.md 5)
   const key = keptKey(actionId, target);
