@@ -71,7 +71,8 @@ async function main(): Promise<void> {
   const state: SimState = boot.state;
   // Hero idle autonomy (#8) is for real games; scripted/perf scenarios keep a passive hero.
   // Direct control preview (plan.md RW-1): the player is the hero.
-  const direct = !inScenario && params.get("play") === "new";
+  if (!inScenario && params.get("play") === "new") state.newPlay = true;
+  const direct = !inScenario && state.newPlay === true;
   if (direct) state.heroAuto = false;
   else if (!inScenario) startHeroAutonomy(state);
   await loadMute(platform.storage, platform.audio);
@@ -121,6 +122,14 @@ async function main(): Promise<void> {
     },
     soundMuted: () => platform.audio.isMuted(), onMute: (m) => setMute(platform.storage, platform.audio, m),
     backupAvailable: () => boot.hasBackup,
+    onNewPlay: (on) => {
+      state.newPlay = on;
+      autosave.saveNow(); autosave.stop(); // controls are wired at boot
+      const url = new URL(location.href);
+      url.searchParams.delete("new");
+      url.searchParams.delete("play");
+      location.href = url.toString();
+    },
     onRestore: () => {
       autosave.saveNow(); autosave.stop();
       void restorePrevious(platform.storage).then((ok) => {

@@ -10,7 +10,11 @@ import { renderAiSettings } from "./hud-director.ts";
 
 type RowButton = (label: string, onClick: () => void, disabled?: boolean) => HTMLButtonElement;
 
-export interface MenuCallbacks {
+export interface PlayCallbacks {
+  onNewPlay?(on: boolean): void;
+}
+
+export interface MenuCallbacks extends PlayCallbacks {
   onCommand(command: Command): void;
   onNewGame(seed: number | null): void;
   backupAvailable?(): boolean;
@@ -76,6 +80,13 @@ export function renderMenuSheet(
     backupRow.append(el("span", "hud-row-main", "Previous run kept as a backup"),
       rowButton("Restore", () => cb.onRestore?.()));
     body.append(backupRow);
+  }
+  if (cb.onNewPlay) {
+    const on = state.newPlay === true;
+    const playRow = el("div", "hud-row");
+    playRow.append(el("span", "hud-row-main", `New play (preview): ${on ? "on, you steer him" : "off"}`),
+      rowButton(on ? "Turn off" : "Turn on", () => cb.onNewPlay?.(!on)));
+    body.append(playRow);
   }
   const difficulty = difficultyModel(state.parasite.difficulty);
   const diffRow = el("div", "hud-row");
