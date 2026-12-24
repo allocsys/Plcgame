@@ -109,6 +109,7 @@ export interface ActorState {
   illness: number;
   injury: number;
   worn: WornState;
+  hand?: string | null; // held tool, new play only
   gearWear: Record<string, number>;
   tools: Record<string, number>;
   wet: number;

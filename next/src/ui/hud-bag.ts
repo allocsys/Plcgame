@@ -90,7 +90,14 @@ export function renderBagSheet(
         onCommand({ kind: "use", actor: heroId, item: row.item }));
       div.append(button);
     }
-    if (bag.slots) {
+    if ("equip" in row && row.equip) {
+      const equip = el("button", "hud-row-btn", "Equip");
+      equip.type = "button";
+      equip.addEventListener("click", () =>
+        onCommand({ kind: "equip", actor: heroId, item: row.item }));
+      div.append(equip);
+    }
+    if (bag.slots && row.group !== "tools" && row.group !== "worn") {
       const drop = el("button", "hud-row-btn", "Drop");
       drop.type = "button";
       drop.addEventListener("click", () =>

@@ -7,7 +7,7 @@
 import type { GlyphKind } from "./action-glyphs.ts";
 import { glyphOf } from "./action-glyphs.ts";
 import type { Point } from "./iso.ts";
-import { hasTool } from "../rules/tools.ts";
+import { hasTool, inHand } from "../rules/tools.ts";
 import { bowReady } from "../sim/ranged.ts";
 import type { ActorState } from "../sim/state.ts";
 import type { Ctx } from "./paint.ts";
@@ -21,7 +21,7 @@ export type PoseName = "walk" | "idle" | WorkKind;
 // (todo #19: the hunt pose used to draw a bow out of thin air).
 export interface Held { bow: boolean; spear: boolean }
 export function heldOf(actor: ActorState): Held {
-  return { bow: bowReady(actor), spear: hasTool(actor.tools, "spear") };
+  return { bow: bowReady(actor), spear: hasTool(inHand(actor), "spear") };
 }
 export type Hand = [number, number];
 export type Place = (dx: number, dy: number) => Point;

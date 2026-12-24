@@ -1,4 +1,5 @@
 import { interruptAction, startAction, validateAction } from "./actions.ts";
+import { applyEquip } from "./equip.ts";
 import { applyDrop } from "./pack-drop.ts";
 import { applySleep } from "./sleep-command.ts";
 import { applySteer } from "./steer.ts";
@@ -189,6 +190,11 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     }
     case "sleep": {
       applySleep(state, actor, events);
+      return;
+    }
+    case "equip": {
+      const why = applyEquip(actor, command.item, events);
+      if (why) reject(events, command, why);
       return;
     }
     case "drop": {

@@ -12,7 +12,7 @@ import { cleanConduct, cleanRation } from "../rules/conduct.ts";
 import { cleanMind } from "../rules/mind.ts";
 import { cleanParasite } from "../rules/parasite.ts";
 import { STATE_VERSION } from "./constants.ts";
-import { cleanTools } from "../rules/tools.ts";
+import { cleanTools, isHandTool } from "../rules/tools.ts";
 import type { SimState } from "./state.ts";
 import { allocateId, makeEntity, startEscape } from "./state.ts";
 import { cleanEffects, cleanMeals } from "../rules/mood.ts";
@@ -213,6 +213,7 @@ function parseSaveInner(text: string): LoadResult {
     actor.pathIndex = Math.min(actor.path.length, Math.max(0, Math.floor(actor.pathIndex)));
     if (!isRecord(actor.search)) actor.search = null;
     actor.tools = cleanTools(actor.tools);
+    if (actor.hand !== undefined && !(typeof actor.hand === "string" && isHandTool(actor.hand))) actor.hand = null;
     if (typeof actor.campSense !== "number") actor.campSense = 0;
     // Companion fields (Slice 4).
     if (typeof actor.name !== "string") actor.name = actor.kind === "hero" ? "You" : "Companion";
