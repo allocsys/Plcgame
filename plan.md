@@ -646,3 +646,13 @@ Findings 1 and 2 are the main problem; more eras or art will not fix them.
 3. Show each nudge's result at once: whether he took it, what it cost, what was gained.
 
 Next step: a short design for user approval, starting with the goal.
+
+## 22. Game-feel todos (added at the user's request 2026-12-24; none built)
+
+Ideas borrowed from other games, to follow up section 21. Each needs a short design or mockup before code.
+
+- [ ] GF-1 Thought impact (first): a wisp flies to his head, he stops and reacts, a big "He listens" / "He refuses" with sound and vibration.
+- [ ] GF-2 Dusk recap with a reward: a day-night rhythm with one visible daily goal, paid out at dusk (as in Cult of the Lamb).
+- [ ] GF-3 Choice cards: at key moments, pause on a two-choice card about him with a clear cost (as in Reigns).
+- [ ] GF-4 Narrator and stress moments: a narrator-like voice, and dramatic moments where he cracks or rises (as in Darkest Dungeon).
+- [ ] GF-5 Visible influence: posture, habits and reactions change with how the voice has treated him (as in Black & White).
