@@ -1,6 +1,7 @@
 // The Bag sheet as the voice sees it (CRAFT-UNKNOWN-3): a thing it does
 // not know yet shows a placeholder name and no use button, a glimpsed one
 // shows its name only. Every row stays; carried water is never hidden.
+import { PACK_SLOTS, slotsUsed } from "../rules/slots.ts";
 import type { SimState } from "../sim/state.ts";
 import { voiceKnowing } from "../sim/lore.ts";
 import type { Knowing } from "../rules/lore.ts";
@@ -16,6 +17,7 @@ export interface LoreBagRow extends BagRow {
 export interface LoreBagModel {
   rows: LoreBagRow[];
   water: BagModel["water"];
+  slots?: string; // new play: slots used of those carried
 }
 
 export function bagLoreModel(state: SimState, actor: ActorState): LoreBagModel {
@@ -29,5 +31,7 @@ export function bagLoreModel(state: SimState, actor: ActorState): LoreBagModel {
       sub: k === "unknown" ? BAG_UNKNOWN_NOTE : BAG_GLIMPSED_NOTE,
     };
   });
-  return { rows, water: bag.water };
+  const slots = state.newPlay && actor === state.actors[0]
+    ? `Slots ${slotsUsed(actor.inv)}/${PACK_SLOTS}` : undefined;
+  return { rows, water: bag.water, slots };
 }

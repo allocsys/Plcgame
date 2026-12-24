@@ -7,6 +7,7 @@
 // announced as events. Nothing here awaits anything: a slow or
 // absent director simply means fewer scheduleBeats commands.
 
+import { dropBeside } from "./drop.ts";
 import { animalAct } from "../rules/animals.ts";
 import type { ArrivalKind } from "../rules/companions.ts";
 import { STOCKS, stockAvailable } from "../rules/entities.ts";
@@ -196,28 +197,7 @@ function applyBeat(
       if (hero && !hero.dead) {
         // Washed up / turned up beside the hero as a ground item
         // to pick up, not straight into the pack.
-        const offsets: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1]];
-        let placed = false;
-        for (const [dx, dy] of offsets) {
-          const x = Math.floor(hero.x) + dx;
-          const y = Math.floor(hero.y) + dy;
-          if (!passable(state.world, x, y)) continue;
-          const existing = state.entities.find((entity) =>
-            entity.kind === "item" && entity.item === item &&
-            Math.floor(entity.x) === x && Math.floor(entity.y) === y);
-          if (existing) existing.count += count;
-          else {
-            const entity = makeEntity(
-              allocateId(state), "item", x + 0.5, y + 0.5, tileAt(state.world, x, y) ?? "",
-            );
-            entity.item = item;
-            entity.count = count;
-            state.entities.push(entity);
-          }
-          placed = true;
-          break;
-        }
-        if (!placed) addItem(state, hero, item, count, effects);
+        if (!dropBeside(state, hero, item, count)) addItem(state, hero, item, count, effects);
       }
       return beat.narration ?? `Luck: ${count} ${name.toLowerCase()} within reach.`;
     }
