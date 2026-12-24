@@ -83,7 +83,7 @@ Today's action times are built for a hero you watch (chop 26 s, forage 20 s, fir
 | settrap, checktrap | main | 4 s / 2 s | trap | small game |
 | fire, stoke, light | main | 3 s / 1 s / 2 s | wood | warmth, safety |
 | cook, dry, salt, cure | main, pick a recipe | 3-6 s, may walk away | fire or rack | food |
-| eat, wear, treat | hotbar or bag | 1 s / 1 s / 3 s | the item | needs, injury |
+| eat, wear, treat | inventory | 1 s / 1 s / 3 s | the item | needs, injury |
 | make, repair | Craft sheet | 3 s | materials, bench for some | tool |
 | buildings | Craft sheet, then place | 10-30 s of work, keeps progress | materials | building |
 | plant, harvest | main | 1.5 s | seed, garden | crops |
