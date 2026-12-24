@@ -8,6 +8,7 @@
 // Effects live in sim/effects.ts (yields, costs, chances) and start
 // validation in sim/validate.ts; this module is the timing system.
 
+import { directAction } from "../rules/action-times.ts";
 import type { ActionDef, PaceInputs } from "../rules/actions.ts";
 import {
   HUNT_FAIL_SNEAK_XP,
@@ -81,7 +82,9 @@ export function startAction(
 ): StartActionResult {
   const reason = validateAction(state, actor, actionId, targetId, item);
   if (reason) return { ok: false, reason };
-  const action = actionDef(actionId) as ActionDef;
+  const built = actionDef(actionId) as ActionDef;
+  // New play shortens the player's own work, not the companions'.
+  const action = state.newPlay && actor === heroOf(state) ? directAction(built) : built;
   const target = targetId ?? null;
   const skillLevel = action.skill ? skillLevelFromXp(actor.skillXp[action.skill]) : 0;
   const totalSteps = Math.max(1, Math.round(

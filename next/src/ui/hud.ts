@@ -20,7 +20,7 @@ import {
   journalModel, needBars, pushMessage, visibleMessages,
 } from "./model.ts";
 import { renderJournal, statusLines } from "./hud-director.ts";
-import { renderMenuSheet } from "./hud-menu.ts";
+import { renderMenuSheet, type PlayCallbacks } from "./hud-menu.ts";
 import { createTabs } from "./hud-tabs.ts";
 import { createCues } from "./hud-cues.ts";
 import { createGoalPill } from "./hud-goal.ts";
@@ -64,7 +64,7 @@ import "./hud-era.css";
 
 export type SheetName = "bag" | "craft" | "party" | "voice" | "journal" | "menu";
 
-export interface HudCallbacks {
+export interface HudCallbacks extends PlayCallbacks {
   onCommand(command: Command): void;
   onNewGame(seed: number | null): void;
   // The run New game replaced (#267): Menu offers a swap back while one is stored.
