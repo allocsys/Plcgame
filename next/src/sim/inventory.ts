@@ -41,6 +41,7 @@ export function addItem(
   n: number,
   events: SimEvent[],
   spill = true,
+  at = state.step, // when this batch was gathered
 ): number {
   const add = Math.max(0, Math.min(n, packRoom(state, actor, item)));
   const over = Math.min(n, INV_CAP - countOf(actor, item)) - add;
@@ -48,13 +49,12 @@ export function addItem(
   if (!add) return 0;
   actor.inv[item] = countOf(actor, item) + add;
   if (isPerishable(item)) {
-    const at = state.step;
     const same = actor.stacks.find((s) => s.item === item && s.stockedStep === at);
     if (same) same.count += add;
     else {
       actor.stacks.push({ item, count: add, stockedStep: at });
-      actor.stacks.sort((a, b) => a.stockedStep - b.stockedStep);
     }
+    actor.stacks.sort((a, b) => a.stockedStep - b.stockedStep);
     // Merge the two oldest batches of this item past the cap, keeping
     // the older stamp.
     let batches = actor.stacks.filter((s) => s.item === item);

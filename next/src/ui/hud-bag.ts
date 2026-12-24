@@ -90,6 +90,13 @@ export function renderBagSheet(
         onCommand({ kind: "use", actor: heroId, item: row.item }));
       div.append(button);
     }
+    if (bag.slots) {
+      const drop = el("button", "hud-row-btn", "Drop");
+      drop.type = "button";
+      drop.addEventListener("click", () =>
+        onCommand({ kind: "drop", actor: heroId, item: row.item }));
+      div.append(drop);
+    }
     list.append(div);
   }
   const split = el("div", "hud-split");

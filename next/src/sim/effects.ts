@@ -60,6 +60,7 @@ import { fail } from "./effects-shared.ts";
 import { addItem, countOf, removeItem } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
+import type { SimEvent } from "./events.ts";
 import type { ActionState, ActorState, EntityState, SimState } from "./state.ts";
 import { allocateId, findEntity, makeEntity } from "./state.ts";
 
@@ -217,11 +218,27 @@ const treat: ActionEffect = (state, actor, action, events) => {
   return true;
 };
 
+// Oldest batches come up first and keep their age.
+function takeFromPile(state: SimState, actor: ActorState, pile: EntityState, events: SimEvent[]): number {
+  const item = pile.item as string;
+  let taken = 0;
+  for (const batch of pile.stored) {
+    const got = addItem(state, actor, item, Math.min(batch.count, pile.count), events, false, batch.stockedStep);
+    batch.count -= got;
+    pile.count -= got;
+    taken += got;
+  }
+  pile.stored = pile.stored.filter((b) => b.count > 0);
+  const aged = pile.stored.reduce((n, b) => n + b.count, 0);
+  const rest = addItem(state, actor, item, pile.count - aged, events, false);
+  pile.count -= rest;
+  return taken + rest;
+}
+
 const pickup: ActionEffect = (state, actor, action, events) => {
   const target = action.targetId !== null ? findEntity(state, action.targetId) : undefined;
   if (!target?.item || target.count < 1) return fail(actor, action, events, "There is nothing to pick up.");
-  const taken = addItem(state, actor, target.item, target.count, events, false);
-  target.count -= taken;
+  const taken = takeFromPile(state, actor, target, events);
   if (target.count <= 0) state.entities = state.entities.filter((e) => e !== target);
   return taken > 0;
 };
