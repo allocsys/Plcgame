@@ -43,7 +43,7 @@ import { boil, cook, drink, eat, fill } from "./effects-food.ts";
 import { GEAR_EFFECTS } from "./effects-gear.ts";
 import { garmentDef } from "../rules/gear.ts";
 import {
-  garmentMake, hasTool, toolChanceBonus, toolDef, toolPlentyBonus, useTool,
+  garmentMake, hasTool, isHandTool, toolChanceBonus, toolDef, toolPlentyBonus, useTool,
 } from "../rules/tools.ts";
 import { benchNear, fireLevelNear, kilnNear, millNear, SMITH_REFUSAL, SMITH_WORK, smithNear } from "./camp.ts";
 import { BUILD_EFFECTS } from "./effects-build.ts";
@@ -126,6 +126,7 @@ const make: ActionEffect = (state, actor, action, events) => {
     }
     for (const [m, n] of Object.entries(tool.make)) removeItem(actor, m, n, events);
     actor.tools[item] = tool.uses;
+    if (actor.hand !== undefined && isHandTool(item)) actor.hand = item;
     note(events, actor, `You make a ${tool.name} (${tool.info}; ${tool.uses} uses).`);
     return true;
   }

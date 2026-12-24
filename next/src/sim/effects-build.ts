@@ -13,7 +13,7 @@ import { FIRE_LEVELS } from "../rules/fire.ts";
 import { FOOD, INV_CAP, itemDef } from "../rules/items.ts";
 import { siteDef } from "../rules/sites.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
-import { TOOLS, hasTool, repairCost, toolDef, toolUses, useTool } from "../rules/tools.ts";
+import { TOOLS, hasTool, repairCost, toolDef, toolUses, useTool, inHand } from "../rules/tools.ts";
 import { seasonAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import { garmentDef } from "../rules/gear.ts";
 import {
@@ -51,6 +51,7 @@ function wearBuildTools(
   const kinds = act === "storage" || act === "garden"
     ? ["hammer", "shovel"] : ["hammer"];
   for (const k of kinds) {
+    if (!(k in inHand(actor))) continue;
     const text = useTool(actor.tools, k);
     if (text) note(events, actor, text);
   }
@@ -308,7 +309,7 @@ const harvest: ActionEffect = (state, actor, action, events) => {
   plot.plantedStep = -1;
   plot.doneStep = -1;
   plot.item = null;
-  const tilling = hasTool(actor.tools, "plough") ? "plough" : hasTool(actor.tools, "hoe") ? "hoe" : null;
+  const tilling = hasTool(inHand(actor), "plough") ? "plough" : hasTool(inHand(actor), "hoe") ? "hoe" : null;
   const base = gardenYield(seasonAtStep(state.step));
   const n = (crop === "grain" ? Math.max(1, Math.round(base * GRAIN_YIELD_SHARE)) : base) + (tilling === "plough" ? PLOUGH_BONUS : tilling === "hoe" ? HOE_BONUS : 0);
   if (tilling) wearTools(actor, [tilling], events);

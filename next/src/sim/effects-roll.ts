@@ -7,7 +7,7 @@ import { SNEAK_CHANCE } from "../rules/animals.ts";
 import { moodModifiers } from "../rules/mood.ts";
 import { takeStock, thinnedShare } from "../rules/entities.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
-import { toolChanceBonus, toolPlentyBonus, useTool } from "../rules/tools.ts";
+import { toolChanceBonus, toolPlentyBonus, useTool, inHand } from "../rules/tools.ts";
 import {
   SEASONS, daylightAtStep, fortuneOfDay, isRaining, seasonAtStep,
   windfallAtStep, wxAtStep,
@@ -73,7 +73,7 @@ export function rollGather(
   const sneakBonus = action.actionId === "hunt" ? SNEAK_CHANCE * sneakLevelOf(actor) : 0;
   const chance = successChance(def, {
     ...inputs, placeBonus: placeChance + sneakBonus,
-    toolBonus: toolChanceBonus(actor.tools, action.actionId),
+    toolBonus: toolChanceBonus(inHand(actor), action.actionId),
   });
   const u = nextFloat(state);
   const ok = u < chance;
@@ -83,7 +83,7 @@ export function rollGather(
     bonus: ok && u < chance * CRIT ? 1 : 0,
     plenty: plentyFactor({
       ...inputs, placeBonus: placePlenty,
-      toolBonus: toolPlentyBonus(actor.tools, action.actionId, arrows),
+      toolBonus: toolPlentyBonus(inHand(actor), action.actionId, arrows),
     }, action.actionId),
   };
 }
@@ -103,6 +103,7 @@ export function wearTools(
   actor: ActorState, kinds: string[], events: Parameters<ActionEffect>[3],
 ): void {
   for (const k of kinds) {
+    if (!(k in inHand(actor))) continue;
     const text = useTool(actor.tools, k);
     if (text) note(events, actor, text);
   }

@@ -7,6 +7,8 @@ import { validateAction } from "../../src/sim/actions.ts";
 import { freshness } from "../../src/rules/freshness.ts";
 import { ticksToSteps } from "../../src/rules/time-scale.ts";
 import { step } from "../../src/sim/step.ts";
+import { wearTools } from "../../src/sim/effects-roll.ts";
+import { inHand } from "../../src/rules/tools.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
 test("food stacks to 10, materials to 20, pots not at all", () => {
@@ -59,4 +61,18 @@ test("food goes fresh, stale, spoiled", () => {
   assert.equal(freshness("cooked", 0), "fresh");
   assert.equal(freshness("cooked", ticksToSteps(30)), "stale");
   assert.equal(freshness("cooked", ticksToSteps(48)), "spoiled");
+});
+
+test("gather, equip, wear out and replace a tool", () => {
+  const state = createIslandState(7);
+  state.newPlay = true;
+  const hero = state.actors[0]!;
+  step(state, []);
+  assert.equal(hero.hand, null);
+  hero.tools = { axe: 1, hammer: 5 };
+  assert.deepEqual(inHand(hero), {});
+  applyCommand(state, { kind: "equip", actor: hero.id, item: "axe" }, []);
+  assert.deepEqual(inHand(hero), { axe: 1 });
+  wearTools(hero, ["axe", "hammer"], []);
+  assert.deepEqual(hero.tools, { axe: 0, hammer: 5 });
 });

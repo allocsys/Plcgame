@@ -71,6 +71,8 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateFires(state, events);
   updateSpoilage(state, events);
   updateOldAge(state, events); // the voice wears its host out (PACE-AGE)
+  const hero = state.actors[0];
+  if (state.newPlay && hero && hero.hand === undefined) hero.hand = null;
   updateNeeds(state, events);
   updateRelations(state, events);
   updatePartyCare(state, events);

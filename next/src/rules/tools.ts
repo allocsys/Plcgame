@@ -221,3 +221,17 @@ export function cleanTools(v: unknown): ToolsState {
 }
 
 export { GARMENTS };
+
+// The hand slot (plan.md section 18). These are kit or household
+// things, never held; every other tool only helps from the hand.
+const NOT_HELD = new Set(["needle", "mortar", "spyglass", "clock", "press"]);
+export function isHandTool(k: string): boolean {
+  return !!toolDef(k) && !NOT_HELD.has(k);
+}
+// The tools that count right now. hand undefined: no hand slot
+// (companions and the old game), so all of them do.
+export function inHand(actor: { tools: ToolsState; hand?: string | null }): ToolsState {
+  if (actor.hand === undefined) return actor.tools;
+  return Object.fromEntries(Object.entries(actor.tools)
+    .filter(([k]) => k === actor.hand || !isHandTool(k)));
+}

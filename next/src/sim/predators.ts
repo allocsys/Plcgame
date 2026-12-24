@@ -8,6 +8,7 @@
 // one night cannot kill a healthy castaway. The dog arrives from
 // day 3, is tamed by feeding, follows or stays, hungers, warns and
 // deters, and can be hurt, leave or die (old dog.js).
+import { inHand } from "../rules/tools.ts";
 import { FLEE_FIGHT_XP, skillLevelFromXp } from "../rules/actions.ts";
 import { RAW } from "../rules/items.ts";
 import {
@@ -225,22 +226,23 @@ function riskFor(state: SimState, actor: ActorState): number {
 }
 
 function resolveAttack(state: SimState, predator: EntityState, target: ActorState, events: SimEvent[]): void {
+  const held = inHand(target);
   const odds = predatorOdds({
     fightingLevel: skillLevelFromXp(target.skillXp.fighting),
     sneakingLevel: skillLevelFromXp(target.skillXp.sneaking),
     injury: target.injury,
-    spear: (target.tools.spear ?? 0) > 0,
-    bowWithArrows: (target.tools.bow ?? 0) > 0 && countOf(target, "arrows") > 0,
+    spear: (held.spear ?? 0) > 0,
+    bowWithArrows: (held.bow ?? 0) > 0 && countOf(target, "arrows") > 0,
     dogWith: dogWith(state, target),
   });
   const enc = odds.fight > odds.flee ? "fight" : "flee";
   const won = nextFloat(state) < odds[enc];
   if (enc === "fight") {
-    if ((target.tools.bow ?? 0) > 0 && countOf(target, "arrows") > 0) {
+    if ((held.bow ?? 0) > 0 && countOf(target, "arrows") > 0) {
       target.inv.arrows = countOf(target, "arrows") - 1;
       if (!target.inv.arrows) delete target.inv.arrows;
       target.tools.bow = (target.tools.bow as number) - 1;
-    } else if ((target.tools.spear ?? 0) > 0) {
+    } else if ((held.spear ?? 0) > 0) {
       target.tools.spear = (target.tools.spear as number) - 1;
       if (target.tools.spear === 0) note(events, target, "Your spear breaks.");
     }

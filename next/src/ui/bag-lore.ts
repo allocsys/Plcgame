@@ -1,6 +1,7 @@
 // The Bag sheet as the voice sees it (CRAFT-UNKNOWN-3): a thing it does
 // not know yet shows a placeholder name and no use button, a glimpsed one
 // shows its name only. Every row stays; carried water is never hidden.
+import { hasTool, isHandTool } from "../rules/tools.ts";
 import { isPerishable } from "../rules/items.ts";
 import { packSlots, slotsUsed } from "../rules/slots.ts";
 import { coolShare } from "../sim/cool-store.ts";
@@ -15,6 +16,7 @@ import type { BagModel, BagRow } from "./model.ts";
 import type { ActorState } from "../sim/state.ts";
 
 export interface LoreBagRow extends BagRow {
+  equip?: boolean;
   knowing: Knowing;
 }
 
@@ -29,6 +31,11 @@ export function bagLoreModel(state: SimState, actor: ActorState): LoreBagModel {
   const rows = bag.rows.map((row): LoreBagRow => {
     const k = voiceKnowing(state, row.item);
     if (k === "known") {
+      if (row.group === "tools" && actor.hand !== undefined && isHandTool(row.item)) {
+        const held = actor.hand === row.item;
+        return { ...row, knowing: k, sub: held ? `${row.sub} \u00b7 in hand` : row.sub,
+          equip: !held && hasTool(actor.tools, row.item) };
+      }
       if (!state.newPlay || !isPerishable(row.item)) return { ...row, knowing: k };
       const age = oldestAgeSteps(state, actor, row.item) * coolShare(state, actor);
       const stage = freshness(row.item, age);
