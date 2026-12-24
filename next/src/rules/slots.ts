@@ -4,8 +4,14 @@ import { garmentDef } from "./gear.ts";
 import { itemDef } from "./items.ts";
 
 export const PACK_SLOTS = 9;
+export const BACKPACK_SLOTS = 6;
 export const FOOD_STACK = 10;
 export const MATERIAL_STACK = 20;
+
+// What is worn in the body slot decides how many slots there are.
+export function packSlots(body: string | null): number {
+  return PACK_SLOTS + (body === "backpack" ? BACKPACK_SLOTS : 0);
+}
 
 // Clothes, containers and the spear take a slot each.
 export function stackSize(item: string): number {
@@ -20,9 +26,9 @@ export function slotsUsed(inv: Readonly<Record<string, number>>): number {
 }
 
 // How many more of an item fit: the open stack plus the free slots.
-export function roomFor(inv: Readonly<Record<string, number>>, item: string): number {
+export function roomFor(inv: Readonly<Record<string, number>>, item: string, slots = PACK_SLOTS): number {
   const size = stackSize(item);
   const have = Math.max(0, inv[item] ?? 0);
   const open = Math.ceil(have / size) * size - have;
-  return open + Math.max(0, PACK_SLOTS - slotsUsed(inv)) * size;
+  return open + Math.max(0, slots - slotsUsed(inv)) * size;
 }

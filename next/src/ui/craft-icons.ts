@@ -21,6 +21,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   rope: "\u{1FAA2}", salt: "\u{1F9C2}", salted: "\u{1F953}", jam: "\u{1F36F}",
   trailmix: "\u{1F95C}", tea: "\u{1F375}", torch: "\u{1F56F}",
   leafcloak: "\u{1F9E3}", feathercloak: "\u{1F99C}", hidecoat: "\u{1F9E5}", hidecap: "\u{1F9E2}",
+  backpack: "\u{1F392}",
   snare: "\u{1FAA4}", fishtrap: "\u{1F9FA}", spear: "\u{1F531}", raftpart: "\u{1F6F6}",
   // Tools (TOOLS icon ids; spear and mortar share the item glyphs).
   axe: "\u{1FA93}", knife: "\u{1F52A}", line: "\u{1F9F5}", hammer: "\u{1F528}",

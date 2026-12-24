@@ -91,6 +91,7 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "campfire", name: "Campfire", cost: { wood: WOOD.fire } },
   ];
   for (const [item, def] of Object.entries(ITEMS)) {
+    if (item === "backpack" && !state.newPlay) continue;
     if (def.make) entries.push({ recipe: item, name: def.name, cost: def.make });
   }
   for (const [recipe, def] of Object.entries(RECIPES)) {

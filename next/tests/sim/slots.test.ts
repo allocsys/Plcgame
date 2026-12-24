@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PACK_SLOTS, roomFor, slotsUsed } from "../../src/rules/slots.ts";
 import { applyCommand } from "../../src/sim/apply-command.ts";
-import { addItem } from "../../src/sim/inventory.ts";
+import { addItem, packRoom } from "../../src/sim/inventory.ts";
+import { validateAction } from "../../src/sim/actions.ts";
+import { freshness } from "../../src/rules/freshness.ts";
+import { ticksToSteps } from "../../src/rules/time-scale.ts";
 import { step } from "../../src/sim/step.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
@@ -38,4 +41,22 @@ test("dropped food keeps its age when picked up again", () => {
   applyCommand(state, { kind: "interact", actor: hero.id, target: pile.id }, []);
   for (let i = 0; i < 200 && !hero.inv["berries"]; i += 1) step(state, []);
   assert.equal(hero.stacks[0]?.stockedStep, born);
+});
+
+test("a worn backpack adds six slots and cannot come off while they are full", () => {
+  const state = createIslandState(7);
+  state.newPlay = true;
+  const hero = state.actors[0]!;
+  hero.worn.body = "backpack";
+  hero.stacks = [];
+  hero.inv = { pot: 10 };
+  assert.equal(packRoom(state, hero, "berries"), 50);
+  hero.inv = { pot: 9, shirt: 1 };
+  assert.match(String(validateAction(state, hero, "wear", undefined, "shirt")), /backpack off/);
+});
+
+test("food goes fresh, stale, spoiled", () => {
+  assert.equal(freshness("cooked", 0), "fresh");
+  assert.equal(freshness("cooked", ticksToSteps(30)), "stale");
+  assert.equal(freshness("cooked", ticksToSteps(48)), "spoiled");
 });

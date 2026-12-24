@@ -119,6 +119,12 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
         if (!id || !def) continue;
         const before = actor.gearWear[id] ?? def.life;
         actor.gearWear[id] = Math.max(0, before - perStep(wearRate));
+        if (state.newPlay && actor === state.actors[0] && before > 0 && actor.gearWear[id] === 0) {
+          actor.worn[slot] = null;
+          delete actor.gearWear[id];
+          events.push({ type: "note", actor: actor.id, text: `Your ${def.name} falls apart.` });
+          continue;
+        }
         if (before > def.life / 4 && (actor.gearWear[id] as number) <= def.life / 4) {
           events.push({ type: "note", actor: actor.id,
             text: `Your ${def.name} is wearing thin; it keeps only half the cold and rain out now.` });

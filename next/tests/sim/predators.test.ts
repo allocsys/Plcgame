@@ -43,7 +43,9 @@ function placePredator(state: SimState, x: number, y: number, mode = "chase"): E
 }
 
 test("equality: garments, traps, predator and dog tables match the old engine", () => {
-  for (const [id, def] of Object.entries(GARMENTS)) {
+  // The backpack is new (plan.md section 18), not ported.
+  const ported = Object.entries(GARMENTS).filter(([id]) => id !== "backpack");
+  for (const [id, def] of ported) {
     const old = OLD.garments[id];
     assert.ok(old, id);
     assert.equal(def.slot, old.slot, id);
@@ -52,7 +54,7 @@ test("equality: garments, traps, predator and dog tables match the old engine", 
     assert.equal(def.life, old.life, id);
     assert.deepEqual(def.make, old.make, id);
   }
-  assert.equal(Object.keys(GARMENTS).length, Object.keys(OLD.garments).length);
+  assert.equal(ported.length, Object.keys(OLD.garments).length);
   for (const [id, def] of Object.entries(TRAPS)) {
     const old = OLD.traps[id];
     assert.ok(old, id);
