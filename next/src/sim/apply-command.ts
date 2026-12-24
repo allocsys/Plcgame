@@ -1,5 +1,6 @@
 import { interruptAction, startAction, validateAction } from "./actions.ts";
-import { coverFor } from "./camp.ts";
+import { applyDrop } from "./pack-drop.ts";
+import { applySleep } from "./sleep-command.ts";
 import { applySteer } from "./steer.ts";
 import { approachPoint } from "./interact.ts";
 import { craftAction, useAction } from "./validate.ts";
@@ -187,30 +188,12 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       return;
     }
     case "sleep": {
-      // Sleep where they stand until rested, danger, a critical need
-      // or a new order (plan.md 12.16). Ordering sleep while collapsed
-      // turns the collapse into chosen sleep.
-      actor.task = null;
-      interruptAction(actor, "newOrder", events);
-      clearMovement(actor);
-      actor.order = { kind: "sleep" };
-      actor.collapseStepsLeft = 0;
-      if (!actor.asleep) {
-        actor.asleep = true;
-        events.push({ type: "fellAsleep", actor: actor.id });
-        const cover = coverFor(state, actor);
-        events.push({ type: "note", actor: actor.id, text: cover.cave
-          ? "You sleep in the cave, out of the weather."
-          : cover.hut ? "You sleep in your hut, warm and dry."
-          : cover.sheltered ? (cover.bed
-            ? "You sleep on your bed under the shelter."
-            : "You sleep under your shelter.")
-          : cover.bed ? "You sleep on your bed of leaves."
-          : cover.full
-            ? `The ${cover.shelter?.hut ? "hut" : "shelter"} is full, so you sleep rough beside it — expand the tent and everyone fits.`
-            : "You sleep rough." });
-      }
-      events.push({ type: "orderSet", actor: actor.id, orderKind: "sleep" });
+      applySleep(state, actor, events);
+      return;
+    }
+    case "drop": {
+      const why = applyDrop(state, actor, command.item, events);
+      if (why) reject(events, command, why);
       return;
     }
     case "stop": {
