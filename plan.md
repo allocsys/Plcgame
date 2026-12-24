@@ -4,7 +4,7 @@ Status: 2026-12-24. Owner: user. **Plan only, nothing below is built.**
 
 The previous plan (nudging a hero who runs himself, roadmap P0-P9, the village and the eras) is in git: `git show a1db018:plan.md`. Older code comments that cite "plan.md" section numbers refer to that version.
 
-Marks: **[D]** decided by the user. **[P]** proposal, change freely. Numbers are first guesses for tuning.
+Marks: **[D]** decided by the user. **[P]** proposal, taken as the default unless the user changes it. Numbers are first guesses for tuning.
 
 ## 1. Premise
 
@@ -36,121 +36,230 @@ Why: in the old design the hero did not need the player, and the game read as a 
 
 | Control | Does |
 |---|---|
-| Left thumb stick | Walk; push fully to run |
-| Main button | The obvious action on the highlighted thing (chop, pick, talk, open); hold to repeat |
-| Attack button | Strike or shoot the target; hold for a heavy strike |
-| Dodge button | Short step away from danger |
-| Daimon button | Accept the offer on screen; hold to push the daimon back |
-| Tap a thing or person | Target it; a long press lists all its actions |
-| Hotbar (5 slots) | Tap to eat or equip; long press to drop or give |
-| Bag / Craft / People | Panels along the edge |
+| Left thumb stick | Appears where the left thumb lands in the lower left. Under 15% is dead, 15-85% walks, over 85% runs |
+| Main button | The action on the highlighted thing; hold to repeat on the same or the next one of its kind |
+| Attack button | Tap: strike or shoot. Hold 0.5 s and release: heavy strike |
+| Dodge button | Short step in the stick direction, or away from the threat |
+| Daimon button | Only shown with an offer or a takeover. Tap accepts an offer; holding resists |
+| Sneak toggle | Walk slowly and quietly |
+| Tap a thing or person | Makes it the target; long press lists all its actions |
+| Hotbar (5 slots) | Tap to eat, drink or equip; long press to assign, drop or give |
+| Bag / Craft / People | Buttons along the top edge, open a bottom sheet |
 | Pinch | Zoom; the camera follows the hero |
 
 ### Keyboard and mouse
 
-WASD move, Shift run, Space action, J or left click attack, K dodge, Q accept, hold R resist, 1-5 hotbar, I bag, C craft, P people, Esc close.
+WASD move, Shift run, Ctrl sneak, Space main action, J or left click attack, K dodge, Q accept, hold R resist, Tab next target, 1-5 hotbar, I bag, C craft, P people, Esc close or pause.
 
-### Rules
+### Choosing the target
 
-- The highlight always shows what the main button will do, with its name.
-- A button press shows a result within 0.1 s, even if the action takes longer.
-- Moving cancels the current action.
-- Targets at least 44 px; playable with two thumbs in portrait.
-- Left-handed swap, and vibration and screen shake can be turned off.
+1. A tapped thing wins while it is within 6 tiles.
+2. Else the best thing within 1.5 tiles, preferring what is in front.
+3. Order of preference: threat, hurt person, person talking to you, item on the ground, resource, building.
+4. The highlight shows the name and the verb ("Chop: oak"). Greyed with a reason when a tool or material is missing.
+
+### Input rules
+
+- A press answers within 0.1 s (swing, sound or "why not"), even if the work takes longer.
+- One press while an action is ending is queued; only one.
+- Moving cancels the current action. Actions that keep progress resume later (`keepProgress`).
+- A hit interrupts work, eating and building.
+- A tap on a button never also taps the world. Targets at least 44 px.
+- Two thumbs, portrait. Left-handed swap. Vibration and screen shake can be turned off.
+- Opening Bag, Craft or People does not pause; Esc or the menu button does.
 
 ## 5. Actions [P]
 
-| Group | Actions |
-|---|---|
-| Move | walk, run, sneak, dodge |
-| Gather | pick, forage, chop, mine, dig, fill water |
-| Food | hunt, fish, trap, cook, boil, eat, drink, share |
-| Fight | strike, heavy strike, shoot, block, flee |
-| Make | craft, build, upgrade, repair, place |
-| Care | light and feed fire, sleep, treat wounds, wear |
-| People | talk, ask to follow or stay, give, assign a job, invite, dismiss |
-| Animals | feed the dog, command the dog |
-| Travel | the barge to the forge village |
+Today's action times are built for a hero you watch (chop 26 s, forage 20 s, fire 26 s, hut 72 s, well-house 96 s). Direct play needs them far shorter. Yields per finished job stay as built, so the economy changes only through time.
 
-Most exist already as sim actions. New work is mostly direct movement, the targeted-action picker, combat (strike, dodge, block) and placement of buildings. RW-0 confirms which exist.
+| Action (sim id) | Input | New time | Needs | Result |
+|---|---|---|---|---|
+| chop | main, hold | 5 swings, 4 s | axe helps (fewer swings) | wood |
+| gather, dig | main, hold | 4 swings, 3 s | pick or hoe helps | stones, clay, ore |
+| forage, pickup | main | 1.5 s / instant | none | food, items |
+| fill, drink, boil | main | 1 s / 1 s / 5 s | container; boil needs fire | water |
+| fish | main, then press on the bite | 5-12 s | rod or line | fish |
+| hunt | attack | real combat (below) | spear or bow | meat, hide |
+| settrap, checktrap | main | 4 s / 2 s | trap | small game |
+| fire, stoke, light | main | 3 s / 1 s / 2 s | wood | warmth, safety |
+| cook, dry, salt, cure | main, pick a recipe | 3-6 s, may walk away | fire or rack | food |
+| eat, wear, treat | hotbar or bag | 1 s / 1 s / 3 s | the item | needs, injury |
+| make, repair | Craft sheet | 3 s | materials, bench for some | tool |
+| buildings | Craft sheet, then place | 10-30 s of work, keeps progress | materials | building |
+| plant, harvest | main | 1.5 s | seed, garden | crops |
+| sleep | main on bed or ground | fast-forward | safe place | energy |
+| talk, give, share | main on a person | instant | | see section 8 |
+| feeddog, dogstay, dogfollow | main on the dog | 1 s | food | trust |
+| stash, retrieve | main on storage | instant | | store |
+| launch | main on the barge | as built | barge | trip |
+
+### Movement
+
+- Walk 2.0 tiles/s (as `HERO_SPEED`), run 3.0, sneak at the built sneak share.
+- Running drains energy 2x and is not possible under 10 energy.
+- Ground speed multipliers from `rules/terrain.ts` apply. You slide along walls.
+- New command `steer {actor, dx, dy, run}`: the sim moves the actor each step until it changes. Path finding stays for companions and tap-to-walk.
+
+### Combat (new: today a predator meeting is rolled automatically in `resolveAttack`)
+
+| Thing | Value |
+|---|---|
+| Hero health | 20, as built |
+| Fists / knife / spear / bow damage | 1 / 2 / 4 / 3 |
+| Strike | 0.2 s wind-up, 0.6 s between strikes, reach 1 tile |
+| Heavy strike | 2x damage, 1.2 s, staggers |
+| Bow | range as `bowRangeOf`, one arrow per shot, moving spoils aim |
+| Dodge | 1.2 tiles, 0.25 s safe, 1 s cooldown, 8 energy |
+| Wolf (predator) | 8 health, 2.4 tiles/s, 0.7 s visible wind-up, 3 damage and a chance of injury |
+| Boar | 12 health, charges in a line, 5 damage |
+
+- Running home, a lit fire (3 tiles keep-out) and company still protect, as built.
+- The fighting skill adds 5% damage per level. Spear and bow wear out as built.
+- No automatic fight or flee roll for the hero. Companions keep the current roll until RW-6.
 
 ## 6. Survival [P]
 
-- Needs as built: health, food, water, warmth, energy. You now manage them yourself.
-- Night, cold and predators are the pressure. Fire is safety.
-- Skills grow by doing. Recipes past the basics need the daimon or long practice.
-- Death: the run goes on in a new host (section 10).
+A day is 15 minutes (`DAY_SECONDS` 900), so a game hour is 37.5 s.
+
+| Need | Built drain per game hour | For the player |
+|---|---|---|
+| Food | 1.7 | about 40 a day |
+| Water | 2.1 | about 50 a day; a drink gives 28 |
+| Energy | 1.25, sleep restores 4 | one sleep a day; moving 1.2x |
+| Warmth | day +1, night -3, fire +4 | the night is the pressure |
+| Health | returns slowly when fed and unhurt | |
+
+- At 20 a need warns (`LOW`). At 0 it costs health, as built (`DMG`).
+- Energy 0: you collapse and sleep where you stand.
+- Injury 0-3 slows work and movement; treat with herbs or medicine.
+- Skills (10 kinds, up to level 10) grow by doing and shorten work by 5% a level.
+- Seasons, weather, wetness, clothing and food spoiling stay as built.
+- Recipes past the basics come from the daimon or, late, on your own (built unaided days).
+- **Death:** at 0 health. No reload; the daimon moves on (section 10).
+- **Difficulty:** gentle, normal, hard, scaling drain, damage and hold gain (0.7, 1, 1.3).
+- **Saving:** autosave as built.
 
 ## 7. The daimon
 
+### Who it is [P]
+
+One daimon, with a name the player gives. It speaks in short lines in its own colour. It is old, curious about people, wants to stay alive and to push the village forward. It is not evil and not safe.
+
 ### Two gauges
 
-- **Hold** (0-100): how much of you it has. Saying yes raises it. Calm sleep, food with friends and resisting lower it.
-- **Strain** (0-100): the toll of fighting it or using it.
+| Change | Hold (0-100) | Strain (0-100) |
+|---|---|---|
+| Accept a small / large offer | +6 / +12 | +8 / +20 |
+| Fulfil its want | +10 | 0 |
+| Resist a takeover | -4 | +15 |
+| Night of safe sleep | -8 | -40 |
+| Meal or talk with a trusted friend | -2 (at most 3 a day) | -5 |
+| Rite at the well (once a week, costs food) | -20 | +10 |
+| Idle, per game hour | -0.25 | -3 |
+
+A new host starts at hold 10, strain 0. Hold never drops below 5.
 
 ### Offers [P]
 
-Short, timed, never pausing the game. Ignoring one is a no.
+- Shown as one line with a 6 s ring. Never pauses. Ignoring is a no.
+- At most one at a time, 3 game hours apart; urgent ones (low health, predator) may break this once a day.
+- Refusing three in a row makes it quiet for a day, then louder.
 
-| Offer | You get | It costs |
-|---|---|---|
-| Strength | a heavy blow, a sprint, lift what you could not | hold, strain |
-| Sight | see prey, danger or a path in the dark | hold |
-| Knowing | a recipe or skill leap | hold, much strain |
-| Tongue | the right words to a companion | hold, and they may notice |
+| Offer | When | You get | Cost |
+|---|---|---|---|
+| Strength | fight, heavy work | 30 s of double damage and speed of work | small |
+| Flight | chased | 10 s run at 4 tiles/s, no energy cost | small |
+| Sight | night, hunting, lost | 60 s: see prey, threats and paths | small |
+| Endure | a need at 0 | that need does no harm for 2 game hours | large |
+| Knowing | near a craft or problem | one recipe or a skill level | large |
+| Tongue | talking | the companion says yes; may be noticed | large |
+
+The same rules run through the built knowledge gates and level perks; levels make offers cheaper.
+
+### Level
+
+The daimon keeps the built level and xp (`rules/parasite.ts`): xp from accepted offers, fulfilled wants and days survived. Levels unlock offers: Strength and Sight at 1, Flight and Endure at 2, Knowing at 3, Tongue at 4.
 
 ### Its own wants [P]
 
-At times it asks for something: go to the cave, keep a relic, turn on a neighbour. Doing it pays well; refusing makes it louder for a while.
+One at a time, every 3-5 days, with 2 days to answer. Examples: go to the cave at night, keep a relic, refuse to share meat, build the kiln before winter, shun a neighbour. Doing it: xp and a free offer. Refusing: offers cost more strain for a day.
 
 ### Takeover [D: actions, thoughts, feelings]
 
-| Kind | What the player sees | How to fight it |
+| Kind | Examples | How to fight it |
 |---|---|---|
-| Feeling | colours and sounds shift; a friend looks suspicious, the dark looks kind | talk to someone trusted, go to fire |
-| Thought | a choice or label is rewritten in its voice; your own line shows faintly under it | hold resist to read the true one |
-| Action | your hand takes the knife when you reach for bread; the stick drifts | hold resist, or a short struggle |
+| Feeling (20-40 s) | a friend looks sly; the dark looks warm; food smells wrong; music shifts | go to a fire or a friend, or hold resist |
+| Thought | a button label or talk choice is rewritten in its voice, your own line faint underneath; a false landmark | hold resist 1 s to read the true one |
+| Action (2-8 s) | the stick drifts; knife instead of bread; it walks you to the well; it shouts at a friend | hold resist until the ring fills |
 
-| Hold | What can happen |
-|---|---|
-| under 25 | offers and comments only |
-| 25-49 | feelings |
-| 50-74 | feelings and thoughts, short action slips |
-| 75 and over | longer takeovers of up to 8 s |
+| Hold | What can happen | How often at most |
+|---|---|---|
+| under 25 | offers and comments only | |
+| 25-49 | feelings | one per half day |
+| 50-74 | feelings, thoughts, slips up to 3 s | one per quarter day |
+| 75 and over | takeovers up to 8 s | one per 3 game hours |
 
-Fairness rules:
+**Resist ring:** fills while held; needs 1 s at hold 25, up to 4 s at hold 100, 30% faster beside a trusted friend or a fire. Letting go drains it.
 
-1. Every takeover is announced at least 1 s ahead (sound, edge glow).
-2. None lasts longer than 8 s, with a cooldown of at least one game hour.
-3. Nothing permanent (killing a companion, destroying a building or item) happens without a chance to stop it.
-4. Some takeovers help, such as saving you in a fight.
-5. All rolls use `state.rng`.
-6. A comfort setting softens visual distortion.
+**What triggers one:** high hold, plus low sleep, fear, hunger, night, being alone, or a want you refused. A seeded roll each game hour; never in the first two days, in menus or while saving.
 
-### Pushing back
+Fairness rules (requirements):
 
-Resisting costs strain and lowers hold. At 100 strain the hero collapses. Friends, fire, sleep and a few rites help.
+1. Announced at least 1 s ahead (sound, edge glow, vibration).
+2. None lasts longer than its limit, with the cooldown above.
+3. It never kills a companion, destroys a building or throws away items. An attack on a person always stops short unless the player lets the ring run empty, and then only wounds.
+4. It never walks you into a fire, water or a predator to die: a takeover ends at 25% health.
+5. About one in three helps (dodges for you, spots a snare).
+6. All rolls use `state.rng`.
+7. A comfort setting replaces distortion with a plain label.
+
+### Breaking point
+
+Hold 100: it takes the night. You wake elsewhere, with something done (food eaten, a relic fetched, a harsh word said), then hold falls to 70. Strain 100: collapse and sleep, as built (`sim/strain-collapse.ts`).
 
 ## 8. Companions [D: keep thoughts and flows]
 
-- They keep their own decisions, needs, moods, relations, jobs and dialogue.
-- You give orders directly, as a person would; they may refuse or bargain (`propose`, `acceptCounter`).
-- They notice takeovers: odd speech, a raised knife, lost time. Trust drops; a trusted friend can talk you down.
-- A wary one can become a purger. Carriers and rival daimones come back later (RW-8).
+- Unchanged: their decisions, needs, moods, relations, jobs, roles, dialogue, proposals, party size (cap 3).
+- What changes: the hero no longer decides for himself; the player is the hero in every flow.
 
-## 9. Screen [P]
+| Talk menu | Built command |
+|---|---|
+| Ask to do a job (go, chop, cook) | `delegate`, `queueJob` |
+| Follow, work, guard | `stance` |
+| Share food | `shareFood` |
+| Ask, bargain, accept a counter | `propose`, `acceptCounter` |
+| Invite, send away | `invite`, `recruit`, `dismiss` |
 
-- Top: need bars, day, season and weather.
-- Hold shows as a creeping frame at the screen edge, strain as a headache pulse. No numbers.
-- Bottom: stick, hotbar, action buttons.
-- Daimon offers appear as one line above the buttons.
-- Feedback for every action: sound, small motion, vibration. Strong effects only for big moments.
+- An ask can be refused or countered, as now.
+- **Noticing:** a companion within 5 tiles who sees a takeover gets a "sign". 1 sign: a remark. 3: asks you about it (choose truth, lie or silence). 5: trust drops and they keep distance. Signs fade by 1 a day.
+- **Telling them:** a friend told the truth can talk you down (resist 50% faster) but worries.
+- A frightened or pious one can become a purger (RW-8).
 
-## 10. Life after death and eras [P]
+## 9. Screen and feedback [P]
 
-- On death the daimon picks a companion or neighbour, and you play as that person.
-- Level, known recipes, buildings and the journal carry over; hold and trust start fresh.
-- Eras, the second village and the barge stay as built.
+| Place | Shows |
+|---|---|
+| Top left | five need bars; a bar pulses under 20 |
+| Top right | day, season, weather; Bag, Craft, People, menu |
+| Screen edge | hold as a creeping frame; strain as a pulse |
+| Above the buttons | daimon line, offer ring, resist ring |
+| Over heads | short speech, companion mood |
+| Bottom | stick, hotbar, buttons |
+
+- No numbers for hold and strain.
+- Every action has a sound, a small motion and, on phones, a vibration. Strong effects only for hits, takeovers and deaths.
+- **Removed:** the thought wheel, Whisper brain, Voice sheet, pace control (sleep still fast-forwards).
+- **Log:** kept as a journal inside the menu.
+- **First day:** a companion walks you through move, chop, fire, eat and sleep by asking for help. The daimon speaks first at dusk, when you are cold. No long form at the start: name, then play; role and traits are rolled.
+
+## 10. Life after death, eras and travel [P]
+
+- On death, time skips as built (2-6 years), and you pick a new host from those in reach; you play as that person with their skills and traits.
+- Nobody in reach: the daimon sleeps (built dormancy) and wakes in a stranger.
+- Kept: daimon level, known recipes, buildings, stores, journal, map. Fresh: hold, strain, trust, signs.
+- Eras advance after 3-4 hosts, as built, with the era card.
+- Old age (20-30 play days) stays.
+- The barge and the forge village stay; you play the trip and home runs on the companions.
 
 ## 11. What happens to the current code
 
@@ -167,24 +276,28 @@ Resisting costs strain and lowers hold. At 100 strain the hero collapses. Friend
 
 ## 12. Roadmap (one PR per step, game playable after each)
 
-- [ ] **RW-0** Audit: which actions exist, what hero autonomy touches, which tests rely on it. Write the findings here.
-- [ ] **RW-1** Direct control behind a "new play" flag: stick and keyboard movement, main button, highlight.
-- [ ] **RW-2** Hotbar, bag, craft and placing buildings by hand.
-- [ ] **RW-3** Combat: strike, dodge, predators that attack you.
-- [ ] **RW-4** First daimon slice: hold gauge, two offers (Strength, Sight), one action takeover with resist.
+"Flag" = a "new play" switch in the menu, off by default until RW-7.
+
+- [x] **RW-0** Audit: done, section 17.
+- [ ] **RW-1** Move and act. `steer` command, stick, keys, target choice, highlight, main button, new action times under the flag. *Accept when:* walk, chop, gather, forage, drink, eat and sleep on a phone for one day without menus or misfires.
+- [ ] **RW-2** Hand work. Hotbar, bag, craft, cooking, fire, building placement (ghost, green or red, confirm). *Accept:* reach a fire, a cooked meal and a shelter.
+- [ ] **RW-3** Combat. Health on animals, strike, heavy, bow, dodge, wolf and boar wind-ups. *Accept:* a lone wolf can be beaten or escaped by skill; fire keeps it out.
+- [ ] **RW-4** Daimon slice. Hold and strain, offers Strength and Sight, the slip-action takeover, resist ring. *Accept:* the fairness rules have sim tests.
 - [ ] **Gate: the user plays RW-1 to RW-4 and decides whether to go on.**
-- [ ] **RW-5** Feeling and thought takeovers; Knowing and Tongue offers; daimon wants.
-- [ ] **RW-6** Companions react to takeovers; orders from the hero.
-- [ ] **RW-7** New play becomes the default; old panes and nudge input removed; save migration.
-- [ ] **RW-8** Death and new host; then parked features, one at a time.
-- [ ] **RW-9** Balance, onboarding, comfort settings.
+- [ ] **RW-5** Feeling and thought takeovers, the other offers, wants, levels, breaking point, rite.
+- [ ] **RW-6** Talk menu, signs, telling the truth, companions in combat.
+- [ ] **RW-7** Flag on by default, old panes and nudge input removed, save migration, first day.
+- [ ] **RW-8** Death and new host; then carriers, rival, purger, dog host, Overshadow, one at a time, each with its own design first.
+- [ ] **RW-9** Balance, difficulty, comfort settings.
 
 ## 13. Rules for the work
 
 - Sim changes are deterministic; steps never get longer.
 - Source files stay under 400 lines; `npm run check` and the perf jobs pass.
-- Old saves load or fail safely.
+- Old saves load or fail safely: new fields are filled in on load; an old save enters new play with hold from its suspicion and the same village.
 - Each step has tests; controls are also checked on a real phone.
+- One branch and PR per step, merged when `check` is green.
+- Balance run (`tests/sim/balance.test.ts`) gains a scripted player before RW-7.
 
 ## 14. Risks
 
@@ -193,13 +306,18 @@ Resisting costs strain and lowers hold. At 100 strain the hero collapses. Friend
 - **Test churn.** Keep the old path behind the flag until RW-7.
 - **Scope.** Stop at the gate if the slice is not fun.
 
-## 15. Open questions
+## 15. Defaults taken (change any before the step that needs it)
 
-1. Portrait only, or landscape too?
-2. One daimon, or several with different agendas fighting over you?
-3. Can the daimon be expelled for good, and what happens then?
-4. How hard should survival be, and is there an easy mode?
-5. Does a companion's death by your hand, during a takeover, ever happen?
+| Question | Default | Needed by |
+|---|---|---|
+| Orientation | portrait; desktop fills the window | RW-1 |
+| Character creation | name only, rest rolled | RW-7 |
+| How many daimones | one; rivals later | RW-4 |
+| Can it be expelled | not for good; the rite only lowers hold | RW-5 |
+| Can a takeover kill a companion | no | RW-4 |
+| Easy mode | yes, "gentle" | RW-9 |
+| Multiplayer | no | |
+| Art style and engine | unchanged, canvas | |
 
 ## 16. Done means
 
@@ -207,3 +325,12 @@ Resisting costs strain and lowers hold. At 100 strain the hero collapses. Friend
 - The daimon is tempting: players say yes sometimes and regret it sometimes.
 - Takeovers are seen coming, can be fought, and companions react.
 - Companions behave at least as well as today.
+
+## 17. RW-0 audit (2026-12-24)
+
+- **Commands already there:** `moveTo`, `interact`, `doAction`, `use`, `craft`, `sleep`, `stop`, and the companion set in section 8. Missing: `steer`, `attack`, `dodge`, `place`, `accept`, `resist`.
+- **Actions** (`ACTION_DEFS` in `rules/actions.ts`): drink, eat, stoke, fill, forage, gather, dig, boil, cook, chop, fish, fire, hunt, shelter, make, pickup, light, treat, settrap, checktrap, wear, feeddog, dogstay, dogfollow, repair, search, hut, expand, insulate, storage, stash, retrieve, firepit, hearth, lookout, climb, garden, bench, kiln, wellhouse, mill, rack, plant, harvest, inspect, bed, dry, collect, salt, cure, raft, enlarge, launch.
+- **Combat:** no player combat. `sim/predators.ts` `resolveAttack` rolls fight or flee. Hunting is a timed action with stalk and bow range (`sim/stalk.ts`, `sim/ranged.ts`).
+- **Hero autonomy:** `state.heroAuto` and `heroAutonomous` in `sim/party-decide.ts`, also used by `sim/party-turn.ts`, `sim/goal.ts`, `sim/hunch.ts`, `sim/lore.ts`, `app/main.ts`, `ui/hud-party.ts`. With `heroAuto` false the hero already obeys direct commands.
+- **Movement:** path based only (`sim/movement.ts`); `HERO_SPEED` 2.0.
+- **Not yet checked:** how buildings pick their spot, which UI tests depend on the removed panes. Do both at the start of RW-2 and RW-7.
