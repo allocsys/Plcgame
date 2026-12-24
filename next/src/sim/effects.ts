@@ -220,7 +220,7 @@ const treat: ActionEffect = (state, actor, action, events) => {
 const pickup: ActionEffect = (state, actor, action, events) => {
   const target = action.targetId !== null ? findEntity(state, action.targetId) : undefined;
   if (!target?.item || target.count < 1) return fail(actor, action, events, "There is nothing to pick up.");
-  const taken = addItem(state, actor, target.item, target.count, events);
+  const taken = addItem(state, actor, target.item, target.count, events, false);
   target.count -= taken;
   if (target.count <= 0) state.entities = state.entities.filter((e) => e !== target);
   return taken > 0;

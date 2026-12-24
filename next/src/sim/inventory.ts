@@ -14,7 +14,9 @@ import {
   isRottedAge,
   itemDef,
 } from "../rules/items.ts";
+import { roomFor } from "../rules/slots.ts";
 import { coolShare } from "./cool-store.ts";
+import { dropBeside } from "./drop.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, ItemStack, SimState } from "./state.ts";
 
@@ -22,8 +24,15 @@ export function countOf(actor: ActorState, item: string): number {
   return actor.inv[item] ?? 0;
 }
 
+// How many more the pack takes. New play limits the player's pack to slots.
+export function packRoom(state: SimState, actor: ActorState, item: string): number {
+  const cap = INV_CAP - countOf(actor, item);
+  return state.newPlay && actor === state.actors[0] ? Math.min(cap, roomFor(actor.inv, item)) : cap;
+}
+
 // Add portions to the pack, stamped as their own batch (perishables
-// only; the rest is just a count). Portions past the cap are lost.
+// only; the rest is just a count). What has no slot is dropped beside the
+// player unless `spill` is off; portions past the old cap are lost.
 // Returns how many actually landed.
 export function addItem(
   state: SimState,
@@ -31,8 +40,11 @@ export function addItem(
   item: string,
   n: number,
   events: SimEvent[],
+  spill = true,
 ): number {
-  const add = Math.max(0, Math.min(n, INV_CAP - countOf(actor, item)));
+  const add = Math.max(0, Math.min(n, packRoom(state, actor, item)));
+  const over = Math.min(n, INV_CAP - countOf(actor, item)) - add;
+  if (spill && over > 0) dropBeside(state, actor, item, over);
   if (!add) return 0;
   actor.inv[item] = countOf(actor, item) + add;
   if (isPerishable(item)) {

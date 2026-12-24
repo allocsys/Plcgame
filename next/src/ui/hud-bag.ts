@@ -69,6 +69,7 @@ export function renderBagSheet(
   }));
   const rail = createRail(tabs, view.tab, (id) => onTab(id as BagGroup));
   const list = el("div", "hud-split-main");
+  if (bag.slots) list.append(el("p", "hud-empty", bag.slots));
   if (view.tab === "food") list.append(waterRow(bag.water, onCommand, heroId));
   const shown = bag.rows.filter((row) => row.group === view.tab);
   if (!shown.length) {

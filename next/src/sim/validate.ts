@@ -25,7 +25,7 @@ import {
   tileCodeAt,
   waterSourceAt,
 } from "./context.ts";
-import { bestFood, countOf, foodName, rawCount } from "./inventory.ts";
+import { bestFood, countOf, foodName, rawCount, packRoom } from "./inventory.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
 import { isStoneSite, isWaterSite } from "../rules/sites.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
@@ -292,7 +292,7 @@ export function validateAction(
     }
     case "pickup": {
       if (!target?.item || target.count < 1) return "There is nothing to pick up.";
-      return null;
+      return packRoom(state, actor, target.item) > 0 ? null : "Your bag is full.";
     }
     default: {
       const build = validateBuildAction(state, actor, actionId, targetId, item);
