@@ -118,7 +118,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
   } else if (needs.warmth < WARMED && nearLitFire(state, actor.x, actor.y)) add({ act: "wait", score: 85, reason: "warming by the fire" });
 
   if (!isHero && actor.stance === "follow" && hero && !hero.dead) {
-    const heroMoving = hero.order?.kind === "moveTo" ||
+    const heroMoving = hero.order?.kind === "moveTo" || hero.order?.kind === "steer" ||
       (hero.order?.kind === "interact" && !hero.action);
     const follow = (): void => add({
       act: "goto", score: 84, reason: `following ${hero.name}`, x: hero.x, y: hero.y,

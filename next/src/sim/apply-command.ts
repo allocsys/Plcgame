@@ -1,5 +1,6 @@
 import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { coverFor } from "./camp.ts";
+import { applySteer } from "./steer.ts";
 import { approachPoint } from "./interact.ts";
 import { craftAction, useAction } from "./validate.ts";
 import type { Command } from "./commands.ts";
@@ -133,6 +134,11 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       // startMove already halted the previous walk and opened the search.
       actor.order = { kind: "moveTo", x: command.x, y: command.y };
       events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
+      return;
+    }
+    case "steer": {
+      const why = applySteer(actor, command.dx, command.dy, command.run === true, events);
+      if (why) reject(events, command, why);
       return;
     }
     case "interact": {

@@ -199,7 +199,8 @@ function parseSaveInner(text: string): LoadResult {
     actor.keptProgress = cleanNumberRecord(actor.keptProgress);
     // A half-finished order/action survives only if it is whole;
     // junk here would crash the first step, so it drops to idle.
-    if (!isRecord(actor.order) || typeof actor.order.kind !== "string") actor.order = null;
+    // A held stick does not outlive the session.
+    if (!isRecord(actor.order) || typeof actor.order.kind !== "string" || actor.order.kind === "steer") actor.order = null;
     if (!isRecord(actor.action) || typeof actor.action.actionId !== "string" ||
         !isFiniteNumber(actor.action.progressSteps) ||
         !isFiniteNumber(actor.action.totalSteps) || actor.action.totalSteps < 1) {

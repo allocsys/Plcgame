@@ -19,6 +19,7 @@ import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 // code never edit state directly.
 export type Command =
   | { kind: "moveTo"; actor: ActorId; x: number; y: number }
+  | { kind: "steer"; actor: ActorId; dx: number; dy: number; run: boolean }
   | { kind: "interact"; actor: ActorId; target: EntityId; action?: ActionId }
   | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId; item?: string }
   | { kind: "stop"; actor: ActorId }

@@ -55,7 +55,7 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
   return {
     sleeping: actor.asleep,
     moving:
-      actor.order?.kind === "moveTo" ||
+      actor.order?.kind === "moveTo" || actor.order?.kind === "steer" ||
       (actor.order?.kind === "interact" && !actor.action && !actor.order.arrived),
     daylight: daylightAtStep(state.step),
     chill: wx.chill,
