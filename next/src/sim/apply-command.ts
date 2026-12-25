@@ -142,7 +142,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     }
     case "attack": case "dodge": case "steer": {
       const why = command.kind === "steer" ? applySteer(actor, command.dx, command.dy, command.run === true, events)
-        : applyFight(state, actor, command.kind, events);
+        : applyFight(state, actor, command, events);
       if (why) reject(events, command, why);
       return;
     }

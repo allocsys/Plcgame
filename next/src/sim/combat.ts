@@ -26,20 +26,22 @@ const wolfOf = (state: SimState): EntityState | undefined =>
 
 const fightOf = (actor: ActorState) => (actor.fight ??= {});
 
-export const applyFight = (state: SimState, actor: ActorState, kind: "attack" | "dodge", events: SimEvent[]): string | null =>
-  (kind === "attack" ? applyAttack : applyDodge)(state, actor, events);
+export const applyFight = (
+  state: SimState, actor: ActorState, cmd: { kind: "attack" | "dodge"; heavy?: boolean }, events: SimEvent[],
+): string | null =>
+  cmd.kind === "attack" ? applyAttack(state, actor, !!cmd.heavy, events) : applyDodge(state, actor, events);
 
-function applyAttack(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
+function applyAttack(state: SimState, actor: ActorState, heavy: boolean, events: SimEvent[]): string | null {
   if (!state.newPlay) return "there is no hand-to-hand fighting here";
   wakeActor(actor, events);
   const fight = fightOf(actor);
   // One press is held while the last strike is still going.
-  if (fight.hitAt !== undefined || state.step < (fight.readyAt ?? 0)) fight.queued = true;
-  else swing(state, actor, events);
+  if (fight.hitAt !== undefined || state.step < (fight.readyAt ?? 0)) fight.queued = heavy ? "heavy" : "light";
+  else swing(state, actor, heavy, events);
   return null;
 }
 
-function swing(state: SimState, actor: ActorState, events: SimEvent[]): void {
+function swing(state: SimState, actor: ActorState, heavy: boolean, events: SimEvent[]): void {
   const fight = fightOf(actor);
   interruptAction(actor, "danger", events);
   if (actor.order && actor.order.kind !== "steer") {
@@ -50,9 +52,10 @@ function swing(state: SimState, actor: ActorState, events: SimEvent[]): void {
   if (wolf && Math.hypot(wolf.x - actor.x, wolf.y - actor.y) <= C.STRIKE_REACH + 1) {
     actor.facing = Math.atan2(wolf.y - actor.y, wolf.x - actor.x);
   }
-  fight.queued = false;
+  delete fight.queued;
+  fight.heavy = heavy;
   fight.hitAt = state.step + C.STRIKE_WINDUP;
-  fight.readyAt = state.step + C.STRIKE_GAP;
+  fight.readyAt = state.step + (heavy ? C.HEAVY_GAP : C.STRIKE_GAP);
 }
 
 function applyDodge(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
@@ -94,7 +97,7 @@ export function updateCombat(state: SimState, events: SimEvent[]): void {
       land(state, actor, events);
     }
     if (fight.queued && fight.hitAt === undefined && state.step >= (fight.readyAt ?? 0)) {
-      swing(state, actor, events);
+      swing(state, actor, fight.queued === "heavy", events);
     }
   }
 }
@@ -114,7 +117,9 @@ function land(state: SimState, actor: ActorState, events: SimEvent[]): void {
   const held = inHand(actor);
   const weapon = (held.spear ?? 0) > 0 ? "spear" : (held.knife ?? 0) > 0 ? "knife" : null;
   const skill = 1 + C.FIGHT_SKILL_SHARE * skillLevelFromXp(actor.skillXp.fighting);
-  const health = (wolf.hp ?? C.WOLF_HEALTH) - C.STRIKE_DAMAGE[weapon ?? "fists"] * skill;
+  const heavy = !!actor.fight?.heavy;
+  const power = skill * (heavy ? C.HEAVY_DAMAGE_FACTOR : 1);
+  const health = (wolf.hp ?? C.WOLF_HEALTH) - C.STRIKE_DAMAGE[weapon ?? "fists"] * power;
   wolf.hp = health;
   trainSkill(state, actor, "fighting", 1, events);
   if (weapon) {
@@ -122,7 +127,12 @@ function land(state: SimState, actor: ActorState, events: SimEvent[]): void {
     if (actor.tools[weapon] === 0) note(events, actor, `Your ${weapon} breaks.`);
   }
   if (health > 0) {
-    note(events, actor, "Your blow lands.");
+    // A heavy blow staggers it: a wound-up bite is lost.
+    if (heavy) {
+      wolf.animalMode = "recover";
+      wolf.modeSteps = C.WOLF_RECOVER;
+    }
+    note(events, actor, heavy ? "Your heavy blow staggers it." : "Your blow lands.");
     return;
   }
   state.entities = state.entities.filter((e) => e !== wolf);
