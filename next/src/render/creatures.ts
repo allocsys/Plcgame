@@ -30,8 +30,10 @@ export function drawDog(x: Ctx, p: Point, s: number, t: number, heading: number)
 }
 
 export function drawPredator(
-  x: Ctx, p: Point, s: number, t: number, heading: number, chasing: boolean,
+  x: Ctx, p: Point, s: number, t: number, heading: number, chasing: boolean, winding = false,
 ): void {
+  // About to bite (new play): a red ring underfoot warns him to dodge.
+  if (winding) ell(x, p.x, p.y + 1.4 * s, 11 * s, 4.6 * s, "rgba(220,60,40,.55)");
   const flip = Math.cos(heading) - Math.sin(heading) < 0 ? -1 : 1;
   const q = (dx: number, dy: number): Point => pt(p, s, dx * flip, dy);
   const lunge = chasing ? Math.sin(t * 10 + p.x) * 0.7 : Math.sin(t * 2 + p.x) * 0.3;

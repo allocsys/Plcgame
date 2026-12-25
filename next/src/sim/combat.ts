@@ -1,0 +1,160 @@
+// New play: the player fights the night hunter by hand (plan.md RW-3).
+// Strike and dodge are commands; the wolf shows a wind-up before it bites.
+// Companions keep the old fight-or-flee roll (sim/predators.ts).
+import { skillLevelFromXp } from "../rules/actions.ts";
+import * as C from "../rules/combat.ts";
+import { XP_FIGHT } from "../rules/levels.ts";
+import { PREDATOR_ATTACK_REACH, PREDATOR_COOLDOWN_SECONDS } from "../rules/predators.ts";
+import { passable } from "../rules/terrain.ts";
+import { STEP_HZ } from "../rules/time-scale.ts";
+import { inHand } from "../rules/tools.ts";
+import { interruptAction } from "./actions.ts";
+import type { SimEvent } from "./events.ts";
+import { grantLevelXp } from "./levels.ts";
+import { clearMovement } from "./movement.ts";
+import { wakeActor } from "./needs.ts";
+import { nextFloat } from "./rng.ts";
+import { trainSkill } from "./skill-xp.ts";
+import type { ActorState, EntityState, SimState } from "./state.ts";
+
+const note = (events: SimEvent[], actor: ActorState, text: string): void => {
+  events.push({ type: "note", actor: actor.id, text });
+};
+
+const wolfOf = (state: SimState): EntityState | undefined =>
+  state.entities.find((e) => e.kind === "predator");
+
+const fightOf = (actor: ActorState) => (actor.fight ??= {});
+
+export const applyFight = (state: SimState, actor: ActorState, kind: "attack" | "dodge", events: SimEvent[]): string | null =>
+  (kind === "attack" ? applyAttack : applyDodge)(state, actor, events);
+
+function applyAttack(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
+  if (!state.newPlay) return "there is no hand-to-hand fighting here";
+  wakeActor(actor, events);
+  const fight = fightOf(actor);
+  // One press is held while the last strike is still going.
+  if (fight.hitAt !== undefined || state.step < (fight.readyAt ?? 0)) fight.queued = true;
+  else swing(state, actor, events);
+  return null;
+}
+
+function swing(state: SimState, actor: ActorState, events: SimEvent[]): void {
+  const fight = fightOf(actor);
+  interruptAction(actor, "danger", events);
+  if (actor.order && actor.order.kind !== "steer") {
+    actor.order = null;
+    clearMovement(actor);
+  }
+  const wolf = wolfOf(state);
+  if (wolf && Math.hypot(wolf.x - actor.x, wolf.y - actor.y) <= C.STRIKE_REACH + 1) {
+    actor.facing = Math.atan2(wolf.y - actor.y, wolf.x - actor.x);
+  }
+  fight.queued = false;
+  fight.hitAt = state.step + C.STRIKE_WINDUP;
+  fight.readyAt = state.step + C.STRIKE_GAP;
+}
+
+function applyDodge(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
+  if (!state.newPlay) return "there is no hand-to-hand fighting here";
+  wakeActor(actor, events);
+  const fight = fightOf(actor);
+  if (state.step < (fight.dodgeAt ?? 0)) return null;
+  if (actor.needs.energy < C.DODGE_ENERGY) return "too tired to dodge";
+  const wolf = wolfOf(state);
+  let dx = -Math.cos(actor.facing);
+  let dy = -Math.sin(actor.facing);
+  if (actor.order?.kind === "steer") ({ dx, dy } = actor.order);
+  else if (wolf) {
+    const length = Math.hypot(actor.x - wolf.x, actor.y - wolf.y) || 1;
+    dx = (actor.x - wolf.x) / length;
+    dy = (actor.y - wolf.y) / length;
+  }
+  interruptAction(actor, "danger", events);
+  if (actor.order && actor.order.kind !== "steer") {
+    actor.order = null;
+    clearMovement(actor);
+  }
+  actor.needs.energy -= C.DODGE_ENERGY;
+  fight.dx = dx;
+  fight.dy = dy;
+  fight.safeUntil = state.step + C.DODGE_SAFE;
+  fight.dodgeAt = state.step + C.DODGE_GAP;
+  return null;
+}
+
+// Each step: the dodge carries him, and a wound-up strike lands.
+export function updateCombat(state: SimState, events: SimEvent[]): void {
+  for (const actor of state.actors) {
+    const fight = actor.fight;
+    if (!fight || actor.dead) continue;
+    if (state.step < (fight.safeUntil ?? 0)) dash(state, actor, fight.dx ?? 0, fight.dy ?? 0);
+    if (fight.hitAt !== undefined && state.step >= fight.hitAt) {
+      delete fight.hitAt;
+      land(state, actor, events);
+    }
+    if (fight.queued && fight.hitAt === undefined && state.step >= (fight.readyAt ?? 0)) {
+      swing(state, actor, events);
+    }
+  }
+}
+
+function dash(state: SimState, actor: ActorState, dx: number, dy: number): void {
+  const distance = C.DODGE_DISTANCE / C.DODGE_SAFE;
+  const x = actor.x + dx * distance;
+  if (passable(state.world, Math.floor(x), Math.floor(actor.y))) actor.x = x;
+  const y = actor.y + dy * distance;
+  if (passable(state.world, Math.floor(actor.x), Math.floor(y))) actor.y = y;
+}
+
+function land(state: SimState, actor: ActorState, events: SimEvent[]): void {
+  const wolf = wolfOf(state);
+  if (!wolf || wolf.animalMode === "flee" ||
+      Math.hypot(wolf.x - actor.x, wolf.y - actor.y) > C.STRIKE_REACH) return;
+  const held = inHand(actor);
+  const weapon = (held.spear ?? 0) > 0 ? "spear" : (held.knife ?? 0) > 0 ? "knife" : null;
+  const skill = 1 + C.FIGHT_SKILL_SHARE * skillLevelFromXp(actor.skillXp.fighting);
+  const health = (wolf.hp ?? C.WOLF_HEALTH) - C.STRIKE_DAMAGE[weapon ?? "fists"] * skill;
+  wolf.hp = health;
+  trainSkill(state, actor, "fighting", 1, events);
+  if (weapon) {
+    actor.tools[weapon] = (actor.tools[weapon] as number) - 1;
+    if (actor.tools[weapon] === 0) note(events, actor, `Your ${weapon} breaks.`);
+  }
+  if (health > 0) {
+    note(events, actor, "Your blow lands.");
+    return;
+  }
+  state.entities = state.entities.filter((e) => e !== wolf);
+  state.predators.cooldownUntilStep = state.step + PREDATOR_COOLDOWN_SECONDS * STEP_HZ;
+  grantLevelXp(state, actor, XP_FIGHT, events);
+  trainSkill(state, actor, "fighting", 5, events);
+  note(events, actor, "The wolf goes down and does not get up.");
+}
+
+export function startWindup(wolf: EntityState): void {
+  wolf.animalMode = "windup";
+  wolf.modeSteps = C.WOLF_WINDUP;
+}
+
+// The wolf stands to bite, then draws back before it closes again.
+export function wolfTurn(state: SimState, wolf: EntityState, target: ActorState, events: SimEvent[]): void {
+  wolf.modeSteps -= 1;
+  if (wolf.modeSteps > 0) return;
+  if (wolf.animalMode === "recover") {
+    wolf.animalMode = "chase";
+    wolf.modeSteps = 0;
+    return;
+  }
+  wolf.animalMode = "recover";
+  wolf.modeSteps = C.WOLF_RECOVER;
+  const reach = PREDATOR_ATTACK_REACH + C.WOLF_LUNGE;
+  if (state.step < (target.fight?.safeUntil ?? 0) ||
+      Math.hypot(target.x - wolf.x, target.y - wolf.y) > reach) return;
+  target.needs.hp = Math.max(0, target.needs.hp - C.WOLF_DAMAGE);
+  if (target.needs.hp <= 0) target.deathCause = "wolf";
+  wakeActor(target, events);
+  interruptAction(target, "danger", events);
+  if (nextFloat(state) < C.WOLF_INJURY_CHANCE && target.injury < 3) target.injury += 1;
+  note(events, target, "The wolf's jaws catch you.");
+}

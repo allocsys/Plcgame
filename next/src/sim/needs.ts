@@ -159,7 +159,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       actor.collapseStepsLeft = 0;
       interruptAction(actor, "died", events);
       actor.order = null;
-      const cause = actor.deathCause === "age" || actor.deathCause === "dark" ? actor.deathCause : deathCause(needs, inputs);
+      const cause = actor.deathCause === "age" || actor.deathCause === "dark" || actor.deathCause === "wolf" ? actor.deathCause : deathCause(needs, inputs);
       actor.deathCause = cause;
       events.push({ type: "actorDied", actor: actor.id, cause });
       continue;

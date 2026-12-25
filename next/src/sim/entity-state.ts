@@ -42,6 +42,7 @@ export interface EntityState {
   heading: number;
   animalMode: string;
   modeSteps: number;
+  hp?: number; // a hunter hurt in a fight (new play)
 }
 
 // Food in a storage pit: stockedStep is when it was gathered,

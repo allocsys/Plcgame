@@ -38,6 +38,7 @@ import { startHeroAutonomy } from "../sim/party-decide.ts";
 import { attachInput } from "./input.ts";
 import { attachKeys, createStick, inStickZone } from "./controls.ts";
 import { createActionButton } from "./action-button.ts";
+import { createFightButtons } from "./fight-buttons.ts";
 import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createForgeScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
@@ -218,6 +219,7 @@ async function main(): Promise<void> {
     },
     refuse: (reason) => hud.notice(reason),
   }) : null;
+  const fight = direct ? createFightButtons(hudRoot, { state: () => state, act: (kind) => send({ kind, actor: heroId() }) }) : null;
   const placing = direct ? createPlacing(hudRoot, { state: () => state, send }) : null;
   const chests = direct ? createChestPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const pots = direct ? createPotPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
@@ -312,7 +314,7 @@ async function main(): Promise<void> {
       followScale,
       time: nowMs / 1000,
     });
-    if (lastFrame) { actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); perks?.update(); }
+    if (lastFrame) { fight?.update(); actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); perks?.update(); }
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
     minRatio = Math.min(minRatio, renderer.ratio);
