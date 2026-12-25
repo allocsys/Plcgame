@@ -219,7 +219,7 @@ async function main(): Promise<void> {
     },
     refuse: (reason) => hud.notice(reason),
   }) : null;
-  const fight = direct ? createFightButtons(hudRoot, { state: () => state, act: (kind) => send({ kind, actor: heroId() }) }) : null;
+  const fight = direct ? createFightButtons(hudRoot, { state: () => state, act: (kind, heavy) => send({ kind, actor: heroId(), heavy }) }) : null;
   const placing = direct ? createPlacing(hudRoot, { state: () => state, send }) : null;
   const chests = direct ? createChestPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const pots = direct ? createPotPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;

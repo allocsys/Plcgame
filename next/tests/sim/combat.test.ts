@@ -77,3 +77,15 @@ test("outside new play there is no hand fighting", () => {
   assert.ok(events.some((e) => e.type === "commandRejected"));
   assert.ok(!state.entities.some((e) => e.animalMode === "windup"));
 });
+
+test("a heavy strike hits twice as hard and breaks the wind-up", () => {
+  const { state, hero, wolf } = meet();
+  const hp = hero.needs.hp;
+  run(state, 1);
+  assert.equal(wolf.animalMode, "windup");
+  run(state, C.STRIKE_WINDUP + 1, [{ kind: "attack", actor: hero.id, heavy: true }]);
+  assert.equal(wolf.animalMode, "recover");
+  const skill = 1; // a fresh hero
+  assert.equal(wolf.hp, C.WOLF_HEALTH - C.STRIKE_DAMAGE.fists * C.HEAVY_DAMAGE_FACTOR * skill);
+  assert.ok(hero.needs.hp >= hp - 0.5);
+});

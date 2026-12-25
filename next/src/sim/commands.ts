@@ -24,7 +24,7 @@ export type Command =
   | { kind: "interact"; actor: ActorId; target: EntityId; action?: ActionId }
   | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId; item?: string }
   | { kind: "stop"; actor: ActorId }
-  | { kind: "attack" | "dodge"; actor: ActorId }
+  | { kind: "attack" | "dodge"; actor: ActorId; heavy?: boolean }
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "drop"; actor: ActorId; item: ItemId }
   | { kind: "equip"; actor: ActorId; item: ItemId }

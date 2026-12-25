@@ -7,6 +7,9 @@ export const STRIKE_DAMAGE = { fists: 1, knife: 2, spear: 4, bow: 3 } as const;
 export const STRIKE_WINDUP = steps(0.2);
 export const STRIKE_GAP = steps(0.6); // between the starts of two strikes
 export const STRIKE_REACH = 1; // tiles
+export const HEAVY_DAMAGE_FACTOR = 2;
+export const HEAVY_GAP = steps(1.2); // the long recovery after a heavy strike
+export const HEAVY_HOLD_MS = 500; // hold the button this long, then let go
 export const FIGHT_SKILL_SHARE = 0.05; // damage per fighting level
 
 export const DODGE_DISTANCE = 1.2; // tiles
