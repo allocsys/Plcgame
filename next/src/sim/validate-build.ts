@@ -32,7 +32,7 @@ function targetOf(
   return target?.kind === kind ? target : null;
 }
 
-const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill"];
+export const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill"];
 
 export function validateBuildAction(
   state: SimState,

@@ -63,9 +63,11 @@ function buildEffect(kind: string, done: string): ActionEffect {
   return (state, actor, action, events) => {
     const def = buildingDef(kind);
     if (!def) return fail(actor, action, events, "You do not know how to build that.");
-    const i = Math.floor(actor.x);
-    const j = Math.floor(actor.y);
-    if (kind === "shelter" && coverFor(state, actor).cave) {
+    // Placed builds are judged from the chosen tile; the builder pays.
+    const spot = action.at ? { ...actor, ...action.at } : actor;
+    const i = Math.floor(spot.x);
+    const j = Math.floor(spot.y);
+    if (kind === "shelter" && coverFor(state, spot).cave) {
       return fail(actor, action, events, "The cave already shelters you here.");
     }
     if (buildingOnTile(state, kind, i, j)) {
@@ -75,14 +77,14 @@ function buildEffect(kind: string, done: string): ActionEffect {
       return fail(actor, action, events,
         `You cannot keep up more than ${def.max} ${def.name}s.`);
     }
-    const code = tileCodeAt(state, actor.x, actor.y);
+    const code = tileCodeAt(state, spot.x, spot.y);
     if (def.ground && (!code || !def.ground.includes(code))) {
       return fail(actor, action, events, code === "M"
         ? "The swamp is too wet to build on."
         : code === "W" ? "You cannot build on water."
         : `The ground here will not take a ${def.name}.`);
     }
-    if (kind === "wellhouse" && !nearWell(state, actor)) {
+    if (kind === "wellhouse" && !nearWell(state, spot)) {
       return fail(actor, action, events, "A well-house goes beside the well.");
     }
     if (!canPayBuild(actor.inv, def.make)) {

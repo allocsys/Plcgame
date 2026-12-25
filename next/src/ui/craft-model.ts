@@ -11,6 +11,7 @@ import { notThoughtOf } from "../sim/hunch.ts";
 import { voiceKnowing } from "../sim/lore.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
 import { craftAction, validateAction } from "../sim/validate.ts";
+import { isPlaceable, placeBlocked } from "../sim/place.ts";
 import type { Knowing } from "../rules/lore.ts";
 import { craftNote, shownName } from "./lore-view.ts";
 
@@ -152,7 +153,10 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
   }
   const rows = entries.map((entry, index) => {
     const craft = craftAction(entry.recipe);
-    const reason = craft
+    // Placed builds are ready wherever the host stands: the ghost judges the tile.
+    const reason = state.newPlay && isPlaceable(entry.recipe)
+      ? placeBlocked(state, actor, entry.recipe)
+      : craft
       ? validateAction(state, actor, craft.action, undefined, craft.item)
       : "unknown recipe";
     // A recipe the host has not thought of yet: no cost chips, one plain note.

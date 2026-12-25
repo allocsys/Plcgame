@@ -58,3 +58,11 @@ textarea {
 .main-action.blocked { opacity: 0.55; font-weight: 500; }
 .target-ring { position: fixed; width: 44px; height: 22px; margin: -11px 0 0 -22px; border: 2px solid rgb(255 236 150 / 0.9); border-radius: 50%; pointer-events: none; z-index: 1; }
 .main-action[hidden], .target-ring[hidden] { display: none; }
+
+.place-ghost { position: fixed; transform: translate(-50%, -50%); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: rgb(90 220 110 / 0.6); pointer-events: none; z-index: 1; }
+.place-ghost.bad { background: rgb(230 80 70 / 0.6); }
+.place-bar { position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 150px); display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 12px; background: rgb(0 0 0 / 0.75); color: #fff; font: 500 14px "Alegreya Sans", sans-serif; z-index: 6; }
+.place-bar span { flex: 1; }
+.place-bar button { min-height: 44px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 0.6); border-radius: 22px; background: transparent; color: inherit; font: 700 15px "Alegreya Sans", sans-serif; }
+.place-bar button:disabled { opacity: 0.4; }
+.place-ghost[hidden], .place-bar[hidden] { display: none; }

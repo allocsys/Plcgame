@@ -1,3 +1,4 @@
+import { placeReason, tileCentre } from "./place.ts";
 import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { applyEquip } from "./equip.ts";
 import { applyDrop } from "./pack-drop.ts";
@@ -222,6 +223,14 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       wakeActor(actor, events);
       setOrder(actor, { kind: "use", item: command.item }, events);
       startAction(state, actor, use.action, undefined, events, use.item);
+      return;
+    }
+    case "place": {
+      const why = placeReason(state, actor, command.recipe, command.x, command.y);
+      if (why) { reject(events, command, why); return; }
+      wakeActor(actor, events);
+      setOrder(actor, { kind: "craft", recipe: command.recipe }, events);
+      startAction(state, actor, command.recipe, undefined, events, null, tileCentre(command.x, command.y));
       return;
     }
     case "craft": {
