@@ -28,6 +28,7 @@ export type Command =
   | { kind: "equip"; actor: ActorId; item: ItemId }
   | { kind: "craft"; actor: ActorId; recipe: RecipeId }
   | { kind: "sleep"; actor: ActorId }
+  | { kind: "place"; actor: ActorId; recipe: RecipeId; x: number; y: number }
   | { kind: "say"; actor: ActorId; text: string }
   // A thought planted in the host's head (plan.md section 2): he weighs
   // it and may accept, put it off, shrug it off or be too pressed to

@@ -14,6 +14,8 @@ import type { ActorSnapshot } from "../render/interpolate.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
+import { createPlacing } from "./placing.ts";
+import { isPlaceable } from "../sim/place.ts";
 import { toNudge } from "./nudge-input.ts";
 import { defaultSheet } from "../rules/character.ts";
 import { tradeOfSeed } from "../rules/household.ts";
@@ -107,6 +109,11 @@ async function main(): Promise<void> {
   const saveNow = (): void => { autosave.saveNow(); };
   const hud = createHud(hudRoot, heroId, {
     onCommand: (command) => {
+      // New play: the player picks the tile before anything is built.
+      if (placing && command.kind === "craft" && isPlaceable(command.recipe)) {
+        hud.openSheet(null);
+        return placing.begin(command.recipe);
+      }
       send(command);
       platform.haptics.tap();
     },
@@ -208,6 +215,7 @@ async function main(): Promise<void> {
     },
     refuse: (reason) => hud.notice(reason),
   }) : null;
+  const placing = direct ? createPlacing(hudRoot, { state: () => state, send }) : null;
   const openWheelAt = (point: Point): void => {
     const actorId = pickActor(point);
     const entityId = actorId === null ? pickEntity(point) : null;
@@ -232,6 +240,7 @@ async function main(): Promise<void> {
       // Adrift: no host to command; the host-pick panel is the only control.
       if (!lastFrame || state.parasite.adrift) return;
       hud.closeWheel();
+      if (placing?.active) return placing.tap(point, lastFrame);
       // A tap only opens a wheel (its items are thoughts, nudge-input.ts).
       // In direct control a tap on a thing does its usual action instead.
       const entityId = direct && pickActor(point) === null ? pickEntity(point) : null;
@@ -296,7 +305,7 @@ async function main(): Promise<void> {
       followScale,
       time: nowMs / 1000,
     });
-    if (lastFrame) actionButton?.update(lastFrame);
+    if (lastFrame) { actionButton?.update(lastFrame); placing?.update(lastFrame); }
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
     minRatio = Math.min(minRatio, renderer.ratio);

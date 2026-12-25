@@ -85,6 +85,7 @@ export interface ActionState {
   actionId: ActionId; targetId: EntityId | null;
   item: string | null; // item/recipe worked on, if any
   progressSteps: number; totalSteps: number; keepProgress: boolean;
+  at?: { x: number; y: number }; // place: the tile being built on
   heldSteps?: number; // hunt: steps the strike waited for the creep (sim/stalk.ts)
 }
 

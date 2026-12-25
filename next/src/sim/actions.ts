@@ -79,8 +79,9 @@ export function startAction(
   targetId: EntityId | undefined,
   events: SimEvent[],
   item: string | null = null,
+  at?: { x: number; y: number },
 ): StartActionResult {
-  const reason = validateAction(state, actor, actionId, targetId, item);
+  const reason = validateAction(state, at ? { ...actor, ...at } : actor, actionId, targetId, item);
   if (reason) return { ok: false, reason };
   const built = actionDef(actionId) as ActionDef;
   // New play shortens the player's own work, not the companions'.
@@ -104,6 +105,7 @@ export function startAction(
     progressSteps: resumedSteps,
     totalSteps,
     keepProgress: action.keepProgress,
+    ...(at ? { at } : {}),
   };
   actor.action = running;
   events.push({
