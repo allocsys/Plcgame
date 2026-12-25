@@ -30,7 +30,7 @@ import { packSlots, slotsUsed } from "../rules/slots.ts";
 import { garmentDef, trapDef } from "../rules/gear.ts";
 import { isStoneSite, isWaterSite } from "../rules/sites.ts";
 import { garmentMake, hasTool, toolDef } from "../rules/tools.ts";
-import { benchNear, kilnNear, millNear, SMITH_REFUSAL, SMITH_WORK, smithNear } from "./camp.ts";
+import { kilnNear, millNear, SMITH_REFUSAL, SMITH_WORK, benchReady, smithReady } from "./camp.ts";
 import { huntRangeOf } from "./ranged.ts";
 import { validateBuildAction } from "./validate-build.ts";
 import { validateEscapeAction } from "./validate-escape.ts";
@@ -216,8 +216,8 @@ export function validateAction(
       const tool = item ? toolDef(item) : undefined;
       if (item && tool) {
         if (hasTool(actor.tools, item)) return `You already have a ${tool.name}.`;
-        if (smith && !smithNear(state, actor)) return SMITH_REFUSAL;
-        if (!smith && tool.bench && !benchNear(state, actor)) {
+        if (smith && !smithReady(state, actor)) return SMITH_REFUSAL;
+        if (!smith && tool.bench && !benchReady(state, actor)) {
           return `A ${tool.name} needs a workbench: stand at one to make it.`;
         }
         const missing = costMissing(actor.inv, tool.make);
@@ -237,8 +237,8 @@ export function validateAction(
       }
       const def = item ? itemDef(item) : undefined;
       if (!item || !def?.make) return `You do not know how to make ${item ?? "that"}.`;
-      if (smith && !smithNear(state, actor)) return SMITH_REFUSAL;
-      if (!smith && def.bench && !benchNear(state, actor)) {
+      if (smith && !smithReady(state, actor)) return SMITH_REFUSAL;
+      if (!smith && def.bench && !benchReady(state, actor)) {
         return `${def.name} needs a workbench: stand at one to make it.`;
       }
       if (!smith && def.kiln && !kilnNear(state, actor)) {
