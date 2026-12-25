@@ -6,6 +6,7 @@
 // Loading an unknown or newer version fails safely with a reason and
 // never corrupts data: parseSave only reads, and the caller keeps the
 // stored text untouched when it refuses.
+import { cleanGrowth } from "./levels.ts";
 import { MOOD_START, cleanRel, defaultStats } from "../rules/bonds.ts";
 import { cleanDirector } from "../rules/beats.ts";
 import { cleanConduct, cleanRation } from "../rules/conduct.ts";
@@ -213,6 +214,7 @@ function parseSaveInner(text: string): LoadResult {
     actor.pathIndex = Math.min(actor.path.length, Math.max(0, Math.floor(actor.pathIndex)));
     if (!isRecord(actor.search)) actor.search = null;
     actor.tools = cleanTools(actor.tools);
+    if (actor.growth !== undefined) actor.growth = cleanGrowth(actor.growth);
     if (actor.hand !== undefined && !(typeof actor.hand === "string" && isHandTool(actor.hand))) actor.hand = null;
     if (typeof actor.campSense !== "number") actor.campSense = 0;
     // Companion fields (Slice 4).

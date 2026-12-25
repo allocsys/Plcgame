@@ -1,3 +1,4 @@
+import type { Growth } from "../rules/levels.ts";
 import { animalAct, spawnAnimals } from "../rules/animals.ts";
 import type { StockState } from "../rules/entities.ts";
 import { fullStock, spawnEntities } from "../rules/entities.ts";
@@ -115,6 +116,7 @@ export interface ActorState {
   tools: Record<string, number>;
   wet: number;
   torchUntilStep: number;
+  growth?: Growth; // level xp and perks (new play)
   needs: NeedsState;
   skillXp: Record<string, number>;
   asleep: boolean;

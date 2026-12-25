@@ -8,6 +8,8 @@
 // one night cannot kill a healthy castaway. The dog arrives from
 // day 3, is tamed by feeding, follows or stays, hungers, warns and
 // deters, and can be hurt, leave or die (old dog.js).
+import { XP_FIGHT, perkRiskShare } from "../rules/levels.ts";
+import { grantLevelXp } from "./levels.ts";
 import { inHand } from "../rules/tools.ts";
 import { FLEE_FIGHT_XP, skillLevelFromXp } from "../rules/actions.ts";
 import { RAW } from "../rules/items.ts";
@@ -208,7 +210,7 @@ function dogHurt(state: SimState, hero: ActorState, p: number, events: SimEvent[
 // ---- Predators ----
 function riskFor(state: SimState, actor: ActorState): number {
   const cover = coverFor(state, actor);
-  return predatorRiskPerTick({
+  return perkRiskShare(actor.growth) * predatorRiskPerTick({
     sheltered: cover.sheltered,
     hut: cover.hut,
     lookout: lookoutNear(state, actor) !== null,
@@ -251,6 +253,7 @@ function resolveAttack(state: SimState, predator: EntityState, target: ActorStat
     (target.skillXp[enc === "fight" ? "fighting" : "sneaking"] ?? 0) + (won ? 6 : 3);
   if (enc === "flee") trainSkill(state, target, "fighting", FLEE_FIGHT_XP, events);
   if (won) {
+    if (enc === "fight") grantLevelXp(state, target, XP_FIGHT, events);
     note(events, target, enc === "fight"
       ? "You stand your ground and drive the predator off."
       : "You slip away from the predator through the dark.");

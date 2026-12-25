@@ -26,6 +26,8 @@ export function enterHost(
 ): void {
   countGeneration(state, from, events, slept); // a host lost to death: a generation, and years pass (ERA)
   to.mind = startMind();
+  delete from.growth; // perks are lost with the host
+  delete to.growth;
   raiseResidue(to.mind, taintResidue(state.parasite.taint));
   applyEchoes(state, from, to, handOver, events);
   inheritEchoFood(state, to); // half of what the voice learned about food (ECHOES-2)

@@ -282,7 +282,7 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 - [ ] **RW-1** Move and act. `steer` command, stick, keys, target choice, highlight, main button, new action times under the flag. *Accept when:* walk, chop, gather, forage, drink, eat and sleep on a phone for one day without menus or misfires.
 - [x] **RW-2a** Items. Slots, stacks, equip slots, backpack, durability, spoiling, drop and pick up. *Accept:* gather, equip, wear out and replace a tool.
 - [x] **RW-2b** Creations. Craft tabs, research stations, free building with a ghost, fire, chest, cooking pot, drying rack. *Accept:* build a camp where you choose and cook a meal.
-- [ ] **RW-2c** Night and light, torch, night danger, character levels and perks. *Accept:* a night without light is deadly, with fair warning.
+- [x] **RW-2c** Night and light, torch, night danger, character levels and perks. *Accept:* a night without light is deadly, with fair warning.
 - [ ] **RW-3** Combat. Health on animals, strike, heavy, bow, dodge, wolf and boar wind-ups. *Accept:* a lone wolf can be beaten or escaped by skill; fire keeps it out.
 - [ ] **RW-4** Daimon slice. Hold and strain, offers Strength and Sight, the slip-action takeover, resist ring. *Accept:* the fairness rules have sim tests.
 - [ ] **Gate: the user plays RW-1 to RW-4 (with 2a-2c) and decides whether to go on.**
