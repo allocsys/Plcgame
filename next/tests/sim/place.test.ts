@@ -38,3 +38,16 @@ test("placement is refused out of reach, on a taken tile and without materials",
   hero.inv = {};
   assert.match(placeReason(state, hero, "firepit", spot.x, spot.y) ?? "", /more stones/);
 });
+
+test("a placed campfire burns on the chosen tile", () => {
+  const { state, hero, spot } = setup();
+  hero.inv = { wood: 20 };
+  assert.equal(placeReason(state, hero, "campfire", spot.x, spot.y), null);
+  // Lighting can fail on a bad roll, so try a few times.
+  for (let n = 0; n < 8 && !state.entities.some((e) => e.kind === "campfire" && e.lit); n++) {
+    applyCommand(state, { kind: "place", actor: hero.id, recipe: "campfire", x: spot.x, y: spot.y }, []);
+    for (let i = 0; i < 2000 && hero.action; i++) step(state, []);
+  }
+  const fire = state.entities.find((e) => e.kind === "campfire" && e.lit);
+  assert.deepEqual([fire?.x, fire?.y], [spot.x, spot.y]);
+});

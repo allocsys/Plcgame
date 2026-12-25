@@ -67,7 +67,9 @@ import { allocateId, findEntity, makeEntity } from "./state.ts";
 export type { ActionEffect } from "./effects-shared.ts";
 
 const fire: ActionEffect = (state, actor, action, events) => {
-  if (nearLitFire(state, actor.x, actor.y)) {
+  // A placed fire burns on the chosen tile; the builder pays.
+  const spot = action.at ?? actor;
+  if (nearLitFire(state, spot.x, spot.y)) {
     return fail(actor, action, events, "A fire is already burning here.");
   }
   if (countOf(actor, "wood") < WOOD.fire) return fail(actor, action, events, `You need ${WOOD.fire} wood.`);
@@ -82,11 +84,11 @@ const fire: ActionEffect = (state, actor, action, events) => {
   if (!campfire || campfire.kind !== "campfire" || campfire.lit) {
     campfire = state.entities.find(
       (e) => e.kind === "campfire" && !e.lit &&
-        Math.hypot(e.x - actor.x, e.y - actor.y) <= 1.6,
+        Math.hypot(e.x - spot.x, e.y - spot.y) <= (action.at ? 0.5 : 1.6),
     );
   }
   if (!campfire) {
-    campfire = makeEntity(allocateId(state), "campfire", actor.x, actor.y);
+    campfire = makeEntity(allocateId(state), "campfire", spot.x, spot.y);
     state.entities.push(campfire);
   }
   campfire.lit = true;

@@ -1,5 +1,5 @@
 import { applyPackCommand } from "./pack-commands.ts";
-import { placeReason, tileCentre } from "./place.ts";
+import { placeAction, placeReason, tileCentre } from "./place.ts";
 import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { applyEquip } from "./equip.ts";
 import { applySleep } from "./sleep-command.ts";
@@ -230,7 +230,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       if (why) { reject(events, command, why); return; }
       wakeActor(actor, events);
       setOrder(actor, { kind: "craft", recipe: command.recipe }, events);
-      startAction(state, actor, command.recipe, undefined, events, null, tileCentre(command.x, command.y));
+      startAction(state, actor, placeAction(command.recipe), undefined, events, null, tileCentre(command.x, command.y));
       return;
     }
     case "craft": {
