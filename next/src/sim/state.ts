@@ -221,6 +221,7 @@ export interface SimState {
   trip?: TripState; // set by the first barge trip (sim/trip.ts)
   goal?: GoalState; // the season's ambition (sim/goal.ts)
   parasite: ParasiteState; // the voice itself: level, xp, taint; outlives any host (plan.md 8a)
+  learnedTier?: number; // research stations stood at (new play), kept across hosts
   heroAuto?: boolean; heroAutoHold?: boolean; newPlay?: boolean; // newPlay: direct control (plan.md RW-1); #8 opt-in; hold: UI sets per frame while a menu is open (not saved)
   nextId: number;
 }

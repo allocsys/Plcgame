@@ -45,7 +45,7 @@ import { garmentDef } from "../rules/gear.ts";
 import {
   garmentMake, hasTool, isHandTool, toolChanceBonus, toolDef, toolPlentyBonus, useTool,
 } from "../rules/tools.ts";
-import { benchNear, fireLevelNear, kilnNear, millNear, SMITH_REFUSAL, SMITH_WORK, smithNear } from "./camp.ts";
+import { fireLevelNear, kilnNear, millNear, SMITH_REFUSAL, SMITH_WORK, benchReady, smithReady } from "./camp.ts";
 import { BUILD_EFFECTS } from "./effects-build.ts";
 import { ESCAPE_EFFECTS } from "./effects-escape.ts";
 import { STORES_EFFECTS } from "./effects-stores.ts";
@@ -119,8 +119,8 @@ const make: ActionEffect = (state, actor, action, events) => {
   const tool = toolDef(item);
   if (tool) {
     if (hasTool(actor.tools, item)) return fail(actor, action, events, `You already have a ${tool.name}.`);
-    if (SMITH_WORK.has(item) && !smithNear(state, actor)) return fail(actor, action, events, SMITH_REFUSAL);
-    if (!SMITH_WORK.has(item) && tool.bench && !benchNear(state, actor)) {
+    if (SMITH_WORK.has(item) && !smithReady(state, actor)) return fail(actor, action, events, SMITH_REFUSAL);
+    if (!SMITH_WORK.has(item) && tool.bench && !benchReady(state, actor)) {
       return fail(actor, action, events, `A ${tool.name} needs a workbench: stand at one to make it.`);
     }
     for (const [m, n] of Object.entries(tool.make)) {
@@ -160,8 +160,8 @@ const make: ActionEffect = (state, actor, action, events) => {
   }
   const def = itemDef(item);
   if (!def?.make) return fail(actor, action, events, "You do not know what to make.");
-  if (SMITH_WORK.has(item) && !smithNear(state, actor)) return fail(actor, action, events, SMITH_REFUSAL);
-  if (!SMITH_WORK.has(item) && def.bench && !benchNear(state, actor)) {
+  if (SMITH_WORK.has(item) && !smithReady(state, actor)) return fail(actor, action, events, SMITH_REFUSAL);
+  if (!SMITH_WORK.has(item) && def.bench && !benchReady(state, actor)) {
     return fail(actor, action, events, `${def.name} needs a workbench: stand at one to make it.`);
   }
   if (!SMITH_WORK.has(item) && def.kiln && !kilnNear(state, actor)) {

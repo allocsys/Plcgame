@@ -1,3 +1,4 @@
+import { learnStations } from "./camp.ts";
 import { updateCrossroads } from "./crossroads.ts";
 import { updateActions } from "./actions.ts";
 import { updateAnimals } from "./animals.ts";
@@ -73,6 +74,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateOldAge(state, events); // the voice wears its host out (PACE-AGE)
   const hero = state.actors[0];
   if (state.newPlay && hero && hero.hand === undefined) hero.hand = null;
+  learnStations(state, events);
   updateNeeds(state, events);
   updateRelations(state, events);
   updatePartyCare(state, events);
