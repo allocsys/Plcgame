@@ -7,6 +7,7 @@ export const STRIKE_DAMAGE = { fists: 1, knife: 2, spear: 4, bow: 3 } as const;
 export const STRIKE_WINDUP = steps(0.2);
 export const STRIKE_GAP = steps(0.6); // between the starts of two strikes
 export const STRIKE_REACH = 1; // tiles
+export const GAME_LUNGE = 0.6; // game starts to bolt as the blow falls
 export const HEAVY_DAMAGE_FACTOR = 2;
 export const HEAVY_GAP = steps(1.2); // the long recovery after a heavy strike
 export const HEAVY_HOLD_MS = 500; // hold the button this long, then let go
@@ -20,6 +21,18 @@ export const DODGE_DISTANCE = 1.2; // tiles
 export const DODGE_SAFE = steps(0.25);
 export const DODGE_GAP = steps(1);
 export const DODGE_ENERGY = 8;
+
+// Game that can be struck or shot (fish and crabs are gathered instead).
+export const ANIMAL_HEALTH: Readonly<Record<string, number>> = {
+  deer: 6, boar: 12, goat: 6, snake: 3, turtle: 8, bird: 2,
+};
+
+// A wounded boar stands, then rushes in a straight line: step aside or dodge.
+export const BOAR_WINDUP = steps(0.7);
+export const BOAR_CHARGE_STEPS = steps(0.6);
+export const BOAR_CHARGE_SPEED = 7; // tiles per second
+export const BOAR_HIT_RADIUS = 0.6;
+export const BOAR_DAMAGE = 5;
 
 export const WOLF_HEALTH = 8;
 export const WOLF_WINDUP = steps(0.7);

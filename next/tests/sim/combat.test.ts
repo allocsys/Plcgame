@@ -109,3 +109,16 @@ test("a bow shoots from range, one arrow a shot, and moving spoils the aim", () 
   assert.equal(shoot(-0.5), C.WOLF_HEALTH - C.STRIKE_DAMAGE.bow);
   assert.equal(countOf(hero, "arrows"), 0);
 });
+
+test("a lit fire keeps the wolf out", () => {
+  const { state, hero, wolf } = meet();
+  const fire = makeEntity(allocateId(state), "campfire", hero.x, hero.y);
+  fire.lit = true;
+  fire.fuelSteps = 100000;
+  state.entities.push(fire);
+  wolf.x = hero.x + 5;
+  const hp = hero.needs.hp;
+  run(state, 200);
+  assert.ok(Math.hypot(wolf.x - hero.x, wolf.y - hero.y) >= 2.9);
+  assert.ok(hero.needs.hp >= hp - 1);
+});

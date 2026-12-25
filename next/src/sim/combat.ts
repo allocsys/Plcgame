@@ -9,6 +9,8 @@ import { passable } from "../rules/terrain.ts";
 import { STEP_HZ } from "../rules/time-scale.ts";
 import { inHand } from "../rules/tools.ts";
 import { interruptAction } from "./actions.ts";
+import { updateBoars } from "./boar.ts";
+import { nearestGame, woundGame } from "./game.ts";
 import { removeItem } from "./inventory.ts";
 import { bowRangeOf } from "./ranged.ts";
 import type { SimEvent } from "./events.ts";
@@ -25,6 +27,13 @@ const note = (events: SimEvent[], actor: ActorState, text: string): void => {
 
 const wolfOf = (state: SimState): EntityState | undefined =>
   state.entities.find((e) => e.kind === "predator");
+
+// The wolf comes first while it is fighting and in range; else the nearest game.
+function foeOf(state: SimState, actor: ActorState, range: number): EntityState | undefined {
+  const wolf = wolfOf(state);
+  if (wolf && wolf.animalMode !== "flee" && Math.hypot(wolf.x - actor.x, wolf.y - actor.y) <= range) return wolf;
+  return nearestGame(state, actor, range);
+}
 
 const fightOf = (actor: ActorState) => (actor.fight ??= {});
 
@@ -50,12 +59,16 @@ function swing(state: SimState, actor: ActorState, heavy: boolean, events: SimEv
     actor.order = null;
     clearMovement(actor);
   }
+  const bow = bowRangeOf(actor);
+  const reach = C.STRIKE_REACH + 1;
   const wolf = wolfOf(state);
-  const distance = wolf ? Math.hypot(wolf.x - actor.x, wolf.y - actor.y) : Infinity;
+  const threat = wolf && Math.hypot(wolf.x - actor.x, wolf.y - actor.y) <= Math.max(reach, bow) ? wolf : undefined;
+  const foe = threat ?? foeOf(state, actor, reach) ?? foeOf(state, actor, bow);
+  const distance = foe ? Math.hypot(foe.x - actor.x, foe.y - actor.y) : Infinity;
   // Out of arm's reach with a bow and an arrow, the press is a shot.
-  const shot = distance > C.STRIKE_REACH && distance <= bowRangeOf(actor);
-  if (wolf && (shot || distance <= C.STRIKE_REACH + 1)) {
-    actor.facing = Math.atan2(wolf.y - actor.y, wolf.x - actor.x);
+  const shot = distance > C.STRIKE_REACH && distance <= bow;
+  if (foe && (shot || distance <= C.STRIKE_REACH + 1)) {
+    actor.facing = Math.atan2(foe.y - actor.y, foe.x - actor.x);
   }
   delete fight.queued;
   fight.heavy = heavy;
@@ -95,6 +108,7 @@ function applyDodge(state: SimState, actor: ActorState, events: SimEvent[]): str
 
 // Each step: the dodge carries him, and a wound-up strike lands.
 export function updateCombat(state: SimState, events: SimEvent[]): void {
+  updateBoars(state, events);
   for (const actor of state.actors) {
     const fight = actor.fight;
     if (!fight || actor.dead) continue;
@@ -118,10 +132,12 @@ function dash(state: SimState, actor: ActorState, dx: number, dy: number): void 
 }
 
 function land(state: SimState, actor: ActorState, events: SimEvent[]): void {
-  const wolf = wolfOf(state);
   const aim = actor.fight?.aim;
   delete actor.fight?.aim;
-  if (!wolf || wolf.animalMode === "flee") return;
+  const wolfOrGame = foeOf(state, actor, aim ? bowRangeOf(actor) : C.STRIKE_REACH + C.GAME_LUNGE);
+  // Only game gets the lunge: the wolf has to be within arm's reach.
+  const foe = !aim && wolfOrGame?.kind === "predator" &&
+    Math.hypot(wolfOrGame.x - actor.x, wolfOrGame.y - actor.y) > C.STRIKE_REACH ? undefined : wolfOrGame;
   if (aim) {
     if (bowRangeOf(actor) === 0) return; // bow or arrows gone since the draw
     removeItem(actor, "arrows", 1, events, false);
@@ -130,16 +146,20 @@ function land(state: SimState, actor: ActorState, events: SimEvent[]): void {
       note(events, actor, "You moved, and the arrow goes wide.");
       return;
     }
-  } else if (Math.hypot(wolf.x - actor.x, wolf.y - actor.y) > C.STRIKE_REACH) return;
+  }
+  if (!foe) return;
   const held = inHand(actor);
   const weapon = aim ? "bow" : (held.spear ?? 0) > 0 ? "spear" : (held.knife ?? 0) > 0 ? "knife" : null;
   const skill = 1 + C.FIGHT_SKILL_SHARE * skillLevelFromXp(actor.skillXp.fighting);
   const heavy = !aim && !!actor.fight?.heavy;
   const power = skill * (heavy ? C.HEAVY_DAMAGE_FACTOR : 1);
-  const health = (wolf.hp ?? C.WOLF_HEALTH) - C.STRIKE_DAMAGE[weapon ?? "fists"] * power;
+  const damage = C.STRIKE_DAMAGE[weapon ?? "fists"] * power;
+  if (weapon) wear(actor, weapon, events);
+  if (foe.kind !== "predator") return woundGame(state, actor, foe, damage, events);
+  const wolf = foe;
+  const health = (wolf.hp ?? C.WOLF_HEALTH) - damage;
   wolf.hp = health;
   trainSkill(state, actor, "fighting", 1, events);
-  if (weapon) wear(actor, weapon, events);
   if (health > 0) {
     // A heavy blow staggers it: a wound-up bite is lost.
     if (heavy) {

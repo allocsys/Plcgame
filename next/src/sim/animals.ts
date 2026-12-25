@@ -136,6 +136,9 @@ export function updateAnimals(state: SimState): void {
       continue;
     }
 
+    // A wounded boar winding up or charging is moved by sim/boar.ts.
+    if (entity.animalMode === "windup" || entity.animalMode === "charge") continue;
+
     // One already bolting keeps running; the hunt then fails on distance.
     if (entity.animalMode !== "flee" && stalked(state, entity)) continue;
 
