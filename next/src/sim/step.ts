@@ -30,6 +30,7 @@ import { updateParty } from "./party-turn.ts";
 import { updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
 import { dailyExtremes, expireCrisis } from "./crisis.ts";
+import { updateDark } from "./dark.ts";
 import { updateDrying } from "./drying.ts";
 import { updateEscape } from "./escape.ts";
 import { updateMind } from "./mind.ts";
@@ -75,6 +76,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   const hero = state.actors[0];
   if (state.newPlay && hero && hero.hand === undefined) hero.hand = null;
   learnStations(state, events);
+  updateDark(state, events); // no light at night is deadly (RW-2c)
   updateNeeds(state, events);
   updateRelations(state, events);
   updatePartyCare(state, events);
