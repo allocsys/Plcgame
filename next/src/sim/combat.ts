@@ -26,7 +26,10 @@ const wolfOf = (state: SimState): EntityState | undefined =>
 
 const fightOf = (actor: ActorState) => (actor.fight ??= {});
 
-export function applyAttack(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
+export const applyFight = (state: SimState, actor: ActorState, kind: "attack" | "dodge", events: SimEvent[]): string | null =>
+  (kind === "attack" ? applyAttack : applyDodge)(state, actor, events);
+
+function applyAttack(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
   if (!state.newPlay) return "there is no hand-to-hand fighting here";
   wakeActor(actor, events);
   const fight = fightOf(actor);
@@ -52,7 +55,7 @@ function swing(state: SimState, actor: ActorState, events: SimEvent[]): void {
   fight.readyAt = state.step + C.STRIKE_GAP;
 }
 
-export function applyDodge(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
+function applyDodge(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
   if (!state.newPlay) return "there is no hand-to-hand fighting here";
   wakeActor(actor, events);
   const fight = fightOf(actor);

@@ -331,7 +331,7 @@ export function eventMessage(event: SimEvent, state?: SimState): string | null {
       return WAKE_TEXT[event.reason] ?? "You wake.";
     case "actorDied": {
       const who = state?.actors.find((a) => a.id === event.actor);
-      const why = event.cause === "age" ? "worn out" : event.cause === "dark" ? "taken in the dark" : event.cause;
+      const why = event.cause === "age" ? "worn out" : event.cause === "dark" ? "taken in the dark" : event.cause === "wolf" ? "killed by the wolf" : event.cause;
       return who && who !== state?.actors[0]
         ? `${who.name} died (${why}).` : `You died (${why}).`;
     }

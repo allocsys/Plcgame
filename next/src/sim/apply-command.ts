@@ -4,7 +4,7 @@ import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { applyEquip } from "./equip.ts";
 import { applySleep } from "./sleep-command.ts";
 import { applySteer } from "./steer.ts";
-import { applyAttack, applyDodge } from "./combat.ts";
+import { applyFight } from "./combat.ts";
 import { approachPoint } from "./interact.ts";
 import { craftAction, useAction } from "./validate.ts";
 import type { Command } from "./commands.ts";
@@ -140,14 +140,9 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
       return;
     }
-    case "attack":
-    case "dodge": {
-      const why = (command.kind === "attack" ? applyAttack : applyDodge)(state, actor, events);
-      if (why) reject(events, command, why);
-      return;
-    }
-    case "steer": {
-      const why = applySteer(actor, command.dx, command.dy, command.run === true, events);
+    case "attack": case "dodge": case "steer": {
+      const why = command.kind === "steer" ? applySteer(actor, command.dx, command.dy, command.run === true, events)
+        : applyFight(state, actor, command.kind, events);
       if (why) reject(events, command, why);
       return;
     }

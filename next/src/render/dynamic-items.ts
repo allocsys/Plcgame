@@ -126,7 +126,8 @@ export function buildDynamicItems(
       const kind = entity.kind;
       const species = entity.species ?? "snare";
       const heading = entity.heading;
-      const chasing = entity.animalMode === "chase";
+      const winding = entity.animalMode === "windup";
+      const chasing = entity.animalMode === "chase" || winding;
       const satShare = Math.min(1, (state.step - entity.setStep) / (24 * STEPS_PER_OLD_TICK));
       items.push({
         band: Math.floor(entity.x) + Math.floor(entity.y),
@@ -135,7 +136,7 @@ export function buildDynamicItems(
           ? drawTrap(x, { x: p.x, y: py }, s, t, species, satShare)
           : kind === "dog"
             ? drawDog(x, { x: p.x, y: py }, s, t, heading)
-            : drawPredator(x, { x: p.x, y: py }, s, t, heading, chasing),
+            : drawPredator(x, { x: p.x, y: py }, s, t, heading, chasing, winding),
       });
       continue;
     }
