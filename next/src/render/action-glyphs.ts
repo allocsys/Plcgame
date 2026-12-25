@@ -23,7 +23,7 @@ export const ACTION_GLYPHS: Readonly<Record<string, GlyphKind>> = {
   fish: "fish",
   hunt: "arrow", settrap: "arrow", checktrap: "arrow",
   shelter: "hammer", hut: "hammer", expand: "hammer", insulate: "hammer", storage: "hammer",
-  lookout: "hammer", bench: "hammer", kiln: "hammer", wellhouse: "hammer", mill: "hammer", chest: "hammer", rack: "hammer", bed: "hammer", raft: "hammer",
+  lookout: "hammer", bench: "hammer", kiln: "hammer", wellhouse: "hammer", mill: "hammer", chest: "hammer", cookpot: "hammer", rack: "hammer", bed: "hammer", raft: "hammer",
   enlarge: "hammer", make: "hammer", repair: "hammer", launch: "hammer",
   treat: "cross",
   pickup: "sack", stash: "sack", retrieve: "sack", collect: "sack", wear: "sack",

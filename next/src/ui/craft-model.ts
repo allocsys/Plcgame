@@ -33,7 +33,7 @@ const GROUP_OF: Record<string, CraftGroup> = {
   dry: "camp", collect: "camp", salt: "camp", cure: "camp",
   stash: "camp", retrieve: "camp", garden: "camp", plant: "camp", harvest: "camp",
   shelter: "build", rack: "build", hut: "build", expand: "build",
-  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build", chest: "build", kiln: "build", wellhouse: "build", mill: "build",
+  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build", chest: "build", cookpot: "build", kiln: "build", wellhouse: "build", mill: "build",
   raft: "rescue", enlarge: "rescue",
 };
 
@@ -144,7 +144,8 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "enlarge", name: "Larger barge (room for three)",
       cost: { raftpart: 2, rope: 1 } },
   ];
-  if (state.newPlay) buildEntries.push({ recipe: "chest", name: "Chest", cost: BUILDINGS.chest?.make ?? {} });
+  if (state.newPlay) buildEntries.push({ recipe: "chest", name: "Chest", cost: BUILDINGS.chest?.make ?? {} },
+    { recipe: "cookpot", name: "Cooking pot", cost: BUILDINGS.cookpot?.make ?? {} });
   entries.push(...buildEntries);
   for (const site of state.entities) {
     if (site.kind === "site" && site.seen && site.species) {

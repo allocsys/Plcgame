@@ -160,6 +160,7 @@ export const ACTION_DEFS: Readonly<Record<string, ActionDef>> = {
   wellhouse: def("wellhouse", 96, 10, "building", true, true, null, ["building"]),
   mill: def("mill", 84, 9, "building", true, true, null, ["building"]),
   chest: def("chest", 36, 4, "building", true, true, null, ["building"]),
+  cookpot: def("cookpot", 36, 4, "building", true, true, null, ["building"]),
   rack: def("rack", 36, 4, "building", true, true, null, ["building"]),
   plant: def("plant", SHORT_ACTION_SECONDS, 2, "foraging", true, true, null, ["foraging"]),
   harvest: def("harvest", SHORT_ACTION_SECONDS, 2, "foraging", true, false, null, ["foraging"]),

@@ -50,6 +50,7 @@ export function drawVillage(x: Ctx, p: Point, s: number, t: number, kind: string
   if (kind === "kiln") drawKiln(x, p, s, t);
   else if (kind === "mill") drawMill(x, p, s);
   else if (kind === "chest") drawChest(x, p, s);
+  else if (kind === "cookpot") drawCookpot(x, p, s);
   else drawWellhouse(x, p, s);
 }
 
@@ -85,4 +86,12 @@ export function drawGlass(x: Ctx, p: Point, s: number): void {
   line(x, q(1, -21), q(1.5, -25), "#5a3d26", 1 * s);
   line(x, q(-1.5, -24.4), q(6.5, -27), "#c9a045", 2.4 * s);
   line(x, q(6, -26.8), q(8, -27.5), "#7fa8c4", 2.8 * s);
+}
+
+function drawCookpot(x: Ctx, p: Point, s: number): void {
+  ell(x, p.x, p.y + 2.2 * s, 7.5 * s, 2.8 * s, "rgba(0,0,0,.3)");
+  for (const dx of [-5, 0, 5]) ell(x, p.x + dx * s, p.y + 1.6 * s, 2 * s, 1.4 * s, "#8a8f93");
+  ell(x, p.x, p.y - 2.4 * s, 6 * s, 4.6 * s, "#9a5a3c");
+  ell(x, p.x, p.y - 6 * s, 4.6 * s, 1.8 * s, "#b9774f");
+  ell(x, p.x, p.y - 6 * s, 3.4 * s, 1.2 * s, "#3a2418");
 }
