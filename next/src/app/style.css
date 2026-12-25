@@ -66,3 +66,9 @@ textarea {
 .place-bar button { min-height: 44px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 0.6); border-radius: 22px; background: transparent; color: inherit; font: 700 15px "Alegreya Sans", sans-serif; }
 .place-bar button:disabled { opacity: 0.4; }
 .place-ghost[hidden], .place-bar[hidden] { display: none; }
+
+.chest-panel { position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 150px); max-height: 45vh; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 12px; background: rgb(0 0 0 / 0.82); color: #fff; font: 500 14px "Alegreya Sans", sans-serif; z-index: 6; }
+.chest-panel > div { display: flex; flex-direction: column; gap: 6px; }
+.chest-panel button { min-height: 40px; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
+.chest-panel > button { grid-column: 1 / -1; }
+.chest-panel[hidden] { display: none; }

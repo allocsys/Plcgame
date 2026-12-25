@@ -14,7 +14,7 @@ export const DIRECT_SECONDS: Readonly<Record<string, number>> = {
   fish: 8,
   rack: 10, firepit: 10, bed: 12, expand: 15, insulate: 15, garden: 15, bench: 15,
   shelter: 18, storage: 18, hearth: 18, hut: 24, lookout: 24, kiln: 24, raft: 24, enlarge: 24,
-  mill: 28, wellhouse: 30,
+  mill: 28, wellhouse: 30, chest: 6,
 };
 
 export function directAction(action: ActionDef): ActionDef {

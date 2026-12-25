@@ -34,6 +34,7 @@ export const BUILDINGS: Readonly<Record<string, BuildingDef>> = {
   firepit: { name: "stone firepit", icon: "firepit", make: { stones: 4 }, max: 3, ground: ["G", "F", "S", "H"], info: "fires lit in it burn half again as long, shrug off wind and rain, light in a storm; upgrade it to a clay hearth, then a stone fireplace" },
   lookout: { name: "lookout platform", icon: "lookout", make: { wood: 8, leaves: 2 }, max: 2, ground: ["G", "F", "S", "H", "R"], info: "from it places are spotted further off, the forecast is surer and predators are seen sooner" },
   garden: { name: "garden plot", icon: "garden", make: { wood: 3, leaves: 3 }, max: 3, ground: ["G", "F", "H"], info: "plant 2 berries, harvest about 5 after about three days; rain and summer hurry growth, cold, storm and winter slow it" },
+  chest: { name: "chest", icon: "chest", make: { wood: 6 }, max: 4, ground: ["G", "F", "S", "H"], info: "12 slots for anything you carry" },
   bench: { name: "workbench", icon: "bench", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "advanced tools and arrows are made and mended standing at it" },
   wellhouse: { name: "well-house", icon: "wellhouse", make: { stones: 10, planks: 4 }, max: 1, ground: ["G", "S", "H"], info: "built beside the well: a cool cellar, so food kept in the village goes off a third slower" },
   mill: { name: "mill", icon: "mill", make: { stones: 8, planks: 2 }, max: 1, ground: ["G", "S", "H"], info: "a hand quern on a stone bed: grain ground standing at it gives twice the flour; with a hoe and seed grain the fields can be sown to grain" },
@@ -47,7 +48,7 @@ export function buildingDef(id: string): BuildingDef | undefined {
 // Building entity kinds in the sim (hut upgrades a shelter in
 // place, so it has no kind of its own).
 export const BUILDING_KINDS: readonly string[] = [
-  "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill",
+  "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "chest",
 ];
 
 // A bed of leaves (old acts-stores bed, clothing.js BED): 4
