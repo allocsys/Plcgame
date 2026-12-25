@@ -12,6 +12,10 @@ export const HEAVY_GAP = steps(1.2); // the long recovery after a heavy strike
 export const HEAVY_HOLD_MS = 500; // hold the button this long, then let go
 export const FIGHT_SKILL_SHARE = 0.05; // damage per fighting level
 
+export const BOW_DRAW = steps(0.5);
+export const BOW_GAP = steps(1.2);
+export const BOW_AIM_SLACK = 0.1; // tiles moved while drawing before the shot goes wide
+
 export const DODGE_DISTANCE = 1.2; // tiles
 export const DODGE_SAFE = steps(0.25);
 export const DODGE_GAP = steps(1);

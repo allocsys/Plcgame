@@ -3,6 +3,7 @@ import { test } from "node:test";
 import * as C from "../../src/rules/combat.ts";
 import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 import type { Command } from "../../src/sim/commands.ts";
+import { addItem, countOf } from "../../src/sim/inventory.ts";
 import { allocateId, makeEntity, type SimState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import { createIslandState } from "../helpers/island-state.ts";
@@ -88,4 +89,23 @@ test("a heavy strike hits twice as hard and breaks the wind-up", () => {
   const skill = 1; // a fresh hero
   assert.equal(wolf.hp, C.WOLF_HEALTH - C.STRIKE_DAMAGE.fists * C.HEAVY_DAMAGE_FACTOR * skill);
   assert.ok(hero.needs.hp >= hp - 0.5);
+});
+
+test("a bow shoots from range, one arrow a shot, and moving spoils the aim", () => {
+  const { state, hero, wolf } = meet();
+  hero.tools.bow = 5;
+  hero.hand = "bow";
+  addItem(state, hero, "arrows", 2, []);
+  const shoot = (move: number): number => {
+    hero.fight = {};
+    hero.x = wolf.x - 3;
+    hero.y = wolf.y;
+    step(state, [cmd(state, "attack")]);
+    hero.x += move;
+    run(state, C.BOW_DRAW + 1);
+    return wolf.hp ?? C.WOLF_HEALTH;
+  };
+  assert.equal(shoot(0), C.WOLF_HEALTH - C.STRIKE_DAMAGE.bow);
+  assert.equal(shoot(-0.5), C.WOLF_HEALTH - C.STRIKE_DAMAGE.bow);
+  assert.equal(countOf(hero, "arrows"), 0);
 });
