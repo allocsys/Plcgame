@@ -17,7 +17,7 @@ import { entityWheel } from "../ui/wheel-model.ts";
 const PICK_LIFT: Record<string, number> = {
   tree: 12, bush: 4, rocks: 6, water: 0, swamp: 2, campfire: 4, item: 3, animal: 4,
   trap: 3, dog: 5, shelter: 8, rack: 6, storage: 2, firepit: 3,
-  lookout: 14, garden: 2, bench: 5, kiln: 6, wellhouse: 6, mill: 6, site: 6, bed: 3, raft: 6,
+  lookout: 14, garden: 2, bench: 5, kiln: 6, wellhouse: 6, mill: 6, chest: 4, site: 6, bed: 3, raft: 6,
 };
 const PICK_RADIUS_PX = 40;
 
@@ -77,7 +77,7 @@ const KIND_NAMES: Record<string, string> = {
   swamp: "Swamp", campfire: "Campfire", item: "On the ground",
   trap: "Trap", dog: "Dog", shelter: "Shelter", rack: "Drying rack",
   storage: "Storage pit", firepit: "Firepit", lookout: "Lookout",
-  garden: "Garden plot", bench: "Workbench", kiln: "Kiln", wellhouse: "Well-house", site: "Found place",
+  garden: "Garden plot", bench: "Workbench", kiln: "Kiln", wellhouse: "Well-house", chest: "Chest", site: "Found place",
   bed: "Bed of leaves", raft: "Barge",
 };
 

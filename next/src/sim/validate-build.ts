@@ -32,7 +32,7 @@ function targetOf(
   return target?.kind === kind ? target : null;
 }
 
-export const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill"];
+export const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "chest"];
 
 export function validateBuildAction(
   state: SimState,
@@ -42,6 +42,7 @@ export function validateBuildAction(
   item: string | null,
 ): string | null | undefined {
   if (PLAIN_BUILDS.includes(actionId)) {
+    if (actionId === "chest" && !state.newPlay) return "You do not know how to build that.";
     const def = buildingDef(actionId) as NonNullable<ReturnType<typeof buildingDef>>;
     const i = Math.floor(actor.x);
     const j = Math.floor(actor.y);

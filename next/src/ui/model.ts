@@ -95,7 +95,7 @@ const ACTION_LABELS: Record<string, string> = {
   retrieve: "Fetching stored food", firepit: "Ringing a firepit",
   hearth: "Upgrading the fireplace", lookout: "Raising a lookout",
   climb: "Climbing the lookout", garden: "Clearing a garden plot",
-  bench: "Building a workbench", kiln: "Building a kiln", wellhouse: "Building a well-house", mill: "Building a mill", rack: "Building a drying rack",
+  bench: "Building a workbench", kiln: "Building a kiln", wellhouse: "Building a well-house", mill: "Building a mill", rack: "Building a drying rack", chest: "Building a chest",
   plant: "Planting the garden", harvest: "Harvesting the garden",
   inspect: "Looking it over",
 };

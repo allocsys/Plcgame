@@ -49,7 +49,17 @@ export function drawMill(x: Ctx, p: Point, s: number): void {
 export function drawVillage(x: Ctx, p: Point, s: number, t: number, kind: string): void {
   if (kind === "kiln") drawKiln(x, p, s, t);
   else if (kind === "mill") drawMill(x, p, s);
+  else if (kind === "chest") drawChest(x, p, s);
   else drawWellhouse(x, p, s);
+}
+
+function drawChest(x: Ctx, p: Point, s: number): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  ell(x, p.x, p.y + 2.2 * s, 8.5 * s, 3 * s, "rgba(0,0,0,.3)");
+  poly(x, [q(-7, 2), q(7, 2), q(7, -4), q(-7, -4)], "#8a6239");
+  poly(x, [q(-7, -4), q(7, -4), q(5.6, -8), q(-5.6, -8)], "#a9825a");
+  line(x, q(-7, -4), q(7, -4), "#4a2e16", 1.2 * s);
+  ell(x, p.x, p.y - 3 * s, 1.1 * s, 1.3 * s, "#e8b04a");
 }
 
 // The smithy in the forge village (plan.md 18): a stone hearth and

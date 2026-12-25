@@ -349,5 +349,6 @@ export const BUILD_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   wellhouse: buildEffect("wellhouse", "You raise a stone well-house over the well: a low roof, a lid and a cool cellar beside it."),
   mill: buildEffect("mill", "You set a round quern on a stone bed and fit a wooden crank: a hand mill for the village grain."),
   kiln: buildEffect("kiln", "You stack clay bricks into a squat kiln, with a firebox below and a vent above."),
+  chest: buildEffect("chest", "You peg together a chest with a lid."),
   hut, expand, insulate, hearth, stash, retrieve, plant, harvest, climb,
 };
