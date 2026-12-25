@@ -14,6 +14,7 @@ import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
 import { drawSkyForState, seaStripColor, skyTintForState } from "./weather.ts";
 import { Corpses } from "./corpses.ts";
+import { Darkness } from "./darkness.ts";
 import { buildDynamicItems } from "./dynamic-items.ts";
 import { withFalls } from "./felling.ts";
 import type { TreeChange } from "./grove.ts";
@@ -91,6 +92,7 @@ export class Renderer {
   readonly corpses = new Corpses(); // hunted animals dying; main.ts feeds the events
   // Sky-tinted copies of the scene and bands for the current cache.
   private tint = new TintLayers();
+  private darkness = new Darkness();
   // Backing-zoom settle tracking for the exact-scale cache (see ensureCache).
   private lastBackingZoom = 0;
   private stableZoomFrames = 0;
@@ -203,6 +205,7 @@ export class Renderer {
     x.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.tx, dpr * cam.ty);
     this.paintSea(x, v, viewport, cache !== null, tint);
     this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr, cache, tint);
+    this.darkness.paint(x, this.makeCanvas, v, rows, cam, this.cssWidth, this.cssHeight, dpr, input.curr, heroAt);
     return {
       cam,
       followZoom,
@@ -284,7 +287,6 @@ export class Renderer {
     }
     if (sparkleTiles.length) drawSparkles(x, v, rows, sparkleTiles, t);
     for (const item of items) item.draw();
-    // Occlusion bands get the scene's baked tint.
     repaintOcclusion(x, cache, items, (i, band) => this.tint.band(this.makeCanvas, i, band, tint));
     sky();
   }

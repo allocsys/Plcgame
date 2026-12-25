@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DARK_SHARE, DARK_GRACE_STEPS, updateDark } from "../src/sim/dark.ts";
 import type { SimEvent } from "../src/sim/events.ts";
 import { createState } from "../src/sim/state.ts";
+import { darkAlpha, lightsFor } from "../src/render/darkness.ts";
 import { step } from "../src/sim/step.ts";
 import { STEPS_PER_DAY } from "../src/rules/time-scale.ts";
 import { isNightAtStep } from "../src/rules/weather.ts";
@@ -45,4 +46,14 @@ test("a night without light kills", () => {
   for (let i = 0; i <= DARK_GRACE_STEPS * 5 && !hero.dead; i++) step(state, []);
   assert.equal(hero.dead, true);
   assert.equal(hero.deathCause, "dark");
+});
+
+test("the night picture lights the hero a little, more with a torch", () => {
+  const state = atNight();
+  const at = { x: state.actors[0]!.x, y: state.actors[0]!.y };
+  assert.ok(darkAlpha(state.step) > 0.9);
+  const bare = lightsFor(state, at).at(-1)!;
+  state.actors[0]!.torchUntilStep = state.step + 100;
+  const torch = lightsFor(state, at).at(-1)!;
+  assert.ok(torch.r > bare.r && torch.strength > bare.strength);
 });
