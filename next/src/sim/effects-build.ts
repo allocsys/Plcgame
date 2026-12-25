@@ -350,5 +350,6 @@ export const BUILD_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   mill: buildEffect("mill", "You set a round quern on a stone bed and fit a wooden crank: a hand mill for the village grain."),
   kiln: buildEffect("kiln", "You stack clay bricks into a squat kiln, with a firebox below and a vent above."),
   chest: buildEffect("chest", "You peg together a chest with a lid."),
+  cookpot: buildEffect("cookpot", "You set a cooking pot on three stones."),
   hut, expand, insulate, hearth, stash, retrieve, plant, harvest, climb,
 };

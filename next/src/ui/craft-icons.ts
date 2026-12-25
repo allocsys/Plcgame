@@ -30,7 +30,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   needle: "\u{1FAA1}", mortar: "\u{1F963}", hoe: "\u{1F9D1}\u200D\u{1F33E}",
   // Buildings (BUILDINGS icon ids).
   tent: "\u26FA", rack: "\u{1F362}", home: "\u{1F3E0}", chest: "\u{1F4E6}",
-  firepit: "\u{1FAA8}", lookout: "\u{1F5FC}", garden: "\u{1F331}", bench: "\u{1F6E0}", kiln: "\u{1F3FA}", wellhouse: "\u{1F6D6}", mill: "\u{1F33E}",
+  firepit: "\u{1FAA8}", lookout: "\u{1F5FC}", garden: "\u{1F331}", cookpot: "\u{1F372}", bench: "\u{1F6E0}", kiln: "\u{1F3FA}", wellhouse: "\u{1F6D6}", mill: "\u{1F33E}",
   // Camp work and rescue, keyed by recipe id.
   campfire: "\u{1F525}", hearth: "\u2668", bed: "\u{1F6CF}", dry: "\u{1F362}",
   collect: "\u{1F9FA}", cure: "\u{1F953}", stash: "\u{1F4E5}", retrieve: "\u{1F4E4}",

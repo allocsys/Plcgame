@@ -1,8 +1,7 @@
-import { applyChest } from "./chest.ts";
+import { applyPackCommand } from "./pack-commands.ts";
 import { placeReason, tileCentre } from "./place.ts";
 import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { applyEquip } from "./equip.ts";
-import { applyDrop } from "./pack-drop.ts";
 import { applySleep } from "./sleep-command.ts";
 import { applySteer } from "./steer.ts";
 import { approachPoint } from "./interact.ts";
@@ -199,8 +198,8 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       if (why) reject(events, command, why);
       return;
     }
-    case "drop": case "chestPut": case "chestTake": {
-      const why = command.kind === "drop" ? applyDrop(state, actor, command.item, events) : applyChest(state, actor, command, events);
+    case "drop": case "chestPut": case "chestTake": case "potCook": case "potTake": {
+      const why = applyPackCommand(state, actor, command, events);
       if (why) reject(events, command, why);
       return;
     }

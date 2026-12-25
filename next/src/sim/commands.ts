@@ -28,6 +28,8 @@ export type Command =
   | { kind: "equip"; actor: ActorId; item: ItemId }
   | { kind: "craft"; actor: ActorId; recipe: RecipeId }
   | { kind: "sleep"; actor: ActorId }
+  | { kind: "potCook"; actor: ActorId; target: EntityId; items: ItemId[] }
+  | { kind: "potTake"; actor: ActorId; target: EntityId }
   | { kind: "chestPut" | "chestTake"; actor: ActorId; target: EntityId; item: ItemId }
   | { kind: "place"; actor: ActorId; recipe: RecipeId; x: number; y: number }
   | { kind: "say"; actor: ActorId; text: string }
