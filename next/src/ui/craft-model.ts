@@ -6,6 +6,7 @@ import { WOOD, FIRE_LEVELS } from "../rules/fire.ts";
 import { ITEMS, RECIPES, itemDef, recipeNeeds } from "../rules/items.ts";
 import { BUILDINGS, TENT_EXPAND, TENT_INSULATE } from "../rules/buildings.ts";
 import { TOOLS, repairCost } from "../rules/tools.ts";
+import { CRAFT_GROUPS, craftGroup, type CraftGroup } from "./craft-tabs.ts";
 import { buildingNear } from "../sim/camp.ts";
 import { notThoughtOf } from "../sim/hunch.ts";
 import { voiceKnowing } from "../sim/lore.ts";
@@ -17,34 +18,7 @@ import { craftNote, shownName } from "./lore-view.ts";
 
 // ---- Craft panel: ready first, costs and refusals spelled out ----
 
-// Tabs of the craft sheet.
-export type CraftGroup = "camp" | "build" | "tools" | "items" | "rescue";
-
-export const CRAFT_GROUPS: { id: CraftGroup; label: string; glyph: string }[] = [
-  { id: "camp", label: "Camp", glyph: "\u{1F525}" },
-  { id: "build", label: "Build", glyph: "\u{1F3D5}" },
-  { id: "tools", label: "Tools", glyph: "\u{1F527}" },
-  { id: "items", label: "Items", glyph: "\u{1F9F0}" },
-  { id: "rescue", label: "Rescue", glyph: "\u{1F6DF}" },
-];
-
-const GROUP_OF: Record<string, CraftGroup> = {
-  campfire: "camp", firepit: "camp", hearth: "camp", bed: "camp",
-  dry: "camp", collect: "camp", salt: "camp", cure: "camp",
-  stash: "camp", retrieve: "camp", garden: "camp", plant: "camp", harvest: "camp",
-  shelter: "build", rack: "build", hut: "build", expand: "build",
-  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build", chest: "build", cookpot: "build", kiln: "build", wellhouse: "build", mill: "build",
-  raft: "rescue", enlarge: "rescue",
-};
-
-// Tool make/remake/mend sit on the Tools tab; other items and anything
-// unlisted sit on the Items tab.
-export function craftGroup(recipe: string): CraftGroup {
-  if (recipe.startsWith("search:")) return "rescue";
-  const listed = GROUP_OF[recipe];
-  if (listed) return listed;
-  return recipe.startsWith("repair:") || Object.keys(TOOLS).includes(recipe) ? "tools" : "items";
-}
+export { CRAFT_GROUPS, craftGroup, type CraftGroup };
 
 // One ingredient of a cost: what it needs and what the pack holds.
 export interface CostChip {
@@ -174,7 +148,7 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
         costText: hidden ? "" : costText(entry.cost),
         ready: reason === null && !unthought && !hidden,
         note: hidden ? craftNote(k) : unthought ? "Not thought of yet" : reason,
-        group: craftGroup(entry.recipe),
+        group: craftGroup(entry.recipe, state.newPlay),
         chips: unthought || hidden ? [] : costChips(entry.cost, actor.inv),
         unthought,
         knowing: k,

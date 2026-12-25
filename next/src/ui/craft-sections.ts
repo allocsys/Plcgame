@@ -1,7 +1,7 @@
 // How the Craft sheet's rows are sorted into sections (UI redesign): per
 // tab, what can be made now, what is missing something, and what the host
 // has not thought of yet. Pure: rows in, plain data out.
-import { CRAFT_GROUPS } from "./craft-model.ts";
+import { tabsFor } from "./craft-tabs.ts";
 import type { CraftGroup, CraftRow } from "./craft-model.ts";
 import { isHiddenKnowing } from "./lore-view.ts";
 
@@ -32,7 +32,7 @@ export function craftSections(rows: CraftRow[], tab: CraftGroup): CraftSection[]
 // How many recipes can be made now, per tab (the green count on each tab).
 export function readyCounts(rows: CraftRow[]): Record<CraftGroup, number> {
   const counts = {} as Record<CraftGroup, number>;
-  for (const group of CRAFT_GROUPS) counts[group.id] = 0;
+  for (const group of tabsFor(rows)) counts[group.id] = 0;
   for (const row of rows) if (row.ready) counts[row.group] += 1;
   return counts;
 }

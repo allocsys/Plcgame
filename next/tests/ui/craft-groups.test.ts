@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CRAFT_GROUPS, craftGroup, craftModel } from "../../src/ui/craft-model.ts";
+import { NEW_CRAFT_GROUPS, tabsFor } from "../../src/ui/craft-tabs.ts";
+import { readyCounts } from "../../src/ui/craft-sections.ts";
 import { reveal } from "../../src/rules/lore.ts";
 import { createState } from "../../src/sim/state.ts";
 
@@ -58,4 +60,20 @@ test("craft sheet: gated recipes read 'Not thought of yet' for an auto host unti
   hero.mind.known.push("shelter");
   const known = craftModel(state, hero).find((r) => r.recipe === "shelter");
   assert.ok(known && known.note !== "Not thought of yet");
+});
+
+test("craft tabs: new play sorts every row into its seven tabs", () => {
+  const state = createState(3);
+  state.newPlay = true;
+  const rows = craftModel(state, state.actors[0]!);
+  assert.equal(tabsFor(rows), NEW_CRAFT_GROUPS);
+  const ids = new Set<string>(NEW_CRAFT_GROUPS.map((g) => g.id));
+  for (const row of rows) assert.ok(ids.has(row.group), `${row.recipe} group ${row.group}`);
+  assert.equal(craftGroup("campfire", true), "light");
+  assert.equal(craftGroup("cookpot", true), "food");
+  assert.equal(craftGroup("repair:spear", true), "war");
+  assert.equal(craftGroup("axe", true), "tools");
+  assert.equal(craftGroup("backpack", true), "survival");
+  assert.equal(craftGroup("chest", true), "structures");
+  assert.deepEqual(Object.keys(readyCounts(rows)).sort(), [...ids].sort());
 });
