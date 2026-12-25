@@ -3,7 +3,7 @@
 // sections: Ready now (with its button), Missing something (red chips or
 // the sim's own reason, no button) and a collapsed Not thought of yet.
 import type { Command } from "../sim/commands.ts";
-import { CRAFT_GROUPS } from "./craft-model.ts";
+import { tabsFor } from "./craft-tabs.ts";
 import type { CraftGroup, CraftRow } from "./craft-model.ts";
 import { craftSections, isShort, readyCounts } from "./craft-sections.ts";
 import { iconNode } from "./hud-icons.ts";
@@ -122,8 +122,10 @@ export function renderCraftSheet(
   onTab: (tab: CraftGroup) => void,
 ): void {
   const counts = readyCounts(rows);
-  const tabs = el("div", "hud-craft-tabs");
-  for (const group of CRAFT_GROUPS) {
+  const groups = tabsFor(rows);
+  if (!groups.some((g) => g.id === view.tab)) view.tab = groups[0]!.id;
+  const tabs = el("div", `hud-craft-tabs${groups.length > 5 ? " many" : ""}`);
+  for (const group of groups) {
     const tab = el("button", "hud-craft-tab");
     tab.type = "button";
     tab.classList.toggle("active", group.id === view.tab);

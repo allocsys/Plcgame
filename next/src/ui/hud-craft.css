@@ -1,5 +1,6 @@
 /* Craft sheet: tabs on top, sections below. */
 .hud-craft-tabs { display: flex; gap: 5px; margin: 4px 0 6px; }
+.hud-craft-tabs.many { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 8px; }
 .hud-craft-tab {
   position: relative;
   flex: 1 1 0;
