@@ -252,7 +252,7 @@ export function vitals(needs: NeedsState): Vitals {
 }
 
 // Why an actor at zero HP died, in the old tickOne priority order.
-export type DeathCause = "thirst" | "cold" | "hunger" | "bleed" | "illness" | "age" | "dark" | "wolf" | "unknown";
+export type DeathCause = "thirst" | "cold" | "hunger" | "bleed" | "illness" | "age" | "dark" | "wolf" | "boar" | "unknown";
 
 export function deathCause(needs: NeedsState, inputs: NeedsInputs): DeathCause {
   if (needs.thirst <= 0) return "thirst";

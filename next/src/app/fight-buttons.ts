@@ -1,17 +1,21 @@
 // Attack and dodge in direct control (plan.md section 4): two buttons that
-// show while the night hunter is near, and the J and K keys. Strike goes on
+// show while the night hunter or game is near, and the J and K keys. Strike goes on
 // release; held long enough it is a heavy strike.
 import { HEAVY_HOLD_MS } from "../rules/combat.ts";
+import { huntable } from "../sim/game.ts";
 import type { SimState } from "../sim/state.ts";
 
 const NEAR = 8; // tiles
 
 export type FightKind = "attack" | "dodge";
 
-export const wolfNear = (state: SimState): boolean => {
+const NEAR_GAME = 4; // tiles
+
+export const foeNear = (state: SimState): boolean => {
   const hero = state.actors[0];
   return !!hero && !hero.dead && state.entities.some((e) =>
-    e.kind === "predator" && Math.hypot(e.x - hero.x, e.y - hero.y) <= NEAR);
+    (e.kind === "predator" && Math.hypot(e.x - hero.x, e.y - hero.y) <= NEAR) ||
+    (huntable(e) && Math.hypot(e.x - hero.x, e.y - hero.y) <= NEAR_GAME));
 };
 
 export function createFightButtons(root: HTMLElement, hooks: { state(): SimState; act(kind: FightKind, heavy?: boolean): void }) {
@@ -56,7 +60,7 @@ export function createFightButtons(root: HTMLElement, hooks: { state(): SimState
   window.addEventListener("blur", () => { heldSince = null; });
   return {
     update(): void {
-      bar.hidden = !wolfNear(hooks.state());
+      bar.hidden = !foeNear(hooks.state());
     },
   };
 }

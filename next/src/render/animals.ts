@@ -9,7 +9,9 @@ import type { Point } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
 import { ell, ells, line, lines, poly, polys, pt, shade } from "./paint.ts";
 
-export function drawAnimal(x: Ctx, p: Point, s: number, kind: string, t: number): void {
+export function drawAnimal(x: Ctx, p: Point, s: number, kind: string, t: number, winding = false): void {
+  // About to charge (new play): the same red ring as the wolf.
+  if (winding) ell(x, p.x, p.y + 1.4 * s, 11 * s, 4.6 * s, "rgba(220,60,40,.55)");
   if (kind === "fish") {
     const leap = (t * 0.23 + (p.x % 5) * 0.17) % 1;
     if (leap < 0.16) {

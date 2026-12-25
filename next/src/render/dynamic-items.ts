@@ -111,10 +111,11 @@ export function buildDynamicItems(
       if (p.x + 24 * s < vp.x || p.x - 24 * s > vp.x + vp.width ||
           py + 8 * s < vp.y || py - 24 * s > vp.y + vp.height) continue;
       const species = entity.species;
+      const winding = entity.animalMode === "windup";
       items.push({
         band: Math.floor(entity.x) + Math.floor(entity.y),
         rect: { x: p.x - 13 * s, y: py - 15 * s, width: 26 * s, height: 20 * s },
-        draw: () => drawAnimal(x, { x: p.x, y: py }, s, species, t),
+        draw: () => drawAnimal(x, { x: p.x, y: py }, s, species, t, winding),
       });
       continue;
     }
