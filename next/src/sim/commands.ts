@@ -10,6 +10,7 @@ import type { Branch } from "../rules/branches.ts";
 import type { RivalAction } from "../rules/rival.ts";
 import type { PurgerAction } from "../rules/purger.ts";
 import type { Difficulty } from "../rules/difficulty.ts";
+import type { Perk } from "../rules/levels.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
 // interact without an action runs the entity's obvious action; with
@@ -30,6 +31,7 @@ export type Command =
   | { kind: "sleep"; actor: ActorId }
   | { kind: "potCook"; actor: ActorId; target: EntityId; items: ItemId[] }
   | { kind: "potTake"; actor: ActorId; target: EntityId }
+  | { kind: "perk"; actor: ActorId; perk: Perk }
   | { kind: "chestPut" | "chestTake"; actor: ActorId; target: EntityId; item: ItemId }
   | { kind: "place"; actor: ActorId; recipe: RecipeId; x: number; y: number }
   | { kind: "say"; actor: ActorId; text: string }

@@ -31,6 +31,7 @@ import {
 } from "../rules/weather.ts";
 import { perStep } from "../rules/time-scale.ts";
 import { interruptAction } from "./actions.ts";
+import { perkWarmth } from "../rules/levels.ts";
 import { clothesShare, garmentDef, garmentWearPerTick } from "../rules/gear.ts";
 import { COLD_WAKE, CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
 import { nearLitFire } from "./context.ts";
@@ -62,10 +63,10 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
     weatherThirstMul: wx.thirst,
     weatherRestMul: wx.rest,
     wetChill: wetChill(actor.wet ?? 0, cover.wetChillShare),
-    clothingWarm: clothes.warm,
+    clothingWarm: clothes.warm + perkWarmth(actor.growth),
     injury: actor.injury,
     overheating: overheatingAt(state.seed, state.step,
-      { nearFire, clothingWarm: clothes.warm, sheltered: cover.sheltered }),
+      { nearFire, clothingWarm: clothes.warm + perkWarmth(actor.growth), sheltered: cover.sheltered }),
     nearFire,
     torchLit: actor.torchUntilStep > state.step,
     illness: actor.illness,

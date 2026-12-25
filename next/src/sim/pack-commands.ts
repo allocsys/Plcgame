@@ -1,17 +1,19 @@
-// Commands that move goods between the pack and the world.
+// Commands that move goods between the pack and the world, and perk picks.
 import { applyChest } from "./chest.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
+import { applyPerk } from "./levels.ts";
 import { applyDrop } from "./pack-drop.ts";
 import { applyPot } from "./pot.ts";
 import type { ActorState, SimState } from "./state.ts";
 
-export type PackCommand = Extract<Command, { kind: "drop" | "chestPut" | "chestTake" | "potCook" | "potTake" }>;
+export type PackCommand = Extract<Command, { kind: "drop" | "chestPut" | "chestTake" | "potCook" | "potTake" | "perk" }>;
 
 export function applyPackCommand(
   state: SimState, actor: ActorState, command: PackCommand, events: SimEvent[],
 ): string | null {
   switch (command.kind) {
+    case "perk": return applyPerk(state, actor, command.perk, events);
     case "drop": return applyDrop(state, actor, command.item, events);
     case "chestPut": case "chestTake": return applyChest(state, actor, command, events);
     default: return applyPot(state, actor, command, events);

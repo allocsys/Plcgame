@@ -198,7 +198,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       if (why) reject(events, command, why);
       return;
     }
-    case "drop": case "chestPut": case "chestTake": case "potCook": case "potTake": {
+    case "drop": case "chestPut": case "chestTake": case "potCook": case "potTake": case "perk": {
       const why = applyPackCommand(state, actor, command, events);
       if (why) reject(events, command, why);
       return;

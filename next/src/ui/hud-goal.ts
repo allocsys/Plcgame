@@ -1,5 +1,6 @@
 // The top-right corner: the ambition pill (plan.md 21) and, under it, the
 // host's conditions, each shown only while it applies.
+import { levelFor } from "../rules/levels.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import { GOAL_WOOD, goalWood } from "../sim/goal.ts";
 import type { SimState } from "../sim/state.ts";
@@ -16,6 +17,7 @@ export function statusChips(state: SimState): string[] {
   if (!host || host.dead || state.parasite.adrift) return [];
   const torch = host.torchUntilStep - state.step;
   return [
+    ...(state.newPlay && host.growth ? [`\u{2B50} Lv ${levelFor(host.growth.xp)}`] : []),
     ...(host.illness > 0 ? ["\u{1F912} Sick"] : []),
     ...(host.injury > 0 ? ["\u{1FA79} Hurt"] : []),
     ...(host.wet >= 60 ? ["\u{1F4A7} Soaked"] : []), // the level mood.ts minds

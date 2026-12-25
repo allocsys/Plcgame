@@ -14,6 +14,7 @@ import {
   isRottedAge,
   itemDef,
 } from "../rules/items.ts";
+import { perkCount } from "../rules/levels.ts";
 import { packSlots, roomFor } from "../rules/slots.ts";
 import { coolShare } from "./cool-store.ts";
 import { dropBeside } from "./drop.ts";
@@ -27,7 +28,7 @@ export function countOf(actor: ActorState, item: string): number {
 // How many more the pack takes. New play limits the player's pack to slots.
 export function packRoom(state: SimState, actor: ActorState, item: string): number {
   const cap = INV_CAP - countOf(actor, item);
-  return state.newPlay && actor === state.actors[0] ? Math.min(cap, roomFor(actor.inv, item, packSlots(actor.worn.body))) : cap;
+  return state.newPlay && actor === state.actors[0] ? Math.min(cap, roomFor(actor.inv, item, packSlots(actor.worn.body) + perkCount(actor.growth, "slot"))) : cap;
 }
 
 // Add portions to the pack, stamped as their own batch (perishables

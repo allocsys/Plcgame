@@ -1,3 +1,4 @@
+import { updateLevels } from "./levels.ts";
 import { learnStations } from "./camp.ts";
 import { updateCrossroads } from "./crossroads.ts";
 import { updateActions } from "./actions.ts";
@@ -78,6 +79,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   learnStations(state, events);
   updateDark(state, events); // no light at night is deadly (RW-2c)
   updateNeeds(state, events);
+  updateLevels(state, events);
   updateRelations(state, events);
   updatePartyCare(state, events);
   updateMood(state, events);

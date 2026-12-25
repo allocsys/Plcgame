@@ -14,6 +14,7 @@ import type { ActorSnapshot } from "../render/interpolate.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
+import { createPerkPanel } from "./perk-panel.ts";
 import { createChestPanel } from "./chest-panel.ts";
 import { createPotPanel } from "./pot-panel.ts";
 import { createPlacing } from "./placing.ts";
@@ -220,6 +221,7 @@ async function main(): Promise<void> {
   const placing = direct ? createPlacing(hudRoot, { state: () => state, send }) : null;
   const chests = direct ? createChestPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const pots = direct ? createPotPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
+  const perks = direct ? createPerkPanel(hudRoot, { state: () => state, send }) : null;
   const openWheelAt = (point: Point): void => {
     const actorId = pickActor(point);
     const entityId = actorId === null ? pickEntity(point) : null;
@@ -310,7 +312,7 @@ async function main(): Promise<void> {
       followScale,
       time: nowMs / 1000,
     });
-    if (lastFrame) { actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); }
+    if (lastFrame) { actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); perks?.update(); }
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
     minRatio = Math.min(minRatio, renderer.ratio);
