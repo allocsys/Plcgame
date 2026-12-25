@@ -11,6 +11,7 @@ import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { updateMovement } from "./movement.ts";
 import { updateSteering } from "./steer.ts";
+import { updateCombat } from "./combat.ts";
 import { updateStalk } from "./stalk.ts";
 import { updateNeeds } from "./needs.ts";
 import { updatePredatorsAndDog } from "./predators.ts";
@@ -67,6 +68,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateSteering(state);
   updateStalk(state); // a hunter creeps in on the prey he is lining up (HUNT-CHASE)
   updateAnimals(state);
+  updateCombat(state, events);
   updatePredatorsAndDog(state, events);
   updateActions(state, events);
   updateDiscovery(state, events);

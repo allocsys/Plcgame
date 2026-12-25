@@ -8,6 +8,7 @@
 // one night cannot kill a healthy castaway. The dog arrives from
 // day 3, is tamed by feeding, follows or stays, hungers, warns and
 // deters, and can be hurt, leave or die (old dog.js).
+import { startWindup, wolfTurn } from "./combat.ts";
 import { XP_FIGHT, perkRiskShare } from "../rules/levels.ts";
 import { grantLevelXp } from "./levels.ts";
 import { inHand } from "../rules/tools.ts";
@@ -338,6 +339,10 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
     }
     return;
   }
+  if (predator.animalMode === "windup" || predator.animalMode === "recover") {
+    wolfTurn(state, predator, target, events);
+    return;
+  }
   if (predator.animalMode === "stalk") {
     if (dist <= PREDATOR_NOTICE_RADIUS) {
       predator.animalMode = "chase";
@@ -365,7 +370,8 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
     return;
   }
   if (dist <= PREDATOR_ATTACK_REACH) {
-    resolveAttack(state, predator, target, events);
+    if (state.newPlay && target === state.actors[0]) startWindup(predator);
+    else resolveAttack(state, predator, target, events);
     return;
   }
   moveToward(state, predator, target.x, target.y, PREDATOR_CHASE_SPEED, true);

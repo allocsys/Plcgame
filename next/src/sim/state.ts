@@ -117,6 +117,7 @@ export interface ActorState {
   wet: number;
   torchUntilStep: number;
   growth?: Growth; // level xp and perks (new play)
+  fight?: { hitAt?: number; readyAt?: number; dodgeAt?: number; safeUntil?: number; dx?: number; dy?: number; queued?: boolean }; // steps; new play
   needs: NeedsState;
   skillXp: Record<string, number>;
   asleep: boolean;

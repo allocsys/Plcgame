@@ -4,6 +4,7 @@ import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { applyEquip } from "./equip.ts";
 import { applySleep } from "./sleep-command.ts";
 import { applySteer } from "./steer.ts";
+import { applyAttack, applyDodge } from "./combat.ts";
 import { approachPoint } from "./interact.ts";
 import { craftAction, useAction } from "./validate.ts";
 import type { Command } from "./commands.ts";
@@ -137,6 +138,12 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       // startMove already halted the previous walk and opened the search.
       actor.order = { kind: "moveTo", x: command.x, y: command.y };
       events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
+      return;
+    }
+    case "attack":
+    case "dodge": {
+      const why = (command.kind === "attack" ? applyAttack : applyDodge)(state, actor, events);
+      if (why) reject(events, command, why);
       return;
     }
     case "steer": {
