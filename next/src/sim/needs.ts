@@ -141,7 +141,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     const damage = damagePerTick(needs, inputs);
     if (damage > 0) {
       needs.hp = Math.max(0, needs.hp - perStep(damage));
-    } else {
+    } else if (needs.hp > 0) {
       needs.hp = Math.min(needs.maxHp, needs.hp + regenPerStep(needs, inputs));
     }
 
@@ -158,7 +158,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
       actor.collapseStepsLeft = 0;
       interruptAction(actor, "died", events);
       actor.order = null;
-      const cause = actor.deathCause === "age" ? "age" : deathCause(needs, inputs);
+      const cause = actor.deathCause === "age" || actor.deathCause === "dark" ? actor.deathCause : deathCause(needs, inputs);
       actor.deathCause = cause;
       events.push({ type: "actorDied", actor: actor.id, cause });
       continue;
