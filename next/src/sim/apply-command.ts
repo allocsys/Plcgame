@@ -140,7 +140,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
       return;
     }
-    case "attack": case "dodge": case "steer": case "accept": case "rite": case "resist": case "answerDaimon": {
+    case "attack": case "dodge": case "steer": case "sneak": case "accept": case "rite": case "resist": case "answerDaimon": {
       const why = applyDirect(state, actor, command, events);
       if (why) reject(events, command, why);
       return;

@@ -113,6 +113,7 @@ export interface ActorState {
   illness: number;
   injury: number;
   worn: WornState;
+  sneak?: boolean; // the sneak toggle, new play only
   hand?: string | null; // held tool, new play only
   gearWear: Record<string, number>;
   tools: Record<string, number>;

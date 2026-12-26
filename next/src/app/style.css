@@ -103,3 +103,7 @@ textarea {
 .daimon-want { position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 332px); max-width: 260px; padding: 6px 10px; border-radius: 10px; background: rgb(28 18 48 / 0.85); color: #e6dbff; font: 14px "Alegreya Sans", sans-serif; pointer-events: none; z-index: 5; }
 .daimon-rite { position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 264px); min-height: 48px; padding: 8px 18px; border: 1px solid rgb(183 156 255 / 0.6); border-radius: 24px; background: rgb(28 18 48 / 0.94); color: #e6dbff; font: 700 15px "Alegreya Sans", sans-serif; z-index: 5; }
 .daimon-want[hidden], .daimon-rite[hidden] { display: none; }
+
+.sneak-toggle { position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 200px); min-width: 72px; min-height: 48px; border: 2px solid rgb(255 255 255 / 0.6); border-radius: 24px; background: rgb(0 0 0 / 0.6); color: #fff; font: 700 15px "Alegreya Sans", sans-serif; touch-action: none; user-select: none; z-index: 5; }
+.sneak-toggle[aria-pressed="true"] { background: rgb(60 110 70 / 0.95); }
+.sneak-toggle[hidden] { display: none; }
