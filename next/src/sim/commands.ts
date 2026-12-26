@@ -25,12 +25,15 @@ export type Command =
   | { kind: "interact"; actor: ActorId; target: EntityId; action?: ActionId }
   | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId; item?: string }
   | { kind: "stop"; actor: ActorId }
+  | { kind: "sneak"; actor: ActorId; on: boolean }
   | { kind: "attack" | "dodge"; actor: ActorId; heavy?: boolean }
   | { kind: "accept" | "rite"; actor: ActorId } // take the daimon's offer, or push it back at the well
   | { kind: "resist"; actor: ActorId; held: boolean }
   | { kind: "answerDaimon"; actor: ActorId; answer: DaimonAnswer; to?: ActorId } // asked, or (to) told unasked
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "drop"; actor: ActorId; item: ItemId }
+  | { kind: "demolish"; actor: ActorId; target: EntityId }
+  | { kind: "give"; actor: ActorId; item: ItemId; to: ActorId }
   | { kind: "equip"; actor: ActorId; item: ItemId }
   | { kind: "craft"; actor: ActorId; recipe: RecipeId }
   | { kind: "sleep"; actor: ActorId }
@@ -121,7 +124,7 @@ export type Command =
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; createCharacter is new-game only.
   | { kind: "launchRaft"; actor: ActorId }
-  | { kind: "createCharacter"; actor: ActorId; sheet: CharacterSheet };
+  | { kind: "createCharacter"; actor: ActorId; sheet: CharacterSheet; voice?: string };
 
 export type CommandKind = Command["kind"];
 

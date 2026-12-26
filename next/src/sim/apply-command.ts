@@ -140,7 +140,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
       return;
     }
-    case "attack": case "dodge": case "steer": case "accept": case "rite": case "resist": case "answerDaimon": {
+    case "attack": case "dodge": case "steer": case "sneak": case "accept": case "rite": case "resist": case "answerDaimon": {
       const why = applyDirect(state, actor, command, events);
       if (why) reject(events, command, why);
       return;
@@ -199,7 +199,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       if (why) reject(events, command, why);
       return;
     }
-    case "drop": case "chestPut": case "chestTake": case "potCook": case "potTake": case "perk": {
+    case "drop": case "give": case "demolish": case "chestPut": case "chestTake": case "potCook": case "potTake": case "perk": {
       const why = applyPackCommand(state, actor, command, events);
       if (why) reject(events, command, why);
       return;
@@ -388,7 +388,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       }
       const reason = command.kind === "launchRaft"
         ? applyLaunch(state, actor, events)
-        : applyCreateCharacter(state, command.sheet, events);
+        : applyCreateCharacter(state, command.sheet, events, command.voice);
       if (reason) reject(events, command, reason);
       return;
     }

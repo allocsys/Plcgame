@@ -62,6 +62,7 @@ export interface HudCallbacks {
   backupAvailable?(): boolean;
   onRestore?(): void;
   // Sound mute toggle in the Menu (#270).
+  prefRows?(): { text: string; flip(): void }[];
   soundMuted?(): boolean;
   onMute?(muted: boolean): void;
   // Story director settings + free-form say (S5-T3).
@@ -69,7 +70,7 @@ export interface HudCallbacks {
   onDirectorConfig(config: DirectorConfig): void;
   onSay(text: string): void;
   // A new game starts from a name alone.
-  onCreateCharacter(name: string): void;
+  onCreateCharacter(name: string, voice: string): void;
 }
 
 export interface Hud {
@@ -244,7 +245,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "bag" ? [bagLoreModel(state, hero), bagView.tab] : null,
       sheet === "craft" ? [craftModel(state, hero), craftView.tab] : null,
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
-      sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.(), state.parasite.difficulty] : null,
+      sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.(), cb.prefRows?.().map((p) => p.text), state.parasite.difficulty] : null,
       sheet === "party" ? [partySheetSignature(state), partyView.focus] : null,
     ]);
     if (signature === sheetSignature) return;

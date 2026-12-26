@@ -13,6 +13,7 @@ export function sneakLevelOf(actor: ActorState): number {
 }
 
 export function isSneaking(state: SimState, actor: ActorState): boolean {
+  if (actor.sneak) return !actor.dead;
   const order = actor.order;
   if (!order || order.kind !== "interact" || actor.action || actor.dead) return false;
   if (order.action !== undefined && order.action !== "hunt") return false;
@@ -26,5 +27,5 @@ export function isSneaking(state: SimState, actor: ActorState): boolean {
 // How much of its flee radius game keeps around this actor: 1 for
 // anyone not sneaking.
 export function sneakShare(state: SimState, actor: ActorState): number {
-  return isSneaking(state, actor) ? sneakFleeShare(sneakLevelOf(actor)) : 1;
+  return isSneaking(state, actor) ? sneakFleeShare(actor.sneak ? Math.max(SNEAK_LEVEL, sneakLevelOf(actor)) : sneakLevelOf(actor)) : 1;
 }

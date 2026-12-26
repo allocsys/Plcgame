@@ -35,6 +35,10 @@ import { attachInput } from "./input.ts";
 import { attachKeys, createStick, inStickZone } from "./controls.ts";
 import { createActionButton } from "./action-button.ts";
 import { createFightButtons } from "./fight-buttons.ts";
+import { attachHotkeys } from "./hotkeys.ts";
+import { createPrefs } from "./prefs.ts";
+import { createSlotBar } from "./slot-bar.ts";
+import { createSneakButton } from "./sneak-button.ts";
 import { createDaimonPanel } from "./daimon-panel.ts";
 import { createTalkPanel } from "./talk-panel.ts";
 import { loadMute, setMute } from "./mute.ts";
@@ -67,6 +71,7 @@ async function main(): Promise<void> {
 
   const params = new URLSearchParams(location.search);
   const platform = selectPlatform();
+  const prefs = createPrefs(platform.storage, platform.haptics, (lefty) => hudRoot.classList.toggle("lefty", lefty));
   const scenarioName = params.get("scenario");
   const inScenario = ["walk", "sleep", "weather", "night", "party", "camp", "raft", "forge"].includes(scenarioName ?? "");
 
@@ -112,7 +117,7 @@ async function main(): Promise<void> {
         return placing.begin(command.recipe);
       }
       send(command);
-      platform.haptics.tap();
+      prefs.haptics.tap();
     },
     onNewGame: (seed) => {
       autosave.saveNow(); autosave.stop(); // back up the latest, then no more writes
@@ -124,6 +129,7 @@ async function main(): Promise<void> {
         location.href = url.toString();
       });
     },
+    prefRows: () => prefs.rows(),
     soundMuted: () => platform.audio.isMuted(), onMute: (m) => setMute(platform.storage, platform.audio, m),
     backupAvailable: () => boot.hasBackup,
     onRestore: () => {
@@ -139,8 +145,8 @@ async function main(): Promise<void> {
     directorConfig: () => wiring?.config() ?? DEFAULT_CONFIG,
     onDirectorConfig: (config) => wiring?.setConfig(config),
     onSay: (text) => director?.say(text),
-    onCreateCharacter: (name) => {
-      enqueueCommand(queue, { kind: "createCharacter", actor: heroId(), sheet: rolledSheet(state.seed, name) });
+    onCreateCharacter: (name, voice) => {
+      enqueueCommand(queue, { kind: "createCharacter", actor: heroId(), sheet: rolledSheet(state.seed, name), voice });
       resumeLoop(loop);
     },
   });
@@ -194,31 +200,40 @@ async function main(): Promise<void> {
     state: () => state,
     act: (target) => {
       send({ kind: "interact", actor: heroId(), target: target.id, action: target.action });
-      platform.haptics.tap();
+      prefs.haptics.tap();
     },
     refuse: (reason) => hud.notice(reason),
   }) : null;
   const fight = direct ? createFightButtons(hudRoot, { state: () => state, act: (kind, heavy) => send({ kind, actor: heroId(), heavy }) }) : null;
-  const daimon = direct ? createDaimonPanel(hudRoot, { state: () => state, send, audio: platform.audio, haptics: platform.haptics }) : null;
+  const sneak = direct ? createSneakButton(hudRoot, { state: () => state, set: (on) => send({ kind: "sneak", actor: heroId(), on }) }) : null;
+  const daimon = direct ? createDaimonPanel(hudRoot, { state: () => state, send, audio: platform.audio, haptics: prefs.haptics }) : null;
   const placing = direct ? createPlacing(hudRoot, { state: () => state, send }) : null;
   const chests = direct ? createChestPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const pots = direct ? createPotPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const talk = direct ? createTalkPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const perks = direct ? createPerkPanel(hudRoot, { state: () => state, send }) : null;
+  const slotBar = direct ? createSlotBar(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t), actorAt: (p) => pickActor(p) }) : null;
+  if (direct) attachHotkeys(hud, {
+    nextTarget: () => actionButton?.next(),
+    closePanels: () => {
+      talk?.close();
+      return [placing?.dismiss(), chests?.dismiss(), pots?.dismiss()].some(Boolean);
+    },
+  });
   const openWheelAt = (point: Point): void => {
     const actorId = pickActor(point);
     const entityId = actorId === null ? pickEntity(point) : null;
     if (actorId !== null) showActorWheel(actorId, point);
     else if (entityId !== null) showEntityWheel(entityId, point);
     else return;
-    platform.haptics.tap();
+    prefs.haptics.tap();
   };
 
   attachInput(canvas, {
     ...(stick ? {
       stick: {
         ...stick,
-        claims: (p: Point) => inStickZone(p.x, p.y, window.innerWidth, window.innerHeight)
+        claims: (p: Point) => inStickZone(prefs.lefty() ? window.innerWidth - p.x : p.x, p.y, window.innerWidth, window.innerHeight)
           && pickActor(p) === null && pickEntity(p) === null,
       },
       onHold: openWheelAt,
@@ -239,7 +254,7 @@ async function main(): Promise<void> {
       if (chests?.tap(entityId) || pots?.tap(entityId)) return;
       actionButton?.tap(entityId);
       send({ kind: "interact", actor: heroId(), target: entityId });
-      platform.haptics.tap();
+      prefs.haptics.tap();
     },
     onManual: setManual,
     onGestureStart: () => platform.audio.unlock(),
@@ -296,7 +311,7 @@ async function main(): Promise<void> {
       followScale,
       time: nowMs / 1000,
     });
-    if (lastFrame) { fight?.update(); daimon?.update(); actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); talk?.update(); perks?.update(); }
+    if (lastFrame) { fight?.update(); sneak?.update(); slotBar?.update(); daimon?.update(); actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); talk?.update(); perks?.update(); }
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
     minRatio = Math.min(minRatio, renderer.ratio);

@@ -49,6 +49,15 @@ function targetFor(state: SimState, entity: EntityState): Target | null {
   return { id: entity.id, action: first.action, label: first.label, reason };
 }
 
+// Everything a tap could pick, nearest first: what Tab steps through.
+export function targetIds(state: SimState): number[] {
+  const hero = state.actors[0];
+  if (!hero || hero.dead) return [];
+  const away = (e: EntityState): number => Math.hypot(e.x - hero.x, e.y - hero.y);
+  return state.entities.filter((e) => away(e) <= TAPPED_RANGE && targetFor(state, e))
+    .sort((a, b) => away(a) - away(b)).map((e) => e.id);
+}
+
 export function pickTarget(state: SimState, tapped: number | null): Target | null {
   const hero = state.actors[0];
   if (!hero || hero.dead) return null;

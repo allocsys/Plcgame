@@ -1,6 +1,8 @@
 // Tap targeting (plan.md 11.14, todo #7): which thing or actor is under
 // a finger. Pure over sim state and the last drawn frame; main.ts only
 // wires the results to commands and the radial wheel.
+import { BUILDING_KINDS } from "../rules/buildings.ts";
+import { hasTool } from "../rules/tools.ts";
 import type { Point } from "../render/iso.ts";
 import { toScreen } from "../render/iso.ts";
 import { up } from "../render/paint.ts";
@@ -104,10 +106,13 @@ export function entityWheelFor(state: SimState, entityId: number, heroId: number
     dryingCount: entity.drying.length,
     hull: entity.hull, size: entity.size,
   });
-  if (!actions.length) return null;
+  const tear = state.newPlay && BUILDING_KINDS.includes(entity.kind) && hasTool(hero.tools, "hammer");
+  if (!actions.length && !tear) return null;
   const title = (entity.kind === "animal" || entity.kind === "site") && entity.species
     ? entity.species[0]?.toUpperCase() + entity.species.slice(1)
     : entity.kind === "shelter" && entity.hut ? "Hut"
     : KIND_NAMES[entity.kind] ?? entity.kind;
-  return entityWheel(title, actions, heroId, entityId);
+  const wheel = entityWheel(title, actions, heroId, entityId);
+  if (tear) wheel.items.push({ id: "demolish", label: "Take down", command: { kind: "demolish", actor: heroId, target: entityId } });
+  return wheel;
 }
