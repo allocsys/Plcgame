@@ -279,7 +279,7 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 "Flag" = a "new play" switch in the menu, off by default until RW-7.
 
 - [x] **RW-0** Audit: done, section 17.
-- [ ] **RW-1** Move and act. `steer` command, stick, keys, target choice, highlight, main button, new action times under the flag. *Accept when:* walk, chop, gather, forage, drink, eat and sleep on a phone for one day without menus or misfires.
+- [x] **RW-1** Move and act. `steer` command, stick, keys, target choice, highlight, main button, new action times under the flag. *Accept when:* walk, chop, gather, forage, drink, eat and sleep on a phone for one day without menus or misfires.
 - [x] **RW-2a** Items. Slots, stacks, equip slots, backpack, durability, spoiling, drop and pick up. *Accept:* gather, equip, wear out and replace a tool.
 - [x] **RW-2b** Creations. Craft tabs, research stations, free building with a ghost, fire, chest, cooking pot, drying rack. *Accept:* build a camp where you choose and cook a meal.
 - [x] **RW-2c** Night and light, torch, night danger, character levels and perks. *Accept:* a night without light is deadly, with fair warning.
