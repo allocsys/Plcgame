@@ -43,7 +43,6 @@ import { bagLoreModel } from "./bag-lore.ts";
 import type { BagGroup } from "./model.ts";
 import type { CraftGroup } from "./craft-model.ts";
 import type { Wheel } from "./wheel-model.ts";
-import type { CharacterSheet } from "../rules/character.ts";
 import "./hud.css";
 import "./hud-rail.css";
 import "./hud-bag.css";
@@ -69,8 +68,8 @@ export interface HudCallbacks {
   directorConfig(): DirectorConfig;
   onDirectorConfig(config: DirectorConfig): void;
   onSay(text: string): void;
-  // Character creation (S6-T1 part B): sheet or null for skip.
-  onCreateCharacter(sheet: CharacterSheet | null): void;
+  // A new game starts from a name alone.
+  onCreateCharacter(name: string): void;
 }
 
 export interface Hud {

@@ -253,6 +253,7 @@ function parseSaveInner(text: string): LoadResult {
   state.ration = cleanRation(state.ration);
   const daimon = cleanDaimon(state.daimon);
   if (daimon) state.daimon = daimon; else delete state.daimon;
+  if (!isRecord(state.firstDay)) delete state.firstDay;
   state.parasite = cleanParasite(state.parasite); // P7b: older saves load at level 1, no taint, not adrift
   if (!isRecord(state.crisis)) state.crisis = null;
   // Director state (Slice 5): older saves start with no beats;

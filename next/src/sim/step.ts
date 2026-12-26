@@ -27,6 +27,7 @@ import { updateHive } from "./hive.ts";
 import { updateRival } from "./rival.ts";
 import { updatePurger } from "./purger.ts";
 import { updateLesson } from "./onboarding.ts";
+import { updateFirstDay } from "./first-day.ts";
 import { updateGoal } from "./goal.ts";
 import { updateOvershadow } from "./overshadow.ts";
 import { updateParty } from "./party-turn.ts";
@@ -108,6 +109,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updatePurger(state, events); // a keen companion hunts the carriers (P7g-2)
   updateCrossroads(state, events); // he leans to the worse choice (FEEL-CHOICE)
   updateGoal(state, events); // the ambition on screen (FEEL-GOAL)
+  updateFirstDay(state, events); // the kin asks for help, one thing at a time (RW-7)
   updateLesson(state, events); // a guided new game hints at nudging until the first lands (P8-1)
   updateAdrift(state, events); // host dead: the voice drifts and may leap (P7b-3)
   updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)

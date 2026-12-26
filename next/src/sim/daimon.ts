@@ -11,6 +11,7 @@ import { interruptAction } from "./actions.ts";
 import { applyFight } from "./combat.ts";
 import { nearLitFire } from "./context.ts";
 import { inLight } from "./dark.ts";
+import { daimonSilent } from "./first-day.ts";
 import type { SimEvent } from "./events.ts";
 import { clearMovement } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
@@ -53,6 +54,7 @@ export function updateDaimon(state: SimState, events: SimEvent[]): void {
   updateBreaking(state, hero, events);
   updateWants(state, hero, events);
   if (daimon.breakAt !== undefined || daimon.night !== undefined) return;
+  if (daimonSilent(state)) return; // the first day, before night
   updateOffer(state, daimon, hero, events);
   if (daimon.slip) runSlip(state, daimon, hero, events);
   else maybeSlip(state, daimon, hero, events);
