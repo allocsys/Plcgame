@@ -11,10 +11,12 @@ import type { Contact } from "../rules/infection.ts";
 import { effectsOf } from "../rules/branches.ts";
 import { XP_LEAP, shockXp } from "../rules/adrift.ts";
 import { openness } from "../rules/mind.ts";
+import { HUNT_SIGNS } from "./hunter.ts";
 import { levelAt } from "../rules/parasite.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { promoteActor } from "./companions.ts";
 import { nearLitFire } from "./context.ts";
+import { daimonOf } from "./daimon-state.ts";
 import type { SimEvent } from "./events.ts";
 import { enterHost, takeTaint } from "./host-change.ts";
 import { earnXp, gainSuspicion } from "./parasite.ts";
@@ -64,15 +66,23 @@ function exposeAndRoll(state: SimState, host: ActorState, actor: ActorState, eve
   }
 }
 
+// In new play a tell is rarer, and counts as a sign about the player
+// (up to the point where one starts to hunt, sim/hunter.ts).
+const NEW_PLAY_TELLS = 0.25;
+
 // Someone may notice a carrier acting oddly: the host's suspicion
 // rises. At most one notice per carrier an hour.
 function tells(state: SimState, host: ActorState, carrier: ActorState, events: SimEvent[]): void {
   const stage = carrier.mind.infection.stage;
   const inParty = carrier.fate !== "deserted";
+  const rate = state.newPlay ? NEW_PLAY_TELLS : 1;
   for (const watcher of companionsOf(state)) {
     if (watcher === carrier) continue;
-    if (nextFloat(state) >= tellChance(stage, inParty, watcher.stats.intuition)) continue;
-    gainSuspicion(state, host.mind, TELL_SUSPICION);
+    if (nextFloat(state) >= rate * tellChance(stage, inParty, watcher.stats.intuition)) continue;
+    if (state.newPlay) {
+      const seen = (daimonOf(state).seen ??= {})[watcher.id] ??= { signs: 0 };
+      if (!seen.told && seen.signs < HUNT_SIGNS) seen.signs += 1;
+    } else gainSuspicion(state, host.mind, TELL_SUSPICION);
     events.push({ type: "note", actor: watcher.id, text: `${watcher.name} frowns at ${carrier.name}'s odd ways.` });
     return;
   }
@@ -93,6 +103,10 @@ export function updateInfection(state: SimState, events: SimEvent[]): void {
       mature(inf, state.step);
       events.push({ type: "note", actor: actor.id, text: `${actor.name} can hear the voice now.` });
     }
+    // No second thread in the one who hunts, or who holds the other voice.
+    const taken = state.newPlay &&
+      (actor.id === state.parasite.purger.hunter || actor.id === state.parasite.rival.host);
+    if (inf.stage === "none" && taken) continue;
     if (inf.stage === "none") exposeAndRoll(state, host, actor, events);
     else tells(state, host, actor, events);
   }

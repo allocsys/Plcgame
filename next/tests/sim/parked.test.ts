@@ -4,8 +4,8 @@ import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import { step } from "../../src/sim/step.ts";
 import { createState } from "../../src/sim/state.ts";
 
-// Carriers are off in new play until RW-8, even with a close companion.
-test("new play: the thread does not spread", () => {
+// Carriers are part of new play since RW-8.
+test("new play: the thread spreads to a close companion", () => {
   for (const newPlay of [false, true]) {
     const state = createState(7);
     step(state, [{ kind: "recruit", actor: state.actors[0]!.id, candidate: 0 }]);
@@ -19,6 +19,6 @@ test("new play: the thread does not spread", () => {
       mate.y = host.y;
       step(state, []);
     }
-    assert.equal(mate.mind.infection.exposure > 0 || mate.mind.infection.stage !== "none", !newPlay);
+    assert.equal(mate.mind.infection.exposure > 0 || mate.mind.infection.stage !== "none", true);
   }
 });
