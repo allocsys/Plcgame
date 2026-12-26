@@ -3,6 +3,7 @@
 import { hardness } from "./hardness.ts";
 import { actionDef, skillLevelFromXp, type SkillName } from "../rules/actions.ts";
 import * as D from "../rules/daimon.ts";
+import { nudgeUpkeep } from "../rules/infection.ts";
 import { addStrain } from "../rules/mind.ts";
 import { LOW } from "../rules/needs.ts";
 import { perksAt } from "../rules/parasite.ts";
@@ -10,7 +11,7 @@ import { isNightAtStep } from "../rules/weather.ts";
 import { wakeActor } from "./needs.ts";
 import type { SimEvent } from "./events.ts";
 import { huntable } from "./game.ts";
-import { earnXp } from "./parasite.ts";
+import { carrierCount, earnXp } from "./parasite.ts";
 import { trainSkill } from "./skill-xp.ts";
 import { companionsOf, type ActorState, type EntityState, type SimState } from "./state.ts";
 import { daimonOf } from "./daimon-state.ts";
@@ -104,7 +105,8 @@ export function acceptOffer(state: SimState, hero: ActorState, events: SimEvent[
   else {
     daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + cost.hold * hardness(state, hero));
     // A stronger voice asks less of him.
-    addStrain(hero.mind, cost.strain * perksAt(state.parasite.level).toll * (spiteful(state) ? D.SPITE_STRAIN : 1));
+    // Each carrier splits the voice's attention, so a gift strains more.
+    addStrain(hero.mind, nudgeUpkeep(carrierCount(state)) * cost.strain * perksAt(state.parasite.level).toll * (spiteful(state) ? D.SPITE_STRAIN : 1));
   }
   earnXp(state, D.OFFER_XP, events);
   events.push({ type: "note", actor: hero.id, text: line });

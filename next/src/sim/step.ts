@@ -95,8 +95,8 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   dailyExtremes(state, events);
   expireCrisis(state, events);
   updateArrivals(state, events);
-  // Carriers, rival and purger are parked in new play until RW-8 (plan.md 11).
-  if (!state.newPlay) updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
+  // The dog thread and Overshadow stay parked in new play (plan.md RW-8).
+  updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
   if (!state.newPlay) updateDogThread(state, events); // ... and may take in the tamed dog (P7f-3)
   if (!state.newPlay) updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
   updateWantLife(state, events); // a dream is lived out, a want goes stale (FLOW-6b)

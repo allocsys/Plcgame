@@ -4,6 +4,7 @@
 // Truth, reassurance or the daimon's forgetting end it. No RNG. The old
 // hunt over carriers stays in sim/purger.ts.
 import { FRIEND_BOND, HOLD_FLOOR, HOLD_MAX, TALK_RANGE } from "../rules/daimon.ts";
+import { isInfected } from "../rules/infection.ts";
 import { addStrain } from "../rules/mind.ts";
 import { XP_AT } from "../rules/parasite.ts";
 import type { PurgerAction } from "../rules/purger.ts";
@@ -81,7 +82,7 @@ export function updateHunter(state: SimState, events: SimEvent[]): void {
     if (day < (purger.restDay ?? 0)) return;
     const next = companionsOf(state).find((a) => {
       const seen = state.daimon?.seen?.[a.id];
-      return !!seen && !seen.told && seen.signs >= HUNT_SIGNS;
+      return !!seen && !seen.told && seen.signs >= HUNT_SIGNS && !isInfected(a.mind.infection);
     });
     if (!next) return;
     purger.hunter = next.id;

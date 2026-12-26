@@ -4,6 +4,7 @@
 // or feeds it to the daimon. No RNG. The old nudge contests stay in
 // sim/rival.ts.
 import { FRIEND_BOND, HOLD_MAX, RITE_FOOD, RITE_REACH, TALK_RANGE } from "../rules/daimon.ts";
+import { isInfected } from "../rules/infection.ts";
 import { FOOD } from "../rules/items.ts";
 import { XP_AT } from "../rules/parasite.ts";
 import { DRIVEN_MAX, type RivalAction, type RivalAgenda } from "../rules/rival.ts";
@@ -75,7 +76,7 @@ export function updateSecondVoice(state: SimState, events: SimEvent[]): void {
   const day = dayAtStep(state.step);
   let host = hostOf(state);
   if (!host) {
-    host = companionsOf(state).find((a) => !rival.driven.includes(a.id));
+    host = companionsOf(state).find((a) => !rival.driven.includes(a.id) && !isInfected(a.mind.infection));
     if (!host) return;
     const agenda: RivalAgenda = rival.agenda ?? ((state.seed + state.parasite.hosts) % 2 ? "hoarder" : "zealot");
     Object.assign(rival, { on: true, host: host.id, agenda, known: false, asked: false, clues: 0, deedDay: day });

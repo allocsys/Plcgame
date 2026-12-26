@@ -138,7 +138,8 @@ export function companionSheetModel(state: SimState): CompanionSheet[] {
       name: actor.name,
       initial: (actor.name[0] ?? "?").toUpperCase(),
       colour: actorColour(actor),
-      detail: [`${actor.age}`, actor.background, ...actor.traits]
+      detail: [`${actor.age}`, actor.background, ...actor.traits,
+        state.newPlay && isCarrier(actor.mind.infection) ? "carries your thread" : ""]
         .filter(Boolean).join(" · "),
       stats: statsText(actor.stats),
       bars: sheetBars(actor),
