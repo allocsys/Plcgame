@@ -13,6 +13,7 @@ import { earnXp } from "./parasite.ts";
 import { trainSkill } from "./skill-xp.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { daimonOf } from "./daimon-state.ts";
+import { spiteful } from "./daimon-wants.ts";
 
 export const HUNT_RANGE = 8;
 const LONG_WORK = 40; // steps: work worth lending arms to
@@ -87,9 +88,13 @@ export function acceptOffer(state: SimState, hero: ActorState, events: SimEvent[
   daimon.refused = 0;
   const cost = D.offerCost(offer.kind);
   const line = give(state, hero, offer.kind, events);
-  daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + cost.hold);
-  // A stronger voice asks less of him.
-  addStrain(hero.mind, cost.strain * perksAt(state.parasite.level).toll);
+  // A fulfilled want pays for this one; a refused one makes it cost more.
+  if (daimon.freeOffer) delete daimon.freeOffer;
+  else {
+    daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + cost.hold);
+    // A stronger voice asks less of him.
+    addStrain(hero.mind, cost.strain * perksAt(state.parasite.level).toll * (spiteful(state) ? D.SPITE_STRAIN : 1));
+  }
   earnXp(state, D.OFFER_XP, events);
   events.push({ type: "note", actor: hero.id, text: line });
   return null;

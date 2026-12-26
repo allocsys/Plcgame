@@ -81,6 +81,22 @@ export const TOLD_FACTOR = 0.5; // resisting is 50% faster beside one who knows
 export const BREAK_WARN = seconds(4);
 export const BREAK_HOLD = 70;
 
+// Its own wants (plan.md, "Its own wants") and the rite at the well.
+export type WantKind = "cave" | "hoard" | "shun" | "build";
+export interface Want { kind: WantKind; until: number; who?: number; had?: number; broken?: boolean }
+export const WANT_XP = 15;
+export const WANT_HOLD = 10;
+export const WANT_STEPS = 2 * STEPS_PER_DAY; // time to answer
+export const WANT_GAP_DAYS = { min: 3, spread: 3 }; // every 3 to 5 days
+export const WANT_REACH = 3; // tiles that count as being at the cave
+export const SPITE_STEPS = STEPS_PER_DAY;
+export const SPITE_STRAIN = 1.5; // offers strain him more after a refusal
+export const RITE_HOLD = 20;
+export const RITE_STRAIN = 10;
+export const RITE_FOOD = 2;
+export const RITE_DAYS = 7;
+export const RITE_REACH = 2;
+
 export type DaimonAnswer = "truth" | "lie" | "silence";
 export interface Witness { signs: number; told?: boolean }
 
@@ -93,6 +109,11 @@ export interface Daimon {
   quietUntil?: number;
   boost?: { kind: BoostKind; until: number };
   spare?: { need: SparedNeed; until: number }; // Endure: an empty need does no harm
+  want?: Want;
+  wantAt?: number; // no new want before this step
+  freeOffer?: boolean; // a fulfilled want pays for the next offer
+  spiteUntil?: number; // a refused want is still resented
+  riteDay?: number; // the day of the last rite
   slip?: { kind: SlipKind; start: number; until: number; ring: number; turn: -1 | 1 };
   slipAt?: number; // no new slip before this step
   resisting?: boolean;
