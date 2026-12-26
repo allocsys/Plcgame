@@ -12,22 +12,24 @@ export const HOLD_IDLE_PER_HOUR = 0.25;
 export const HOLD_SLEEP = 8;
 export const SAFE_SLEEP = hours(4);
 
-export type OfferKind = "strength" | "sight" | "flight" | "endure" | "knowing";
+export type OfferKind = "strength" | "sight" | "flight" | "endure" | "knowing" | "tongue";
 // Small and large offers (plan.md, "Two gauges").
 export const SMALL_COST = { hold: 6, strain: 8 };
 export const LARGE_COST = { hold: 12, strain: 20 };
 export const offerCost = (kind: OfferKind): { hold: number; strain: number } =>
-  kind === "endure" || kind === "knowing" ? LARGE_COST : SMALL_COST;
+  kind === "endure" || kind === "knowing" || kind === "tongue" ? LARGE_COST : SMALL_COST;
 // The daimon level that unlocks each offer.
-export const OFFER_LEVEL: Readonly<Record<OfferKind, number>> = { strength: 1, sight: 1, flight: 2, endure: 2, knowing: 3 };
+export const OFFER_LEVEL: Readonly<Record<OfferKind, number>> = { strength: 1, sight: 1, flight: 2, endure: 2, knowing: 3, tongue: 4 };
 export const OFFER_XP = 6;
 export const OFFER_RING = seconds(6);
 export const OFFER_GAP = hours(3);
 // How long the timed gifts last. Endure and Knowing are not timed boosts.
-export type BoostKind = "strength" | "sight" | "flight";
+export type BoostKind = "strength" | "sight" | "flight" | "tongue";
 export const BOOST_STEPS: Readonly<Record<BoostKind, number>> = {
-  strength: seconds(30), sight: seconds(60), flight: seconds(10),
+  strength: seconds(30), sight: seconds(60), flight: seconds(10), tongue: seconds(30),
 };
+export const TALK_RANGE = 4; // tiles within which he can talk
+export const TONGUE_NOTICED = 1 / 3; // chance the one won over senses it
 export const FLIGHT_SPEED = 4; // tiles a second, at no cost in energy
 export const ENDURE_STEPS = hours(2);
 export type SparedNeed = "hunger" | "thirst" | "energy" | "warmth";

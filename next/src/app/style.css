@@ -76,6 +76,11 @@ textarea {
 .chest-panel button { min-height: 40px; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
 .chest-panel > button { grid-column: 1 / -1; }
 .chest-panel[hidden] { display: none; }
+.talk-panel { position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 130px); max-width: 420px; max-height: 45vh; margin: 0 auto; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 12px; background: rgb(20 16 12 / 0.94); color: #f2e9d8; font: 500 15px "Alegreya Sans", sans-serif; z-index: 6; }
+.talk-panel > strong { grid-column: 1 / -1; }
+.talk-panel button { min-height: 40px; border: 1px solid rgb(255 255 255 / 0.35); border-radius: 10px; background: rgb(255 255 255 / 0.08); color: inherit; font: inherit; }
+.talk-panel button.active { border-color: #e2b45c; color: #e2b45c; }
+.talk-panel[hidden] { display: none; }
 .pot-panel { display: flex; flex-direction: column; }
 .pot-panel[hidden] { display: none; }
 .pot-panel button:disabled { opacity: 0.4; }

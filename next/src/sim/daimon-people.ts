@@ -8,7 +8,7 @@ import { passable } from "../rules/terrain.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import { interruptAction } from "./actions.ts";
-import { daimonOf, relieve, type Daimon } from "./daimon-state.ts";
+import { boosted, daimonOf, relieve, type Daimon } from "./daimon-state.ts";
 import type { SimEvent } from "./events.ts";
 import { bestFood, removeItem } from "./inventory.ts";
 import { clearMovement } from "./movement.ts";
@@ -36,19 +36,45 @@ function losesTrust(mate: ActorState): void {
 export function witnessSlip(state: SimState, hero: ActorState, events: SimEvent[]): void {
   const daimon = daimonOf(state);
   for (const mate of companionsOf(state)) {
-    if (mate.asleep || apart(mate, hero) > D.SIGHT_RANGE) continue;
-    const seen = witnessOf(daimon, mate.id);
-    if (seen.told) continue;
-    seen.signs += 1;
-    if (seen.signs === 1) note(events, mate, `${mate.name}: "You walk strangely. Are you well?"`);
-    else if (seen.signs === D.SIGNS_ASK && !daimon.asking) {
-      daimon.asking = { who: mate.id, until: state.step + D.ASK_STEPS };
-      note(events, mate, `${mate.name}: "That was not you. What is happening to you?"`);
-    } else if (seen.signs === D.SIGNS_DISTANCE) {
-      losesTrust(mate);
-      note(events, mate, `${mate.name} steps away from you.`);
-    }
+    if (!mate.asleep && apart(mate, hero) <= D.SIGHT_RANGE) sign(state, daimon, mate, events);
   }
+}
+
+function sign(state: SimState, daimon: Daimon, mate: ActorState, events: SimEvent[]): void {
+  const seen = witnessOf(daimon, mate.id);
+  if (seen.told) return;
+  seen.signs += 1;
+  if (seen.signs === 1) note(events, mate, `${mate.name}: "You seem strange. Are you well?"`);
+  else if (seen.signs === D.SIGNS_ASK && !daimon.asking) {
+    daimon.asking = { who: mate.id, until: state.step + D.ASK_STEPS };
+    note(events, mate, `${mate.name}: "That was not you. What is happening to you?"`);
+  } else if (seen.signs === D.SIGNS_DISTANCE) {
+    losesTrust(mate);
+    note(events, mate, `${mate.name} steps away from you.`);
+  }
+}
+
+// Tongue: the next one he asks, standing near, says yes. It may be noticed.
+export function silverTongue(state: SimState, mate: ActorState, events: SimEvent[]): boolean {
+  const hero = state.actors[0];
+  if (!hero || mate === hero || !boosted(state, hero, "tongue") || apart(mate, hero) > D.TALK_RANGE) return false;
+  const daimon = daimonOf(state);
+  delete daimon.boost;
+  note(events, mate, `${mate.name} agrees before you have finished.`);
+  if (nextFloat(state) < D.TONGUE_NOTICED) sign(state, daimon, mate, events);
+  return true;
+}
+
+// The truth told unasked, to one he trusts (the talk menu).
+export function confide(state: SimState, hero: ActorState, to: number, events: SimEvent[]): string | null {
+  const mate = companionsOf(state).find((c) => c.id === to);
+  if (!state.newPlay || hero !== state.actors[0] || !mate) return "there is nobody to tell";
+  if (apart(mate, hero) > D.TALK_RANGE) return "come closer to tell them";
+  if (mate.rel.bond < D.FRIEND_BOND) return `${mate.name} does not know you well enough for that`;
+  const daimon = daimonOf(state);
+  if (witnessOf(daimon, mate.id).told) return `${mate.name} already knows`;
+  daimon.asking = { who: mate.id, until: state.step + 1 };
+  return answerDaimon(state, hero, "truth", events);
 }
 
 export function answerDaimon(

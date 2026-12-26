@@ -40,3 +40,8 @@ export const WOLF_RECOVER = steps(0.8);
 export const WOLF_DAMAGE = 3;
 export const WOLF_LUNGE = 0.35; // how far past its reach the bite still lands
 export const WOLF_INJURY_CHANCE = 0.35;
+
+// Companions beside him in a fight.
+export const ALLY_RANGE = 6; // tiles from him or the wolf
+export const ALLY_GAP = steps(1.5); // slower strikes than the player's
+export const ALLY_HURT = 0.35; // share of health under which they hang back

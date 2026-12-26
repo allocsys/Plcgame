@@ -10,7 +10,7 @@ import { riteReason, wantText } from "../sim/daimon-wants.ts";
 
 const TAKE: Readonly<Record<OfferKind, string>> = {
   strength: "Take its strength", sight: "Take its sight", flight: "Take its legs",
-  endure: "Let it bear this", knowing: "Take its knowing",
+  endure: "Let it bear this", knowing: "Take its knowing", tongue: "Take its tongue",
 };
 
 export interface DaimonHooks {
