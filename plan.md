@@ -283,10 +283,10 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 - [x] **RW-2a** Items. Slots, stacks, equip slots, backpack, durability, spoiling, drop and pick up. *Accept:* gather, equip, wear out and replace a tool.
 - [x] **RW-2b** Creations. Craft tabs, research stations, free building with a ghost, fire, chest, cooking pot, drying rack. *Accept:* build a camp where you choose and cook a meal.
 - [x] **RW-2c** Night and light, torch, night danger, character levels and perks. *Accept:* a night without light is deadly, with fair warning.
-- [ ] **RW-3** Combat. Health on animals, strike, heavy, bow, dodge, wolf and boar wind-ups. *Accept:* a lone wolf can be beaten or escaped by skill; fire keeps it out.
-- [ ] **RW-4** Daimon slice. Hold and strain, offers Strength and Sight, the slip-action takeover, resist ring. *Accept:* the fairness rules have sim tests.
-- [ ] **Gate: the user plays RW-1 to RW-4 (with 2a-2c) and decides whether to go on.**
-- [ ] **RW-5** Feeling and thought takeovers, the other offers, wants, levels, breaking point, rite.
+- [x] **RW-3** Combat. Health on animals, strike, heavy, bow, dodge, wolf and boar wind-ups. *Accept:* a lone wolf can be beaten or escaped by skill; fire keeps it out.
+- [x] **RW-4** Daimon slice. Hold and strain, offers Strength and Sight, the slip-action takeover, resist ring. *Accept:* the fairness rules have sim tests.
+- [x] **Gate: the user plays RW-1 to RW-4 (with 2a-2c) and decides whether to go on.**
+- [x] **RW-5** Feeling and thought takeovers, the other offers, wants, levels, breaking point, rite. The Tongue offer and false landmarks moved to RW-6.
 - [ ] **RW-6** Talk menu, signs, telling the truth, companions in combat.
 - [ ] **RW-7** Flag on by default, old panes and nudge input removed, save migration, first day.
 - [ ] **RW-8** Death and new host; then carriers, rival, purger, dog host, Overshadow, one at a time, each with its own design first.

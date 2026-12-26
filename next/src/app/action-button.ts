@@ -5,6 +5,7 @@ import { toScreen } from "../render/iso.ts";
 import { up } from "../render/paint.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import type { SimState } from "../sim/state.ts";
+import { distortion } from "../sim/daimon-state.ts";
 import { pickTarget, type Target } from "./target.ts";
 
 export interface ActionButtonHooks {
@@ -12,6 +13,10 @@ export interface ActionButtonHooks {
   act(target: Target): void;
   refuse(reason: string): void;
 }
+
+// What the daimon writes over the true label (which stays faint beneath; the
+// button still does the true thing).
+const ITS_WORDS = ["Rest. Let me.", "Leave it", "Not for you", "Come away"];
 
 export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) {
   const button = document.createElement("button");
@@ -58,7 +63,10 @@ export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) 
       button.hidden = ring.hidden = !target || !entity;
       if (!target || !entity || !hero) return;
       const text = target.reason ? `${target.label}: ${target.reason}` : target.label;
-      if (button.textContent !== text) button.textContent = text;
+      const lie = distortion(state) === "words" ? ITS_WORDS[state.daimon!.slip!.start % ITS_WORDS.length]! : null;
+      if (button.textContent !== (lie ?? text)) button.textContent = lie ?? text;
+      if (lie) button.dataset.true = text;
+      else delete button.dataset.true;
       button.classList.toggle("blocked", target.reason !== null);
       const p: Point = toScreen(frame.view, entity.x, entity.y);
       const lift = up(state.world.tiles, Math.floor(entity.x), Math.floor(entity.y));

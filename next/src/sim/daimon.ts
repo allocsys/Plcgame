@@ -104,14 +104,42 @@ function maybeSlip(state: SimState, daimon: Daimon, hero: ActorState, events: Si
   const band = D.slipBand(daimon.hold);
   if (!band || state.step < (daimon.slipAt ?? 0)) return;
   if (nextFloat(state) >= D.slipChance(daimon.hold, troubles(state, hero))) return;
-  const roll = nextFloat(state);
-  const kind: D.SlipKind = roll < 1 / 3 ? "help" : roll < 2 / 3 ? "drift" : "well";
-  const length = D.SHORTEST_SLIP + Math.floor(nextFloat(state) * (band.longest - D.SHORTEST_SLIP + 1));
+  const kind = pickKind(state, band);
   const start = state.step + D.WARN_STEPS;
-  daimon.slip = { kind, start, until: start + length, ring: 0, turn: nextFloat(state) < 0.5 ? -1 : 1 };
+  daimon.slip = { kind, start, until: start + slipLength(state, kind, band), ring: 0, turn: nextFloat(state) < 0.5 ? -1 : 1 };
   daimon.slipAt = start + band.gap;
   daimon.resisting = false;
   say(events, hero, "Something stirs behind your eyes.");
+}
+
+// Half of them take the legs, when its hold allows; the rest bend what he
+// feels or, from hold 50, what he reads.
+function pickKind(state: SimState, band: D.SlipBand): D.SlipKind {
+  const legs = band.longest > 0;
+  if (legs && nextFloat(state) < 0.5) {
+    const roll = nextFloat(state); // one in three of these helps
+    return roll < 1 / 3 ? "help" : roll < 2 / 3 ? "drift" : "well";
+  }
+  if (legs && nextFloat(state) < 0.5) return "words";
+  return D.FEELINGS[Math.floor(nextFloat(state) * D.FEELINGS.length)]!;
+}
+
+function slipLength(state: SimState, kind: D.SlipKind, band: D.SlipBand): number {
+  if (kind === "words") return D.WORDS_LENGTH;
+  const [low, high] = D.isFeeling(kind)
+    ? [D.FEELING_LENGTH.shortest, D.FEELING_LENGTH.longest] : [D.SHORTEST_SLIP, band.longest];
+  return low + Math.floor(nextFloat(state) * (high - low + 1));
+}
+
+function onsetLine(state: SimState, hero: ActorState, kind: D.SlipKind): string {
+  if (kind === "help") return "\"Hold still. I have this.\"";
+  if (kind === "drift") return "Your legs pull sideways. They are not yours.";
+  if (kind === "well") return "Your feet turn toward the well.";
+  if (kind === "warm") return "The dark looks warm. It would be easy to walk into it.";
+  if (kind === "rot") return "Your food smells of rot.";
+  if (kind === "words") return "The words in your head are not the ones you meant.";
+  const mate = state.actors.find((a) => a !== hero && !a.dead);
+  return mate ? `${mate.name} is smiling. Why is ${mate.name} smiling?` : "Someone is watching you from the trees.";
 }
 
 function endSlip(state: SimState, daimon: Daimon, hero: ActorState): void {
@@ -123,8 +151,16 @@ function endSlip(state: SimState, daimon: Daimon, hero: ActorState): void {
 function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimEvent[]): void {
   const slip = daimon.slip!;
   if (state.step >= slip.until || hurt(hero) || hero.asleep) return endSlip(state, daimon, hero);
-  const full = D.resistSteps(daimon.hold, helped(state, hero)) * (toldFriendNear(state, hero) ? D.TOLD_FACTOR : 1);
-  slip.ring = Math.min(1, Math.max(0, slip.ring + (daimon.resisting ? 1 : -1) / full));
+  // The true words take one second of holding, whatever its grip.
+  const full = D.resistSteps(slip.kind === "words" ? D.HOLD_START : daimon.hold, helped(state, hero)) *
+    (toldFriendNear(state, hero) ? D.TOLD_FACTOR : 1);
+  const comforted = !daimon.resisting && state.step >= slip.start && D.isFeeling(slip.kind) && helped(state, hero);
+  const fill = daimon.resisting ? 1 / full : comforted ? 1 / D.COMFORT_STEPS : -1 / full;
+  slip.ring = Math.min(1, Math.max(0, slip.ring + fill));
+  if (slip.ring >= 1 - 1e-9 && comforted) {
+    say(events, hero, "Real things settle you. It passes.");
+    return endSlip(state, daimon, hero);
+  }
   if (slip.ring >= 1 - 1e-9) {
     shiftHold(daimon, D.RESIST_HOLD);
     addStrain(hero.mind, D.RESIST_STRAIN);
@@ -133,14 +169,15 @@ function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimE
   }
   if (state.step < slip.start) return;
   if (state.step === slip.start) {
-    witnessSlip(state, hero, events);
-    wakeActor(hero, events);
+    if (D.isActionSlip(slip.kind)) { // only what shows can be seen
+      witnessSlip(state, hero, events);
+      wakeActor(hero, events);
+    }
     if (slip.kind === "well") {
       interruptAction(hero, "newOrder", events);
       hero.task = null;
     }
-    say(events, hero, slip.kind === "help" ? "\"Hold still. I have this.\"" : slip.kind === "drift"
-      ? "Your legs pull sideways. They are not yours." : "Your feet turn toward the well.");
+    say(events, hero, onsetLine(state, hero, slip.kind));
   }
   if (slip.kind === "well") {
     hero.order = null;
@@ -169,7 +206,7 @@ function safeStep(state: SimState, hero: ActorState, dx: number, dy: number): bo
 // null leaves him to his order.
 export function slipHeading(state: SimState, hero: ActorState): { dx: number; dy: number; pace: number } | null {
   const slip = state.daimon?.slip;
-  if (!slip || hero !== state.actors[0] || state.step < slip.start) return null;
+  if (!slip || !D.isActionSlip(slip.kind) || hero !== state.actors[0] || state.step < slip.start) return null;
   const own = hero.order?.kind === "steer" ? hero.order : null;
   if (slip.kind === "help") return own ? { dx: own.dx, dy: own.dy, pace: D.HELP_PACE } : null;
   if (slip.kind === "drift") {

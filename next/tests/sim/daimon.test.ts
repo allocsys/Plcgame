@@ -52,8 +52,8 @@ test("an ignored offer is a no, and three quiet it", () => {
   assert.equal(daimon.boost, undefined);
 });
 
-test("no slip in the first two days or under hold 50", () => {
-  for (const [hold, day] of [[100, 0], [49, 5]] as const) {
+test("no slip in the first two days or under hold 25", () => {
+  for (const [hold, day] of [[100, 0], [24, 5]] as const) {
     const { state, hero, daimon } = play(hold);
     for (let n = 0; n < 40; n++) {
       state.step = STEPS_PER_DAY * day + STEPS_PER_OLD_TICK * (1 + (n % 20));
@@ -81,7 +81,7 @@ test("a slip is warned, within its limit, and then cooled down", () => {
   const s = daimon.slip!;
   assert.ok(s);
   assert.ok(s.start - (state.step - 1) >= 20);
-  assert.ok(s.until - s.start <= D.slipBand(60)!.longest);
+  assert.ok(s.until - s.start <= (D.isActionSlip(s.kind) ? D.slipBand(60)!.longest : D.FEELING_LENGTH.longest));
   assert.ok(daimon.slipAt! - s.start >= D.slipBand(60)!.gap);
 });
 

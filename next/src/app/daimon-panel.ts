@@ -5,6 +5,7 @@ import { OFFER_RING, type OfferKind } from "../rules/daimon.ts";
 import type { AudioAdapter, HapticsAdapter } from "../platform/types.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { distortion } from "../sim/daimon-state.ts";
 import { riteReason, wantText } from "../sim/daimon-wants.ts";
 
 const TAKE: Readonly<Record<OfferKind, string>> = {
@@ -105,6 +106,7 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
       const offer = slip ? undefined : daimon?.offer;
       edge.style.opacity = String(Math.max(0, ((daimon?.hold ?? 0) - 25) / 75));
       edge.classList.toggle("warning", !!slip);
+      edge.dataset.feel = distortion(state) ?? "";
       strain.hidden = !daimon || !hero || hero.mind.strain < 60;
       if (slip) announce(`slip ${slip.start}`, "danger", 200);
       else if (daimon?.breakAt !== undefined) announce(`break ${daimon.breakAt}`, "danger", 500);
