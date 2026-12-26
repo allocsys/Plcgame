@@ -93,20 +93,21 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   dailyExtremes(state, events);
   expireCrisis(state, events);
   updateArrivals(state, events);
-  updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
-  updateDogThread(state, events); // ... and may take in the tamed dog (P7f-3)
-  updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
+  // Carriers, rival and purger are parked in new play until RW-8 (plan.md 11).
+  if (!state.newPlay) updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
+  if (!state.newPlay) updateDogThread(state, events); // ... and may take in the tamed dog (P7f-3)
+  if (!state.newPlay) updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
   updateWantLife(state, events); // a dream is lived out, a want goes stale (FLOW-6b)
   updateForageLearn(state, events); // what each food source gave him is remembered (FORAGE-3)
   updateForagePonder(state, events); // the thinning berries come to mind once (FORAGE-1)
   updateLore(state, events); // the voice learns what its host handles (CRAFT-UNKNOWN-2)
   updateEchoBank(state); // the voice banks a share of what its host learned (ECHOES-1)
   updateFeeding(state, events); // strong feelings feed the voice a little (P7e-3)
-  updateHive(state); // linked carriers share strain once a game hour (P7f-2)
+  if (!state.newPlay) updateHive(state); // linked carriers share strain once a game hour (P7f-2)
   updateDebt(state, events); // a host who knows the voice may ask it for an answer (P7e-3b)
   updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
-  updateRival(state, events); // another voice, if the player allowed it (P7g-1)
-  updatePurger(state, events); // a keen companion hunts the carriers (P7g-2)
+  if (!state.newPlay) updateRival(state, events); // another voice, if the player allowed it (P7g-1)
+  if (!state.newPlay) updatePurger(state, events); // a keen companion hunts the carriers (P7g-2)
   updateCrossroads(state, events); // he leans to the worse choice (FEEL-CHOICE)
   updateGoal(state, events); // the ambition on screen (FEEL-GOAL)
   updateFirstDay(state, events); // the kin asks for help, one thing at a time (RW-7)
