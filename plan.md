@@ -287,7 +287,7 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 - [x] **RW-4** Daimon slice. Hold and strain, offers Strength and Sight, the slip-action takeover, resist ring. *Accept:* the fairness rules have sim tests.
 - [x] **Gate: the user plays RW-1 to RW-4 (with 2a-2c) and decides whether to go on.**
 - [x] **RW-5** Feeling and thought takeovers, the other offers, wants, levels, breaking point, rite. The Tongue offer and false landmarks moved to RW-6.
-- [ ] **RW-6** Talk menu, signs, telling the truth, companions in combat.
+- [x] **RW-6** Talk menu, signs, telling the truth, companions in combat, the Tongue offer. Invites stay in the People sheet.
 - [ ] **RW-7** Flag on by default, old panes and nudge input removed, save migration, first day.
 - [ ] **RW-8** Death and new host; then carriers, rival, purger, dog host, Overshadow, one at a time, each with its own design first.
 - [ ] **RW-9** Balance, difficulty, comfort settings.

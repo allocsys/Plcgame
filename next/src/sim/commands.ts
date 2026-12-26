@@ -28,7 +28,7 @@ export type Command =
   | { kind: "attack" | "dodge"; actor: ActorId; heavy?: boolean }
   | { kind: "accept" | "rite"; actor: ActorId } // take the daimon's offer, or push it back at the well
   | { kind: "resist"; actor: ActorId; held: boolean }
-  | { kind: "answerDaimon"; actor: ActorId; answer: DaimonAnswer } // a companion asks about it
+  | { kind: "answerDaimon"; actor: ActorId; answer: DaimonAnswer; to?: ActorId } // asked, or (to) told unasked
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "drop"; actor: ActorId; item: ItemId }
   | { kind: "equip"; actor: ActorId; item: ItemId }

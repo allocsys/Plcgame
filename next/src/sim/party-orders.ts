@@ -7,6 +7,7 @@
 // hold; a refusal/counter costs a little relation, stores the
 // counter for the sheet, and asks wait (old talk.js).
 
+import { silverTongue } from "./daimon-people.ts";
 import { willShareLast } from "../rules/bonds.ts";
 import {
   ASK_WAIT_STEPS, QUEUE_MAX, TOGETHER_ACTS,
@@ -90,6 +91,12 @@ export function rollProposal(
   if (!always && !contested(state, actor, proposal)) {
     actor.counter = null;
     actor.askWaitStep = 0;
+    return "accept";
+  }
+  if (silverTongue(state, actor, events)) {
+    actor.counter = null;
+    actor.askWaitStep = 0;
+    events.push({ type: "proposalAnswered", actor: actor.id, outcome: "accept", reasons: [] });
     return "accept";
   }
   if (state.step < actor.askWaitStep) {

@@ -10,6 +10,7 @@ import { passable } from "../rules/terrain.ts";
 import { STEP_HZ } from "../rules/time-scale.ts";
 import { inHand } from "../rules/tools.ts";
 import { interruptAction } from "./actions.ts";
+import { updateAllies } from "./allies.ts";
 import { updateBoars } from "./boar.ts";
 import { nearestGame, woundGame } from "./game.ts";
 import { removeItem } from "./inventory.ts";
@@ -111,6 +112,7 @@ function applyDodge(state: SimState, actor: ActorState, events: SimEvent[]): str
 // Each step: the dodge carries him, and a wound-up strike lands.
 export function updateCombat(state: SimState, events: SimEvent[]): void {
   updateBoars(state, events);
+  updateAllies(state, events);
   for (const actor of state.actors) {
     const fight = actor.fight;
     if (!fight || actor.dead) continue;
