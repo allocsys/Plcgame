@@ -9,6 +9,8 @@ import {
   SURFACE_SPECIES, WAKE_RANGE, sleepOver, strangerStep,
 } from "../rules/dormant.ts";
 import { rollDormantYears } from "../rules/era.ts";
+import { STEP_HZ } from "../rules/time-scale.ts";
+import { isNightAtStep } from "../rules/weather.ts";
 import { addCompanion, besideSpot, promoteActor } from "./companions.ts";
 import { leaveDog } from "./dog-host.ts";
 import type { SimEvent } from "./events.ts";
@@ -18,6 +20,10 @@ import { nextFloat } from "./rng.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { heroOf, livingParty } from "./state.ts";
 import { XP_LEAP } from "../rules/adrift.ts";
+
+// New play does not make the player wait (plan.md section 10): a few
+// seconds to read what happened, then a stranger. The years still pass.
+export const NEW_PLAY_WAKE_STEPS = 5 * STEP_HZ;
 
 export const isDormant = (state: SimState): boolean => !!state.parasite.adrift?.dormant;
 
@@ -53,6 +59,7 @@ function wakeInto(state: SimState, target: ActorState, events: SimEvent[]): void
   promoteActor(state, target, events);
   const slept = rollDormantYears(state.seed, state.parasite.hosts);
   if (fallen) enterHost(state, target, fallen, false, events, slept);
+  delete state.firstDay; // the first day was the first host's
   state.parasite.adrift = null;
   state.parasite.hosts += 1;
   earnXp(state, XP_LEAP, events);
@@ -60,18 +67,33 @@ function wakeInto(state: SimState, target: ActorState, events: SimEvent[]): void
     text: `Something stirs in the ground. The voice wakes in ${target.name}.` });
 }
 
+// Waking at night with empty hands would be a second death.
+function wardTillDawn(state: SimState, actor: ActorState, events: SimEvent[]): void {
+  if (!isNightAtStep(state.step)) return;
+  let dawn = state.step;
+  while (isNightAtStep(dawn)) dawn += STEP_HZ;
+  actor.wardedUntilStep = dawn;
+  events.push({ type: "note", actor: actor.id, text: "\"I will keep the dark off you until morning.\"" });
+}
+
 // Runs every step while dormant (called from sim/adrift.ts).
 export function updateDormant(state: SimState, events: SimEvent[]): void {
   const adrift = state.parasite.adrift;
   const dormant = adrift?.dormant;
-  if (!adrift || !dormant || !sleepOver(adrift.sinceStep, state.step)) return;
+  if (!adrift || !dormant) return;
+  const soon = state.newPlay === true;
+  if (soon ? state.step - adrift.sinceStep < NEW_PLAY_WAKE_STEPS : !sleepOver(adrift.sinceStep, state.step)) return;
   const sites = surfaceSites(state);
-  const near = visitor(state, sites);
+  const near = soon ? null : visitor(state, sites);
   if (near) { wakeInto(state, near, events); return; }
   const site = sites[0];
-  if (!site || livingParty(state).length > 0 || state.step < dormant.strangerAt) return;
+  if (!site || (!soon && (livingParty(state).length > 0 || state.step < dormant.strangerAt))) return;
   const candidate = generateCandidate(() => nextFloat(state), state.actors.map((a) => a.name));
   const spot = besideSpot(state, site);
   const stranger = addCompanion(state, candidate, spot.x, spot.y, "follow", events);
-  if (stranger) wakeInto(state, stranger, events);
+  // A full party leaves no room for a stranger: one of them wakes it.
+  const next = stranger ?? (soon ? livingParty(state)[0] : undefined);
+  if (!next) return;
+  wakeInto(state, next, events);
+  if (soon) wardTillDawn(state, next, events);
 }
