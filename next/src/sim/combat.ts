@@ -3,6 +3,7 @@
 // Companions keep the old fight-or-flee roll (sim/predators.ts).
 import { skillLevelFromXp } from "../rules/actions.ts";
 import * as C from "../rules/combat.ts";
+import { STRENGTH_FACTOR } from "../rules/daimon.ts";
 import { XP_FIGHT } from "../rules/levels.ts";
 import { PREDATOR_ATTACK_REACH, PREDATOR_COOLDOWN_SECONDS } from "../rules/predators.ts";
 import { passable } from "../rules/terrain.ts";
@@ -12,6 +13,7 @@ import { interruptAction } from "./actions.ts";
 import { updateBoars } from "./boar.ts";
 import { nearestGame, woundGame } from "./game.ts";
 import { removeItem } from "./inventory.ts";
+import { boosted } from "./daimon-state.ts";
 import { bowRangeOf } from "./ranged.ts";
 import type { SimEvent } from "./events.ts";
 import { grantLevelXp } from "./levels.ts";
@@ -152,7 +154,7 @@ function land(state: SimState, actor: ActorState, events: SimEvent[]): void {
   const weapon = aim ? "bow" : (held.spear ?? 0) > 0 ? "spear" : (held.knife ?? 0) > 0 ? "knife" : null;
   const skill = 1 + C.FIGHT_SKILL_SHARE * skillLevelFromXp(actor.skillXp.fighting);
   const heavy = !aim && !!actor.fight?.heavy;
-  const power = skill * (heavy ? C.HEAVY_DAMAGE_FACTOR : 1);
+  const power = skill * (heavy ? C.HEAVY_DAMAGE_FACTOR : 1) * (boosted(state, actor, "strength") ? STRENGTH_FACTOR : 1);
   const damage = C.STRIKE_DAMAGE[weapon ?? "fists"] * power;
   if (weapon) wear(actor, weapon, events);
   if (foe.kind !== "predator") return woundGame(state, actor, foe, damage, events);

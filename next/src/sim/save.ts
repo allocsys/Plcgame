@@ -12,6 +12,7 @@ import { cleanDirector } from "../rules/beats.ts";
 import { cleanConduct, cleanRation } from "../rules/conduct.ts";
 import { cleanMind } from "../rules/mind.ts";
 import { cleanParasite } from "../rules/parasite.ts";
+import { cleanDaimon } from "./daimon-state.ts";
 import { STATE_VERSION } from "./constants.ts";
 import { cleanTools, isHandTool } from "../rules/tools.ts";
 import type { SimState } from "./state.ts";
@@ -250,6 +251,8 @@ function parseSaveInner(text: string): LoadResult {
   }
   state.conduct = cleanConduct(state.conduct);
   state.ration = cleanRation(state.ration);
+  const daimon = cleanDaimon(state.daimon);
+  if (daimon) state.daimon = daimon; else delete state.daimon;
   state.parasite = cleanParasite(state.parasite); // P7b: older saves load at level 1, no taint, not adrift
   if (!isRecord(state.crisis)) state.crisis = null;
   // Director state (Slice 5): older saves start with no beats;

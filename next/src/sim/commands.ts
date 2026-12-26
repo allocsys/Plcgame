@@ -25,6 +25,8 @@ export type Command =
   | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId; item?: string }
   | { kind: "stop"; actor: ActorId }
   | { kind: "attack" | "dodge"; actor: ActorId; heavy?: boolean }
+  | { kind: "accept"; actor: ActorId } // take the daimon's offer
+  | { kind: "resist"; actor: ActorId; held: boolean }
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "drop"; actor: ActorId; item: ItemId }
   | { kind: "equip"; actor: ActorId; item: ItemId }
