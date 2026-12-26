@@ -7,6 +7,7 @@
 
 import { SNEAK_SPEED_SHARE, SNEAK_XP_PER_STEP } from "../rules/animals.ts";
 import { passable, speedMultiplier } from "../rules/terrain.ts";
+import { fleetSpeed } from "./daimon-state.ts";
 import { ARRIVAL_TOLERANCE, PATH_EXPANSION_BUDGET, STEP_HZ } from "./constants.ts";
 import type { SimEvent } from "./events.ts";
 import { advancePathSearch, createPathSearch } from "./pathfinding.ts";
@@ -89,7 +90,7 @@ function steer(
   // Creeping up on prey (todo #2): half pace, and the practice trains the skill (todo #6).
   const sneaking = isSneaking(state, actor);
   if (sneaking) actor.skillXp.sneaking = (actor.skillXp.sneaking ?? 0) + SNEAK_XP_PER_STEP;
-  let distance = (actor.speed * multiplier * (sneaking ? SNEAK_SPEED_SHARE : 1)) / STEP_HZ;
+  let distance = ((fleetSpeed(state, actor) ?? actor.speed) * multiplier * (sneaking ? SNEAK_SPEED_SHARE : 1)) / STEP_HZ;
   while (actor.pathIndex < actor.path.length) {
     const waypoint = actor.path[actor.pathIndex];
     if (!waypoint) break;

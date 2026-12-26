@@ -1,5 +1,8 @@
 // The daimon's saved state (plan.md section 7). Present only in new play.
-import { FRIEND_BOND, FRIEND_HOLD, FRIEND_PER_DAY, FRIEND_STRAIN, HOLD_FLOOR, HOLD_MAX, HOLD_START, type Daimon, type OfferKind } from "../rules/daimon.ts";
+import {
+  FLIGHT_SPEED, FRIEND_BOND, FRIEND_HOLD, FRIEND_PER_DAY, FRIEND_STRAIN, HOLD_FLOOR, HOLD_MAX, HOLD_START,
+  type BoostKind, type Daimon, type SparedNeed,
+} from "../rules/daimon.ts";
 import { addStrain } from "../rules/mind.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -8,9 +11,19 @@ export type { Daimon };
 
 export const daimonOf = (state: SimState): Daimon => (state.daimon ??= { hold: HOLD_START });
 
-export const boosted = (state: SimState, actor: ActorState, kind: OfferKind): boolean =>
+export const boosted = (state: SimState, actor: ActorState, kind: BoostKind): boolean =>
   state.newPlay === true && actor === state.actors[0] &&
   state.daimon?.boost?.kind === kind && state.step < state.daimon.boost.until;
+
+// Flight: the pace the daimon gives his legs, or null for his own.
+export const fleetSpeed = (state: SimState, actor: ActorState): number | null =>
+  boosted(state, actor, "flight") ? FLIGHT_SPEED : null;
+
+// Endure: the need that cannot hurt him for now.
+export const sparedNeed = (state: SimState, actor: ActorState): SparedNeed | null => {
+  const spare = state.newPlay && actor === state.actors[0] ? state.daimon?.spare : undefined;
+  return spare && state.step < spare.until ? spare.need : null;
+};
 
 // A meal or a talk with a trusted friend, at most three times a day.
 export function relieve(state: SimState, friend: ActorState): void {
@@ -37,6 +50,11 @@ export function cleanDaimon(value: unknown): Daimon | undefined {
   for (const key of ["offerAt", "urgentDay", "refused", "quietUntil", "slipAt", "slept", "seenDay", "friendDay", "friendCount"] as const) {
     const n = num(raw[key]);
     if (n !== undefined) daimon[key] = n;
+  }
+  const spare = raw.spare as { need?: unknown; until?: unknown } | undefined;
+  const until = num(spare?.until);
+  if (until !== undefined && ["hunger", "thirst", "energy", "warmth"].includes(spare!.need as string)) {
+    daimon.spare = { need: spare!.need as SparedNeed, until }; // two game hours is worth keeping
   }
   if (typeof raw.night === "string") daimon.night = raw.night;
   if (typeof raw.seen === "object" && raw.seen !== null) {

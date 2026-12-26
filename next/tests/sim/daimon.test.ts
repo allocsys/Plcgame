@@ -38,8 +38,8 @@ test("accepting an offer costs hold and strain and boosts", () => {
   daimon.offer = { kind: "strength", until: state.step + D.OFFER_RING };
   run(state, 1, [{ kind: "accept", actor: id }]);
   assert.equal(daimon.boost?.kind, "strength");
-  assert.ok(daimon.hold > D.HOLD_START + D.OFFER_COST.hold - 1);
-  assert.ok(hero.mind.strain > D.OFFER_COST.strain - 1);
+  assert.ok(daimon.hold > D.HOLD_START + D.SMALL_COST.hold - 1);
+  assert.ok(hero.mind.strain > D.SMALL_COST.strain - 1);
 });
 
 test("an ignored offer is a no, and three quiet it", () => {

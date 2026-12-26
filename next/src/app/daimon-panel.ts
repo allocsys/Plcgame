@@ -1,10 +1,15 @@
 // The daimon on screen (plan.md sections 7 and 9): one button that shows only
 // with an offer or a slip (tap or Q accepts, hold or R resists), a creeping
 // frame for its hold, a pulse for strain. No numbers.
-import { OFFER_RING } from "../rules/daimon.ts";
+import { OFFER_RING, type OfferKind } from "../rules/daimon.ts";
 import type { AudioAdapter, HapticsAdapter } from "../platform/types.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+
+const TAKE: Readonly<Record<OfferKind, string>> = {
+  strength: "Take its strength", sight: "Take its sight", flight: "Take its legs",
+  endure: "Let it bear this", knowing: "Take its knowing",
+};
 
 export interface DaimonHooks {
   state(): SimState;
@@ -105,7 +110,7 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
       if (!slip) held = false; // the sim has already let go
       button.hidden = !slip && !offer;
       if (button.hidden) return;
-      const label = slip ? "Hold to resist" : offer!.kind === "strength" ? "Take its strength" : "Take its sight";
+      const label = slip ? "Hold to resist" : TAKE[offer!.kind];
       if (label !== shown) button.textContent = shown = label;
       const share = slip ? slip.ring : Math.max(0, (offer!.until - state.step) / OFFER_RING);
       button.style.setProperty("--ring", `${Math.round(share * 360)}deg`);
