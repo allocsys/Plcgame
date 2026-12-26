@@ -95,10 +95,9 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   dailyExtremes(state, events);
   expireCrisis(state, events);
   updateArrivals(state, events);
-  // Overshadow stays parked in new play (plan.md RW-8).
   updateInfection(state, events); // the thread spreads once a game hour (P7c-2)
   updateDogThread(state, events); // ... and may take in the tamed dog (P7f-3)
-  if (!state.newPlay) updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
+  updateOvershadow(state, events); // the voice lets go of the man it held (P7e-2)
   updateWantLife(state, events); // a dream is lived out, a want goes stale (FLOW-6b)
   updateForageLearn(state, events); // what each food source gave him is remembered (FORAGE-3)
   updateForagePonder(state, events); // the thinning berries come to mind once (FORAGE-1)

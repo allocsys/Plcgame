@@ -147,6 +147,16 @@ function detail(
   if (row.counter) {
     box.append(grid([wide(`Accept counter: ${row.counter}`, { kind: "acceptCounter", actor: row.id })]));
   }
+  const hand = row.whisper;
+  if (hand) {
+    const take = (order: Command): Command => ({ kind: "overshadow", actor: row.id, order });
+    const orders = [wide("Come to me", take({ kind: "moveTo", actor: row.id, x: hand.x, y: hand.y }))];
+    if (row.stokeFire !== null) {
+      orders.push(wide("Feed the fire",
+        take({ kind: "interact", actor: row.id, target: row.stokeFire, action: "stoke" })));
+    }
+    box.append(group("Overshadow (no asking)", grid(orders)));
+  }
   box.append(group("Stance", stanceSwitch(row.stance,
     (stance) => onCommand({ kind: "stance", actor: row.id, stance }))));
   const jobs = [

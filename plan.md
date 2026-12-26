@@ -289,12 +289,14 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 - [x] **RW-5** Feeling and thought takeovers, the other offers, wants, levels, breaking point, rite. The Tongue offer and false landmarks moved to RW-6.
 - [x] **RW-6** Talk menu, signs, telling the truth, companions in combat, the Tongue offer. Invites stay in the People sheet.
 - [x] **RW-7** Flag on by default, old panes and nudge input removed, save migration, first day.
-- [ ] **RW-8** Death and new host; then carriers, rival, purger, dog host, Overshadow, one at a time, each with its own design first.
+- [x] **RW-8** Death and new host; then carriers, rival, purger, dog host, Overshadow, one at a time, each with its own design first.
 - [ ] **RW-9** Balance, difficulty, comfort settings.
 
 **RW-8 carriers (design):** the thread spreads by itself from level 3, by company and bond, as built (`rules/infection.ts`). A carrier is where the daimon goes when you die: no leap panel, half the shock. Cost: xp comes slower and each gift strains 15% more per carrier. Tells are a quarter as frequent as before and count as signs, up to the two that start a hunt. The hunter and the rival's host are never seeded. The People sheet marks a carrier. No nudging of carriers in new play; the hive stays parked.
 
 **RW-8 dog host (design):** the dog takes the thread as built. A carrier dog is the lifeboat on death, and can be sent on errands from the People sheet (focus cost as built). He only reports what he finds; he does not move the player.
+
+**RW-8 Overshadow (design):** as built (focus, cooldown, strain, a memory gap), from a carrier's row in the People sheet: come to me, or feed the fire. Companions within 5 tiles who see it get a sign; there is no suspicion meter in new play. The player is never taken this way.
 
 ## 13. Rules for the work
 
