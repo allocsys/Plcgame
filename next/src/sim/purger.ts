@@ -24,6 +24,7 @@ import {
 import type { PurgerState } from "../rules/purger.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
+import { answerHunter } from "./hunter.ts";
 import { infectedCount } from "./infection.ts";
 import { gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
@@ -202,6 +203,8 @@ export function updatePurger(state: SimState, events: SimEvent[]): void {
 // Returns a reject reason, or null.
 export function applyPurger(state: SimState, action: unknown, events: SimEvent[]): string | null {
   if (!isPurgerAction(action)) return "there is no such answer";
+  if (state.newPlay) return answerHunter(state, action, events);
+  if (action === "reassure" || action === "cloud") return "there is no such answer";
   const parasite = state.parasite;
   const purger = parasite.purger;
   const host = state.actors[0];

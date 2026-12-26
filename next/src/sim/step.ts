@@ -25,6 +25,7 @@ import { updateFeeding } from "./feeding.ts";
 import { updateDebt } from "./debt.ts";
 import { updateHive } from "./hive.ts";
 import { updateRival } from "./rival.ts";
+import { updateHunter } from "./hunter.ts";
 import { updateSecondVoice } from "./second-voice.ts";
 import { updatePurger } from "./purger.ts";
 import { updateLesson } from "./onboarding.ts";
@@ -109,6 +110,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
   if (state.newPlay) updateSecondVoice(state, events); // the rival in one of the party (RW-8)
   if (!state.newPlay) updateRival(state, events); // another voice, if the player allowed it (P7g-1)
+  if (state.newPlay) updateHunter(state, events); // one who has seen too much (RW-8)
   if (!state.newPlay) updatePurger(state, events); // a keen companion hunts the carriers (P7g-2)
   if (!state.newPlay) updateCrossroads(state, events); // he leans to the worse choice (FEEL-CHOICE)
   updateGoal(state, events); // the ambition on screen (FEEL-GOAL)
