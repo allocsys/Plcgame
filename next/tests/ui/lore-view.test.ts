@@ -7,7 +7,6 @@ import { reveal, sight } from "../../src/rules/lore.ts";
 import { voiceKnowing } from "../../src/sim/lore.ts";
 import { createState, heroOf } from "../../src/sim/state.ts";
 import { bagLoreModel } from "../../src/ui/bag-lore.ts";
-import { brainModel } from "../../src/ui/brain-model.ts";
 import { craftModel } from "../../src/ui/craft-model.ts";
 import { craftSections, readyCounts } from "../../src/ui/craft-sections.ts";
 import { cueMark, cuesSince } from "../../src/ui/cue-model.ts";
@@ -126,21 +125,6 @@ test("bag rows: nothing is hidden outside a real game", () => {
   const row = bagLoreModel(state, hero).rows[0];
   assert.equal(row?.knowing, "known");
   assert.equal(row?.useLabel, "Eat");
-});
-
-test("brain hunch: an unseen recipe stays unnamed until the voice knows it", () => {
-  const { state } = game();
-  const hunch = () => brainModel(state).lobes.find((l) => l.id === "hunch")?.nodes ?? [];
-  const before = hunch();
-  assert.ok(before.length > 0);
-  assert.ok(before.every((n) => /^Unknown /.test(n.label)));
-  const first = before[0];
-  assert.ok(first);
-  const recipe = first.id.slice("hunch-".length);
-  reveal(state.parasite.lore, recipe);
-  const named = hunch().find((n) => n.id === first.id);
-  assert.ok(named);
-  assert.ok(!/^Unknown /.test(named.label));
 });
 
 test("learn cue: becoming known pulses the Craft tab once, with words only for several", () => {

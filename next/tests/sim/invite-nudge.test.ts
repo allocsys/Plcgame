@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { INVITE_NUDGE_BONUS } from "../../src/rules/mind.ts";
-import { toNudge } from "../../src/app/nudge-input.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import type { SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
@@ -70,10 +69,4 @@ test("a nudged pitch is never worse and lands more often", () => {
   }
   assert.ok(nudged > plain, `nudged ${nudged} should beat plain ${plain}`);
   assert.ok(nudged - plain <= 300 * (INVITE_NUDGE_BONUS + 0.05), "about the bonus, no more");
-});
-
-test("in the real app the Invite button plants a thought", () => {
-  const cmd = toNudge({ kind: "invite", actor: 5 }, 5, true);
-  assert.deepEqual(cmd, { kind: "nudge", actor: 5, nudge: "invite" });
-  assert.deepEqual(toNudge({ kind: "invite", actor: 5 }, 5, false), { kind: "invite", actor: 5 });
 });

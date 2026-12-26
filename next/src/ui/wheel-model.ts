@@ -7,21 +7,12 @@
 // a companion (share food, stance, rest, details) and a thing (its
 // action list). A tap is the only press gesture and it only opens a
 // wheel: bare ground does nothing (plan.md 14.6, RADIAL-TAP).
-import { SKILLS, SKILL_MAX_LEVEL, skillLevelFromXp } from "../rules/actions.ts";
-import type { SkillName } from "../rules/actions.ts";
-import { STAT_KEYS } from "../rules/bonds.ts";
-import type { CharStats } from "../rules/bonds.ts";
 import type { EntityAction } from "../rules/entities.ts";
-import { GATED, closeness, plantable } from "../rules/hunch.ts";
-import { canGift } from "../rules/revelations.ts";
 import type { Command } from "../sim/commands.ts";
 import type { ActorState } from "../sim/state.ts";
 import { actionModel } from "./model.ts";
 
 export const WHEEL_MAX = 5;
-// The host's own wheel and its whisper sub-wheels hold up to seven:
-// at radius 84 neighbours are still more than one item apart.
-export const WHISPER_WHEEL_MAX = 7;
 
 export type WheelSheet = "bag" | "craft" | "party";
 
@@ -31,10 +22,6 @@ export interface WheelItem {
   // Exactly one of these runs when the item is picked.
   command?: Command;
   sheet?: WheelSheet;
-  // Or opens another wheel in place (Insight, Gift, Back).
-  wheel?: Wheel;
-  // Whisper: the app opens the brain (ui/hud-brain.ts) instead of `wheel`.
-  brain?: boolean;
 }
 
 export interface Wheel {
@@ -44,105 +31,25 @@ export interface Wheel {
 
 const cap = (items: WheelItem[]): WheelItem[] => items.slice(0, WHEEL_MAX);
 
-export const SKILL_LABEL: Readonly<Record<SkillName, string>> = {
-  fishing: "Fishing", hunting: "Hunting", firemaking: "Fire", foraging: "Forage",
-  building: "Build", crafting: "Craft", cooking: "Cook", medicine: "Medic",
-  sneaking: "Sneak", fighting: "Fight",
-};
-
-export const STAT_LABEL: Readonly<Record<keyof CharStats, string>> = {
-  int: "Int", intuition: "Intuit", strength: "Str", endurance: "Endur", dex: "Dex", will: "Will",
-};
-
-// Insight: the skills he can still learn, the ones he works at most
-// first (they feel the most like his own idea), then Back.
-export function insightWheel(hero: ActorState, back: Wheel): Wheel {
-  const skills = SKILLS
-    .filter((s) => skillLevelFromXp(hero.skillXp[s]) < SKILL_MAX_LEVEL)
-    .map((skill) => ({ skill, xp: hero.skillXp[skill] ?? 0 }))
-    .sort((a, b) => b.xp - a.xp)
-    .slice(0, WHISPER_WHEEL_MAX - 1);
-  const items = skills.map(({ skill }): WheelItem => ({
-    id: `insight-${skill}`, label: SKILL_LABEL[skill],
-    command: { kind: "nudge", actor: hero.id, nudge: "insight", skill },
-  }));
-  items.push({ id: "back", label: "Back", wheel: back });
-  return { title: "Insight", items };
-}
-
-// Gift: the stats that can still rise, then Back.
-export function giftWheel(hero: ActorState, back: Wheel): Wheel {
-  const items = STAT_KEYS.filter((stat) => canGift(hero.stats[stat])).map((stat): WheelItem => ({
-    id: `gift-${stat}`, label: STAT_LABEL[stat],
-    command: { kind: "nudge", actor: hero.id, nudge: "gift", stat },
-  }));
-  items.push({ id: "back", label: "Back", wheel: back });
-  return { title: "Gift", items };
-}
-
-// Hunch: the gated recipes he has not thought of, the nearest to his
-// own idea first (cheapest to plant), then Back.
-export function hunchWheel(hero: ActorState, back: Wheel): Wheel {
-  const items = plantable(hero.mind.known)
-    .map((recipe) => ({ recipe, close: closeness(recipe, hero.stats, hero.skillXp, hero.inv) }))
-    .sort((a, b) => b.close - a.close)
-    .slice(0, WHISPER_WHEEL_MAX - 1)
-    .map(({ recipe }): WheelItem => ({
-      id: `hunch-${recipe}`, label: GATED[recipe]?.label ?? recipe,
-      command: { kind: "nudge", actor: hero.id, nudge: "hunch", recipe },
-    }));
-  items.push({ id: "back", label: "Back", wheel: back });
-  return { title: "Hunch", items };
-}
-
-// Whisper: what the voice can hand a host beyond a nudge. Insight
-// and Gift always; Hunch while he has recipes left to think of.
-export function whisperWheel(hero: ActorState, back: Wheel): Wheel {
-  const whisper: Wheel = { title: "Whisper", items: [] };
-  whisper.items.push(
-    { id: "insight", label: "Insight", wheel: insightWheel(hero, whisper) },
-    { id: "gift", label: "Gift", wheel: giftWheel(hero, whisper) },
-  );
-  if (plantable(hero.mind.known).length > 0) {
-    whisper.items.push({ id: "hunch", label: "Hunch", wheel: hunchWheel(hero, whisper) });
-  }
-  whisper.items.push({ id: "back", label: "Back", wheel: back });
-  return whisper;
-}
-
-// The hero: replaces the loose Sleep button. A sleeper only gets Wake.
-// With whisper on (a real game, where he is a host) one Whisper item
-// opens a sub-wheel of Insight, Gift and Hunch.
-export function selfWheel(hero: ActorState, whisper = false): Wheel {
+// The hero: sleep, stop, drink, bag and craft. A sleeper only gets Wake.
+export function selfWheel(hero: ActorState): Wheel {
   if (hero.dead) return { title: "You", items: [] };
   if (hero.asleep) {
-    // As a host (whisper on) Wake is the action strip's button: one home.
-    if (whisper) return { title: "You", items: [] };
     return {
       title: "You",
       items: [{ id: "wake", label: "Wake", command: { kind: "stop", actor: hero.id } }],
     };
   }
-  const items: WheelItem[] = [];
-  if (!whisper) items.push({ id: "sleep", label: "Sleep", command: { kind: "sleep", actor: hero.id } });
-  const drink: WheelItem | null = hero.water.clean + hero.water.dirty > 0
-    ? { id: "drink", label: "Drink", command: { kind: "doAction", actor: hero.id, action: "drink" } }
-    : null;
-  if (!whisper) {
-    if (actionModel(hero)?.canStop) {
-      items.push({ id: "stop", label: "Stop", command: { kind: "stop", actor: hero.id } });
-    }
-    if (drink) items.push(drink);
-    items.push({ id: "bag", label: "Bag", sheet: "bag" });
-    items.push({ id: "craft", label: "Craft", sheet: "craft" });
-    return { title: "You", items: cap(items) };
+  const items: WheelItem[] = [{ id: "sleep", label: "Sleep", command: { kind: "sleep", actor: hero.id } }];
+  if (actionModel(hero)?.canStop) {
+    items.push({ id: "stop", label: "Stop", command: { kind: "stop", actor: hero.id } });
   }
-  // The host's wheel holds only Whisper: Bag and Craft are tabs, Stop and
-  // Wake sit on the strip, Drink is in the Bag, and he sleeps on his own
-  // (the voice cannot force it).
-  const root: Wheel = { title: "You", items: [] };
-  root.items = [{ id: "whisper", label: "Whisper", wheel: whisperWheel(hero, root), brain: true }];
-  return root;
+  if (hero.water.clean + hero.water.dirty > 0) {
+    items.push({ id: "drink", label: "Drink", command: { kind: "doAction", actor: hero.id, action: "drink" } });
+  }
+  items.push({ id: "bag", label: "Bag", sheet: "bag" });
+  items.push({ id: "craft", label: "Craft", sheet: "craft" });
+  return { title: "You", items: cap(items) };
 }
 
 const STANCES: { stance: "follow" | "work" | "guard"; label: string }[] = [
@@ -170,8 +77,7 @@ export function companionWheel(actor: ActorState): Wheel {
   return { title: actor.name, items: cap(items) };
 }
 
-// A thing: its action list, each an interact order with that action
-// (the app turns it into a "do" thought for the host, nudge-input.ts).
+// A thing: its action list, each an interact order with that action.
 export function entityWheel(
   title: string,
   actions: EntityAction[],

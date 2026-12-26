@@ -7,7 +7,6 @@ import type { ActorState, SimState } from "../../src/sim/state.ts";
 import { allocateId, createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import { DOG_LIST_MAX, dogModel } from "../../src/ui/dog-model.ts";
-import { voiceModel } from "../../src/ui/voice-model.ts";
 
 // A host with a tamed dog at his side and nothing the voice can stir
 // nearby, so each test places what it needs.
@@ -111,10 +110,4 @@ test("dog errands: in the lifeboat the list is from where the dog stands, not th
   assert.equal(inside.reason, null);
   assert.deepEqual(inside.options.map((o) => o.id), [nearDog]);
   assert.ok(!inside.options.some((o) => o.id === nearHost));
-});
-
-test("dog errands: the Voice sheet model carries them", () => {
-  const { state } = dogWorld();
-  stage(state, "carrier");
-  assert.deepEqual(voiceModel(state).dog, dogModel(state));
 });

@@ -23,7 +23,6 @@ const GLYPH: Readonly<Record<string, string>> = {
   bag: "\u{1F392}",
   craft: "\u{1F528}",
   party: "\u{1F465}",
-  voice: "\u{1F4AD}",
   journal: "\u{1F4D3}",
   menu: "\u2630",
 };

@@ -10,11 +10,7 @@ import { renderAiSettings } from "./hud-director.ts";
 
 type RowButton = (label: string, onClick: () => void, disabled?: boolean) => HTMLButtonElement;
 
-export interface PlayCallbacks {
-  onNewPlay?(on: boolean): void;
-}
-
-export interface MenuCallbacks extends PlayCallbacks {
+export interface MenuCallbacks {
   onCommand(command: Command): void;
   onNewGame(seed: number | null): void;
   backupAvailable?(): boolean;
@@ -81,13 +77,6 @@ export function renderMenuSheet(
       rowButton("Restore", () => cb.onRestore?.()));
     body.append(backupRow);
   }
-  if (cb.onNewPlay) {
-    const on = state.newPlay === true;
-    const playRow = el("div", "hud-row");
-    playRow.append(el("span", "hud-row-main", `Direct control: ${on ? "on, you steer him" : "off (old style, going away)"}`),
-      rowButton(on ? "Turn off" : "Turn on", () => cb.onNewPlay?.(!on)));
-    body.append(playRow);
-  }
   const difficulty = difficultyModel(state.parasite.difficulty);
   const diffRow = el("div", "hud-row");
   diffRow.append(el("span", "hud-row-main", `Wariness: ${difficulty.info}`));
@@ -96,9 +85,8 @@ export function renderMenuSheet(
       () => cb.onCommand({ kind: "difficulty", level: option.level }), option.active));
   }
   body.append(diffRow);
-  body.append(el("p", "hud-empty", state.newPlay
-    ? "Drag the lower left to walk. Tap a thing to use it, a person to talk. Pinch to zoom. Menus never pause the world."
-    : "Tap a person or thing for its wheel. Drag to look around, pinch to zoom. Menus never pause the world."));
+  body.append(el("p", "hud-empty",
+    "Drag the lower left to walk. Tap a thing to use it, a person to talk. Pinch to zoom. Menus never pause the world."));
   body.append(el("p", "hud-empty", "Saves from the old turn-based game don't carry over."));
   renderAiSettings(body, cb.directorConfig(), (config) => {
     cb.onDirectorConfig(config);

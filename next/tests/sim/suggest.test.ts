@@ -2,7 +2,6 @@
 // nudge in a real game. He may tell the crew (after a lag) or not.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { toNudge } from "../../src/app/nudge-input.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
@@ -16,20 +15,6 @@ function party(): { state: SimState; hero: ActorState; mate: ActorState } {
   step(state, [{ kind: "recruit", actor: hero.id, candidate: 0 }]);
   return { state, hero, mate: state.actors[1] as ActorState };
 }
-
-test("toNudge: delegate and delegateAll become suggestions only in a real game", () => {
-  const one: Command = { kind: "delegate", actor: 2, action: "chop" };
-  assert.deepEqual(toNudge(one, HOST, true),
-    { kind: "nudge", actor: HOST, nudge: "suggest", who: 2, action: "chop" });
-  assert.equal(toNudge(one, HOST, false), one, "heroAuto off: unchanged");
-  const queued: Command = { kind: "delegate", actor: 2, action: "fish", queue: true };
-  assert.deepEqual(toNudge(queued, HOST, true),
-    { kind: "nudge", actor: HOST, nudge: "suggest", who: 2, action: "fish", queue: true });
-  const together: Command = { kind: "delegate", actor: 2, action: "chop", together: true };
-  assert.equal(toNudge(together, HOST, true), together, "together stays direct");
-  assert.deepEqual(toNudge({ kind: "delegateAll", actor: HOST, action: "forage" }, HOST, true),
-    { kind: "nudge", actor: HOST, nudge: "suggest", action: "forage" });
-});
 
 test("a suggestion is rejected for a missing action or a non-companion", () => {
   const { state, hero } = party();
