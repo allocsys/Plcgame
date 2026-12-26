@@ -1,5 +1,5 @@
-// The daimon in new play (plan.md section 7, RW-4): hold, the Strength and
-// Sight offers, the slip that takes the hero's legs, and the resist ring.
+// The daimon in new play (plan.md section 7, RW-4): hold, its
+// offers, the slip that takes the hero's legs, and the resist ring.
 // Takeovers only ever move him or help him: they never strike, break or drop
 // anything, and never walk him into danger (the fairness rules).
 import * as D from "../rules/daimon.ts";
@@ -12,41 +12,22 @@ import { applyFight } from "./combat.ts";
 import { nearLitFire } from "./context.ts";
 import { inLight } from "./dark.ts";
 import type { SimEvent } from "./events.ts";
-import { huntable } from "./game.ts";
 import { clearMovement } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
-import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { toldFriendNear, updateBreaking, updateWitnesses, witnessSlip } from "./daimon-people.ts";
+import { HUNT_RANGE, OFFER_LINES, wantedOffer, wolfNear } from "./daimon-offers.ts";
 import { daimonOf, type Daimon } from "./daimon-state.ts";
 
 const LOW = 30; // a need under this is a trouble
-const HUNT_RANGE = 8;
 
 const say = (events: SimEvent[], hero: ActorState, text: string): void => {
   events.push({ type: "note", actor: hero.id, text });
 };
 
-const wolfNear = (state: SimState, hero: ActorState, range: number): EntityState | undefined =>
-  state.entities.find((e) => e.kind === "predator" && Math.hypot(e.x - hero.x, e.y - hero.y) <= range);
-
 function shiftHold(daimon: Daimon, by: number): void {
   daimon.hold = Math.min(D.HOLD_MAX, Math.max(D.HOLD_FLOOR, daimon.hold + by));
-}
-
-export function acceptOffer(state: SimState, hero: ActorState, events: SimEvent[]): string | null {
-  const daimon = daimonOf(state);
-  const offer = state.newPlay && hero === state.actors[0] ? daimon.offer : null;
-  if (!offer) return "nothing is offered";
-  delete daimon.offer;
-  daimon.refused = 0;
-  daimon.boost = { kind: offer.kind, until: state.step + D.BOOST_STEPS[offer.kind] };
-  shiftHold(daimon, D.OFFER_COST.hold);
-  addStrain(hero.mind, D.OFFER_COST.strain);
-  earnXp(state, D.OFFER_XP, events);
-  say(events, hero, offer.kind === "strength" ? "Your arms fill with someone else's strength." : "The dark thins. You see what moves.");
-  return null;
 }
 
 export function setResist(state: SimState, hero: ActorState, held: boolean): string | null {
@@ -66,19 +47,13 @@ export function updateDaimon(state: SimState, events: SimEvent[]): void {
     delete daimon.slept;
   }
   if (daimon.boost && state.step >= daimon.boost.until) delete daimon.boost;
+  if (daimon.spare && state.step >= daimon.spare.until) delete daimon.spare;
   updateWitnesses(state, hero, events);
   updateBreaking(state, hero, events);
   if (daimon.breakAt !== undefined || daimon.night !== undefined) return;
   updateOffer(state, daimon, hero, events);
   if (daimon.slip) runSlip(state, daimon, hero, events);
   else maybeSlip(state, daimon, hero, events);
-}
-
-function wanted(state: SimState, hero: ActorState): D.OfferKind | null {
-  if (wolfNear(state, hero, HUNT_RANGE) || (hero.action && hero.action.totalSteps > 40)) return "strength";
-  const night = isNightAtStep(state.step);
-  const game = state.entities.some((e) => huntable(e) && Math.hypot(e.x - hero.x, e.y - hero.y) <= HUNT_RANGE);
-  return night || game ? "sight" : null;
 }
 
 function updateOffer(state: SimState, daimon: Daimon, hero: ActorState, events: SimEvent[]): void {
@@ -94,7 +69,7 @@ function updateOffer(state: SimState, daimon: Daimon, hero: ActorState, events: 
   }
   if (hero.asleep || daimon.boost || daimon.slip || state.step % 20 !== 0) return;
   if (state.step < (daimon.quietUntil ?? 0)) return;
-  const kind = wanted(state, hero);
+  const kind = wantedOffer(state, hero);
   if (!kind) return;
   if (state.step < (daimon.offerAt ?? 0)) {
     // Low health or a predator may break the wait, once a day.
@@ -107,7 +82,7 @@ function updateOffer(state: SimState, daimon: Daimon, hero: ActorState, events: 
   const loud = daimon.quietUntil !== undefined;
   delete daimon.quietUntil;
   daimon.offer = { kind, until: state.step + D.OFFER_RING, ...(loud ? { loud } : {}) };
-  const line = kind === "strength" ? "Let me lend you my arms." : "Let me look for you.";
+  const line = OFFER_LINES[kind];
   say(events, hero, loud ? `"Do not turn from me. ${line}"` : `"${line}"`);
 }
 

@@ -12,12 +12,25 @@ export const HOLD_IDLE_PER_HOUR = 0.25;
 export const HOLD_SLEEP = 8;
 export const SAFE_SLEEP = hours(4);
 
-export type OfferKind = "strength" | "sight";
-export const OFFER_COST = { hold: 6, strain: 8 }; // both are small offers
+export type OfferKind = "strength" | "sight" | "flight" | "endure" | "knowing";
+// Small and large offers (plan.md, "Two gauges").
+export const SMALL_COST = { hold: 6, strain: 8 };
+export const LARGE_COST = { hold: 12, strain: 20 };
+export const offerCost = (kind: OfferKind): { hold: number; strain: number } =>
+  kind === "endure" || kind === "knowing" ? LARGE_COST : SMALL_COST;
+// The daimon level that unlocks each offer.
+export const OFFER_LEVEL: Readonly<Record<OfferKind, number>> = { strength: 1, sight: 1, flight: 2, endure: 2, knowing: 3 };
 export const OFFER_XP = 6;
 export const OFFER_RING = seconds(6);
 export const OFFER_GAP = hours(3);
-export const BOOST_STEPS: Readonly<Record<OfferKind, number>> = { strength: seconds(30), sight: seconds(60) };
+// How long the timed gifts last. Endure and Knowing are not timed boosts.
+export type BoostKind = "strength" | "sight" | "flight";
+export const BOOST_STEPS: Readonly<Record<BoostKind, number>> = {
+  strength: seconds(30), sight: seconds(60), flight: seconds(10),
+};
+export const FLIGHT_SPEED = 4; // tiles a second, at no cost in energy
+export const ENDURE_STEPS = hours(2);
+export type SparedNeed = "hunger" | "thirst" | "energy" | "warmth";
 export const STRENGTH_FACTOR = 2; // damage and speed of work
 export const REFUSALS_TO_QUIET = 3;
 export const QUIET_STEPS = STEPS_PER_DAY;
@@ -78,7 +91,8 @@ export interface Daimon {
   urgentDay?: number; // the day the wait was last broken
   refused?: number; // offers let pass in a row
   quietUntil?: number;
-  boost?: { kind: OfferKind; until: number };
+  boost?: { kind: BoostKind; until: number };
+  spare?: { need: SparedNeed; until: number }; // Endure: an empty need does no harm
   slip?: { kind: SlipKind; start: number; until: number; ring: number; turn: -1 | 1 };
   slipAt?: number; // no new slip before this step
   resisting?: boolean;

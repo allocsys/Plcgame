@@ -5,6 +5,7 @@ import { passable, speedMultiplier } from "../rules/terrain.ts";
 import { interruptAction } from "./actions.ts";
 import { STEP_HZ } from "./constants.ts";
 import { slipHeading } from "./daimon.ts";
+import { fleetSpeed } from "./daimon-state.ts";
 import type { SimEvent } from "./events.ts";
 import { clearMovement } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
@@ -50,10 +51,11 @@ function steerStep(state: SimState, actor: ActorState): void {
   const slip = slipHeading(state, actor); // the daimon may bend or take the walk
   const heading = slip ?? order;
   if (!heading || (heading.dx === 0 && heading.dy === 0)) return;
-  const running = !!order?.run && actor.needs.energy >= RUN_MIN_ENERGY;
+  const fleet = fleetSpeed(state, actor);
+  const running = fleet === null && !!order?.run && actor.needs.energy >= RUN_MIN_ENERGY;
   if (running) actor.needs.energy = Math.max(0, actor.needs.energy - RUN_ENERGY_PER_STEP);
   const ground = speedMultiplier(state.world, Math.floor(actor.x), Math.floor(actor.y));
-  const distance = (actor.speed * ground * (running ? RUN_SPEED_SHARE : 1) * (slip?.pace ?? 1)) / STEP_HZ;
+  const distance = ((fleet ?? actor.speed) * ground * (running ? RUN_SPEED_SHARE : 1) * (slip?.pace ?? 1)) / STEP_HZ;
   const x = actor.x + heading.dx * distance;
   if (passable(state.world, Math.floor(x), Math.floor(actor.y))) actor.x = x;
   const y = actor.y + heading.dy * distance;

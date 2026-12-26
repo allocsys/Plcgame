@@ -10,10 +10,12 @@
 // shelter arrive in S3-T3/buildings, so their shares stay neutral.
 // A lit campfire nearby and a carried torch warm (S2-T4).
 
+import { fleetSpeed, sparedNeed } from "./daimon-state.ts";
 import type { NeedsInputs } from "../rules/needs.ts";
 import {
   COLLAPSE_STEPS,
   LOW,
+  MAX_NEED,
   NEED_NAMES,
   clampNeed,
   damagePerTick,
@@ -134,12 +136,14 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     }
     if (isRaining(wx.code)) actor.torchUntilStep = 0; // rain kills a carried torch
     const deltas = needDeltasPerTick(inputs);
+    if (fleetSpeed(state, actor) !== null) deltas.energy = Math.max(0, deltas.energy);
+    const spared = sparedNeed(state, actor);
     for (const name of NEED_NAMES) {
       needs[name] = clampNeed(needs[name] + perStep(deltas[name]));
     }
 
     // Damage from empty needs; otherwise regen when fed, watered and warm.
-    const damage = damagePerTick(needs, inputs);
+    const damage = damagePerTick(spared ? { ...needs, [spared]: MAX_NEED } : needs, inputs);
     if (damage > 0) {
       needs.hp = Math.max(0, needs.hp - perStep(damage));
     } else if (needs.hp > 0) {
@@ -189,7 +193,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
 
     // Exhaustion: collapse and sleep where they stand (old advance()).
     if (actor.collapseGraceSteps > 0) actor.collapseGraceSteps -= 1;
-    if (!actor.asleep && needs.energy <= 0 && actor.collapseGraceSteps <= 0) {
+    if (!actor.asleep && needs.energy <= 0 && actor.collapseGraceSteps <= 0 && spared !== "energy") {
       interruptAction(actor, "collapsed", events);
       actor.order = null;
       actor.asleep = true;

@@ -2,7 +2,8 @@
 import type { Command } from "./commands.ts";
 import { applyFight } from "./combat.ts";
 import { answerDaimon } from "./daimon-people.ts";
-import { acceptOffer, setResist } from "./daimon.ts";
+import { acceptOffer } from "./daimon-offers.ts";
+import { setResist } from "./daimon.ts";
 import type { SimEvent } from "./events.ts";
 import { applySteer } from "./steer.ts";
 import type { ActorState, SimState } from "./state.ts";
