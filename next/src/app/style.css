@@ -79,3 +79,11 @@ textarea {
 .pot-panel { display: flex; flex-direction: column; }
 .pot-panel[hidden] { display: none; }
 .pot-panel button:disabled { opacity: 0.4; }
+.daimon-edge, .daimon-strain { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+.daimon-edge { box-shadow: inset 0 0 70px 18px rgb(150 112 230 / 0.75); }
+.daimon-edge.warning { opacity: 1 !important; animation: daimon-pulse 0.8s ease-in-out infinite alternate; }
+.daimon-strain { box-shadow: inset 0 0 40px 6px rgb(190 50 60 / 0.6); animation: daimon-pulse 1.4s ease-in-out infinite alternate; }
+.daimon-button { position: fixed; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 264px); min-height: 56px; padding: 8px 22px; border: 4px solid transparent; border-radius: 30px; background: linear-gradient(rgb(28 18 48), rgb(28 18 48)) padding-box, conic-gradient(rgb(183 156 255) var(--ring, 0deg), rgb(183 156 255 / 0.25) 0) border-box; color: #e6dbff; font: 700 16px "Alegreya Sans", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; z-index: 5; }
+.daimon-button[hidden], .daimon-strain[hidden] { display: none; }
+@keyframes daimon-pulse { from { filter: opacity(0.45); } to { filter: opacity(1); } }
+@media (prefers-reduced-motion: reduce) { .daimon-edge.warning, .daimon-strain { animation: none; } }

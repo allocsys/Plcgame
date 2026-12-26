@@ -3,6 +3,7 @@
 // for each lit fire, hut and torch, plus a faint one round the hero.
 import { FIRE_RANGE } from "../sim/context.ts";
 import type { SimState } from "../sim/state.ts";
+import { boosted } from "../sim/daimon-state.ts";
 import { daylightAtStep, isNightAtStep } from "../rules/weather.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import { toScreen } from "./iso.ts";
@@ -28,6 +29,22 @@ export function lightsFor(state: SimState, heroAt: { x: number; y: number } | nu
   return lights;
 }
 
+function markMoving(
+  x: CanvasRenderingContext2D, v: IsoView, rows: string[], cam: Camera, dpr: number, state: SimState,
+): void {
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  x.lineWidth = 2;
+  for (const e of state.entities) {
+    if (e.kind !== "animal" && e.kind !== "predator") continue;
+    const p = toScreen(v, e.x, e.y);
+    const lift = up(rows, Math.floor(e.x), Math.floor(e.y));
+    x.strokeStyle = e.kind === "predator" ? "#ff6a5c" : "#b79cff";
+    x.beginPath();
+    x.ellipse(p.x * cam.zoom + cam.tx, (p.y - lift) * cam.zoom + cam.ty, 14 * cam.zoom, 7 * cam.zoom, 0, 0, Math.PI * 2);
+    x.stroke();
+  }
+}
+
 export class Darkness {
   private mask: HTMLCanvasElement | null = null;
 
@@ -36,8 +53,20 @@ export class Darkness {
     width: number, height: number, dpr: number, state: SimState,
     heroAt: { x: number; y: number } | null,
   ): void {
-    const alpha = state.newPlay ? darkAlpha(state.step) : 0;
-    if (alpha <= 0) return;
+    if (!state.newPlay) return;
+    // The daimon's Sight thins the dark and marks what moves.
+    const hero = state.actors[0];
+    const sight = !!hero && boosted(state, hero, "sight");
+    const alpha = darkAlpha(state.step) * (sight ? 0.35 : 1);
+    if (alpha > 0) this.shade(x, make, v, rows, cam, width, height, dpr, state, heroAt, alpha);
+    if (sight) markMoving(x, v, rows, cam, dpr, state);
+  }
+
+  private shade(
+    x: CanvasRenderingContext2D, make: MakeCanvas, v: IsoView, rows: string[], cam: Camera,
+    width: number, height: number, dpr: number, state: SimState,
+    heroAt: { x: number; y: number } | null, alpha: number,
+  ): void {
     const w = Math.max(1, Math.ceil(width / 2));
     const h = Math.max(1, Math.ceil(height / 2));
     this.mask ??= make(w, h);
