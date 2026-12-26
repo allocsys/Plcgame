@@ -5,7 +5,7 @@ import { OFFER_RING, type OfferKind } from "../rules/daimon.ts";
 import type { AudioAdapter, HapticsAdapter } from "../platform/types.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
-import { distortion } from "../sim/daimon-state.ts";
+import { plainLabel, screenDistortion } from "../render/comfort.ts";
 import { riteReason, wantText } from "../sim/daimon-wants.ts";
 
 const TAKE: Readonly<Record<OfferKind, string>> = {
@@ -29,6 +29,9 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
   button.className = "daimon-button";
   button.type = "button";
   button.hidden = true;
+  const plain = document.createElement("div");
+  plain.className = "daimon-want";
+  plain.hidden = true;
   const ask = document.createElement("div");
   ask.className = "daimon-ask";
   ask.hidden = true;
@@ -43,7 +46,7 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
   rite.textContent = "Rite at the well (2 food)";
   rite.hidden = true;
   rite.addEventListener("click", () => hooks.send({ kind: "rite", actor: actor() }));
-  root.append(edge, strain, button, ask, want, rite);
+  root.append(edge, strain, button, ask, want, rite, plain);
   let asked = -1;
   let held = false;
   let seen = "";
@@ -106,7 +109,10 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
       const offer = slip ? undefined : daimon?.offer;
       edge.style.opacity = String(Math.max(0, ((daimon?.hold ?? 0) - 25) / 75));
       edge.classList.toggle("warning", !!slip);
-      edge.dataset.feel = distortion(state) ?? "";
+      edge.dataset.feel = screenDistortion(state) ?? "";
+      const note = plainLabel(state);
+      plain.hidden = !note;
+      if (plain.textContent !== note) plain.textContent = note;
       strain.hidden = !daimon || !hero || hero.mind.strain < 60;
       if (slip) announce(`slip ${slip.start}`, "danger", 200);
       else if (daimon?.breakAt !== undefined) announce(`break ${daimon.breakAt}`, "danger", 500);

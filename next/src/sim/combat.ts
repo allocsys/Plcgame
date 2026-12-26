@@ -1,6 +1,7 @@
 // New play: the player fights the night hunter by hand (plan.md RW-3).
 // Strike and dodge are commands; the wolf shows a wind-up before it bites.
 // Companions keep the old fight-or-flee roll (sim/predators.ts).
+import { hardness } from "./hardness.ts";
 import { skillLevelFromXp } from "../rules/actions.ts";
 import * as C from "../rules/combat.ts";
 import { STRENGTH_FACTOR } from "../rules/daimon.ts";
@@ -204,7 +205,7 @@ export function wolfTurn(state: SimState, wolf: EntityState, target: ActorState,
   const reach = PREDATOR_ATTACK_REACH + C.WOLF_LUNGE;
   if (state.step < (target.fight?.safeUntil ?? 0) ||
       Math.hypot(target.x - wolf.x, target.y - wolf.y) > reach) return;
-  target.needs.hp = Math.max(0, target.needs.hp - C.WOLF_DAMAGE);
+  target.needs.hp = Math.max(0, target.needs.hp - C.WOLF_DAMAGE * hardness(state, target));
   if (target.needs.hp <= 0) target.deathCause = "wolf";
   wakeActor(target, events);
   interruptAction(target, "danger", events);

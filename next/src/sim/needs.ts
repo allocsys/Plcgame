@@ -10,6 +10,7 @@
 // shelter arrive in S3-T3/buildings, so their shares stay neutral.
 // A lit campfire nearby and a carried torch warm (S2-T4).
 
+import { hardness } from "./hardness.ts";
 import { fleetSpeed, sparedNeed } from "./daimon-state.ts";
 import type { NeedsInputs } from "../rules/needs.ts";
 import {
@@ -138,14 +139,15 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     const deltas = needDeltasPerTick(inputs);
     if (fleetSpeed(state, actor) !== null) deltas.energy = Math.max(0, deltas.energy);
     const spared = sparedNeed(state, actor);
+    const hard = hardness(state, actor);
     for (const name of NEED_NAMES) {
-      needs[name] = clampNeed(needs[name] + perStep(deltas[name]));
+      needs[name] = clampNeed(needs[name] + perStep(deltas[name] < 0 ? deltas[name] * hard : deltas[name]));
     }
 
     // Damage from empty needs; otherwise regen when fed, watered and warm.
     const damage = damagePerTick(spared ? { ...needs, [spared]: MAX_NEED } : needs, inputs);
     if (damage > 0) {
-      needs.hp = Math.max(0, needs.hp - perStep(damage));
+      needs.hp = Math.max(0, needs.hp - perStep(damage) * hard);
     } else if (needs.hp > 0) {
       needs.hp = Math.min(needs.maxHp, needs.hp + regenPerStep(needs, inputs));
     }

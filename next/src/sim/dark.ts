@@ -1,6 +1,7 @@
 // Night is dark in new play (plan.md 18, RW-2c): a hero with no light
 // gets a warning, then is attacked every few seconds until he reaches
 // one. A lit fire, a burning torch or a hut is safe.
+import { hardness } from "./hardness.ts";
 import { STEP_HZ } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import { coverFor } from "./camp.ts";
@@ -36,7 +37,7 @@ export function updateDark(state: SimState, events: SimEvent[]): void {
   }
   if ((steps - 1) % DARK_GRACE_STEPS !== 0) return;
   if (!lighting) wakeForDanger(state, hero.id, events);
-  hero.needs.hp = Math.max(0, hero.needs.hp - hero.needs.maxHp * DARK_SHARE);
+  hero.needs.hp = Math.max(0, hero.needs.hp - hero.needs.maxHp * DARK_SHARE * hardness(state, hero));
   if (hero.injury < 3) hero.injury += 1;
   if (hero.needs.hp <= 0) hero.deathCause = "dark";
   events.push({ type: "note", actor: hero.id, text: "Something in the dark tears at you. You need light." });

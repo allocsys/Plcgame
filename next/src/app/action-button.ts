@@ -5,7 +5,7 @@ import { toScreen } from "../render/iso.ts";
 import { up } from "../render/paint.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import type { SimState } from "../sim/state.ts";
-import { distortion } from "../sim/daimon-state.ts";
+import { screenDistortion } from "../render/comfort.ts";
 import { pickTarget, targetIds, type Target } from "./target.ts";
 
 export interface ActionButtonHooks {
@@ -76,7 +76,7 @@ export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) 
       button.hidden = ring.hidden = !target || !entity;
       if (!target || !entity || !hero) return;
       const text = target.reason ? `${target.label}: ${target.reason}` : target.label;
-      const lie = distortion(state) === "words" ? ITS_WORDS[state.daimon!.slip!.start % ITS_WORDS.length]! : null;
+      const lie = screenDistortion(state) === "words" ? ITS_WORDS[state.daimon!.slip!.start % ITS_WORDS.length]! : null;
       if (button.textContent !== (lie ?? text)) button.textContent = lie ?? text;
       if (lie) button.dataset.true = text;
       else delete button.dataset.true;
