@@ -20,14 +20,10 @@ import {
   journalModel, needBars, pushMessage, visibleMessages,
 } from "./model.ts";
 import { renderJournal, statusLines } from "./hud-director.ts";
-import { renderMenuSheet, type PlayCallbacks } from "./hud-menu.ts";
+import { renderMenuSheet } from "./hud-menu.ts";
 import { createTabs } from "./hud-tabs.ts";
 import { createCues } from "./hud-cues.ts";
 import { createGoalPill } from "./hud-goal.ts";
-import { renderVoiceSheet } from "./hud-voice.ts";
-import { voiceModel } from "./voice-model.ts";
-import { hostModel } from "./host-model.ts";
-import { logKey } from "./log-model.ts";
 import { tagFeed } from "./feed-tag.ts";
 import { createToasts } from "./hud-toast.ts";
 import {
@@ -37,10 +33,8 @@ import type { PartyView } from "./hud-party.ts";
 import { createCreationSheet } from "./hud-character.ts";
 import { createEscapePanel } from "./hud-escape.ts";
 import { createWheel } from "./hud-wheel.ts";
-import { createBrain } from "./hud-brain.ts";
 import { createVitals } from "./hud-vitals.ts";
 import { createMindGauge } from "./hud-mind.ts";
-import { createTutorialCue } from "./hud-tutorial.ts";
 import { createDiscoveryPanel } from "./hud-discovery.ts";
 import { createAdriftPanel } from "./hud-adrift.ts";
 import { renderCraftSheet } from "./hud-craft.ts";
@@ -56,15 +50,13 @@ import "./hud-bag.css";
 import "./hud-mind.css";
 import "./hud-voice.css";
 import "./hud-party.css";
-import "./hud-tutorial.css";
-import "./hud-brain.css";
 import "./hud-craft.css";
 import "./hud-cues.css";
 import "./hud-era.css";
 
-export type SheetName = "bag" | "craft" | "party" | "voice" | "journal" | "menu";
+export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
 
-export interface HudCallbacks extends PlayCallbacks {
+export interface HudCallbacks {
   onCommand(command: Command): void;
   onNewGame(seed: number | null): void;
   // The run New game replaced (#267): Menu offers a swap back while one is stored.
@@ -99,7 +91,6 @@ const SHEETS: { name: SheetName; label: string }[] = [
   { name: "bag", label: "Bag" },
   { name: "craft", label: "Craft" },
   { name: "party", label: "Party" },
-  { name: "voice", label: "Voice" },
   { name: "journal", label: "Journal" },
   { name: "menu", label: "Menu" },
 ];
@@ -216,16 +207,13 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
   const discovery = createDiscoveryPanel(heroId, cb.onCommand);
   const adrift = createAdriftPanel(cb.onCommand);
-  const tutorial = createTutorialCue();
   const creation = createCreationSheet(cb.onCreateCharacter);
-  const brain = createBrain(cb.onCommand);
   const wheel = createWheel((item) => {
     if (item.command) cb.onCommand(item.command);
     else if (item.sheet) openSheet(item.sheet);
-    else if (item.brain && lastState) brain.open(lastState);
   });
-  root.append(top, goalPill.element, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, tutorial.element,
-    actionRow, sheetEl, tabs.element, wheel.element, brain.element, creation.element);
+  root.append(top, goalPill.element, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, 
+    actionRow, sheetEl, tabs.element, wheel.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
     sheet = name;
@@ -259,7 +247,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       sheet === "journal" ? [journalModel(state, feed), statusLines(state)] : null,
       sheet === "menu" ? [state.seed, saveNote, menuNonce, cb.soundMuted?.(), state.parasite.difficulty] : null,
       sheet === "party" ? [partySheetSignature(state), partyView.focus] : null,
-      sheet === "voice" ? [voiceModel(state), hostModel(state), logKey(state)] : null,
     ]);
     if (signature === sheetSignature) return;
     sheetSignature = signature;
@@ -288,8 +275,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         sheetSignature = "";
         if (lastState) renderSheet(lastState);
       });
-    } else if (sheet === "voice") {
-      renderVoiceSheet(sheetBody, state, cb.onCommand, rowButton, () => { openSheet(null); brain.open(state); });
     } else if (sheet === "journal") {
       renderJournal(sheetBody, state, feed, cb.onSay, rowButton);
       if (sayDraft || sayFocused) {
@@ -368,9 +353,6 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     escapePanel.update(state);
     discovery.update(state);
     adrift.update(state);
-    brain.update(state);
-    const lesson = tutorial.update(state, sheet !== null || wheel.isOpen || brain.isOpen);
-    tabs.setCue("voice", lesson === "tone");
     tabs.setBadge("party", partyAlert(state));
     cues.update(state, feed.at(-1)), goalPill.update(state);
     if (sheet) renderSheet(state);
@@ -391,9 +373,9 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     },
     openSheet,
     openWheel(wheelModel, point) { wheel.open(wheelModel, point); },
-    closeWheel() { wheel.close(); brain.close(); },
+    closeWheel() { wheel.close(); },
     showCreation() { creation.show(); },
     get sheet() { return sheet; },
-    get menuOpen() { return sheet !== null || wheel.isOpen || brain.isOpen; },
+    get menuOpen() { return sheet !== null || wheel.isOpen; },
   };
 }

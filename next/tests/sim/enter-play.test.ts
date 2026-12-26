@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOLD_MAX, HOLD_START } from "../../src/rules/daimon.ts";
 import { enterNewPlay } from "../../src/sim/enter-play.ts";
-import { startGuided } from "../../src/sim/onboarding.ts";
-import { tutorialModel } from "../../src/ui/tutorial-model.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import { createState } from "../../src/sim/state.ts";
 
@@ -25,19 +23,12 @@ test("enter play: an old save takes hold from its suspicion", () => {
   assert.equal(high.daimon?.hold, HOLD_MAX);
 });
 
-test("enter play: turned off stays off, through a save", () => {
+test("enter play: a save that had turned it off enters it too", () => {
   const state = createState(1);
   state.newPlay = false;
   const loaded = parseSave(serializeSave(state));
   assert.ok(loaded.ok);
   enterNewPlay(loaded.state);
-  assert.equal(loaded.state.newPlay, false);
-  assert.equal(loaded.state.daimon, undefined);
+  assert.equal(loaded.state.newPlay, true);
 });
 
-test("enter play: no thought lessons under direct control", () => {
-  const state = createState(1);
-  startGuided(state);
-  enterNewPlay(state);
-  assert.equal(tutorialModel(state).step, null);
-});

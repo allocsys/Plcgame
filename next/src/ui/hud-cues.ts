@@ -1,4 +1,4 @@
-// Turns the cue model into small signals: a pulse on the Voice tab for an
+// Turns the cue model into small signals: a pulse on a tab for an
 // answered thought or a level-up, a gold pulse on the Craft tab when the
 // voice learns a thing, a pulse on the mind gauge when he grows
 // warier, and a toast line for the rare moments worth words. The first

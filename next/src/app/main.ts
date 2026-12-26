@@ -19,7 +19,6 @@ import { createChestPanel } from "./chest-panel.ts";
 import { createPotPanel } from "./pot-panel.ts";
 import { createPlacing } from "./placing.ts";
 import { isPlaceable } from "../sim/place.ts";
-import { toNudge } from "./nudge-input.ts";
 import { defaultSheet } from "../rules/character.ts";
 import { tradeOfSeed } from "../rules/household.ts";
 import { hashState } from "../sim/hash.ts";
@@ -29,13 +28,10 @@ import {
   restorePrevious,
 } from "./autosave.ts";
 import { timeScaleFor } from "../sim/sleep.ts";
-import { createPace, noteAlerts, paceScale } from "../sim/pace.ts";
-import { createPaceControl } from "../ui/hud-pace.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
 import { enterNewPlay } from "../sim/enter-play.ts";
 import { step } from "../sim/step.ts";
-import { startHeroAutonomy } from "../sim/party-decide.ts";
 import { attachInput } from "./input.ts";
 import { attachKeys, createStick, inStickZone } from "./controls.ts";
 import { createActionButton } from "./action-button.ts";
@@ -78,19 +74,15 @@ async function main(): Promise<void> {
   // ?seed= only seeds a new island; a stored save always loads (#246).
   const boot = await bootFromParams(platform.storage, params, inScenario);
   const state: SimState = boot.state;
-  // Hero idle autonomy (#8) is for real games; scripted/perf scenarios keep a passive hero.
-  // Direct control (plan.md RW-1, on by default since RW-7): the player is the hero.
-  if (!inScenario && params.get("play") === "new") state.newPlay = true;
+  // Direct control (plan.md RW-1): the player is the hero. Scripted/perf scenarios keep a passive one.
   if (!inScenario) enterNewPlay(state);
-  const direct = !inScenario && state.newPlay === true;
+  const direct = !inScenario;
   if (direct) state.heroAuto = false;
-  else if (!inScenario) startHeroAutonomy(state);
   await loadMute(platform.storage, platform.audio);
   const { notice: loadNotice, saveBlocked, freshGame } = boot; // freshGame: creation sheet (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
   const queue = createCommandQueue(); const renderer = new Renderer(canvas);
-  // Player input on the host is a thought, not an order (P3, nudge-input.ts).
-  const send = (command: Command): void => enqueueCommand(queue, toNudge(command, heroId(), state.heroAuto === true));
+  const send = (command: Command): void => enqueueCommand(queue, command);
   renderer.adapt = params.get("adapt") !== "0";
   const scenario = scenarioName === "walk" ? createWalkScenario(state)
     : scenarioName === "sleep" ? createSleepScenario(state)
@@ -135,14 +127,6 @@ async function main(): Promise<void> {
     },
     soundMuted: () => platform.audio.isMuted(), onMute: (m) => setMute(platform.storage, platform.audio, m),
     backupAvailable: () => boot.hasBackup,
-    onNewPlay: (on) => {
-      state.newPlay = on;
-      autosave.saveNow(); autosave.stop(); // controls are wired at boot
-      const url = new URL(location.href);
-      url.searchParams.delete("new");
-      url.searchParams.delete("play");
-      location.href = url.toString();
-    },
     onRestore: () => {
       autosave.saveNow(); autosave.stop();
       void restorePrevious(platform.storage).then((ok) => {
@@ -164,9 +148,6 @@ async function main(): Promise<void> {
     },
   });
   if (loadNotice) hud.notice(loadNotice);
-  // Fast-forward (plan.md 17, 3b): the player's speed choice, not saved.
-  const pace = createPace();
-  const paceControl = direct ? null : createPaceControl(hudRoot, () => pace.setting, (setting) => { pace.setting = setting; });
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
@@ -197,7 +178,7 @@ async function main(): Promise<void> {
   const showActorWheel = (actorId: number, point: Point): void => {
     const actor = state.actors.find((a) => a.id === actorId);
     if (!actor) return;
-    hud.openWheel(actor === state.actors[0] ? selfWheel(actor, state.heroAuto === true) : companionWheel(actor), point);
+    hud.openWheel(actor === state.actors[0] ? selfWheel(actor) : companionWheel(actor), point);
   };
 
   const resize = (): void =>
@@ -255,8 +236,7 @@ async function main(): Promise<void> {
       talk?.close();
       const tapped = talk ? pickActor(point) : null;
       if (tapped !== null && talk!.tap(tapped)) return;
-      // A tap only opens a wheel (its items are thoughts, nudge-input.ts).
-      // In direct control a tap on a thing does its usual action instead.
+      // A tap on a thing does its usual action; elsewhere it opens a wheel.
       const entityId = direct && pickActor(point) === null ? pickEntity(point) : null;
       if (entityId === null) return openWheelAt(point);
       if (chests?.tap(entityId) || pots?.tap(entityId)) return;
@@ -291,7 +271,7 @@ async function main(): Promise<void> {
     requestAnimationFrame(frame);
     // All asleep: time runs fast as more fixed steps per real second
     // (plan.md 12.16); the scale is read before the frame's steps.
-    const scale = direct ? timeScaleFor(state) : paceScale(state, pace, hud.menuOpen);
+    const scale = timeScaleFor(state);
     const { steps, alpha } = frameAdvance(loop, nowMs, scale);
     if (scenario) {
       const command = scenario.nextCommand(state);
@@ -307,7 +287,6 @@ async function main(): Promise<void> {
       simSampleCount += 1;
       if (events.length) { hud.pushEvents(events); playEventSounds(platform.audio, events, heroId()); renderer.corpses.note(events); }
       frameEvents?.push(...events);
-      noteAlerts(pace, state, events);
     }
     director?.tick(frameEvents ?? []); // never blocks; beats land as commands
     autosave.tick(nowMs); // every 30 s (plan.md 11.6)
@@ -328,9 +307,7 @@ async function main(): Promise<void> {
     // messages update it at once through pushEvents above.
     if (nowMs - hudAt > 250) {
       hudAt = nowMs;
-      const live = direct ? timeScaleFor(state) : paceScale(state, pace, hud.menuOpen);
-      hud.update(state, live);
-      paceControl?.update(pace.setting, live);
+      hud.update(state, timeScaleFor(state));
     }
   };
   hud.update(state, timeScaleFor(state));

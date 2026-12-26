@@ -161,14 +161,6 @@ function detail(
     wide("Split off", { kind: "split", actor: row.id }),
   ];
   box.append(group("Give a job", grid(jobs)));
-  const at = row.whisper;
-  if (at) { // a carrier hears the voice: a thought goes straight to him
-    box.append(group("Voice", grid([
-      wide("Whisper: come here", { kind: "nudge", actor: row.id, nudge: "go", x: at.x, y: at.y }),
-      wide("Whisper: rest", { kind: "nudge", actor: row.id, nudge: "sleep" }),
-      wide("Hush", { kind: "nudge", actor: row.id, nudge: "hush" }),
-    ])));
-  }
   box.append(group("Together", grid([
     wide("Share food", { kind: "propose", actor: row.id, proposal: "feed" }),
     wide("Ask to share", { kind: "propose", actor: row.id, proposal: "share" }),

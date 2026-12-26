@@ -3,18 +3,14 @@
 // whole ring on screen. Pure model, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SKILLS } from "../../src/rules/actions.ts";
-import { STAT_KEYS } from "../../src/rules/bonds.ts";
-import { STAT_MAX } from "../../src/rules/character.ts";
 import { actionsFor } from "../../src/rules/entities.ts";
 import type { ActorState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import {
-  WHEEL_ITEM, WHEEL_MAX, WHEEL_RADIUS, WHISPER_WHEEL_MAX,
-  companionWheel, entityWheel, giftWheel, hunchWheel, insightWheel, selfWheel, whisperWheel, wheelLayout,
+  WHEEL_ITEM, WHEEL_MAX, WHEEL_RADIUS,
+  companionWheel, entityWheel, selfWheel, wheelLayout,
 } from "../../src/ui/wheel-model.ts";
-import { GATED_RECIPES } from "../../src/rules/hunch.ts";
 
 function setup() {
   const state = createState(7);
@@ -112,96 +108,6 @@ test("layout: near an edge the whole ring slides back on screen", () => {
       assert.ok(slot.x - half >= 0 && slot.x + half <= 390, `x ${slot.x} for ${point.x}`);
       assert.ok(slot.y - half >= 0 && slot.y + half <= 800, `y ${slot.y} for ${point.y}`);
     }
-  }
-});
-
-test("self wheel: whisper off has no Whisper; on, one Whisper item opens Insight, Gift and Hunch", () => {
-  const { hero } = setup();
-  hero.water.clean = 2;
-  hero.action = null;
-  hero.order = { kind: "moveTo", x: 3, y: 3 } as ActorState["order"];
-  const plain = selfWheel(hero).items.map((i) => i.id);
-  assert.ok(!plain.includes("whisper") && !plain.includes("insight") && !plain.includes("gift"));
-  const wheel = selfWheel(hero, true);
-  assert.deepEqual(wheel.items.map((i) => i.id), ["whisper"], "no Sleep or Drink on the host's wheel");
-  assert.ok(wheel.items.length <= WHISPER_WHEEL_MAX);
-  const whisper = wheel.items.find((i) => i.id === "whisper")?.wheel;
-  assert.equal(whisper?.title, "Whisper");
-  assert.deepEqual(whisper?.items.map((i) => i.id), ["insight", "gift", "hunch", "back"]);
-  assert.equal(whisper?.items.find((i) => i.id === "insight")?.wheel?.title, "Insight");
-  assert.equal(whisper?.items.find((i) => i.id === "gift")?.wheel?.title, "Gift");
-  assert.equal(whisper?.items.find((i) => i.id === "hunch")?.wheel?.title, "Hunch");
-  assert.equal(whisper?.items.find((i) => i.id === "back")?.wheel, wheel);
-  hero.asleep = true;
-  assert.equal(selfWheel(hero, true).items.length, 0, "the action strip owns Wake");
-});
-
-test("insight wheel: skills he can still learn, most worked first, Back returns to the root", () => {
-  const { hero } = setup();
-  for (const s of SKILLS) hero.skillXp[s] = 0;
-  hero.skillXp.fishing = 40;
-  hero.skillXp.cooking = 5;
-  hero.skillXp.hunting = 1e6; // mastered: not offered
-  const root = selfWheel(hero, true);
-  const wheel = insightWheel(hero, root);
-  const ids = wheel.items.map((i) => i.id);
-  assert.equal(ids[0], "insight-fishing");
-  assert.equal(ids[1], "insight-cooking");
-  assert.ok(!ids.includes("insight-hunting"));
-  assert.ok(wheel.items.length <= WHISPER_WHEEL_MAX);
-  assert.deepEqual(wheel.items[0]?.command,
-    { kind: "nudge", actor: hero.id, nudge: "insight", skill: "fishing" });
-  const back = wheel.items[wheel.items.length - 1];
-  assert.equal(back?.id, "back");
-  assert.equal(back?.wheel, root);
-});
-
-test("hunch wheel: recipes he has not thought of, nearest first, then Back; none left hides it", () => {
-  const { hero } = setup();
-  hero.mind.known = [];
-  hero.inv.wood = 5;
-  hero.inv.leaves = 5;
-  const root = selfWheel(hero, true);
-  const wheel = hunchWheel(hero, root);
-  const ids = wheel.items.map((i) => i.id);
-  assert.equal(ids[ids.length - 1], "back");
-  // Iron waits on the kiln and the three iron tools on iron: five left out (the plough waits on the era too), plus Back.
-  // The old wheel shows at most WHISPER_WHEEL_MAX - 1 recipes (the brain card lists them all).
-  assert.equal(ids.length, Math.min(GATED_RECIPES.length - 5, WHISPER_WHEEL_MAX - 1) + 1,
-    "the plantable recipes (capped), plus Back");
-  for (const waits of ["iron", "ironaxe", "ironknife", "ironpick", "plough"]) assert.ok(!ids.includes(`hunch-${waits}`), waits);
-  assert.ok(ids.indexOf("hunch-mortar") > ids.indexOf("hunch-spear"), "the mortar is a bigger stretch");
-  assert.deepEqual(wheel.items.find((i) => i.id === "hunch-spear")?.command,
-    { kind: "nudge", actor: hero.id, nudge: "hunch", recipe: "spear" });
-  assert.equal(wheel.items[wheel.items.length - 1]?.wheel, root);
-  hero.mind.known = ["spear"];
-  assert.ok(!hunchWheel(hero, root).items.some((i) => i.id === "hunch-spear"), "a known recipe is not offered");
-  hero.mind.known = [...GATED_RECIPES];
-  assert.ok(!whisperWheel(hero, root).items.some((i) => i.id === "hunch"), "nothing left to think of");
-});
-
-test("gift wheel: only stats below the top, then Back", () => {
-  const { hero } = setup();
-  for (const k of STAT_KEYS) hero.stats[k] = 1;
-  hero.stats.int = STAT_MAX;
-  const root = selfWheel(hero, true);
-  const wheel = giftWheel(hero, root);
-  const ids = wheel.items.map((i) => i.id);
-  assert.ok(!ids.includes("gift-int"));
-  assert.ok(ids.includes("gift-will") && ids.includes("gift-strength"));
-  assert.deepEqual(wheel.items.find((i) => i.id === "gift-will")?.command,
-    { kind: "nudge", actor: hero.id, nudge: "gift", stat: "will" });
-  assert.equal(ids[ids.length - 1], "back");
-  assert.equal(wheel.items[wheel.items.length - 1]?.wheel, root);
-  assert.ok(wheel.items.length <= WHISPER_WHEEL_MAX);
-});
-
-test("layout: seven whisper items stay apart too", () => {
-  const { slots } = wheelLayout(WHISPER_WHEEL_MAX, { x: 200, y: 400 }, 390, 800);
-  for (let i = 0; i < WHISPER_WHEEL_MAX; i++) {
-    const a = slots[i] as { x: number; y: number };
-    const b = slots[(i + 1) % WHISPER_WHEEL_MAX] as { x: number; y: number };
-    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= WHEEL_ITEM);
   }
 });
 
