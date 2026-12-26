@@ -55,9 +55,25 @@ export function slipChance(hold: number, troubles: number): number {
   return troubles <= 0 ? 0 : Math.min(0.6, (hold / 100) * 0.2 * troubles);
 }
 
+// Friends, witnesses and the breaking point (sections 7 and 8).
+export const FRIEND_BOND = 60;
+export const FRIEND_HOLD = 2;
+export const FRIEND_STRAIN = 5;
+export const FRIEND_PER_DAY = 3;
+export const SIGHT_RANGE = 5; // a companion this near sees a takeover
+export const SIGNS_ASK = 3;
+export const SIGNS_DISTANCE = 5;
+export const ASK_STEPS = seconds(20);
+export const TOLD_FACTOR = 0.5; // resisting is 50% faster beside one who knows
+export const BREAK_WARN = seconds(4);
+export const BREAK_HOLD = 70;
+
+export type DaimonAnswer = "truth" | "lie" | "silence";
+export interface Witness { signs: number; told?: boolean }
+
 export interface Daimon {
   hold: number; // 0..100; strain is on the host's mind
-  offer?: { kind: OfferKind; until: number };
+  offer?: { kind: OfferKind; until: number; loud?: boolean };
   offerAt?: number; // no new offer before this step
   urgentDay?: number; // the day the wait was last broken
   refused?: number; // offers let pass in a row
@@ -67,4 +83,11 @@ export interface Daimon {
   slipAt?: number; // no new slip before this step
   resisting?: boolean;
   slept?: number; // steps of the current sleep
+  seen?: Record<string, Witness>; // by companion id
+  seenDay?: number; // the day signs last faded
+  asking?: { who: number; until: number };
+  friendDay?: number;
+  friendCount?: number;
+  breakAt?: number; // the night it is about to take
+  night?: string; // what it did with the night, until morning
 }

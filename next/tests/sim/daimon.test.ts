@@ -5,6 +5,8 @@ import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts
 import type { Command } from "../../src/sim/commands.ts";
 import { daimonOf } from "../../src/sim/daimon-state.ts";
 import { slipHeading } from "../../src/sim/daimon.ts";
+import { witnessSlip } from "../../src/sim/daimon-people.ts";
+import { relieve } from "../../src/sim/daimon-state.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import { allocateId, makeEntity, type SimState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
@@ -131,4 +133,48 @@ test("Strength doubles the blow; a save keeps hold and drops a slip", () => {
   assert.ok(Math.abs(kept.daimon!.hold - 77) < 0.1);
   assert.equal(kept.daimon!.slip, undefined);
   assert.equal(kept.daimon!.boost, undefined);
+});
+
+function withMate() {
+  const world = slip("drift");
+  const mate = structuredClone(world.hero);
+  Object.assign(mate, { id: allocateId(world.state), kind: "companion", playerId: null, name: "Ada", x: world.hero.x + 1, asleep: false });
+  mate.rel.bond = 70;
+  world.state.actors.length = 1;
+  world.state.actors.push(mate);
+  return { ...world, mate };
+}
+
+test("a shared meal eases it, three times a day", () => {
+  const { state, daimon, mate } = withMate();
+  for (let n = 0; n < 5; n++) relieve(state, mate);
+  assert.equal(daimon.hold, 80 - D.FRIEND_PER_DAY * D.FRIEND_HOLD);
+});
+
+test("three signs make a friend ask; the truth is remembered", () => {
+  const { state, hero, daimon, mate, id } = withMate();
+  for (let n = 0; n < D.SIGNS_ASK; n++) witnessSlip(state, hero, []);
+  assert.equal(daimon.asking?.who, mate.id);
+  delete daimon.slip;
+  run(state, 1, [{ kind: "answerDaimon", actor: id, answer: "truth" }]);
+  assert.equal(daimon.seen?.[mate.id]?.told, true);
+  assert.equal(daimon.asking, undefined);
+});
+
+test("five signs and trust drops", () => {
+  const { state, hero, mate } = withMate();
+  for (let n = 0; n < D.SIGNS_DISTANCE; n++) witnessSlip(state, hero, []);
+  assert.ok(mate.rel.bond < 70);
+});
+
+test("at full hold it takes a night, safely, and falls back", () => {
+  const { state, hero, daimon } = play(100);
+  state.step = STEPS_PER_DAY * 3 - 3000;
+  const hp = hero.needs.hp;
+  run(state, D.BREAK_WARN + 5);
+  assert.ok(daimon.hold <= D.BREAK_HOLD);
+  assert.ok(hero.asleep);
+  run(state, 400);
+  assert.ok(hero.needs.hp >= hp - 1);
+  assert.equal(hero.dead, false);
 });

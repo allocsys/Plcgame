@@ -22,7 +22,13 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
   button.className = "daimon-button";
   button.type = "button";
   button.hidden = true;
-  root.append(edge, strain, button);
+  const ask = document.createElement("div");
+  ask.className = "daimon-ask";
+  ask.hidden = true;
+  const question = document.createElement("strong");
+  ask.append(question);
+  root.append(edge, strain, button, ask);
+  let asked = -1;
   let held = false;
   let seen = "";
   let shown = "";
@@ -58,6 +64,14 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
   window.addEventListener("keyup", (e) => { if (e.code === "KeyR") resist(false); });
   window.addEventListener("blur", () => resist(false));
 
+  for (const [answer, label] of [["truth", "Tell the truth"], ["lie", "Make something up"], ["silence", "Say nothing"]] as const) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.addEventListener("click", () => hooks.send({ kind: "answerDaimon", actor: actor(), answer }));
+    ask.append(b);
+  }
+
   // A new offer or slip is announced once, by sound and touch.
   const announce = (key: string, sound: string, ms: number): void => {
     if (key === seen) return;
@@ -78,7 +92,16 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
       edge.classList.toggle("warning", !!slip);
       strain.hidden = !daimon || !hero || hero.mind.strain < 60;
       if (slip) announce(`slip ${slip.start}`, "danger", 200);
-      else announce(offer ? `offer ${offer.until}` : "", "notice", 40);
+      else if (daimon?.breakAt !== undefined) announce(`break ${daimon.breakAt}`, "danger", 500);
+      else announce(offer ? `offer ${offer.until}` : "", "notice", offer?.loud ? 200 : 40);
+      button.classList.toggle("loud", !!offer?.loud);
+      const asking = daimon?.asking;
+      ask.hidden = !asking;
+      if (asking && asking.until !== asked) {
+        asked = asking.until;
+        const who = state.actors.find((a) => a.id === asking.who);
+        question.textContent = `${who?.name ?? "Someone"} asks what is happening to you.`;
+      }
       if (!slip) held = false; // the sim has already let go
       button.hidden = !slip && !offer;
       if (button.hidden) return;
