@@ -16,6 +16,7 @@ import {
 import type { RivalAction } from "../rules/rival.ts";
 import { STEPS_PER_OLD_TICK, dayAtStep } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
+import { answerSecondVoice } from "./second-voice.ts";
 import { earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
@@ -119,6 +120,7 @@ export function applyRival(state: SimState, action: unknown, events: SimEvent[])
   const parasite = state.parasite;
   const rival = parasite.rival;
   const act: RivalAction = action;
+  if (state.newPlay) return answerSecondVoice(state, act, events);
   if (act === "on") {
     if (rival.on) return "the rival is already allowed";
     rival.on = true;
@@ -151,6 +153,7 @@ export function applyRival(state: SimState, action: unknown, events: SimEvent[])
     }
     return null;
   }
+  if (act !== "absorb") return "there is no such answer";
   // absorb
   if (!canAbsorb(parasite.level, rival.level)) return "the other voice is stronger than yours";
   const chance = absorbChance(parasite.level, rival.level);
