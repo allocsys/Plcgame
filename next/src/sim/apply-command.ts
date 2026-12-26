@@ -3,8 +3,7 @@ import { placeAction, placeReason, tileCentre } from "./place.ts";
 import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { applyEquip } from "./equip.ts";
 import { applySleep } from "./sleep-command.ts";
-import { applySteer } from "./steer.ts";
-import { applyFight } from "./combat.ts";
+import { applyDirect } from "./direct-command.ts";
 import { approachPoint } from "./interact.ts";
 import { craftAction, useAction } from "./validate.ts";
 import type { Command } from "./commands.ts";
@@ -140,9 +139,8 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
       return;
     }
-    case "attack": case "dodge": case "steer": {
-      const why = command.kind === "steer" ? applySteer(actor, command.dx, command.dy, command.run === true, events)
-        : applyFight(state, actor, command, events);
+    case "attack": case "dodge": case "steer": case "accept": case "resist": {
+      const why = applyDirect(state, actor, command, events);
       if (why) reject(events, command, why);
       return;
     }

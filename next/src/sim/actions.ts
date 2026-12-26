@@ -8,6 +8,8 @@
 // Effects live in sim/effects.ts (yields, costs, chances) and start
 // validation in sim/validate.ts; this module is the timing system.
 
+import { STRENGTH_FACTOR } from "../rules/daimon.ts";
+import { boosted } from "./daimon-state.ts";
 import { directAction } from "../rules/action-times.ts";
 import type { ActionDef, PaceInputs } from "../rules/actions.ts";
 import {
@@ -95,6 +97,7 @@ export function startAction(
     bareHandShare(actor, actionId) *
     chopShare(actor.growth, actionId) *
     clockShare(state, !!action.skill) /
+    (boosted(state, actor, "strength") ? STRENGTH_FACTOR : 1) /
     strainWorkFactor(actor.mind.strain))); // a strained host works slower (plan.md 5)
   const key = keptKey(actionId, target);
   const banked = action.keepProgress ? (actor.keptProgress[key] ?? 0) : 0;

@@ -26,6 +26,7 @@ export function enterHost(
 ): void {
   countGeneration(state, from, events, slept); // a host lost to death: a generation, and years pass (ERA)
   to.mind = startMind();
+  delete state.daimon; // a new host starts at hold 10, strain 0
   delete from.growth; // perks are lost with the host
   delete to.growth;
   raiseResidue(to.mind, taintResidue(state.parasite.taint));

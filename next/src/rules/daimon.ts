@@ -1,0 +1,70 @@
+// The daimon in new play (plan.md section 7, RW-4). Leaf module: numbers
+// and pure formulas only. Strain lives on the host's mind; hold lives here.
+import { STEPS_PER_DAY, STEPS_PER_OLD_TICK, STEP_HZ } from "./time-scale.ts";
+
+const seconds = (s: number): number => Math.round(s * STEP_HZ);
+const hours = (h: number): number => Math.round(h * STEPS_PER_OLD_TICK);
+
+export const HOLD_START = 10;
+export const HOLD_FLOOR = 5;
+export const HOLD_MAX = 100;
+export const HOLD_IDLE_PER_HOUR = 0.25;
+export const HOLD_SLEEP = 8;
+export const SAFE_SLEEP = hours(4);
+
+export type OfferKind = "strength" | "sight";
+export const OFFER_COST = { hold: 6, strain: 8 }; // both are small offers
+export const OFFER_XP = 6;
+export const OFFER_RING = seconds(6);
+export const OFFER_GAP = hours(3);
+export const BOOST_STEPS: Readonly<Record<OfferKind, number>> = { strength: seconds(30), sight: seconds(60) };
+export const STRENGTH_FACTOR = 2; // damage and speed of work
+export const REFUSALS_TO_QUIET = 3;
+export const QUIET_STEPS = STEPS_PER_DAY;
+export const URGENT_HP_SHARE = 0.3;
+
+export type SlipKind = "drift" | "well" | "help";
+export const RESIST_HOLD = -4;
+export const RESIST_STRAIN = 15;
+export const WARN_STEPS = seconds(1.5); // at least 1 s of warning (fairness 1)
+export const STOP_HP_SHARE = 0.25; // a takeover ends here (fairness 4)
+export const SAFE_DAYS = 2; // never in the first two days
+export const DRIFT_ANGLE = Math.PI * 0.4;
+export const HELP_PACE = 1.3;
+export const PREDATOR_BERTH = 3; // tiles it keeps from a predator
+export const FIRE_BERTH = 0.8;
+
+export interface SlipBand { longest: number; gap: number }
+
+// Slips start at hold 50. Under that there are only offers (feelings are RW-5).
+export function slipBand(hold: number): SlipBand | null {
+  if (hold >= 75) return { longest: seconds(8), gap: hours(3) };
+  if (hold >= 50) return { longest: seconds(3), gap: hours(6) };
+  return null;
+}
+export const SHORTEST_SLIP = seconds(2);
+
+// Seconds of holding resist: 1 at hold 25, 4 at hold 100; a fire or friend helps.
+export function resistSteps(hold: number, helped: boolean): number {
+  const t = Math.min(1, Math.max(0, (hold - 25) / 75));
+  return seconds((1 + 3 * t) * (helped ? 0.7 : 1));
+}
+
+// Chance per game hour, from how many troubles press on him.
+export function slipChance(hold: number, troubles: number): number {
+  return troubles <= 0 ? 0 : Math.min(0.6, (hold / 100) * 0.2 * troubles);
+}
+
+export interface Daimon {
+  hold: number; // 0..100; strain is on the host's mind
+  offer?: { kind: OfferKind; until: number };
+  offerAt?: number; // no new offer before this step
+  urgentDay?: number; // the day the wait was last broken
+  refused?: number; // offers let pass in a row
+  quietUntil?: number;
+  boost?: { kind: OfferKind; until: number };
+  slip?: { kind: SlipKind; start: number; until: number; ring: number; turn: -1 | 1 };
+  slipAt?: number; // no new slip before this step
+  resisting?: boolean;
+  slept?: number; // steps of the current sleep
+}

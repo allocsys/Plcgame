@@ -1,3 +1,4 @@
+import type { Daimon } from "../rules/daimon.ts";
 import type { Growth } from "../rules/levels.ts";
 import { animalAct, spawnAnimals } from "../rules/animals.ts";
 import type { StockState } from "../rules/entities.ts";
@@ -226,6 +227,7 @@ export interface SimState {
   parasite: ParasiteState; // the voice itself: level, xp, taint; outlives any host (plan.md 8a)
   learnedTier?: number; // research stations stood at (new play), kept across hosts
   heroAuto?: boolean; heroAutoHold?: boolean; darkSteps?: number; newPlay?: boolean; // newPlay: direct control (plan.md RW-1); #8 opt-in; hold: UI sets per frame while a menu is open (not saved)
+  daimon?: Daimon; // new play only (plan.md section 7)
   nextId: number;
 }
 

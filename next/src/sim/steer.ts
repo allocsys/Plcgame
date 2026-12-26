@@ -4,6 +4,7 @@
 import { passable, speedMultiplier } from "../rules/terrain.ts";
 import { interruptAction } from "./actions.ts";
 import { STEP_HZ } from "./constants.ts";
+import { slipHeading } from "./daimon.ts";
 import type { SimEvent } from "./events.ts";
 import { clearMovement } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
@@ -44,15 +45,18 @@ export function updateSteering(state: SimState): void {
 }
 
 function steerStep(state: SimState, actor: ActorState): void {
-  const order = actor.order;
-  if (order?.kind !== "steer" || actor.dead || actor.asleep) return;
-  const running = order.run && actor.needs.energy >= RUN_MIN_ENERGY;
+  if (actor.dead || actor.asleep) return;
+  const order = actor.order?.kind === "steer" ? actor.order : null;
+  const slip = slipHeading(state, actor); // the daimon may bend or take the walk
+  const heading = slip ?? order;
+  if (!heading || (heading.dx === 0 && heading.dy === 0)) return;
+  const running = !!order?.run && actor.needs.energy >= RUN_MIN_ENERGY;
   if (running) actor.needs.energy = Math.max(0, actor.needs.energy - RUN_ENERGY_PER_STEP);
   const ground = speedMultiplier(state.world, Math.floor(actor.x), Math.floor(actor.y));
-  const distance = (actor.speed * ground * (running ? RUN_SPEED_SHARE : 1)) / STEP_HZ;
-  const x = actor.x + order.dx * distance;
+  const distance = (actor.speed * ground * (running ? RUN_SPEED_SHARE : 1) * (slip?.pace ?? 1)) / STEP_HZ;
+  const x = actor.x + heading.dx * distance;
   if (passable(state.world, Math.floor(x), Math.floor(actor.y))) actor.x = x;
-  const y = actor.y + order.dy * distance;
+  const y = actor.y + heading.dy * distance;
   if (passable(state.world, Math.floor(actor.x), Math.floor(y))) actor.y = y;
-  actor.facing = Math.atan2(order.dy, order.dx);
+  actor.facing = Math.atan2(heading.dy, heading.dx);
 }
