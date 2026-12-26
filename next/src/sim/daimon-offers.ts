@@ -1,5 +1,6 @@
 // What the daimon offers and what taking it gives (plan.md section 7).
 // sim/daimon.ts decides when to ask; this file picks the gift and pays it.
+import { hardness } from "./hardness.ts";
 import { actionDef, skillLevelFromXp, type SkillName } from "../rules/actions.ts";
 import * as D from "../rules/daimon.ts";
 import { addStrain } from "../rules/mind.ts";
@@ -101,7 +102,7 @@ export function acceptOffer(state: SimState, hero: ActorState, events: SimEvent[
   // A fulfilled want pays for this one; a refused one makes it cost more.
   if (daimon.freeOffer) delete daimon.freeOffer;
   else {
-    daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + cost.hold);
+    daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + cost.hold * hardness(state, hero));
     // A stronger voice asks less of him.
     addStrain(hero.mind, cost.strain * perksAt(state.parasite.level).toll * (spiteful(state) ? D.SPITE_STRAIN : 1));
   }

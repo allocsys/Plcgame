@@ -1,5 +1,6 @@
 // What the daimon wants for itself, and the weekly rite that pushes it back
 // (plan.md section 7). Doing a want is never forced: letting it lapse is a no.
+import { hardness } from "./hardness.ts";
 import * as D from "../rules/daimon.ts";
 import { addStrain } from "../rules/mind.ts";
 import { STEPS_PER_DAY, dayAtStep } from "../rules/time-scale.ts";
@@ -81,7 +82,7 @@ export function updateWants(state: SimState, hero: ActorState, events: SimEvent[
   delete daimon.want;
   scheduleNext(state, daimon);
   if (done) {
-    daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + D.WANT_HOLD);
+    daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + D.WANT_HOLD * hardness(state, state.actors[0]));
     daimon.freeOffer = true;
     delete daimon.offerAt; // it pays at once
     earnXp(state, D.WANT_XP, events);

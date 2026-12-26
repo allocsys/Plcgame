@@ -23,10 +23,10 @@ export interface MenuCallbacks {
 }
 
 const DIFFICULTY_LABEL: Readonly<Record<Difficulty, string>> = {
-  gentle: "Gentle", normal: "Normal", harsh: "Harsh",
+  gentle: "Gentle", normal: "Normal", harsh: "Hard",
 };
 const DIFFICULTY_INFO: Readonly<Record<Difficulty, string>> = {
-  gentle: "He grows wary slowly.", normal: "How it was tuned.", harsh: "He grows wary quickly.",
+  gentle: "Slower needs, softer blows, a weaker daimon.", normal: "How it was tuned.", harsh: "Faster needs, harder blows, a stronger daimon.",
 };
 
 // What the difficulty row shows for the current setting.
@@ -85,7 +85,7 @@ export function renderMenuSheet(
   }
   const difficulty = difficultyModel(state.parasite.difficulty);
   const diffRow = el("div", "hud-row");
-  diffRow.append(el("span", "hud-row-main", `Wariness: ${difficulty.info}`));
+  diffRow.append(el("span", "hud-row-main", `Difficulty: ${difficulty.info}`));
   for (const option of difficulty.options) {
     diffRow.append(rowButton(option.active ? `[${option.label}]` : option.label,
       () => cb.onCommand({ kind: "difficulty", level: option.level }), option.active));

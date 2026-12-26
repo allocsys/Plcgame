@@ -16,6 +16,14 @@ export const SUSPICION_RATE: Readonly<Record<Difficulty, number>> = {
   harsh: 1.4,
 };
 
+// New play (plan.md section 6): x the hero's need drain, the damage he
+// takes and the hold the daimon gains.
+export const HARDNESS: Readonly<Record<Difficulty, number>> = {
+  gentle: 0.7,
+  normal: 1,
+  harsh: 1.3,
+};
+
 export function difficultyOf(value: unknown): Difficulty | null {
   return DIFFICULTIES.find((d) => d === value) ?? null;
 }

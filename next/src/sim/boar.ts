@@ -1,4 +1,5 @@
 // The wounded boar's charge in new play (plan.md section 5).
+import { hardness } from "./hardness.ts";
 import * as C from "../rules/combat.ts";
 import { beastPassable } from "../rules/terrain.ts";
 import { STEP_HZ } from "../rules/time-scale.ts";
@@ -49,7 +50,7 @@ function rest(boar: EntityState): void {
 }
 
 function gore(state: SimState, hero: ActorState, events: SimEvent[]): void {
-  hero.needs.hp = Math.max(0, hero.needs.hp - C.BOAR_DAMAGE);
+  hero.needs.hp = Math.max(0, hero.needs.hp - C.BOAR_DAMAGE * hardness(state, hero));
   if (hero.needs.hp <= 0) hero.deathCause = "boar";
   wakeActor(hero, events);
   interruptAction(hero, "danger", events);

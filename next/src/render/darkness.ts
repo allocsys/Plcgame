@@ -3,7 +3,8 @@
 // for each lit fire, hut and torch, plus a faint one round the hero.
 import { FIRE_RANGE } from "../sim/context.ts";
 import type { SimState } from "../sim/state.ts";
-import { boosted, distortion } from "../sim/daimon-state.ts";
+import { screenDistortion } from "./comfort.ts";
+import { boosted } from "../sim/daimon-state.ts";
 import { daylightAtStep, isNightAtStep } from "../rules/weather.ts";
 import type { Camera, IsoView } from "./iso.ts";
 import { toScreen } from "./iso.ts";
@@ -99,7 +100,7 @@ export class Darkness {
     m.globalCompositeOperation = "source-over";
     m.clearRect(0, 0, w, h);
     // A daimon's lie: the dark looks warm.
-    m.fillStyle = distortion(state) === "warm" ? `rgba(58,26,6,${alpha * 0.8})` : `rgba(2,4,12,${alpha})`;
+    m.fillStyle = screenDistortion(state) === "warm" ? `rgba(58,26,6,${alpha * 0.8})` : `rgba(2,4,12,${alpha})`;
     m.fillRect(0, 0, w, h);
     m.globalCompositeOperation = "destination-out";
     for (const light of lightsFor(state, heroAt)) {
