@@ -7,10 +7,22 @@ import { raiseResidue, startMind } from "../rules/mind.ts";
 import { absorbTaint, taintResidue } from "../rules/taint.ts";
 import { applyEchoes } from "./echoes.ts";
 import { inheritEchoFood } from "./echo-use.ts";
+import { dropBeside } from "./drop.ts";
 import { countGeneration } from "./era.ts";
 import type { SimEvent } from "./events.ts";
 import { earnXp } from "./parasite.ts";
 import type { ActorState, SimState } from "./state.ts";
+
+// What the dead host carried stays where he fell (plan.md section 18).
+function leaveItems(state: SimState, from: ActorState): void {
+  for (const [item, count] of Object.entries(from.inv)) {
+    if (!count) continue;
+    const batches = from.stacks.filter((s) => s.item === item);
+    if (!dropBeside(state, from, item, count, batches.length ? batches : undefined)) continue;
+    delete from.inv[item];
+    from.stacks = from.stacks.filter((s) => s.item !== item);
+  }
+}
 
 // The voice is leaving `from`: what he was worn down to stays with it.
 export function takeTaint(state: SimState, from: ActorState): void {
@@ -24,6 +36,7 @@ export function enterHost(
   state: SimState, to: ActorState, from: ActorState, handOver: boolean, events: SimEvent[],
   slept = 0, // years the voice lay dormant first (ERA-3)
 ): void {
+  if (state.newPlay && from.dead) leaveItems(state, from);
   countGeneration(state, from, events, slept); // a host lost to death: a generation, and years pass (ERA)
   to.mind = startMind();
   delete state.daimon; // a new host starts at hold 10, strain 0

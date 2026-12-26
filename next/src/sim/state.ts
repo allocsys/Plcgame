@@ -119,6 +119,7 @@ export interface ActorState {
   tools: Record<string, number>;
   wet: number;
   torchUntilStep: number;
+  wardedUntilStep?: number; // the daimon keeps the dark off a new host
   growth?: Growth; // level xp and perks (new play)
   fight?: { hitAt?: number; readyAt?: number; dodgeAt?: number; safeUntil?: number; dx?: number; dy?: number; heavy?: boolean; queued?: "light" | "heavy"; aim?: { x: number; y: number } }; // steps; new play
   needs: NeedsState;
