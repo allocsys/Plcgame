@@ -19,7 +19,7 @@ export function inLight(state: SimState, actor: ActorState): boolean {
 
 export function updateDark(state: SimState, events: SimEvent[]): void {
   const hero = state.actors[0];
-  if (!state.newPlay || !hero || hero.dead || !isNightAtStep(state.step) || inLight(state, hero)) {
+  if (!state.newPlay || !hero || hero.dead || !isNightAtStep(state.step) || state.daimon?.night !== undefined || inLight(state, hero)) {
     delete state.darkSteps;
     return;
   }

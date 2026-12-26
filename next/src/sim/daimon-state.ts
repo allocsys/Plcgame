@@ -1,5 +1,7 @@
 // The daimon's saved state (plan.md section 7). Present only in new play.
-import { HOLD_FLOOR, HOLD_MAX, HOLD_START, type Daimon, type OfferKind } from "../rules/daimon.ts";
+import { FRIEND_BOND, FRIEND_HOLD, FRIEND_PER_DAY, FRIEND_STRAIN, HOLD_FLOOR, HOLD_MAX, HOLD_START, type Daimon, type OfferKind } from "../rules/daimon.ts";
+import { addStrain } from "../rules/mind.ts";
+import { dayAtStep } from "../rules/time-scale.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 export type { Daimon };
@@ -10,15 +12,38 @@ export const boosted = (state: SimState, actor: ActorState, kind: OfferKind): bo
   state.newPlay === true && actor === state.actors[0] &&
   state.daimon?.boost?.kind === kind && state.step < state.daimon.boost.until;
 
+// A meal or a talk with a trusted friend, at most three times a day.
+export function relieve(state: SimState, friend: ActorState): void {
+  const hero = state.actors[0];
+  const daimon = state.daimon;
+  if (!state.newPlay || !hero || !daimon || friend === hero || friend.rel.bond < FRIEND_BOND) return;
+  const day = dayAtStep(state.step);
+  if (daimon.friendDay !== day) {
+    daimon.friendDay = day;
+    daimon.friendCount = 0;
+  }
+  if ((daimon.friendCount ?? 0) >= FRIEND_PER_DAY) return;
+  daimon.friendCount = (daimon.friendCount ?? 0) + 1;
+  daimon.hold = Math.max(HOLD_FLOOR, daimon.hold - FRIEND_HOLD);
+  addStrain(hero.mind, -FRIEND_STRAIN);
+}
+
 // Save backfill: an offer, a boost or a slip does not outlive the session.
 export function cleanDaimon(value: unknown): Daimon | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const raw = value as Record<string, unknown>;
   const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
   const daimon: Daimon = { hold: Math.min(HOLD_MAX, Math.max(HOLD_FLOOR, num(raw.hold) ?? HOLD_START)) };
-  for (const key of ["offerAt", "urgentDay", "refused", "quietUntil", "slipAt", "slept"] as const) {
+  for (const key of ["offerAt", "urgentDay", "refused", "quietUntil", "slipAt", "slept", "seenDay", "friendDay", "friendCount"] as const) {
     const n = num(raw[key]);
     if (n !== undefined) daimon[key] = n;
+  }
+  if (typeof raw.night === "string") daimon.night = raw.night;
+  if (typeof raw.seen === "object" && raw.seen !== null) {
+    daimon.seen = {};
+    for (const [id, entry] of Object.entries(raw.seen as Record<string, { signs?: unknown; told?: unknown }>)) {
+      daimon.seen[id] = { signs: Math.max(0, num(entry?.signs) ?? 0), ...(entry?.told === true ? { told: true } : {}) };
+    }
   }
   return daimon;
 }

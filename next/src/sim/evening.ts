@@ -5,6 +5,7 @@
 // so it cannot repeat. Nothing happens while anyone there is asleep, ill,
 // hurt or holding a hard grievance. The day's seeded stream picks the pair.
 
+import { relieve } from "./daimon-state.ts";
 import { TOGETHER_BOND_CAP, clamp, relAfterEvent } from "../rules/bonds.ts";
 import { HELP_RANGE } from "../rules/companions.ts";
 import { GATHER_BOND_SCALE, GATHER_MOOD, gatherTickAtStep, talkLine } from "../rules/rhythm.ts";
@@ -39,6 +40,7 @@ export function eveningGathering(state: SimState, events: SimEvent[]): void {
   for (const p of group) p.mood = clamp(p.mood + GATHER_MOOD, 0, 100);
   const hero = state.actors[0];
   const friend = [a, b].find((p) => p !== hero);
+  if (friend && hero && group.includes(hero)) relieve(state, friend); // a shared meal by the fire
   if (friend && friend.rel.bond < TOGETHER_BOND_CAP) friend.rel = relAfterEvent(friend.rel, "timeTogether", GATHER_BOND_SCALE);
   events.push({ type: "note", actor: a.id, text: talkLine(a, b, rng()) });
 }

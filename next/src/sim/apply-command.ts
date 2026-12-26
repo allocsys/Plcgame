@@ -4,6 +4,7 @@ import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { applyEquip } from "./equip.ts";
 import { applySleep } from "./sleep-command.ts";
 import { applyDirect } from "./direct-command.ts";
+import { relieve } from "./daimon-state.ts";
 import { approachPoint } from "./interact.ts";
 import { craftAction, useAction } from "./validate.ts";
 import type { Command } from "./commands.ts";
@@ -139,7 +140,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
       return;
     }
-    case "attack": case "dodge": case "steer": case "accept": case "resist": {
+    case "attack": case "dodge": case "steer": case "accept": case "resist": case "answerDaimon": {
       const why = applyDirect(state, actor, command, events);
       if (why) reject(events, command, why);
       return;
@@ -311,6 +312,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
           reject(events, command, "you have nothing ready to share");
         } else {
           recordConduct(state, "feedCompanionFirst", { targets: [actor] }, events);
+          relieve(state, actor);
         }
       } else if (command.kind === "dismiss") {
         const reason = dismissCompanion(state, actor, events);

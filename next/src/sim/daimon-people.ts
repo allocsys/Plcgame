@@ -1,0 +1,162 @@
+// The daimon and other people (plan.md sections 7 and 8): a trusted friend
+// eases its grip, companions who see a takeover remember it, and at full
+// hold it takes the night.
+import * as D from "../rules/daimon.ts";
+import { addStrain } from "../rules/mind.ts";
+import { COLLAPSE_STEPS } from "../rules/needs.ts";
+import { passable } from "../rules/terrain.ts";
+import { dayAtStep } from "../rules/time-scale.ts";
+import { isNightAtStep } from "../rules/weather.ts";
+import { interruptAction } from "./actions.ts";
+import { daimonOf, relieve, type Daimon } from "./daimon-state.ts";
+import type { SimEvent } from "./events.ts";
+import { bestFood, removeItem } from "./inventory.ts";
+import { clearMovement } from "./movement.ts";
+import { nextFloat } from "./rng.ts";
+import { companionsOf, type ActorState, type SimState } from "./state.ts";
+
+const note = (events: SimEvent[], actor: ActorState, text: string): void => {
+  events.push({ type: "note", actor: actor.id, text });
+};
+const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
+const clamp = (v: number): number => Math.min(100, Math.max(0, v));
+
+const witnessOf = (daimon: Daimon, id: number): D.Witness => ((daimon.seen ??= {})[id] ??= { signs: 0 });
+
+export const toldFriendNear = (state: SimState, hero: ActorState): boolean =>
+  companionsOf(state).some((c) => !!state.daimon?.seen?.[c.id]?.told && apart(c, hero) <= D.SIGHT_RANGE);
+
+function losesTrust(mate: ActorState): void {
+  mate.rel.bond = clamp(mate.rel.bond - 10);
+  mate.rel.respect = clamp(mate.rel.respect - 5);
+  mate.stance = "work"; // keeps their distance
+}
+
+// Called once as a takeover begins: whoever is near sees it.
+export function witnessSlip(state: SimState, hero: ActorState, events: SimEvent[]): void {
+  const daimon = daimonOf(state);
+  for (const mate of companionsOf(state)) {
+    if (mate.asleep || apart(mate, hero) > D.SIGHT_RANGE) continue;
+    const seen = witnessOf(daimon, mate.id);
+    if (seen.told) continue;
+    seen.signs += 1;
+    if (seen.signs === 1) note(events, mate, `${mate.name}: "You walk strangely. Are you well?"`);
+    else if (seen.signs === D.SIGNS_ASK && !daimon.asking) {
+      daimon.asking = { who: mate.id, until: state.step + D.ASK_STEPS };
+      note(events, mate, `${mate.name}: "That was not you. What is happening to you?"`);
+    } else if (seen.signs === D.SIGNS_DISTANCE) {
+      losesTrust(mate);
+      note(events, mate, `${mate.name} steps away from you.`);
+    }
+  }
+}
+
+export function answerDaimon(
+  state: SimState, hero: ActorState, answer: D.DaimonAnswer, events: SimEvent[],
+): string | null {
+  const daimon = state.daimon;
+  const asking = state.newPlay && hero === state.actors[0] ? daimon?.asking : undefined;
+  const mate = asking && state.actors.find((a) => a.id === asking.who);
+  if (!daimon || !mate || mate.dead) return "nobody is asking";
+  delete daimon.asking;
+  const seen = witnessOf(daimon, mate.id);
+  if (answer === "truth") {
+    seen.told = true;
+    seen.signs = 0;
+    mate.mood = clamp(mate.mood - 5); // they worry
+    relieve(state, mate);
+    note(events, mate, `${mate.name} goes pale. "Then I will watch with you."`);
+  } else if (answer === "lie") {
+    if (nextFloat(state) < mate.stats.int / 20) {
+      losesTrust(mate);
+      note(events, mate, `${mate.name} does not believe a word of it.`);
+    } else {
+      seen.signs -= 1;
+      note(events, mate, `${mate.name} lets it go.`);
+    }
+  } else {
+    mate.rel.respect = clamp(mate.rel.respect - 3);
+    note(events, mate, `${mate.name} waits, then turns back to the work.`);
+  }
+  return null;
+}
+
+// Signs fade by one a day; a question left hanging counts as silence.
+export function updateWitnesses(state: SimState, hero: ActorState, events: SimEvent[]): void {
+  const daimon = daimonOf(state);
+  if (daimon.asking && state.step >= daimon.asking.until &&
+      answerDaimon(state, hero, "silence", events)) delete daimon.asking;
+  const day = dayAtStep(state.step);
+  if (daimon.seenDay === day) return;
+  if (daimon.seenDay !== undefined) {
+    for (const seen of Object.values(daimon.seen ?? {})) seen.signs = Math.max(0, seen.signs - (day - daimon.seenDay));
+  }
+  daimon.seenDay = day;
+}
+
+// Somewhere lit or at least home, well away from any predator.
+function wakingPlace(state: SimState, hero: ActorState): { x: number; y: number; name: string } {
+  const wolves = state.entities.filter((e) => e.kind === "predator");
+  const open = (x: number, y: number): boolean =>
+    passable(state.world, Math.floor(x), Math.floor(y)) && wolves.every((w) => Math.hypot(w.x - x, w.y - y) > 8);
+  const places = state.entities.filter((e) => (e.kind === "campfire" && e.lit) || (e.kind === "shelter" && e.hut));
+  places.sort((a, b) => apart(b, hero) - apart(a, hero)); // elsewhere: the farthest first
+  for (const p of places) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      if (open(p.x + dx, p.y + dy)) {
+        return { x: p.x + dx, y: p.y + dy, name: p.kind === "campfire" ? "a fire" : "a hut" };
+      }
+    }
+  }
+  const [x, y] = state.world.start;
+  return { x: x + 0.5, y: y + 0.5, name: "the heart of the village" };
+}
+
+function deed(state: SimState, hero: ActorState, events: SimEvent[]): string {
+  const food = bestFood(hero);
+  if (food && nextFloat(state) < 0.5) {
+    removeItem(hero, food, 1, events, false);
+    hero.needs.hunger = clamp(hero.needs.hunger + 20);
+    return "Food is gone from your pack.";
+  }
+  const mate = companionsOf(state).sort((a, b) => apart(a, hero) - apart(b, hero))[0];
+  if (!mate) return "Your feet are caked in mud.";
+  mate.rel.bond = clamp(mate.rel.bond - 8);
+  mate.rel.grievance = clamp(mate.rel.grievance + 8);
+  return `${mate.name} will not meet your eye. Something harsh was said.`;
+}
+
+// Hold 100: warned, then the night is gone (plan.md, "Breaking point").
+export function updateBreaking(state: SimState, hero: ActorState, events: SimEvent[]): void {
+  const daimon = daimonOf(state);
+  const night = isNightAtStep(state.step);
+  if (daimon.night !== undefined) {
+    if (hero.asleep && night) return;
+    note(events, hero, `You wake by ${daimon.night}`);
+    delete daimon.night;
+    return;
+  }
+  if (daimon.breakAt === undefined) {
+    if (daimon.hold < D.HOLD_MAX - 0.5 || !night || state.heroAutoHold ||
+        dayAtStep(state.step) <= D.SAFE_DAYS) return;
+    daimon.breakAt = state.step + D.BREAK_WARN;
+    note(events, hero, "\"You are tired. Give me the night.\" The world tilts.");
+    return;
+  }
+  if (state.step < daimon.breakAt) return;
+  delete daimon.breakAt;
+  delete daimon.slip;
+  delete daimon.offer;
+  delete daimon.asking;
+  const place = wakingPlace(state, hero);
+  interruptAction(hero, "collapsed", events);
+  clearMovement(hero);
+  hero.order = null;
+  hero.task = null;
+  hero.x = place.x;
+  hero.y = place.y;
+  daimon.night = `${place.name}. ${deed(state, hero, events)}`;
+  daimon.hold = D.BREAK_HOLD;
+  hero.asleep = true;
+  hero.collapseStepsLeft = COLLAPSE_STEPS;
+}

@@ -18,6 +18,7 @@ import { wakeActor } from "./needs.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
+import { toldFriendNear, updateBreaking, updateWitnesses, witnessSlip } from "./daimon-people.ts";
 import { daimonOf, type Daimon } from "./daimon-state.ts";
 
 const LOW = 30; // a need under this is a trouble
@@ -65,6 +66,9 @@ export function updateDaimon(state: SimState, events: SimEvent[]): void {
     delete daimon.slept;
   }
   if (daimon.boost && state.step >= daimon.boost.until) delete daimon.boost;
+  updateWitnesses(state, hero, events);
+  updateBreaking(state, hero, events);
+  if (daimon.breakAt !== undefined || daimon.night !== undefined) return;
   updateOffer(state, daimon, hero, events);
   if (daimon.slip) runSlip(state, daimon, hero, events);
   else maybeSlip(state, daimon, hero, events);
@@ -99,8 +103,12 @@ function updateOffer(state: SimState, daimon: Daimon, hero: ActorState, events: 
     daimon.urgentDay = dayAtStep(state.step);
   }
   daimon.offerAt = state.step + D.OFFER_GAP;
-  daimon.offer = { kind, until: state.step + D.OFFER_RING };
-  say(events, hero, kind === "strength" ? "\"Let me lend you my arms.\"" : "\"Let me look for you.\"");
+  // After a day of being ignored it comes back louder.
+  const loud = daimon.quietUntil !== undefined;
+  delete daimon.quietUntil;
+  daimon.offer = { kind, until: state.step + D.OFFER_RING, ...(loud ? { loud } : {}) };
+  const line = kind === "strength" ? "Let me lend you my arms." : "Let me look for you.";
+  say(events, hero, loud ? `"Do not turn from me. ${line}"` : `"${line}"`);
 }
 
 // What presses on him now; a slip needs at least one.
@@ -138,7 +146,7 @@ function endSlip(state: SimState, daimon: Daimon, hero: ActorState): void {
 function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimEvent[]): void {
   const slip = daimon.slip!;
   if (state.step >= slip.until || hurt(hero) || hero.asleep) return endSlip(state, daimon, hero);
-  const full = D.resistSteps(daimon.hold, helped(state, hero));
+  const full = D.resistSteps(daimon.hold, helped(state, hero)) * (toldFriendNear(state, hero) ? D.TOLD_FACTOR : 1);
   slip.ring = Math.min(1, Math.max(0, slip.ring + (daimon.resisting ? 1 : -1) / full));
   if (slip.ring >= 1 - 1e-9) {
     shiftHold(daimon, D.RESIST_HOLD);
@@ -148,6 +156,7 @@ function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimE
   }
   if (state.step < slip.start) return;
   if (state.step === slip.start) {
+    witnessSlip(state, hero, events);
     wakeActor(hero, events);
     if (slip.kind === "well") {
       interruptAction(hero, "newOrder", events);
@@ -167,7 +176,7 @@ function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimE
 // A fire beside him, or a friend who trusts him, makes resisting easier.
 const helped = (state: SimState, hero: ActorState): boolean =>
   !!nearLitFire(state, hero.x, hero.y) || state.actors.some((a) =>
-    a !== hero && !a.dead && a.rel.bond >= 60 && Math.hypot(a.x - hero.x, a.y - hero.y) <= 3);
+    a !== hero && !a.dead && a.rel.bond >= D.FRIEND_BOND && Math.hypot(a.x - hero.x, a.y - hero.y) <= 3);
 
 // Where the daimon may put his feet: never into a predator, a fire or the dark.
 function safeStep(state: SimState, hero: ActorState, dx: number, dy: number): boolean {

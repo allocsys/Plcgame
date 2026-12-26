@@ -10,6 +10,7 @@ import type { Branch } from "../rules/branches.ts";
 import type { RivalAction } from "../rules/rival.ts";
 import type { PurgerAction } from "../rules/purger.ts";
 import type { Difficulty } from "../rules/difficulty.ts";
+import type { DaimonAnswer } from "../rules/daimon.ts";
 import type { Perk } from "../rules/levels.ts";
 import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 
@@ -27,6 +28,7 @@ export type Command =
   | { kind: "attack" | "dodge"; actor: ActorId; heavy?: boolean }
   | { kind: "accept"; actor: ActorId } // take the daimon's offer
   | { kind: "resist"; actor: ActorId; held: boolean }
+  | { kind: "answerDaimon"; actor: ActorId; answer: DaimonAnswer } // a companion asks about it
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "drop"; actor: ActorId; item: ItemId }
   | { kind: "equip"; actor: ActorId; item: ItemId }

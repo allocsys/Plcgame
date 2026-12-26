@@ -34,13 +34,35 @@ function markMoving(
 ): void {
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
   x.lineWidth = 2;
+  const at = (i: number, j: number) => {
+    const p = toScreen(v, i, j);
+    const lift = up(rows, Math.floor(i), Math.floor(j));
+    return { x: p.x * cam.zoom + cam.tx, y: (p.y - lift) * cam.zoom + cam.ty };
+  };
+  // The way home: a dotted line to the well.
+  const hero = state.actors[0]!;
+  const well = state.entities.find((e) => e.kind === "site" && e.species === "well");
+  if (well) {
+    const from = at(hero.x, hero.y);
+    const to = at(well.x, well.y);
+    x.strokeStyle = "#e6dbff";
+    x.lineWidth = 4;
+    x.lineCap = "round";
+    x.setLineDash([2, 12]);
+    x.beginPath();
+    x.moveTo(from.x, from.y);
+    x.lineTo(to.x, to.y);
+    x.stroke();
+    x.setLineDash([]);
+    x.lineCap = "butt";
+    x.lineWidth = 2;
+  }
   for (const e of state.entities) {
     if (e.kind !== "animal" && e.kind !== "predator") continue;
-    const p = toScreen(v, e.x, e.y);
-    const lift = up(rows, Math.floor(e.x), Math.floor(e.y));
+    const p = at(e.x, e.y);
     x.strokeStyle = e.kind === "predator" ? "#ff6a5c" : "#b79cff";
     x.beginPath();
-    x.ellipse(p.x * cam.zoom + cam.tx, (p.y - lift) * cam.zoom + cam.ty, 14 * cam.zoom, 7 * cam.zoom, 0, 0, Math.PI * 2);
+    x.ellipse(p.x, p.y, 14 * cam.zoom, 7 * cam.zoom, 0, 0, Math.PI * 2);
     x.stroke();
   }
 }
