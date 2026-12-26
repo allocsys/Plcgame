@@ -294,6 +294,8 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 
 **RW-8 carriers (design):** the thread spreads by itself from level 3, by company and bond, as built (`rules/infection.ts`). A carrier is where the daimon goes when you die: no leap panel, half the shock. Cost: xp comes slower and each gift strains 15% more per carrier. Tells are a quarter as frequent as before and count as signs, up to the two that start a hunt. The hunter and the rival's host are never seeded. The People sheet marks a carrier. No nudging of carriers in new play; the hive stays parked.
 
+**RW-8 dog host (design):** the dog takes the thread as built. A carrier dog is the lifeboat on death, and can be sent on errands from the People sheet (focus cost as built). He only reports what he finds; he does not move the player.
+
 ## 13. Rules for the work
 
 - Sim changes are deterministic; steps never get longer.

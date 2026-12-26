@@ -144,7 +144,8 @@ function finishErrand(state: SimState, entity: EntityState, events: SimEvent[]):
     return;
   }
   note(events, host, `${state.dog.name} stops short and points at the ${String(found.kind)}.`);
-  if (thread.inside || !host || host.dead || host.asleep) return;
+  // In new play the player is the host: a note is all he gets.
+  if (state.newPlay || thread.inside || !host || host.dead || host.asleep) return;
   const mind = host.mind;
   if (mind.pending || mind.discovery.open !== null) return;
   const act: NudgeAct = { t: "do", target: found.id, action: null };

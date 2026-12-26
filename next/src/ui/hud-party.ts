@@ -10,6 +10,8 @@
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { dogModel } from "./model.ts";
+import { dogModel as errandModel } from "./dog-model.ts";
+import { renderDogModel } from "./hud-voice-dog.ts";
 import { STANCE_LABEL, renderRoster } from "./hud-party-roster.ts";
 import type { PartyFocus, PartyView } from "./hud-party-roster.ts";
 import {
@@ -88,7 +90,7 @@ export function partySheetSignature(state: SimState): string {
   }));
   return JSON.stringify([
     partySheetModel(state), companions,
-    candidateModel(state), newcomerModel(state), dogModel(state),
+    candidateModel(state), newcomerModel(state), dogModel(state), errandModel(state),
     hero ? Object.values(hero.inv).reduce((n, c) => n + c, 0) : 0,
     hero?.water.clean ?? 0,
   ]);
@@ -188,6 +190,8 @@ export function renderPartySheet(
       body.append(div);
     }
   }
+  const errand = errandModel(state);
+  if (state.newPlay && errand.visible) renderDogModel(body, errand, onCommand, rowButton);
   if (!companions.length && !newcomer && !candidates.length && !dog) {
     body.append(el("p", "hud-empty", "Just you, for now."));
   }
