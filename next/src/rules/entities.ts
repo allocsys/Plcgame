@@ -23,7 +23,7 @@ export type EntityKind =
   | "tree" | "bush" | "rocks" | "water" | "swamp" | "campfire" | "item" | "animal"
   | "trap" | "dog" | "predator"
   // Buildings and exploration sites (S6-T1).
-  | "shelter" | "rack" | "storage" | "firepit" | "lookout" | "garden" | "bench" | "kiln" | "wellhouse" | "mill"
+  | "shelter" | "rack" | "storage" | "firepit" | "lookout" | "garden" | "bench" | "kiln" | "wellhouse" | "mill" | "wall" | "gate" | "forge"
   | "site";
 
 // Stock capacity and regrowth (old ticks per unit back), per act.

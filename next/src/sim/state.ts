@@ -70,7 +70,7 @@ export interface NewcomerState {
 }
 
 export interface WorldState {
-  width: number; height: number; tiles: string[]; start: [number, number];
+  width: number; height: number; tiles: string[]; start: [number, number]; walls?: Record<string, "wall" | "gate">;
 }
 // The barge trip (sim/trip.ts): the map not in play waits here.
 export interface PlaceState {

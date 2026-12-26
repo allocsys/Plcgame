@@ -17,8 +17,8 @@ export function applyPackCommand(
   switch (command.kind) {
     case "perk": return applyPerk(state, actor, command.perk, events);
     case "demolish": return applyDemolish(state, actor, command.target, events);
-    case "give": return applyGive(state, actor, command.item, command.to, events);
-    case "drop": return applyDrop(state, actor, command.item, events);
+    case "give": return applyGive(state, actor, command.item, command.to, events, command.count);
+    case "drop": return applyDrop(state, actor, command.item, events, command.count);
     case "chestPut": case "chestTake": return applyChest(state, actor, command, events);
     default: return applyPot(state, actor, command, events);
   }

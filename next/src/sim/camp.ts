@@ -53,7 +53,7 @@ export function benchNear(state: SimState, actor: ActorState): EntityState | nul
 // Research stations (plan.md 18, new play): standing by a workbench (tier 1)
 // or the smithy (tier 2) once teaches the host its recipes for good.
 const learnedAt = (state: SimState, actor: ActorState, tier: number): boolean =>
-  state.newPlay === true && actor === state.actors[0] && (state.learnedTier ?? 0) >= tier;
+  state.newPlay === true && actor.id === state.actors[0]?.id && (state.learnedTier ?? 0) >= tier;
 export const benchReady = (state: SimState, actor: ActorState): boolean =>
   learnedAt(state, actor, 1) || benchNear(state, actor) !== null;
 export const smithReady = (state: SimState, actor: ActorState): boolean =>
@@ -76,7 +76,7 @@ export function kilnNear(state: SimState, actor: ActorState): EntityState | null
 export const SMITH_WORK: ReadonlySet<string> = new Set(["iron", "ironaxe", "ironknife", "ironpick", "plough", "clock", "press"]);
 export const SMITH_REFUSAL = "Iron needs a smith: take ore and wood upriver to the smithy.";
 export function smithNear(state: SimState, actor: ActorState): boolean {
-  return state.entities.some((e) => e.kind === "shelter" && e.species === "forge" &&
+  return state.entities.some((e) => (e.kind === "forge" || (e.kind === "shelter" && e.species === "forge")) &&
     Math.abs(e.x - actor.x) + Math.abs(e.y - actor.y) <= 3);
 }
 export function millNear(state: SimState, actor: ActorState): EntityState | null {

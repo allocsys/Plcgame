@@ -4,19 +4,19 @@
 
 import {
   PLANT_BERRIES, STORE_CAP, TENT_EXPAND, TENT_INSULATE,
-  buildMissing, buildingDef, canPayBuild,
+  buildMissing, buildingDef, canPayBuild, NEW_PLAY_BUILDS, WELL_SPACING,
 } from "../rules/buildings.ts";
 import { FIRE_LEVELS } from "../rules/fire.ts";
 import { FOOD } from "../rules/items.ts";
 import { siteDef } from "../rules/sites.ts";
 import { repairCost, toolDef, toolUses } from "../rules/tools.ts";
 import {
-  benchNear, buildingNear, buildingOnTile, buildingsOf, coverFor,
+  benchNear, benchReady, buildingNear, buildingOnTile, buildingsOf, coverFor,
   storedCount,
 } from "./camp.ts";
 import { tileCodeAt } from "./context.ts";
 import { garmentState, repairTarget } from "./effects-craft.ts";
-import { nearWell } from "./cool-store.ts";
+import { nearWell, wellCount, wellWithin } from "./cool-store.ts";
 import { cropWord, sowsGrain } from "./grain.ts";
 import { countOf } from "./inventory.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
@@ -32,7 +32,7 @@ function targetOf(
   return target?.kind === kind ? target : null;
 }
 
-export const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "chest", "cookpot"];
+export const PLAIN_BUILDS = ["shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "chest", "cookpot", "wall", "gate", "well", "forge"];
 
 export function validateBuildAction(
   state: SimState,
@@ -42,7 +42,7 @@ export function validateBuildAction(
   item: string | null,
 ): string | null | undefined {
   if (PLAIN_BUILDS.includes(actionId)) {
-    if ((actionId === "chest" || actionId === "cookpot") && !state.newPlay) return "You do not know how to build that.";
+    if (NEW_PLAY_BUILDS.includes(actionId) && !state.newPlay) return "You do not know how to build that.";
     const def = buildingDef(actionId) as NonNullable<ReturnType<typeof buildingDef>>;
     const i = Math.floor(actor.x);
     const j = Math.floor(actor.y);
@@ -64,6 +64,11 @@ export function validateBuildAction(
     if (actionId === "wellhouse" && !nearWell(state, actor)) {
       return "A well-house goes beside the well: stand within a few steps of it.";
     }
+    if (actionId === "well" && wellWithin(state, actor, WELL_SPACING)) {
+      return "There is a well close by already.";
+    }
+    if (actionId === "well" && wellCount(state) >= def.max) return "The ground will not feed another well.";
+    if (actionId === "forge" && !benchReady(state, actor)) return "A forge takes workbench know-how: stand by a workbench once.";
     const missing = buildMissing(actor.inv, def.make);
     if (missing.length) {
       return `You need ${missingText(missing)} for a ${def.name} (planks pay for wood, bricks for stones, rope for leaves).`;

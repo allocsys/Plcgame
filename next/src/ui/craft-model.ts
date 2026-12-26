@@ -119,7 +119,9 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
       cost: { raftpart: 2, rope: 1 } },
   ];
   if (state.newPlay) buildEntries.push({ recipe: "chest", name: "Chest", cost: BUILDINGS.chest?.make ?? {} },
-    { recipe: "cookpot", name: "Cooking pot", cost: BUILDINGS.cookpot?.make ?? {} });
+    { recipe: "cookpot", name: "Cooking pot", cost: BUILDINGS.cookpot?.make ?? {} },
+    { recipe: "wall", name: "Wall", cost: BUILDINGS.wall?.make ?? {} }, { recipe: "gate", name: "Gate", cost: BUILDINGS.gate?.make ?? {} },
+    { recipe: "well", name: "Well", cost: BUILDINGS.well?.make ?? {} }, { recipe: "forge", name: "Forge", cost: BUILDINGS.forge?.make ?? {} });
   entries.push(...buildEntries);
   for (const site of state.entities) {
     if (site.kind === "site" && site.seen && site.species) {

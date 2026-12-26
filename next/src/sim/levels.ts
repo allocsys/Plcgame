@@ -9,7 +9,7 @@ import type { SimEvent } from "./events.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 const BUILDS = new Set(("shelter rack hut expand insulate storage firepit hearth lookout garden " +
-  "bench chest cookpot kiln wellhouse mill bed raft enlarge").split(" "));
+  "bench chest cookpot wall gate well forge kiln wellhouse mill bed raft enlarge").split(" "));
 const CRAFTS = new Set(["make", "cook", "fire"]);
 
 export function grantLevelXp(state: SimState, actor: ActorState, xp: number, events: SimEvent[]): void {

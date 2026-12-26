@@ -7,6 +7,7 @@ import { WOOD } from "../rules/fire.ts";
 import { buildingsOf } from "./camp.ts";
 import { notThoughtOf } from "./hunch.ts";
 import type { ActorState, SimState } from "./state.ts";
+import { structureRefusal } from "./structures.ts";
 import { PLAIN_BUILDS } from "./validate-build.ts";
 import { countOf } from "./inventory.ts";
 import { validateAction } from "./validate.ts";
@@ -51,8 +52,10 @@ export function placeReason(
   if (Math.hypot(spot.x - actor.x, spot.y - actor.y) > PLACE_REACH) return "Too far: walk closer.";
   const taken = state.entities.some((e) =>
     // A dead campfire can be lit again where it lies.
-    ((e.kind === "campfire" && (recipe !== "campfire" || e.lit)) || BUILDING_KINDS.includes(e.kind)) &&
+    ((e.kind === "campfire" && (recipe !== "campfire" || e.lit)) || BUILDING_KINDS.includes(e.kind) || e.kind === "site") &&
     Math.floor(e.x) === Math.floor(x) && Math.floor(e.y) === Math.floor(y));
   if (taken) return "Something is already built there.";
+  const barred = structureRefusal(state, recipe, spot, true);
+  if (barred) return barred;
   return validateAction(state, { ...actor, ...spot }, placeAction(recipe), undefined, null);
 }

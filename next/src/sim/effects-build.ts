@@ -4,6 +4,7 @@
 // plant/harvest and acts-craft.js search/repair. Each re-checks
 // its context on completion, as every effect does.
 
+import { finishStructure, structureRefusal } from "./structures.ts";
 import {
   GRAIN_YIELD_SHARE, HOE_BONUS, PLANT_BERRIES, PLOUGH_BONUS, PLANT_GRAIN, STORE_CAP, STORE_RATE, TENT_EXPAND,
   TENT_INSULATE, buildPayment, buildingDef, canPayBuild, gardenYield,
@@ -91,8 +92,11 @@ function buildEffect(kind: string, done: string): ActionEffect {
       return fail(actor, action, events,
         `You need ${costText(def.make)} for a ${def.name} (planks pay for wood, bricks for stones).`);
     }
+    const barred = structureRefusal(state, kind, spot, action.at !== null && action.at !== undefined);
+    if (barred) return fail(actor, action, events, barred);
     payBuild(actor, def.make, events);
-    const entity = makeEntity(allocateId(state), kind, i + 0.5, j + 0.5, code ?? "");
+    const entity = makeEntity(allocateId(state), kind === "well" ? "site" : kind, i + 0.5, j + 0.5, code ?? "");
+    finishStructure(state, kind, entity);
     if (kind === "firepit") entity.level = 1;
     state.entities.push(entity);
     wearBuildTools(actor, kind, events);
@@ -349,6 +353,10 @@ export const BUILD_EFFECTS: Readonly<Record<string, ActionEffect>> = {
   wellhouse: buildEffect("wellhouse", "You raise a stone well-house over the well: a low roof, a lid and a cool cellar beside it."),
   mill: buildEffect("mill", "You set a round quern on a stone bed and fit a wooden crank: a hand mill for the village grain."),
   kiln: buildEffect("kiln", "You stack clay bricks into a squat kiln, with a firebox below and a vent above."),
+  wall: buildEffect("wall", "You set a length of wall."),
+  gate: buildEffect("gate", "You hang a gate that beasts cannot work."),
+  well: buildEffect("well", "You sink a well and line it with stone until the water stands clear."),
+  forge: buildEffect("forge", "You raise a forge: hearth, bellows and a flat stone to strike on."),
   chest: buildEffect("chest", "You peg together a chest with a lid."),
   cookpot: buildEffect("cookpot", "You set a cooking pot on three stones."),
   hut, expand, insulate, hearth, stash, retrieve, plant, harvest, climb,

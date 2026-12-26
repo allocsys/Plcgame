@@ -32,3 +32,7 @@ export function roomFor(inv: Readonly<Record<string, number>>, item: string, slo
   const open = Math.ceil(have / size) * size - have;
   return open + Math.max(0, slots - slotsUsed(inv)) * size;
 }
+
+// How much of a stack a command asks for; anything but a whole number of one or more means all of it.
+export const wanted = (count: unknown): number =>
+  Number.isInteger(count) && (count as number) >= 1 ? (count as number) : Number.POSITIVE_INFINITY;

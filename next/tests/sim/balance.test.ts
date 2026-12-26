@@ -7,7 +7,7 @@
 // mean survival share of waking time in 40%..70%.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runIdleBot, runReferenceBot, summarize } from "../../tools/balance.ts";
+import { runIdleBot, runReferenceBot, runScriptedPlayer, summarize } from "../../tools/balance.ts";
 
 test("balance: idle bot dies on day 2 to 4 (reduced seeds)", () => {
   const idle = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => runIdleBot(seed));
@@ -31,4 +31,10 @@ test("balance: reference bot survives 7 days, 40-70% of waking keeping alive", (
   for (const r of reference) {
     assert.ok(r.wakingSteps > 0 && r.sleepSteps > 0, `seed ${r.seed} slept and woke`);
   }
+});
+
+test("balance: the scripted player plays new play by stick (reduced seeds)", () => {
+  const runs = [1, 2, 3].map((seed) => runScriptedPlayer(seed));
+  // Measured 2026-12-26: 3 of seeds 1-6 last all 7 days, the rest die on day 4.
+  for (const r of runs) assert.ok(r.survived || (r.deathDay ?? 0) >= 3, `seed ${r.seed} died on day ${r.deathDay}`);
 });

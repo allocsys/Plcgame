@@ -1,6 +1,6 @@
 // The wounded boar's charge in new play (plan.md section 5).
 import * as C from "../rules/combat.ts";
-import { passable } from "../rules/terrain.ts";
+import { beastPassable } from "../rules/terrain.ts";
 import { STEP_HZ } from "../rules/time-scale.ts";
 import { interruptAction } from "./actions.ts";
 import type { SimEvent } from "./events.ts";
@@ -31,7 +31,7 @@ function rush(state: SimState, boar: EntityState, events: SimEvent[]): void {
   const stride = C.BOAR_CHARGE_SPEED / STEP_HZ;
   const x = boar.x + Math.cos(boar.heading) * stride;
   const y = boar.y + Math.sin(boar.heading) * stride;
-  if (!passable(state.world, Math.floor(x), Math.floor(y))) return rest(boar);
+  if (!beastPassable(state.world, Math.floor(x), Math.floor(y))) return rest(boar);
   boar.x = x;
   boar.y = y;
   const hero = state.actors[0];
