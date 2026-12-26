@@ -2,6 +2,7 @@
 // RESCUE-1). Called from apply-command.ts; refusals come back as
 // plain reasons.
 
+import { startFirstDay } from "./first-day.ts";
 import { cleanSheet, sheetMaxHp, sheetProblem } from "../rules/character.ts";
 import { BACKGROUNDS } from "../rules/companions.ts";
 import type { SimEvent } from "./events.ts";
@@ -34,5 +35,6 @@ export function applyCreateCharacter(state: SimState, sheetIn: unknown,
   events.push({ type: "note", actor: hero.id,
     text: `${hero.name}, ${sheet.age}, ${sheet.background}, wakes in the village.` });
   startVillage(state, events);
+  startFirstDay(state);
   return null;
 }

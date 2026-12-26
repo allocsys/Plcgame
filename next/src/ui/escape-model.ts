@@ -2,7 +2,7 @@
 // state for the HUD — the ship reading, the barge
 // and its odds, milestones
 // (hero mood moved to mood-model.ts, the creation sheet to
-// character-model.ts). The HUD only renders
+// character creation). The HUD only renders
 // these and sends commands back.
 
 import { MILESTONE_ORDER, nextMilestones } from "../rules/dreams.ts";
