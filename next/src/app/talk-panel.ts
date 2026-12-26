@@ -37,7 +37,9 @@ export function createTalkPanel(root: HTMLElement, hooks: TalkPanelHooks) {
     if (!hero || hero.dead || !mate || mate.dead || mate.fate === "deserted" || !near(hero, mate)) return close();
     const told = !!state.daimon?.seen?.[mate.id]?.told;
     const canTell = !told && mate.rel.bond >= FRIEND_BOND;
-    const key = JSON.stringify([mate.id, mate.stance, mate.counter, canTell]);
+    const rival = state.parasite.rival;
+    const other = rival.host === mate.id && !rival.gone && rival.known;
+    const key = JSON.stringify([mate.id, mate.stance, mate.counter, canTell, other, rival.asked]);
     if (key === shown) return;
     shown = key;
     const id = mate.id;
@@ -59,6 +61,9 @@ export function createTalkPanel(root: HTMLElement, hooks: TalkPanelHooks) {
       ask("Ask for food", { kind: "propose", actor: id, proposal: "share" }));
     if (canTell) items.push(ask("Tell them about the voice",
       { kind: "answerDaimon", actor: hero.id, answer: "truth", to: id }));
+    if (other && !rival.asked) items.push(ask("Ask what's wrong", { kind: "rival", action: "ask" }));
+    if (other && rival.asked) items.push(ask("Rite at the well (2 food)", { kind: "rival", action: "rite" }),
+      ask("Let your daimon take it", { kind: "rival", action: "feed" }));
     const away = button("Send away", () => {
       if (away.dataset.armed) { hooks.send({ kind: "dismiss", actor: id }); close(); return; }
       away.dataset.armed = "1";

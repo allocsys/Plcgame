@@ -25,6 +25,7 @@ import { updateFeeding } from "./feeding.ts";
 import { updateDebt } from "./debt.ts";
 import { updateHive } from "./hive.ts";
 import { updateRival } from "./rival.ts";
+import { updateSecondVoice } from "./second-voice.ts";
 import { updatePurger } from "./purger.ts";
 import { updateLesson } from "./onboarding.ts";
 import { updateFirstDay } from "./first-day.ts";
@@ -106,6 +107,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   if (!state.newPlay) updateHive(state); // linked carriers share strain once a game hour (P7f-2)
   if (!state.newPlay) updateDebt(state, events); // a host who knows the voice may ask it for an answer (P7e-3b)
   updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
+  if (state.newPlay) updateSecondVoice(state, events); // the rival in one of the party (RW-8)
   if (!state.newPlay) updateRival(state, events); // another voice, if the player allowed it (P7g-1)
   if (!state.newPlay) updatePurger(state, events); // a keen companion hunts the carriers (P7g-2)
   if (!state.newPlay) updateCrossroads(state, events); // he leans to the worse choice (FEEL-CHOICE)

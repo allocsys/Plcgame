@@ -34,7 +34,7 @@ export const DRIVEN_MAX = 8; // hosts it remembers having been driven from
 export const RIVAL_STANCES = ["none", "cooperate", "outcompete"] as const;
 export type RivalStance = (typeof RIVAL_STANCES)[number];
 
-export const RIVAL_ACTIONS = ["on", "off", "cooperate", "outcompete", "expel", "absorb"] as const;
+export const RIVAL_ACTIONS = ["on", "off", "cooperate", "outcompete", "expel", "absorb", "ask", "rite", "feed"] as const;
 export type RivalAction = (typeof RIVAL_ACTIONS)[number];
 export const isRivalAction = (value: unknown): value is RivalAction =>
   typeof value === "string" && (RIVAL_ACTIONS as readonly string[]).includes(value);
@@ -84,6 +84,12 @@ export interface RivalState {
   driven: number[]; // hosts it was forced out of
   agenda: RivalAgenda | null; // what it wants, set when the world starts it (ERA-R)
   declined: boolean; // the player sent it away: the world does not start it again
+  // New play (sim/second-voice.ts).
+  clues?: number;
+  asked?: boolean;
+  clueDay?: number;
+  uneaseDay?: number;
+  deedDay?: number;
 }
 
 export function startRival(): RivalState {
@@ -114,6 +120,11 @@ export function cleanRival(value: unknown): RivalState {
       : [],
     agenda: on && isRivalAgenda(raw.agenda) ? raw.agenda : null,
     declined: raw.declined === true,
+    ...(typeof raw.clues === "number" ? { clues: raw.clues } : {}),
+    ...(raw.asked === true ? { asked: true } : {}),
+    ...(typeof raw.clueDay === "number" ? { clueDay: raw.clueDay } : {}),
+    ...(typeof raw.uneaseDay === "number" ? { uneaseDay: raw.uneaseDay } : {}),
+    ...(typeof raw.deedDay === "number" ? { deedDay: raw.deedDay } : {}),
   };
 }
 
