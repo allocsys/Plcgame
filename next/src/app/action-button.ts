@@ -18,6 +18,13 @@ export interface ActionButtonHooks {
 // button still does the true thing).
 const ITS_WORDS = ["Rest. Let me.", "Leave it", "Not for you", "Come away"];
 
+// A press this close to the end of an action waits for it (plan.md 4).
+const QUEUE_STEPS = 20;
+const endingSoon = (state: SimState): boolean => {
+  const action = state.actors[0]?.action;
+  return !!action && action.totalSteps - action.progressSteps <= QUEUE_STEPS;
+};
+
 export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) {
   const button = document.createElement("button");
   const ring = document.createElement("div");
@@ -29,10 +36,12 @@ export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) 
   let target: Target | null = null;
   let tapped: number | null = null;
   let held = false;
+  let queued = false;
 
   const press = (): void => {
     if (!target) return;
     if (target.reason) hooks.refuse(target.reason);
+    else if (endingSoon(hooks.state())) queued = true;
     else hooks.act(target);
   };
   const release = (): void => { held = false; };
@@ -77,7 +86,10 @@ export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) 
       ring.style.left = `${p.x * frame.cam.zoom + frame.cam.tx}px`;
       ring.style.top = `${(p.y - lift) * frame.cam.zoom + frame.cam.ty}px`;
       // Held: start the next one once he is idle.
-      if (held && !hero.order && !hero.action && !target.reason) hooks.act(target);
+      if ((held || queued) && !hero.order && !hero.action && !target.reason) {
+        queued = false;
+        hooks.act(target);
+      }
     },
   };
 }

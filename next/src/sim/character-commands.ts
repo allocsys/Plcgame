@@ -15,7 +15,7 @@ import { startVillage } from "./village-start.ts";
 // age, background (with its starting XP), traits, stats and
 // the max HP they imply.
 export function applyCreateCharacter(state: SimState, sheetIn: unknown,
-  events: SimEvent[]): string | null {
+  events: SimEvent[], voice?: unknown): string | null {
   const hero = heroOf(state);
   if (!hero) return "No hero to create.";
   if (state.step > 0 || state.actors.length > 1) {
@@ -32,6 +32,8 @@ export function applyCreateCharacter(state: SimState, sheetIn: unknown,
   hero.skillXp = { ...(BACKGROUNDS[sheet.background]?.xp ?? {}) };
   hero.needs.maxHp = sheetMaxHp(sheet);
   hero.needs.hp = hero.needs.maxHp;
+  const name = typeof voice === "string" ? voice.trim().slice(0, 30) : "";
+  if (name) state.daimonName = name;
   events.push({ type: "note", actor: hero.id,
     text: `${hero.name}, ${sheet.age}, ${sheet.background}, wakes in the village.` });
   startVillage(state, events);

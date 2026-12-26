@@ -87,7 +87,8 @@ function updateOffer(state: SimState, daimon: Daimon, hero: ActorState, events: 
   delete daimon.quietUntil;
   daimon.offer = { kind, until: state.step + D.OFFER_RING, ...(loud ? { loud } : {}) };
   const line = OFFER_LINES[kind];
-  say(events, hero, loud ? `"Do not turn from me. ${line}"` : `"${line}"`);
+  const who = state.daimonName ? `${state.daimonName}: ` : "";
+  say(events, hero, who + (loud ? `"Do not turn from me. ${line}"` : `"${line}"`));
 }
 
 // What presses on him now; a slip needs at least one.

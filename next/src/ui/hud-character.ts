@@ -11,7 +11,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 export function createCreationSheet(
-  onDone: (name: string) => void,
+  onDone: (name: string, voice: string) => void,
 ): { element: HTMLElement; show(): void } {
   const root = el("div", "hud-create");
   root.hidden = true;
@@ -20,12 +20,17 @@ export function createCreationSheet(
   name.placeholder = "Name";
   name.maxLength = 30;
   name.setAttribute("aria-label", "Character name");
+  const voice = el("input", "hud-seed");
+  voice.placeholder = "Name the voice";
+  voice.maxLength = 30;
+  voice.setAttribute("aria-label", "Daimon name");
   const begin = el("button", "hud-row-btn", "Begin");
   begin.type = "button";
-  const done = (): void => { root.hidden = true; onDone(name.value); };
+  const done = (): void => { root.hidden = true; onDone(name.value, voice.value); };
   begin.addEventListener("click", done);
   name.addEventListener("keydown", (e) => { if (e.key === "Enter") done(); });
-  card.append(el("h2", "hud-end-title", "Whose head do you live in?"), name, begin);
+  voice.addEventListener("keydown", (e) => { if (e.key === "Enter") done(); });
+  card.append(el("h2", "hud-end-title", "Whose head do you live in?"), name, voice, begin);
   root.append(card);
   return { element: root, show(): void { root.hidden = false; } };
 }

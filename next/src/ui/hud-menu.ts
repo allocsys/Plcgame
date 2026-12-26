@@ -15,6 +15,7 @@ export interface MenuCallbacks {
   onNewGame(seed: number | null): void;
   backupAvailable?(): boolean;
   onRestore?(): void;
+  prefRows?(): { text: string; flip(): void }[];
   soundMuted?(): boolean;
   onMute?(muted: boolean): void;
   directorConfig(): DirectorConfig;
@@ -70,6 +71,11 @@ export function renderMenuSheet(
     soundRow.append(el("span", "hud-row-main", muted ? "Sound is off" : "Sound is on"),
       rowButton(muted ? "Unmute" : "Mute", () => cb.onMute?.(!muted)));
     body.append(soundRow);
+  }
+  for (const pref of cb.prefRows?.() ?? []) {
+    const row = el("div", "hud-row");
+    row.append(el("span", "hud-row-main", pref.text), rowButton("Change", () => pref.flip()));
+    body.append(row);
   }
   if (cb.backupAvailable?.()) {
     const backupRow = el("div", "hud-row");

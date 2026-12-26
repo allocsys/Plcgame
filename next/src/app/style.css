@@ -115,3 +115,6 @@ textarea {
 .slot-bar small { display: block; margin-top: -6px; text-align: right; font: 700 11px "Alegreya Sans", sans-serif; }
 body:has(.slot-bar) .hud-action { bottom: calc(env(safe-area-inset-bottom) + 114px); }
 body:has(.slot-bar) .hud-sheet { z-index: 7; }
+
+.lefty .main-action, .lefty .fight-bar { right: auto; left: 12px; }
+.lefty .daimon-button, .lefty .sneak-toggle, .lefty .daimon-want, .lefty .daimon-rite { left: auto; right: 12px; }

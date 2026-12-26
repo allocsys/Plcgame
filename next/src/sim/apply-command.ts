@@ -388,7 +388,7 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       }
       const reason = command.kind === "launchRaft"
         ? applyLaunch(state, actor, events)
-        : applyCreateCharacter(state, command.sheet, events);
+        : applyCreateCharacter(state, command.sheet, events, command.voice);
       if (reason) reject(events, command, reason);
       return;
     }

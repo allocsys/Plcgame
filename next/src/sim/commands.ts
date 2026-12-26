@@ -124,7 +124,7 @@ export type Command =
   // Escape + creation (S6-T1 part B): launch asks consent and
   // carries the boarding choice; createCharacter is new-game only.
   | { kind: "launchRaft"; actor: ActorId }
-  | { kind: "createCharacter"; actor: ActorId; sheet: CharacterSheet };
+  | { kind: "createCharacter"; actor: ActorId; sheet: CharacterSheet; voice?: string };
 
 export type CommandKind = Command["kind"];
 

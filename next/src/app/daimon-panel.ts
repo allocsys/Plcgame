@@ -122,7 +122,7 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
       if (!slip) held = false; // the sim has already let go
       want.hidden = !daimon?.want;
       if (daimon?.want) {
-        const text = `It wants: ${wantText(state, daimon.want)}`;
+        const text = `${state.daimonName ?? "It"} wants: ${wantText(state, daimon.want)}`;
         if (want.textContent !== text) want.textContent = text;
       }
       rite.hidden = !hero || !!slip || !!offer || riteReason(state, hero) !== null;
