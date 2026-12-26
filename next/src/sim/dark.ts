@@ -23,16 +23,19 @@ export function updateDark(state: SimState, events: SimEvent[]): void {
     delete state.darkSteps;
     return;
   }
+  // Making a light is never cut short: it takes longer than the grace,
+  // so an interrupted hero could never get one going again.
+  const lighting = hero.action?.actionId === "fire" || hero.action?.actionId === "light";
   const steps = (state.darkSteps ?? 0) + 1;
   state.darkSteps = steps;
   if (steps === 1) {
-    wakeForDanger(state, hero.id, events);
+    if (!lighting) wakeForDanger(state, hero.id, events);
     events.push({ type: "note", actor: hero.id,
       text: "It is pitch dark and something is moving close. Get to a light, now!" });
     return;
   }
   if ((steps - 1) % DARK_GRACE_STEPS !== 0) return;
-  wakeForDanger(state, hero.id, events);
+  if (!lighting) wakeForDanger(state, hero.id, events);
   hero.needs.hp = Math.max(0, hero.needs.hp - hero.needs.maxHp * DARK_SHARE);
   if (hero.injury < 3) hero.injury += 1;
   if (hero.needs.hp <= 0) hero.deathCause = "dark";

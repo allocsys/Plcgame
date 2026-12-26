@@ -57,3 +57,13 @@ test("the night picture lights the hero a little, more with a torch", () => {
   const torch = lightsFor(state, at).at(-1)!;
   assert.ok(torch.r > bare.r && torch.strength > bare.strength);
 });
+
+test("an attack in the dark hurts but does not stop a fire being lit", () => {
+  const state = atNight();
+  const hero = state.actors[0]!;
+  const hp = hero.needs.hp;
+  hero.action = { actionId: "fire", targetId: null, item: null, progressSteps: 0, totalSteps: 101, keepProgress: false };
+  for (let i = 0; i <= DARK_GRACE_STEPS; i++) updateDark(state, []);
+  assert.ok(hero.needs.hp < hp);
+  assert.equal(hero.action?.actionId, "fire");
+});
