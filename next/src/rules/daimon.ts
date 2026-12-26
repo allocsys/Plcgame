@@ -36,7 +36,16 @@ export const REFUSALS_TO_QUIET = 3;
 export const QUIET_STEPS = STEPS_PER_DAY;
 export const URGENT_HP_SHARE = 0.3;
 
-export type SlipKind = "drift" | "well" | "help";
+// Takeovers (plan.md, "Takeover"): of the legs, of the senses, of the words.
+export type ActionSlip = "drift" | "well" | "help";
+export type FeelingSlip = "sly" | "warm" | "rot";
+export type SlipKind = ActionSlip | FeelingSlip | "words";
+export const FEELINGS: readonly FeelingSlip[] = ["sly", "warm", "rot"];
+export const isFeeling = (kind: SlipKind): kind is FeelingSlip => (FEELINGS as readonly string[]).includes(kind);
+export const isActionSlip = (kind: SlipKind): kind is ActionSlip => !isFeeling(kind) && kind !== "words";
+export const FEELING_LENGTH = { shortest: seconds(20), longest: seconds(40) };
+export const WORDS_LENGTH = seconds(20);
+export const COMFORT_STEPS = seconds(5); // by a fire or a friend a feeling fades by itself
 export const RESIST_HOLD = -4;
 export const RESIST_STRAIN = 15;
 export const WARN_STEPS = seconds(1.5); // at least 1 s of warning (fairness 1)
@@ -49,10 +58,12 @@ export const FIRE_BERTH = 0.8;
 
 export interface SlipBand { longest: number; gap: number }
 
-// Slips start at hold 50. Under that there are only offers (feelings are RW-5).
+// Under hold 25 there are only offers; to 49 only feelings (longest is the
+// longest slip of the legs, 0 for none).
 export function slipBand(hold: number): SlipBand | null {
   if (hold >= 75) return { longest: seconds(8), gap: hours(3) };
   if (hold >= 50) return { longest: seconds(3), gap: hours(6) };
+  if (hold >= 25) return { longest: 0, gap: hours(12) };
   return null;
 }
 export const SHORTEST_SLIP = seconds(2);
