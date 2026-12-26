@@ -35,6 +35,8 @@ import { attachInput } from "./input.ts";
 import { attachKeys, createStick, inStickZone } from "./controls.ts";
 import { createActionButton } from "./action-button.ts";
 import { createFightButtons } from "./fight-buttons.ts";
+import { attachHotkeys } from "./hotkeys.ts";
+import { createSlotBar } from "./slot-bar.ts";
 import { createSneakButton } from "./sneak-button.ts";
 import { createDaimonPanel } from "./daimon-panel.ts";
 import { createTalkPanel } from "./talk-panel.ts";
@@ -207,6 +209,14 @@ async function main(): Promise<void> {
   const pots = direct ? createPotPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const talk = direct ? createTalkPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const perks = direct ? createPerkPanel(hudRoot, { state: () => state, send }) : null;
+  const slotBar = direct ? createSlotBar(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t), actorAt: (p) => pickActor(p) }) : null;
+  if (direct) attachHotkeys(hud, {
+    nextTarget: () => actionButton?.next(),
+    closePanels: () => {
+      talk?.close();
+      return [placing?.dismiss(), chests?.dismiss(), pots?.dismiss()].some(Boolean);
+    },
+  });
   const openWheelAt = (point: Point): void => {
     const actorId = pickActor(point);
     const entityId = actorId === null ? pickEntity(point) : null;
@@ -298,7 +308,7 @@ async function main(): Promise<void> {
       followScale,
       time: nowMs / 1000,
     });
-    if (lastFrame) { fight?.update(); sneak?.update(); daimon?.update(); actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); talk?.update(); perks?.update(); }
+    if (lastFrame) { fight?.update(); sneak?.update(); slotBar?.update(); daimon?.update(); actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); talk?.update(); perks?.update(); }
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
     minRatio = Math.min(minRatio, renderer.ratio);

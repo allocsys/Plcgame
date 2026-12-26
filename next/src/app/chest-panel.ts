@@ -72,5 +72,11 @@ export function createChestPanel(root: HTMLElement, hooks: ChestPanelHooks) {
       return true;
     },
     update,
+    // True when it was open.
+    dismiss(): boolean {
+      const was = open !== null;
+      close();
+      return was;
+    },
   };
 }

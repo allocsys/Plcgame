@@ -6,7 +6,7 @@ import { up } from "../render/paint.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import type { SimState } from "../sim/state.ts";
 import { distortion } from "../sim/daimon-state.ts";
-import { pickTarget, type Target } from "./target.ts";
+import { pickTarget, targetIds, type Target } from "./target.ts";
 
 export interface ActionButtonHooks {
   state(): SimState;
@@ -54,6 +54,10 @@ export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) 
 
   return {
     tap(entityId: number): void { tapped = entityId; },
+    next(): void {
+      const ids = targetIds(hooks.state());
+      tapped = ids[(ids.indexOf(target?.id ?? -1) + 1) % ids.length] ?? null;
+    },
     // Once a frame: the camera moves, so the ring does too.
     update(frame: FrameInfo): void {
       const state = hooks.state();

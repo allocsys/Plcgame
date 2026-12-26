@@ -51,6 +51,11 @@ export function createPlacing(root: HTMLElement, hooks: PlacingHooks) {
 
   return {
     get active(): boolean { return recipe !== null; },
+    dismiss(): boolean {
+      const was = recipe !== null;
+      stop();
+      return was;
+    },
     begin(next: string): void {
       const hero = hooks.state().actors[0];
       if (!hero) return;

@@ -32,6 +32,7 @@ export type Command =
   | { kind: "answerDaimon"; actor: ActorId; answer: DaimonAnswer; to?: ActorId } // asked, or (to) told unasked
   | { kind: "use"; actor: ActorId; item: ItemId }
   | { kind: "drop"; actor: ActorId; item: ItemId }
+  | { kind: "give"; actor: ActorId; item: ItemId; to: ActorId }
   | { kind: "equip"; actor: ActorId; item: ItemId }
   | { kind: "craft"; actor: ActorId; recipe: RecipeId }
   | { kind: "sleep"; actor: ActorId }
