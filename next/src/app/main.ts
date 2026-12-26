@@ -33,6 +33,7 @@ import { createPace, noteAlerts, paceScale } from "../sim/pace.ts";
 import { createPaceControl } from "../ui/hud-pace.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
+import { enterNewPlay } from "../sim/enter-play.ts";
 import { step } from "../sim/step.ts";
 import { startHeroAutonomy } from "../sim/party-decide.ts";
 import { attachInput } from "./input.ts";
@@ -78,15 +79,14 @@ async function main(): Promise<void> {
   const boot = await bootFromParams(platform.storage, params, inScenario);
   const state: SimState = boot.state;
   // Hero idle autonomy (#8) is for real games; scripted/perf scenarios keep a passive hero.
-  // Direct control preview (plan.md RW-1): the player is the hero.
+  // Direct control (plan.md RW-1, on by default since RW-7): the player is the hero.
   if (!inScenario && params.get("play") === "new") state.newPlay = true;
+  if (!inScenario) enterNewPlay(state);
   const direct = !inScenario && state.newPlay === true;
   if (direct) state.heroAuto = false;
   else if (!inScenario) startHeroAutonomy(state);
   await loadMute(platform.storage, platform.audio);
-  const loadNotice = boot.notice;
-  const saveBlocked = boot.saveBlocked;
-  const freshGame = boot.freshGame; // creation sheet on a new island (S6-T1 part B)
+  const { notice: loadNotice, saveBlocked, freshGame } = boot; // freshGame: creation sheet (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
   const queue = createCommandQueue(); const renderer = new Renderer(canvas);
   // Player input on the host is a thought, not an order (P3, nudge-input.ts).
@@ -203,8 +203,7 @@ async function main(): Promise<void> {
   const resize = (): void =>
     renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
   resize();
-  window.addEventListener("resize", resize);
-  window.addEventListener("orientationchange", resize);
+  for (const type of ["resize", "orientationchange"]) window.addEventListener(type, resize);
 
   const steer = (dx: number, dy: number, run: boolean): void => {
     if (state.parasite.adrift) return;

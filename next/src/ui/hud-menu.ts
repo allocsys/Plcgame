@@ -84,7 +84,7 @@ export function renderMenuSheet(
   if (cb.onNewPlay) {
     const on = state.newPlay === true;
     const playRow = el("div", "hud-row");
-    playRow.append(el("span", "hud-row-main", `New play (preview): ${on ? "on, you steer him" : "off"}`),
+    playRow.append(el("span", "hud-row-main", `Direct control: ${on ? "on, you steer him" : "off (old style, going away)"}`),
       rowButton(on ? "Turn off" : "Turn on", () => cb.onNewPlay?.(!on)));
     body.append(playRow);
   }
@@ -96,8 +96,9 @@ export function renderMenuSheet(
       () => cb.onCommand({ kind: "difficulty", level: option.level }), option.active));
   }
   body.append(diffRow);
-  body.append(el("p", "hud-empty",
-    "Tap a person or thing for its wheel. Drag to look around, pinch to zoom. Menus never pause the world."));
+  body.append(el("p", "hud-empty", state.newPlay
+    ? "Drag the lower left to walk. Tap a thing to use it, a person to talk. Pinch to zoom. Menus never pause the world."
+    : "Tap a person or thing for its wheel. Drag to look around, pinch to zoom. Menus never pause the world."));
   body.append(el("p", "hud-empty", "Saves from the old turn-based game don't carry over."));
   renderAiSettings(body, cb.directorConfig(), (config) => {
     cb.onDirectorConfig(config);

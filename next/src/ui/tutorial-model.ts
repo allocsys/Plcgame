@@ -21,7 +21,7 @@ export interface TutorialModel {
 export function tutorialModel(state: SimState): TutorialModel {
   const p = state.parasite;
   const hero = state.actors[0];
-  if (!p.guided || !hero || hero.dead || p.adrift !== null) return { step: null, text: "" };
+  if (state.newPlay || !p.guided || !hero || hero.dead || p.adrift !== null) return { step: null, text: "" };
   const step: TutorialStep | null = lessonPending(p.guided, p.taught) ? "plant" : p.tone === null ? "tone" : null;
   return { step, text: step === null ? "" : TUTORIAL_TEXT[step] };
 }

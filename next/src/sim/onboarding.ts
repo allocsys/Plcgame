@@ -14,7 +14,7 @@ export function startGuided(state: SimState): void {
 // Once per step: a hint on the fixed hint steps while the lesson waits.
 export function updateLesson(state: SimState, events: SimEvent[]): void {
   const voice = state.parasite;
-  if (!lessonPending(voice.guided, voice.taught)) return;
+  if (state.newPlay || !lessonPending(voice.guided, voice.taught)) return;
   const hero = state.actors[0];
   if (!hero || hero.dead || voice.adrift) return;
   const at = HINT_STEPS.indexOf(state.step);
