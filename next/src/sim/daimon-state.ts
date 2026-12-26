@@ -1,7 +1,7 @@
 // The daimon's saved state (plan.md section 7). Present only in new play.
 import {
   FLIGHT_SPEED, FRIEND_BOND, FRIEND_HOLD, FRIEND_PER_DAY, FRIEND_STRAIN, HOLD_FLOOR, HOLD_MAX, HOLD_START,
-  type BoostKind, type Daimon, type SparedNeed,
+  type BoostKind, type Daimon, type SparedNeed, type WantKind,
 } from "../rules/daimon.ts";
 import { addStrain } from "../rules/mind.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
@@ -47,7 +47,7 @@ export function cleanDaimon(value: unknown): Daimon | undefined {
   const raw = value as Record<string, unknown>;
   const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
   const daimon: Daimon = { hold: Math.min(HOLD_MAX, Math.max(HOLD_FLOOR, num(raw.hold) ?? HOLD_START)) };
-  for (const key of ["offerAt", "urgentDay", "refused", "quietUntil", "slipAt", "slept", "seenDay", "friendDay", "friendCount"] as const) {
+  for (const key of ["offerAt", "urgentDay", "refused", "quietUntil", "slipAt", "slept", "seenDay", "friendDay", "friendCount", "wantAt", "spiteUntil", "riteDay"] as const) {
     const n = num(raw[key]);
     if (n !== undefined) daimon[key] = n;
   }
@@ -55,6 +55,16 @@ export function cleanDaimon(value: unknown): Daimon | undefined {
   const until = num(spare?.until);
   if (until !== undefined && ["hunger", "thirst", "energy", "warmth"].includes(spare!.need as string)) {
     daimon.spare = { need: spare!.need as SparedNeed, until }; // two game hours is worth keeping
+  }
+  if (raw.freeOffer === true) daimon.freeOffer = true;
+  const want = raw.want as Record<string, unknown> | undefined;
+  const due = num(want?.until);
+  if (due !== undefined && ["cave", "hoard", "shun", "build"].includes(want!.kind as string)) {
+    daimon.want = { kind: want!.kind as WantKind, until: due, ...(want!.broken === true ? { broken: true } : {}) };
+    for (const key of ["who", "had"] as const) {
+      const n = num(want![key]);
+      if (n !== undefined) daimon.want[key] = n;
+    }
   }
   if (typeof raw.night === "string") daimon.night = raw.night;
   if (typeof raw.seen === "object" && raw.seen !== null) {

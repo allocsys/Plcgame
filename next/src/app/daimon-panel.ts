@@ -5,6 +5,7 @@ import { OFFER_RING, type OfferKind } from "../rules/daimon.ts";
 import type { AudioAdapter, HapticsAdapter } from "../platform/types.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { riteReason, wantText } from "../sim/daimon-wants.ts";
 
 const TAKE: Readonly<Record<OfferKind, string>> = {
   strength: "Take its strength", sight: "Take its sight", flight: "Take its legs",
@@ -32,7 +33,16 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
   ask.hidden = true;
   const question = document.createElement("strong");
   ask.append(question);
-  root.append(edge, strain, button, ask);
+  const want = document.createElement("div");
+  want.className = "daimon-want";
+  want.hidden = true;
+  const rite = document.createElement("button");
+  rite.className = "daimon-rite";
+  rite.type = "button";
+  rite.textContent = "Rite at the well (2 food)";
+  rite.hidden = true;
+  rite.addEventListener("click", () => hooks.send({ kind: "rite", actor: actor() }));
+  root.append(edge, strain, button, ask, want, rite);
   let asked = -1;
   let held = false;
   let seen = "";
@@ -108,6 +118,12 @@ export function createDaimonPanel(root: HTMLElement, hooks: DaimonHooks) {
         question.textContent = `${who?.name ?? "Someone"} asks what is happening to you.`;
       }
       if (!slip) held = false; // the sim has already let go
+      want.hidden = !daimon?.want;
+      if (daimon?.want) {
+        const text = `It wants: ${wantText(state, daimon.want)}`;
+        if (want.textContent !== text) want.textContent = text;
+      }
+      rite.hidden = !hero || !!slip || !!offer || riteReason(state, hero) !== null;
       button.hidden = !slip && !offer;
       if (button.hidden) return;
       const label = slip ? "Hold to resist" : TAKE[offer!.kind];

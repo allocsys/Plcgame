@@ -19,6 +19,7 @@ import type { ActorState, EntityState, SimState } from "./state.ts";
 import { toldFriendNear, updateBreaking, updateWitnesses, witnessSlip } from "./daimon-people.ts";
 import { HUNT_RANGE, OFFER_LINES, wantedOffer, wolfNear } from "./daimon-offers.ts";
 import { daimonOf, type Daimon } from "./daimon-state.ts";
+import { spiteful, updateWants } from "./daimon-wants.ts";
 
 const LOW = 30; // a need under this is a trouble
 
@@ -50,6 +51,7 @@ export function updateDaimon(state: SimState, events: SimEvent[]): void {
   if (daimon.spare && state.step >= daimon.spare.until) delete daimon.spare;
   updateWitnesses(state, hero, events);
   updateBreaking(state, hero, events);
+  updateWants(state, hero, events);
   if (daimon.breakAt !== undefined || daimon.night !== undefined) return;
   updateOffer(state, daimon, hero, events);
   if (daimon.slip) runSlip(state, daimon, hero, events);
@@ -90,7 +92,7 @@ function updateOffer(state: SimState, daimon: Daimon, hero: ActorState, events: 
 function troubles(state: SimState, hero: ActorState): number {
   const night = isNightAtStep(state.step);
   const alone = !state.actors.some((a) => a !== hero && !a.dead && Math.hypot(a.x - hero.x, a.y - hero.y) <= 5);
-  return [hero.needs.energy < LOW, hero.needs.hunger < LOW, !!wolfNear(state, hero, HUNT_RANGE), night, alone]
+  return [hero.needs.energy < LOW, hero.needs.hunger < LOW, !!wolfNear(state, hero, HUNT_RANGE), night, alone, spiteful(state)]
     .filter(Boolean).length;
 }
 
