@@ -17,3 +17,8 @@ export function coolShare(state: SimState, actor: ActorState): number {
     Math.hypot(e.x - actor.x, e.y - actor.y) <= COOL_RANGE);
   return cool ? COOL_AGE_SHARE : 1;
 }
+
+const isWell = (e: { kind: string; species?: string | null }): boolean => e.kind === "site" && e.species === "well";
+export const wellCount = (state: SimState): number => state.entities.filter(isWell).length;
+export const wellWithin = (state: SimState, at: { x: number; y: number }, range: number): boolean =>
+  state.entities.some((e) => isWell(e) && Math.hypot(e.x - at.x, e.y - at.y) < range);

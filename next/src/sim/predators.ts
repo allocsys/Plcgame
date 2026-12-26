@@ -20,7 +20,7 @@ import {
   PREDATOR_FIRE_KEEPOUT, PREDATOR_GIVE_UP_DIST, PREDATOR_GIVE_UP_SECONDS,
   PREDATOR_NOTICE_RADIUS, dogHungerPerTick, predatorOdds, predatorRiskPerTick,
 } from "../rules/predators.ts";
-import { passable } from "../rules/terrain.ts";
+import { beastPassable } from "../rules/terrain.ts";
 import { STEP_HZ, STEPS_PER_DAY, STEPS_PER_OLD_TICK, dayAtStep, perStep } from "../rules/time-scale.ts";
 import { isNightAtStep, seasonAtStep, wxAtStep } from "../rules/weather.ts";
 import { nearLitFire, tileCodeAt } from "./context.ts";
@@ -66,7 +66,7 @@ function moveToward(
   const nx = entity.x + (dx / dist) * stepLen;
   const ny = entity.y + (dy / dist) * stepLen;
   const ok = (x: number, y: number): boolean =>
-    passable(state.world, Math.floor(x), Math.floor(y)) &&
+    beastPassable(state.world, Math.floor(x), Math.floor(y)) &&
     (!keepOutFires || !nearLitFire(state, x, y, PREDATOR_FIRE_KEEPOUT));
   if (ok(nx, ny)) { entity.x = nx; entity.y = ny; }
   else if (ok(nx, entity.y)) entity.x = nx;
@@ -79,7 +79,7 @@ function spawnBeside(state: SimState, actor: ActorState, kind: string): EntitySt
     const [dx, dy] = ([[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as [number, number][])[(n + rot) % 8] as [number, number];
     const x = Math.floor(actor.x) + dx + 0.5;
     const y = Math.floor(actor.y) + dy + 0.5;
-    if (!passable(state.world, Math.floor(x), Math.floor(y))) continue;
+    if (!beastPassable(state.world, Math.floor(x), Math.floor(y))) continue;
     const entity = makeEntity(allocateId(state), kind, x, y, tileCodeAt(state, x, y) ?? "");
     state.entities.push(entity);
     return entity;
@@ -312,7 +312,7 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
       const angle = baseAngle + (n * Math.PI) / 8;
       const x = hero.x + Math.cos(angle) * (PREDATOR_NOTICE_RADIUS + 2.5);
       const y = hero.y + Math.sin(angle) * (PREDATOR_NOTICE_RADIUS + 2.5);
-      if (!passable(state.world, Math.floor(x), Math.floor(y))) continue;
+      if (!beastPassable(state.world, Math.floor(x), Math.floor(y))) continue;
       const entity = makeEntity(allocateId(state), "predator", x, y, tileCodeAt(state, x, y) ?? "");
       entity.animalMode = "stalk";
       entity.modeSteps = 0;

@@ -51,6 +51,7 @@ export function drawVillage(x: Ctx, p: Point, s: number, t: number, kind: string
   else if (kind === "mill") drawMill(x, p, s);
   else if (kind === "chest") drawChest(x, p, s);
   else if (kind === "cookpot") drawCookpot(x, p, s);
+  else if (kind === "wall" || kind === "gate") drawBarrier(x, p, s, kind === "gate");
   else drawWellhouse(x, p, s);
 }
 
@@ -94,4 +95,17 @@ function drawCookpot(x: Ctx, p: Point, s: number): void {
   ell(x, p.x, p.y - 2.4 * s, 6 * s, 4.6 * s, "#9a5a3c");
   ell(x, p.x, p.y - 6 * s, 4.6 * s, 1.8 * s, "#b9774f");
   ell(x, p.x, p.y - 6 * s, 3.4 * s, 1.2 * s, "#3a2418");
+}
+
+function drawBarrier(x: Ctx, p: Point, s: number, gate: boolean): void {
+  const q = (dx: number, dy: number): Point => ({ x: p.x + dx * s, y: p.y + dy * s });
+  ell(x, p.x, p.y + 2.4 * s, 9 * s, 3 * s, "rgba(0,0,0,.3)");
+  for (const dx of gate ? [-7, 7] : [-7, -3.5, 0, 3.5, 7]) {
+    poly(x, [q(dx - 1.7, 3), q(dx + 1.7, 3), q(dx + 1.7, -9), q(dx, -12), q(dx - 1.7, -9)], "#7a5632");
+  }
+  line(x, q(-8, -3), q(8, -3), "#4a2e16", 1.6 * s);
+  if (gate) {
+    line(x, q(-7, -7), q(7, 1), "#a9825a", 1.4 * s);
+    line(x, q(-7, 1), q(7, -7), "#a9825a", 1.4 * s);
+  }
 }

@@ -30,7 +30,12 @@ export interface TileGrid {
   width: number;
   height: number;
   tiles: string[];
+  // Built walls and gates by "x,y" (plan.md 18). A wall stops everyone,
+  // a gate only beasts.
+  walls?: Record<string, "wall" | "gate">;
 }
+
+export const wallKey = (x: number, y: number): string => `${x},${y}`;
 
 export function isTerrainCode(value: string): value is TerrainCode {
   return value in TERRAIN;
@@ -50,13 +55,18 @@ export function tileAt(grid: TileGrid, x: number, y: number): TerrainCode | null
 // Old walkable(): outside the grid and water are impassable.
 export function passable(grid: TileGrid, x: number, y: number): boolean {
   const code = tileAt(grid, x, y);
-  return code !== null && TERRAIN[code].walk;
+  return code !== null && TERRAIN[code].walk && grid.walls?.[wallKey(x, y)] !== "wall";
+}
+
+// Where an animal may step: gates are shut to it.
+export function beastPassable(grid: TileGrid, x: number, y: number): boolean {
+  return passable(grid, x, y) && !grid.walls?.[wallKey(x, y)];
 }
 
 // A* entering cost of a tile; Infinity when impassable.
 export function moveCost(grid: TileGrid, x: number, y: number): number {
   const code = tileAt(grid, x, y);
-  if (code === null || !TERRAIN[code].walk) return Number.POSITIVE_INFINITY;
+  if (code === null || !passable(grid, x, y)) return Number.POSITIVE_INFINITY;
   return TERRAIN[code].cost;
 }
 

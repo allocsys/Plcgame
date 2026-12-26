@@ -33,6 +33,8 @@ import { daylightAtStep, isNightAtStep } from "../src/rules/weather.ts";
 import type { Command } from "../src/sim/commands.ts";
 import { countOf, rawCount } from "../src/sim/inventory.ts";
 import type { ActorState, EntityState, SimState } from "../src/sim/state.ts";
+import { enterNewPlay } from "../src/sim/enter-play.ts";
+import { inLight } from "../src/sim/dark.ts";
 import { createState } from "../src/sim/state.ts";
 import { step } from "../src/sim/step.ts";
 
@@ -198,6 +200,7 @@ function decide(
   state: SimState,
   actor: ActorState,
   bot: Bot,
+  direct = false,
 ): { command: Command; category: Category } | null {
   const id = actor.id;
   const needs = actor.needs;
@@ -233,6 +236,13 @@ function decide(
     fire
       ? { command: { kind: "interact", actor: id, target: fire.id, action: "stoke" } as Command, category: "fire" as Category }
       : null;
+
+  // New play: the dark kills, so light comes before anything else.
+  if (direct && night && !inLight(state, actor)) {
+    if (fire && wood >= 1) return { command: { kind: "moveTo", actor: id, x: fire.x, y: fire.y }, category: "fire" };
+    const job = wood >= 2 ? lightFire() : chop("fire");
+    if (job) return job;
+  }
 
   // Treat injury/illness before it bleeds or sickens further.
   if ((actor.injury >= 1 || actor.illness >= 2) && countOf(actor, "herbs") > 0) {
@@ -285,6 +295,11 @@ function decide(
 
   // Sleep at night or when tired, beside the fire when there is one.
   if (night || needs.energy < SLEEP_ENERGY_AT) {
+    // Bank the fire first so it sees him through.
+    if (direct && fire && wood >= 1 && canStokeFuel(fire.fuelSteps)) {
+      const job = stoke();
+      if (job) return job;
+    }
     if (fire && Math.hypot(fire.x - actor.x, fire.y - actor.y) > 1.2) {
       return { command: { kind: "moveTo", actor: id, x: fire.x, y: fire.y }, category: "need" };
     }
@@ -303,8 +318,30 @@ function decide(
   return null;
 }
 
-export function runReferenceBot(seed: number, days: number = HORIZON_DAYS): BotResult {
+// The scripted player (plan.md 13): the reference bot's choices in new
+// play, walking there with the stick as a thumb would. Pathfinding takes
+// over for one decision when the straight line gets him nowhere.
+function thumb(state: SimState, actor: ActorState, choice: Command, last: { x: number; y: number }): Command {
+  const goal = choice.kind === "interact" ? state.entities.find((e) => e.id === choice.target)
+    : choice.kind === "moveTo" ? choice : null;
+  if (!goal) return choice;
+  const dx = goal.x - actor.x;
+  const dy = goal.y - actor.y;
+  const stuck = Math.hypot(actor.x - last.x, actor.y - last.y) < 0.2 && actor.order?.kind === "steer";
+  last.x = actor.x;
+  last.y = actor.y;
+  if (stuck || Math.hypot(dx, dy) <= 1.5) return choice;
+  return { kind: "steer", actor: actor.id, dx, dy, run: false };
+}
+
+export function runScriptedPlayer(seed: number, days: number = HORIZON_DAYS): BotResult {
+  return runReferenceBot(seed, days, true);
+}
+
+export function runReferenceBot(seed: number, days: number = HORIZON_DAYS, direct = false): BotResult {
   const state = createState(seed);
+  if (direct) enterNewPlay(state);
+  const last = { x: -1, y: -1 };
   const actor = hero(state);
   const horizon = days * STEPS_PER_DAY;
   const bot: Bot = { category: "other", avoidId: -1, avoidUntilStep: 0 };
@@ -315,15 +352,18 @@ export function runReferenceBot(seed: number, days: number = HORIZON_DAYS): BotR
   let deathStep: number | null = null;
   while (state.step < horizon && !actor.dead) {
     let pending: Command[] = [];
-    const idle = !actor.asleep && !actor.order && !actor.action;
-    if (idle && state.step % DECISION_STEPS === 0) {
-      const choice = decide(state, actor, bot);
+    const idle = !actor.asleep && (!actor.order || actor.order.kind === "steer") && !actor.action;
+    const warned = direct && state.darkSteps === 1; // he drops what he is doing
+    if ((idle && state.step % DECISION_STEPS === 0) || warned) {
+      const choice = decide(state, actor, bot, direct);
       if (choice) {
-        pending = [choice.command];
+        pending = [direct ? thumb(state, actor, choice.command, last) : choice.command];
         bot.category = choice.category;
         commands += 1;
       } else {
         bot.category = "other";
+        // Nothing to do: let go of the stick.
+        if (actor.order?.kind === "steer") pending = [{ kind: "steer", actor: actor.id, dx: 0, dy: 0, run: false }];
       }
     }
     if (actor.asleep) sleeping += 1;

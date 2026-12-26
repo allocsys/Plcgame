@@ -1,6 +1,7 @@
 // A hammer takes a building down and gives half back (plan.md section 18).
 // Stores must be emptied first, so nothing is ever thrown away.
 import { BUILDING_KINDS, buildingDef } from "../rules/buildings.ts";
+import { wallKey } from "../rules/terrain.ts";
 import { useTool, hasTool } from "../rules/tools.ts";
 import { dropBeside } from "./drop.ts";
 import type { SimEvent } from "./events.ts";
@@ -22,6 +23,7 @@ export function applyDemolish(
     for (const [m, n] of Object.entries(buildingDef("hut")!.make)) cost[m] = (cost[m] ?? 0) + n;
   }
   state.entities.splice(state.entities.indexOf(entity), 1);
+  delete state.world.walls?.[wallKey(Math.floor(entity.x), Math.floor(entity.y))];
   for (const [item, n] of Object.entries(cost)) {
     if (n >= 2) dropBeside(state, actor, item, Math.floor(n / 2));
   }

@@ -30,7 +30,7 @@ const OLD: Record<string, CraftGroup> = {
   dry: "camp", collect: "camp", salt: "camp", cure: "camp",
   stash: "camp", retrieve: "camp", garden: "camp", plant: "camp", harvest: "camp",
   shelter: "build", rack: "build", hut: "build", expand: "build",
-  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build", chest: "build", cookpot: "build", kiln: "build", wellhouse: "build", mill: "build",
+  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build", chest: "build", cookpot: "build", wall: "build", gate: "build", well: "build", forge: "build", kiln: "build", wellhouse: "build", mill: "build",
   raft: "rescue", enlarge: "rescue",
 };
 
@@ -42,7 +42,7 @@ const NEW: Record<string, CraftGroup> = Object.fromEntries([
   ...listed("light", "campfire torch firepit hearth"),
   ...listed("food", "rack cookpot garden plant harvest dry collect salt cure storage stash retrieve mill flour bread stew soup jam trailmix tea"),
   ...listed("war", "spear bow arrows"),
-  ...listed("science", "bench kiln mortar spyglass clock press bricks iron rope pot"),
+  ...listed("science", "bench forge kiln mortar spyglass clock press bricks iron rope pot"),
   ...listed("structures", "shelter hut expand insulate lookout climb chest wellhouse raft raftpart enlarge"),
 ]);
 

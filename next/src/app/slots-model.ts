@@ -5,12 +5,19 @@ import type { ActorState } from "../sim/state.ts";
 
 export interface Slot { key: string; item: string; count: number; tool: boolean }
 
-export function slotList(hero: ActorState, order: readonly string[]): Slot[] {
+// splits: per item, the sizes of the part-stacks the player has cut off.
+export function slotList(
+  hero: ActorState, order: readonly string[], splits: Readonly<Record<string, readonly number[]>> = {},
+): Slot[] {
   const slots: Slot[] = [];
   for (const [item, total] of Object.entries(hero.inv)) {
     const size = stackSize(item);
-    for (let n = 0, left = total ?? 0; left > 0; n++, left -= size) {
-      slots.push({ key: `${item}:${n}`, item, count: Math.min(size, left), tool: false });
+    const cuts = splits[item] ?? [];
+    for (let n = 0, left = total ?? 0; left > 0; n++) {
+      // The last part keeps at least what the cuts leave over.
+      const count = Math.min(size, left, cuts[n] ?? size);
+      slots.push({ key: `${item}:${n}`, item, count, tool: false });
+      left -= count;
     }
   }
   for (const [item, uses] of Object.entries(hero.tools)) {

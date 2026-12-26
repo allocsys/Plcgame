@@ -24,3 +24,8 @@ test("give hands goods to a companion beside you", () => {
   step(state, [{ kind: "give", actor: hero!.id, item: "wood", to: mate!.id }]);
   assert.equal(mate!.inv.wood, before + 3);
 });
+
+test("a split stack shows as two parts that add up", () => {
+  const hero = { inv: { wood: 9 }, tools: {} } as unknown as Parameters<typeof slotList>[0];
+  assert.deepEqual(slotList(hero, [], { wood: [5] }).map((s) => s.count), [5, 4]);
+});

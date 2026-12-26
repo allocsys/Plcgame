@@ -38,6 +38,10 @@ export const BUILDINGS: Readonly<Record<string, BuildingDef>> = {
   cookpot: { name: "cooking pot", icon: "claypot", make: { stones: 5, wood: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "three ingredients by a fire make a meal" },
   bench: { name: "workbench", icon: "bench", make: { wood: 4, stones: 2 }, max: 2, ground: ["G", "F", "S", "H"], info: "advanced tools and arrows are made and mended standing at it" },
   wellhouse: { name: "well-house", icon: "wellhouse", make: { stones: 10, planks: 4 }, max: 1, ground: ["G", "S", "H"], info: "built beside the well: a cool cellar, so food kept in the village goes off a third slower" },
+  wall: { name: "wall", icon: "wall", make: { wood: 2 }, max: 40, ground: ["G", "F", "S", "H", "R"], info: "nothing walks through it; a hammer takes it down" },
+  gate: { name: "gate", icon: "gate", make: { wood: 4 }, max: 4, ground: ["G", "F", "S", "H", "R"], info: "people pass, beasts do not" },
+  well: { name: "well", icon: "well", make: { stones: 8, wood: 4 }, max: 2, ground: ["G", "F", "S", "H"], info: "water where you want it; not within a short walk of another well" },
+  forge: { name: "forge", icon: "forge", make: { stones: 8, wood: 4, clay: 2 }, max: 1, ground: ["G", "S", "H", "R"], info: "iron is worked standing at it, and watching once teaches how" },
   mill: { name: "mill", icon: "mill", make: { stones: 8, planks: 2 }, max: 1, ground: ["G", "S", "H"], info: "a hand quern on a stone bed: grain ground standing at it gives twice the flour; with a hoe and seed grain the fields can be sown to grain" },
   kiln: { name: "kiln", icon: "kiln", make: { bricks: 6, clay: 2 }, max: 1, ground: ["G", "S", "H"], info: "clay fired standing at it gives twice the bricks; the first step toward ore and iron" },
 };
@@ -49,8 +53,13 @@ export function buildingDef(id: string): BuildingDef | undefined {
 // Building entity kinds in the sim (hut upgrades a shelter in
 // place, so it has no kind of its own).
 export const BUILDING_KINDS: readonly string[] = [
-  "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "chest", "cookpot",
+  "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "chest", "cookpot", "wall", "gate", "forge",
 ];
+
+// Built only in new play, on a tile the player picks.
+export const NEW_PLAY_BUILDS: readonly string[] = ["chest", "cookpot", "wall", "gate", "well", "forge"];
+// A new well must stand at least this far from any other.
+export const WELL_SPACING = 12;
 
 // A bed of leaves (old acts-stores bed, clothing.js BED): 4
 // leaves, up to six kept, rest quality in restQuality below.
