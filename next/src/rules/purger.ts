@@ -101,7 +101,7 @@ export const INFECT_RESIST = 0.5; // a hunter takes the thread half as readily
 export const SOFTEN_BOND = 5;
 export const CALM_MAX = 12; // men who will never hunt again
 
-export const PURGER_ACTIONS = ["soften", "scare", "forget", "infect"] as const;
+export const PURGER_ACTIONS = ["soften", "scare", "forget", "infect", "reassure", "cloud"] as const;
 export type PurgerAction = (typeof PURGER_ACTIONS)[number];
 export const isPurgerAction = (value: unknown): value is PurgerAction =>
   typeof value === "string" && (PURGER_ACTIONS as readonly string[]).includes(value);
@@ -134,6 +134,10 @@ export interface PurgerState {
   restUntil: number; // nobody rises before this step
   purged: number; // carriers torn out so far
   calm: number[]; // men softened or infected; they never hunt
+  // New play (sim/hunter.ts).
+  hostNo?: number;
+  huntDay?: number;
+  restDay?: number;
 }
 
 export function startPurger(): PurgerState {
@@ -154,7 +158,10 @@ export function cleanPurger(value: unknown): PurgerState {
   const calm = Array.isArray(raw.calm)
     ? [...new Set(raw.calm.filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0))].slice(-CALM_MAX)
     : [];
-  const base = { ...startPurger(), restUntil: Math.max(0, num(raw.restUntil, 0)), purged: Math.max(0, Math.min(999, Math.floor(num(raw.purged, 0)))), calm };
+  const base = { ...startPurger(), restUntil: Math.max(0, num(raw.restUntil, 0)),
+    ...(typeof raw.hostNo === "number" ? { hostNo: raw.hostNo } : {}),
+    ...(typeof raw.huntDay === "number" ? { huntDay: raw.huntDay } : {}),
+    ...(typeof raw.restDay === "number" ? { restDay: raw.restDay } : {}), purged: Math.max(0, Math.min(999, Math.floor(num(raw.purged, 0)))), calm };
   if (hunter === null) return base;
   const marked = id(raw.marked);
   return {

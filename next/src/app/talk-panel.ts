@@ -39,7 +39,8 @@ export function createTalkPanel(root: HTMLElement, hooks: TalkPanelHooks) {
     const canTell = !told && mate.rel.bond >= FRIEND_BOND;
     const rival = state.parasite.rival;
     const other = rival.host === mate.id && !rival.gone && rival.known;
-    const key = JSON.stringify([mate.id, mate.stance, mate.counter, canTell, other, rival.asked]);
+    const hunting = state.parasite.purger.hunter === mate.id;
+    const key = JSON.stringify([mate.id, mate.stance, mate.counter, canTell, other, rival.asked, hunting]);
     if (key === shown) return;
     shown = key;
     const id = mate.id;
@@ -64,6 +65,8 @@ export function createTalkPanel(root: HTMLElement, hooks: TalkPanelHooks) {
     if (other && !rival.asked) items.push(ask("Ask what's wrong", { kind: "rival", action: "ask" }));
     if (other && rival.asked) items.push(ask("Rite at the well (2 food)", { kind: "rival", action: "rite" }),
       ask("Let your daimon take it", { kind: "rival", action: "feed" }));
+    if (hunting) items.push(ask("Say you are fine", { kind: "purger", action: "reassure" }),
+      ask("Let your daimon make them forget", { kind: "purger", action: "cloud" }));
     const away = button("Send away", () => {
       if (away.dataset.armed) { hooks.send({ kind: "dismiss", actor: id }); close(); return; }
       away.dataset.armed = "1";
