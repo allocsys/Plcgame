@@ -5,6 +5,13 @@ import "@fontsource/alegreya-sans/500.css";
 import "@fontsource/alegreya-sans/700.css";
 import "./style.css";
 
+// Installable PWA on the web; skipped in Capacitor (file://).
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
 import { DEFAULT_CONFIG } from "../director/config.ts";
 import { createDirectorWiring } from "./director-wiring.ts";
 import { playEventSounds, selectPlatform } from "../platform/index.ts";
