@@ -1,3 +1,5 @@
+import { countOf } from "../sim/inventory.ts";
+import { WOOD, canStokeFuel } from "../rules/fire.ts";
 // Party HUD model (plan.md Slice 4, S4-T4): pure functions from
 // sim state to the left-edge strip and the full party sheet --
 // avatar initial, colour ring, need warning, stance; per-person
@@ -128,6 +130,7 @@ export interface CompanionSheet {
   dead: boolean;
   // A carrier can be whispered to (plan.md 8b); this is where the host stands.
   whisper: { x: number; y: number } | null;
+  stokeFire: number | null; // a lit fire a carrier could be made to feed
 }
 
 export function companionSheetModel(state: SimState): CompanionSheet[] {
@@ -172,6 +175,10 @@ export function companionSheetModel(state: SimState): CompanionSheet[] {
       dead: actor.dead,
       whisper: isCarrier(actor.mind.infection) && state.actors[0] && !state.actors[0].dead
         ? { x: state.actors[0].x, y: state.actors[0].y } : null,
+      stokeFire: countOf(actor, "wood") >= WOOD.stoke
+        ? state.entities.find((e) => (e.kind === "campfire" || e.kind === "firepit") &&
+          e.fuelSteps > 0 && canStokeFuel(e.fuelSteps))?.id ?? null
+        : null,
     }));
 }
 

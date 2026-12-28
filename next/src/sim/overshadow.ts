@@ -6,7 +6,9 @@
 // strain. The numbers live in rules/overshadow.ts. No RNG here.
 import { spendFocus } from "../rules/focus.ts";
 import { effectsOf } from "../rules/branches.ts";
+import { HUNT_SIGNS } from "./hunter.ts";
 import { isCarrier } from "../rules/infection.ts";
+import { daimonOf } from "./daimon-state.ts";
 import { addStrain } from "../rules/mind.ts";
 import {
   OVERSHADOW_FOCUS, OVERSHADOW_STEPS, OVERSHADOW_STRAIN, OVERSHADOW_SUSPICION,
@@ -15,7 +17,19 @@ import {
 import type { SimEvent } from "./events.ts";
 import { gainSuspicion } from "./parasite.ts";
 import type { SimState } from "./state.ts";
-import { findActor } from "./state.ts";
+import { companionsOf, findActor } from "./state.ts";
+
+const WATCH_RANGE = 5; // tiles, as for a takeover (plan.md 8)
+
+// In new play a companion who sees it gets a sign about the player.
+function witnessed(state: SimState, man: { id: number; x: number; y: number }): void {
+  for (const watcher of companionsOf(state)) {
+    if (watcher.id === man.id || watcher.dead || watcher.asleep) continue;
+    if (Math.hypot(watcher.x - man.x, watcher.y - man.y) > WATCH_RANGE) continue;
+    const seen = (daimonOf(state).seen ??= {})[watcher.id] ??= { signs: 0 };
+    if (!seen.told && seen.signs < HUNT_SIGNS) seen.signs += 1;
+  }
+}
 
 // True while the voice holds this man.
 export function holding(state: SimState, who: number): boolean {
@@ -51,7 +65,8 @@ export function beginOvershadow(
     spendFocus(parasite, OVERSHADOW_FOCUS);
     parasite.lastOvershadow = state.step;
     parasite.overshadow = { actor: target, until: state.step + Math.round(OVERSHADOW_STEPS * effectsOf(parasite.branches, parasite.level).overshadow) };
-    gainSuspicion(state, man.mind, OVERSHADOW_SUSPICION);
+    if (state.newPlay) witnessed(state, man);
+    else gainSuspicion(state, man.mind, OVERSHADOW_SUSPICION);
     events.push({ type: "note", actor: man.id, text: `${man.name} moves like a puppet on strings.` });
   }
   return null;
