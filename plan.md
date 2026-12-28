@@ -387,3 +387,27 @@ Our own names, art and story. Where this section differs from an earlier one, th
 
 ### To check before RW-2a
 How stock, tools and buildings are stored today, how a save migrates to slots, and how buildings pick their spot.
+
+## 19. Todos (from the checkpoint, 2026-12-29)
+
+### Gaps found after RW-7
+
+- [x] **GAP-1** Parked systems (infection/carriers, hive, rival, purger, dog thread, Overshadow) gated off in new play
+- [x] **GAP-2** Sneak toggle and Ctrl
+- [x] **GAP-3** Keys: Tab target, 1-9, I, C, P, Esc closes panels
+- [x] **GAP-4** Inventory: on-screen bar, drag move, split, give
+- [x] **GAP-5** Hammer takes a building down, half back
+- [x] **GAP-6** Recipes: wall, gate, well, buildable forge
+- [x] **GAP-7** Name the daimon at start
+- [x] **GAP-8** One queued press on the main button; left-handed swap; vibration off
+- [x] **GAP-9** Scripted player in the balance run
+- [x] **GAP-10** Debt, crossroads, lesson and the old mind gauge checked without nudging; RW-1 ticked
+
+### Open
+
+- [ ] RW-9 balance tuning (difficulty and comfort settings are merged)
+- [ ] Phone test (Menu > New play): death, difficulty and comfort toggles, fire burning out at night, leap panel, placement, chest, pot and talk panels, RW-5 screen effects. Nothing since RW-7 is browser-checked.
+- [ ] Check sleeping on bare ground: no main-button path
+- [ ] False landmarks (not built)
+- [ ] Taking down a built well
+- [ ] Remove dead CSS rules in `ui/hud-voice.css`
