@@ -1,6 +1,6 @@
 # Telchines: rework plan
 
-Status: 2026-12-24. Owner: user. **Plan only, nothing below is built.**
+Status: 2026-12-29. Owner: user. RW-0 to RW-8 are built; what is left is in sections 12 and 19.
 
 The previous plan (nudging a hero who runs himself, roadmap P0-P9, the village and the eras) is in git: `git show a1db018:plan.md`. Older code comments that cite "plan.md" section numbers refer to that version.
 
@@ -278,18 +278,6 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 
 "Flag" = a "new play" switch in the menu, off by default until RW-7.
 
-- [x] **RW-0** Audit: done, section 17.
-- [x] **RW-1** Move and act. `steer` command, stick, keys, target choice, highlight, main button, new action times under the flag. *Accept when:* walk, chop, gather, forage, drink, eat and sleep on a phone for one day without menus or misfires.
-- [x] **RW-2a** Items. Slots, stacks, equip slots, backpack, durability, spoiling, drop and pick up. *Accept:* gather, equip, wear out and replace a tool.
-- [x] **RW-2b** Creations. Craft tabs, research stations, free building with a ghost, fire, chest, cooking pot, drying rack. *Accept:* build a camp where you choose and cook a meal.
-- [x] **RW-2c** Night and light, torch, night danger, character levels and perks. *Accept:* a night without light is deadly, with fair warning.
-- [x] **RW-3** Combat. Health on animals, strike, heavy, bow, dodge, wolf and boar wind-ups. *Accept:* a lone wolf can be beaten or escaped by skill; fire keeps it out.
-- [x] **RW-4** Daimon slice. Hold and strain, offers Strength and Sight, the slip-action takeover, resist ring. *Accept:* the fairness rules have sim tests.
-- [x] **Gate: the user plays RW-1 to RW-4 (with 2a-2c) and decides whether to go on.**
-- [x] **RW-5** Feeling and thought takeovers, the other offers, wants, levels, breaking point, rite. The Tongue offer and false landmarks moved to RW-6.
-- [x] **RW-6** Talk menu, signs, telling the truth, companions in combat, the Tongue offer. Invites stay in the People sheet.
-- [x] **RW-7** Flag on by default, old panes and nudge input removed, save migration, first day.
-- [x] **RW-8** Death and new host; then carriers, rival, purger, dog host, Overshadow, one at a time, each with its own design first.
 - [ ] **RW-9** Balance, difficulty, comfort settings.
 
 **RW-8 carriers (design):** the thread spreads by itself from level 3, by company and bond, as built (`rules/infection.ts`). A carrier is where the daimon goes when you die: no leap panel, half the shock. Cost: xp comes slower and each gift strains 15% more per carrier. Tells are a quarter as frequent as before and count as signs, up to the two that start a hunt. The hunter and the rival's host are never seeded. The People sheet marks a carrier. No nudging of carriers in new play; the hive stays parked.
@@ -391,21 +379,6 @@ Our own names, art and story. Where this section differs from an earlier one, th
 How stock, tools and buildings are stored today, how a save migrates to slots, and how buildings pick their spot.
 
 ## 19. Todos (from the checkpoint, 2026-12-29)
-
-### Gaps found after RW-7
-
-- [x] **GAP-1** Parked systems (infection/carriers, hive, rival, purger, dog thread, Overshadow) gated off in new play
-- [x] **GAP-2** Sneak toggle and Ctrl
-- [x] **GAP-3** Keys: Tab target, 1-9, I, C, P, Esc closes panels
-- [x] **GAP-4** Inventory: on-screen bar, drag move, split, give
-- [x] **GAP-5** Hammer takes a building down, half back
-- [x] **GAP-6** Recipes: wall, gate, well, buildable forge
-- [x] **GAP-7** Name the daimon at start
-- [x] **GAP-8** One queued press on the main button; left-handed swap; vibration off
-- [x] **GAP-9** Scripted player in the balance run
-- [x] **GAP-10** Debt, crossroads, lesson and the old mind gauge checked without nudging; RW-1 ticked
-
-### Open
 
 - [ ] RW-9 balance tuning (difficulty and comfort settings are merged)
 - [ ] Phone test (Menu > New play): death, difficulty and comfort toggles, fire burning out at night, leap panel, placement, chest, pot and talk panels, RW-5 screen effects. Nothing since RW-7 is browser-checked.
