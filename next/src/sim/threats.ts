@@ -25,6 +25,7 @@ import { campCentre, dist, jobForAct, nearestLitFire } from "./party-ai.ts";
 import { URGENT, levelsOf, roleFor } from "./role-bias.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { livingParty } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 const hurt = (a: ActorState): boolean => a.injury > 0 || a.illness > 0;
 const hasRemedy = (a: ActorState): boolean => countOf(a, "herbs") > 0 || countOf(a, "medicine") > 0;
@@ -36,7 +37,7 @@ const foodOf = (state: SimState): number =>
 
 // A hunter closing on the camp (not one already driven off).
 function predatorNear(state: SimState, centre: { x: number; y: number }): EntityState | null {
-  return state.entities.find((e) => e.kind === "predator" && e.animalMode !== "flee" &&
+  return entitiesOfKind(state, "predator").find((e) => e.animalMode !== "flee" &&
     dist(e, centre) <= PREDATOR_CAMP_RANGE) ?? null;
 }
 
@@ -183,7 +184,7 @@ export function threatPass(state: SimState, actor: ActorState, jobs: Job[], isHe
 export function threatNotes(state: SimState, events: SimEvent[]): void {
   if (livingParty(state).length === 0) return;
   if (stormWarningStarts(state.seed, state.step)) events.push({ type: "note", actor: null, text: STORM_NOTE });
-  const hunter = state.entities.find((e) => e.kind === "predator");
+  const hunter = entitiesOfKind(state, "predator")[0];
   if (hunter && hunter.animalMode === "chase" && hunter.modeSteps === 1 && livingParty(state).length > 1) {
     events.push({ type: "note", actor: null, text: PREDATOR_NOTE });
   }
