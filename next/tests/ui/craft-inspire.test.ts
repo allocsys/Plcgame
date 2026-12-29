@@ -7,11 +7,13 @@ import { INSPIRE_LABEL, craftButtonLabel } from "../../src/ui/hud-craft.ts";
 
 const MAKER_WORDS = /^(make|remake|build|assemble|enlarge|expand|upgrade|insulate)\b/i;
 
-test("craft sheet: every row gets the one Inspire label", () => {
+test("craft sheet: old play inspires, new play makes and places", () => {
   for (const recipe of ["campfire", "spear", "shelter", "stash", "harvest", "repair:spear", "search:wreck", "raft"]) {
     assert.equal(craftButtonLabel(recipe), INSPIRE_LABEL);
   }
   assert.equal(INSPIRE_LABEL, "Inspire");
+  assert.equal(craftButtonLabel("campfire", true), "Place");
+  assert.equal(craftButtonLabel("spear", true), "Make");
 });
 
 test("craft sheet: rows name the thing, not the act of making it", () => {

@@ -40,7 +40,9 @@ export function difficultyModel(current: Difficulty): {
   };
 }
 
-function el(tag: "div" | "p" | "span" | "input", className: string, text?: string): HTMLElement {
+function el<K extends "div" | "p" | "span" | "input" | "button">(
+  tag: K, className: string, text?: string,
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -85,11 +87,19 @@ export function renderMenuSheet(
   }
   const difficulty = difficultyModel(state.parasite.difficulty);
   const diffRow = el("div", "hud-row");
+  diffRow.style.flexWrap = "wrap";
   diffRow.append(el("span", "hud-row-main", `Difficulty: ${difficulty.info}`));
+  const seg = el("div", "hud-seg");
+  seg.style.flexBasis = "100%";
   for (const option of difficulty.options) {
-    diffRow.append(rowButton(option.active ? `[${option.label}]` : option.label,
-      () => cb.onCommand({ kind: "difficulty", level: option.level }), option.active));
+    const button = el("button", `hud-seg-btn${option.active ? " active" : ""}`, option.label);
+    button.type = "button";
+    button.disabled = option.active;
+    button.setAttribute("aria-pressed", String(option.active));
+    button.addEventListener("click", () => cb.onCommand({ kind: "difficulty", level: option.level }));
+    seg.append(button);
   }
+  diffRow.append(seg);
   body.append(diffRow);
   body.append(el("p", "hud-empty",
     "Drag the lower left to walk. Tap a thing to use it, a person to talk. Pinch to zoom. Menus never pause the world."));

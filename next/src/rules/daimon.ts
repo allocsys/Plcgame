@@ -41,10 +41,12 @@ export const URGENT_HP_SHARE = 0.3;
 // Takeovers (plan.md, "Takeover"): of the legs, of the senses, of the words.
 export type ActionSlip = "drift" | "well" | "help";
 export type FeelingSlip = "sly" | "warm" | "rot";
-export type SlipKind = ActionSlip | FeelingSlip | "words";
+export type ThoughtSlip = "words" | "landmark";
+export type SlipKind = ActionSlip | FeelingSlip | ThoughtSlip;
 export const FEELINGS: readonly FeelingSlip[] = ["sly", "warm", "rot"];
 export const isFeeling = (kind: SlipKind): kind is FeelingSlip => (FEELINGS as readonly string[]).includes(kind);
-export const isActionSlip = (kind: SlipKind): kind is ActionSlip => !isFeeling(kind) && kind !== "words";
+export const isThought = (kind: SlipKind): kind is ThoughtSlip => kind === "words" || kind === "landmark";
+export const isActionSlip = (kind: SlipKind): kind is ActionSlip => !isFeeling(kind) && !isThought(kind);
 export const FEELING_LENGTH = { shortest: seconds(20), longest: seconds(40) };
 export const WORDS_LENGTH = seconds(20);
 export const COMFORT_STEPS = seconds(5); // by a fire or a friend a feeling fades by itself
