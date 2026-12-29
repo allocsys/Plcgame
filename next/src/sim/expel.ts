@@ -17,14 +17,14 @@ import { enterHost, takeTaint } from "./host-change.ts";
 import { clearMovement } from "./movement.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
-import { companionsOf } from "./state.ts";
+import { hostOthers } from "./colony-roster.ts";
 
 // The companion the voice would be thrown into: the best odds in
 // reach, the earlier in the party on a tie. Null when nobody is near.
 export function expelTarget(state: SimState, host: ActorState): ActorState | null {
   let best: ActorState | null = null;
   let bestOdds = 0;
-  for (const actor of companionsOf(state)) {
+  for (const actor of hostOthers(state)) {
     const odds = leapOdds(state, host, actor, false);
     if (odds > bestOdds) {
       best = actor;
