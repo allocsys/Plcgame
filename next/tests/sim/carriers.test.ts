@@ -2,17 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { addCompanion } from "../../src/sim/companions.ts";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import { updateInfection } from "../../src/sim/infection.ts";
 import { updateHunter } from "../../src/sim/hunter.ts";
 import { generateCandidate } from "../../src/rules/companions.ts";
 import { seed, mature } from "../../src/rules/infection.ts";
 import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createState } from "../../src/sim/state.ts";
 
 function setup() {
   const state = createState(1);
-  enterNewPlay(state);
+  startColony(state);
   const hero = state.actors[0]!;
   const events: SimEvent[] = [];
   const add = (dx: number) =>
