@@ -123,6 +123,9 @@ export function createColonyUi(
       if (!state.colony) tasks.update(state); // ensure sim list exists
       pinColonyOrder(state, actor, verb.action, verb.target);
       notice(`${verb.label} → ${who} (pinned on the task list)`);
+    } else if (verb.route === "command" && verb.command) {
+      send(verb.command);
+      notice(verb.label);
     } else if (verb.route === "clearQueue") {
       send({ kind: "clearQueue", actor });
       notice(`Queue cleared → ${who}`);
@@ -335,13 +338,11 @@ export function createColonyTap(deps: {
   pickActor(point: { x: number; y: number }): number | null;
   pickEntity(point: { x: number; y: number }): number | null;
   centreOn(actorId: number): void;
-  closeWheel(): void;
   tap(): void;
 }): (point: { x: number; y: number }) => void {
   let lastActor: number | null = null;
   let lastAt = 0;
   return (point) => {
-    deps.closeWheel();
     const actorId = deps.pickActor(point);
     const now = performance.now();
     if (actorId !== null && lastActor === actorId && now - lastAt < 400) {
