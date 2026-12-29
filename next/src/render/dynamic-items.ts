@@ -16,6 +16,10 @@ import { drawCampfire, drawGroundItem, drawProgressRing } from "./entities.ts";
 import { BUILDING_DRAW_KINDS, drawBuilding } from "./buildings.ts";
 import { drawHouse, homeScenery } from "./houses.ts";
 import { drawHero, drawNameTag, drawPartyDot, drawRing, drawTargetMarker } from "./figure.ts";
+import {
+  ROOF_FADE_ALPHA, behindBuilding, drawLaggingShadow, drawNoiseRings,
+  drawPossession, drawThoughtBubble, noiseSources, thoughtFor,
+} from "./e3-fx.ts";
 import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
 import type { IsoView } from "./iso.ts";
@@ -70,6 +74,19 @@ export function buildDynamicItems(
         draw: () => drawTargetMarker(x, { x: p.x, y: py }, s, t),
       });
     }
+  }
+  // E-3 noise rings under everyone: loud work visibly pushes sound.
+  for (const src of noiseSources(state)) {
+    const p = toScreen(v, src.x, src.y);
+    const py = p.y - up(rows, Math.floor(src.x), Math.floor(src.y));
+    if (p.x + 44 * s < vp.x || p.x - 44 * s > vp.x + vp.width ||
+        py + 24 * s < vp.y || py - 24 * s > vp.y + vp.height) continue;
+    const noise = src.noise;
+    items.push({
+      band: Math.floor(src.x) + Math.floor(src.y) - 1, occlude: false,
+      rect: { x: p.x - 44 * s, y: py - 24 * s, width: 88 * s, height: 48 * s },
+      draw: () => drawNoiseRings(x, { x: p.x, y: py }, s, noise, t),
+    });
   }
   // Home village houses and chapel (scenery). One fades while someone is behind
   // it; a building the player put on the plot takes its place.
@@ -161,11 +178,18 @@ export function buildDynamicItems(
         hull: entity.hull, size: entity.size,
         roofed: entity.species === "well" && state.parasite.era.index >= 1,
       };
+      const band = Math.floor(entity.x) + Math.floor(entity.y);
+      const faded = behindBuilding(state.actors, band, { x: p.x, y: py }, s,
+        (a) => { const q = toScreen(v, a.x, a.y);
+          return { x: q.x, y: q.y - up(rows, Math.floor(a.x), Math.floor(a.y)) }; });
       items.push({
-        band: Math.floor(entity.x) + Math.floor(entity.y),
-        occlude: false,
+        band, occlude: false,
         rect: { x: p.x - 18 * s, y: py - 20 * s, width: 36 * s, height: 28 * s },
-        draw: () => drawBuilding(x, { x: p.x, y: py }, s, t, kind, look, backingZoom),
+        draw: () => { // E-3 roof fade: see who stands behind it
+          if (faded) x.globalAlpha = ROOF_FADE_ALPHA;
+          drawBuilding(x, { x: p.x, y: py }, s, t, kind, look, backingZoom);
+          if (faded) x.globalAlpha = 1;
+        },
       });
       continue;
     }
@@ -192,6 +216,7 @@ export function buildDynamicItems(
     at: { x: number; y: number; facing: number; moving: boolean },
     name: string, color: string, cap: string | null,
     progress: number | null, asleep: boolean, tag = false, actionId?: string, held?: Held,
+    actor?: import("../sim/state.ts").ActorState,
   ): void => {
     const p = toScreen(v, at.x, at.y);
     const py = p.y - up(rows, Math.floor(at.x), Math.floor(at.y));
@@ -206,6 +231,10 @@ export function buildDynamicItems(
         if (tag) drawNameTag(x, { x: p.x, y: py }, s, asleep ? `${name} zzz` : name, color);
         else if (progress === null) drawPartyDot(x, { x: p.x, y: py }, s, color);
         if (progress !== null) drawProgressRing(x, { x: p.x, y: py - 12 * s }, s, progress, actionId);
+        if (actor) drawThoughtBubble(x, { x: p.x, y: py }, s, t, thoughtFor(actor));
+        if (actor && state.colony?.enabled && actor.id === state.colony.hostId) {
+          drawPossession(x, { x: p.x, y: py }, s, t);
+        }
       },
     });
   };
@@ -217,7 +246,7 @@ export function buildDynamicItems(
       garmentDef(actor.worn.head)?.color ?? null,
       actor.action && actor.action.totalSteps > 0
         ? actor.action.progressSteps / actor.action.totalSteps : null,
-      actor.asleep, false, actor.action?.actionId, heldOf(actor));
+      actor.asleep, false, actor.action?.actionId, heldOf(actor), actor);
   });
   if (state.newcomer) {
     const n = state.newcomer;
@@ -235,7 +264,12 @@ export function buildDynamicItems(
       // taller while the progress ring rides over his head.
       rect: { x: p.x - 18 * s, y: py - (action ? 32 : 20) * s, width: 36 * s, height: (action ? 42 : 30) * s },
       draw: () => {
+        const prevAt = prev[hero.id];
+        const lag = prevAt ? toScreen(v, prevAt.x, prevAt.y) : p;
+        drawLaggingShadow(x, { x: p.x, y: py },
+          { x: lag.x, y: lag.y - up(rows, Math.floor(prevAt?.x ?? heroAt.x), Math.floor(prevAt?.y ?? heroAt.y)) }, s, t);
         drawRing(x, v, rows, ti, tj, "#e8b04a", t);
+        drawPossession(x, { x: p.x, y: py }, s, t);
         drawHero(x, { x: p.x, y: py }, s, t, poseFor(heroAt.moving, action?.actionId, heldOf(hero)), heroAt.facing, {
           body: garmentDef(hero.worn.body)?.color ?? "#d9573f",
           cap: garmentDef(hero.worn.head)?.color ?? null,
@@ -243,6 +277,7 @@ export function buildDynamicItems(
         if (action && action.totalSteps > 0) {
           drawProgressRing(x, { x: p.x, y: py }, s, action.progressSteps / action.totalSteps, action.actionId);
         }
+        drawThoughtBubble(x, { x: p.x, y: py }, s, t, thoughtFor(hero));
       },
     });
   }
