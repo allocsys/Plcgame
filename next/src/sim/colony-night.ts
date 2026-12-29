@@ -2,11 +2,11 @@
 // read-only from state; Beta renders, tap jumps camera to x/y.
 // Roster/recruitment rules are in colony-roster.ts, re-exported
 // here so Beta has one import surface.
-import { daylightAtStep } from "../rules/weather.ts";
+import { daylightAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import { tickOfDayAtStep } from "../rules/time-scale.ts";
 import { colonyRows, colonists, stockOf } from "./colony.ts";
 import {
-  bedPlaces, colonyOn, nightWindows, rosterPhase,
+  bedPlaces, colonyOn, nightPresetOf, nightWindows, rosterPhase,
 } from "./colony-roster.ts";
 import { alarmOn, colonyNoise, openGates, watchers } from "./colony-defence.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
@@ -35,6 +35,9 @@ export interface ColonyAlertBoard {
 // sim only flags). Read-only.
 export function colonyDanger(state: SimState): boolean {
   if (!colonyOn(state)) return false;
+  // E-1: the comment always said storm counts; it never did.
+  const code = weatherCodeAtStep(state.seed, state.step);
+  if (code === "storm" || code === "thunder") return true;
   const folks = colonists(state);
   return entitiesOfKind(state, "predator").some((e) =>
     e.animalMode !== "flee" &&
@@ -59,9 +62,12 @@ export function colonyAlerts(state: SimState): ColonyAlertBoard {
   const loudest = [...noise.sources].sort((a, b) => b.noise - a.noise)[0];
   if (danger) {
     const host = folks[0];
+    const code = weatherCodeAtStep(state.seed, state.step);
+    const storm = code === "storm" || code === "thunder";
     push({ kind: "danger", severity: "danger", who: null,
       job: "keep the fire up", missing: "safety",
-      message: "A predator is near the household; speed held at 1x." +
+      message: (storm ? "A storm is overhead; speed held at 1x."
+        : "A predator is near the household; speed held at 1x.") +
         (loudest ? ` The ${loudest.act} noise may have drawn it.` : "") +
         (openGates(state).length ? " The gate stands open." : "") +
         (watchers(state).length ? "" : " Nobody is on watch."),
@@ -88,7 +94,10 @@ export function colonyAlerts(state: SimState): ColonyAlertBoard {
   if (alarmOn(state)) {
     push({ kind: "alarm", severity: "danger", who: null,
       job: "watch", missing: "safety",
-      message: "Alarm raised; the early risers are up.",
+      message: folks.some((a) => !a.asleep &&
+          nightPresetOf(state, a.id) === "threshold")
+        ? "Alarm raised; the early risers are up."
+        : "Alarm raised; nobody woke — set a threshold sleeper.",
       ...(folks[0] ? at(folks[0]) : { x: 0, y: 0 }) });
   }
   // Blocked rows and low stock, from the C-2 list itself.
@@ -139,7 +148,9 @@ export function colonyAlerts(state: SimState): ColonyAlertBoard {
         ...at(rough) });
     }
     const lit = entitiesOfKind(state, "campfire").filter((e) => e.lit);
-    const fuel = lit.reduce((n, e) => n + e.fuelSteps, 0);
+    // Fires burn in parallel: the longest-lived one is the cover,
+    // not the sum (E-1: two dying fires read as one fed fire).
+    const fuel = lit.reduce((n, e) => Math.max(n, e.fuelSteps), 0);
     const nightSteps = (24 - w.nightFrom) * 750;
     if (!lit.length || fuel < nightSteps) {
       push({ kind: "fire", severity: night ? "danger" : "warn", who: null,
