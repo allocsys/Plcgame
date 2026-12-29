@@ -29,7 +29,6 @@ function fresh(hostIsMate = false) {
     hero.x + 1, hero.y, 1.9, "Mara");
   mate.stance = "work";
   state.actors.push(mate);
-  state.newPlay = true;
   startColony(state, hostIsMate ? mate.id : hero.id);
   return { state, hero, mate, host: hostIsMate ? mate : hero };
 }
@@ -44,21 +43,6 @@ function gateAt(state: SimState, x: number, y: number, open = true) {
   if (!open) (state.world.walls ??= {})[wallKey(Math.floor(x), Math.floor(y))] = "gate";
   return gate;
 }
-
-test("direct mode: defence inert, no noise/gate/alarm", () => {
-  const state = createState(7);
-  const hero = state.actors[0] as ActorState;
-  act(hero, "chop");
-  const gate = gateAt(state, hero.x + 2, hero.y);
-  atHour(state, 17);
-  assert.equal(colonyNoise(state).total, 0);
-  assert.equal(defenceJob(state, hero), null);
-  assert.equal(closeGate(state, gate.id, hero), false);
-  assert.equal(raiseAlarm(state, [], "test"), false);
-  assert.equal(defenceShare(state), 1);
-  assert.deepEqual(colonyAlerts(state).alerts, []);
-  assert.equal(colonyDefenceView(state).colony, false);
-});
 
 test("noise: work/craft/fire sources, quiet acts, alert explains", () => {
   const { state, hero, mate } = fresh();
@@ -200,7 +184,7 @@ test("nudge, discovery and false landmark key to the host", () => {
     "landmark anchors to host, not actors[0]");
 });
 
-test("defence save/load; junk cleaned, old saves direct", () => {
+test("defence save/load; junk cleaned, bare save is colony", () => {
   const { state } = fresh();
   raiseAlarm(state, [], "test");
   const loaded = parseSave(serializeSave(state));
@@ -212,7 +196,7 @@ test("defence save/load; junk cleaned, old saves direct", () => {
   const cleaned = parseSave(JSON.stringify(raw));
   assert.ok(cleaned.ok);
   if (cleaned.ok) assert.equal(cleaned.state.colony?.defence, undefined);
-  const direct = parseSave(serializeSave(createState(3)));
-  assert.ok(direct.ok);
-  if (direct.ok) assert.equal(direct.state.colony, undefined);
+  const bare = parseSave(serializeSave(createState(3)));
+  assert.ok(bare.ok);
+  if (bare.ok) assert.equal(bare.state.colony.cap, 6);
 });
