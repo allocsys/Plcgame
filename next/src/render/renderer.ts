@@ -14,7 +14,7 @@ import type { ActorSnapshot } from "./interpolate.ts";
 import { interpolateActor } from "./interpolate.ts";
 import { drawSkyForState, seaStripColor, skyTintForState } from "./weather.ts";
 import { Corpses } from "./corpses.ts";
-import { Darkness } from "./darkness.ts";
+import { Darkness } from "./darkness.ts"; import { drawFalseLandmark } from "./false-landmark.ts";
 import { buildDynamicItems } from "./dynamic-items.ts";
 import { withFalls } from "./felling.ts";
 import type { TreeChange } from "./grove.ts";
@@ -205,7 +205,7 @@ export class Renderer {
     x.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.tx, dpr * cam.ty);
     this.paintSea(x, v, viewport, cache !== null, tint);
     this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr, cache, tint);
-    this.darkness.paint(x, this.makeCanvas, v, rows, cam, this.cssWidth, this.cssHeight, dpr, input.curr, heroAt);
+    this.darkness.paint(x, this.makeCanvas, v, rows, cam, this.cssWidth, this.cssHeight, dpr, input.curr, heroAt); drawFalseLandmark(x, v, input.curr); // after dark: he sees it clearly, that is the lie
     return {
       cam,
       followZoom,
