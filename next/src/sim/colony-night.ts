@@ -6,7 +6,7 @@ import { daylightAtStep } from "../rules/weather.ts";
 import { tickOfDayAtStep } from "../rules/time-scale.ts";
 import { colonyRows, colonists, stockOf } from "./colony.ts";
 import {
-  bedPlaces, colonyOn, nightWindows, rosterPhase,
+  bedPlaces, nightWindows, rosterPhase,
 } from "./colony-roster.ts";
 import { alarmOn, colonyNoise, openGates, watchers } from "./colony-defence.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
@@ -34,7 +34,6 @@ export interface ColonyAlertBoard {
 // the plan holds speed to 1x while it lasts (Beta enforces,
 // sim only flags). Read-only.
 export function colonyDanger(state: SimState): boolean {
-  if (!colonyOn(state)) return false;
   const folks = colonists(state);
   return entitiesOfKind(state, "predator").some((e) =>
     e.animalMode !== "flee" &&
@@ -48,7 +47,6 @@ export function colonyAlerts(state: SimState): ColonyAlertBoard {
   const board: ColonyAlertBoard = {
     alerts: [], danger, speedHeld: danger, night,
   };
-  if (!colonyOn(state)) return board;
   const folks = colonists(state);
   const push = (a: ColonyAlert): void => { board.alerts.push(a); };
   const at = (a: ActorState): { x: number; y: number } => ({ x: a.x, y: a.y });
