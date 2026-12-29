@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { candidatePool } from "../../src/rules/companions.ts";
 import { hashState } from "../../src/sim/hash.ts";
-import type { ActorState, SimState } from "../../src/sim/state.ts";
+import { allocateId, makeEntity, type ActorState, type SimState } from "../../src/sim/state.ts";
 
 import { step } from "../../src/sim/step.ts";
 import type { Command } from "../../src/sim/commands.ts";
@@ -47,10 +47,12 @@ test("candidate pool is seed-stable, distinct, and recruit picks join beside the
   assert.equal(crew[0]?.stance, "follow");
   assert.ok(Math.hypot((crew[0]?.x ?? 0) - h.x, (crew[0]?.y ?? 0) - h.y) <= 2.5);
   assert.deepEqual(state.players[0]?.companionIds, crew.map((a) => a.id));
-  // A third pick hits the cap; a repeat pick is refused by name.
+  // Colony cap is 6: more picks join; a repeat pick is refused.
   const third = step(state, [{ kind: "recruit", actor: h.id, candidate: 2 }]);
-  assert.ok(third.some((e) => e.type === "commandRejected"));
-  assert.equal(state.actors.length, 3);
+  assert.ok(third.some((e) => e.type === "companionJoined"));
+  assert.equal(state.actors.length, 4);
+  const repeat = step(state, [{ kind: "recruit", actor: h.id, candidate: 2 }]);
+  assert.ok(repeat.some((e) => e.type === "commandRejected"));
 });
 
 test("recruiting closes after day one", () => {
@@ -119,6 +121,10 @@ test("arrival newcomer: invite roll joins or counters, dismiss and leaving work"
   // weather-dependent; place one directly and drive the commands.
   const state = createIslandState(7);
   const h = hero(state);
+  h.inv = { cooked: 9 }; // join guardrail: stores for another mouth
+  for (let i = 0; i < 2; i++) {
+    state.entities.push(makeEntity(allocateId(state), "bed", h.x + i, h.y));
+  }
   state.newcomer = {
     kind: "neighbour", name: "Testa", age: 30, background: "fisher", traits: ["loyal"],
     stats: { int: 3, intuition: 3, strength: 3, endurance: 3, dex: 3, will: 3 },
