@@ -214,9 +214,11 @@ export interface ColonyTask {
   pinnedTo?: ActorId; claimedBy: ActorId | null;
   glyph: "✓" | "…" | "!"; reason: string; refusals: ColonyRefusal[];
 }
+export type NightPreset = "dusk" | "watch" | "threshold"; // C-3 roster
 export interface ColonyState {
   enabled: boolean; cap: number; hostId: ActorId;
   tasks: ColonyTask[]; targets: Record<string, number>; nextTaskId: number;
+  roster?: Record<ActorId, NightPreset>; // C-3; absent = dusk for all
 }
 
 export interface SimState {
