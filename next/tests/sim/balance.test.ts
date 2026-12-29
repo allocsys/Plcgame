@@ -34,7 +34,11 @@ test("balance: reference bot survives 7 days, 40-70% of waking keeping alive", (
 });
 
 test("balance: the scripted player plays new play by stick (reduced seeds)", () => {
-  const runs = [1, 2, 3].map((seed) => runScriptedPlayer(seed));
-  // Measured 2026-12-26: 3 of seeds 1-6 last all 7 days, the rest die on day 4.
-  for (const r of runs) assert.ok(r.survived || (r.deathDay ?? 0) >= 3, `seed ${r.seed} died on day ${r.deathDay}`);
+  const runs = [1, 2, 3, 4, 5, 6].map((seed) => runScriptedPlayer(seed));
+  // RW-9 measured 2026-12-29, seeds 1-12: gentle 12/12, normal
+  // 10/12, harsh 7/12 last 7 days (before: 9, 7, 6; the dark was
+  // killing a fed hero in 20 s and leaving him to bleed out).
+  for (const r of runs) assert.ok(r.survived, `seed ${r.seed} died on day ${r.deathDay} (${r.deathCause})`);
+  assert.ok(runScriptedPlayer(7, 7, "gentle").survived, "gentle seed 7 lasts");
+  assert.ok(!runScriptedPlayer(7, 7, "harsh").survived, "harsh seed 7 does not");
 });
