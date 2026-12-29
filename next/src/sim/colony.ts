@@ -188,6 +188,15 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[])
   if (!c.defence || !num(c.defence.alarmUntilStep) || !num(c.defence.darkHits)) {
     delete c.defence;
   }
+  // C-6 prep: names/asks/guard junk drops; absent = unstarted.
+  if (typeof c.name !== "string" || !c.name.trim()) delete c.name;
+  else c.name = c.name.trim().slice(0, 30);
+  const fd = c.firstDay;
+  if (!fd || !num(fd.ask) || !num(fd.said) || !num(fd.wood) || !num(fd.food)) {
+    delete c.firstDay;
+  } else fd.spoke = fd.spoke === true;
+  if (c.attritionGuard !== true) delete c.attritionGuard;
+  if (!num(c.migratedStep)) delete c.migratedStep;
   return c;
 }
 
