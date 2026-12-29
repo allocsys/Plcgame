@@ -6,9 +6,11 @@
 import { moodBand } from "../rules/bonds.ts";
 import { actionsFor } from "../rules/entities.ts";
 import { LOW } from "../rules/needs.ts";
+import { nightPresetOf, rosterPhase } from "../sim/colony-night.ts";
 import { taskLabel } from "../sim/party-ai.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
 import { actorColour } from "./party-model.ts";
+import { hostModel, isHost, signChip } from "./colony-host-model.ts";
 
 // §8 default until Joe decides: colony cap 6 (display/order cap here;
 // the sim party cap is unchanged in C-1).
@@ -43,17 +45,27 @@ export function statusGlyph(a: ActorState): string {
 export interface PersonCard {
   id: number; name: string; colour: string; glyph: string;
   mood: string; host: boolean; warning: boolean; doing: string;
+  // C-4 host state, host card only: takeover / offer / signs.
+  taken: boolean; offer: boolean; signs: string | null;
 }
 
 export function personCards(state: SimState): PersonCard[] {
+  const host = hostModel(state);
   return state.actors
     .filter((a) => !a.dead && a.fate !== "deserted")
     .slice(0, COLONY_CAP)
-    .map((a, i) => ({
-      id: a.id, name: a.name, colour: actorColour(a),
-      glyph: statusGlyph(a), mood: moodBand(a.mood).kind,
-      host: i === 0, warning: worstNeed(a) < LOW, doing: doingOf(a),
-    }));
+    .map((a) => {
+      const mine = isHost(state, a.id);
+      return {
+        id: a.id, name: a.name, colour: actorColour(a),
+        glyph: mine && host?.slip ? "◉" : statusGlyph(a),
+        mood: moodBand(a.mood).kind,
+        host: mine, warning: worstNeed(a) < LOW,
+        doing: mine && host?.slip ? host.slip.label : doingOf(a),
+        taken: mine && !!host?.slip, offer: mine && !!host?.offer,
+        signs: mine ? signChip(host) : null,
+      };
+    });
 }
 
 export interface InspectorVerb {
@@ -81,7 +93,7 @@ const PERSON_VERBS: [string, string][] = [
 export function personInspector(state: SimState, id: number): Inspector | null {
   const a = state.actors.find((x) => x.id === id);
   if (!a) return null;
-  const host = state.actors[0]?.id === a.id;
+  const host = isHost(state, a.id);
   const needs = (["hunger", "thirst", "warmth", "energy"] as const)
     .map((k) => `${k} ${Math.round(a.needs[k])}`).join(" · ");
   const queue = a.queue.map((j) =>
@@ -100,6 +112,7 @@ export function personInspector(state: SimState, id: number): Inspector | null {
     title: host ? `${a.name} ★ host` : a.name,
     subtitle: `${statusGlyph(a)} ${doingOf(a)} · mood ${moodBand(a.mood).kind}`,
     lines: [
+      `Night roster: ${nightPresetOf(state, a.id)} (now: ${rosterPhase(state, a)})`,
       needs,
       queue.length ? `Queued: ${queue.join(", ")}` : "Queue empty",
       `Stance ${a.stance} · carry ${Object.entries(a.inv)
