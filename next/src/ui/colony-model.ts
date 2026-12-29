@@ -12,6 +12,14 @@ import type { ActorState, SimState } from "../sim/state.ts";
 import { actorColour } from "./party-model.ts";
 import { hostModel, isHost, signChip } from "./colony-host-model.ts";
 import { gateOpen } from "./colony-defence-model.ts";
+import { FRIEND_BOND } from "../rules/daimon.ts";
+import { itemDef } from "../rules/items.ts";
+import { PERK_INFO, perkOffer } from "../rules/levels.ts";
+import { POT_INGREDIENTS, POT_SIZE, potDish } from "../rules/pot.ts";
+import { CHEST_SLOTS, chestCounts, chestSlotsUsed, inReach } from "../sim/chest.ts";
+import type { Command } from "../sim/commands.ts";
+import { riteReason } from "../sim/daimon-wants.ts";
+import { potReady } from "../sim/pot.ts";
 
 // §8 default until Joe decides: colony cap 6 (display/order cap here;
 // the sim party cap is unchanged in C-1).
@@ -75,9 +83,10 @@ export function personCards(state: SimState): PersonCard[] {
 
 export interface InspectorVerb {
   id: string; label: string;
-  // pin = pinColonyOrder row; clearQueue = old command, companions only.
-  route: "pin" | "clearQueue";
-  action?: string; target?: number;
+  // pin = pinColonyOrder row; clearQueue = old command, companions
+  // only; command = a direct sim command (C-7: panel verbs moved here).
+  route: "pin" | "clearQueue" | "command";
+  action?: string; target?: number; command?: Command;
 }
 
 // Acts jobForAct cannot pull (no ACT_KINDS entry, no actionDef):
@@ -94,6 +103,52 @@ const PERSON_VERBS: [string, string][] = [
   ["chop", "Chop"], ["forage", "Forage"], ["fish", "Fish"],
   ["hunt", "Hunt"], ["gather", "Gather stones"],
 ];
+
+// C-7: verbs the deleted talk/daimon/perk panels owned, now on
+// the person inspector. Talk's delegate/stance/propose/dismiss/
+// counter already live in the party sheet; these had no other home.
+function panelVerbs(state: SimState, a: ActorState, host: boolean): InspectorVerb[] {
+  const cmd = (id: string, label: string, command: Command): InspectorVerb =>
+    ({ id, label, route: "command", command });
+  const verbs: InspectorVerb[] = [];
+  if (host) {
+    for (const perk of perkOffer(a.growth) ?? []) {
+      verbs.push(cmd(`perk-${perk}`,
+        `Perk: ${PERK_INFO[perk].name} — ${PERK_INFO[perk].info}`,
+        { kind: "perk", actor: a.id, perk }));
+    }
+    if (!state.daimon?.slip && !state.daimon?.offer &&
+        riteReason(state, a) === null) {
+      verbs.push(cmd("rite", "Rite at the well (2 food)",
+        { kind: "rite", actor: a.id }));
+    }
+    return verbs;
+  }
+  const hero = state.actors[0];
+  const told = !!state.daimon?.seen?.[a.id]?.told;
+  if (hero && !told && a.rel.bond >= FRIEND_BOND) {
+    verbs.push(cmd("tell-voice", "Tell them about the voice",
+      { kind: "answerDaimon", actor: hero.id, answer: "truth", to: a.id }));
+  }
+  const rival = state.parasite.rival;
+  if (rival.host === a.id && !rival.gone && rival.known) {
+    if (!rival.asked) verbs.push(cmd("rival-ask", "Ask what's wrong",
+      { kind: "rival", action: "ask" }));
+    else {
+      verbs.push(cmd("rival-rite", "Rite at the well (2 food)",
+        { kind: "rival", action: "rite" }));
+      verbs.push(cmd("rival-feed", "Let your daimon take it",
+        { kind: "rival", action: "feed" }));
+    }
+  }
+  if (state.parasite.purger.hunter === a.id) {
+    verbs.push(cmd("purger-reassure", "Say you are fine",
+      { kind: "purger", action: "reassure" }));
+    verbs.push(cmd("purger-cloud", "Let your daimon make them forget",
+      { kind: "purger", action: "cloud" }));
+  }
+  return verbs;
+}
 
 export function personInspector(state: SimState, id: number): Inspector | null {
   const a = state.actors.find((x) => x.id === id);
@@ -112,6 +167,7 @@ export function personInspector(state: SimState, id: number): Inspector | null {
     ...(a.queue.length && !host
       ? [{ id: "clear", label: "Clear queue", route: "clearQueue" } as InspectorVerb]
       : []),
+    ...panelVerbs(state, a, host),
   ];
   return {
     title: host ? `${a.name} ★ host` : a.name,
@@ -183,6 +239,61 @@ export function thingInspector(state: SimState, id: number): Inspector | null {
       id: `pin-${act.action}`, label: `Pin: ${act.label}`,
       route: "pin", action: act.action, target: e.id,
     })) : [];
+  // C-7: chest/pot panel verbs. Commands act for the nearest
+  // hand and the sim still requires reach, so say so when far.
+  const extraLines: string[] = [];
+  if (assignee && e.kind === "chest") {
+    const stored = chestCounts(e);
+    extraLines.push(`Chest ${chestSlotsUsed(e)}/${CHEST_SLOTS}: ` +
+      (Object.entries(stored).filter(([, n]) => n > 0)
+        .map(([item, n]) => `${itemDef(item)?.name ?? item} ×${n}`)
+        .join(", ") || "empty"));
+    for (const [item, n] of Object.entries(stored)) {
+      if (n > 0 && itemDef(item)) verbs.push({ id: `take-${item}`,
+        label: `Take ${itemDef(item)?.name} ×${n}`, route: "command",
+        command: { kind: "chestTake", actor: assignee.id, target: e.id, item } });
+    }
+    for (const [item, n] of Object.entries(assignee.inv)) {
+      if (n > 0 && itemDef(item)) verbs.push({ id: `put-${item}`,
+        label: `Store ${itemDef(item)?.name} ×${n} (${assignee.name})`,
+        route: "command",
+        command: { kind: "chestPut", actor: assignee.id, target: e.id, item } });
+    }
+    if (!inReach(assignee, e)) extraLines.push(
+      `${assignee.name} must walk up to the chest first.`);
+  }
+  if (assignee && e.kind === "cookpot") {
+    const held = e.stored[0];
+    if (held) {
+      extraLines.push(potReady(state, e)
+        ? `${itemDef(held.item)?.name ?? held.item} is ready.`
+        : `${itemDef(held.item)?.name ?? held.item} is cooking.`);
+      if (potReady(state, e)) verbs.push({ id: "pot-take",
+        label: `Take ${itemDef(held.item)?.name ?? held.item}`,
+        route: "command",
+        command: { kind: "potTake", actor: assignee.id, target: e.id } });
+    } else {
+      const picked: string[] = [];
+      for (const item of POT_INGREDIENTS) {
+        let left = assignee.inv[item] ?? 0;
+        while (left > 0 && picked.length < POT_SIZE) {
+          picked.push(item); left -= 1;
+        }
+      }
+      if (picked.length >= POT_SIZE) {
+        const dish = potDish(picked);
+        verbs.push({ id: "pot-cook",
+          label: `Cook ${picked.map((i) => itemDef(i)?.name ?? i).join(" + ")}` +
+            (dish ? ` → ${itemDef(dish.item)?.name ?? dish.item}` : ""),
+          route: "command",
+          command: { kind: "potCook", actor: assignee.id, target: e.id,
+            items: picked } });
+      } else extraLines.push(
+        `${assignee.name} carries ${picked.length}/${POT_SIZE} pot ingredients.`);
+    }
+    if (!inReach(assignee, e)) extraLines.push(
+      `${assignee.name} must walk up to the pot first.`);
+  }
   if (gate && assignee) {
     verbs.unshift({ id: "pin-closegate", label: "Pin: Close the gate",
       route: "pin", action: "closegate", target: e.id });
@@ -200,6 +311,7 @@ export function thingInspector(state: SimState, id: number): Inspector | null {
             : "Shut — people pass, beasts do not.")
           : e.kind === "wall" ? "Nothing walks through it."
           : `At ${Math.floor(e.x)}, ${Math.floor(e.y)}`,
+      ...extraLines,
     ],
     verbs,
     gap: !assignee
