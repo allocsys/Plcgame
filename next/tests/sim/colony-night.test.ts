@@ -39,16 +39,15 @@ const grow = (state: SimState, hero: ActorState, n: number): ActorState[] => {
   return out;
 };
 
-test("direct mode: no roster, no alerts, cap 3", () => {
+test("unbegun colony: cap 6, roster settable, host passive", () => {
   const { state, hero, mate } = fresh();
   atHour(state, 18);
-  assert.equal(rosterPhase(state, mate), "day");
-  assert.equal(setNightPreset(state, mate.id, "watch"), false);
-  assert.deepEqual(colonyAlerts(state).alerts, []);
-  assert.equal(partyCapFor(state), 3);
+  assert.equal(rosterPhase(state, mate), "sleep");
+  assert.equal(setNightPreset(state, mate.id, "watch"), true);
+  assert.equal(partyCapFor(state), 6);
   assert.equal(arrivalFactor(state), 1);
   for (let n = 0; n < 300; n++) step(state, []);
-  assert.equal(hero.asleep, false, "direct hero never roster-sleeps");
+  assert.equal(hero.asleep, false, "unbegun host never roster-sleeps");
 });
 
 test("dusk preset: host beds at dusk, wakes at dawn", () => {
