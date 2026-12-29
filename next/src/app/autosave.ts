@@ -39,7 +39,7 @@ export interface BootResult {
   // True when a stored save could not be loaded: autosave must
   // stay off so the unreadable save is preserved untouched.
   saveBlocked: boolean;
-  // True when there was no save at all: show character creation.
+  // True when there was no save at all: show first-day naming.
   freshGame: boolean;
   // True when a readable previous run is stored for Restore.
   hasBackup: boolean;
@@ -119,7 +119,7 @@ const blockedNotice = (why: string, backup: boolean): string =>
   `Could not load the save: ${why}. Autosave is off so it stays untouched; ` +
   `Menu > ${backup ? "Restore previous run or " : ""}New game starts over.`;
 
-// A brand-new game (C-6 flip): a colony household of three with
+// A brand-new game: a colony household of three with
 // the starter list; kin asks pace day one (colony-start.ts).
 const guidedState = (seed: number): SimState => newColonyGame(seed);
 
@@ -139,7 +139,7 @@ export async function bootState(
   if (loaded.ok) {
     const crash = crashOnLoad(saved, opts.runStep ?? step);
     if (crash === null) {
-      ensureColony(loaded.state); // C-6 flip: direct saves migrate on boot
+      ensureColony(loaded.state); // old saves migrate on boot
       return {
         state: loaded.state, notice: "Save loaded.", saveBlocked: false, freshGame: false, hasBackup,
       };
@@ -171,7 +171,7 @@ export function seedFromParams(params: URLSearchParams): number {
 }
 
 // The boot decision from the page URL (#246). Scenario runs get a
-// seeded island and touch no storage (autosave is off for them).
+// seeded colony and touch no storage (autosave is off for them).
 // Everything else goes through bootState: a stored save loads
 // whatever ?seed= says; the seed only applies when there is no
 // save, or with ?new=1.
