@@ -6,7 +6,6 @@ import { createIslandState } from "../helpers/island-state.ts";
 
 test("a hammer takes a building down and drops half", () => {
   const state = createIslandState(7);
-  state.newPlay = true;
   const hero = state.actors[0]!;
   const bench = makeEntity(allocateId(state), "bench", hero.x, hero.y, "G");
   state.entities.push(bench);
@@ -24,7 +23,6 @@ import { parseSave, serializeSave } from "../../src/sim/save.ts";
 
 function builtWell() {
   const state = createIslandState(7);
-  state.newPlay = true;
   state.entities = state.entities.filter((e) => !(e.kind === "site" && e.species === "well"));
   const hero = state.actors[0]!;
   hero.tools.hammer = 10;
