@@ -1,9 +1,10 @@
-// Direct play action times (plan.md section 5): the watched hero's times are
-// far too long to hold a button through. Seconds at base skill; yields stay.
+// Host action times (plan.md section 5): the host works at this
+// pace, companions at theirs. Seconds at base skill; yields stay.
+// (Was the direct-play table; colony balance is tuned to it.)
 // An id not listed (hunt, launch) keeps its built time.
 import type { ActionDef } from "./actions.ts";
 
-export const DIRECT_SECONDS: Readonly<Record<string, number>> = {
+export const HOST_SECONDS: Readonly<Record<string, number>> = {
   pickup: 0.2, stash: 0.2, retrieve: 0.2, collect: 0.2,
   drink: 1, eat: 1, fill: 1, wear: 1, stoke: 1, inspect: 1, feeddog: 1, dogstay: 1, dogfollow: 1,
   forage: 1.5, plant: 1.5, harvest: 1.5,
@@ -17,7 +18,7 @@ export const DIRECT_SECONDS: Readonly<Record<string, number>> = {
   mill: 28, wellhouse: 30, chest: 6, cookpot: 6, wall: 3, gate: 6, well: 30, forge: 30,
 };
 
-export function directAction(action: ActionDef): ActionDef {
-  const seconds = DIRECT_SECONDS[action.id];
+export function hostAction(action: ActionDef): ActionDef {
+  const seconds = HOST_SECONDS[action.id];
   return seconds === undefined ? action : { ...action, seconds };
 }
