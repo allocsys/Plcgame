@@ -101,7 +101,8 @@ try {
       const tabs = rect(".hud-bottom"), alerts = rect(".colony-alerts");
       const goal = rect(".hud-corner");
       const small = [...document.querySelectorAll(
-        ".colony-speed,.colony-card,.hud-tab,.colony-tasks-tab,.colony-alert")]
+        ".colony-speed,.colony-card,.hud-tab,.colony-tasks-tab," +
+        ".colony-alert-icon,.colony-kin-ask")]
         .filter((n) => n.offsetParent !== null)
         .map((n) => n.getBoundingClientRect())
         .filter((r) => r.height < 44 || r.width < 24).length;
@@ -112,6 +113,41 @@ try {
     });
     if (Object.values(zones).some(Boolean)) {
       fail(`zones overlap at ${width}: ${JSON.stringify(zones)}`);
+    }
+    // Alert icons v2: rail top-left under clock, 44px icons or
+    // all-quiet check, centre clear; tap expands ONE detail.
+    const rail = await page.evaluate(() => {
+      const icons = [...document.querySelectorAll(".colony-alert-icon")];
+      const quiet = !!document.querySelector(".colony-alert-quiet");
+      const box = document.querySelector(".colony-alerts")
+        ?.getBoundingClientRect();
+      return { icons: icons.length, quiet,
+        sizes: icons.map((n) => n.getBoundingClientRect().width),
+        left: box?.x ?? -1, top: box?.y ?? -1 };
+    });
+    if (!rail.icons && !rail.quiet) fail(`alert rail empty at ${width}`);
+    if (rail.sizes.some((w) => w < 44)) fail(`alert icon <44 at ${width}`);
+    if (rail.left > 24 || rail.top < 40) {
+      fail(`alert rail misplaced at ${width}: ${JSON.stringify(rail)}`);
+    }
+    if (rail.icons) {
+      await page.locator(".colony-alert-icon").first().click();
+      await page.waitForTimeout(200);
+      const detail = await page.evaluate(() => {
+        const boxes = document.querySelectorAll(".colony-alert-detail");
+        const r = boxes[0]?.getBoundingClientRect();
+        return { count: boxes.length, right: r ? r.x + r.width : 0,
+          jumps: document.querySelectorAll(".colony-alert-jump").length };
+      });
+      if (detail.count !== 1 || !detail.jumps || detail.right > width) {
+        fail(`alert detail at ${width}: ${JSON.stringify(detail)}`);
+      }
+      await page.screenshot({ path: join(out, `alerts-${width}.png`) });
+      await page.locator(".colony-alert-icon").first().click();
+      await page.waitForTimeout(200);
+      const closed = await page.evaluate(() =>
+        document.querySelectorAll(".colony-alert-detail").length);
+      if (closed) fail(`alert detail did not close at ${width}`);
     }
     await page.screenshot({ path: join(out, `hud-${width}.png`) });
   }
