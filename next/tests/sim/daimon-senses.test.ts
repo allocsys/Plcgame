@@ -27,7 +27,7 @@ test("feelings come before the legs are taken", () => {
 });
 
 test("a feeling or a thought never takes the walk", () => {
-  for (const kind of [...D.FEELINGS, "words"] as const) {
+  for (const kind of [...D.FEELINGS, "words", "landmark"] as const) {
     const { state, hero } = under(kind, 80);
     state.step = state.daimon!.slip!.start;
     assert.equal(distortion(state), kind);
@@ -39,6 +39,15 @@ test("the true words come after about a second of resisting", () => {
   const { state, daimon, id } = under("words", 100);
   const commands: Command[] = [{ kind: "resist", actor: id, held: true }];
   step(state, commands);
+  for (let n = 0; n < D.resistSteps(D.HOLD_START, false); n++) step(state, []);
+  assert.equal(daimon.slip, undefined);
+});
+
+test("a false landmark is read true after about a second of resisting", () => {
+  const { state, daimon, id } = under("landmark", 100);
+  state.step = daimon.slip!.start;
+  assert.equal(distortion(state), "landmark");
+  step(state, [{ kind: "resist", actor: id, held: true }]);
   for (let n = 0; n < D.resistSteps(D.HOLD_START, false); n++) step(state, []);
   assert.equal(daimon.slip, undefined);
 });
