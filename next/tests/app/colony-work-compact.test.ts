@@ -24,8 +24,11 @@ test("work rows: 32px tools, 26px pill, hit areas >= 40px", () => {
   assert.match(css, /\.colony-tool::after[^}]*inset: -4px/);
   assert.match(css, /\.colony-pill-step \{[^}]*width: 26px; height: 26px/);
   assert.match(css, /\.colony-pill-step::after[^}]*inset: -7px -2px/);
-  for (const sel of ["colony-verb", "colony-gate", "colony-pick"]) {
-    assert.match(css, new RegExp(`\\.${sel} \\{[^}]*min-height: 40px`));
+  assert.match(css, /\.colony-gate \{[^}]*min-height: 40px/);
+  // Compact inspector: 36px verb/roster pills, ::after hit >= 44px.
+  for (const sel of ["colony-verb", "colony-pick"]) {
+    assert.match(css, new RegExp(`\\.${sel} \\{[^}]*min-height: 36px`));
+    assert.match(css, new RegExp(`\\.${sel}::after[^}]*inset: -4px`));
   }
 });
 
