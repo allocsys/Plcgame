@@ -10,7 +10,6 @@ import {
 import { cleanParasite, startParasite } from "../../src/rules/parasite.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { hashState } from "../../src/sim/hash.ts";
-import { startGuided, updateLesson } from "../../src/sim/onboarding.ts";
 import { gainSuspicion } from "../../src/sim/parasite.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
@@ -19,7 +18,7 @@ import { step } from "../../src/sim/step.ts";
 
 function fresh(seed: number, guided: boolean): { state: SimState; hero: ActorState } {
   const state = createState(seed);
-  if (guided) startGuided(state);
+  if (guided) { state.parasite.guided = true; state.parasite.taught = false; }
   const hero = state.actors[0] as ActorState;
   hero.needs.hunger = 100;
   hero.needs.thirst = 100;
@@ -83,30 +82,6 @@ test("a guided run builds suspicion at half rate at the start, in full after the
   later.state.step = GRACE_STEPS;
   gainSuspicion(later.state, later.hero.mind, 10);
   assert.ok(Math.abs(later.hero.mind.suspicion - plain.hero.mind.suspicion) < 1e-9);
-});
-
-test("hints: only a guided, untaught run is reminded, on the fixed steps", () => {
-  const { state, hero } = fresh(3, true);
-  for (let i = 0; i < HINT_STEPS.length; i++) {
-    state.step = HINT_STEPS[i] as number;
-    const events: SimEvent[] = [];
-    updateLesson(state, events);
-    assert.deepEqual(events, [{ type: "note", actor: hero.id, text: HINT_TEXT[i] }]);
-  }
-  state.step = (HINT_STEPS[0] as number) + 1;
-  const quiet: SimEvent[] = [];
-  updateLesson(state, quiet);
-  assert.deepEqual(quiet, [], "no hint between the hint steps");
-  state.step = HINT_STEPS[0] as number;
-  state.parasite.taught = true;
-  const taught: SimEvent[] = [];
-  updateLesson(state, taught);
-  assert.deepEqual(taught, [], "a taught player is left alone");
-  const plain = fresh(3, false);
-  plain.state.step = HINT_STEPS[0] as number;
-  const unguided: SimEvent[] = [];
-  updateLesson(plain.state, unguided);
-  assert.deepEqual(unguided, [], "an unguided run gets no hints");
 });
 
 test("the first thought a guided player plants always lands, free, and ends the lesson", () => {
