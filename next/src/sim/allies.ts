@@ -11,6 +11,7 @@ import type { SimEvent } from "./events.ts";
 import { clearMovement } from "./movement.ts";
 import { trainSkill } from "./skill-xp.ts";
 import { companionsOf, type ActorState, type EntityState, type SimState } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 function close(state: SimState, mate: ActorState, wolf: EntityState): void {
   clearMovement(mate);
@@ -27,7 +28,7 @@ export function updateAllies(state: SimState, events: SimEvent[]): void {
   const hero = state.actors[0];
   if (!state.newPlay || !hero || hero.dead) return;
   for (const mate of companionsOf(state)) {
-    const wolf = state.entities.find((e) => e.kind === "predator");
+    const wolf = entitiesOfKind(state, "predator")[0];
     if (!wolf || wolf.animalMode === "flee" || wolf.animalMode === "stalk") return;
     if (mate.asleep || mate.stance === "work" || mate.needs.hp <= mate.needs.maxHp * C.ALLY_HURT) continue;
     // Only a fight near him is his friends' fight.
