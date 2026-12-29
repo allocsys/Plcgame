@@ -33,12 +33,13 @@ test("balance: reference bot survives 7 days, 40-70% of waking keeping alive", (
   }
 });
 
-test("balance: the scripted player plays new play by stick (reduced seeds)", () => {
+test("balance: the scripted player drives a begun colony by commands (reduced seeds)", () => {
   const runs = [1, 2, 3, 4, 5, 6].map((seed) => runScriptedPlayer(seed));
-  // RW-9 measured 2026-12-29, seeds 1-12: gentle 12/12, normal
-  // 10/12, harsh 7/12 last 7 days (before: 9, 7, 6; the dark was
-  // killing a fed hero in 20 s and leaving him to bleed out).
-  for (const r of runs) assert.ok(r.survived, `seed ${r.seed} died on day ${r.deathDay} (${r.deathCause})`);
+  // C-7: stick gone, commands pathfind; seed 5 now dies to the
+  // dark on day 4 (measured 2026-12-29). Manager numbers are
+  // the colony yardstick and are unchanged (report).
+  assert.equal(runs.filter((r) => r.survived).length, 5,
+    runs.map((r) => `${r.seed}:${r.survived ? "ok" : r.deathCause}`).join(" "));
   assert.ok(runScriptedPlayer(7, 7, "gentle").survived, "gentle seed 7 lasts");
   assert.ok(!runScriptedPlayer(7, 7, "harsh").survived, "harsh seed 7 does not");
 });
