@@ -13,7 +13,8 @@ import type { SimEvent } from "./events.ts";
 import { bestFood, removeItem } from "./inventory.ts";
 import { clearMovement } from "./movement.ts";
 import { nextFloat } from "./rng.ts";
-import { companionsOf, type ActorState, type SimState } from "./state.ts";
+import { hostOf, hostOthers, isHost } from "./colony-roster.ts";
+import type { ActorState, SimState } from "./state.ts";
 
 const note = (events: SimEvent[], actor: ActorState, text: string): void => {
   events.push({ type: "note", actor: actor.id, text });
@@ -24,7 +25,7 @@ const clamp = (v: number): number => Math.min(100, Math.max(0, v));
 const witnessOf = (daimon: Daimon, id: number): D.Witness => ((daimon.seen ??= {})[id] ??= { signs: 0 });
 
 export const toldFriendNear = (state: SimState, hero: ActorState): boolean =>
-  companionsOf(state).some((c) => !!state.daimon?.seen?.[c.id]?.told && apart(c, hero) <= D.SIGHT_RANGE);
+  hostOthers(state).some((c) => !!state.daimon?.seen?.[c.id]?.told && apart(c, hero) <= D.SIGHT_RANGE);
 
 function losesTrust(mate: ActorState): void {
   mate.rel.bond = clamp(mate.rel.bond - 10);
@@ -35,7 +36,7 @@ function losesTrust(mate: ActorState): void {
 // Called once as a takeover begins: whoever is near sees it.
 export function witnessSlip(state: SimState, hero: ActorState, events: SimEvent[]): void {
   const daimon = daimonOf(state);
-  for (const mate of companionsOf(state)) {
+  for (const mate of hostOthers(state)) {
     if (!mate.asleep && apart(mate, hero) <= D.SIGHT_RANGE) sign(state, daimon, mate, events);
   }
 }
@@ -56,7 +57,7 @@ function sign(state: SimState, daimon: Daimon, mate: ActorState, events: SimEven
 
 // Tongue: the next one he asks, standing near, says yes. It may be noticed.
 export function silverTongue(state: SimState, mate: ActorState, events: SimEvent[]): boolean {
-  const hero = state.actors[0];
+  const hero = hostOf(state);
   if (!hero || mate === hero || !boosted(state, hero, "tongue") || apart(mate, hero) > D.TALK_RANGE) return false;
   const daimon = daimonOf(state);
   delete daimon.boost;
@@ -67,8 +68,8 @@ export function silverTongue(state: SimState, mate: ActorState, events: SimEvent
 
 // The truth told unasked, to one he trusts (the talk menu).
 export function confide(state: SimState, hero: ActorState, to: number, events: SimEvent[]): string | null {
-  const mate = companionsOf(state).find((c) => c.id === to);
-  if (!state.newPlay || hero !== state.actors[0] || !mate) return "there is nobody to tell";
+  const mate = hostOthers(state).find((c) => c.id === to);
+  if (!state.newPlay || !isHost(state, hero) || !mate) return "there is nobody to tell";
   if (apart(mate, hero) > D.TALK_RANGE) return "come closer to tell them";
   if (mate.rel.bond < D.FRIEND_BOND) return `${mate.name} does not know you well enough for that`;
   const daimon = daimonOf(state);
@@ -81,7 +82,7 @@ export function answerDaimon(
   state: SimState, hero: ActorState, answer: D.DaimonAnswer, events: SimEvent[],
 ): string | null {
   const daimon = state.daimon;
-  const asking = state.newPlay && hero === state.actors[0] ? daimon?.asking : undefined;
+  const asking = state.newPlay && isHost(state, hero) ? daimon?.asking : undefined;
   const mate = asking && state.actors.find((a) => a.id === asking.who);
   if (!daimon || !mate || mate.dead) return "nobody is asking";
   delete daimon.asking;
@@ -145,7 +146,7 @@ function deed(state: SimState, hero: ActorState, events: SimEvent[]): string {
     hero.needs.hunger = clamp(hero.needs.hunger + 20);
     return "Food is gone from your pack.";
   }
-  const mate = companionsOf(state).sort((a, b) => apart(a, hero) - apart(b, hero))[0];
+  const mate = hostOthers(state).sort((a, b) => apart(a, hero) - apart(b, hero))[0];
   if (!mate) return "Your feet are caked in mud.";
   mate.rel.bond = clamp(mate.rel.bond - 8);
   mate.rel.grievance = clamp(mate.rel.grievance + 8);
