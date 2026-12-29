@@ -36,7 +36,10 @@ import type { ActorState, EntityState, SimState } from "../src/sim/state.ts";
 import type { Difficulty } from "../src/rules/difficulty.ts";
 import { enterNewPlay } from "../src/sim/enter-play.ts";
 import { inLight } from "../src/sim/dark.ts";
-import { createState } from "../src/sim/state.ts";
+import { addColonyTask, setStockTarget, startColony } from "../src/sim/colony.ts";
+import { setNightPreset } from "../src/sim/colony-night.ts";
+import { allocateId, createState, makeActor } from "../src/sim/state.ts";
+import { startVillage } from "../src/sim/village-start.ts";
 import { step } from "../src/sim/step.ts";
 
 export const BALANCE_SEEDS: readonly number[] = Array.from({ length: 50 }, (_, i) => i + 1);
@@ -433,4 +436,56 @@ export function runBalance(seeds: readonly number[] = BALANCE_SEEDS): {
   const idle = seeds.map((seed) => runIdleBot(seed));
   const reference = seeds.map((seed) => runReferenceBot(seed));
   return { idle, reference, summary: summarize(idle, reference) };
+}
+
+// ---- Colony manager bot (C-5) --------------------------------------
+// The scripted manager: village start, household filled to `size`
+// with kin-packed work colonists, a declared task list + wood stock
+// target, roster one watch / one threshold / rest dusk, then hands
+// off for `days`. Comparable to the direct scripted player: host
+// survival over 7 days at normal, plus household alive count.
+export interface ManagerResult {
+  seed: number; size: number; hostAlive: boolean;
+  hostDeathDay: number | null; deathCause: string | null;
+  alive: number; household: number;
+}
+export function runManagerBot(
+  seed: number, size: 3 | 6 = 3, days: number = HORIZON_DAYS,
+): ManagerResult {
+  const state = createState(seed);
+  enterNewPlay(state);
+  state.parasite.difficulty = "normal";
+  const host = hero(state);
+  startVillage(state, []);
+  for (let i = state.actors.length; i < size; i++) {
+    const a = makeActor(allocateId(state), null, "companion",
+      host.x + (i % 3) - 1, host.y + Math.floor(i / 3), 1.9, `P${i}`);
+    a.stance = "work";
+    a.inv = { wood: 2, dried: 1 };
+    a.tools = { knife: 40 };
+    state.actors.push(a);
+  }
+  const household = state.actors.slice(0, size);
+  startColony(state, host.id);
+  setStockTarget(state, "chop", "wood", 8 * size, 8);
+  setStockTarget(state, "cook", "cooked", 3 * size, 7);
+  setStockTarget(state, "fish", "fish", 3 * size, 6);
+  setStockTarget(state, "forage", "berries", 6 * size, 5);
+  addColonyTask(state, "stoke", 9);
+  addColonyTask(state, "fire", 8);
+  household.forEach((a, i) =>
+    setNightPreset(state, a.id, i === 1 ? "watch" : i === 2 ? "threshold" : "dusk"));
+  let hostDeathStep: number | null = null;
+  const horizon = days * STEPS_PER_DAY;
+  while (state.step < horizon && household.some((a) => !a.dead)) {
+    step(state, []);
+    if (host.dead && hostDeathStep === null) hostDeathStep = state.step;
+  }
+  return {
+    seed, size, hostAlive: !host.dead,
+    hostDeathDay: hostDeathStep === null ? null : dayAtStep(hostDeathStep),
+    deathCause: host.dead ? host.deathCause || null : null,
+    alive: household.filter((a) => !a.dead).length,
+    household: size,
+  };
 }
