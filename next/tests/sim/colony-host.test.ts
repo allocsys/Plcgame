@@ -21,7 +21,6 @@ function fresh(hostIsMate = true) {
   const mate = makeActor(allocateId(state), null, "companion", hero.x + 1, hero.y, 1.9, "Mara");
   mate.stance = "work";
   state.actors.push(mate);
-  state.newPlay = true;
   state.step = STEPS_PER_DAY * 3 + 6 * STEPS_PER_OLD_TICK; // noon, day 3
   startColony(state, hostIsMate ? mate.id : hero.id);
   return { state, hero, mate, host: hostIsMate ? mate : hero };
@@ -137,7 +136,7 @@ test("no host in reach: dormancy, then stranger wakes, colony persists", () => {
   assert.ok(!host.dead && host.id !== mate.id); assert.equal(state.colony?.hostId, host.id);
   assert.equal(state.colony?.tasks.length, 1);
 });
-test("task commands: remove/reorder/priority/stock; direct mode no-op", () => {
+test("task commands: remove/reorder/priority/stock", () => {
   const { state } = fresh();
   const a = addColonyTask(state, "chop", 1);
   const b = addColonyTask(state, "gather", 5);
@@ -148,17 +147,12 @@ test("task commands: remove/reorder/priority/stock; direct mode no-op", () => {
   assert.equal(setColonyPriority(state, a.id, 99), true); assert.equal(colonyRows(state)[0]?.id, a.id);
   assert.equal(removeColonyTask(state, stock.id), true); assert.equal(state.colony?.targets.wood, undefined);
   assert.equal(removeColonyTask(state, 9999), false);
-  // Direct: commands change nothing, determinism preserved.
-  const direct = createState(11);
-  const before = serializeSave(direct);
-  assert.equal(removeColonyTask(direct, a.id), false); assert.equal(reorderColonyTask(direct, a.id, 1), false);
-  assert.equal(setColonyPriority(direct, a.id, 9), false); assert.equal(direct.colony, undefined);
-  assert.equal(serializeSave(direct), before);
+  const bare = createState(11);
   const twin = createState(11);
-  run(direct, 300); run(twin, 300);
-  assert.equal(serializeSave(direct), serializeSave(twin));
+  run(bare, 300); run(twin, 300);
+  assert.equal(serializeSave(bare), serializeSave(twin));
 });
-test("old saves: colony host round-trips, junk host falls back, direct loads direct", () => {
+test("old saves: colony host round-trips, junk host falls back, bare loads colony", () => {
   const { state, hero, mate } = fresh();
   const loaded = parseSave(serializeSave(state));
   assert.ok(loaded.ok);
@@ -167,7 +161,7 @@ test("old saves: colony host round-trips, junk host falls back, direct loads dir
   const junk = parseSave(serializeSave(state));
   assert.ok(junk.ok);
   if (junk.ok) assert.equal(junk.state.colony?.hostId, hero.id);
-  const direct = parseSave(serializeSave(createState(3)));
-  assert.ok(direct.ok);
-  if (direct.ok) assert.equal(direct.state.colony, undefined);
+  const bare = parseSave(serializeSave(createState(3)));
+  assert.ok(bare.ok);
+  if (bare.ok) assert.equal(bare.state.colony.cap, 6);
 });

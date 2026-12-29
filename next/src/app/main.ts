@@ -28,8 +28,6 @@ import { SAVE_FAILED_NOTICE, SAVE_RECOVERED_NOTICE, bootFromParams, createAutosa
   discardSave, restorePrevious } from "./autosave.ts";
 import { timeScaleFor } from "../sim/sleep.ts";
 import type { SimState } from "../sim/state.ts";
-import { createState } from "../sim/state.ts";
-import { enterNewPlay } from "../sim/enter-play.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
 import { createPrefs } from "./prefs.ts";
@@ -39,8 +37,8 @@ import { createCampScenario, createNightScenario, createPartyScenario, createFor
 import { createHud } from "../ui/hud.ts";
 import { pickActorAt, pickEntityAt } from "./pick.ts";
 import { createColonyTap, createColonyUi } from "./colony.ts";
-import { beginColonyFirstDay, migrateToColony, nameHost,
-  nameHousehold, nameVoice, newColonyGame } from "../sim/colony-start.ts";
+import { ensureColony, nameHost,
+  nameHousehold, nameVoice } from "../sim/colony-start.ts";
 import { pinAssignee } from "../ui/colony-model.ts";
 import { clampCam, toScreen } from "../render/iso.ts";
 
@@ -57,17 +55,12 @@ async function main(): Promise<void> {
 
   // ?seed= only seeds a new island; a stored save always loads (#246).
   const boot = await bootFromParams(platform.storage, params, inScenario);
-  let state: SimState = boot.state;
-  if (!inScenario) enterNewPlay(state);
-  const direct = !inScenario;
-  // C-6 flip (colony-plan.md §6): colony is the game. No menu
-  // switch, no ?colony. Fresh games open as a colony household;
-  // a direct save migrates (hero = host, village persists).
-  // Scripted/perf scenarios keep their passive hero.
-  if (direct) {
-    if (boot.freshGame) state = newColonyGame(state.seed);
-    else if (!migrateToColony(state)) beginColonyFirstDay(state);
-  }
+  const state: SimState = boot.state;
+  const realGame = !inScenario;
+  // Colony is the game (colony-plan.md §6/§10): fresh games open
+  // as a colony household; old saves migrated on load (boot).
+  // Scenarios are colony states too, driven by their script.
+  if (realGame && !boot.freshGame) ensureColony(state);
   await loadMute(platform.storage, platform.audio);
   const { notice: loadNotice, saveBlocked, freshGame } = boot; // freshGame: creation sheet (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
@@ -97,7 +90,7 @@ async function main(): Promise<void> {
   const saveNow = (): void => { autosave.saveNow(); };
   const hud = createHud(hudRoot, heroId, {
     onCommand: (command) => {
-      // New play: the player picks the tile before anything is built.
+      // The player picks the tile before anything is built.
       if (placing && command.kind === "craft" && isPlaceable(command.recipe)) {
         hud.openSheet(null);
         return placing.begin(command.recipe);
@@ -141,7 +134,7 @@ async function main(): Promise<void> {
     },
   });
   if (loadNotice) hud.notice(loadNotice);
-  const colonyUi = direct ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r)) : null;
+  const colonyUi = realGame ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r)) : null;
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
@@ -166,8 +159,8 @@ async function main(): Promise<void> {
   resize();
   for (const type of ["resize", "orientationchange"]) window.addEventListener(type, resize);
 
-  // C-6 flip + C-7 trim: direct UI deleted (see colony-plan.md).
-  const placing = direct ? createPlacing(hudRoot, { state: () => state, send,
+  // No stick, buttons or slot bar: colony UI only.
+  const placing = realGame ? createPlacing(hudRoot, { state: () => state, send,
     builder: (s, x, y) => pinAssignee(s, x, y) }) : null;
 
   const centreOnPoint = (x: number, y: number): void => {
@@ -222,7 +215,7 @@ async function main(): Promise<void> {
       if (command) enqueueCommand(queue, command);
     }
     const frameEvents: ReturnType<typeof step> | null = director ? [] : null;
-    state.heroAutoHold = hud.menuOpen; // menus never pause the world, but the hero starts no new job under them
+    state.menuHold = hud.menuOpen; // menus never pause the world, but the host starts no new job under them
     for (let n = 0; n < steps; n++) {
       snapshotActors(state.actors, prev);
       const started = performance.now();

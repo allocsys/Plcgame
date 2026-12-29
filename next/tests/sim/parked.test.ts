@@ -4,12 +4,11 @@ import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import { step } from "../../src/sim/step.ts";
 import { createState } from "../../src/sim/state.ts";
 
-// Carriers are part of new play since RW-8.
-test("new play: the thread spreads to a close companion", () => {
-  for (const newPlay of [false, true]) {
+// Carriers (RW-8).
+test("the thread spreads to a close companion", () => {
+  {
     const state = createState(7);
     step(state, [{ kind: "recruit", actor: state.actors[0]!.id, candidate: 0 }]);
-    state.newPlay = newPlay;
     state.parasite.level = 6;
     const [host, mate] = state.actors;
     assert.ok(host && mate);

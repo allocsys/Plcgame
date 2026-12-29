@@ -22,7 +22,6 @@ import { daimonOf } from "../../src/sim/daimon-state.ts";
 import {
   answerDaimon, updateWitnesses, witnessSlip,
 } from "../../src/sim/daimon-people.ts";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import { enterHost } from "../../src/sim/host-change.ts";
@@ -41,7 +40,7 @@ import { stockRows } from "../../src/ui/colony-tasks-model.ts";
 
 function fresh(): { state: SimState; hero: ActorState; mate: ActorState } {
   const state = createState(7);
-  enterNewPlay(state);
+  startColony(state); // begun colony (trim: no enter-play)
   const hero = state.actors[0] as ActorState;
   const mate = makeActor(allocateId(state), null, "companion",
     hero.x + 1, hero.y, 1.9, "Mara");

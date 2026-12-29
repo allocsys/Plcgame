@@ -53,14 +53,14 @@ export function benchNear(state: SimState, actor: ActorState): EntityState | nul
 // Research stations (plan.md 18, new play): standing by a workbench (tier 1)
 // or the smithy (tier 2) once teaches the host its recipes for good.
 const learnedAt = (state: SimState, actor: ActorState, tier: number): boolean =>
-  state.newPlay === true && actor.id === state.actors[0]?.id && (state.learnedTier ?? 0) >= tier;
+  actor.id === state.actors[0]?.id && (state.learnedTier ?? 0) >= tier;
 export const benchReady = (state: SimState, actor: ActorState): boolean =>
   learnedAt(state, actor, 1) || benchNear(state, actor) !== null;
 export const smithReady = (state: SimState, actor: ActorState): boolean =>
   learnedAt(state, actor, 2) || smithNear(state, actor);
 export function learnStations(state: SimState, events: SimEvent[]): void {
   const hero = state.actors[0];
-  if (!state.newPlay || !hero || hero.dead) return;
+  if (!hero || hero.dead) return;
   const tier = smithNear(state, hero) ? 2 : benchNear(state, hero) ? 1 : 0;
   if (tier <= (state.learnedTier ?? 0)) return;
   state.learnedTier = tier;

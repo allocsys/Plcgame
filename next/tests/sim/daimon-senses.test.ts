@@ -4,13 +4,13 @@ import * as D from "../../src/rules/daimon.ts";
 import { STEPS_PER_DAY, STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
 import type { Command } from "../../src/sim/commands.ts";
 import { daimonOf, distortion } from "../../src/sim/daimon-state.ts";
-import { slipHeading } from "../../src/sim/daimon.ts";
 import { step } from "../../src/sim/step.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
 function under(kind: D.SlipKind, hold: number) {
   const state = createIslandState(7);
-  state.newPlay = true;
+  startColony(state);
   state.step = STEPS_PER_DAY * 3 + 6 * STEPS_PER_OLD_TICK;
   const daimon = daimonOf(state);
   daimon.hold = hold;
@@ -31,7 +31,7 @@ test("a feeling or a thought never takes the walk", () => {
     const { state, hero } = under(kind, 80);
     state.step = state.daimon!.slip!.start;
     assert.equal(distortion(state), kind);
-    assert.equal(slipHeading(state, hero), null);
+    assert.equal(hero.order, null, "no walk is taken");
   }
 });
 

@@ -66,7 +66,6 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "campfire", name: "Campfire", cost: { wood: WOOD.fire } },
   ];
   for (const [item, def] of Object.entries(ITEMS)) {
-    if (item === "backpack" && !state.newPlay) continue;
     if (def.make) entries.push({ recipe: item, name: def.name, cost: def.make });
   }
   for (const [recipe, def] of Object.entries(RECIPES)) {
@@ -118,7 +117,7 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
     { recipe: "enlarge", name: "Larger barge (room for three)",
       cost: { raftpart: 2, rope: 1 } },
   ];
-  if (state.newPlay) buildEntries.push({ recipe: "chest", name: "Chest", cost: BUILDINGS.chest?.make ?? {} },
+  buildEntries.push({ recipe: "chest", name: "Chest", cost: BUILDINGS.chest?.make ?? {} },
     { recipe: "cookpot", name: "Cooking pot", cost: BUILDINGS.cookpot?.make ?? {} },
     { recipe: "wall", name: "Wall", cost: BUILDINGS.wall?.make ?? {} }, { recipe: "gate", name: "Gate", cost: BUILDINGS.gate?.make ?? {} },
     { recipe: "well", name: "Well", cost: BUILDINGS.well?.make ?? {} }, { recipe: "forge", name: "Forge", cost: BUILDINGS.forge?.make ?? {} });
@@ -132,7 +131,7 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
   const rows = entries.map((entry, index) => {
     const craft = craftAction(entry.recipe);
     // Placed builds are ready wherever the host stands: the ghost judges the tile.
-    const reason = state.newPlay && isPlaceable(entry.recipe)
+    const reason = isPlaceable(entry.recipe)
       ? placeBlocked(state, actor, entry.recipe)
       : craft
       ? validateAction(state, actor, craft.action, undefined, craft.item)
@@ -150,7 +149,7 @@ export function craftModel(state: SimState, actor: ActorState): CraftRow[] {
         costText: hidden ? "" : costText(entry.cost),
         ready: reason === null && !unthought && !hidden,
         note: hidden ? craftNote(k) : unthought ? "Not thought of yet" : reason,
-        group: craftGroup(entry.recipe, state.newPlay),
+        group: craftGroup(entry.recipe),
         chips: unthought || hidden ? [] : costChips(entry.cost, actor.inv),
         unthought,
         knowing: k,

@@ -3,7 +3,7 @@ import { placeAction, placeReason, tileCentre } from "./place.ts";
 import { interruptAction, startAction, validateAction } from "./actions.ts";
 import { applyEquip } from "./equip.ts";
 import { applySleep } from "./sleep-command.ts";
-import { applyDirect } from "./direct-command.ts";
+import { applyDaimonCommand } from "./daimon-command.ts";
 import { shared } from "./daimon-wants.ts";
 import { approachPoint } from "./interact.ts";
 import { craftAction, useAction } from "./validate.ts";
@@ -26,14 +26,14 @@ import { beginOvershadow } from "./overshadow.ts";
 import { applySign } from "./signs.ts";
 import { applyDogErrand } from "./dog-host.ts";
 import { applyDiscoveryLines, applyDiscover } from "./discovery.ts";
-import { applyCreateCharacter } from "./character-commands.ts"; import { applyLaunch } from "./escape-commands.ts";
+import { applyLaunch } from "./escape-commands.ts";
 import { notThoughtOf } from "./hunch.ts";
 import { recordConduct, setRationPolicy, shareSuppliesWith } from "./relations.ts";
 import { RATIONS } from "../rules/conduct.ts";
 import { INVITE_NUDGE_BONUS } from "../rules/mind.ts";
-import { HERO_IDLE_STEPS, STANCES } from "../rules/companions.ts";
+import { HOST_IDLE_STEPS, STANCES } from "../rules/companions.ts";
 import type { ActorState, Order, SimState } from "./state.ts";
-import { findActor, findEntity } from "./state.ts";
+import { colonyBegun, findActor, findEntity } from "./state.ts";
 
 export function reject(events: SimEvent[], command: { kind: unknown; actor?: unknown }, reason: string): void {
   const actor = typeof command.actor === "number" ? command.actor : null;
@@ -112,8 +112,10 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
     return;
   }
   if (actor.dead) { reject(events, command, "actor is dead"); return; }
-  // Hero autonomy (#8): any command to the hero restarts his idle delay.
-  if (actor.id === state.actors[0]?.id) actor.decideStep = state.step + HERO_IDLE_STEPS;
+  // Any command to the host restarts his idle delay.
+  if (actor.id === state.actors[0]?.id && (colonyBegun(state) || actor.decideStep > 0)) {
+    actor.decideStep = state.step + HOST_IDLE_STEPS;
+  }
   switch (command.kind) {
     case "moveTo": {
       if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) {
@@ -140,8 +142,8 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       events.push({ type: "orderSet", actor: actor.id, orderKind: "moveTo" });
       return;
     }
-    case "attack": case "dodge": case "steer": case "sneak": case "accept": case "rite": case "resist": case "answerDaimon": {
-      const why = applyDirect(state, actor, command, events);
+    case "accept": case "rite": case "resist": case "answerDaimon": {
+      const why = applyDaimonCommand(state, actor, command, events);
       if (why) reject(events, command, why);
       return;
     }
@@ -380,15 +382,12 @@ export function applyCommand(state: SimState, command: Command, events: SimEvent
       else reject(events, command, "nobody is waiting");
       return;
     }
-    case "launchRaft":
-    case "createCharacter": {
+    case "launchRaft": {
       if (actor.id !== state.actors[0]?.id) {
         reject(events, command, "only the hero can give that order");
         return;
       }
-      const reason = command.kind === "launchRaft"
-        ? applyLaunch(state, actor, events)
-        : applyCreateCharacter(state, command.sheet, events, command.voice);
+      const reason = applyLaunch(state, actor, events);
       if (reason) reject(events, command, reason);
       return;
     }

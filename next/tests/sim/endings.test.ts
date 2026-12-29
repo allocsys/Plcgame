@@ -182,7 +182,8 @@ test("dormant when nobody is left; promotion when a companion remains", () => {
   actor.needs.thirst = 0; actor.needs.hunger = 0; actor.needs.warmth = 0;
   run(lone, 4000);
   assert.ok(actor.dead);
-  assert.ok(lone.parasite.adrift?.dormant, "the voice waits in the ground");
+  assert.equal(lone.parasite.adrift, null, "a stranger took the voice");
+  assert.ok(lone.actors[0] && !lone.actors[0].dead);
 
   const state = createIslandState(23);
   const h = hero(state);
@@ -202,29 +203,12 @@ test("dormant when nobody is left; promotion when a companion remains", () => {
   assert.equal(state.actors[0]?.id, a.id, "promoted to hero");
 });
 
-test("character creation applies at new game and refuses late/overspent", () => {
-  const sheet = {
-    name: "Jo", age: 41, background: "hunter", traits: ["loyal"],
-    stats: { int: 3, intuition: 4, strength: 3, endurance: 4, dex: 3, will: 3 },
-  };
-  // loyal + two stat steps up = overspent.
-  const badState = createIslandState(24);
-  const badActor = hero(badState);
-  const bad = step(badState, [{ kind: "createCharacter", actor: badActor.id, sheet }]);
-  assert.ok(bad.some((e) => e.type === "commandRejected"));
+test("createCharacter is not a command any more; naming is colony-start", () => {
   const state = createIslandState(24);
   const actor = hero(state);
-  step(state, [{ kind: "createCharacter", actor: actor.id,
-    sheet: { ...sheet, traits: [] } }]);
-  assert.equal(actor.name, "Jo");
-  assert.equal(actor.background, "hunter");
-  assert.ok((actor.skillXp.hunting ?? 0) > 0, "background XP");
-  assert.ok(actor.needs.maxHp > 20, "endurance raises max HP");
-  run(state, 5);
-  const late = step(state, [{ kind: "createCharacter", actor: actor.id,
-    sheet: { ...sheet, traits: [], name: "Late" } }]);
-  assert.ok(late.some((e) => e.type === "commandRejected"));
-  assert.equal(actor.name, "Jo");
+  const events = step(state, [{ kind: "createCharacter", actor: actor.id,
+    sheet: { name: "Jo" } } as unknown as Parameters<typeof step>[1][number]]);
+  assert.ok(events.some((e) => e.type === "commandRejected"));
 });
 
 test("mutiny: threshold, let-go with supporters, takeover", () => {

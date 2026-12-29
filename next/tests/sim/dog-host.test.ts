@@ -113,15 +113,16 @@ test("an errand costs focus, ends, and the host reads what the dog points at as 
   state.entities.push(tree);
   state.parasite.focus = 100;
   const xp = state.parasite.xp;
-  run(state, 1, [{ kind: "dogErrand", x: dog.x, y: dog.y }]);
+  const first = run(state, 1, [{ kind: "dogErrand", x: dog.x, y: dog.y }]);
   assert.equal(state.parasite.focus < 100, true);
   assert.ok(100 - state.parasite.focus <= DOG_ERRAND_FOCUS + 1, "only the errand's focus is spent");
-  run(state, 10);
+  const events = [...first, ...run(state, 10)];
   assert.equal(state.parasite.dog.errand, null, "he arrived and stopped");
   assert.ok(state.parasite.xp > xp, "the voice earned a little xp");
-  const pending = host.mind.pending;
-  assert.ok(pending && pending.kind === "do", "the host is turned toward it");
-  assert.equal(pending.act.t === "do" ? pending.act.target : -1, tree.id);
+  // Colony: the player is the host, a note is all he gets.
+  assert.equal(host.mind.pending, null);
+  assert.ok(events.some((e) => e.type === "note" && /points at/.test(e.text)),
+    "the dog points, in a note");
 });
 
 test("a dog the voice cannot hear rejects the command through step", () => {

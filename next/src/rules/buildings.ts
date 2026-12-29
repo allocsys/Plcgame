@@ -56,8 +56,6 @@ export const BUILDING_KINDS: readonly string[] = [
   "shelter", "rack", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "chest", "cookpot", "wall", "gate", "forge",
 ];
 
-// Built only in new play, on a tile the player picks.
-export const NEW_PLAY_BUILDS: readonly string[] = ["chest", "cookpot", "wall", "gate", "well", "forge"];
 // A new well must stand at least this far from any other.
 export const WELL_SPACING = 12;
 

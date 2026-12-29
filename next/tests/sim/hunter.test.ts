@@ -5,14 +5,12 @@ import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 import { isNightAtStep } from "../../src/rules/weather.ts";
 import { addCompanion } from "../../src/sim/companions.ts";
 import { daimonOf } from "../../src/sim/daimon-state.ts";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { answerHunter, READY, updateHunter } from "../../src/sim/hunter.ts";
 import { createState } from "../../src/sim/state.ts";
 
 function hunt() {
   const state = createState(1);
-  enterNewPlay(state);
   const hero = state.actors[0]!;
   const events: SimEvent[] = [];
   const mate = addCompanion(state, generateCandidate(() => 0.5, [hero.name]), hero.x + 1, hero.y, "follow", events)!;

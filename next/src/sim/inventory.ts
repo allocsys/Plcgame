@@ -19,16 +19,16 @@ import { packSlots, roomFor } from "../rules/slots.ts";
 import { coolShare } from "./cool-store.ts";
 import { dropBeside } from "./drop.ts";
 import type { SimEvent } from "./events.ts";
-import type { ActorState, ItemStack, SimState } from "./state.ts";
+import { colonyBegun, type ActorState, type ItemStack, type SimState } from "./state.ts";
 
 export function countOf(actor: ActorState, item: string): number {
   return actor.inv[item] ?? 0;
 }
 
-// How many more the pack takes. New play limits the player's pack to slots.
+// How many more the pack takes. A begun colony limits the host's pack to slots.
 export function packRoom(state: SimState, actor: ActorState, item: string): number {
   const cap = INV_CAP - countOf(actor, item);
-  return state.newPlay && actor === state.actors[0] ? Math.min(cap, roomFor(actor.inv, item, packSlots(actor.worn.body) + perkCount(actor.growth, "slot"))) : cap;
+  return colonyBegun(state) && actor === state.actors[0] ? Math.min(cap, roomFor(actor.inv, item, packSlots(actor.worn.body) + perkCount(actor.growth, "slot"))) : cap;
 }
 
 // Add portions to the pack, stamped as their own batch (perishables

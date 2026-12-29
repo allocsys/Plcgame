@@ -6,13 +6,15 @@ import { test } from "node:test";
 import { INVITE_NUDGE_BONUS } from "../../src/rules/mind.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import type { SimState } from "../../src/sim/state.ts";
-import { createState } from "../../src/sim/state.ts";
+import { allocateId, createState, makeEntity } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
 function withNewcomer(seed: number): SimState {
   const state = createState(seed);
   const h = state.actors[0];
   assert.ok(h);
+  h.inv = { cooked: 9 }; // join guardrail: stores + beds
+  for (let i = 0; i < 2; i++) state.entities.push(makeEntity(allocateId(state), "bed", h.x + i, h.y));
   state.newcomer = {
     kind: "neighbour", name: "Testa", age: 30, background: "fisher", traits: [],
     stats: { int: 3, intuition: 3, strength: 3, endurance: 3, dex: 3, will: 3 },

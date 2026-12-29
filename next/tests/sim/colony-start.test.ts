@@ -1,31 +1,29 @@
-// Colony C-6 flip sim: first-day flow, migration, new H3,
-// attrition-guard option. Boot always migrates (autosave tests);
-// a raw pre-boot state still refuses colony commands (guard).
+// Colony first-day flow, migration, new H3, attrition-guard
+// option. Old saves migrate in parseSave; boot seeds (ensureColony).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { colonyOn, startColony } from "../../src/sim/colony.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import {
-  beginColonyFirstDay, colonyFirstDayView, ensureColony, migrateToColony,
+  beginColonyFirstDay, colonyFirstDayView, ensureColony,
   nameHost, nameHousehold, nameVoice, newColonyGame,
   setAttritionGuard, updateColonyFirstDay,
 } from "../../src/sim/colony-start.ts";
 import { updateDark } from "../../src/sim/dark.ts";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import type { SimState } from "../../src/sim/state.ts";
 import { createState, livingParty } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import { startVillage } from "../../src/sim/village-start.ts";
 
-test("pre-boot guard: naming/begin/guard refuse before migration", () => {
+test("createState is a colony state from birth", () => {
   const state = createState(7);
-  assert.equal(beginColonyFirstDay(state), false);
-  assert.equal(nameHousehold(state, "Ash"), false);
-  assert.equal(nameHost(state, "Ash"), false);
-  assert.equal(nameVoice(state, "Ash"), false);
-  assert.equal(setAttritionGuard(state, true), false);
-  assert.equal(state.colony, undefined);
-  assert.equal(colonyFirstDayView(state).active, false);
+  assert.equal(state.colony.hostId, state.actors[0]?.id);
+  assert.equal(state.colony.cap, 6);
+  assert.ok(state.daimon);
+  assert.equal(nameHousehold(state, "Ash"), true);
+  assert.equal(nameVoice(state, "Itch"), true);
+  assert.equal(setAttritionGuard(state, true), true);
+  assert.equal(beginColonyFirstDay(state), true);
 });
 
 test("first day: names, starter list scaled, roster, kin ask advances", () => {
@@ -42,11 +40,11 @@ test("first day: names, starter list scaled, roster, kin ask advances", () => {
     { wood: 24, cooked: 9, fish: 9, berries: 18 });
   assert.equal(view.tasks, 6);
   const presets = livingParty(state).map(
-    (a) => state.colony?.roster?.[a.id]);
+    (a) => state.colony.roster?.[a.id]);
   assert.deepEqual(presets, ["dusk", "watch", "threshold"]);
   // Idempotent: no duplicate rows, ask progress kept.
   assert.equal(beginColonyFirstDay(state), true);
-  assert.equal(state.colony?.tasks.length, 6);
+  assert.equal(state.colony.tasks.length, 6);
   // Kin speaks once; wood arriving advances to the fire ask.
   const events: Parameters<typeof updateColonyFirstDay>[1] = [];
   updateColonyFirstDay(state, events);
@@ -80,52 +78,53 @@ test("new colony H3 sane: house, hearth, packs, deterministic", () => {
 
 test("migration: hero=host, village/stores/era persist, asks skipped", () => {
   const state = createState(5);
-  enterNewPlay(state);
   startVillage(state, []);
   state.step = 5000;
   state.actors[0]!.inv.wood = 17;
   state.parasite.era.index = 2;
-  state.parasite.era.year = 123;
+  state.parasite.era.year = 1450;
   const entities = state.entities.length;
   const tiles = [...state.world.tiles];
-  assert.equal(migrateToColony(state, { household: "Old House" }), true);
-  assert.equal(state.colony?.hostId, state.actors[0]?.id);
-  assert.equal(state.colony?.migratedStep, 5000);
-  assert.equal(state.actors[0]?.inv.wood, 17);
-  assert.equal(state.parasite.era.index, 2);
-  assert.equal(state.parasite.era.year, 123);
-  assert.equal(state.entities.length, entities);
-  assert.deepEqual(state.world.tiles, tiles);
-  assert.equal(colonyFirstDayView(state).active, false);
-  assert.ok((state.colony?.tasks.length ?? 0) > 0, "starter seeded");
-  assert.equal(migrateToColony(state), false, "already colony");
+  const raw = JSON.parse(serializeSave(state)) as { state: Record<string, unknown> };
+  delete raw.state.colony; // a pre-colony save
+  delete raw.state.daimon;
+  raw.state.newPlay = false;
+  const loaded = parseSave(JSON.stringify(raw));
+  assert.ok(loaded.ok);
+  if (!loaded.ok) return;
+  const migrated = loaded.state;
+  assert.equal(migrated.colony.hostId, migrated.actors[0]?.id);
+  assert.equal(migrated.colony.migratedStep, 5000);
+  assert.ok(migrated.daimon, "the voice is present after migration");
+  assert.equal(migrated.actors[0]?.inv.wood, 17);
+  assert.equal(migrated.parasite.era.index, 2);
+  assert.equal(migrated.parasite.era.year, 1450);
+  assert.equal(migrated.entities.length, entities);
+  assert.deepEqual(migrated.world.tiles, tiles);
+  assert.equal(ensureColony(migrated), true, "boot seeds a migrated save");
+  assert.equal(colonyFirstDayView(migrated).active, false, "asks skipped mid-game");
+  assert.ok(migrated.colony.tasks.length > 0, "starter seeded");
+  assert.equal(ensureColony(migrated), false, "boot seeding is idempotent");
 });
 
-test("migration keeps a disabled colony's list; parse stays raw", () => {
+test("migration keeps a disabled colony's list", () => {
   const state = createState(5);
   startColony(state);
-  state.colony!.enabled = false;
-  state.colony!.tasks.push({
+  (state.colony as { enabled?: boolean }).enabled = false;
+  state.colony.attritionGuard = true;
+  state.colony.tasks.push({
     id: 9, act: "chop", priority: 3, claimedBy: null,
     glyph: "…", reason: "waiting", refusals: [],
   });
-  state.colony!.nextTaskId = 10;
+  state.colony.nextTaskId = 10;
   const loaded = parseSave(serializeSave(state));
   assert.ok(loaded.ok);
   if (!loaded.ok) return;
-  assert.equal(loaded.state.colony?.enabled, false);
-  assert.equal(migrateToColony(loaded.state), true);
-  assert.equal(loaded.state.colony?.tasks.length, 1, "list kept, no starter");
-  assert.equal(loaded.state.colony?.tasks[0]?.id, 9);
-  // parseSave is raw; ensureColony at boot is what flips it.
-  const direct = parseSave(serializeSave(createState(5)));
-  assert.ok(direct.ok);
-  if (direct.ok) {
-    assert.equal(direct.state.colony, undefined);
-    assert.equal(ensureColony(direct.state), true);
-    assert.equal(colonyOn(direct.state), true);
-    assert.equal(ensureColony(direct.state), false, "already colony");
-  }
+  assert.equal(loaded.state.colony.tasks.length, 1, "list kept, no starter");
+  assert.equal(loaded.state.colony.tasks[0]?.id, 9);
+  assert.equal(loaded.state.colony.attritionGuard, undefined, "guard off");
+  assert.equal(ensureColony(loaded.state), false, "step 0: asks not skipped");
+  assert.equal(loaded.state.colony.tasks.length, 1);
 });
 
 function darkTear(guard: boolean, size: number): number {
@@ -167,9 +166,9 @@ test("save: C-6 fields round-trip, junk cleaned", () => {
   const loaded = parseSave(serializeSave(state));
   assert.ok(loaded.ok);
   if (loaded.ok) {
-    assert.equal(loaded.state.colony?.name, "Ash");
-    assert.equal(loaded.state.colony?.attritionGuard, true);
-    assert.equal(loaded.state.colony?.firstDay?.ask, 0);
+    assert.equal(loaded.state.colony.name, "Ash");
+    assert.equal(loaded.state.colony.attritionGuard, true);
+    assert.equal(loaded.state.colony.firstDay?.ask, 0);
   }
   const junk = JSON.parse(serializeSave(state)) as {
     state: { colony: Record<string, unknown> };
@@ -181,9 +180,9 @@ test("save: C-6 fields round-trip, junk cleaned", () => {
   const cleaned = parseSave(JSON.stringify(junk));
   assert.ok(cleaned.ok);
   if (cleaned.ok) {
-    assert.equal(cleaned.state.colony?.name, undefined);
-    assert.equal(cleaned.state.colony?.firstDay, undefined);
-    assert.equal(cleaned.state.colony?.attritionGuard, undefined);
-    assert.equal(cleaned.state.colony?.migratedStep, undefined);
+    assert.equal(cleaned.state.colony.name, undefined);
+    assert.equal(cleaned.state.colony.firstDay, undefined);
+    assert.equal(cleaned.state.colony.attritionGuard, undefined);
+    assert.equal(cleaned.state.colony.migratedStep, undefined);
   }
 });

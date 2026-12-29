@@ -48,7 +48,6 @@ export const applyFight = (
   cmd.kind === "attack" ? applyAttack(state, actor, !!cmd.heavy, events) : applyDodge(state, actor, events);
 
 function applyAttack(state: SimState, actor: ActorState, heavy: boolean, events: SimEvent[]): string | null {
-  if (!state.newPlay) return "there is no hand-to-hand fighting here";
   wakeActor(actor, events);
   const fight = fightOf(actor);
   // One press is held while the last strike is still going.
@@ -60,7 +59,7 @@ function applyAttack(state: SimState, actor: ActorState, heavy: boolean, events:
 function swing(state: SimState, actor: ActorState, heavy: boolean, events: SimEvent[]): void {
   const fight = fightOf(actor);
   interruptAction(actor, "danger", events);
-  if (actor.order && actor.order.kind !== "steer") {
+  if (actor.order) {
     actor.order = null;
     clearMovement(actor);
   }
@@ -84,7 +83,6 @@ function swing(state: SimState, actor: ActorState, heavy: boolean, events: SimEv
 }
 
 function applyDodge(state: SimState, actor: ActorState, events: SimEvent[]): string | null {
-  if (!state.newPlay) return "there is no hand-to-hand fighting here";
   wakeActor(actor, events);
   const fight = fightOf(actor);
   if (state.step < (fight.dodgeAt ?? 0)) return null;
@@ -92,14 +90,13 @@ function applyDodge(state: SimState, actor: ActorState, events: SimEvent[]): str
   const wolf = wolfOf(state);
   let dx = -Math.cos(actor.facing);
   let dy = -Math.sin(actor.facing);
-  if (actor.order?.kind === "steer") ({ dx, dy } = actor.order);
-  else if (wolf) {
+  if (wolf) {
     const length = Math.hypot(actor.x - wolf.x, actor.y - wolf.y) || 1;
     dx = (actor.x - wolf.x) / length;
     dy = (actor.y - wolf.y) / length;
   }
   interruptAction(actor, "danger", events);
-  if (actor.order && actor.order.kind !== "steer") {
+  if (actor.order) {
     actor.order = null;
     clearMovement(actor);
   }

@@ -1,16 +1,16 @@
-// Hunch in play (plan.md section 7): in a real game (heroAuto) the host
-// cannot make a gated recipe until he has thought of it, either from a
-// Hunch nudge (sim/revelation.ts) or unaided at noon (below). Direct
-// commands in tests (heroAuto off) and companions are never gated.
+// Hunch in play (plan.md section 7): the host cannot make a
+// gated recipe until he has thought of it, either from a Hunch
+// nudge (sim/revelation.ts) or unaided at noon (below).
+// Companions are never gated.
 import { GATED_RECIPES, closeness, discoversUnaided, eraReached, gatedDef, prerequisiteKnown, waitedDays } from "../rules/hunch.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
-import { hostOf } from "./colony-roster.ts";
+import { colonyBegun, hostOf } from "./colony-roster.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 // Why this recipe is out of reach for him, or null when it is not.
 export function notThoughtOf(state: SimState, actor: ActorState, recipe: string): string | null {
-  if (!state.heroAuto || actor.id !== hostOf(state)?.id) return null;
+  if (!colonyBegun(state) || actor.id !== hostOf(state)?.id) return null;
   const def = gatedDef(recipe);
   if (!def || actor.mind.known.includes(recipe)) return null;
   return `You have not thought how to make a ${def.label} yet.`;

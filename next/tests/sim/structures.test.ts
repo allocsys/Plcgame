@@ -2,14 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { beastPassable, passable } from "../../src/rules/terrain.ts";
 import { smithNear } from "../../src/sim/camp.ts";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import { wellCount } from "../../src/sim/cool-store.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
 function build(recipe: string) {
   const state = createState(3);
-  enterNewPlay(state);
   const hero = state.actors[0]!;
   state.entities = [];
   state.actors = [hero];

@@ -3,10 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { goalJobs } from "../../src/sim/camp-goals.ts";
-import { HERO_IDLE_STEPS } from "../../src/rules/companions.ts";
+import { HOST_IDLE_STEPS } from "../../src/rules/companions.ts";
 import { daylightAtStep } from "../../src/rules/weather.ts";
 import { buildingsOf } from "../../src/sim/camp.ts";
-import { startHeroAutonomy } from "../../src/sim/party-decide.ts";
+import { startHostDelay } from "../../src/sim/party-decide.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
@@ -68,8 +68,8 @@ test("camp goals: same state gives the same list", () => {
 
 test("camp goals: a hero left alone grows a camp", () => {
   const { state, hero } = fresh();
-  startHeroAutonomy(state);
-  hero.decideStep = state.step + HERO_IDLE_STEPS;
+  startHostDelay(state);
+  hero.decideStep = state.step + HOST_IDLE_STEPS;
   const total = (): number =>
     ["shelter", "firepit", "rack", "storage", "bench"]
       .reduce((n, kind) => n + buildingsOf(state, kind).length, 0);

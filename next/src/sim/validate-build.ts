@@ -4,7 +4,7 @@
 
 import {
   PLANT_BERRIES, STORE_CAP, TENT_EXPAND, TENT_INSULATE,
-  buildMissing, buildingDef, canPayBuild, NEW_PLAY_BUILDS, WELL_SPACING,
+  buildMissing, buildingDef, canPayBuild, WELL_SPACING,
 } from "../rules/buildings.ts";
 import { FIRE_LEVELS } from "../rules/fire.ts";
 import { FOOD } from "../rules/items.ts";
@@ -42,7 +42,6 @@ export function validateBuildAction(
   item: string | null,
 ): string | null | undefined {
   if (PLAIN_BUILDS.includes(actionId)) {
-    if (NEW_PLAY_BUILDS.includes(actionId) && !state.newPlay) return "You do not know how to build that.";
     const def = buildingDef(actionId) as NonNullable<ReturnType<typeof buildingDef>>;
     const i = Math.floor(actor.x);
     const j = Math.floor(actor.y);

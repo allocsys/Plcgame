@@ -9,14 +9,15 @@ import {
 import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import type { ActorState } from "../../src/sim/state.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
-function heroOf(seed: number, auto = true): { state: ReturnType<typeof createState>; hero: ActorState } {
+function heroOf(seed: number): { state: ReturnType<typeof createState>; hero: ActorState } {
   const state = createState(seed);
+  startColony(state);
   const hero = state.actors[0];
   if (!hero) throw new Error("no hero");
-  state.heroAuto = auto;
   hero.inv.wood = 4;
   hero.inv.leaves = 4;
   return { state, hero };
@@ -60,12 +61,6 @@ test("in a real game the host cannot make a gated recipe until he knows it", () 
   const make = step(state, [{ kind: "nudge", actor: hero.id, nudge: "make", recipe: "spear" }]);
   assert.ok(rejected(make), "a Make nudge is refused too");
   assert.equal(hero.mind.pending, null);
-});
-
-test("with heroAuto off nothing is gated", () => {
-  const { state, hero } = heroOf(3, false);
-  const events = step(state, [{ kind: "craft", actor: hero.id, recipe: "spear" }]);
-  assert.ok(!rejected(events));
 });
 
 test("a Hunch either teaches the recipe or is lost, and it costs him", () => {

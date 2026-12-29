@@ -215,7 +215,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     if (name === "menu") menuNonce += 1;
     if (name !== null) {
       const label = SHEETS.find((s) => s.name === name)?.label ?? name;
-      sheetTitle.textContent = !lastState?.newPlay && (name === "bag" || name === "craft") ? `Inspire: ${label}` : label;
+      sheetTitle.textContent = label;
       if (lastState) renderSheet(lastState);
     }
   }
@@ -259,7 +259,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         craftView.tab = tab;
         sheetSignature = "";
         if (lastState) renderSheet(lastState);
-      }, state.newPlay);
+      });
     } else if (sheet === "party") {
       renderPartySheet(sheetBody, state, heroId, cb.onCommand, rowButton, partyView, (focus) => {
         partyView.focus = focus;

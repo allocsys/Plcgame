@@ -7,11 +7,12 @@ import { daimonOf } from "../../src/sim/daimon-state.ts";
 import { holdRite, riteReason, shared, updateWants } from "../../src/sim/daimon-wants.ts";
 import { addItem, countOf } from "../../src/sim/inventory.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
 function play() {
   const state = createIslandState(7);
-  state.newPlay = true;
+  startColony(state);
   state.step = STEPS_PER_DAY * 3 + 6 * STEPS_PER_OLD_TICK;
   const hero = state.actors[0]!;
   return { state, hero, daimon: daimonOf(state) };

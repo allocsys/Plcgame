@@ -1,11 +1,5 @@
-// Versioned save format (plan.md 6.9, S2-T7): the serialized state
-// plus the seed and a format version. It doubles as a replay start
-// point and, later, a network snapshot. Pure string in, state out --
-// the storage adapter (platform/) and autosave timing live in the app.
-//
-// Loading an unknown or newer version fails safely with a reason and
-// never corrupts data: parseSave only reads, and the caller keeps the
-// stored text untouched when it refuses.
+// Versioned save format (plan.md 6.9): state plus seed/version,
+// a replay start point. Unknown versions fail safely, untouched.
 import { cleanGrowth } from "./levels.ts";
 import { MOOD_START, cleanRel, defaultStats } from "../rules/bonds.ts";
 import { cleanDirector } from "../rules/beats.ts";
@@ -14,6 +8,7 @@ import { cleanMind } from "../rules/mind.ts";
 import { cleanHostResidue } from "./host-residue.ts";
 import { cleanParasite } from "../rules/parasite.ts";
 import { cleanDaimon } from "./daimon-state.ts";
+import { HOLD_MAX, HOLD_START } from "../rules/daimon.ts";
 import { STATE_VERSION } from "./constants.ts";
 import { cleanTools, isHandTool } from "../rules/tools.ts";
 import { allocateId, makeEntity, startEscape, type SimState } from "./state.ts";
@@ -27,7 +22,7 @@ import { cleanColony } from "./colony.ts";
 
 export const SAVE_VERSION = 1;
 export const SAVE_KEY = "plcgame-next-save-v1";
-// The run that New game replaced (#267); Menu > Restore previous run swaps it back.
+// The run New game replaced (#267), for Menu > Restore.
 export const BACKUP_KEY = "plcgame-next-save-v1-backup";
 
 export interface SaveEnvelope { version: number; seed: number; state: SimState }
@@ -68,9 +63,8 @@ function cleanStats(value: unknown): ReturnType<typeof defaultStats> {
   return base;
 }
 
-// Enough shape checking that a corrupt or foreign save is refused with
-// a message instead of crashing the first step. Fields the sim reads
-// every step are checked; the rest is plain data the step tolerates.
+// Enough shape checking that a corrupt save is refused with a
+// message instead of crashing the first step.
 function stateShapeProblem(state: Record<string, unknown>): string | null {
   if (state.version !== STATE_VERSION) return `state version ${String(state.version)} is not supported`;
   for (const field of ["seed", "rng", "step", "nextId"]) {
@@ -145,8 +139,7 @@ function stateShapeProblem(state: Record<string, unknown>): string | null {
   return null;
 }
 
-// Never throws (S6-T3): unforeseen damage refuses safely with a
-// reason, so boot can fall back and leave the stored text untouched.
+// Never throws (S6-T3): damage refuses safely with a reason.
 export function parseSave(text: string): LoadResult {
   try {
     return parseSaveInner(text);
@@ -197,8 +190,7 @@ function parseSaveInner(text: string): LoadResult {
     // A half-finished order/action survives only if it is whole;
     // junk here would crash the first step, so it drops to idle.
     delete actor.fight; // nor a swing or a dodge
-    // A held stick does not outlive the session.
-    if (!isRecord(actor.order) || typeof actor.order.kind !== "string" || actor.order.kind === "steer") actor.order = null;
+    if (!isRecord(actor.order) || typeof actor.order.kind !== "string" || (actor.order.kind as string) === "steer") actor.order = null; // a held stick does not outlive the session
     if (!isRecord(actor.action) || typeof actor.action.actionId !== "string" ||
         !isFiniteNumber(actor.action.progressSteps) ||
         !isFiniteNumber(actor.action.totalSteps) || actor.action.totalSteps < 1) {
@@ -248,14 +240,23 @@ function parseSaveInner(text: string): LoadResult {
   state.conduct = cleanConduct(state.conduct);
   state.ration = cleanRation(state.ration);
   const daimon = cleanDaimon(state.daimon);
-  if (daimon) state.daimon = daimon; else delete state.daimon;
-  if (!isRecord(state.firstDay)) delete state.firstDay; if (typeof state.daimonName !== "string") delete state.daimonName;
+  if (daimon) state.daimon = daimon;
+  else {
+    // Pre-colony save: hold starts from host suspicion (old enter-play).
+    const suspicion = state.actors[0]?.mind.suspicion ?? 0;
+    state.daimon = { hold: Math.min(HOLD_MAX, Math.max(HOLD_START, Math.round(suspicion))) };
+  }
+  if (typeof state.daimonName !== "string") delete state.daimonName;
+  // Direct-era fields do not survive migration.
+  const raw = state as unknown as Record<string, unknown>;
+  delete raw.newPlay; delete raw.heroAuto; delete raw.firstDay;
+  if (typeof raw.heroAutoHold === "boolean") state.menuHold = raw.heroAutoHold;
+  delete raw.heroAutoHold;
   state.parasite = cleanParasite(state.parasite); // P7b: older saves load at level 1, no taint, not adrift
   if (!isRecord(state.crisis)) state.crisis = null;
-  state.colony = cleanColony(state.colony, state.actors[0]?.id ?? 0, state.actors.map((a) => a.id)); // C-2/C-4; absent = direct
-  if (!state.colony) delete state.colony;
-  // Director state (Slice 5): older saves start with no beats;
-  // pending beats re-validate against the loaded step.
+  state.colony = cleanColony(state.colony, state.actors[0]?.id ?? 0,
+    state.actors.map((a) => a.id), state.step); // absent/disabled = migrated
+  // Director state (Slice 5): older saves start with no beats.
   state.director = cleanDirector(state.director, state.step);
   if (!isRecord(state.newcomer)) state.newcomer = null;
   if (state.newcomer) {

@@ -23,7 +23,6 @@ function fresh() {
     hero.x + 1, hero.y, 1.9, "Mara");
   mate.stance = "work";
   state.actors.push(mate);
-  state.newPlay = true;
   startColony(state);
   return { state, hero, mate };
 }

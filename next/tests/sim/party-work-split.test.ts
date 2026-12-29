@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { leading } from "../../src/rules/bonds.ts";
 import { CLASS_OF } from "../../src/sim/party-split.ts";
 import { MANAGE_BEAT, heroManages, manageSpan } from "../../src/sim/hero-manage.ts";
-import { startHeroAutonomy } from "../../src/sim/party-decide.ts";
+import { startHostDelay } from "../../src/sim/party-decide.ts";
 import { heroPerson } from "../../src/sim/relations.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
 import { createState } from "../../src/sim/state.ts";
@@ -15,7 +15,7 @@ import { step } from "../../src/sim/step.ts";
 // are both short), everybody content and idle.
 function party(will: number): { state: SimState; hero: ActorState; crew: ActorState[] } {
   const state = createState(7);
-  startHeroAutonomy(state);
+  startHostDelay(state);
   const hero = state.actors[0] as ActorState;
   step(state, [
     { kind: "recruit", actor: hero.id, candidate: 0 },

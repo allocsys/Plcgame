@@ -10,7 +10,7 @@ import { WOOD, canStokeFuel } from "../rules/fire.ts";
 import { bondLabel, moodBand, respectLabel } from "../rules/bonds.ts";
 import type { RationPolicy } from "../rules/conduct.ts";
 import { RATION_LABELS, conductLabel, conductLine } from "../rules/conduct.ts";
-import { PARTY_CAP, candidatePool } from "../rules/companions.ts";
+import { candidatePool } from "../rules/companions.ts";
 import { isCarrier } from "../rules/infection.ts";
 import { LOW } from "../rules/needs.ts";
 import { reactionLine } from "../rules/persuasion.ts";
@@ -142,7 +142,7 @@ export function companionSheetModel(state: SimState): CompanionSheet[] {
       initial: (actor.name[0] ?? "?").toUpperCase(),
       colour: actorColour(actor),
       detail: [`${actor.age}`, actor.background, ...actor.traits,
-        state.newPlay && isCarrier(actor.mind.infection) ? "carries your thread" : ""]
+        isCarrier(actor.mind.infection) ? "carries your thread" : ""]
         .filter(Boolean).join(" · "),
       stats: statsText(actor.stats),
       bars: sheetBars(actor),
@@ -243,7 +243,7 @@ export function candidateModel(state: SimState): CandidateRow[] {
       detail: [`${candidate.age}`, candidate.background, ...candidate.traits,
         statsText(candidate.stats)].join(" · "),
       joined,
-      canInvite: !joined && living < PARTY_CAP,
+      canInvite: !joined && living < state.colony.cap,
     };
   });
 }

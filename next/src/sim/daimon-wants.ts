@@ -34,7 +34,7 @@ export function wantText(state: SimState, want: D.Want): string {
 
 // A meal shared by hand: it eases its grip, and may spite a want.
 export function shared(state: SimState, friend: ActorState): void {
-  const want = state.newPlay ? state.daimon?.want : undefined;
+  const want = state.daimon?.want;
   if (want && (want.kind === "hoard" || (want.kind === "shun" && want.who === friend.id))) want.broken = true;
   relieve(state, friend);
 }
@@ -98,7 +98,7 @@ export const spiteful = (state: SimState): boolean => state.step < (state.daimon
 
 // Why the rite cannot be held here and now, or null.
 export function riteReason(state: SimState, hero: ActorState): string | null {
-  if (!state.newPlay || !isHost(state, hero)) return "there is no rite for them";
+  if (!isHost(state, hero)) return "there is no rite for them";
   const well = siteOf(state, "well");
   if (!well || !near(hero, well, D.RITE_REACH)) return "stand by the well";
   const last = state.daimon?.riteDay;

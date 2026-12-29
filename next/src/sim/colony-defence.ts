@@ -6,7 +6,7 @@ import { wallKey } from "../rules/terrain.ts";
 import { daylightAtStep, isNightAtStep } from "../rules/weather.ts";
 import { coverFor } from "./camp.ts";
 import { nearLitFire } from "./context.ts";
-import { colonyOn, colonists, nightPresetOf, nightWindows, rosterPhase } from "./colony-roster.ts";
+import { colonists, nightPresetOf, nightWindows, rosterPhase } from "./colony-roster.ts";
 import type { SimEvent } from "./events.ts";
 import { countOf } from "./inventory.ts";
 import { wakeForDanger } from "./sleep.ts";
@@ -30,7 +30,7 @@ export interface ColonyNoise {
 const CRAFT = new Set(["make", "repair", "forge", "kiln", "mill"]);
 export function colonyNoise(state: SimState): ColonyNoise {
   const sources: NoiseSource[] = [];
-  if (colonyOn(state)) {
+  {
     for (const a of colonists(state)) {
       const act = a.action?.actionId;
       const noise = act ? noiseOfAct(act) : 0;
@@ -54,13 +54,13 @@ export function colonyNoise(state: SimState): ColonyNoise {
 export const gatesOf = (state: SimState): EntityState[] => entitiesOfKind(state, "gate").slice();
 export const wallsOf = (state: SimState): EntityState[] => entitiesOfKind(state, "wall").slice();
 export const openGates = (state: SimState): EntityState[] => gatesOf(state).filter((e) => e.open);
-export const perimeterShut = (state: SimState): boolean => colonyOn(state) && wallsOf(state).length + gatesOf(state).length >= 4 &&
+export const perimeterShut = (state: SimState): boolean => wallsOf(state).length + gatesOf(state).length >= 4 &&
   openGates(state).length === 0;
-export const watchers = (state: SimState): ActorState[] => colonyOn(state)
-    ? colonists(state).filter((a) => !a.asleep && rosterPhase(state, a) === "watch") : [];
-export const alarmOn = (state: SimState): boolean => colonyOn(state) && (state.colony?.defence?.alarmUntilStep ?? 0) > state.step;
+export const watchers = (state: SimState): ActorState[] =>
+  colonists(state).filter((a) => !a.asleep && rosterPhase(state, a) === "watch");
+export const alarmOn = (state: SimState): boolean =>
+  (state.colony.defence?.alarmUntilStep ?? 0) > state.step;
 export function defenceShare(state: SimState): number {
-  if (!colonyOn(state)) return 1;
   let share = colonyNoise(state).threatShare;
   if (watchers(state).length) share *= 0.55;
   if (perimeterShut(state)) share *= 0.7;
@@ -68,7 +68,6 @@ export function defenceShare(state: SimState): number {
 }
 export function closeGate( state: SimState, gateId?: number, actor?: ActorState,
 ): boolean {
-  if (!colonyOn(state)) return false;
   const gate = openGates(state).find((e) => gateId === undefined || e.id === gateId);
   if (!gate) return false;
   if (actor && Math.hypot(actor.x - gate.x, actor.y - gate.y) > 1.6) return false;
@@ -78,7 +77,6 @@ export function closeGate( state: SimState, gateId?: number, actor?: ActorState,
 }
 export function raiseAlarm( state: SimState, events: SimEvent[], why: string,
 ): boolean {
-  if (!colonyOn(state) || !state.colony) return false;
   const fresh = !alarmOn(state);
   state.colony.defence = {
     alarmUntilStep: state.step + 1200, darkHits: state.colony.defence?.darkHits ?? 0, };
@@ -111,7 +109,7 @@ export interface DefenceJob {
   x?: number; y?: number; target?: number;
 }
 export function defenceJob(state: SimState, actor: ActorState): DefenceJob | null {
-  if (!colonyOn(state) || actor.asleep || actor.dead) return null;
+  if (actor.asleep || actor.dead) return null;
   const phase = rosterPhase(state, actor);
   const h = tickOfDayAtStep(state.step);
   const w = nightWindows(state);
@@ -154,7 +152,6 @@ export function defenceJob(state: SimState, actor: ActorState): DefenceJob | nul
   return null;
 }
 export function updateDefence(state: SimState, events: SimEvent[]): void {
-  if (!colonyOn(state)) return;
   const slip = state.daimon?.slip;
   const takeoverGate = slip?.kind === "gate" && state.step >= slip.start && state.step < slip.until;
   if (!takeoverGate) {
@@ -183,7 +180,7 @@ export interface ColonyDefenceView {
 }
 export function colonyDefenceView(state: SimState): ColonyDefenceView {
   return {
-    colony: colonyOn(state), night: isNightAtStep(state.step) || daylightAtStep(state.step) < 0.35, noise: colonyNoise(state),
+    colony: true, night: isNightAtStep(state.step) || daylightAtStep(state.step) < 0.35, noise: colonyNoise(state),
     walls: wallsOf(state).length, gates: gatesOf(state).map((e) => ({ id: e.id, x: e.x, y: e.y, open: !!e.open })),
     perimeterShut: perimeterShut(state), watchers: watchers(state).map((a) => ({ id: a.id, name: a.name })), alarm: alarmOn(state),
     defenceShare: defenceShare(state), home: campHome(state), };

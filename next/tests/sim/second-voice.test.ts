@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { addCompanion } from "../../src/sim/companions.ts";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import { addItem } from "../../src/sim/inventory.ts";
 import { generateCandidate } from "../../src/rules/companions.ts";
 import { answerSecondVoice, updateSecondVoice } from "../../src/sim/second-voice.ts";
@@ -10,7 +9,6 @@ import { createState } from "../../src/sim/state.ts";
 
 function setup() {
   const state = createState(1);
-  enterNewPlay(state);
   state.parasite.hosts = 2;
   const hero = state.actors[0]!;
   const events: SimEvent[] = [];

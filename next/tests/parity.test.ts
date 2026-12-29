@@ -170,7 +170,7 @@ const CHECKLIST: [string, [string, string, string][]][] = [
   ]],
   ["character creation", [
     ["sheet applies once", "sim/endings.test.ts",
-      "character creation applies at new game and refuses late/overspent"],
+      "createCharacter is not a command any more; naming is colony-start"],
   ]],
   ["mutiny", [
     ["warning and let-go", "sim/endings.test.ts",

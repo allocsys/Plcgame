@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
 import { GOAL_DAYS, GOAL_WOOD, updateGoal } from "../../src/sim/goal.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createState } from "../../src/sim/state.ts";
 
 function started(): ReturnType<typeof createState> {
   const state = createState(7);
-  state.heroAuto = true;
+  startColony(state);
   updateGoal(state, []);
   return state;
 }

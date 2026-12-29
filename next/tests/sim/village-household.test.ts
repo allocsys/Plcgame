@@ -6,7 +6,7 @@ import { BACKGROUNDS } from "../../src/rules/companions.ts";
 import {
   HOUSE, KIN_BOND, START_PACK, START_TOOLS, householdOf, kinOptions, tradeOfSeed,
 } from "../../src/rules/household.ts";
-import { step } from "../../src/sim/step.ts";
+import { startVillage } from "../../src/sim/village-start.ts";
 import { createState, heroOf } from "../../src/sim/state.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 import { genVillage } from "../../src/rules/village-gen.ts";
@@ -16,16 +16,19 @@ const sheet = (over: Record<string, unknown> = {}) => ({ ...defaultSheet(), name
 function started(seed: number, over: Record<string, unknown> = {}) {
   const state = createState(seed);
   const hero = heroOf(state)!;
-  const events = step(state, [{ kind: "createCharacter", actor: hero.id, sheet: sheet(over) }]);
+  const s = sheet(over);
+  hero.name = String(s.name); hero.age = Number(s.age);
+  const events: Parameters<typeof startVillage>[1] = [];
+  startVillage(state, events);
   return { state, hero, events };
 }
 
-test("without a sheet the village has no household yet", () => {
+test("before startVillage the village has no household yet", () => {
   const state = createState(7);
   assert.equal(state.actors.length, 1);
 });
 
-test("creating the hero wakes one bonded kin, a roof, a hearth and hand tools", () => {
+test("startVillage wakes one bonded kin, a roof, a hearth and hand tools", () => {
   const { state, hero } = started(7);
   const kin = state.actors.slice(1);
   assert.equal(kin.length, 1);
@@ -64,17 +67,16 @@ test("kin fit the hero's age and trades come from the village", () => {
   }
 });
 
-test("a second sheet cannot wake a second household", () => {
-  const { state, hero } = started(7);
-  const again = step(state, [{ kind: "createCharacter", actor: hero.id, sheet: sheet({ name: "Late" }) }]);
-  assert.ok(again.some((e) => e.type === "commandRejected"));
+test("a second startVillage cannot wake a second household", () => {
+  const { state } = started(7);
+  assert.equal(startVillage(state, []), false);
   assert.equal(state.actors.length, 2);
 });
 
 test("an island world is left alone", () => {
   const state = createIslandState(24);
   const hero = heroOf(state)!;
-  step(state, [{ kind: "createCharacter", actor: hero.id, sheet: sheet() }]);
+  assert.equal(startVillage(state, []), false);
   assert.equal(state.actors.length, 1);
   assert.equal(state.entities.some((e) => e.kind === "shelter"), false);
 });

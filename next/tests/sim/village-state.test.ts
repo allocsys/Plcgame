@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { waterSourceAt } from "../../src/sim/context.ts";
 import { hashState } from "../../src/sim/hash.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
-import { startHeroAutonomy } from "../../src/sim/party-decide.ts";
+import { startHostDelay } from "../../src/sim/party-decide.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
 import { createVillageState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
@@ -77,7 +77,7 @@ test("village state: searching the mine gathers stones", () => {
 test("village state: nudge-free, the household hero lives through three days on three seeds", () => {
   for (const seed of [3, 17, 42]) {
     const state = createVillageState(seed);
-    startHeroAutonomy(state);
+    startHostDelay(state);
     for (let n = 0; n < 3 * STEPS_PER_DAY; n++) step(state, []);
     const hero = state.actors[0] as ActorState;
     assert.equal(hero.dead, false, `seed ${seed}: the hero lives (${hero.deathCause})`);

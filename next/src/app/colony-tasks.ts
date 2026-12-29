@@ -6,7 +6,7 @@
 // C-5: Defence section (place wall/gate, gate states, watch).
 import {
   addColonyTask, colonyRows, removeColonyTask, reorderColonyTask,
-  setColonyPriority, setStockTarget, startColony,
+  setColonyPriority, setStockTarget,
 } from "../sim/colony.ts";
 import { defenceView } from "../ui/colony-defence-model.ts";
 import { setNightPreset } from "../sim/colony-night.ts";
@@ -46,13 +46,6 @@ function button(className: string, text: string, label: string,
   return node;
 }
 
-// Colony flag is on (this UI only exists then): make sure the sim
-// list exists and is enabled, preserving rows from an old save.
-function ensureColony(state: SimState): void {
-  if (!state.colony) startColony(state);
-  else state.colony.enabled = true;
-}
-
 // Priorities as rank steps so reorder/add/remove stay unambiguous;
 // pinned rows keep 999 and always sit on top for their person.
 function renumber(state: SimState): void {
@@ -88,7 +81,6 @@ export function createColonyTasksUi(
 
   const edit = (fn: (state: SimState) => void): void => {
     if (!lastState) return;
-    ensureColony(lastState);
     fn(lastState);
     signature = "";
     update(lastState);
@@ -263,7 +255,6 @@ export function createColonyTasksUi(
 
   function update(state: SimState): void {
     lastState = state;
-    ensureColony(state);
     const board = alertBoard(state);
     speedHeld = board.speedHeld;
     const alertModel = board.alerts;

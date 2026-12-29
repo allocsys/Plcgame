@@ -21,13 +21,14 @@ function fresh(): { state: SimState; hero: ActorState; mate: ActorState } {
   return { state, hero, mate };
 }
 
-test("pre-boot raw state: no colony, no pull (boot flips, C-6)", () => {
+test("pre-boot raw state: unbegun colony, no pull", () => {
   const { state, hero } = fresh();
-  assert.equal(state.colony, undefined);
+  assert.equal(state.colony.cap, 6);
+  assert.equal(state.colony.firstDay, undefined);
   assert.equal(pullColonyJob(state, hero), null);
   assert.deepEqual(colonyRows(state), []);
   for (let n = 0; n < 300; n++) step(state, []);
-  assert.equal(hero.task, null, "direct hero never self-assigns");
+  assert.equal(hero.task, null, "unbegun host never self-assigns");
 });
 
 test("colonists pull by priority; reordering changes the pull", () => {
@@ -108,18 +109,19 @@ test("cap 6: the seventh person never pulls", () => {
   assert.equal(pullColonyJob(state, seventh), null);
 });
 
-test("old save without colony loads direct; colony round-trips", () => {
+test("old save without colony migrates; colony round-trips", () => {
   const { state } = fresh();
-  const old = parseSave(serializeSave(state));
+  const raw = JSON.parse(serializeSave(state)) as { state: Record<string, unknown> };
+  delete raw.state.colony;
+  const old = parseSave(JSON.stringify(raw));
   assert.ok(old.ok);
-  if (old.ok) assert.equal(old.state.colony, undefined);
+  if (old.ok) assert.equal(old.state.colony.hostId, old.state.actors[0]?.id);
   startColony(state);
   setStockTarget(state, "chop", "wood", 8);
   const loaded = parseSave(serializeSave(state));
   assert.ok(loaded.ok);
   if (loaded.ok) {
-    assert.equal(loaded.state.colony?.enabled, true);
-    assert.equal(loaded.state.colony?.targets.wood, 8);
-    assert.equal(loaded.state.colony?.tasks[0]?.stockTarget, 8);
+    assert.equal(loaded.state.colony.targets.wood, 8);
+    assert.equal(loaded.state.colony.tasks[0]?.stockTarget, 8);
   }
 });

@@ -10,7 +10,7 @@ import { beliefOf } from "../rules/belief.ts";
 import { SIGNS_ASK, type SlipKind } from "../rules/daimon.ts";
 import { itemDef } from "../rules/items.ts";
 import { wallKey } from "../rules/terrain.ts";
-import { colonyOn, hostOf, hostOthers } from "./colony-roster.ts";
+import { hostOf, hostOthers } from "./colony-roster.ts";
 import type { SimEvent } from "./events.ts";
 import { addItem, bestFood } from "./inventory.ts";
 import { assignJob, jobForAct } from "./party-ai.ts";
@@ -43,7 +43,7 @@ export const isTakeoverKind = (kind: SlipKind): kind is TakeoverKind =>
 // colonist pulls the row, current task/action dropped.
 export function stealHost(state: SimState, host: ActorState): void {
   host.queue = [];
-  for (const row of state.colony?.tasks ?? []) {
+  for (const row of state.colony.tasks) {
     if (row.claimedBy === host.id) row.claimedBy = null;
   }
 }
@@ -122,9 +122,9 @@ export function colonyHostView(state: SimState): ColonyHostView {
     : signs.find((s) => s.signs >= SIGNS_ASK && !s.told) &&
       state.actors.find((a) => a.id === signs.find((s) => s.signs >= SIGNS_ASK && !s.told)?.actor);
   return {
-    colony: colonyOn(state),
+    colony: true,
     hostId: host?.id ?? null, hostName: host?.name ?? null,
-    marked: colonyOn(state) && !!host && !host.dead,
+    marked: !!host && !host.dead,
     dormant: !!state.parasite.adrift?.dormant,
     adrift: !!state.parasite.adrift && !state.parasite.adrift.dormant,
     takeover: slip ? {

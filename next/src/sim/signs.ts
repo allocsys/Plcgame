@@ -17,7 +17,7 @@ import { gainSuspicion } from "./parasite.ts";
 import type { SimState } from "./state.ts";
 import { hostOf, hostOthers } from "./colony-roster.ts";
 import { witnessBelief } from "./daimon-people.ts";
-import { findEntity } from "./state.ts";
+import { colonyBegun, findEntity } from "./state.ts";
 
 // Returns a reject reason, or null when the sign was made.
 export function applySign(state: SimState, target: number, events: SimEvent[]): string | null {
@@ -54,7 +54,7 @@ export function applySign(state: SimState, target: number, events: SimEvent[]): 
   // (Mundane); at night it is not (Uncanny), per witness in range.
   const watchers = hostOthers(state).filter((mate) =>
     !mate.asleep && Math.hypot(mate.x - host.x, mate.y - host.y) <= SIGN_WITNESS_RANGE);
-  if (state.newPlay) {
+  if (colonyBegun(state)) { // E-2 belief, begun colony only
     for (const mate of watchers) {
       witnessBelief(state, mate, isNightAtStep(state.step) ? "uncanny" : "mundane");
     }

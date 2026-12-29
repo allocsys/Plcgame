@@ -52,50 +52,41 @@ test("the world has places where daimones surface", () => {
   assert.ok(surfaceSites(createState(7)).length > 0);
 });
 
-test("a companion at a surfacing site wakes it, but not before its sleep is over", () => {
-  const { state, crew } = dormantParty();
-  const [a, b] = crew as [ActorState, ActorState];
-  const site = caveOf(state);
-  b.x = site.x + 40; b.y = site.y;
-  a.x = site.x; a.y = site.y; a.dead = false;
+
+test("a dormant voice wakes in a stranger after the short wait", () => {
+  const { state } = dormantParty();
   run(state, 3);
   assert.ok(state.parasite.adrift?.dormant, "still asleep");
-  sleepOut(state);
   const hosts = state.parasite.hosts;
-  a.x = site.x; a.y = site.y;
-  run(state, 2);
+  run(state, 200);
   assert.equal(state.parasite.adrift, null, "awake");
-  assert.equal(state.actors[0]?.id, a.id, "in the one who came near");
   assert.equal(state.parasite.hosts, hosts + 1);
+  assert.ok(state.actors[0] && !state.actors[0].dead, "a living host");
 });
 
-test("someone far from every site does not wake it", () => {
+
+test("distance does not stop the stranger wake", () => {
   const { state, crew } = dormantParty();
-  sleepOut(state);
   const site = caveOf(state);
   for (const actor of crew) { actor.x = site.x + 50; actor.y = site.y + 50; }
-  run(state, 5);
-  assert.ok(state.parasite.adrift?.dormant);
+  run(state, 200);
+  assert.equal(state.parasite.adrift, null, "the stranger came anyway");
 });
+
 
 test("with nobody alive a stranger comes to the place and takes the voice", () => {
   const state = createState(7);
   const hero = state.actors[0] as ActorState;
   hero.needs.hp = 0.001;
   hero.needs.thirst = 0;
-  run(state, 200);
-  const adrift = state.parasite.adrift;
-  assert.ok(adrift?.dormant);
-  run(state, 50);
-  assert.ok(state.parasite.adrift?.dormant, "no one comes before the wait is up");
-  sleepOut(state);
-  adrift.dormant = { strangerAt: state.step + 5 };
-  const events = run(state, 10);
-  assert.equal(state.parasite.adrift, null);
+  const events = [];
+  for (let n = 0; n < 600 && (n === 0 || state.parasite.adrift); n++) {
+    events.push(...step(state, []));
+  }
+  assert.equal(state.parasite.adrift, null, "woken in the stranger");
   const host = state.actors[0] as ActorState;
   assert.notEqual(host.id, hero.id);
   assert.equal(host.dead, false);
-  assert.equal(host.kind, "hero");
   assert.ok(events.some((e) => e.type === "note" && /wakes in/.test(String((e as { text?: string }).text))));
   const site = caveOf(state);
   assert.ok(Math.hypot(host.x - site.x, host.y - site.y) < 5, "he came to the place");

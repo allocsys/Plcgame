@@ -1,4 +1,4 @@
-// Craft sheet tabs: the old five, and new play's seven (plan.md 18).
+// Craft sheet tabs (plan.md 18).
 import { TOOLS } from "../rules/tools.ts";
 
 export type CraftGroup =
@@ -8,14 +8,6 @@ export type CraftGroup =
 export interface CraftTab { id: CraftGroup; label: string; glyph: string }
 
 export const CRAFT_GROUPS: CraftTab[] = [
-  { id: "camp", label: "Camp", glyph: "\u{1F525}" },
-  { id: "build", label: "Build", glyph: "\u{1F3D5}" },
-  { id: "tools", label: "Tools", glyph: "\u{1F527}" },
-  { id: "items", label: "Items", glyph: "\u{1F9F0}" },
-  { id: "rescue", label: "Rescue", glyph: "\u{1F6DF}" },
-];
-
-export const NEW_CRAFT_GROUPS: CraftTab[] = [
   { id: "tools", label: "Tools", glyph: "\u{1F527}" },
   { id: "light", label: "Light", glyph: "\u{1F525}" },
   { id: "survival", label: "Survival", glyph: "\u{1F392}" },
@@ -24,15 +16,6 @@ export const NEW_CRAFT_GROUPS: CraftTab[] = [
   { id: "science", label: "Science", glyph: "\u{2697}" },
   { id: "structures", label: "Structures", glyph: "\u{1F3D5}" },
 ];
-
-const OLD: Record<string, CraftGroup> = {
-  campfire: "camp", firepit: "camp", hearth: "camp", bed: "camp",
-  dry: "camp", collect: "camp", salt: "camp", cure: "camp",
-  stash: "camp", retrieve: "camp", garden: "camp", plant: "camp", harvest: "camp",
-  shelter: "build", rack: "build", hut: "build", expand: "build",
-  insulate: "build", storage: "build", lookout: "build", climb: "build", bench: "build", chest: "build", cookpot: "build", wall: "build", gate: "build", well: "build", forge: "build", kiln: "build", wellhouse: "build", mill: "build",
-  raft: "rescue", enlarge: "rescue",
-};
 
 const listed = (group: CraftGroup, ids: string): [string, CraftGroup][] =>
   ids.split(" ").map((id) => [id, group]);
@@ -46,18 +29,17 @@ const NEW: Record<string, CraftGroup> = Object.fromEntries([
   ...listed("structures", "shelter hut expand insulate lookout climb chest wellhouse raft raftpart enlarge"),
 ]);
 
-// Make/remake and mend of a tool share a tab; in the old tabs other items
-// and anything unlisted sit on Items.
-export function craftGroup(recipe: string, newPlay = false): CraftGroup {
-  if (recipe.startsWith("search:")) return newPlay ? "survival" : "rescue";
+// Make/remake and mend of a tool share a tab; anything unlisted
+// sits on Survival.
+export function craftGroup(recipe: string): CraftGroup {
+  if (recipe.startsWith("search:")) return "survival";
   const mend = recipe.startsWith("repair:");
   const id = mend ? recipe.slice("repair:".length) : recipe;
   const tool = mend || Object.hasOwn(TOOLS, id);
-  if (newPlay) return NEW[id] ?? (tool ? "tools" : "survival");
-  return OLD[recipe] ?? (tool ? "tools" : "items");
+  return NEW[id] ?? (tool ? "tools" : "survival");
 }
 
-// The tab set these rows were grouped for (every list has the campfire).
-export function tabsFor(rows: readonly { group: CraftGroup }[]): CraftTab[] {
-  return rows.some((row) => row.group === "light") ? NEW_CRAFT_GROUPS : CRAFT_GROUPS;
+// The tab set these rows were grouped for.
+export function tabsFor(_rows: readonly { group: CraftGroup }[]): CraftTab[] {
+  return CRAFT_GROUPS;
 }

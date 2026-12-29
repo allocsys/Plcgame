@@ -6,7 +6,7 @@ import { daylightAtStep, weatherCodeAtStep } from "../rules/weather.ts";
 import { tickOfDayAtStep } from "../rules/time-scale.ts";
 import { colonyRows, colonists, stockOf } from "./colony.ts";
 import {
-  bedPlaces, colonyOn, nightPresetOf, nightWindows, rosterPhase,
+  bedPlaces, nightPresetOf, nightWindows, rosterPhase,
 } from "./colony-roster.ts";
 import { alarmOn, colonyNoise, openGates, watchers } from "./colony-defence.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
@@ -38,7 +38,6 @@ export interface ColonyAlertBoard {
 // the plan holds speed to 1x while it lasts (Beta enforces,
 // sim only flags). Read-only.
 export function colonyDanger(state: SimState): boolean {
-  if (!colonyOn(state)) return false;
   // E-1: the comment always said storm counts; it never did.
   const code = weatherCodeAtStep(state.seed, state.step);
   if (code === "storm" || code === "thunder") return true;
@@ -55,7 +54,6 @@ export function colonyAlerts(state: SimState): ColonyAlertBoard {
   const board: ColonyAlertBoard = {
     alerts: [], danger, speedHeld: danger, night,
   };
-  if (!colonyOn(state)) return board;
   const folks = colonists(state);
   const push = (a: ColonyAlert): void => { board.alerts.push(a); };
   const at = (a: ActorState): { x: number; y: number } => ({ x: a.x, y: a.y });

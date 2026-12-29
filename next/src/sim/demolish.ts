@@ -14,7 +14,7 @@ const REACH = 2;
 export function applyDemolish(
   state: SimState, actor: ActorState, target: EntityId, events: SimEvent[],
 ): string | null {
-  if (!state.newPlay || actor !== state.actors[0]) return "only you can take it down";
+  if (actor !== state.actors[0]) return "only you can take it down";
   const entity = findEntity(state, target);
   const well = entity !== undefined && isBuiltWell(entity);
   if (!entity || (!well && !BUILDING_KINDS.includes(entity.kind))) {

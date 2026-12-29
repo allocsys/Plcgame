@@ -9,6 +9,7 @@ import { ticksToSteps } from "../../src/rules/time-scale.ts";
 import { step } from "../../src/sim/step.ts";
 import { wearTools } from "../../src/sim/effects-roll.ts";
 import { bareHandShare, inHand } from "../../src/rules/tools.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
 test("food stacks to 10, materials to 20, pots not at all", () => {
@@ -16,9 +17,9 @@ test("food stacks to 10, materials to 20, pots not at all", () => {
   assert.equal(roomFor({ wood: 5 }, "wood"), 15 + (PACK_SLOTS - 1) * 20);
 });
 
-test("what has no slot lands on the ground in new play", () => {
+test("what has no slot lands on the ground in a begun colony", () => {
   const state = createIslandState(7);
-  state.newPlay = true;
+  startColony(state);
   const hero = state.actors[0]!;
   hero.inv = { wood: 18, pot: PACK_SLOTS - 1 };
   hero.stacks = [];
@@ -29,7 +30,6 @@ test("what has no slot lands on the ground in new play", () => {
 
 test("dropped food keeps its age when picked up again", () => {
   const state = createIslandState(7);
-  state.newPlay = true;
   const hero = state.actors[0]!;
   hero.inv = {};
   hero.stacks = [];
@@ -47,7 +47,7 @@ test("dropped food keeps its age when picked up again", () => {
 
 test("a worn backpack adds six slots and cannot come off while they are full", () => {
   const state = createIslandState(7);
-  state.newPlay = true;
+  startColony(state);
   const hero = state.actors[0]!;
   hero.worn.body = "backpack";
   hero.stacks = [];
@@ -65,7 +65,7 @@ test("food goes fresh, stale, spoiled", () => {
 
 test("gather, equip, wear out and replace a tool", () => {
   const state = createIslandState(7);
-  state.newPlay = true;
+  startColony(state);
   const hero = state.actors[0]!;
   step(state, []);
   assert.equal(hero.hand, null);

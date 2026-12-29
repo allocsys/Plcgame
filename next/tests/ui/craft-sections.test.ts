@@ -10,7 +10,7 @@ import { createState } from "../../src/sim/state.ts";
 function row(over: Partial<CraftRow>): CraftRow {
   return {
     recipe: "x", name: "x", costText: "", ready: false, note: null,
-    group: "camp", chips: [], unthought: false, ...over,
+    group: "light", chips: [], unthought: false, ...over,
   } as CraftRow;
 }
 
@@ -21,7 +21,7 @@ test("craft sections: ready, missing and unthought stay apart, empty ones are dr
     row({ recipe: "c", unthought: true }),
     row({ recipe: "d", group: "tools", ready: true }),
   ];
-  const camp = craftSections(rows, "camp");
+  const camp = craftSections(rows, "light");
   assert.deepEqual(camp.map((s) => s.id), ["ready", "short", "unthought"]);
   assert.deepEqual(camp.map((s) => s.rows.map((r) => r.recipe)), [["a"], ["b"], ["c"]]);
   assert.deepEqual(craftSections(rows, "tools").map((s) => s.id), ["ready"]);
@@ -31,17 +31,17 @@ test("craft sections: ready, missing and unthought stay apart, empty ones are dr
 test("craft sections: ready counts per tab, every tab present", () => {
   const rows = [
     row({ ready: true }),
-    row({ ready: true, group: "items" }),
-    row({ ready: false, group: "items" }),
+    row({ ready: true, group: "food" }),
+    row({ ready: false, group: "food" }),
   ];
   const counts = readyCounts(rows);
-  assert.equal(counts.camp, 1);
-  assert.equal(counts.items, 1);
+  assert.equal(counts.light, 1);
+  assert.equal(counts.food, 1);
   assert.equal(counts.tools, 0);
   assert.deepEqual(Object.keys(counts).sort(), CRAFT_GROUPS.map((g) => g.id).sort());
 });
 
-test("craft sections: a fresh host's rows all land in some section, items and tools split", () => {
+test("craft sections: a fresh host's rows all land in some section, food and tools split", () => {
   const state = createState(3);
   const hero = state.actors[0];
   assert.ok(hero);
@@ -53,7 +53,7 @@ test("craft sections: a fresh host's rows all land in some section, items and to
   }
   assert.equal(seen, rows.length);
   assert.ok(rows.some((r) => r.group === "tools"));
-  assert.ok(rows.some((r) => r.group === "items"));
+  assert.ok(rows.some((r) => r.group === "food"));
   const spear = rows.find((r) => r.recipe === "spear");
   assert.ok(spear);
   assert.equal(isShort(spear), false);

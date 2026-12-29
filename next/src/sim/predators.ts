@@ -25,7 +25,7 @@ import { STEP_HZ, STEPS_PER_DAY, STEPS_PER_OLD_TICK, dayAtStep, perStep } from "
 import { isNightAtStep, seasonAtStep, wxAtStep } from "../rules/weather.ts";
 import { nearLitFire, tileCodeAt } from "./context.ts";
 import { colonyNoise, defenceShare, gatesOf, perimeterShut, raiseAlarm, wallsOf, watchers } from "./colony-defence.ts";
-import { colonyOn, colonists, hostOf } from "./colony-roster.ts";
+import { colonists, hostOf } from "./colony-roster.ts";
 import { coverFor, lookoutNear } from "./camp.ts";
 import { dogEntity } from "./effects-gear.ts";
 import { dogErrandStep } from "./dog-host.ts";
@@ -233,7 +233,7 @@ function resolveAttack(state: SimState, predator: EntityState, target: ActorStat
     dogWith: dogWith(state, target),
   });
   const enc = odds.fight > odds.flee ? "fight" : "flee";
-  const guard = colonyOn(state) ? watchers(state).find((a) => a.id !== target.id && Math.hypot(a.x - target.x, a.y - target.y) <= 6) : undefined;
+  const guard = watchers(state).find((a) => a.id !== target.id && Math.hypot(a.x - target.x, a.y - target.y) <= 6);
   const won = nextFloat(state) < Math.min(0.95, odds[enc] + (guard ? 0.2 : 0)); // C-5 watcher drives it off
   if (enc === "fight") {
     if ((held.bow ?? 0) > 0 && countOf(target, "arrows") > 0) {
@@ -267,7 +267,7 @@ function resolveAttack(state: SimState, predator: EntityState, target: ActorStat
 // The spyglass (plan.md 20): the beast is seen while still far off, so
 // sleepers are up and there is time to reach a fire.
 function spotted(state: SimState, hero: ActorState, events: SimEvent[]): void {
-  if (colonyOn(state)) raiseAlarm(state, events, "tracks circling the household");
+  raiseAlarm(state, events, "tracks circling the household");
   for (const actor of state.actors) {
     if (!actor.dead) wakeForDanger(state, actor.id, events);
   }
@@ -283,9 +283,9 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
   if (!hero || hero.dead) return;
   const day = dayAtStep(state.step);
   if (day < 3) return;
-  const folks = colonyOn(state) ? colonists(state) : [hero]; // C-5 household target
-  const anchor = colonyOn(state) ? folks.find((a) => a.id === colonyNoise(state).sources.find((src) => src.who)?.who?.id) ?? hostOf(state) ?? hero : hero;
-  const householdRisk = (): number => colonyOn(state) ? Math.max(0, ...folks.map((a) => riskFor(state, a))) * defenceShare(state) : riskFor(state, hero);
+  const folks = colonists(state); // C-5 household target
+  const anchor = folks.find((a) => a.id === colonyNoise(state).sources.find((src) => src.who)?.who?.id) ?? hostOf(state) ?? hero;
+  const householdRisk = (): number => Math.max(0, ...folks.map((a) => riskFor(state, a))) * defenceShare(state);
   // First at-risk night: tracks and a howl only, nothing closes in.
   if (state.predators.signDay === 0 && !state.predators.met) {
     if (householdRisk() <= 0) return;
@@ -322,8 +322,8 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
     state.predators.cooldownUntilStep = state.step + 10 * STEP_HZ;
     return;
   }
-  const intercept = colonyOn(state) ? watchers(state).find((a) => Math.hypot(a.x - predator.x, a.y - predator.y) <= 4) : undefined;
-  const target = intercept ?? (colonyOn(state) ? folks : state.actors)
+  const intercept = watchers(state).find((a) => Math.hypot(a.x - predator.x, a.y - predator.y) <= 4);
+  const target = intercept ?? folks
     .filter((a) => !a.dead)
     .sort((a, b) =>
       Math.hypot(a.x - predator.x, a.y - predator.y) - Math.hypot(b.x - predator.x, b.y - predator.y))[0] ?? hero;
@@ -351,8 +351,8 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
           wakeForDanger(state, actor.id, events); // wakes + dangerInterrupt
         }
       }
-      if (colonyOn(state)) raiseAlarm(state, events, "a predator is hunting the household");
-      note(events, target, colonyOn(state) ? "Eyes shine in the dark, close. Something is hunting the household — get to a fire!" : "Eyes shine in the dark, close. Something is hunting you — get to a fire!");
+      raiseAlarm(state, events, "a predator is hunting the household");
+      note(events, target, "Eyes shine in the dark, close. Something is hunting the household — get to a fire!");
     } else {
       moveToward(state, predator, target.x, target.y, 1.6, true);
       return;
@@ -369,8 +369,7 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
     return;
   }
   if (dist <= PREDATOR_ATTACK_REACH) {
-    if (state.newPlay && !colonyOn(state) && target === state.actors[0]) startWindup(predator);
-    else resolveAttack(state, predator, target, events);
+    resolveAttack(state, predator, target, events);
     return;
   }
   moveToward(state, predator, target.x, target.y, PREDATOR_CHASE_SPEED, true);

@@ -2,7 +2,7 @@
 // the era length is tuned from this). The first host only, no thoughts.
 // Usage: node --experimental-strip-types tools/host-lifespan.ts [seeds] [maxDays]
 import { STEPS_PER_DAY } from "../src/rules/time-scale.ts";
-import { startHeroAutonomy } from "../src/sim/party-decide.ts";
+import { startHostDelay } from "../src/sim/party-decide.ts";
 import { createState } from "../src/sim/state.ts";
 import type { ActorState } from "../src/sim/state.ts";
 import { step } from "../src/sim/step.ts";
@@ -13,7 +13,7 @@ const lives: number[] = [];
 let alive = 0;
 for (let seed = 1; seed <= seeds; seed++) {
   const state = createState(seed);
-  startHeroAutonomy(state);
+  startHostDelay(state);
   const hero = state.actors[0] as ActorState;
   while (!hero.dead && state.step < maxDays * STEPS_PER_DAY) step(state, []);
   const days = state.step / STEPS_PER_DAY;
