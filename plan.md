@@ -386,3 +386,42 @@ How stock, tools and buildings are stored today, how a save migrates to slots, a
 - [x] False landmarks (not built)
 - [x] Taking down a built well
 - [x] Remove dead CSS rules in `ui/hud-voice.css`
+
+## 20. Expansion programme (Joe, 2026-12-29) [D]
+
+Joe: "expand the game; new mechanics; validate the logic of the
+game's mechanics and fix them; improved, extended and new graphics
+and animations; search and find new ideas and designs that relate
+to our game and add them as u see fit." Continue autonomously by
+delegation and waley, based on this plan. Colony is the default and
+only way to play (Joe verdict 2026-12-29); C-6 flip then C-7 trim
+(colony-plan.md) land first, expansion builds on colony only.
+
+Order: flip -> trim -> validate -> expand. One PR per step, game
+playable after each, merge on green for this programme, report each
+landing to Joe. Phone verdict still gates feel/visual calls.
+
+- [ ] **E-0 Flip + trim:** colony-plan C-6/C-7 complete; direct
+  code deleted; plan.md premise/pillars rewritten for colony.
+- [ ] **E-1 Validate mechanics:** audit every mechanic's logic
+  (needs, work, stock, roster, defence, noise, daimon, eras,
+  recruitment, death/leap) against intent; fix contradictions,
+  dead ends, silent failures; adversarial edge cases (expiry,
+  empty stores, all asleep, host death mid-task, gate/wall gaps).
+  Numbers before/after; manager-bot balance re-run.
+- [ ] **E-2 New mechanics:** add mechanics that deepen the colony
+  + daimon twist (candidates from E-4 research; pick by fit,
+  cheap to test, phone-readable). Each: sim + UI + alerts explain
+  it + tests + balance numbers.
+- [ ] **E-3 Graphics + animation:** improved/extended/new art and
+  animation (people, work, night, weather, buildings, daimon
+  effects). Bold over polish; reads at phone size; animations
+  Always on. Check mocks before presenting; phone verdict gates.
+- [ ] **E-4 Ideas research:** search related games/designs
+  (colony sims, indirect control, possession/host twists), steal
+  list ranked by fit; add chosen ideas to E-2/E-3 as seen fit,
+  record rejected ones with reasons here.
+
+Rules: branches, never main; deterministic sim; files <400 lines;
+npm run check + CI green before merge; crew via crew.py bundles
+pinned to base SHA; waley integrates and verifies every patch.
