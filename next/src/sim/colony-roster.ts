@@ -10,6 +10,7 @@ import { SEASONS, seasonAtStep } from "../rules/weather.ts";
 import { countOf } from "./inventory.ts";
 import type { ActorId, ActorState, NightPreset, SimState } from "./state.ts";
 import { livingParty } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 export type { NightPreset };
 export const colonyOn = (state: SimState): boolean =>
@@ -102,11 +103,8 @@ export function rosterWantsWake(state: SimState, actor: ActorState): boolean {
 
 // Beds + shelter places vs colonists: who would sleep rough.
 export function bedPlaces(state: SimState): number {
-  let places = 0;
-  for (const e of state.entities) {
-    if (e.kind === "bed") places += 1;
-    else if (e.kind === "shelter") places += e.cap;
-  }
+  let places = entitiesOfKind(state, "bed").length;
+  for (const e of entitiesOfKind(state, "shelter")) places += e.cap;
   return places;
 }
 
