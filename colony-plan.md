@@ -115,8 +115,12 @@ game. Direct code is deleted in C-7 (trim list below).
     direct-save migration (hero = host, village/stores/eras
     persist), new colony household of 3, size-3 attrition-guard
     option with manager numbers. Contracts in the C-6 prep report.
-- **C-7 Delete direct:** stick, buttons, slot bar, hero-only code,
-  dead CSS. Plan.md rewritten around this file.
+- [x] **C-7 Delete direct (UI):** stick, buttons, slot bar,
+  panels, hud-wheel + models, dead CSS deleted; chest/pot/perk/
+  rite/rival/purger/tell-voice verbs moved to the inspector
+  (party sheet already covered talk's delegate/stance/propose/
+  dismiss/counter; bag covers slot equip/use/drop). Sim
+  steer/direct-command trim is Charlie's parallel patch.
   Trim list from C-6 (unreachable since the flip, kept only
   because tests/sim still reference parts): app/controls.ts
   (stick/keys; steer test), action-button.ts, fight-buttons.ts,
