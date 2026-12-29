@@ -144,13 +144,7 @@ function finishErrand(state: SimState, entity: EntityState, events: SimEvent[]):
     return;
   }
   note(events, host, `${state.dog.name} stops short and points at the ${String(found.kind)}.`);
-  // In new play the player is the host: a note is all he gets.
-  if (state.newPlay || thread.inside || !host || host.dead || host.asleep) return;
-  const mind = host.mind;
-  if (mind.pending || mind.discovery.open !== null) return;
-  const act: NudgeAct = { t: "do", target: found.id, action: null };
-  const due = state.step + SIGN_LAG_STEPS;
-  mind.pending = { kind: "do", act, due, waitIdle: true, until: due + SIGN_FADE_STEPS };
+  // The player is the host: a note is all he gets.
 }
 
 // Called from the dog's own movement (sim/predators.ts). True when an
