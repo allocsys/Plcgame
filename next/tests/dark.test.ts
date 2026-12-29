@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DARK_SHARE, DARK_GRACE_STEPS, updateDark } from "../src/sim/dark.ts";
 import type { SimEvent } from "../src/sim/events.ts";
+import { startColony } from "../src/sim/colony.ts";
 import { createState } from "../src/sim/state.ts";
 import { darkAlpha, lightsFor } from "../src/render/darkness.ts";
 import { step } from "../src/sim/step.ts";
@@ -10,7 +11,7 @@ import { isNightAtStep } from "../src/rules/weather.ts";
 
 function atNight() {
   const state = createState(1);
-  state.newPlay = true;
+  startColony(state);
   while (!isNightAtStep(state.step) && state.step < STEPS_PER_DAY) state.step += 1;
   return state;
 }
@@ -27,22 +28,18 @@ test("dark warns first, then hurts after the grace time", () => {
   assert.equal(hero.needs.hp, hp - hero.needs.maxHp * DARK_SHARE);
 });
 
-test("a torch keeps the dark off, and the old play is untouched", () => {
+test("a torch keeps the dark off", () => {
   const state = atNight();
   const hero = state.actors[0]!;
   hero.torchUntilStep = state.step + 10_000;
   for (let i = 0; i <= DARK_GRACE_STEPS; i++) updateDark(state, []);
   assert.equal(state.darkSteps, undefined);
-  hero.torchUntilStep = 0;
-  state.newPlay = false;
-  updateDark(state, []);
-  assert.equal(state.darkSteps, undefined);
 });
 
 test("a night without light kills", () => {
   const state = atNight();
-  state.heroAuto = false;
   const hero = state.actors[0]!;
+  state.menuHold = true; // he does not save himself
   for (let i = 0; i <= DARK_GRACE_STEPS * 8 && !hero.dead; i++) step(state, []);
   assert.equal(hero.dead, true);
   assert.equal(hero.deathCause, "dark");
