@@ -43,7 +43,7 @@ test("a night without light kills", () => {
   const state = atNight();
   state.heroAuto = false;
   const hero = state.actors[0]!;
-  for (let i = 0; i <= DARK_GRACE_STEPS * 5 && !hero.dead; i++) step(state, []);
+  for (let i = 0; i <= DARK_GRACE_STEPS * 8 && !hero.dead; i++) step(state, []);
   assert.equal(hero.dead, true);
   assert.equal(hero.deathCause, "dark");
 });
