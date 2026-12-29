@@ -76,7 +76,6 @@ export class Darkness {
     width: number, height: number, dpr: number, state: SimState,
     heroAt: { x: number; y: number } | null,
   ): void {
-    if (!state.newPlay) return;
     // The daimon's Sight thins the dark and marks what moves.
     const hero = state.actors[0];
     const sight = !!hero && boosted(state, hero, "sight");
