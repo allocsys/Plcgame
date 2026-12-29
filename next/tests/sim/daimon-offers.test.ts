@@ -7,11 +7,12 @@ import { acceptOffer, wantedOffer } from "../../src/sim/daimon-offers.ts";
 import { daimonOf, fleetSpeed } from "../../src/sim/daimon-state.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import { step } from "../../src/sim/step.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
 function play(level = 1) {
   const state = createIslandState(7);
-  state.newPlay = true;
+  startColony(state);
   state.step = STEPS_PER_DAY * 3 + 6 * STEPS_PER_OLD_TICK;
   state.parasite.level = level;
   const hero = state.actors[0]!;
