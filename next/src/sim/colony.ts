@@ -17,9 +17,8 @@ export const COLONY_CAP = 6;
 const REFUSAL_COOLDOWN = 600; // steps before the same person is asked again
 const LIST_SCORE = 90; // under queue/pinned 92 and urgent needs, over routine
 
-export function colonyOn(state: SimState): boolean {
-  return state.colony?.enabled === true;
-}
+export { colonyOn, rosterJob, rosterPhase } from "./colony-roster.ts";
+import { colonyOn } from "./colony-roster.ts";
 
 // Host chosen at start (plan §8); they self-serve through the
 // same loop as companions from here on.
@@ -139,6 +138,10 @@ export function cleanColony(value: unknown, hostId: number): ColonyState | undef
     if (!num(t.claimedBy)) t.claimedBy = null;
   }
   if (!num(c.nextTaskId)) c.nextTaskId = c.tasks.length + 1;
+  // C-3 roster: keep only known presets; junk/absent = dusk.
+  c.roster = Object.fromEntries(Object.entries(c.roster ?? {})
+    .filter(([, v]) => v === "dusk" || v === "watch" || v === "threshold"));
+  if (!Object.keys(c.roster).length) delete c.roster;
   return c;
 }
 
