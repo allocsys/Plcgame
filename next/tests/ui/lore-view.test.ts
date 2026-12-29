@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reveal, sight } from "../../src/rules/lore.ts";
 import { voiceKnowing } from "../../src/sim/lore.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createState, heroOf } from "../../src/sim/state.ts";
 import { bagLoreModel } from "../../src/ui/bag-lore.ts";
 import { craftModel } from "../../src/ui/craft-model.ts";
@@ -16,7 +17,7 @@ import type { PulseTone } from "../../src/ui/hud-tabs.ts";
 
 function game() {
   const state = createState(3);
-  state.heroAuto = true;
+  startColony(state);
   const hero = heroOf(state);
   assert.ok(hero);
   return { state, hero };
