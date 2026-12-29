@@ -9,8 +9,10 @@ import {
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
 import { allocateId, createState, makeActor } from "../../src/sim/state.ts";
+import { setNightPreset } from "../../src/sim/colony-night.ts";
 import {
-  STOCK_GOODS, TASK_VERBS, colonyAlerts, stockRows, taskRows,
+  STOCK_GOODS, TASK_VERBS, alertBoard, colonyAlerts, recruitView,
+  rosterRows, stockRows, taskRows,
 } from "../../src/ui/colony-tasks-model.ts";
 
 function fresh(): { state: SimState; hero: ActorState; mate: ActorState } {
@@ -54,26 +56,42 @@ test("stock rows: every good counted, target only where set", () => {
   assert.equal(rows.find((r) => r.item === "clay")?.target, null);
 });
 
-test("alerts: blocked row names who/what/missing with a jump point", () => {
+test("alerts: sim board blocked row names who/job/missing, jump point", () => {
   const { state, mate } = fresh();
   pinColonyOrder(state, mate.id, "stoke"); // no lit fire, no wood
-  const alert = colonyAlerts(state).find((a) => a.id.startsWith("task-"));
+  const alert = colonyAlerts(state).find((a) => a.kind === "blocked");
   assert.ok(alert);
   assert.equal(alert.who, "Mara");
-  assert.match(alert.what, /fire/i);
+  assert.equal(alert.what, "stoke");
   assert.ok(alert.missing.length > 0);
+  assert.match(alert.message, /Mara/);
   assert.equal(alert.x, mate.x);
   assert.equal(alert.y, mate.y);
 });
 
-test("alerts: low need names the person and what is missing", () => {
+test("alerts: sim board low need names person, missing food", () => {
   const { state, mate } = fresh();
   mate.needs.hunger = 5;
-  const alert = colonyAlerts(state).find((a) => a.who === "Mara");
+  const alert = colonyAlerts(state).find(
+    (a) => a.kind === "needs" && a.who === "Mara");
   assert.ok(alert);
-  assert.match(alert.what, /hunger/);
+  assert.match(alert.message, /hunger 5/);
   assert.match(alert.missing, /food/);
   assert.equal(alert.x, mate.x);
+});
+
+test("alert board: speedHeld mirrors sim danger; roster + recruit views", () => {
+  const { state, mate } = fresh();
+  const board = alertBoard(state);
+  assert.equal(board.speedHeld, board.danger);
+  assert.equal(typeof board.night, "boolean");
+  assert.ok(setNightPreset(state, mate.id, "watch"));
+  const row = rosterRows(state).find((r) => r.id === mate.id);
+  assert.equal(row?.preset, "watch");
+  const recruit = recruitView(state);
+  assert.match(recruit.headline, /2\/6 colonists/);
+  assert.match(recruit.detail, /food/);
+  assert.match(recruit.detail, /bed/);
 });
 
 test("pin host: pinned row pulls for the host, persists in save", () => {
