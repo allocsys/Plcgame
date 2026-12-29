@@ -15,25 +15,21 @@ import { cleanParasite } from "../rules/parasite.ts";
 import { cleanDaimon } from "./daimon-state.ts";
 import { STATE_VERSION } from "./constants.ts";
 import { cleanTools, isHandTool } from "../rules/tools.ts";
-import type { SimState } from "./state.ts";
-import { allocateId, makeEntity, startEscape } from "./state.ts";
+import { allocateId, makeEntity, startEscape, type SimState } from "./state.ts";
 import { cleanEffects, cleanMeals } from "../rules/mood.ts";
 import { cleanMilestones, cleanOmens } from "../rules/dreams.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import { seasonAtStep } from "../rules/weather.ts";
 import { fullStock } from "../rules/entities.ts";
 import { siteSpawns } from "../rules/sites.ts";
+import { cleanColony } from "./colony.ts";
 
 export const SAVE_VERSION = 1;
 export const SAVE_KEY = "plcgame-next-save-v1";
 // The run that New game replaced (#267); Menu > Restore previous run swaps it back.
 export const BACKUP_KEY = "plcgame-next-save-v1-backup";
 
-export interface SaveEnvelope {
-  version: number;
-  seed: number;
-  state: SimState;
-}
+export interface SaveEnvelope { version: number; seed: number; state: SimState }
 
 export type LoadResult =
   | { ok: true; state: SimState }
@@ -52,8 +48,7 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-// A plain {name: number} record (pack, gear wear, skill xp):
-// junk entries drop instead of poisoning the sim with NaN.
+// A plain {name: number} record: junk entries drop, no NaN poisoning.
 function cleanNumberRecord(value: unknown): Record<string, number> {
   if (!isRecord(value)) return {};
   const out: Record<string, number> = {};
@@ -149,9 +144,8 @@ function stateShapeProblem(state: Record<string, unknown>): string | null {
   return null;
 }
 
-// Never throws (S6-T3): any damage the shape check and the
-// cleaners did not foresee still refuses safely with a reason,
-// so boot can fall back and leave the stored text untouched.
+// Never throws (S6-T3): unforeseen damage refuses safely with a
+// reason, so boot can fall back and leave the stored text untouched.
 export function parseSave(text: string): LoadResult {
   try {
     return parseSaveInner(text);
@@ -256,6 +250,8 @@ function parseSaveInner(text: string): LoadResult {
   if (!isRecord(state.firstDay)) delete state.firstDay; if (typeof state.daimonName !== "string") delete state.daimonName;
   state.parasite = cleanParasite(state.parasite); // P7b: older saves load at level 1, no taint, not adrift
   if (!isRecord(state.crisis)) state.crisis = null;
+  state.colony = cleanColony(state.colony, state.actors[0]?.id ?? 0); // C-2; absent = direct
+  if (!state.colony) delete state.colony;
   // Director state (Slice 5): older saves start with no beats;
   // pending beats re-validate against the loaded step.
   state.director = cleanDirector(state.director, state.step);
