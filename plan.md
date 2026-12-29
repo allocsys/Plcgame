@@ -409,15 +409,11 @@ landing to Joe. Phone verdict still gates feel/visual calls.
   dead ends, silent failures; adversarial edge cases (expiry,
   empty stores, all asleep, host death mid-task, gate/wall gaps).
   Numbers before/after; manager-bot balance re-run.
-- [x] **E-2 New mechanics:** add mechanics that deepen the colony
+- [x] **E-2 New mechanics (darius): belief+gossip, host residue, days-of-cover.** add mechanics that deepen the colony
   + daimon twist (candidates from E-4 research; pick by fit,
   cheap to test, phone-readable). Each: sim + UI + alerts explain
-  it + tests + balance numbers. Landed (darius): Mundane vs
-  Uncanny belief counters per witness + daily gossip (net>=2,
-  6 tiles), host residue after a living leap (strength 6-16,
-  decays 2/day, 3-4 days), days-of-cover food forecast
-  (34 hunger/head/day, warn <2d, danger <1d).
-- [ ] **E-3 Graphics + animation:** improved/extended/new art and
+  it + tests + balance numbers.
+- [x] **E-3 Graphics + animation (beta patch, phone verdict pending):** host lagging shadow + possession grammar (gold host ring, violet daimon ring/motes), noise rings from colonyNoise, night light pools + brightness floor (alpha 0.82), icon thought bubbles, bolder walk bob/lean, roof fade for buildings. Reserved info colours in render/e3-fx.ts; animations always on. Original: improved/extended/new art and
   animation (people, work, night, weather, buildings, daimon
   effects). Bold over polish; reads at phone size; animations
   Always on. Check mocks before presenting; phone verdict gates.
