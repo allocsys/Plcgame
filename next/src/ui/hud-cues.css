@@ -13,6 +13,4 @@
 .hud-tab.pulse { animation: hud-pulse 1.4s ease-out 1; }
 .hud-mind { --pulse: rgba(222, 92, 92, 0.85); }
 .hud-mind.pulse { animation: hud-pulse 1.4s ease-out 2; }
-@media (prefers-reduced-motion: reduce) {
-  .hud-tab.pulse, .hud-mind.pulse { animation: none; }
-}
+/* Animations always on (plan s20): no reduced-motion opt-out. */
