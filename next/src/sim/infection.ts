@@ -22,13 +22,13 @@ import { enterHost, takeTaint } from "./host-change.ts";
 import { earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
-import { companionsOf } from "./state.ts";
+import { hostOf, hostOthers } from "./colony-roster.ts";
 
 // Companions who hold the thread, seeded or full carriers. The dead
 // are gone and do not count against the cap.
 export function infectedCount(state: SimState): number {
-  return state.actors.slice(1).filter((actor) =>
-    !actor.dead && isInfected(actor.mind.infection)).length;
+  return hostOthers(state).filter((actor) =>
+    isInfected(actor.mind.infection)).length;
 }
 
 const ateRecently = (actor: ActorState, step: number): boolean =>
@@ -76,7 +76,7 @@ function tells(state: SimState, host: ActorState, carrier: ActorState, events: S
   const stage = carrier.mind.infection.stage;
   const inParty = carrier.fate !== "deserted";
   const rate = state.newPlay ? NEW_PLAY_TELLS : 1;
-  for (const watcher of companionsOf(state)) {
+  for (const watcher of hostOthers(state)) {
     if (watcher === carrier) continue;
     if (nextFloat(state) >= rate * tellChance(stage, inParty, watcher.stats.intuition)) continue;
     if (state.newPlay) {
@@ -91,9 +91,9 @@ function tells(state: SimState, host: ActorState, carrier: ActorState, events: S
 // Once a game hour while the voice has a living host.
 export function updateInfection(state: SimState, events: SimEvent[]): void {
   if (state.step === 0 || state.step % STEPS_PER_OLD_TICK !== 0) return;
-  const host = state.actors[0];
+  const host = hostOf(state);
   if (!host || host.dead || state.parasite.adrift) return;
-  for (const actor of state.actors.slice(1)) {
+  for (const actor of state.actors.filter((a) => a !== host)) {
     const inf = actor.mind.infection;
     if (actor.dead) {
       clearInfection(inf);
@@ -119,7 +119,7 @@ export function leapIntoCarrier(
   state: SimState, fallen: ActorState, handOver: boolean, events: SimEvent[],
 ): boolean {
   let pick: ActorState | null = null;
-  for (const actor of companionsOf(state)) {
+  for (const actor of hostOthers(state)) {
     if (isCarrier(actor.mind.infection) && (pick === null || actor.rel.bond > pick.rel.bond)) pick = actor;
   }
   if (!pick) return false;
