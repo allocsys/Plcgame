@@ -154,7 +154,6 @@ async function main(): Promise<void> {
   const setManual = (cam: Camera | null): void => {
     if (cam === null && lastFrame) followScale = lastFrame.cam.zoom;
     manual = cam;
-    hud.closeWheel(); // the world moved under the wheel
   };
 
   const pickEntity = (point: Point): number | null =>
@@ -167,8 +166,7 @@ async function main(): Promise<void> {
   resize();
   for (const type of ["resize", "orientationchange"]) window.addEventListener(type, resize);
 
-  // C-6 flip: no stick, buttons or slot bar are created. The
-  // direct UI files stay for C-7 deletion (see colony-plan.md).
+  // C-6 flip + C-7 trim: direct UI deleted (see colony-plan.md).
   const placing = direct ? createPlacing(hudRoot, { state: () => state, send,
     builder: (s, x, y) => pinAssignee(s, x, y) }) : null;
 
@@ -180,7 +178,7 @@ async function main(): Promise<void> {
   };
   const centreOn = (actorId: number): void => { const a = state.actors.find((x) => x.id === actorId); if (a) centreOnPoint(a.x, a.y); };
   const colonyTap = colonyUi ? createColonyTap({ ui: colonyUi, pickActor, pickEntity,
-    centreOn, closeWheel: () => hud.closeWheel(), tap: () => prefs.haptics.tap() }) : null;
+    centreOn, tap: () => prefs.haptics.tap() }) : null;
 
   attachInput(canvas, {
     getFrame: () => lastFrame,
