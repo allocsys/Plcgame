@@ -94,6 +94,26 @@ export function moodModifiers(
   return out;
 }
 
+// One modifier only, same band-then-effects order and clamp as
+// moodModifiers: the per-step needs loop reads drain/rest for
+// every actor and must not build the whole table each time.
+export function moodModifier(
+  mood: number, effects: readonly EffectState[] | undefined,
+  step: number, key: keyof MoodFx,
+): number {
+  const mul = MUL.includes(key);
+  let out = mul ? 1 : 0;
+  const band = moodBandFx(mood).fx[key];
+  if (band !== undefined) out = mul ? out * band : out + band;
+  for (const e of effects ?? []) {
+    const def = effectDef(e.kind);
+    if (!def || e.untilStep <= step) continue;
+    const v = def.fx[key];
+    if (v !== undefined) out = mul ? out * v : out + v;
+  }
+  return clamp(out, BOUNDS[key][0], BOUNDS[key][1]);
+}
+
 // Grant an effect (old grant): same kind refreshes, its opposite
 // is cancelled either way round, at most MOOD_MAX_ACTIVE run (a
 // new one pushes out whichever had least time left). The gain
