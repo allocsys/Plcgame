@@ -119,8 +119,9 @@ game. Direct code is deleted in C-7 (trim list below).
   panels, hud-wheel + models, dead CSS deleted; chest/pot/perk/
   rite/rival/purger/tell-voice verbs moved to the inspector
   (party sheet already covered talk's delegate/stance/propose/
-  dismiss/counter; bag covers slot equip/use/drop). Sim
-  steer/direct-command trim is Charlie's parallel patch.
+  dismiss/counter; bag covers slot equip/use/drop).
+- [x] **C-7 Delete direct (sim):** hero-only sim code deleted
+  (C-7 trim report, rebased onto E-1/E-2/E-3 main).
   Trim list from C-6 (unreachable since the flip, kept only
   because tests/sim still reference parts): app/controls.ts
   (stick/keys; steer test), action-button.ts, fight-buttons.ts,
