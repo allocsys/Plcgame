@@ -46,7 +46,6 @@ test("iron: gated behind the kiln, so the voice cannot plant it first", () => {
 
 test("iron: a Hunch for it is refused until the kiln is known; the daily check follows the ladder", () => {
   const state = createIslandState(3);
-  state.heroAuto = true;
   const actor = hero(state);
   const events: SimEvent[] = [];
   applyHunch(state, actor, "iron", events);
