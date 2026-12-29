@@ -4,7 +4,6 @@
 // urgent needs first between jobs, and the work queue. Job
 // building/claims live in sim/party-ai.ts; the hero's orders and
 // persuasion live in sim/party-orders.ts.
-
 import { actionDef, skillLevelFromXp } from "../rules/actions.ts";
 import { COLD_WAKE, WARMED } from "./sleep.ts";
 import { DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, HERO_IDLE_STEPS, HERO_LEASH, LENDING } from "../rules/companions.ts";
@@ -34,13 +33,12 @@ import { SPREAD_PENALTY, holdersOf } from "./party-split.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
 import { assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood, taskLabel } from "./party-ai.ts";
 import { colonyOn, colonists, pullColonyJob, rosterJob, rosterPhase } from "./colony.ts";
+import { takeoverOn } from "./daimon-state.ts"; // C-4 takeover stands decide down
 import type { ActorState, QueuedJob, SimState } from "./state.ts";
 import { companionsOf, heroOf, livingParty } from "./state.ts";
-
 // An ordered or queued job's score: routine work sits below it,
 // urgent needs above it (old candidatesFor order score 92).
 export const ORDER_SCORE = 92;
-
 export const skillOf = (actor: ActorState, act: string): number => {
   const skill = actionDef(act)?.skill;
   return skill ? skillLevelFromXp(actor.skillXp[skill]) : 0;
@@ -326,6 +324,7 @@ export function updateCompanions(state: SimState, events: SimEvent[]): void {
     actors.push(hero);
   }
   for (const actor of actors) {
+    if (takeoverOn(state, actor)) continue; // C-4: daimon has their hands
     if (actor.asleep) continue;
     if (engaged(actor)) {
       const task = actor.task;

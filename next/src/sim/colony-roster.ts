@@ -15,6 +15,19 @@ export type { NightPreset };
 export const colonyOn = (state: SimState): boolean =>
   state.colony?.enabled === true;
 
+// The daimon's host (C-4): colony.hostId is authoritative in
+// colony mode, actors[0] in direct. May be dead (death/leap
+// flows read the fallen host); undefined only with no actors.
+export function hostOf(state: SimState): ActorState | undefined {
+  if (!colonyOn(state)) return state.actors[0];
+  return state.actors.find((a) => a.id === state.colony?.hostId) ?? state.actors[0];
+}
+export const isHost = (state: SimState, actor: ActorState): boolean =>
+  hostOf(state)?.id === actor.id;
+// Everyone living who is not the host: witnesses, mates, leap pool.
+export const hostOthers = (state: SimState): ActorState[] =>
+  livingParty(state).filter((a) => !isHost(state, a));
+
 export const NIGHT_PRESETS: readonly NightPreset[] = ["dusk", "watch", "threshold"];
 
 // ---- Night roster -------------------------------------------------

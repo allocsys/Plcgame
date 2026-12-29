@@ -15,11 +15,12 @@ import type { SimEvent } from "./events.ts";
 import { overridden } from "./inspire-fit.ts";
 import { gainSuspicion } from "./parasite.ts";
 import type { SimState } from "./state.ts";
-import { companionsOf, findEntity } from "./state.ts";
+import { hostOf, hostOthers } from "./colony-roster.ts";
+import { findEntity } from "./state.ts";
 
 // Returns a reject reason, or null when the sign was made.
 export function applySign(state: SimState, target: number, events: SimEvent[]): string | null {
-  const host = state.actors[0];
+  const host = hostOf(state);
   const parasite = state.parasite;
   if (!host || host.dead || parasite.adrift) return "the voice has no host";
   const mind = host.mind;
@@ -49,7 +50,7 @@ export function applySign(state: SimState, target: number, events: SimEvent[]): 
   // Seen at an odd moment, or repeated too soon: he and the others start to wonder.
   if (signRepeats(sinceLast)) gainSuspicion(state, mind, SIGN_REPEAT_SUSPICION);
   if (isNightAtStep(state.step)) {
-    const seen = companionsOf(state).some((mate) =>
+    const seen = hostOthers(state).some((mate) =>
       !mate.asleep && Math.hypot(mate.x - host.x, mate.y - host.y) <= SIGN_WITNESS_RANGE);
     if (seen) gainSuspicion(state, mind, SIGN_WITNESS_SUSPICION);
   }

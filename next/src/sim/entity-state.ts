@@ -44,6 +44,7 @@ export interface EntityState {
   modeSteps: number;
   hp?: number; // a hunter hurt in a fight (new play)
   built?: boolean; // a well the player sank (a site, but his to take down)
+  open?: boolean; // a gate the daimon opened (C-4): beasts may pass
 }
 
 // Food in a storage pit: stockedStep is when it was gathered,

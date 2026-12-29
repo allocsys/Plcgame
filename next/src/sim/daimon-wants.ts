@@ -10,7 +10,8 @@ import type { SimEvent } from "./events.ts";
 import { bestFood, removeItem } from "./inventory.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
-import { companionsOf, type ActorState, type SimState } from "./state.ts";
+import { hostOthers, isHost } from "./colony-roster.ts";
+import type { ActorState, SimState } from "./state.ts";
 import { PLAIN_BUILDS } from "./validate-build.ts";
 
 const note = (events: SimEvent[], actor: ActorState, text: string): void => {
@@ -39,7 +40,7 @@ export function shared(state: SimState, friend: ActorState): void {
 }
 
 function choose(state: SimState): D.Want | null {
-  const mates = companionsOf(state);
+  const mates = hostOthers(state);
   const kinds: D.WantKind[] = ["build"];
   if (siteOf(state, "cave")) kinds.push("cave");
   if (mates.length) kinds.push("hoard", "shun");
@@ -82,7 +83,7 @@ export function updateWants(state: SimState, hero: ActorState, events: SimEvent[
   delete daimon.want;
   scheduleNext(state, daimon);
   if (done) {
-    daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + D.WANT_HOLD * hardness(state, state.actors[0]));
+    daimon.hold = Math.min(D.HOLD_MAX, daimon.hold + D.WANT_HOLD * hardness(state, hero));
     daimon.freeOffer = true;
     delete daimon.offerAt; // it pays at once
     earnXp(state, D.WANT_XP, events);
@@ -97,7 +98,7 @@ export const spiteful = (state: SimState): boolean => state.step < (state.daimon
 
 // Why the rite cannot be held here and now, or null.
 export function riteReason(state: SimState, hero: ActorState): string | null {
-  if (!state.newPlay || hero !== state.actors[0]) return "there is no rite for them";
+  if (!state.newPlay || !isHost(state, hero)) return "there is no rite for them";
   const well = siteOf(state, "well");
   if (!well || !near(hero, well, D.RITE_REACH)) return "stand by the well";
   const last = state.daimon?.riteDay;

@@ -34,6 +34,8 @@ const SLIP_LINE: Readonly<Record<SlipKind, string>> = {
   rot: "Something rotting behind their eyes",
   words: "Words in their mouth that are not theirs",
   landmark: "Seeing a place that is not there",
+  eat: "Eating from the stores, unasked",
+  gate: "Opening the gate in the dark",
 };
 
 export interface WitnessChip {
