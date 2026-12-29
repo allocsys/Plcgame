@@ -135,33 +135,43 @@ export function createColonyTasksUi(
     if (!rows.length) {
       body.append(el("p", "colony-empty", EMPTY_TASKS));
     }
+    // Stock pill: − target + (26px steppers, hit area in CSS).
+    const pill = (good: StockGood, target: number | null): HTMLElement => {
+      const node = el("span", "colony-stock-pill");
+      node.append(
+        button("colony-pill-step", "−", `Lower ${good.label} target`,
+          () => stockStep(good, -1)),
+        el("span", "colony-pill-target", String(target ?? 0)),
+        button("colony-pill-step", "+", `Raise ${good.label} target`,
+          () => stockStep(good, 1)),
+      );
+      return node;
+    };
     for (const row of rows) {
       const node = el("div",
         `colony-task${row.glyph === "!" ? " blocked" : ""}` +
         `${row.glyph === "✓" ? " done" : ""}`);
+      node.title = `${row.title} — ${row.detail}`;
+      const main = el("div", "colony-task-main");
+      const title = el("span", "colony-task-title", row.title);
+      title.append(el("span", "colony-task-glyph", ` ${row.glyph}`));
+      main.append(title, el("span", "colony-task-detail",
+        !row.stock && row.glyph === "!"
+          ? `${row.detail} — ${row.reason}` : row.detail));
       node.append(
         el("span", "colony-task-rank", String(row.rank)),
         el("span", "colony-task-icon", row.icon),
+        main,
       );
-      const main = el("div", "colony-task-main");
-      main.append(el("span", "colony-task-title", row.title),
-        el("span", "colony-task-detail",
-          row.glyph === "!" ? `${row.detail} — ${row.reason}` : row.detail));
-      node.append(main, el("span", "colony-task-glyph", row.glyph));
+      if (row.stock) {
+        const good = STOCK_GOODS.find((g) => g.item === row.stock?.item);
+        if (good) node.append(pill(good, row.stock.target));
+      }
       const tools = el("div", "colony-task-tools");
       if (!row.pinnedTo) {
         tools.append(
           button("colony-tool", "↑", `Move ${row.title} up`, () => move(row.id, -1)),
           button("colony-tool", "↓", `Move ${row.title} down`, () => move(row.id, 1)),
-        );
-      }
-      if (row.stock) {
-        const good = STOCK_GOODS.find((g) => g.item === row.stock?.item);
-        if (good) tools.append(
-          button("colony-tool", "−", `Lower ${good.label} target`,
-            () => stockStep(good, -1)),
-          button("colony-tool", "+", `Raise ${good.label} target`,
-            () => stockStep(good, 1)),
         );
       }
       tools.append(button("colony-tool danger", "✕",
@@ -189,20 +199,15 @@ export function createColonyTasksUi(
       `for ${cover.heads} mouth(s) — targets keep the rest coming.`));
     for (const good of stockRows(state)) {
       const node = el("div", "colony-stock");
+      node.title = `${good.label} — ${good.current} in packs` +
+        (good.target === null ? "" : ` / keep ${good.target}`);
       const label = el("span", "colony-stock-label",
-        `${good.label} — ${good.current} in packs` +
-        (good.target === null ? "" : ` / keep ${good.target}`));
+        `${good.label} · ${good.current} in packs`);
       if (good.coverDays !== null) {
         label.append(el("span", "colony-cover",
-          ` · ${good.coverDays.toFixed(1)}d cover`));
+          ` · ${good.coverDays.toFixed(1)}d`));
       }
-      node.append(label);
-      node.append(
-        button("colony-tool", "−", `Lower ${good.label} target`,
-          () => stockStep(good, -1)),
-        button("colony-tool", "+", `Raise ${good.label} target`,
-          () => stockStep(good, 1)),
-      );
+      node.append(label, pill(good, good.target));
       body.append(node);
     }
     // C-5 defence: place wall/gate (ghost preview, nearest hand
