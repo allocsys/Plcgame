@@ -28,8 +28,6 @@ import { SAVE_FAILED_NOTICE, SAVE_RECOVERED_NOTICE, bootFromParams, createAutosa
   discardSave, restorePrevious } from "./autosave.ts";
 import { timeScaleFor } from "../sim/sleep.ts";
 import type { SimState } from "../sim/state.ts";
-import { createState } from "../sim/state.ts";
-import { enterNewPlay } from "../sim/enter-play.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
 import { createPrefs } from "./prefs.ts";
@@ -39,7 +37,7 @@ import { createCampScenario, createNightScenario, createPartyScenario, createFor
 import { createHud } from "../ui/hud.ts";
 import { pickActorAt, pickEntityAt } from "./pick.ts";
 import { createColonyTap, createColonyUi } from "./colony.ts";
-import { beginColonyFirstDay, migrateToColony, nameHost,
+import { beginColonyFirstDay, ensureColony, nameHost,
   nameHousehold, nameVoice, newColonyGame } from "../sim/colony-start.ts";
 import { pinAssignee } from "../ui/colony-model.ts";
 import { clampCam, toScreen } from "../render/iso.ts";
@@ -58,7 +56,6 @@ async function main(): Promise<void> {
   // ?seed= only seeds a new island; a stored save always loads (#246).
   const boot = await bootFromParams(platform.storage, params, inScenario);
   let state: SimState = boot.state;
-  if (!inScenario) enterNewPlay(state);
   const direct = !inScenario;
   // C-6 flip (colony-plan.md §6): colony is the game. No menu
   // switch, no ?colony. Fresh games open as a colony household;
@@ -66,7 +63,7 @@ async function main(): Promise<void> {
   // Scripted/perf scenarios keep their passive hero.
   if (direct) {
     if (boot.freshGame) state = newColonyGame(state.seed);
-    else if (!migrateToColony(state)) beginColonyFirstDay(state);
+    else if (!ensureColony(state)) beginColonyFirstDay(state);
   }
   await loadMute(platform.storage, platform.audio);
   const { notice: loadNotice, saveBlocked, freshGame } = boot; // freshGame: creation sheet (S6-T1 part B)
@@ -222,7 +219,6 @@ async function main(): Promise<void> {
       if (command) enqueueCommand(queue, command);
     }
     const frameEvents: ReturnType<typeof step> | null = director ? [] : null;
-    state.heroAutoHold = hud.menuOpen; // menus never pause the world, but the hero starts no new job under them
     for (let n = 0; n < steps; n++) {
       snapshotActors(state.actors, prev);
       const started = performance.now();
