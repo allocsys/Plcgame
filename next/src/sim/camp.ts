@@ -76,8 +76,10 @@ export function kilnNear(state: SimState, actor: ActorState): EntityState | null
 export const SMITH_WORK: ReadonlySet<string> = new Set(["iron", "ironaxe", "ironknife", "ironpick", "plough", "clock", "press"]);
 export const SMITH_REFUSAL = "Iron needs a smith: take ore and wood upriver to the smithy.";
 export function smithNear(state: SimState, actor: ActorState): boolean {
-  return state.entities.some((e) => (e.kind === "forge" || (e.kind === "shelter" && e.species === "forge")) &&
-    Math.abs(e.x - actor.x) + Math.abs(e.y - actor.y) <= 3);
+  const near = (e: EntityState): boolean =>
+    Math.abs(e.x - actor.x) + Math.abs(e.y - actor.y) <= 3;
+  return entitiesOfKind(state, "forge").some(near) ||
+    entitiesOfKind(state, "shelter").some((e) => e.species === "forge" && near(e));
 }
 export function millNear(state: SimState, actor: ActorState): EntityState | null {
   return buildingNear(state, "mill", actor.x, actor.y);
@@ -112,8 +114,8 @@ export interface Cover {
 }
 
 export function coverFor(state: SimState, actor: ActorState): Cover {
-  const cave = state.entities.some((e) =>
-    e.kind === "site" && e.species === "cave" &&
+  const cave = entitiesOfKind(state, "site").some((e) =>
+    e.species === "cave" &&
     Math.floor(e.x) === Math.floor(actor.x) &&
     Math.floor(e.y) === Math.floor(actor.y));
   const shelter = buildingNear(state, "shelter", actor.x, actor.y, 1.0);
