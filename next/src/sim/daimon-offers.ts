@@ -13,7 +13,8 @@ import type { SimEvent } from "./events.ts";
 import { huntable } from "./game.ts";
 import { carrierCount, earnXp } from "./parasite.ts";
 import { trainSkill } from "./skill-xp.ts";
-import { companionsOf, type ActorState, type EntityState, type SimState } from "./state.ts";
+import { hostOthers, isHost } from "./colony-roster.ts";
+import type { ActorState, EntityState, SimState } from "./state.ts";
 import { daimonOf } from "./daimon-state.ts";
 import { spiteful } from "./daimon-wants.ts";
 
@@ -36,7 +37,7 @@ const chased = (state: SimState, hero: ActorState): boolean => {
 };
 
 // Someone beside him has just turned him down or bargained.
-const rebuffed = (state: SimState, hero: ActorState): boolean => companionsOf(state).some((c) =>
+const rebuffed = (state: SimState, hero: ActorState): boolean => hostOthers(state).some((c) =>
   (c.counter || state.step < c.askWaitStep) && Math.hypot(c.x - hero.x, c.y - hero.y) <= D.TALK_RANGE);
 
 // The most pressing thing he could use, among what its level has unlocked.
@@ -85,7 +86,7 @@ function give(state: SimState, hero: ActorState, kind: D.OfferKind, events: SimE
   }
   daimon.boost = { kind, until: state.step + D.BOOST_STEPS[kind] };
   if (kind === "tongue") {
-    for (const mate of companionsOf(state)) mate.askWaitStep = 0; // ask again at once
+    for (const mate of hostOthers(state)) mate.askWaitStep = 0; // ask again at once
     return "The right words are waiting on your tongue. Ask.";
   }
   if (kind === "flight") return "Your legs stop asking you how tired they are.";
@@ -94,7 +95,7 @@ function give(state: SimState, hero: ActorState, kind: D.OfferKind, events: SimE
 
 export function acceptOffer(state: SimState, hero: ActorState, events: SimEvent[]): string | null {
   const daimon = daimonOf(state);
-  const offer = state.newPlay && hero === state.actors[0] ? daimon.offer : null;
+  const offer = state.newPlay && isHost(state, hero) ? daimon.offer : null;
   if (!offer) return "nothing is offered";
   delete daimon.offer;
   daimon.refused = 0;
