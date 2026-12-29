@@ -12,12 +12,9 @@ import { eraArrivalShare } from "./era.ts";
 import { ticksToSteps } from "./time-scale.ts";
 import { seeded } from "./weather.ts";
 
-// Party cap is a living cap (old PARTY_CAP): hero plus two, and a
-// death frees a slot for a recruit. The starting pool offers four,
-// of whom up to two may be picked on day one (old POOL_SIZE/PICK_CAP).
-export const PARTY_CAP = 3;
+// The household cap is the colony cap, 6 (colony-roster.ts); a
+// death frees a slot for a recruit. The starting pool offers four.
 export const POOL_SIZE = 4;
-export const PICK_CAP = 2;
 
 // Work queue (old queue.js): at most five jobs lined up per
 // companion; share/feed style orders happen now or not at all.
@@ -38,13 +35,12 @@ export const FOLLOW_SLACK = 1.2;
 export const HELP_RANGE = 3;
 export const LENDING = "lending a hand";
 
-// Hero autonomy: the hero joins the companion decision loop once he
-// has had no order, action or sleep of the player's own for this many
-// steps (20 steps = 1 s, so 5 s). Any command clears the auto task and
-// restarts the delay. His work stays within HERO_LEASH tiles of the
-// camp, so left alone he keeps near the group instead of wandering off.
-export const HERO_IDLE_STEPS = 100;
-export const HERO_LEASH = 14;
+// Host idle delay: after a command the host waits this many steps
+// (20 steps = 1 s, so 5 s) before the decision loop picks him up
+// again. His work stays within HOST_LEASH tiles of the camp, so
+// left alone he keeps near the group instead of wandering off.
+export const HOST_IDLE_STEPS = 100;
+export const HOST_LEASH = 14;
 
 // Camp sense (old planning/camp-sense.js): a burning fire within
 // this range is the camp fire -- walked to or stoked, never doubled.
@@ -190,10 +186,10 @@ export const ARRIVALS: Readonly<Record<ArrivalKind, {
 // (old NEWCOMER_STAYS, 48 old ticks).
 export const NEWCOMER_STAYS_STEPS = ticksToSteps(48);
 
-// Chance an arrival trigger produces someone: base by kind, a
-// quarter of it at the living cap (rarer, not impossible -- a death
-// may free a slot), zero while a newcomer is already waiting.
-export function arrivalChance(kind: ArrivalKind, livingParty: number, newcomerWaiting: boolean, era = 0): number {
+// Chance an arrival trigger produces someone: base by kind,
+// thinned by household size in sim/companions (arrivalFactor),
+// zero while a newcomer is already waiting.
+export function arrivalChance(kind: ArrivalKind, newcomerWaiting: boolean, era = 0): number {
   if (newcomerWaiting) return 0;
-  return ARRIVALS[kind].chance * eraArrivalShare(era) * (livingParty >= PARTY_CAP ? 0.25 : 1);
+  return ARRIVALS[kind].chance * eraArrivalShare(era);
 }
