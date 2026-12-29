@@ -11,6 +11,9 @@ import {
 import { alarmOn, colonyNoise, openGates, watchers } from "./colony-defence.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
 import { entitiesOfKind } from "./spatial.ts";
+import { beliefOf } from "../rules/belief.ts";
+import { residueOf } from "./host-residue.ts";
+import { coverLine, foodCover } from "./stock-forecast.ts";
 
 export * from "./colony-roster.ts";
 
@@ -19,7 +22,8 @@ export * from "./colony-roster.ts";
 // (plan pillar 4). x/y is where Beta jumps the camera.
 export type AlertKind =
   | "blocked" | "low-stock" | "needs" | "no-bed" | "fire" | "night" | "danger"
-  | "noise" | "gate" | "alarm"; // C-5 defence cards
+  | "noise" | "gate" | "alarm" // C-5 defence cards
+  | "cover" | "belief" | "residue"; // E-2 mechanics cards
 export interface ColonyAlert {
   kind: AlertKind; severity: "warn" | "danger";
   who: { id: ActorId; name: string } | null;
@@ -118,6 +122,38 @@ export function colonyAlerts(state: SimState): ColonyAlertBoard {
           message: `${row.stockItem} is ${have}/${row.stockTarget}; ${row.act} to restock.`,
           ...(folks[0] ? at(folks[0]) : { x: 0, y: 0 }) });
       }
+    }
+  }
+  // E-2 days-of-cover: food in packs and stores against the
+  // household's daily hunger, explained in the card itself.
+  const cover = foodCover(state);
+  if (cover.band !== "ok" && cover.heads > 0) {
+    push({ kind: "cover", severity: cover.band === "danger" ? "danger" : "warn",
+      who: null, job: "forage", missing: "food cover",
+      message: `${coverLine(cover)} Forage, fish or hunt before it runs out.`,
+      ...(folks[0] ? at(folks[0]) : { x: 0, y: 0 }) });
+  }
+  // E-2 belief/residue: who is convinced, and who still carries
+  // the voice's hangover after a leap.
+  for (const a of folks) {
+    const seen = state.daimon?.seen?.[a.id];
+    const belief = beliefOf(seen);
+    if (seen && !seen.told && belief.stance === "uncanny") {
+      push({ kind: "belief", severity: "warn", who: who(a),
+        job: "talk", missing: "an explanation",
+        message: `${a.name} believes something uncanny rides the host ` +
+          `(uncanny ${belief.uncanny}, mundane ${belief.mundane}). ` +
+          `Gossip spreads it; an explanation, or the truth, settles it.`,
+        ...at(a) });
+    }
+    const residue = residueOf(a);
+    if (residue) {
+      push({ kind: "residue", severity: "warn", who: who(a),
+        job: "rest", missing: "time",
+        message: `${a.name} still carries the voice's residue ` +
+          `(strength ${residue.strength}): souring, talking, and harder ` +
+          `for the voice to re-enter until it fades.`,
+        ...at(a) });
     }
   }
   // Needs: one card per person, worst need named.
