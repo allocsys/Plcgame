@@ -17,7 +17,8 @@ export const COLONY_CAP = 6;
 const REFUSAL_COOLDOWN = 600; // steps before the same person is asked again
 const LIST_SCORE = 90; // under queue/pinned 92 and urgent needs, over routine
 
-export { colonyOn, rosterJob, rosterPhase } from "./colony-roster.ts";
+export { colonyOn, hostOf, isHost, rosterJob, rosterPhase } from "./colony-roster.ts";
+export { colonyHostView, feasibleTakeovers } from "./colony-host.ts";
 import { colonyOn } from "./colony-roster.ts";
 
 // Host chosen at start (plan §8); they self-serve through the
@@ -121,15 +122,50 @@ export function colonyRows(state: SimState): ColonyTask[] {
   return rows;
 }
 
+// Task-list commands for Beta's list UI (C-4). Colony only:
+// in direct mode every command is a no-op, so direct edits and
+// determinism are untouched. add/pin/stock above assume the
+// colony was started (startColony) as Beta's UI ensures.
+export function removeColonyTask(state: SimState, id: number): boolean {
+  if (!colonyOn(state) || !state.colony) return false;
+  const at = state.colony.tasks.findIndex((t) => t.id === id);
+  if (at < 0) return false;
+  const [row] = state.colony.tasks.splice(at, 1);
+  if (row?.stockItem && !state.colony.tasks.some((t) => t.stockItem === row.stockItem)) {
+    delete state.colony.targets[row.stockItem];
+  }
+  return true;
+}
+export function setColonyPriority(state: SimState, id: number, priority: number): boolean {
+  const row = colonyOn(state) ? state.colony?.tasks.find((t) => t.id === id) : undefined;
+  if (!row || !Number.isFinite(priority)) return false;
+  row.priority = priority;
+  return true;
+}
+// Move a row one place in pull order (dir -1 up, +1 down) by
+// swapping priorities with its neighbour; equal priorities
+// nudge past. False at the ends or in direct mode.
+export function reorderColonyTask(state: SimState, id: number, dir: -1 | 1): boolean {
+  if (!colonyOn(state)) return false;
+  const rows = colonyRows(state);
+  const at = rows.findIndex((t) => t.id === id);
+  const other = rows[at + dir];
+  if (at < 0 || !other) return false;
+  const row = rows[at]!;
+  if (row.priority === other.priority) row.priority += dir < 0 ? 1 : -1;
+  else [row.priority, other.priority] = [other.priority, row.priority];
+  return true;
+}
+
 // Save cleaning (sim/save.ts): absent/junk = direct mode.
-export function cleanColony(value: unknown, hostId: number): ColonyState | undefined {
+export function cleanColony(value: unknown, hostId: number, actorIds?: number[]): ColonyState | undefined {
   if (!value || typeof value !== "object") return undefined;
   const c = value as ColonyState;
   if (!Array.isArray(c.tasks)) return undefined;
   const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
   c.enabled = c.enabled === true;
   if (!num(c.cap)) c.cap = COLONY_CAP;
-  if (!num(c.hostId)) c.hostId = hostId;
+  if (!num(c.hostId) || (actorIds && !actorIds.includes(c.hostId))) c.hostId = hostId;
   c.targets = Object.fromEntries(Object.entries(c.targets ?? {})
     .filter(([, v]) => num(v))) as Record<string, number>;
   c.tasks = c.tasks.filter((t) => t && typeof t.act === "string" && num(t.priority));
