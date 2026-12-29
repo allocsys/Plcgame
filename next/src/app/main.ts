@@ -50,7 +50,7 @@ import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-con
 import { createCampScenario, createNightScenario, createPartyScenario, createForgeScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
 import { createHud } from "../ui/hud.ts"; import { companionWheel, selfWheel } from "../ui/wheel-model.ts";
 import { entityWheelFor, pickActorAt, pickEntityAt } from "./pick.ts";
-import { colonyEnabled, colonyToggle, createColonyTap, createColonyUi } from "./colony.ts";
+import { createColonyTap, createColonyUi } from "./colony.ts";
 import { pinAssignee } from "../ui/colony-model.ts";
 import { clampCam, toScreen } from "../render/iso.ts";
 
@@ -71,9 +71,9 @@ async function main(): Promise<void> {
   // Direct control (plan.md RW-1): the player is the hero. Scripted/perf scenarios keep a passive one.
   if (!inScenario) enterNewPlay(state);
   const direct = !inScenario;
-  // Colony flag (colony-plan.md §6 C-1): menu switch, off by default.
-  const colony = await colonyEnabled(platform.storage, params, direct);
-  if (direct) { state.heroAuto = colony; if (state.colony) state.colony.enabled = colony; } // host self-serves; flag off = sim list off too
+  // Colony always on (colony-plan.md C-6 flip): boot migrated the
+  // save / started a colony household; scenarios stay direct.
+  const colony = direct;
   await loadMute(platform.storage, platform.audio);
   const { notice: loadNotice, saveBlocked, freshGame } = boot; // freshGame: creation sheet (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
@@ -123,7 +123,6 @@ async function main(): Promise<void> {
     },
     prefRows: () => prefs.rows(),
     colony: () => colony,
-    onColony: colonyToggle(platform.storage, () => autosave.saveNow()),
     soundMuted: () => platform.audio.isMuted(), onMute: (m) => setMute(platform.storage, platform.audio, m),
     backupAvailable: () => boot.hasBackup,
     onRestore: () => {
