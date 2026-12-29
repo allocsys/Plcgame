@@ -94,8 +94,10 @@ Direct mode stays untouched until the flip, then is deleted in C-7.
   wake presets, danger speed-lock.
   (Sim only; cards/roster UI is Beta's, contracts in the C-3 report.
   Recruitment cap toward 6 with guardrails landed here too.)
-- **C-4 Daimon host:** host marking, takeover steals queue, resist on
+- [x] **C-4 Daimon host:** host marking, takeover steals queue, resist on
   card, signs from witnesses, leap/dormancy wired to colony.
+  (Sim only; host card/ask UI is Beta's, contracts in the C-4 report.
+  Task-list add/remove/reorder/stock commands landed here too.)
 - **C-5 Night defence:** walls/gate/watch, noise verb, dark attacks
   target the household, not one hero. Balance pass with manager bot.
 - **C-6 Flip:** colony becomes default; first-day flow rewritten
