@@ -3,7 +3,7 @@
 import { levelFor } from "../rules/levels.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import { GOAL_WOOD, goalWood } from "../sim/goal.ts";
-import { firstDayText } from "../sim/first-day.ts";
+import { colonyFirstDayView } from "../sim/colony-start.ts";
 import type { SimState } from "../sim/state.ts";
 
 export function goalText(state: SimState): string {
@@ -18,7 +18,7 @@ export function statusChips(state: SimState): string[] {
   if (!host || host.dead || state.parasite.adrift) return [];
   const torch = host.torchUntilStep - state.step;
   return [
-    ...(state.newPlay && host.growth ? [`\u{2B50} Lv ${levelFor(host.growth.xp)}`] : []),
+    ...(host.growth ? [`\u{2B50} Lv ${levelFor(host.growth.xp)}`] : []),
     ...(host.illness > 0 ? ["\u{1F912} Sick"] : []),
     ...(host.injury > 0 ? ["\u{1FA79} Hurt"] : []),
     ...(host.wet >= 60 ? ["\u{1F4A7} Soaked"] : []), // the level mood.ts minds
@@ -41,7 +41,7 @@ export function createGoalPill(): { element: HTMLElement; update(state: SimState
   return {
     element,
     update(state) {
-      const text = firstDayText(state) || goalText(state); // the first day's ask comes first
+      const text = colonyFirstDayView(state).line || goalText(state); // the first day's ask comes first
       const list = statusChips(state);
       const next = `${text}|${list.join("|")}`;
       if (next === last) return;
