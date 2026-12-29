@@ -34,7 +34,6 @@ import type { Command } from "../src/sim/commands.ts";
 import { countOf, rawCount } from "../src/sim/inventory.ts";
 import type { ActorState, EntityState, SimState } from "../src/sim/state.ts";
 import type { Difficulty } from "../src/rules/difficulty.ts";
-import { enterNewPlay } from "../src/sim/enter-play.ts";
 import { inLight } from "../src/sim/dark.ts";
 import { addColonyTask, setStockTarget, startColony } from "../src/sim/colony.ts";
 import { setNightPreset } from "../src/sim/colony-night.ts";
@@ -324,22 +323,8 @@ function decide(
   return null;
 }
 
-// The scripted player (plan.md 13): the reference bot's choices in new
-// play, walking there with the stick as a thumb would. Pathfinding takes
-// over for one decision when the straight line gets him nowhere.
-function thumb(state: SimState, actor: ActorState, choice: Command, last: { x: number; y: number }): Command {
-  const goal = choice.kind === "interact" ? state.entities.find((e) => e.id === choice.target)
-    : choice.kind === "moveTo" ? choice : null;
-  if (!goal) return choice;
-  const dx = goal.x - actor.x;
-  const dy = goal.y - actor.y;
-  const stuck = Math.hypot(actor.x - last.x, actor.y - last.y) < 0.2 && actor.order?.kind === "steer";
-  last.x = actor.x;
-  last.y = actor.y;
-  if (stuck || Math.hypot(dx, dy) <= 1.5) return choice;
-  return { kind: "steer", actor: actor.id, dx, dy, run: false };
-}
-
+// The scripted player: the reference bot's choices, issued as
+// plain commands (the stick is gone; pathfinding walks him).
 export function runScriptedPlayer(
   seed: number, days: number = HORIZON_DAYS, difficulty: Difficulty = "normal",
 ): BotResult {
@@ -350,9 +335,10 @@ export function runReferenceBot(
   seed: number, days: number = HORIZON_DAYS, direct = false, difficulty: Difficulty = "normal",
 ): BotResult {
   const state = createState(seed);
-  if (direct) enterNewPlay(state);
+  // Scripted player: a begun colony (dark, hardness, daimon live)
+  // with the host held, so the script's commands drive him.
+  if (direct) { startColony(state); state.menuHold = true; }
   state.parasite.difficulty = difficulty;
-  const last = { x: -1, y: -1 };
   const actor = hero(state);
   const horizon = days * STEPS_PER_DAY;
   const bot: Bot = { category: "other", avoidId: -1, avoidUntilStep: 0 };
@@ -363,18 +349,16 @@ export function runReferenceBot(
   let deathStep: number | null = null;
   while (state.step < horizon && !actor.dead) {
     let pending: Command[] = [];
-    const idle = !actor.asleep && (!actor.order || actor.order.kind === "steer") && !actor.action;
+    const idle = !actor.asleep && !actor.order && !actor.action;
     const warned = direct && state.darkSteps === 1; // he drops what he is doing
     if ((idle && state.step % DECISION_STEPS === 0) || warned) {
       const choice = decide(state, actor, bot, direct);
       if (choice) {
-        pending = [direct ? thumb(state, actor, choice.command, last) : choice.command];
+        pending = [choice.command];
         bot.category = choice.category;
         commands += 1;
       } else {
         bot.category = "other";
-        // Nothing to do: let go of the stick.
-        if (actor.order?.kind === "steer") pending = [{ kind: "steer", actor: actor.id, dx: 0, dy: 0, run: false }];
       }
     }
     if (actor.asleep) sleeping += 1;
@@ -442,7 +426,7 @@ export function runBalance(seeds: readonly number[] = BALANCE_SEEDS): {
 // The scripted manager: village start, household filled to `size`
 // with kin-packed work colonists, a declared task list + wood stock
 // target, roster one watch / one threshold / rest dusk, then hands
-// off for `days`. Comparable to the direct scripted player: host
+// off for `days`. Comparable to the scripted player: host
 // survival over 7 days at normal, plus household alive count.
 export interface ManagerResult {
   seed: number; size: number; hostAlive: boolean;
@@ -454,7 +438,6 @@ export function runManagerBot(
   opts: { attritionGuard?: boolean } = {}, // C-6 prep option
 ): ManagerResult {
   const state = createState(seed);
-  enterNewPlay(state);
   state.parasite.difficulty = "normal";
   const host = hero(state);
   startVillage(state, []);
@@ -468,7 +451,7 @@ export function runManagerBot(
   }
   const household = state.actors.slice(0, size);
   startColony(state, host.id);
-  if (opts.attritionGuard) state.colony!.attritionGuard = true;
+  if (opts.attritionGuard) state.colony.attritionGuard = true;
   setStockTarget(state, "chop", "wood", 8 * size, 8);
   setStockTarget(state, "cook", "cooked", 3 * size, 7);
   setStockTarget(state, "fish", "fish", 3 * size, 6);
