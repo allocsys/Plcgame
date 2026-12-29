@@ -20,10 +20,10 @@ export const fleetSpeed = (state: SimState, actor: ActorState): number | null =>
   boosted(state, actor, "flight") ? FLIGHT_SPEED : null;
 
 // The takeover of his senses or words that is running now, if any.
-export const distortion = (state: SimState): "sly" | "warm" | "rot" | "words" | null => {
+export const distortion = (state: SimState): "sly" | "warm" | "rot" | "words" | "landmark" | null => {
   const slip = state.newPlay ? state.daimon?.slip : undefined;
   if (!slip || state.step < slip.start) return null;
-  return slip.kind === "sly" || slip.kind === "warm" || slip.kind === "rot" || slip.kind === "words" ? slip.kind : null;
+  return slip.kind === "sly" || slip.kind === "warm" || slip.kind === "rot" || slip.kind === "words" || slip.kind === "landmark" ? slip.kind : null;
 };
 
 // Endure: the need that cannot hurt him for now.
