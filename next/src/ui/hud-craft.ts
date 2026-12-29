@@ -13,13 +13,9 @@ export interface CraftView {
   tab: CraftGroup;
 }
 
-// Old play: the voice makes nothing itself, every row plants a
-// thought in the host's head. New play (plan.md section 18): your
-// hands make it, and a building is placed first.
-export const INSPIRE_LABEL = "Inspire";
-
-export function craftButtonLabel(recipe: string, newPlay = false): string {
-  if (!newPlay) return INSPIRE_LABEL;
+// Your hands make it, and a building is placed first
+// (plan.md section 18).
+export function craftButtonLabel(recipe: string): string {
   return isPlaceable(recipe) ? "Place" : "Make";
 }
 
@@ -50,7 +46,7 @@ function chipLine(row: CraftRow): HTMLElement | null {
 }
 
 function craftRow(
-  row: CraftRow, heroId: number, onCommand: (command: Command) => void, newPlay: boolean,
+  row: CraftRow, heroId: number, onCommand: (command: Command) => void,
 ): HTMLElement {
   const div = el("div", `hud-row hud-craft-row ${row.ready ? "ready" : "blocked"}`);
   const main = el("span", "hud-row-main");
@@ -64,7 +60,7 @@ function craftRow(
   }
   div.append(iconNode(row.recipe, row.knowing), main);
   if (row.ready) {
-    const button = el("button", "hud-row-btn", craftButtonLabel(row.recipe, newPlay));
+    const button = el("button", "hud-row-btn", craftButtonLabel(row.recipe));
     button.type = "button";
     button.addEventListener("click", () =>
       onCommand({ kind: "craft", actor: heroId, recipe: row.recipe }));
@@ -123,7 +119,6 @@ export function renderCraftSheet(
   heroId: number,
   onCommand: (command: Command) => void,
   onTab: (tab: CraftGroup) => void,
-  newPlay = false,
 ): void {
   const counts = readyCounts(rows);
   const groups = tabsFor(rows);
@@ -147,7 +142,7 @@ export function renderCraftSheet(
       continue;
     }
     list.append(el("p", "hud-craft-heading", section.title));
-    for (const row of section.rows) list.append(craftRow(row, heroId, onCommand, newPlay));
+    for (const row of section.rows) list.append(craftRow(row, heroId, onCommand));
   }
   body.replaceChildren(tabs, list);
 }
