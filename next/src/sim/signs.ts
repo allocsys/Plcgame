@@ -16,6 +16,7 @@ import { overridden } from "./inspire-fit.ts";
 import { gainSuspicion } from "./parasite.ts";
 import type { SimState } from "./state.ts";
 import { hostOf, hostOthers } from "./colony-roster.ts";
+import { witnessBelief } from "./daimon-people.ts";
 import { findEntity } from "./state.ts";
 
 // Returns a reject reason, or null when the sign was made.
@@ -49,10 +50,17 @@ export function applySign(state: SimState, target: number, events: SimEvent[]): 
   events.push({ type: "note", actor: host.id, text: signFlavour(String(entity.kind)) });
   // Seen at an odd moment, or repeated too soon: he and the others start to wonder.
   if (signRepeats(sinceLast)) gainSuspicion(state, mind, SIGN_REPEAT_SUSPICION);
-  if (isNightAtStep(state.step)) {
-    const seen = hostOthers(state).some((mate) =>
-      !mate.asleep && Math.hypot(mate.x - host.x, mate.y - host.y) <= SIGN_WITNESS_RANGE);
-    if (seen) gainSuspicion(state, mind, SIGN_WITNESS_SUSPICION);
+  // E-2 belief: by day a stirred thing is explained away
+  // (Mundane); at night it is not (Uncanny), per witness in range.
+  const watchers = hostOthers(state).filter((mate) =>
+    !mate.asleep && Math.hypot(mate.x - host.x, mate.y - host.y) <= SIGN_WITNESS_RANGE);
+  if (state.newPlay) {
+    for (const mate of watchers) {
+      witnessBelief(state, mate, isNightAtStep(state.step) ? "uncanny" : "mundane");
+    }
+  }
+  if (isNightAtStep(state.step) && watchers.length) {
+    gainSuspicion(state, mind, SIGN_WITNESS_SUSPICION);
   }
   return null;
 }
