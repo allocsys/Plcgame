@@ -5,13 +5,12 @@
 import { KIN_PACK, KIN_TOOLS } from "../rules/household.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import {
-  addColonyTask, setStockTarget, startColony, stockOf,
+  addColonyTask, setStockTarget, stockOf,
 } from "./colony.ts";
-import { colonyOn, colonists, hostOf } from "./colony-roster.ts";
+import { colonists, hostOf } from "./colony-roster.ts";
 import { recruitCandidate } from "./companions.ts";
-import { enterNewPlay } from "./enter-play.ts";
 import type { SimEvent } from "./events.ts";
-import { FIRST_WORDS } from "./first-day.ts";
+export const FIRST_WORDS = "\"You are cold. I could help with that. I am in here with you.\"";
 import { addItem } from "./inventory.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { createState, livingParty } from "./state.ts";
@@ -37,23 +36,23 @@ const asker = (state: SimState): ActorState | undefined =>
   colonists(state).find((a) => a.id !== hostOf(state)?.id);
 
 // Naming (Beta's first-day sheet): household, host, voice.
-// Colony only; blank names are refused, never wipe a name.
+// Blank names are refused, never wipe a name.
 export function nameHousehold(state: SimState, name: string): boolean {
   const clean = cleanName(name);
-  if (!colonyOn(state) || !state.colony || !clean) return false;
+  if (!clean) return false;
   state.colony.name = clean;
   return true;
 }
 export function nameHost(state: SimState, name: string): boolean {
   const clean = cleanName(name);
-  const host = colonyOn(state) ? hostOf(state) : undefined;
+  const host = hostOf(state);
   if (!host || !clean) return false;
   host.name = clean;
   return true;
 }
 export function nameVoice(state: SimState, name: string): boolean {
   const clean = cleanName(name);
-  if (!colonyOn(state) || !clean) return false;
+  if (!clean) return false;
   state.daimonName = clean;
   return true;
 }
@@ -62,7 +61,7 @@ export function nameVoice(state: SimState, name: string): boolean {
 // then stock targets scaled per head. Seeds only an empty list,
 // so a migrated save keeps whatever list it already had.
 export function seedStarterList(state: SimState): boolean {
-  if (!colonyOn(state) || !state.colony || state.colony.tasks.length) {
+  if (state.colony.tasks.length) {
     return false;
   }
   const size = Math.max(1, colonists(state).length);
@@ -78,7 +77,7 @@ export function seedStarterList(state: SimState): boolean {
 // Roster defaults for a fresh household: host sleeps at dusk,
 // kin watches first half, third is threshold (manager-proved).
 function seedRoster(state: SimState): void {
-  const colony = state.colony as NonNullable<SimState["colony"]>;
+  const colony = state.colony;
   colony.roster ??= {};
   colonists(state).forEach((a, i) => {
     colony.roster![a.id] ??= i === 1 ? "watch" : i === 2 ? "threshold" : "dusk";
@@ -90,13 +89,11 @@ export interface ColonyStartOptions {
   attritionGuard?: boolean;
 }
 
-// Begin the colony first day on an already-colony state: names,
-// starter list, roster, kin asks. Idempotent: a second call
-// keeps names/list/ask progress. False in direct mode.
+// Begin the colony first day: names, starter list, roster,
+// kin asks. Idempotent: a second call keeps names/list/asks.
 export function beginColonyFirstDay(
   state: SimState, opts: ColonyStartOptions = {},
 ): boolean {
-  if (!colonyOn(state) || !state.colony) return false;
   if (opts.household) nameHousehold(state, opts.household);
   if (opts.hostName) nameHost(state, opts.hostName);
   if (opts.voiceName) nameVoice(state, opts.voiceName);
@@ -105,7 +102,6 @@ export function beginColonyFirstDay(
   }
   seedStarterList(state);
   seedRoster(state);
-  delete state.firstDay; // direct asks never run in colony
   state.colony.firstDay ??= {
     ask: 0, said: -1, spoke: false,
     wood: stockOf(state, "wood"), food: foodOf(state),
@@ -121,23 +117,23 @@ export interface ColonyFirstDayView {
 }
 // Read model for Beta's first-day sheet; derived, read-only.
 export function colonyFirstDayView(state: SimState): ColonyFirstDayView {
-  const day = state.colony?.firstDay;
-  const ask = colonyOn(state) && day ? COLONY_ASKS[day.ask] ?? null : null;
+  const day = state.colony.firstDay;
+  const ask = day ? COLONY_ASKS[day.ask] ?? null : null;
   const kin = ask ? asker(state) : undefined;
   return {
     active: ask !== null, ask,
     line: ask && kin ? `${kin.name}: ${COLONY_ASK_LINES[ask]}` : "",
     asker: kin ? { id: kin.id, name: kin.name } : null,
-    household: state.colony?.name ?? "",
+    household: state.colony.name ?? "",
     host: hostOf(state)?.name ?? "",
     voice: state.daimonName ?? "",
-    tasks: state.colony?.tasks.length ?? 0,
-    targets: { ...(state.colony?.targets ?? {}) },
+    tasks: state.colony.tasks.length,
+    targets: { ...state.colony.targets },
   };
 }
 
 function askDone(state: SimState, ask: ColonyAsk): boolean {
-  const day = state.colony?.firstDay;
+  const day = state.colony.firstDay;
   if (!day) return true;
   switch (ask) {
     case "wood": return stockOf(state, "wood") > day.wood;
@@ -152,7 +148,7 @@ function askDone(state: SimState, ask: ColonyAsk): boolean {
 // Step hook (step.ts): advance asks, kin speaks each once, the
 // voice breaks its silence at night through the host.
 export function updateColonyFirstDay(state: SimState, events: SimEvent[]): void {
-  const day = colonyOn(state) ? state.colony?.firstDay : undefined;
+  const day = state.colony.firstDay;
   const host = hostOf(state);
   if (!day || !host || host.dead) return;
   if (!day.spoke && isNightAtStep(state.step)) {
@@ -170,61 +166,34 @@ export function updateColonyFirstDay(state: SimState, events: SimEvent[]): void 
   }
 }
 
-// Direct save -> colony (plan §9): hero becomes host, village,
-// stores, eras and packs persist untouched (nothing is rebuilt).
-// An existing disabled colony keeps its list/roster/names; an
-// empty list gets the starter list. Mid-game saves skip the
-// first-day asks (marked done, voice already spoke). False if
-// already colony. Boot calls this via ensureColony (C-6 flip);
-// the attrition guard stays off across the flip.
-export function migrateToColony(
-  state: SimState, opts: ColonyStartOptions = {},
-): boolean {
-  if (colonyOn(state)) return false;
-  const hero = state.actors[0];
-  if (!hero) return false;
-  const prior = state.colony;
-  startColony(state, hero.id);
-  const colony = state.colony as NonNullable<SimState["colony"]>;
-  if (prior) {
-    colony.tasks = prior.tasks; colony.targets = prior.targets;
-    colony.nextTaskId = prior.nextTaskId;
-    colony.roster = prior.roster; colony.name = prior.name;
-    delete colony.attritionGuard; // flip decision: guard off
-  }
-  colony.migratedStep = state.step;
-  beginColonyFirstDay(state, opts);
-  if (state.step > 0 && colony.firstDay) {
-    colony.firstDay.ask = COLONY_ASKS.length;
-    colony.firstDay.spoke = true;
-  }
-  return true;
-}
-
-// Boot entry (C-6 flip): every real game is colony. A direct
-// or flag-off save migrates (hero = host); an already-colony
-// save is untouched except the host self-serves. True if this
-// boot migrated the save.
+// Boot entry: an old direct/disabled save was migrated by
+// parseSave (hero = host, village/stores/eras untouched,
+// migratedStep stamped); here the starter list/roster seed if
+// empty and a mid-game save skips the first-day asks. Already-
+// colony saves keep list/roster/names/ask progress. True when
+// this boot seeded a migrated save's first day as done.
 export function ensureColony(state: SimState): boolean {
-  if (migrateToColony(state)) return true;
-  state.heroAuto = true;
+  const hadFirstDay = state.colony.firstDay !== undefined;
+  if (hadFirstDay) return false; // already begun: list/roster as saved
+  beginColonyFirstDay(state);
+  if (!hadFirstDay && state.step > 0 && state.colony.firstDay) {
+    state.colony.firstDay.ask = COLONY_ASKS.length;
+    state.colony.firstDay.spoke = true;
+    return state.colony.migratedStep !== undefined;
+  }
   return false;
 }
 
 // A sane new colony household of three: host + kin in the house
 // (village start) + one day-one neighbour, kin-packed, starter
-// list and roster seeded. Deterministic from the seed. This is
-// the new-game entry since the C-6 flip; createState remains
-// the raw/scenario constructor (C-7 trim list).
+// list and roster seeded. Deterministic from the seed.
 export function newColonyGame(
   seed: number, opts: ColonyStartOptions = {},
 ): SimState {
   const state = createState(seed);
-  enterNewPlay(state);
   const hero = state.actors[0] as ActorState;
   if (opts.hostName) hero.name = cleanName(opts.hostName) || hero.name;
   startVillage(state, []);
-  startColony(state, hero.id);
   if (livingParty(state).length < 3) {
     const joined = recruitCandidate(state, 0, []);
     if ("actor" in joined) {
@@ -246,7 +215,6 @@ export function newColonyGame(
 // the living household is 3 or fewer, the dark's tear is halved
 // (same as a watcher's guard; they do not stack). Colony only.
 export function setAttritionGuard(state: SimState, on: boolean): boolean {
-  if (!colonyOn(state) || !state.colony) return false;
   if (on) state.colony.attritionGuard = true;
   else delete state.colony.attritionGuard;
   return true;
