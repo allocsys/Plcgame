@@ -24,7 +24,7 @@ import { XP_LEAP } from "../rules/adrift.ts";
 
 // New play does not make the player wait (plan.md section 10): a few
 // seconds to read what happened, then a stranger. The years still pass.
-export const NEW_PLAY_WAKE_STEPS = 5 * STEP_HZ;
+export const DORMANT_WAKE_STEPS = 5 * STEP_HZ;
 
 export const isDormant = (state: SimState): boolean => !!state.parasite.adrift?.dormant;
 
@@ -60,7 +60,6 @@ function wakeInto(state: SimState, target: ActorState, events: SimEvent[]): void
   promoteActor(state, target, events);
   const slept = rollDormantYears(state.seed, state.parasite.hosts);
   if (fallen) enterHost(state, target, fallen, false, events, slept);
-  delete state.firstDay; // the first day was the first host's
   state.parasite.adrift = null;
   state.parasite.hosts += 1;
   earnXp(state, XP_LEAP, events);
@@ -82,19 +81,16 @@ export function updateDormant(state: SimState, events: SimEvent[]): void {
   const adrift = state.parasite.adrift;
   const dormant = adrift?.dormant;
   if (!adrift || !dormant) return;
-  const soon = state.newPlay === true;
-  if (soon ? state.step - adrift.sinceStep < NEW_PLAY_WAKE_STEPS : !sleepOver(adrift.sinceStep, state.step)) return;
+  if (state.step - adrift.sinceStep < DORMANT_WAKE_STEPS) return;
   const sites = surfaceSites(state);
-  const near = soon ? null : visitor(state, sites);
-  if (near) { wakeInto(state, near, events); return; }
   const site = sites[0];
-  if (!site || (!soon && (livingParty(state).length > 0 || state.step < dormant.strangerAt))) return;
+  if (!site) return;
   const candidate = generateCandidate(() => nextFloat(state), state.actors.map((a) => a.name));
   const spot = besideSpot(state, site);
   const stranger = addCompanion(state, candidate, spot.x, spot.y, "follow", events);
   // A full party leaves no room for a stranger: one of them wakes it.
-  const next = stranger ?? (soon ? livingParty(state)[0] : undefined);
+  const next = stranger ?? livingParty(state)[0];
   if (!next) return;
   wakeInto(state, next, events);
-  if (soon) wardTillDawn(state, next, events);
+  wardTillDawn(state, next, events);
 }
