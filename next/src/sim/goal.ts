@@ -1,9 +1,10 @@
 // The season's ambition (plan.md 21, FEEL-GOAL): one visible target with a
 // deadline. Firewood only for now. Unaided he peaks around 7-8
-// in hand in three days, so the player's nudges decide it. Real games only (heroAuto).
+// in hand in three days, so the player's nudges decide it.
 import { focusCap } from "../rules/focus.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
+import { colonyBegun } from "./colony-roster.ts";
 import { earnXp } from "./parasite.ts";
 import type { SimState } from "./state.ts";
 
@@ -18,7 +19,7 @@ export function goalWood(state: SimState): number {
 
 export function updateGoal(state: SimState, events: SimEvent[]): void {
   const host = state.actors[0];
-  if (!state.heroAuto || !host || host.dead || state.parasite.adrift) return;
+  if (!colonyBegun(state) || !host || host.dead || state.parasite.adrift) return;
   const goal = state.goal;
   if (!goal) {
     state.goal = { due: state.step + GOAL_DAYS * STEPS_PER_DAY };
