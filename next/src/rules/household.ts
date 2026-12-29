@@ -19,7 +19,7 @@ export const KIN_BOND = 72;
 export const KIN_RESPECT = 60;
 export const KIN_MOOD = 60;
 
-// One kin joins; the other party slot stays open for a neighbour (PARTY_CAP 3).
+// One kin joins; room stays open for a neighbour (colony cap 6).
 export const HOUSEHOLD_SIZE = 1;
 
 // The house: a roof with room for three, lightly insulated, and a cold hearth.
