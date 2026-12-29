@@ -4,7 +4,7 @@
 import type { ActionDef, ChanceInputs } from "../rules/actions.ts";
 import { CRIT, actionDef, plentyFactor, successChance } from "../rules/actions.ts";
 import { SNEAK_CHANCE } from "../rules/animals.ts";
-import { moodModifiers } from "../rules/mood.ts";
+import { moodModifier } from "../rules/mood.ts";
 import { takeStock, thinnedShare } from "../rules/entities.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
 import { toolChanceBonus, toolPlentyBonus, useTool, inHand } from "../rules/tools.ts";
@@ -47,7 +47,7 @@ export function skyInputs(state: SimState, actor: ActorState, actionId: string):
     fireBonus: wx.fire,
     wetWood: isRaining(wx.code),
     windfall: actionId === "chop" && windfallAtStep(state.seed, state.step),
-    moodOdds: moodModifiers(actor.mood, actor.effects, state.step).odds,
+    moodOdds: moodModifier(actor.mood, actor.effects, state.step, "odds"),
   };
 }
 
