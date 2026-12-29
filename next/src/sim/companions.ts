@@ -7,7 +7,7 @@
 import { MOOD_START, startRel } from "../rules/bonds.ts";
 import {
   ARRIVALS, ASK_WAIT_STEPS, BACKGROUNDS, DECISION_INTERVAL_STEPS,
-  NEWCOMER_STAYS_STEPS, PARTY_CAP, PICK_CAP, arrivalChance, candidatePool,
+  NEWCOMER_STAYS_STEPS, arrivalChance, candidatePool,
   generateCandidate,
 } from "../rules/companions.ts";
 import {
@@ -24,7 +24,7 @@ import { COMPANION_SPEED, HERO_SPEED } from "./constants.ts";
 import type { SimEvent } from "./events.ts";
 import { addItem } from "./inventory.ts";
 import {
-  arrivalFactor, colonyOn, partyCapFor, recruitmentOutlook,
+  arrivalFactor, partyCapFor, recruitmentOutlook,
 } from "./colony-roster.ts";
 import { clearMovement } from "./movement.ts";
 import { nextFloat } from "./rng.ts";
@@ -84,8 +84,8 @@ export function addCompanion(
 
 export type JoinResult = { actor: ActorState } | { reason: string; refused?: boolean };
 
-// Pick from the starting pool (day one only, at most PICK_CAP
-// living companions): they wash up beside the hero and follow.
+// Pick from the starting pool (day one only, up to the colony
+// cap): they join beside the host and follow.
 export function recruitCandidate(state: SimState, index: number, events: SimEvent[]): JoinResult {
   const hero = heroOf(state);
   if (!hero || hero.dead) return { reason: "nobody to recruit to" };
@@ -95,8 +95,7 @@ export function recruitCandidate(state: SimState, index: number, events: SimEven
   if (state.actors.some((a) => a.name === candidate.name)) {
     return { reason: `${candidate.name} is already with you` };
   }
-  // Colony day-one picks may fill toward cap 6; direct keeps PICK_CAP.
-  const pickCap = colonyOn(state) ? partyCapFor(state) - 1 : PICK_CAP;
+  const pickCap = partyCapFor(state) - 1;
   if (companionsOf(state).length >= pickCap) return { reason: "the party is full" };
   const spot = besideSpot(state, hero);
   const actor = addCompanion(state, candidate, spot.x, spot.y, "follow", events);
@@ -109,10 +108,9 @@ export function recruitCandidate(state: SimState, index: number, events: SimEven
 export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent[]): boolean {
   const hero = heroOf(state);
   if (!hero || hero.dead) return false;
-  // C-3: colony arrivals thin as the household grows (factor in
-  // colony-night); direct keeps the old full-party quarter.
-  const chance = arrivalChance(kind, livingParty(state).length, state.newcomer !== null, state.parasite.era.index) *
-    (colonyOn(state) ? arrivalFactor(state) / (livingParty(state).length >= PARTY_CAP ? 0.25 : 1) : 1);
+  // C-3: arrivals thin as the household grows (arrivalFactor).
+  const chance = arrivalChance(kind, state.newcomer !== null, state.parasite.era.index) *
+    arrivalFactor(state);
   if (!chance || nextFloat(state) >= chance) return false;
   const candidate = generateCandidate(
     () => nextFloat(state),
@@ -154,8 +152,8 @@ export function inviteNewcomer(state: SimState, events: SimEvent[], bonus = 0): 
   if (livingParty(state).length >= partyCapFor(state)) {
     return { reason: `the party is full; ${newcomer.name} waits, for now` };
   }
-  // C-3 guardrail, colony only: stores must feed the extra mouth.
-  if (colonyOn(state) && !recruitmentOutlook(state).canRecruit) {
+  // C-3 guardrail: stores must feed the extra mouth.
+  if (!recruitmentOutlook(state).canRecruit) {
     return { reason: `${newcomer.name} sees the stores: ${recruitmentOutlook(state).reason}` };
   }
   if (state.step < newcomer.askWaitStep) {
@@ -251,7 +249,7 @@ export function promoteNext(state: SimState, events: SimEvent[]): ActorState | n
 export function promoteActor(state: SimState, next: ActorState, events: SimEvent[]): ActorState {
   state.actors.splice(state.actors.indexOf(next), 1);
   state.actors.unshift(next);
-  if (colonyOn(state) && state.colony) state.colony.hostId = next.id; // C-4 host follows the voice
+  state.colony.hostId = next.id; // C-4 host follows the voice
   next.kind = "hero";
   next.speed = HERO_SPEED;
   next.task = null;
