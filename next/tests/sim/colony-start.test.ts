@@ -141,8 +141,12 @@ function darkTear(guard: boolean, size: number): number {
   for (const e of state.entities) if (e.kind === "campfire") e.lit = false;
   for (const a of state.actors) { a.x = 1.5; a.y = 1.5; a.asleep = false; }
   const before = state.actors.map((a) => a.needs.hp);
+  // E-1: dark grace is per person by step; advance like step() does.
   for (let n = 0; n < 400 && state.actors.every(
-    (a, i) => a.needs.hp === before[i]); n++) updateDark(state, []);
+    (a, i) => a.needs.hp === before[i]); n++) {
+    state.step += 1;
+    updateDark(state, []);
+  }
   const lost = state.actors.reduce(
     (sum, a, i) => sum + (before[i]! - a.needs.hp), 0);
   return lost;
