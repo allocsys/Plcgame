@@ -7,9 +7,7 @@
 
 import { actionDef, skillLevelFromXp } from "../rules/actions.ts";
 import { COLD_WAKE, WARMED } from "./sleep.ts";
-import {
-  DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, HERO_IDLE_STEPS, HERO_LEASH, LENDING,
-} from "../rules/companions.ts";
+import { DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, HERO_IDLE_STEPS, HERO_LEASH, LENDING } from "../rules/companions.ts";
 import { FOOD_TARGET, GOAL_KINDS, WOOD_TARGET, fallbackScore } from "../rules/camp-goals.ts";
 import { FIRE_LOW, WOOD } from "../rules/fire.ts";
 import { itemDef, waterCap } from "../rules/items.ts";
@@ -34,10 +32,8 @@ import { heroTends } from "./hero-leads.ts";
 import type { NeedClass } from "./party-split.ts";
 import { SPREAD_PENALTY, holdersOf } from "./party-split.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
-import {
-  assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood,
-  taskLabel,
-} from "./party-ai.ts";
+import { assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood, taskLabel } from "./party-ai.ts";
+import { colonyOn, colonists, pullColonyJob } from "./colony.ts";
 import type { ActorState, QueuedJob, SimState } from "./state.ts";
 import { companionsOf, heroOf, livingParty } from "./state.ts";
 
@@ -272,6 +268,9 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
     events.push({ type: "note", actor: actor.id,
       text: `${actor.name} can't get to that — dropping that job.` });
   }
+  // Colony list (C-2): under urgent needs/queue, over routine; null when off.
+  const listed = !best || best.score <= 91 ? pullColonyJob(state, actor) : null;
+  if (listed && assignJob(state, actor, listed, events)) return;
   for (const candidate of ranked) {
     if (assignJob(state, actor, candidate, events)) return;
   }
@@ -317,8 +316,9 @@ export function startHeroAutonomy(state: SimState): void {
 export function updateCompanions(state: SimState, events: SimEvent[]): void {
   threatNotes(state, events);
   const hero = heroOf(state);
-  const actors = companionsOf(state);
-  if (hero && heroAutonomous(state, hero)) {
+  // Colony: cap-6 colonists, host included; direct untouched.
+  const actors = colonyOn(state) ? colonists(state).filter((a) => a !== hero) : companionsOf(state);
+  if (hero && (colonyOn(state) ? colonists(state).includes(hero) : heroAutonomous(state, hero))) {
     // A leader looks after the party on the decision beat, mid-job too.
     if (state.step % DECISION_INTERVAL_STEPS === 0) heroTends(state, hero, events);
     actors.push(hero);
