@@ -128,9 +128,12 @@ export function arrivalFactor(state: SimState): number {
   if (!colonyOn(state)) return size >= PARTY_CAP ? 0.25 : 1;
   return [1, 1, 1, 0.6, 0.4, 0.25][Math.min(size, 5)] as number;
 }
+// Packs + storage pits (E-1: stored food is still stores).
 export const partyFoodOf = (state: SimState): number =>
   livingParty(state).reduce((n, a) => n + Object.keys(a.inv).reduce(
-    (m, k) => m + (itemDef(k)?.eat ? countOf(a, k) : 0), 0), 0);
+    (m, k) => m + (itemDef(k)?.eat ? countOf(a, k) : 0), 0), 0) +
+  entitiesOfKind(state, "storage").reduce((n, e) =>
+    n + e.stored.reduce((m, s) => m + (itemDef(s.item)?.eat ? s.count : 0), 0), 0);
 
 export interface RecruitmentOutlook {
   cap: number; size: number; slots: number; arrivalFactor: number;
