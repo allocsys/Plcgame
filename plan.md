@@ -403,7 +403,7 @@ landing to Joe. Phone verdict still gates feel/visual calls.
 
 - [ ] **E-0 Flip + trim:** colony-plan C-6/C-7 complete; direct
   code deleted; plan.md premise/pillars rewritten for colony.
-- [ ] **E-1 Validate mechanics:** audit every mechanic's logic
+- [x] **E-1 Validate mechanics:** audit every mechanic's logic
   (needs, work, stock, roster, defence, noise, daimon, eras,
   recruitment, death/leap) against intent; fix contradictions,
   dead ends, silent failures; adversarial edge cases (expiry,
