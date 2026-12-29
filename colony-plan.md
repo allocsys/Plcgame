@@ -1,6 +1,7 @@
 # Telchines: Wakefolk-style colony pivot (plan)
 
-Status: 2026-12-29. Owner: user. Proposal — nothing built yet.
+Status: 2026-12-29. Owner: user. C-0–C-6 built; colony is the
+game (flip landed, guard off). Direct deletion is C-7 (trim list §10).
 Base: main `f9f288f` (direct control, RW-0–RW-9 done, PWA live).
 
 Decision taken by user 2026-12-29: delete the joystick, lean Wakefolk.
@@ -78,10 +79,12 @@ Party cap 3 was for a hero's party. Colony cap is a decision (see §8):
 Wakefolk runs a village; our sim, perf budget and phone screen were
 built for ~4 people. Start cap 6, measure, then decide.
 
-## 6. Roadmap (one PR per step, playable after each, flag-gated)
+## 6. Roadmap (one PR per step, playable after each)
 
-"Flag" = a "Colony" switch in the menu, off by default until C-6.
-Direct mode stays untouched until the flip, then is deleted in C-7.
+Flag-gated until C-6; the flip removed the flag-off entry (no menu
+switch, no `?colony=`/storage key): boot migrates direct saves
+(hero = host), new games are colony households. Direct exceptions
+that remain are listed in §10 and deleted in C-7.
 
 - [x] **C-0 Audit:** hero-autonomy gaps (host must self-serve like a
   companion), order-system coverage, perf at 6–10 people. Report only.
@@ -102,8 +105,9 @@ Direct mode stays untouched until the flip, then is deleted in C-7.
   target the household, not one hero. Balance pass with manager bot.
   (Sim only; defence/noise/gate/alarm cards are Beta's, contracts in
   the C-5 report. Nudge/discovery/landmark host leftovers landed too.)
-- **C-6 Flip:** colony becomes default; first-day flow rewritten
-  (name the host, name the voice, first task list). Phone verdict gate.
+- [x] **C-6 Flip:** colony always on; boot migrates direct saves,
+  new games via `newColonyGame`, attrition guard off, flag-off
+  entry removed. Phone verdict gate still the user's call.
   - [x] C-6 prep (sim only, no flip): first-day flow (name
     household/host/voice, starter list + stock seeded, kin asks),
     direct-save migration (hero = host, village/stores/eras
@@ -143,3 +147,33 @@ Direct mode stays untouched until the flip, then is deleted in C-7.
 - Each step: tests + phone-viewport screenshots checked before
   presenting; real-phone verdict gates C-6.
 - Branches and PRs; merge only on user's word.
+
+## 10. C-7 trim list (direct exceptions left after the flip)
+
+Listed, not deleted, in C-6 — only the flag-off entry went
+(menu toggle wiring, `colonyEnabled`/`colonyToggle`, `?colony=`).
+
+Sim branches on `colonyOn` / `colony.enabled` (pre-boot raw states
+and scenarios still reach them):
+- `sim/colony*.ts` guards (tasks, roster, night, defence, host,
+  start naming/begin/guard refuse pre-migration)
+- `sim/companions.ts` party cap 3 / arrival / recruitment direct arms
+- `sim/daimon.ts` direct takeover kinds and asleep-host arm
+- `sim/dark.ts` direct dark, `sim/predators.ts` hero-only targeting
+- `sim/party-decide.ts` hero-autonomy/leash/night direct arms,
+  `sim/threats.ts` `colony?.enabled` leash
+- `sim/first-day.ts` direct kin asks, `sim/onboarding.ts` guided
+  lesson + `startGuided`, `sim/enter-play.ts` `newPlay`
+- `sim/state.ts` `ColonyState.enabled`, `sim/save.ts` cleaning a
+  disabled colony, `createState` as the direct constructor
+- Direct commands: `sim/direct-command.ts`, steer/interact/fight/
+  sneak/sleep arms in `sim/commands.ts` + `sim/apply-command.ts`,
+  `rules/action-times.ts` `directAction`, `heroAuto` overload
+
+App/UI (unreachable in a real game, gated `!colony` in `app/main.ts`):
+- Stick/keys, action/fight/sneak buttons, daimon/chest/pot/talk/
+  perk panels, slot bar, hotkeys, tap-to-act + wheels
+- `ui/hud-menu.ts` colony toggle row + `colony`/`onColony`
+  callbacks in `ui/hud.ts` (no longer wired)
+- Scenarios/perf (`app/scenario.ts`, `?scenario=`) stay direct
+- Dead direct CSS, creation-sheet direct wording
