@@ -10,6 +10,7 @@ import { TOOLS, hasTool } from "../../src/rules/tools.ts";
 import { seasonAtStep } from "../../src/rules/weather.ts";
 import { notThoughtOf } from "../../src/sim/hunch.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { allocateId, makeEntity } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
@@ -38,7 +39,7 @@ test("hoe: a late gated recipe the host thinks of unaided only after about twelv
   assert.ok(!discoversUnaided("hoe", 0.2, 11));
   assert.ok(discoversUnaided("hoe", 0.2, (GATED.hoe as { day: number }).day));
   const state = createIslandState(3);
-  state.heroAuto = true;
+  startColony(state);
   const actor = hero(state);
   assert.ok(notThoughtOf(state, actor, "hoe"), "gated for the voice's host");
   actor.mind.known.push("hoe");
