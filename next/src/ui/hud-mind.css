@@ -7,7 +7,7 @@
   background: var(--glass);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 99px;
-  padding: 4px 10px;
+  padding: 4px 10px; min-height: 44px;
   pointer-events: auto;
   cursor: pointer;
   min-width: 0;
@@ -47,4 +47,4 @@
 .hud-mind-focus-fill { display: block; height: 100%; background: #9fc4e8; }
 
 /* The Discovery sheet reuses the escape panel look and sits just above it. */
-.hud-discovery .hud-escape-panel { bottom: calc(env(safe-area-inset-bottom) + 224px); }
+.hud-discovery .hud-escape-panel { bottom: calc(env(safe-area-inset-bottom) + 132px); }

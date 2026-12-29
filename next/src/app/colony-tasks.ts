@@ -13,7 +13,7 @@ import { setNightPreset } from "../sim/colony-night.ts";
 import type { SimState } from "../sim/state.ts";
 import {
   ROSTER_PRESETS, STOCK_GOODS, TASK_VERBS, alertBoard, recruitView,
-  rosterRows, stockRows, taskRows,
+  rosterRows, stockCover, stockRows, taskRows,
 } from "../ui/colony-tasks-model.ts";
 import type { StockGood } from "../ui/colony-tasks-model.ts";
 import { EMPTY_ALERTS, EMPTY_TASKS } from "../ui/colony-onboarding-model.ts";
@@ -22,6 +22,7 @@ import type { PanelUnlocks } from "../ui/colony-onboarding-model.ts";
 export interface ColonyTasksUi {
   update(state: SimState): void;
   open(): void;
+  close(): void;
   // C-6 prep progressive unlock (onboarding stages).
   setUnlocks(unlocks: PanelUnlocks): void;
   // Sim danger lock (colony-night speedHeld): chrome holds 1x.
@@ -59,6 +60,7 @@ export function createColonyTasksUi(
   notice: (text: string) => void,
   jumpTo: (x: number, y: number) => void,
   onPlace: (recipe: string) => void = () => undefined,
+  onOpen: () => void = () => undefined,
 ): ColonyTasksUi {
   let open = false;
   let lastState: SimState | null = null;
@@ -69,6 +71,7 @@ export function createColonyTasksUi(
 
   const tab = button("colony-tasks-tab", "☰ Work", "Open task list", () => {
     open = !open;
+    if (open) onOpen();
     signature = "";
     if (lastState) update(lastState);
   });
@@ -178,11 +181,20 @@ export function createColonyTasksUi(
     body.append(verbs);
 
     body.append(el("h3", "colony-tasks-sub", "Stock targets"));
+    const cover = stockCover(state);
+    body.append(el("p", "colony-line",
+      `Food covers about ${Number.isFinite(cover.days) ? cover.days.toFixed(1) : "many"} day(s) ` +
+      `for ${cover.heads} mouth(s) — targets keep the rest coming.`));
     for (const good of stockRows(state)) {
       const node = el("div", "colony-stock");
-      node.append(el("span", "colony-stock-label",
+      const label = el("span", "colony-stock-label",
         `${good.label} — ${good.current} in packs` +
-        (good.target === null ? "" : ` / keep ${good.target}`)));
+        (good.target === null ? "" : ` / keep ${good.target}`));
+      if (good.coverDays !== null) {
+        label.append(el("span", "colony-cover",
+          ` · ${good.coverDays.toFixed(1)}d cover`));
+      }
+      node.append(label);
       node.append(
         button("colony-tool", "−", `Lower ${good.label} target`,
           () => stockStep(good, -1)),
@@ -287,7 +299,7 @@ export function createColonyTasksUi(
     if (shownAlerts.length > 3) {
       alerts.append(button("colony-alert more", `+${shownAlerts.length - 3} more alerts`,
         "Open task list to see all alerts", () => {
-          open = true; signature = ""; update(state);
+          open = true; onOpen(); signature = ""; update(state);
         }));
     }
     if (unlocks.alerts && !alertModel.length) {
@@ -300,7 +312,8 @@ export function createColonyTasksUi(
 
   return {
     update,
-    open: () => { open = true; signature = ""; if (lastState) update(lastState); },
+    open: () => { open = true; onOpen(); signature = ""; if (lastState) update(lastState); },
+    close: () => { if (!open) return; open = false; signature = ""; if (lastState) update(lastState); },
     setUnlocks: (next: PanelUnlocks) => {
       unlocks = next;
       if (!next.tasks) open = false;

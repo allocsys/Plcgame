@@ -1,5 +1,5 @@
 /* Party sheet roster: one row per companion, one open at a time. */
-#hud[data-sheet="party"] .hud-sheet { max-height: 72dvh; }
+#hud[data-sheet="party"] .hud-sheet { max-height: 55dvh; }
 .hud-roster-item { border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .hud-roster-head {
   display: flex;
@@ -48,3 +48,108 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+/* Party strip: avatar chips on the left edge (plan.md 12.15). */
+.hud-party {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 114px);
+  left: calc(env(safe-area-inset-left) + 18px);
+  display: grid;
+  gap: 2px;
+}
+.hud-party[hidden] { display: none; }
+.hud-party-chip {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  min-height: 44px;
+  gap: 1px;
+  padding: 0;
+  pointer-events: auto;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 14px;
+}
+.hud-party-tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 10px var(--ui);
+  text-shadow: 0 1px 4px #000;
+}
+.hud-party-chip[data-state="low"] .hud-party-tag { color: #e87a6c; }
+.hud-party-avatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid #8fbf6f;
+  background: rgba(10, 18, 14, 0.85);
+  font: 700 16px var(--serif);
+  text-shadow: 0 1px 4px #000;
+}
+.hud-party-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e05a4a;
+  border: 2px solid rgba(10, 18, 14, 0.9);
+}
+.hud-party-main { display: none; }
+.hud-party .hud-party-avatar { width: 28px; height: 28px; border-width: 2px; font-size: 14px; }
+.hud-party-chip[data-state="low"] { border-color: #e05a4a; }
+.hud-party-chip[data-state="dead"] { opacity: 0.55; }
+.hud-party-stance {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--lamp);
+}
+.hud-party-row { flex-wrap: wrap; }
+.hud-party-buttons { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.hud-party-buttons .hud-row-btn { min-width: 0; padding: 8px 10px; font-size: 13px; }
+
+.hud-party-conduct { color: var(--mute); font-size: 14px; margin: 10px 0 4px; }
+.hud-party-crisis {
+  border: 1px solid rgba(224, 90, 74, 0.6);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: rgba(224, 90, 74, 0.1);
+}
+.hud-party-crisis-text { margin: 0 0 8px; font-weight: 600; }
+.hud-party-card {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 10px 0;
+  display: grid;
+  gap: 7px;
+}
+.hud-party-card-head { display: flex; align-items: center; gap: 10px; }
+.hud-party-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; }
+.hud-party-bar { display: flex; align-items: center; gap: 6px; }
+.hud-party-bar-label {
+  width: 44px; font-size: 10px; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--mute);
+}
+.hud-party-bar-track {
+  flex: 1; height: 7px; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14); overflow: hidden;
+}
+.hud-party-bar-fill { display: block; height: 100%; background: #8fbf6f; border-radius: 99px; }
+.hud-party-bar[data-state="low"] .hud-party-bar-fill { background: var(--lamp); }
+.hud-party-bar[data-state="critical"] .hud-party-bar-fill { background: #e05a4a; }
+.hud-party-rel { margin: 0; font-size: 13px; color: var(--mute); }
+.hud-party-reaction { margin: 0; font-size: 14px; font-style: italic; color: var(--lamp); }
+
+.hud-party-role { font-size: 10px; opacity: 0.8; margin-right: 4px; }
+.hud-party-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.hud-chip { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: rgba(255,255,255,0.1); }
+.hud-chip-role { background: rgba(232,176,74,0.25); }
+.hud-party-doing-line { display: block; width: 100%; min-height: 44px; text-align: left; background: none; border: 0; color: inherit; font: inherit; font-size: 13px; padding: 6px 0; text-decoration: underline dotted; }
+.hud-party-why { font-size: 12px; opacity: 0.85; margin: 2px 0 6px; }

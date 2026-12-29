@@ -82,6 +82,51 @@ try {
     stick: !!document.querySelector(".stick"),
   }));
   if (!legacy.colony || legacy.stick) fail(`?colony=0 not flipped ${JSON.stringify(legacy)}`);
+  // HUD polish: 320/360/390 zones do not overlap, targets >=44,
+  // panels replace instead of stacking.
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.evaluate(() => window.__plcgame.openSheet(null));
+    await page.waitForTimeout(250);
+    const zones = await page.evaluate(() => {
+      const rect = (sel) => {
+        const n = document.querySelector(sel);
+        if (!n || n.hidden || getComputedStyle(n).display === "none") return null;
+        const r = n.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+      };
+      const hit = (a, b) => a && b && a.x < b.x + b.w && b.x < a.x + a.w &&
+        a.y < b.y + b.h && b.y < a.y + a.h;
+      const bar = rect(".colony-bar"), cards = rect(".colony-cards");
+      const tabs = rect(".hud-bottom"), alerts = rect(".colony-alerts");
+      const goal = rect(".hud-corner");
+      const small = [...document.querySelectorAll(
+        ".colony-speed,.colony-card,.hud-tab,.colony-tasks-tab,.colony-alert")]
+        .filter((n) => n.offsetParent !== null)
+        .map((n) => n.getBoundingClientRect())
+        .filter((r) => r.height < 44 || r.width < 24).length;
+      return { barCards: hit(bar, cards), cardsTabs: hit(cards, tabs),
+        alertsGoal: hit(alerts, goal), barGoal: hit(bar, goal),
+        barAlerts: hit(bar, alerts), small,
+        overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    if (Object.values(zones).some(Boolean)) {
+      fail(`zones overlap at ${width}: ${JSON.stringify(zones)}`);
+    }
+    await page.screenshot({ path: join(out, `hud-${width}.png`) });
+  }
+  await page.evaluate(() => window.__plcgame.openSheet("bag"));
+  await page.waitForTimeout(250);
+  await page.locator(".colony-card").first().click();
+  await page.waitForTimeout(250);
+  const replaced = await page.evaluate(() => ({
+    sheet: !document.querySelector(".hud-sheet").hidden,
+    inspector: !document.querySelector(".colony-inspector").hidden,
+  }));
+  if (replaced.sheet || !replaced.inspector) {
+    fail(`panels stack instead of replace: ${JSON.stringify(replaced)}`);
+  }
+  await page.screenshot({ path: join(out, "hud-inspector.png") });
   for (const path of ["/manifest.webmanifest", "/sw.js", "/icons/icon-192.png"]) {
     const res = await fetch(base + path);
     if (!res.ok) fail(`PWA asset ${path} -> ${res.status}`);

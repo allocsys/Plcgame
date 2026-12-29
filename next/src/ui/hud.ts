@@ -50,6 +50,7 @@ import "./hud-party.css";
 import "./hud-craft.css";
 import "./hud-cues.css";
 import "./hud-era.css";
+import "./hud-corner.css";
 
 export type SheetName = "bag" | "craft" | "party" | "journal" | "menu";
 
@@ -69,6 +70,8 @@ export interface HudCallbacks {
   onSay(text: string): void;
   // A new game starts from a name alone.
   onCreateCharacter(household: string, name: string, voice: string): void;
+  // Panels replace, never stack: a sheet opening closes colony panels.
+  onSheet?(name: SheetName | null): void;
 }
 
 export interface Hud {
@@ -211,6 +214,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
     root.dataset.sheet = name ?? "";
     sheetSignature = "";
     sheetEl.hidden = name === null;
+    cb.onSheet?.(name);
     tabs.setActive(name);
     if (name === "menu") menuNonce += 1;
     if (name !== null) {

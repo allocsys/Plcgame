@@ -4,7 +4,23 @@
    chrome replaces (action row, party strip, clock, vitals). */
 body.colony .hud-action, body.colony .hud-party, body.colony .hud-clock,
 body.colony .hud-vitals, body.colony .hud-needs, body.colony .hud-mind { display: none !important; }
-body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) + 124px); z-index: 5; }
+body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) + 132px); z-index: 5; pointer-events: none; }
+/* Panels replace, never stack: while a sheet/inspector/tasks/dawn/
+   opening/naming panel is up, the ambient zones (alerts, goal,
+   toasts) yield instead of sliding underneath it. */
+body.colony:has(.colony-inspector:not([hidden])) .hud-messages,
+body.colony:has(.colony-tasks:not([hidden])) .hud-messages,
+body.colony:has(.colony-dawn:not([hidden])) .colony-alerts,
+body.colony:has(.colony-dawn:not([hidden])) .hud-corner,
+body.colony:has(.colony-onboard.opening:not([hidden])) .colony-alerts,
+body.colony:has(.colony-onboard.opening:not([hidden])) .hud-corner,
+body.colony:has(.hud-create:not([hidden])) .colony-alerts,
+body.colony:has(.hud-create:not([hidden])) .hud-corner,
+body.colony:has(.hud-create:not([hidden])) .colony-onboard { display: none; }
+/* Adrift: host dead — colony chrome yields to the host-pick panel. */
+body.adrift .colony-bar, body.adrift .colony-cards,
+body.adrift .colony-alerts, body.adrift .colony-tasks-tab,
+body.adrift .hud-corner { display: none !important; }
 
 .colony-bar {
   position: fixed; z-index: 6;
@@ -14,7 +30,9 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
   padding: 4px 6px 4px 14px; border-radius: 99px;
   background: var(--glass); border: 1px solid rgb(255 255 255 / 0.16);
   color: var(--ink); font: 600 14px var(--serif); white-space: nowrap;
+  max-width: calc(100vw - 16px);
 }
+.colony-clock { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .colony-speed {
   min-width: 44px; min-height: 44px; padding: 0 10px;
   border: 1px solid rgb(255 255 255 / 0.25); border-radius: 99px;
@@ -35,7 +53,7 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
 .colony-card {
   flex: 1 0 auto; min-width: 86px; min-height: 52px;
   display: grid; grid-template-columns: auto 1fr auto;
-  grid-template-areas: "dot name glyph" "dot mood mood";
+  grid-template-areas: "dot name glyph" "dot mood signs";
   align-items: center; column-gap: 6px;
   padding: 6px 10px; border-radius: 14px; text-align: left;
   background: var(--glass); color: var(--ink);
@@ -56,10 +74,10 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
 }
 
 .colony-inspector {
-  position: fixed; z-index: 7;
+  position: fixed; z-index: 8;
   left: calc(env(safe-area-inset-left) + 8px);
   right: calc(env(safe-area-inset-right) + 8px);
-  bottom: calc(env(safe-area-inset-bottom) + 124px);
+  bottom: calc(env(safe-area-inset-bottom) + 132px);
   max-height: 55dvh; height: fit-content; display: flex; flex-direction: column;
   border-radius: 18px; overflow: hidden;
   background: rgb(12 20 16 / 0.94); color: var(--ink);
@@ -95,14 +113,14 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
   top: calc(env(safe-area-inset-top) + 64px);
   left: calc(env(safe-area-inset-left) + 8px);
   display: flex; flex-direction: column; gap: 6px;
-  max-width: min(78vw, 320px);
+  max-width: min(54vw, 320px);
 }
 .colony-alert {
   display: flex; align-items: center; gap: 8px;
   min-height: 44px; padding: 6px 12px; border-radius: 14px;
   text-align: left; background: rgb(46 18 14 / 0.92); color: var(--ink);
   border: 1px solid rgb(224 90 74 / 0.65);
-  font: 600 13px var(--ui); touch-action: manipulation;
+  font: 600 14px var(--ui); line-height: 1.3; touch-action: manipulation;
 }
 .colony-alert.more { background: var(--glass); border-color: rgb(255 255 255 / 0.25); }
 .colony-alert-glyph { color: #ff9a8a; font-size: 17px; font-weight: 800; }
@@ -119,10 +137,10 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
   touch-action: manipulation;
 }
 .colony-tasks {
-  position: fixed; z-index: 8;
+  position: fixed; z-index: 9;
   left: calc(env(safe-area-inset-left) + 8px);
-  top: calc(env(safe-area-inset-top) + 64px);
-  bottom: calc(env(safe-area-inset-bottom) + 124px);
+  bottom: calc(env(safe-area-inset-bottom) + 132px);
+  max-height: 55dvh;
   width: min(92vw, 360px);
   display: flex; flex-direction: column;
   border-radius: 18px; overflow: hidden;
@@ -173,6 +191,7 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
   border: 1px solid rgb(255 255 255 / 0.12);
 }
 .colony-stock-label { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.colony-cover { color: var(--lamp); font-weight: 700; white-space: nowrap; }
 
 /* Colony C-4: danger speed-hold, host takeover/offer, roster. */
 .colony-bar.held { border-color: rgb(224 90 74 / 0.8); }
@@ -214,7 +233,7 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
 .colony-card.taken .colony-glyph { color: #d3a6ff; }
 .colony-card.taken .colony-mood { background: rgb(176 110 232 / 0.3); color: #ecd9ff; }
 .colony-signs {
-  grid-area: mood; justify-self: end; padding: 0 7px;
+  grid-area: signs; justify-self: end; padding: 0 7px;
   border-radius: 99px; background: rgb(176 110 232 / 0.25);
   color: #ecd9ff; font-size: 11px; font-weight: 800;
 }
@@ -267,7 +286,7 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
   width: min(92vw, 380px); padding: 16px; border-radius: 18px;
   background: rgb(12 20 16 / 0.97); color: var(--ink);
   border: 1px solid var(--lamp); box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
-  font: 500 15px var(--ui);
+  font: 500 15px var(--ui); max-height: 70dvh; overflow-y: auto;
 }
 .colony-onboard[hidden] { display: none; }
 .colony-onboard.opening {
