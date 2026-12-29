@@ -1,8 +1,6 @@
-// Colony chrome (colony-plan.md §3): speed + clock top centre,
-// person cards along the bottom, one selection inspector sheet
-// that replaces (never stacks) and caps at ~55dvh, plus the C-3
-// task list + alerts (app/colony-tasks.ts). Inspector pins are
-// real pinned rows via sim/colony.ts pinColonyOrder (host too).
+// Colony chrome (colony-plan.md §3): speed + clock, person cards,
+// one compact inspector sheet (replaces, ≤55dvh), task list +
+// alerts. Inspector pins are real rows via pinColonyOrder.
 import { pinColonyOrder } from "../sim/colony.ts";
 import { nightPresetOf, setNightPreset } from "../sim/colony-night.ts";
 import type { Command } from "../sim/commands.ts";
@@ -99,8 +97,9 @@ export function createColonyUi(
   sheet.hidden = true;
   const sheetHead = el("div", "colony-inspector-head");
   const sheetTitle = el("strong", "colony-inspector-title");
-  const sheetClose = el("button", "colony-close", "Close");
+  const sheetClose = el("button", "colony-close", "✕");
   sheetClose.type = "button";
+  sheetClose.setAttribute("aria-label", "Close inspector");
   sheetClose.addEventListener("click", () => select(null));
   sheetHead.append(sheetTitle, sheetClose);
   const sheetBody = el("div", "colony-inspector-body");
@@ -125,10 +124,10 @@ export function createColonyUi(
     if (verb.route === "pin" && verb.action) {
       if (!state.colony) tasks.update(state); // ensure sim list exists
       pinColonyOrder(state, actor, verb.action, verb.target);
-      notice(`${verb.label} → ${who} (pinned on the task list)`);
+      notice(`${verb.icon} ${verb.label} → ${who}`);
     } else if (verb.route === "command" && verb.command) {
       send(verb.command);
-      notice(verb.label);
+      notice(verb.detail ?? verb.label);
     } else if (verb.route === "clearQueue") {
       send({ kind: "clearQueue", actor });
       notice(`Queue cleared → ${who}`);
@@ -137,10 +136,13 @@ export function createColonyUi(
     if (lastState) update(lastState);
   }
 
-  // C-4 host panel: daimon line, offer, hold-to-resist ring,
-  // witness sign chips, ask-host prompt. Commands carry
-  // actor = colony.hostId; see colony-host-model stub contract.
-  function hostPanel(host: HostModel): HTMLElement {
+  // C-4 host voice: offer/resist/answer, actor = colony.hostId.
+  function hostPanel(host: HostModel): HTMLElement | null {
+    // Voice strip is special: violet, compact, relevant only --
+    // offer, takeover, a question, or a witness about to ask.
+    const relevant = host.offer || host.slip || host.asking ||
+      host.witnesses.some((w) => w.willAsk);
+    if (!relevant) return null;
     const panel = el("div", `colony-host${host.slip ? " taken" : ""}`);
     if (host.line) panel.append(el("p", "colony-host-line", host.line));
     if (host.offer) {
@@ -170,10 +172,10 @@ export function createColonyUi(
       }
       panel.append(resist);
     }
-    if (host.witnesses.length) {
+    if (host.witnesses.some((w) => w.willAsk || w.told)) {
       const chips = el("div", "colony-witnesses");
       chips.setAttribute("aria-label", "Witness signs");
-      for (const w of host.witnesses) {
+      for (const w of host.witnesses.filter((x) => x.willAsk || x.told)) {
         const chip = el("span",
           `colony-witness${w.willAsk ? " ask" : ""}`,
           `${w.name} ◉${w.signs} · ${w.stance}` +
@@ -211,6 +213,7 @@ export function createColonyUi(
   function rosterPicker(state: SimState, actorId: number): HTMLElement {
     const wrap = el("div", "colony-roster-picker");
     wrap.setAttribute("aria-label", "Night roster");
+    wrap.append(el("span", "colony-roster-label", "☾"));
     const current = nightPresetOf(state, actorId);
     for (const preset of ROSTER_PRESETS) {
       const pick = el("button",
@@ -299,25 +302,52 @@ export function createColonyUi(
     sheet.hidden = !inspector;
     if (!inspector) return;
     sheetTitle.textContent = inspector.title;
-    const body: HTMLElement[] = [
-      el("p", "colony-sub", inspector.subtitle),
-      ...inspector.lines.map((line) => el("p", "colony-line", line)),
-    ];
+    const body: HTMLElement[] = [el("p", "colony-sub", inspector.subtitle)];
+    if (inspector.chips.length) {
+      const row = el("div", "colony-chips");
+      for (const chip of inspector.chips) {
+        const node = el("span",
+          `colony-chip${chip.low ? " low" : ""}`,
+          `${chip.icon} ${chip.value}`);
+        node.title = `${chip.label} ${chip.value}`;
+        node.setAttribute("aria-label", `${chip.label} ${chip.value}`);
+        row.append(node);
+      }
+      body.push(row);
+    }
+    if (inspector.pills.length) {
+      const row = el("div", "colony-pills");
+      for (const pill of inspector.pills) {
+        row.append(el("span", "colony-pill", pill));
+      }
+      body.push(row);
+    }
+    body.push(...inspector.lines.map((line) => el("p", "colony-line", line)));
     if (selection?.kind === "person") {
-      if (host && host.hostId === selection.id) body.push(hostPanel(host));
+      const voice = host && host.hostId === selection.id
+        ? hostPanel(host) : null;
+      if (voice) body.push(voice);
       body.push(rosterPicker(state, selection.id));
     }
     const mine = selection?.kind === "person"
       ? pinned.filter((r) => r.pinnedTo ===
           state.actors.find((a) => a.id === selection?.id)?.name)
       : pinned;
-    if (mine.length) body.push(el("p", "colony-line",
-      `Pinned: ${mine.map((r) => `${r.glyph} ${r.title} — ${r.pinnedTo}`).join(" · ")}`));
+    if (mine.length) {
+      const row = el("div", "colony-pills");
+      for (const r of mine) row.append(el("span", "colony-pill pinned",
+        `📌 ${r.glyph} ${r.title} — ${r.pinnedTo}`));
+      body.push(row);
+    }
     if (inspector.verbs.length) {
       const verbs = el("div", "colony-verbs");
       for (const verb of inspector.verbs) {
-        const button = el("button", "colony-verb", verb.label);
+        const button = el("button",
+          `colony-verb${verb.route === "clearQueue" ? " clear" : ""}`,
+          `${verb.icon} ${verb.label}`);
         button.type = "button";
+        button.title = verb.detail ?? verb.label;
+        button.setAttribute("aria-label", verb.detail ?? verb.label);
         button.addEventListener("click", () => { if (lastState) runVerb(lastState, verb); });
         verbs.append(button);
       }
