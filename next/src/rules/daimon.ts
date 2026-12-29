@@ -39,7 +39,7 @@ export const QUIET_STEPS = STEPS_PER_DAY;
 export const URGENT_HP_SHARE = 0.3;
 
 // Takeovers (plan.md, "Takeover"): of the legs, of the senses, of the words.
-export type ActionSlip = "drift" | "well" | "help";
+export type ActionSlip = "drift" | "well" | "help" | "eat" | "gate"; // eat/gate: colony takeover (C-4)
 export type FeelingSlip = "sly" | "warm" | "rot";
 export type ThoughtSlip = "words" | "landmark";
 export type SlipKind = ActionSlip | FeelingSlip | ThoughtSlip;
