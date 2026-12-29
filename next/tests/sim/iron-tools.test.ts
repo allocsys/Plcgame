@@ -55,7 +55,6 @@ test("iron tools: gated after iron, so the voice cannot plant them early", () =>
 
 test("iron tools: the daily check thinks of them only once iron is known", () => {
   const state = createVillageState(3);
-  state.heroAuto = true;
   const actor = hero(state);
   const events: SimEvent[] = [];
   state.step = 23 * STEPS_PER_DAY;
