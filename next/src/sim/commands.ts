@@ -2,7 +2,6 @@ import type { BeatInput } from "../rules/beats.ts";
 import type { RationPolicy } from "../rules/conduct.ts";
 import type { Stance } from "../rules/companions.ts";
 import type { ProposalKind } from "../rules/persuasion.ts";
-import type { CharacterSheet } from "../rules/character.ts";
 import type { NudgeKind } from "../rules/mind.ts";
 import type { Approach } from "../rules/discovery.ts";
 import type { VoiceTone } from "../rules/tone.ts";
@@ -21,12 +20,9 @@ import type { ActionId, ActorId, EntityId, ItemId, RecipeId } from "./state.ts";
 // code never edit state directly.
 export type Command =
   | { kind: "moveTo"; actor: ActorId; x: number; y: number }
-  | { kind: "steer"; actor: ActorId; dx: number; dy: number; run: boolean }
   | { kind: "interact"; actor: ActorId; target: EntityId; action?: ActionId }
   | { kind: "doAction"; actor: ActorId; action: ActionId; target?: EntityId; item?: string }
   | { kind: "stop"; actor: ActorId }
-  | { kind: "sneak"; actor: ActorId; on: boolean }
-  | { kind: "attack" | "dodge"; actor: ActorId; heavy?: boolean }
   | { kind: "accept" | "rite"; actor: ActorId } // take the daimon's offer, or push it back at the well
   | { kind: "resist"; actor: ActorId; held: boolean }
   | { kind: "answerDaimon"; actor: ActorId; answer: DaimonAnswer; to?: ActorId } // asked, or (to) told unasked
@@ -121,10 +117,9 @@ export type Command =
   // inside is taken for certain, no roll. actor is the host, nudge is a
   // go, do, make, use or suggest nudge for him.
   | { kind: "collect"; actor: ActorId; nudge: Command }
-  // Escape + creation (S6-T1 part B): launch asks consent and
-  // carries the boarding choice; createCharacter is new-game only.
-  | { kind: "launchRaft"; actor: ActorId }
-  | { kind: "createCharacter"; actor: ActorId; sheet: CharacterSheet; voice?: string };
+  // Escape (S6-T1 part B): launch asks consent and carries
+  // the boarding choice.
+  | { kind: "launchRaft"; actor: ActorId };
 
 export type CommandKind = Command["kind"];
 
