@@ -26,7 +26,7 @@ function close(state: SimState, mate: ActorState, wolf: EntityState): void {
 
 export function updateAllies(state: SimState, events: SimEvent[]): void {
   const hero = state.actors[0];
-  if (!state.newPlay || !hero || hero.dead) return;
+  if (!hero || hero.dead) return;
   for (const mate of companionsOf(state)) {
     const wolf = entitiesOfKind(state, "predator")[0];
     if (!wolf || wolf.animalMode === "flee" || wolf.animalMode === "stalk") return;
