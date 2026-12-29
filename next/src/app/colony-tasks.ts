@@ -14,8 +14,10 @@ import { setNightPreset } from "../sim/colony-night.ts";
 import type { SimState } from "../sim/state.ts";
 import {
   ROSTER_PRESETS, STOCK_GOODS, TASK_VERBS, alertBoard, recruitView,
-  rosterRows, stockCover, stockRows, taskRows,
+  restoredScrollTop, rosterRows, scrollAnchor, stockCover, stockRows,
+  taskRows,
 } from "../ui/colony-tasks-model.ts";
+import type { ScrollRow } from "../ui/colony-tasks-model.ts";
 import type { StockGood } from "../ui/colony-tasks-model.ts";
 import { EMPTY_ALERTS, EMPTY_TASKS } from "../ui/colony-onboarding-model.ts";
 import { kinAsk } from "../ui/colony-alerts-model.ts";
@@ -82,6 +84,17 @@ export function createColonyTasksUi(
   const panel = el("section", "colony-tasks");
   panel.hidden = true;
   panel.setAttribute("aria-label", "Task list");
+  // Persistent head/body (like inspector sheetBody): repainting
+  // into the same scrolling body keeps scroll alive; a fresh
+  // body per paint reset scrollTop to 0 on every live update.
+  const head = el("div", "colony-tasks-head");
+  head.append(el("strong", "colony-tasks-title", "Work"),
+    button("colony-close", "Close", "Close task list", () => {
+      open = false; signature = "";
+      if (lastState) update(lastState);
+    }));
+  const body = el("div", "colony-tasks-body");
+  panel.append(head, body);
   root.append(tab, panel);
 
   const edit = (fn: (state: SimState) => void): void => {
@@ -124,16 +137,22 @@ export function createColonyTasksUi(
     notice(`Keep ${next} ${good.label.toLowerCase()} in packs.`);
   });
 
+  const scrollRows = (): ScrollRow[] =>
+    [...body.children].map((node, i) => {
+      const n = node as HTMLElement;
+      return { key: n.dataset.key ?? `#${i}`,
+        top: n.offsetTop, height: n.offsetHeight };
+    });
+
   function paintPanel(state: SimState): void {
-    const head = el("div", "colony-tasks-head");
-    head.append(el("strong", "colony-tasks-title", "Work"),
-      button("colony-close", "Close", "Close task list", () => {
-        open = false; signature = ""; update(state);
-      }));
-    const body = el("div", "colony-tasks-body");
+    const nodes: HTMLElement[] = [];
+    const push = (node: HTMLElement, key: string): void => {
+      node.dataset.key = key;
+      nodes.push(node);
+    };
     const rows = taskRows(state);
     if (!rows.length) {
-      body.append(el("p", "colony-empty", EMPTY_TASKS));
+      push(el("p", "colony-empty", EMPTY_TASKS), "empty");
     }
     // Stock pill: − target + (26px steppers, hit area in CSS).
     const pill = (good: StockGood, target: number | null): HTMLElement => {
@@ -177,10 +196,10 @@ export function createColonyTasksUi(
       tools.append(button("colony-tool danger", "✕",
         `Remove ${row.title}`, () => remove(row.id)));
       node.append(tools);
-      body.append(node);
+      push(node, `task-${row.id}`);
     }
 
-    body.append(el("h3", "colony-tasks-sub", "Add work"));
+    push(el("h3", "colony-tasks-sub", "Add work"), "sub-add");
     const verbs = el("div", "colony-verbs");
     for (const verb of TASK_VERBS) {
       verbs.append(button("colony-verb", verb.label, `Add task: ${verb.label}`,
@@ -190,13 +209,13 @@ export function createColonyTasksUi(
           notice(`${verb.label} added to the list.`);
         })));
     }
-    body.append(verbs);
+    push(verbs, "add-verbs");
 
-    body.append(el("h3", "colony-tasks-sub", "Stock targets"));
+    push(el("h3", "colony-tasks-sub", "Stock targets"), "sub-stock");
     const cover = stockCover(state);
-    body.append(el("p", "colony-line",
+    push(el("p", "colony-line",
       `Food covers about ${Number.isFinite(cover.days) ? cover.days.toFixed(1) : "many"} day(s) ` +
-      `for ${cover.heads} mouth(s) — targets keep the rest coming.`));
+      `for ${cover.heads} mouth(s) — targets keep the rest coming.`), "cover");
     for (const good of stockRows(state)) {
       const node = el("div", "colony-stock");
       node.title = `${good.label} — ${good.current} in packs` +
@@ -208,39 +227,40 @@ export function createColonyTasksUi(
           ` · ${good.coverDays.toFixed(1)}d`));
       }
       node.append(label, pill(good, good.target));
-      body.append(node);
+      push(node, `stock-${good.item}`);
     }
     // C-5 defence: place wall/gate (ghost preview, nearest hand
     // builds), gate states, watch roster, noise gap.
     const defence = defenceView(state);
-    body.append(el("h3", "colony-tasks-sub", "Defence"));
-    body.append(el("p", "colony-line", defence.headline));
+    push(el("h3", "colony-tasks-sub", "Defence"), "sub-defence");
+    push(el("p", "colony-line", defence.headline), "defence-head");
     const build = el("div", "colony-verbs");
     for (const [recipe, label] of [["wall", "🧱 Place wall · 2 wood"],
       ["gate", "🚪 Place gate · 4 wood"]] as const) {
       build.append(button("colony-verb", label, `${label}: pick a tile`,
         () => { open = false; signature = ""; onPlace(recipe); }));
     }
-    body.append(build);
+    push(build, "build");
     for (const gate of defence.gates) {
-      body.append(button(
+      push(button(
         `colony-gate${gate.open ? " open" : ""}`,
         `${gate.open ? "⚠ " : ""}${gate.label} — tap to look`,
         `${gate.label}. Tap to jump camera there.`,
-        () => { jumpTo(gate.x, gate.y); notice(gate.label); }));
+        () => { jumpTo(gate.x, gate.y); notice(gate.label); }),
+        `gate-${gate.x}-${gate.y}`);
     }
-    body.append(el("p", "colony-line", defence.watchers.length
+    push(el("p", "colony-line", defence.watchers.length
       ? `Watch: ${defence.watchers.map((w) =>
           `${w.name}${w.onWatchNow ? " 👁 on watch now" : w.awake ? " (awake)" : " (asleep)"}`).join(" · ")}`
-      : "Watch: nobody on the watch roster — set one below."));
-    body.append(el("p", "colony-gap",
+      : "Watch: nobody on the watch roster — set one below."), "watch");
+    push(el("p", "colony-gap",
       "Noise: the sim does not track household noise yet, so no " +
-      "indicator — it lands with the C-5 defence sim."));
-    body.append(el("h3", "colony-tasks-sub", "Night roster"));
+      "indicator — it lands with the C-5 defence sim."), "noise-gap");
+    push(el("h3", "colony-tasks-sub", "Night roster"), "sub-roster");
     if (!unlocks.roster) {
-      body.append(el("p", "colony-empty",
+      push(el("p", "colony-empty",
         "🔒 The night roster unlocks later on day one — " +
-        "finish the short tour first."));
+        "finish the short tour first."), "roster-gated");
     }
     for (const row of unlocks.roster ? rosterRows(state) : []) {
       const node = el("div", "colony-roster");
@@ -261,15 +281,19 @@ export function createColonyTasksUi(
         picker.append(pick);
       }
       node.append(picker);
-      body.append(node);
+      push(node, `roster-${row.id}`);
     }
 
     const recruit = recruitView(state);
-    body.append(el("h3", "colony-tasks-sub", "Recruitment"));
-    body.append(el("p", "colony-line",
-      `${recruit.canRecruit ? "✓ " : ""}${recruit.headline}`));
-    body.append(el("p", "colony-line", recruit.detail));
-    panel.replaceChildren(head, body);
+    push(el("h3", "colony-tasks-sub", "Recruitment"), "sub-recruit");
+    push(el("p", "colony-line",
+      `${recruit.canRecruit ? "✓ " : ""}${recruit.headline}`), "recruit-head");
+    push(el("p", "colony-line", recruit.detail), "recruit-detail");
+    // Live repaint, same body: preserve scroll via anchor row.
+    const anchor = scrollAnchor(scrollRows(), body.scrollTop);
+    body.replaceChildren(...nodes);
+    body.scrollTop = restoredScrollTop(
+      anchor, scrollRows(), body.scrollHeight - body.clientHeight);
   }
 
   function update(state: SimState): void {
