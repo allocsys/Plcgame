@@ -16,10 +16,14 @@ import {
   rosterRows, stockRows, taskRows,
 } from "../ui/colony-tasks-model.ts";
 import type { StockGood } from "../ui/colony-tasks-model.ts";
+import { EMPTY_ALERTS, EMPTY_TASKS } from "../ui/colony-onboarding-model.ts";
+import type { PanelUnlocks } from "../ui/colony-onboarding-model.ts";
 
 export interface ColonyTasksUi {
   update(state: SimState): void;
   open(): void;
+  // C-6 prep progressive unlock (onboarding stages).
+  setUnlocks(unlocks: PanelUnlocks): void;
   // Sim danger lock (colony-night speedHeld): chrome holds 1x.
   readonly speedHeld: boolean;
 }
@@ -67,6 +71,8 @@ export function createColonyTasksUi(
   let lastState: SimState | null = null;
   let signature = "";
   let speedHeld = false;
+  let unlocks: PanelUnlocks =
+    { cards: true, tasks: true, alerts: true, roster: true };
 
   const tab = button("colony-tasks-tab", "☰ Work", "Open task list", () => {
     open = !open;
@@ -130,9 +136,7 @@ export function createColonyTasksUi(
     const body = el("div", "colony-tasks-body");
     const rows = taskRows(state);
     if (!rows.length) {
-      body.append(el("p", "colony-line",
-        "No work declared. Add a job or a stock target below — " +
-        "people pull from the top of the list."));
+      body.append(el("p", "colony-empty", EMPTY_TASKS));
     }
     for (const row of rows) {
       const node = el("div",
@@ -222,7 +226,12 @@ export function createColonyTasksUi(
       "Noise: the sim does not track household noise yet, so no " +
       "indicator — it lands with the C-5 defence sim."));
     body.append(el("h3", "colony-tasks-sub", "Night roster"));
-    for (const row of rosterRows(state)) {
+    if (!unlocks.roster) {
+      body.append(el("p", "colony-empty",
+        "🔒 The night roster unlocks later on day one — " +
+        "finish the short tour first."));
+    }
+    for (const row of unlocks.roster ? rosterRows(state) : []) {
       const node = el("div", "colony-roster");
       node.append(el("span", "colony-roster-name",
         `${row.name}${row.asleep ? " ☾" : ""} · ${row.phase}`));
@@ -258,15 +267,24 @@ export function createColonyTasksUi(
     const board = alertBoard(state);
     speedHeld = board.speedHeld;
     const alertModel = board.alerts;
-    const next = JSON.stringify([open, taskRows(state), stockRows(state),
+    const next = JSON.stringify([open, unlocks, taskRows(state),
+      stockRows(state),
       board, open ? rosterRows(state) : null,
       open ? recruitView(state) : null,
       open ? defenceView(state) : null]);
     if (next === signature) return;
     signature = next;
-    tab.textContent = alertModel.length ? `☰ Work !${alertModel.length}` : "☰ Work";
+    tab.disabled = !unlocks.tasks;
+    tab.classList.toggle("gated", !unlocks.tasks);
+    tab.textContent = !unlocks.tasks ? "🔒 Work"
+      : alertModel.length ? `☰ Work !${alertModel.length}` : "☰ Work";
     tab.setAttribute("aria-expanded", String(open));
-    alerts.replaceChildren(...alertModel.slice(0, 3).map((alert) => {
+    tab.title = unlocks.tasks ? "" : "Unlocks during the day-one tour";
+    // Alerts stay hidden until their tour stage — except danger,
+    // which always breaks through.
+    const shownAlerts = unlocks.alerts ? alertModel
+      : alertModel.filter((a) => a.severity === "danger");
+    alerts.replaceChildren(...shownAlerts.slice(0, 3).map((alert) => {
       const card = button(
         `colony-alert${alert.severity === "danger" ? " danger" : ""}`, "",
         `Alert: ${alert.message} Tap to jump camera there.`,
@@ -275,11 +293,14 @@ export function createColonyTasksUi(
         el("span", "colony-alert-text", alert.message));
       return card;
     }));
-    if (alertModel.length > 3) {
-      alerts.append(button("colony-alert more", `+${alertModel.length - 3} more alerts`,
+    if (shownAlerts.length > 3) {
+      alerts.append(button("colony-alert more", `+${shownAlerts.length - 3} more alerts`,
         "Open task list to see all alerts", () => {
           open = true; signature = ""; update(state);
         }));
+    }
+    if (unlocks.alerts && !alertModel.length) {
+      alerts.append(el("p", "colony-alerts-empty", EMPTY_ALERTS));
     }
     panel.hidden = !open;
     alerts.hidden = open;
@@ -289,6 +310,12 @@ export function createColonyTasksUi(
   return {
     update,
     open: () => { open = true; signature = ""; if (lastState) update(lastState); },
+    setUnlocks: (next: PanelUnlocks) => {
+      unlocks = next;
+      if (!next.tasks) open = false;
+      signature = "";
+      if (lastState) update(lastState);
+    },
     get speedHeld() { return speedHeld; },
   };
 }
