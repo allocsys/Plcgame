@@ -22,7 +22,7 @@ import { enterHost, takeTaint } from "./host-change.ts";
 import { earnXp, gainSuspicion } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
-import { hostOf, hostOthers } from "./colony-roster.ts";
+import { colonyBegun, hostOf, hostOthers } from "./colony-roster.ts";
 
 // Companions who hold the thread, seeded or full carriers. The dead
 // are gone and do not count against the cap.
@@ -66,20 +66,20 @@ function exposeAndRoll(state: SimState, host: ActorState, actor: ActorState, eve
   }
 }
 
-// In new play a tell is rarer, and counts as a sign about the player
+// A tell is rarer, and counts as a sign about the host
 // (up to the point where one starts to hunt, sim/hunter.ts).
-const NEW_PLAY_TELLS = 0.25;
+const TELL_RATE = 0.25;
 
 // Someone may notice a carrier acting oddly: the host's suspicion
 // rises. At most one notice per carrier an hour.
 function tells(state: SimState, host: ActorState, carrier: ActorState, events: SimEvent[]): void {
   const stage = carrier.mind.infection.stage;
   const inParty = carrier.fate !== "deserted";
-  const rate = state.newPlay ? NEW_PLAY_TELLS : 1;
+  const rate = colonyBegun(state) ? TELL_RATE : 1;
   for (const watcher of hostOthers(state)) {
     if (watcher === carrier) continue;
     if (nextFloat(state) >= rate * tellChance(stage, inParty, watcher.stats.intuition)) continue;
-    if (state.newPlay) {
+    if (colonyBegun(state)) {
       const seen = (daimonOf(state).seen ??= {})[watcher.id] ??= { signs: 0 };
       if (!seen.told && seen.signs < HUNT_SIGNS) seen.signs += 1;
     } else gainSuspicion(state, host.mind, TELL_SUSPICION);
@@ -104,8 +104,8 @@ export function updateInfection(state: SimState, events: SimEvent[]): void {
       events.push({ type: "note", actor: actor.id, text: `${actor.name} can hear the voice now.` });
     }
     // No second thread in the one who hunts, or who holds the other voice.
-    const taken = state.newPlay &&
-      (actor.id === state.parasite.purger.hunter || actor.id === state.parasite.rival.host);
+    const taken =
+      actor.id === state.parasite.purger.hunter || actor.id === state.parasite.rival.host;
     if (inf.stage === "none" && taken) continue;
     if (inf.stage === "none") exposeAndRoll(state, host, actor, events);
     else tells(state, host, actor, events);
