@@ -9,7 +9,7 @@
 // numbers; raise it when autonomy improves, never lower it quietly.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { startHeroAutonomy } from "../../src/sim/party-decide.ts";
+import { startHostDelay } from "../../src/sim/party-decide.ts";
 import type { SimState } from "../../src/sim/state.ts";
 import { createIslandState as createState } from "../helpers/island-state.ts";
 import { step } from "../../src/sim/step.ts";
@@ -26,7 +26,7 @@ interface Outcome {
 
 function simulate(seed: number): Outcome {
   const state: SimState = createState(seed);
-  startHeroAutonomy(state);
+  startHostDelay(state);
   const hero = state.actors[0];
   if (!hero) throw new Error("no hero");
   for (let n = 0; n < STEPS_PER_DAY * DAYS && !hero.dead; n++) step(state, []);
