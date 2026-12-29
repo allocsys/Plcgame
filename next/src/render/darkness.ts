@@ -13,8 +13,11 @@ import type { MakeCanvas } from "./static-cache.ts";
 
 export interface Light { x: number; y: number; r: number; strength: number } // tiles
 
+// E-3 brightness floor: night stays readable at phone size;
+// light pools (below) carry the contrast instead of near-black.
+export const NIGHT_ALPHA = 0.82;
 export const darkAlpha = (step: number): number =>
-  isNightAtStep(step) ? 0.96 : (1 - daylightAtStep(step)) * 0.4;
+  isNightAtStep(step) ? NIGHT_ALPHA : (1 - daylightAtStep(step)) * 0.4;
 
 export function lightsFor(state: SimState, heroAt: { x: number; y: number } | null): Light[] {
   const lights: Light[] = [];
@@ -74,15 +77,46 @@ export class Darkness {
   paint(
     x: CanvasRenderingContext2D, make: MakeCanvas, v: IsoView, rows: string[], cam: Camera,
     width: number, height: number, dpr: number, state: SimState,
-    heroAt: { x: number; y: number } | null,
+    heroAt: { x: number; y: number } | null, t = 0,
   ): void {
     if (!state.newPlay) return;
     // The daimon's Sight thins the dark and marks what moves.
     const hero = state.actors[0];
     const sight = !!hero && boosted(state, hero, "sight");
     const alpha = darkAlpha(state.step) * (sight ? 0.35 : 1);
-    if (alpha > 0) this.shade(x, make, v, rows, cam, width, height, dpr, state, heroAt, alpha);
+    if (alpha > 0) {
+      this.shade(x, make, v, rows, cam, width, height, dpr, state, heroAt, alpha);
+      this.pools(x, v, rows, cam, dpr, state, heroAt, t, alpha);
+    }
     if (sight) markMoving(x, v, rows, cam, dpr, state);
+  }
+
+  // E-3 light pools: warm ground glow round each light, flickering
+  // gently, drawn over the shade so lit ground reads warm, not grey.
+  private pools(
+    x: CanvasRenderingContext2D, v: IsoView, rows: string[], cam: Camera,
+    dpr: number, state: SimState, heroAt: { x: number; y: number } | null,
+    t: number, alpha: number,
+  ): void {
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const light of lightsFor(state, heroAt)) {
+      const p = toScreen(v, light.x, light.y);
+      const lift = up(rows, Math.floor(light.x), Math.floor(light.y));
+      const cx = p.x * cam.zoom + cam.tx;
+      const cy = (p.y - lift) * cam.zoom + cam.ty;
+      const r = (light.r * v.tw * Math.SQRT2 * cam.zoom) / 4 *
+        (1 + Math.sin(t * 6 + light.x * 3) * 0.04);
+      x.save();
+      x.translate(cx, cy);
+      x.scale(1, 0.5);
+      const glow = x.createRadialGradient(0, 0, 0, 0, 0, r);
+      glow.addColorStop(0, `rgba(255,176,84,${0.34 * alpha * light.strength})`);
+      glow.addColorStop(0.7, `rgba(255,140,60,${0.16 * alpha * light.strength})`);
+      glow.addColorStop(1, "rgba(255,140,60,0)");
+      x.fillStyle = glow;
+      x.fillRect(-r, -r, r * 2, r * 2);
+      x.restore();
+    }
   }
 
   private shade(
