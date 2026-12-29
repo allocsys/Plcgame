@@ -250,7 +250,7 @@ function parseSaveInner(text: string): LoadResult {
   if (!isRecord(state.firstDay)) delete state.firstDay; if (typeof state.daimonName !== "string") delete state.daimonName;
   state.parasite = cleanParasite(state.parasite); // P7b: older saves load at level 1, no taint, not adrift
   if (!isRecord(state.crisis)) state.crisis = null;
-  state.colony = cleanColony(state.colony, state.actors[0]?.id ?? 0); // C-2; absent = direct
+  state.colony = cleanColony(state.colony, state.actors[0]?.id ?? 0, state.actors.map((a) => a.id)); // C-2/C-4; absent = direct
   if (!state.colony) delete state.colony;
   // Director state (Slice 5): older saves start with no beats;
   // pending beats re-validate against the loaded step.
