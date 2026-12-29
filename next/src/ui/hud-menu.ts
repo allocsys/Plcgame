@@ -18,8 +18,6 @@ export interface MenuCallbacks {
   prefRows?(): { text: string; flip(): void }[];
   soundMuted?(): boolean;
   onMute?(muted: boolean): void;
-  colony?(): boolean;
-  onColony?(on: boolean): void;
   directorConfig(): DirectorConfig;
   onDirectorConfig(config: DirectorConfig): void;
 }
@@ -76,19 +74,6 @@ export function renderMenuSheet(
       rowButton(muted ? "Unmute" : "Mute", () => cb.onMute?.(!muted)));
     body.append(soundRow);
   }
-  if (cb.onColony) {
-    const on = cb.colony?.() === true;
-    const row = el("div", "hud-row");
-    row.append(el("span", "hud-row-main",
-      on ? "Colony mode: ON — guide the village (preview)"
-        : "Colony mode: OFF — direct control (preview off)"),
-      rowButton(on ? "Turn off" : "Turn on", () => cb.onColony?.(!on)));
-    body.append(row);
-    body.append(el("p", "hud-empty",
-      "Colony mode: no stick — drag to look, tap people and " +
-      "things, set the work list, and they live their own days. " +
-      "Off is the direct game. Switching reloads."));
-  }
   for (const pref of cb.prefRows?.() ?? []) {
     const row = el("div", "hud-row");
     row.append(el("span", "hud-row-main", pref.text), rowButton("Change", () => pref.flip()));
@@ -116,10 +101,9 @@ export function renderMenuSheet(
   }
   diffRow.append(seg);
   body.append(diffRow);
-  body.append(el("p", "hud-empty", cb.colony?.()
-    ? "Drag to look around. Tap a person or thing to inspect. " +
-      "☰ Work sets the jobs; alerts jump the camera. Pinch to zoom."
-    : "Drag the lower left to walk. Tap a thing to use it, a person to talk. Pinch to zoom. Menus never pause the world."));
+  body.append(el("p", "hud-empty",
+    "Drag to look around. Tap a person or thing to inspect. " +
+    "☰ Work sets the jobs; alerts jump the camera. Pinch to zoom."));
   body.append(el("p", "hud-empty", "Saves from the old turn-based game don't carry over."));
   renderAiSettings(body, cb.directorConfig(), (config) => {
     cb.onDirectorConfig(config);
