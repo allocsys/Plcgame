@@ -5,6 +5,11 @@ import { XP_LEAP } from "../rules/adrift.ts";
 import { rebirth } from "../rules/branches.ts";
 import { raiseResidue, startMind } from "../rules/mind.ts";
 import { absorbTaint, taintResidue } from "../rules/taint.ts";
+import {
+  RESIDUE_SIGNS, RESIDUE_UNCANNY, residueStrength, residueUntil,
+} from "../rules/residue.ts";
+import { dayAtStep } from "../rules/time-scale.ts";
+import { daimonOf } from "./daimon-state.ts";
 import { applyEchoes } from "./echoes.ts";
 import { inheritEchoFood } from "./echo-use.ts";
 import { dropBeside } from "./drop.ts";
@@ -43,6 +48,26 @@ export function enterHost(
   delete from.growth; // perks are lost with the host
   delete to.growth;
   raiseResidue(to.mind, taintResidue(state.parasite.taint));
+  // E-2 host residue: a living former host keeps the hangover —
+  // souring daily, talking (uncanny belief), harder to re-enter —
+  // until it decays. A dead host leaves none; he is gone.
+  if (!from.dead && from !== to) {
+    const strength = residueStrength(taintResidue(state.parasite.taint));
+    from.hostResidue = {
+      until: residueUntil(state.step, strength), strength,
+      day: dayAtStep(state.step),
+    };
+    if (state.newPlay) {
+      const seen = (daimonOf(state).seen ??= {})[from.id] ??= { signs: 0 };
+      seen.signs = Math.max(seen.signs, RESIDUE_SIGNS);
+      seen.uncanny = Math.max(seen.uncanny ?? 0, RESIDUE_UNCANNY);
+      seen.mundane = seen.mundane ?? 0;
+    }
+    events.push({ type: "note", actor: from.id,
+      text: `${from.name} is left with the voice's residue (strength ${strength}): ` +
+        `he will sour and talk for a few days, and the voice would find him ` +
+        `harder to re-enter until it fades.` });
+  }
   applyEchoes(state, from, to, handOver, events);
   inheritEchoFood(state, to); // half of what the voice learned about food (ECHOES-2)
   rebirth(state.parasite.branches); // a new body: one picked path may change
