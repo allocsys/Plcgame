@@ -15,6 +15,10 @@ import { entitiesOfKind } from "./spatial.ts";
 export type { NightPreset };
 export const colonyOn = (state: SimState): boolean =>
   state.colony?.enabled === true;
+// C-6 prep attrition option: on + household <= 3 (dark.ts).
+export const attritionGuardOn = (state: SimState): boolean =>
+  colonyOn(state) && state.colony?.attritionGuard === true &&
+  livingParty(state).length <= 3;
 
 // The daimon's host (C-4): colony.hostId is authoritative in
 // colony mode, actors[0] in direct. May be dead (death/leap

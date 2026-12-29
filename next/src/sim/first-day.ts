@@ -3,6 +3,7 @@
 // Each ask ends when the player has done it, or already had. No RNG.
 import { FIRST_ASKS, type FirstAsk, type FirstDay } from "../rules/first-day.ts";
 import { isNightAtStep } from "../rules/weather.ts";
+import { colonyOn } from "./colony-roster.ts";
 
 export { FIRST_ASKS };
 import type { SimEvent } from "./events.ts";
@@ -51,6 +52,7 @@ export function firstDayText(state: SimState): string {
 export const daimonSilent = (state: SimState): boolean => state.firstDay?.spoke === false;
 
 export function updateFirstDay(state: SimState, events: SimEvent[]): void {
+  if (colonyOn(state)) return; // colony asks live in colony-start.ts
   const day = state.firstDay;
   const hero = state.actors[0];
   if (!day || !hero || hero.dead) return;

@@ -104,6 +104,11 @@ Direct mode stays untouched until the flip, then is deleted in C-7.
   the C-5 report. Nudge/discovery/landmark host leftovers landed too.)
 - **C-6 Flip:** colony becomes default; first-day flow rewritten
   (name the host, name the voice, first task list). Phone verdict gate.
+  - [x] C-6 prep (sim only, no flip): first-day flow (name
+    household/host/voice, starter list + stock seeded, kin asks),
+    direct-save migration (hero = host, village/stores/eras
+    persist), new colony household of 3, size-3 attrition-guard
+    option with manager numbers. Contracts in the C-6 prep report.
 - **C-7 Delete direct:** stick, buttons, slot bar, hero-only code,
   dead CSS. Plan.md rewritten around this file.
 
