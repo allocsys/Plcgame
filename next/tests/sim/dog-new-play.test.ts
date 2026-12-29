@@ -3,12 +3,10 @@ import { makeEntity } from "../../src/sim/entity-state.ts";
 import { allocateId, createState } from "../../src/sim/state.ts";
 import assert from "node:assert/strict";
 import { STEPS_PER_OLD_TICK } from "../../src/rules/time-scale.ts";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import { step } from "../../src/sim/step.ts";
 
-test("new play: a tamed dog near the host takes in the thread", () => {
+test("begun colony: a tamed dog near the host takes in the thread", () => {
   const state = createState(3);
-  enterNewPlay(state);
   state.parasite.level = 6;
   state.dog.state = "tamed";
   state.dog.trust = 100;
