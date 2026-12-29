@@ -1,5 +1,5 @@
 // New play (RW-2c): night is dark and only light shows the ground.
-// Painted over the finished frame from a half-size mask with a hole
+// Painted over the finished frame from a quarter-size mask, hole
 // for each lit fire, hut and torch, plus a faint one round the hero.
 import { FIRE_RANGE } from "../sim/context.ts";
 import type { SimState } from "../sim/state.ts";
@@ -79,7 +79,6 @@ export class Darkness {
     width: number, height: number, dpr: number, state: SimState,
     heroAt: { x: number; y: number } | null, t = 0,
   ): void {
-    if (!state.newPlay) return;
     // The daimon's Sight thins the dark and marks what moves.
     const hero = state.actors[0];
     const sight = !!hero && boosted(state, hero, "sight");
@@ -124,15 +123,20 @@ export class Darkness {
     width: number, height: number, dpr: number, state: SimState,
     heroAt: { x: number; y: number } | null, alpha: number,
   ): void {
-    const w = Math.max(1, Math.ceil(width / 2));
-    const h = Math.max(1, Math.ceil(height / 2));
+    // Quarter-size mask: the shade is a soft alpha gradient, so
+    // the upscale is invisible, and the mask passes cost a
+    // quarter of the half-size mask's (C-7: scenarios now paint
+    // darkness like the real game, night fullres gate).
+    const S = 4;
+    const w = Math.max(1, Math.ceil(width / S));
+    const h = Math.max(1, Math.ceil(height / S));
     this.mask ??= make(w, h);
     if (this.mask.width !== w || this.mask.height !== h) { this.mask.width = w; this.mask.height = h; }
     const m = this.mask.getContext("2d");
     if (!m) return;
     m.setTransform(1, 0, 0, 1, 0, 0);
-    m.globalCompositeOperation = "source-over";
-    m.clearRect(0, 0, w, h);
+    // "copy" replaces the old mask outright: no clear pass.
+    m.globalCompositeOperation = "copy";
     // A daimon's lie: the dark looks warm.
     m.fillStyle = screenDistortion(state) === "warm" ? `rgba(58,26,6,${alpha * 0.8})` : `rgba(2,4,12,${alpha})`;
     m.fillRect(0, 0, w, h);
@@ -141,8 +145,8 @@ export class Darkness {
       const p = toScreen(v, light.x, light.y);
       const lift = up(rows, Math.floor(light.x), Math.floor(light.y));
       // A ground circle of r tiles is a 2:1 ellipse on screen.
-      const radius = (light.r * v.tw * Math.SQRT2 * cam.zoom) / 4;
-      m.setTransform(1, 0, 0, 0.5, (p.x * cam.zoom + cam.tx) / 2, ((p.y - lift) * cam.zoom + cam.ty) / 2);
+      const radius = (light.r * v.tw * Math.SQRT2 * cam.zoom) / (2 * S);
+      m.setTransform(1, 0, 0, 0.5, (p.x * cam.zoom + cam.tx) / S, ((p.y - lift) * cam.zoom + cam.ty) / S);
       const glow = m.createRadialGradient(0, 0, 0, 0, 0, radius * 1.6);
       glow.addColorStop(0, `rgba(0,0,0,${light.strength})`);
       glow.addColorStop(0.625, `rgba(0,0,0,${light.strength})`);
@@ -151,6 +155,6 @@ export class Darkness {
       m.fillRect(-radius * 1.6, -radius * 1.6, radius * 3.2, radius * 3.2);
     }
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    x.drawImage(this.mask, 0, 0, w * 2, h * 2);
+    x.drawImage(this.mask, 0, 0, w * S, h * S);
   }
 }
