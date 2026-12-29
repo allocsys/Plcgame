@@ -3,16 +3,15 @@
 // rolled at any dawn (no storm needed).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARRIVALS, PARTY_CAP, arrivalChance } from "../../src/rules/companions.ts";
+import { ARRIVALS, arrivalChance } from "../../src/rules/companions.ts";
 import { rollArrival } from "../../src/sim/companions.ts";
 import type { SimEvent } from "../../src/sim/events.ts";
 import { createState } from "../../src/sim/state.ts";
 
-test("neighbour: chance is the base, a quarter at the cap, none while one waits", () => {
+test("neighbour: chance is the base, none while one waits (size thins in sim)", () => {
   const base = ARRIVALS.neighbour.chance;
-  assert.equal(arrivalChance("neighbour", 1, false), base);
-  assert.equal(arrivalChance("neighbour", PARTY_CAP, false), base * 0.25);
-  assert.equal(arrivalChance("neighbour", 1, true), 0);
+  assert.equal(arrivalChance("neighbour", false), base);
+  assert.equal(arrivalChance("neighbour", true), 0);
 });
 
 test("neighbour: arrives fed and empty-handed beside the hero, on any day", () => {
