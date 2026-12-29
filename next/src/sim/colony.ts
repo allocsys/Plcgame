@@ -1,0 +1,172 @@
+// Colony task list (colony-plan.md C-2): work is declared, not
+// performed. Rows carry priority and an optional stock target;
+// colonists (host included, cap 6) pull the top feasible row in
+// the shared decision loop (party-decide.ts). A pinned order is a
+// row bound to one person and beats the list for them; the old
+// per-person queue still beats both. Refusals are recorded on the
+// row with a reason. Flag off (or absent, old saves) = direct
+// mode untouched. Deterministic: no rng, no clock.
+import { countOf } from "./inventory.ts";
+import { jobForAct, type Job } from "./party-ai.ts";
+import type {
+  ActorId, ActorState, ColonyState, ColonyTask, SimState,
+} from "./state.ts";
+import { livingParty } from "./state.ts";
+
+export const COLONY_CAP = 6;
+const REFUSAL_COOLDOWN = 600; // steps before the same person is asked again
+const LIST_SCORE = 90; // under queue/pinned 92 and urgent needs, over routine
+
+export function colonyOn(state: SimState): boolean {
+  return state.colony?.enabled === true;
+}
+
+// Host chosen at start (plan §8); they self-serve through the
+// same loop as companions from here on.
+export function startColony(state: SimState, hostId?: ActorId): ColonyState {
+  const host = state.actors.find((a) => a.id === hostId) ?? state.actors[0];
+  state.colony = {
+    enabled: true, cap: COLONY_CAP, hostId: host?.id ?? 0,
+    tasks: [], targets: {}, nextTaskId: 1,
+  };
+  state.heroAuto = true;
+  return state.colony;
+}
+
+export function colonists(state: SimState): ActorState[] {
+  return livingParty(state).slice(0, state.colony?.cap ?? COLONY_CAP);
+}
+
+function ensure(state: SimState): ColonyState {
+  return state.colony ?? startColony(state);
+}
+
+export function addColonyTask(
+  state: SimState, act: string, priority: number,
+  opts: { item?: string; target?: number; pinnedTo?: ActorId;
+    stockItem?: string; stockTarget?: number } = {},
+): ColonyTask {
+  const colony = ensure(state);
+  const row: ColonyTask = {
+    id: colony.nextTaskId++, act, priority, claimedBy: null,
+    glyph: "…", reason: "waiting", refusals: [], ...opts,
+  };
+  colony.tasks.push(row);
+  return row;
+}
+
+// A pinned direct order ("chop this oak"): top priority, one person.
+export function pinColonyOrder(
+  state: SimState, actor: ActorId, act: string, target?: number,
+): ColonyTask {
+  return addColonyTask(state, act, 999, { pinnedTo: actor, target });
+}
+
+// Stock target: keep `target` of `item` in party packs by doing
+// `act`; the row reads done and nobody pulls it once met.
+export function setStockTarget(
+  state: SimState, act: string, item: string, target: number, priority = 5,
+): ColonyTask {
+  const colony = ensure(state);
+  colony.targets[item] = target;
+  const row = colony.tasks.find((t) => t.stockItem === item && !t.pinnedTo);
+  if (row) { row.act = act; row.stockTarget = target; row.priority = priority; return row; }
+  return addColonyTask(state, act, priority, { stockItem: item, stockTarget: target });
+}
+
+export const stockOf = (state: SimState, item: string): number =>
+  livingParty(state).reduce((n, a) => n + countOf(a, item), 0);
+
+const targetMet = (state: SimState, row: ColonyTask): boolean =>
+  row.stockItem !== undefined && row.stockTarget !== undefined &&
+  stockOf(state, row.stockItem) >= row.stockTarget;
+
+// Why this person says no right now, or null. Needs outscore the
+// list anyway; this is the refusal the row can explain.
+export function refusalReason(actor: ActorState): string | null {
+  if (actor.mood < 25) return "too low in spirits";
+  if (actor.needs.energy < 18) return "worn out";
+  if (actor.needs.hunger < 20) return "needs food first";
+  if (actor.needs.thirst < 20) return "needs a drink first";
+  if (actor.injury > 0) return "hurt";
+  return null;
+}
+
+const refusedRecently = (state: SimState, row: ColonyTask, actor: ActorState): boolean =>
+  row.refusals.some((r) => r.actor === actor.id &&
+    state.step - r.step < REFUSAL_COOLDOWN);
+
+// Rows in pull order with glyph/reason refreshed (sim data for
+// Beta's list UI; probing feasibility is read-only jobForAct).
+export function colonyRows(state: SimState): ColonyTask[] {
+  const colony = state.colony;
+  if (!colony) return [];
+  const rows = [...colony.tasks].sort((a, b) =>
+    b.priority - a.priority || a.id - b.id);
+  for (const row of rows) {
+    if (targetMet(state, row)) {
+      row.glyph = "✓"; row.reason = `${row.stockItem} stock met`;
+    } else if (row.claimedBy !== null &&
+        colonists(state).some((a) => a.id === row.claimedBy && a.task)) {
+      row.glyph = "…"; row.reason = "under way";
+    } else if (colonists(state).some((a) =>
+        (row.pinnedTo === undefined || row.pinnedTo === a.id) &&
+        !refusalReason(a) &&
+        jobForAct(state, a, row.act, LIST_SCORE, "", row))) {
+      row.glyph = "…"; row.reason = "waiting";
+    } else {
+      row.glyph = "!";
+      row.reason = row.refusals.at(-1)?.reason ?? "nobody can do this here";
+    }
+  }
+  return rows;
+}
+
+// Save cleaning (sim/save.ts): absent/junk = direct mode.
+export function cleanColony(value: unknown, hostId: number): ColonyState | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const c = value as ColonyState;
+  if (!Array.isArray(c.tasks)) return undefined;
+  const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+  c.enabled = c.enabled === true;
+  if (!num(c.cap)) c.cap = COLONY_CAP;
+  if (!num(c.hostId)) c.hostId = hostId;
+  c.targets = Object.fromEntries(Object.entries(c.targets ?? {})
+    .filter(([, v]) => num(v))) as Record<string, number>;
+  c.tasks = c.tasks.filter((t) => t && typeof t.act === "string" && num(t.priority));
+  for (const t of c.tasks) {
+    if (!Array.isArray(t.refusals)) t.refusals = [];
+    if (!num(t.claimedBy)) t.claimedBy = null;
+  }
+  if (!num(c.nextTaskId)) c.nextTaskId = c.tasks.length + 1;
+  return c;
+}
+
+// The next list job for one colonist, or null. Records refusals
+// and claims; pinned rows score as orders, list rows under them.
+export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
+  if (!colonyOn(state)) return null;
+  if (!colonists(state).some((a) => a.id === actor.id)) return null;
+  for (const row of colonyRows(state)) {
+    if (row.pinnedTo !== undefined && row.pinnedTo !== actor.id) continue;
+    if (targetMet(state, row)) continue;
+    if (row.claimedBy !== null && row.claimedBy !== actor.id &&
+        colonists(state).some((a) => a.id === row.claimedBy && a.task)) continue;
+    if (refusedRecently(state, row, actor)) continue;
+    const no = refusalReason(actor);
+    if (no) {
+      row.refusals.push({ actor: actor.id, reason: no, step: state.step });
+      continue;
+    }
+    const pinned = row.pinnedTo === actor.id;
+    const job = jobForAct(state, actor, row.act,
+      pinned ? 92 : LIST_SCORE,
+      pinned ? "as you asked" : "from the task list",
+      { target: row.target, item: row.item, ordered: pinned });
+    if (!job) { row.glyph = "!"; row.reason = "nobody can do this here"; continue; }
+    row.claimedBy = actor.id;
+    row.glyph = "…"; row.reason = "under way";
+    return job;
+  }
+  return null;
+}
