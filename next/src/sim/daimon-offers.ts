@@ -95,7 +95,7 @@ function give(state: SimState, hero: ActorState, kind: D.OfferKind, events: SimE
 
 export function acceptOffer(state: SimState, hero: ActorState, events: SimEvent[]): string | null {
   const daimon = daimonOf(state);
-  const offer = state.newPlay && isHost(state, hero) ? daimon.offer : null;
+  const offer = isHost(state, hero) ? daimon.offer : null;
   if (!offer) return "nothing is offered";
   delete daimon.offer;
   daimon.refused = 0;
