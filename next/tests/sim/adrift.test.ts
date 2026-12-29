@@ -106,13 +106,14 @@ test("host death sets the voice adrift once, with the shock applied once", () =>
   assert.ok((adriftStepsLeft(state) ?? 0) < ADRIFT_WINDOW_STEPS);
 });
 
-test("an empty party sends the voice dormant, not adrift", () => {
+test("an empty party: dormant, then a stranger takes the voice", () => {
   const state = createState(7);
   const hero = state.actors[0] as ActorState;
   hero.needs.hp = 0.001;
   hero.needs.thirst = 0;
   run(state, 200);
-  assert.ok(state.parasite.adrift?.dormant, "the voice waits in the ground");
+  assert.equal(state.parasite.adrift, null, "woken in a stranger");
+  assert.ok(state.actors[0] && !state.actors[0].dead);
 });
 
 test("when the window runs out the voice goes dormant and the tale goes on", () => {
