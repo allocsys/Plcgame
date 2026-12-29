@@ -16,7 +16,6 @@ test("the mix decides the dish", () => {
 
 test("a pot by a fire cooks three ingredients into a meal to take later", () => {
   const state = createIslandState(7);
-  state.newPlay = true;
   const hero = state.actors[0]!;
   hero.inv = { meat: 1, berries: 2 };
   hero.stacks = [];
