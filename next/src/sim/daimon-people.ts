@@ -85,7 +85,7 @@ export function silverTongue(state: SimState, mate: ActorState, events: SimEvent
 // The truth told unasked, to one he trusts (the talk menu).
 export function confide(state: SimState, hero: ActorState, to: number, events: SimEvent[]): string | null {
   const mate = hostOthers(state).find((c) => c.id === to);
-  if (!state.newPlay || !isHost(state, hero) || !mate) return "there is nobody to tell";
+  if (!isHost(state, hero) || !mate) return "there is nobody to tell";
   if (apart(mate, hero) > D.TALK_RANGE) return "come closer to tell them";
   if (mate.rel.bond < D.FRIEND_BOND) return `${mate.name} does not know you well enough for that`;
   const daimon = daimonOf(state);
@@ -98,7 +98,7 @@ export function answerDaimon(
   state: SimState, hero: ActorState, answer: D.DaimonAnswer, events: SimEvent[],
 ): string | null {
   const daimon = state.daimon;
-  const asking = state.newPlay && isHost(state, hero) ? daimon?.asking : undefined;
+  const asking = isHost(state, hero) ? daimon?.asking : undefined;
   const mate = asking && state.actors.find((a) => a.id === asking.who);
   if (!daimon || !mate || mate.dead) return "nobody is asking";
   delete daimon.asking;
@@ -213,7 +213,7 @@ export function updateBreaking(state: SimState, hero: ActorState, events: SimEve
     return;
   }
   if (daimon.breakAt === undefined) {
-    if (daimon.hold < D.HOLD_MAX - 0.5 || !night || state.heroAutoHold ||
+    if (daimon.hold < D.HOLD_MAX - 0.5 || !night || state.menuHold ||
         dayAtStep(state.step) <= D.SAFE_DAYS) return;
     daimon.breakAt = state.step + D.BREAK_WARN;
     note(events, hero, "\"You are tired. Give me the night.\" The world tilts.");
