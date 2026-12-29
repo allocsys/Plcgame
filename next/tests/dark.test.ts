@@ -51,7 +51,7 @@ test("a night without light kills", () => {
 test("the night picture lights the hero a little, more with a torch", () => {
   const state = atNight();
   const at = { x: state.actors[0]!.x, y: state.actors[0]!.y };
-  assert.ok(darkAlpha(state.step) > 0.9);
+  assert.ok(darkAlpha(state.step) > 0.75 && darkAlpha(state.step) <= 0.88); // E-3 brightness floor
   const bare = lightsFor(state, at).at(-1)!;
   state.actors[0]!.torchUntilStep = state.step + 100;
   const torch = lightsFor(state, at).at(-1)!;
