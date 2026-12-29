@@ -163,6 +163,33 @@ try {
     fail(`panels stack instead of replace: ${JSON.stringify(replaced)}`);
   }
   await page.screenshot({ path: join(out, "hud-inspector.png") });
+  // Compact inspector at 320: 4 need chips, pills, icon verbs
+  // (no "Pin:"), roster 36px, sheet <=55dvh, no overflow.
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.waitForTimeout(250);
+  const compact = await page.evaluate(() => {
+    const sheet = document.querySelector(".colony-inspector");
+    const verbs = [...document.querySelectorAll(".colony-verb")]
+      .map((n) => n.textContent.trim());
+    const picks = [...document.querySelectorAll(
+      ".colony-inspector .colony-pick")]
+      .map((n) => n.getBoundingClientRect().height);
+    return {
+      chips: document.querySelectorAll(".colony-chip").length,
+      pills: document.querySelectorAll(".colony-pill").length,
+      verbs, picks,
+      sheetH: sheet.getBoundingClientRect().height,
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      voice: !!document.querySelector(".colony-host"),
+    };
+  });
+  if (compact.chips !== 4 || compact.pills < 2 || !compact.verbs.length ||
+      compact.verbs.some((v) => v.includes("Pin:")) ||
+      compact.picks.some((h) => h !== 36) ||
+      compact.sheetH > 740 * 0.55 + 1 || compact.overflow) {
+    fail(`compact inspector at 320: ${JSON.stringify(compact)}`);
+  }
+  await page.screenshot({ path: join(out, "inspector-320.png") });
   for (const path of ["/manifest.webmanifest", "/sw.js", "/icons/icon-192.png"]) {
     const res = await fetch(base + path);
     if (!res.ok) fail(`PWA asset ${path} -> ${res.status}`);
