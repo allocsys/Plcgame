@@ -46,6 +46,7 @@ import { updateCarrierMinds } from "./carrier-mind.ts";
 import { updateMood } from "./mood.ts";
 import { updatePartyCare } from "./party-care.ts";
 import { updateRelations } from "./relations.ts";
+import { updateHostResidue } from "./host-residue.ts";
 import { updateForagePonder } from "./forage-ponder.ts";
 import { updateForageLearn } from "./forage-learn.ts";
 import { updateWantLife } from "./want-life.ts";
@@ -91,6 +92,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateNeeds(state, events);
   updateLevels(state, events);
   updateRelations(state, events);
+  updateHostResidue(state, events); // E-2: a former host shakes it off
   updatePartyCare(state, events);
   updateMood(state, events);
   updateDrying(state, events);
