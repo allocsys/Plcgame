@@ -105,6 +105,34 @@ function claimTaken(state: SimState, actor: ActorState, claim: string, target?: 
   return false;
 }
 
+// Every target id claimTaken would refuse for this act, computed
+// once per probe instead of rescanning the party (and rebuilding
+// the claim string) for every candidate entity. Same refusals:
+// a fresh claim naming the target, a fresh claimed task on it, or
+// a taskless order/action already working it.
+function claimedTargets(state: SimState, actor: ActorState, act: string): Set<number> {
+  const taken = new Set<number>();
+  const prefix = `${act}:`;
+  for (const other of state.actors) {
+    if (other.id === actor.id || other.dead) continue;
+    const task = other.task;
+    if (task) {
+      if (state.step - task.atStep > CLAIM_TTL_STEPS) continue;
+      if (task.claim?.startsWith(prefix)) {
+        const id = Number(task.claim.slice(prefix.length));
+        if (Number.isInteger(id)) taken.add(id);
+      }
+      if (task.target !== null && task.claim) taken.add(task.target);
+    } else {
+      if (other.order?.kind === "interact") taken.add(other.order.target);
+      if (other.action?.targetId !== null && other.action?.targetId !== undefined) {
+        taken.add(other.action.targetId);
+      }
+    }
+  }
+  return taken;
+}
+
 // Where the camp is: the nearest campfire (lit or dead), else the
 // island start. Guard stance keeps to it; fires are lit at it.
 export function campCentre(state: SimState, actor: ActorState): { x: number; y: number } {
@@ -148,6 +176,8 @@ export function targetFor(state: SimState, actor: ActorState, act: string, opts:
   const candidates = opts.near && opts.range !== undefined
     ? entitiesNear(state, kinds, opts.near.x, opts.near.y, opts.range)
     : entitiesOfKinds(state, kinds);
+  const claimed = !opts.together && GATHER_ACTS.includes(act)
+    ? claimedTargets(state, actor, act) : null;
   for (const entity of candidates) {
     if (act === "cook" || act === "stoke" || act === "boil") {
       if (!entity.lit) continue;
@@ -156,8 +186,7 @@ export function targetFor(state: SimState, actor: ActorState, act: string, opts:
     const stock = entity.stocks[act];
     if (stock && stockSpent(stock, act, state.step)) continue;
     if (opts.near && opts.range !== undefined && dist(opts.near, entity) > opts.range) continue;
-    const claim = `${act}:${entity.id}`;
-    if (!opts.together && GATHER_ACTS.includes(act) && claimTaken(state, actor, claim, entity.id)) continue;
+    if (claimed?.has(entity.id)) continue;
     const thinned = stock ? Math.max(0, 1 - stock.left / 6 - 0.5) * 4 : 0;
     const score = dist(actor, entity) + thinned;
     if (score < bestScore) { bestScore = score; best = entity; }
