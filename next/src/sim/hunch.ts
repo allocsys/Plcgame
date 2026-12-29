@@ -5,11 +5,12 @@
 import { GATED_RECIPES, closeness, discoversUnaided, eraReached, gatedDef, prerequisiteKnown, waitedDays } from "../rules/hunch.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import type { SimEvent } from "./events.ts";
+import { hostOf } from "./colony-roster.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 // Why this recipe is out of reach for him, or null when it is not.
 export function notThoughtOf(state: SimState, actor: ActorState, recipe: string): string | null {
-  if (!state.heroAuto || actor.id !== state.actors[0]?.id) return null;
+  if (!state.heroAuto || actor.id !== hostOf(state)?.id) return null;
   const def = gatedDef(recipe);
   if (!def || actor.mind.known.includes(recipe)) return null;
   return `You have not thought how to make a ${def.label} yet.`;
