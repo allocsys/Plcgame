@@ -10,6 +10,7 @@ import {
 } from "./colony-roster.ts";
 import { alarmOn, colonyNoise, openGates, watchers } from "./colony-defence.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 export * from "./colony-roster.ts";
 
@@ -35,7 +36,7 @@ export interface ColonyAlertBoard {
 export function colonyDanger(state: SimState): boolean {
   if (!colonyOn(state)) return false;
   const folks = colonists(state);
-  return state.entities.some((e) => e.kind === "predator" &&
+  return entitiesOfKind(state, "predator").some((e) =>
     e.animalMode !== "flee" &&
     folks.some((a) => Math.hypot(a.x - e.x, a.y - e.y) <= 8));
 }
@@ -137,7 +138,7 @@ export function colonyAlerts(state: SimState): ColonyAlertBoard {
         message: `${folks.length} colonists, ${places} bed place(s) — ${rough.name} sleeps rough.`,
         ...at(rough) });
     }
-    const lit = state.entities.filter((e) => e.kind === "campfire" && e.lit);
+    const lit = entitiesOfKind(state, "campfire").filter((e) => e.lit);
     const fuel = lit.reduce((n, e) => n + e.fuelSteps, 0);
     const nightSteps = (24 - w.nightFrom) * 750;
     if (!lit.length || fuel < nightSteps) {
