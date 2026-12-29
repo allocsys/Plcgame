@@ -413,7 +413,7 @@ landing to Joe. Phone verdict still gates feel/visual calls.
   + daimon twist (candidates from E-4 research; pick by fit,
   cheap to test, phone-readable). Each: sim + UI + alerts explain
   it + tests + balance numbers.
-- [ ] **E-3 Graphics + animation:** improved/extended/new art and
+- [x] **E-3 Graphics + animation (beta patch, phone verdict pending):** host lagging shadow + possession grammar (gold host ring, violet daimon ring/motes), noise rings from colonyNoise, night light pools + brightness floor (alpha 0.82), icon thought bubbles, bolder walk bob/lean, roof fade for buildings. Reserved info colours in render/e3-fx.ts; animations always on. Original: improved/extended/new art and
   animation (people, work, night, weather, buildings, daimon
   effects). Bold over polish; reads at phone size; animations
   Always on. Check mocks before presenting; phone verdict gates.

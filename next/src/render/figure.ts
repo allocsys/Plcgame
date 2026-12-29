@@ -18,10 +18,10 @@ export type HeroPose = PoseName;
 export function poseOf(pose: HeroPose, t: number): PoseNumbers {
   if (pose !== "walk" && pose !== "idle") return workNumbers(pose, t);
   if (pose === "walk") {
-    const swing = Math.sin(t * 9) * 2.6;
+    const swing = Math.sin(t * 9) * 3.3;
     return {
-      bob: Math.abs(Math.sin(t * 9)) * 1.5,
-      lean: 0,
+      bob: Math.abs(Math.sin(t * 9)) * 2.3,
+      lean: Math.sin(t * 9) * 0.9,
       swing,
       handL: [-4.7, -4.9 - swing * 0.55],
       handR: [4.7, -4.9 + swing * 0.55],
