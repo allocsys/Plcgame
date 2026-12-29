@@ -6,10 +6,8 @@ import { makeEntity } from "../../src/sim/state.ts";
 import { validateAction } from "../../src/sim/validate.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
-function setup(newPlay: boolean) {
+function setup() {
   const state = createIslandState(7);
-  state.newPlay = newPlay;
-  state.heroAuto = false;
   const hero = state.actors[0]!;
   hero.inv = { wood: 9, stones: 9 };
   hero.stacks = [];
@@ -23,8 +21,8 @@ function setup(newPlay: boolean) {
   return { state, hero, make, stand };
 }
 
-test("in new play, standing by a workbench once teaches its recipes for good", () => {
-  const { state, make, stand } = setup(true);
+test("standing by a workbench once teaches its recipes for good", () => {
+  const { state, make, stand } = setup();
   assert.match(make() ?? "", /workbench/);
   stand();
   assert.equal(state.learnedTier, 1);
@@ -34,9 +32,3 @@ test("in new play, standing by a workbench once teaches its recipes for good", (
   assert.equal(loaded.state.learnedTier, 1);
 });
 
-test("the old play still needs the workbench beside him", () => {
-  const { state, make, stand } = setup(false);
-  stand();
-  assert.equal(state.learnedTier, undefined);
-  assert.match(make() ?? "", /workbench/);
-});
