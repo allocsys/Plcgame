@@ -14,7 +14,8 @@
     "boundary": "node scripts/check.mjs",
     "perf": "node scripts/perf.mjs",
     "check": "npm run typecheck && npm run test && npm run boundary",
-    "balance": "node --experimental-strip-types tools/balance-run.ts"
+    "balance": "node --experimental-strip-types tools/balance-run.ts",
+    "smoke:colony": "node scripts/colony-smoke.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "9.0.0",
