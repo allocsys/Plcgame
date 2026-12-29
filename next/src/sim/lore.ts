@@ -10,6 +10,7 @@ import { knowing, loreName, reveal, sight, BUILDING_OF_WORK, BUILT_ACTS, WORK_AC
 import type { Knowing } from "../rules/lore.ts";
 import { TOOL_FOR, toolKnown } from "../rules/tools.ts";
 import { buildingNear } from "./camp.ts";
+import { hostOf } from "./colony-roster.ts";
 import type { SimEvent } from "./events.ts";
 import type { SimState } from "./state.ts";
 
@@ -18,7 +19,7 @@ function mark(seen: Map<string, number>, id: string, weight: number): void {
 }
 
 export function updateLore(state: SimState, events: SimEvent[]): void {
-  const host = state.actors[0];
+  const host = hostOf(state);
   if (!host || host.dead || state.parasite.adrift) return;
   const seen = new Map<string, number>();
   for (const e of events) {
