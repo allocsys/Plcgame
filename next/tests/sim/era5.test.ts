@@ -1,7 +1,7 @@
 // ERA-5 (plan.md 17): what the second era changes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PARTY_CAP, arrivalChance } from "../../src/rules/companions.ts";
+import { arrivalChance } from "../../src/rules/companions.ts";
 import { eraArrivalShare, fadedTaint } from "../../src/rules/era.ts";
 import { GATED, eraReached, plantable } from "../../src/rules/hunch.ts";
 import { HOE_BONUS, PLOUGH_BONUS } from "../../src/rules/buildings.ts";
@@ -39,9 +39,8 @@ test("he does not think of the plough unaided before the era", () => {
 test("more neighbours come in the second era", () => {
   assert.equal(eraArrivalShare(0), 1);
   assert.ok(eraArrivalShare(1) > 1);
-  assert.equal(arrivalChance("neighbour", 1, false, 1), arrivalChance("neighbour", 1, false) * eraArrivalShare(1));
-  assert.equal(arrivalChance("neighbour", PARTY_CAP, false, 1), arrivalChance("neighbour", PARTY_CAP, false) * eraArrivalShare(1));
-  assert.equal(arrivalChance("neighbour", 1, true, 1), 0);
+  assert.equal(arrivalChance("neighbour", false, 1), arrivalChance("neighbour", false) * eraArrivalShare(1));
+  assert.equal(arrivalChance("neighbour", true, 1), 0);
 });
 
 test("a new era halves the taint the voice carries", () => {
