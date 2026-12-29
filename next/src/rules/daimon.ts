@@ -113,7 +113,12 @@ export const RITE_DAYS = 7;
 export const RITE_REACH = 2;
 
 export type DaimonAnswer = "truth" | "lie" | "silence";
-export interface Witness { signs: number; told?: boolean }
+// signs: odd things seen (fades daily). mundane/uncanny: E-2
+// belief counters (rules/belief.ts); absent in old saves.
+export interface Witness {
+  signs: number; told?: boolean;
+  mundane?: number; uncanny?: number; gossipDay?: number;
+}
 
 export interface Daimon {
   hold: number; // 0..100; strain is on the host's mind
