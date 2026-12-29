@@ -261,3 +261,47 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
 .colony-pick.active {
   background: var(--lamp); border-color: var(--lamp); color: #241a05;
 }
+
+/* Colony C-6 prep: onboarding card/hints, locked panels, empties. */
+.colony-onboard {
+  position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+  width: min(92vw, 380px); padding: 16px; border-radius: 18px;
+  background: rgb(12 20 16 / 0.97); color: var(--ink);
+  border: 1px solid var(--lamp); box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  font: 500 15px var(--ui);
+}
+.colony-onboard[hidden] { display: none; }
+.colony-onboard.opening {
+  top: 50%; transform: translate(-50%, -50%); text-align: left;
+}
+.colony-onboard.hint {
+  bottom: calc(env(safe-area-inset-bottom) + 190px);
+}
+.colony-onboard-title { display: block; font: 700 20px var(--serif); }
+.colony-onboard-body { margin: 8px 0 0; color: var(--mute); line-height: 1.45; }
+.colony-onboard-actions {
+  display: flex; gap: 8px; align-items: center; margin-top: 14px;
+}
+.colony-onboard-cta {
+  flex: 1; min-height: 48px; padding: 0 16px; border-radius: 99px;
+  border: 1px solid var(--lamp); background: var(--lamp); color: #241a05;
+  font: 800 15px var(--ui); touch-action: manipulation;
+}
+.colony-onboard-skip {
+  min-height: 48px; padding: 0 14px; border-radius: 99px;
+  border: 1px solid rgb(255 255 255 / 0.25); background: transparent;
+  color: var(--mute); font: 700 14px var(--ui); touch-action: manipulation;
+}
+.colony-cards.gated { opacity: 0.45; pointer-events: none; }
+.colony-tasks-tab.gated { opacity: 0.55; border-style: dashed; }
+.colony-empty {
+  margin: 4px 0 10px; padding: 10px 12px; border-radius: 14px;
+  border: 1px dashed rgb(255 255 255 / 0.3); color: var(--mute);
+  line-height: 1.45;
+}
+.colony-alerts-empty {
+  margin: 0; padding: 6px 12px; border-radius: 99px;
+  background: var(--glass); color: var(--mute);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  font: 600 13px var(--ui);
+}
