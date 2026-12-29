@@ -18,6 +18,8 @@ export interface MenuCallbacks {
   prefRows?(): { text: string; flip(): void }[];
   soundMuted?(): boolean;
   onMute?(muted: boolean): void;
+  colony?(): boolean;
+  onColony?(on: boolean): void;
   directorConfig(): DirectorConfig;
   onDirectorConfig(config: DirectorConfig): void;
 }
@@ -73,6 +75,14 @@ export function renderMenuSheet(
     soundRow.append(el("span", "hud-row-main", muted ? "Sound is off" : "Sound is on"),
       rowButton(muted ? "Unmute" : "Mute", () => cb.onMute?.(!muted)));
     body.append(soundRow);
+  }
+  if (cb.onColony) {
+    const on = cb.colony?.() === true;
+    const row = el("div", "hud-row");
+    row.append(el("span", "hud-row-main",
+      on ? "Colony mode is on (camera + inspector)" : "Colony mode is off (direct control)"),
+      rowButton(on ? "Turn off" : "Turn on", () => cb.onColony?.(!on)));
+    body.append(row);
   }
   for (const pref of cb.prefRows?.() ?? []) {
     const row = el("div", "hud-row");

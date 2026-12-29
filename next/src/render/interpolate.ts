@@ -50,3 +50,16 @@ export function interpolateActor(
     moving,
   };
 }
+
+// Refresh the previous-frame snapshot map from live actor positions.
+export function snapshotActors(
+  actors: Iterable<{ id: number; x: number; y: number; facing: number }>,
+  snap: Record<number, ActorSnapshot>,
+): Record<number, ActorSnapshot> {
+  for (const actor of actors) {
+    const existing = snap[actor.id];
+    if (existing) { existing.x = actor.x; existing.y = actor.y; existing.facing = actor.facing; }
+    else snap[actor.id] = { x: actor.x, y: actor.y, facing: actor.facing };
+  }
+  return snap;
+}
