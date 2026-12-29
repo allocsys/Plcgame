@@ -9,6 +9,7 @@ import { itemDef } from "../rules/items.ts";
 import { ticksToSteps } from "../rules/time-scale.ts";
 import { wxAtStep } from "../rules/weather.ts";
 import { buildingNear } from "./camp.ts";
+import { entitiesOfKind } from "./spatial.ts";
 import { tileCodeAt } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import type { SimState } from "./state.ts";
@@ -20,9 +21,9 @@ const note = (events: SimEvent[], text: string): void => {
 export function updateDrying(state: SimState, events: SimEvent[]): void {
   const wx = wxAtStep(state.seed, state.step);
   const sunny = ["clear", "calm", "heat"].includes(wx.code);
-  for (const rack of state.entities) {
-    if (rack.kind !== "rack" || !rack.drying.length) continue;
-    const smoke = state.entities.some((e) => e.kind === "campfire" && e.lit &&
+  for (const rack of entitiesOfKind(state, "rack")) {
+    if (!rack.drying.length) continue;
+    const smoke = entitiesOfKind(state, "campfire").some((e) => e.lit &&
       Math.abs(Math.floor(e.x) - Math.floor(rack.x)) +
       Math.abs(Math.floor(e.y) - Math.floor(rack.y)) <= 1);
     const firepit = buildingNear(state, "firepit", rack.x, rack.y, 1.6) !== null;
