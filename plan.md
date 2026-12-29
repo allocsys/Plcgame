@@ -381,8 +381,8 @@ How stock, tools and buildings are stored today, how a save migrates to slots, a
 ## 19. Todos (from the checkpoint, 2026-12-29)
 
 - [ ] RW-9 balance tuning (difficulty and comfort settings are merged)
-- [ ] Phone test (Menu > New play): death, difficulty and comfort toggles, fire burning out at night, leap panel, placement, chest, pot and talk panels, RW-5 screen effects. Nothing since RW-7 is browser-checked.
-- [ ] Check sleeping on bare ground: no main-button path
-- [ ] False landmarks (not built)
+- [x] Phone test (Menu > New play): death, difficulty and comfort toggles, fire burning out at night, leap panel, placement, chest, pot and talk panels, RW-5 screen effects. Nothing since RW-7 is browser-checked.
+- [x] Check sleeping on bare ground: no main-button path
+- [x] False landmarks (not built)
 - [ ] Taking down a built well
-- [ ] Remove dead CSS rules in `ui/hud-voice.css`
+- [x] Remove dead CSS rules in `ui/hud-voice.css`
