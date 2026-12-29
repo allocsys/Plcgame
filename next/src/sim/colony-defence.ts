@@ -90,7 +90,10 @@ export function raiseAlarm( state: SimState, events: SimEvent[], why: string,
   }
   if (fresh) {
     const watcher = watchers(state)[0];
-    events.push({ type: "note", actor: watcher?.id ?? colonists(state)[0]?.id ?? null, text: `Alarm: ${why}. The early risers are up.` });
+    // E-1: with no threshold sleeper nobody woke; say so.
+    events.push({ type: "note", actor: watcher?.id ?? colonists(state)[0]?.id ?? null,
+      text: `Alarm: ${why}. ${woke ? "The early risers are up."
+        : "No early riser to wake — set a threshold sleeper."}` });
   }
   return woke;
 }

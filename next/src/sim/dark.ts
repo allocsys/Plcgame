@@ -45,20 +45,32 @@ function tear(
 
 function updateColonyDark(state: SimState, events: SimEvent[]): void {
   const out = colonists(state).filter((a) => exposed(state, a));
+  for (const a of state.actors) {
+    if (!out.includes(a)) delete a.darkSinceStep;
+  }
   if (!out.length) { delete state.darkSteps; return; }
+  // E-1: the shared counter tore a late joiner on their first
+  // step out, with no warning. Cadence/rotation stay shared
+  // (per-person cadence concentrated tears and killed hosts in
+  // the manager sweep); a fresh joiner is warned and exempt
+  // from a tear until their own grace has run.
+  const fresh = out.filter((a) => a.darkSinceStep === undefined);
+  for (const a of fresh) a.darkSinceStep = state.step;
   const steps = (state.darkSteps ?? 0) + 1;
   state.darkSteps = steps;
-  if (steps === 1) {
-    for (const a of out) if (!lighting(a)) wakeForDanger(state, a.id, events);
-    const first = out[0] as ActorState;
+  if (fresh.length) {
+    for (const a of fresh) if (!lighting(a)) wakeForDanger(state, a.id, events);
+    const first = fresh[0] as ActorState;
     events.push({ type: "note", actor: first.id,
       text: `It is pitch dark and something is moving close to ${first.name}. Get to a light, now!` });
-    return;
   }
-  if ((steps - 1) % DARK_GRACE_STEPS !== 0) return;
+  if (steps === 1 || (steps - 1) % DARK_GRACE_STEPS !== 0) return;
   const colony = state.colony as NonNullable<SimState["colony"]>;
   colony.defence ??= { alarmUntilStep: 0, darkHits: 0 };
   const victim = out[colony.defence.darkHits % out.length] as ActorState;
+  if (state.step - (victim.darkSinceStep ?? state.step) < DARK_GRACE_STEPS) {
+    return; // their grace; the turn stays theirs next interval
+  }
   colony.defence.darkHits += 1;
   if (!lighting(victim)) wakeForDanger(state, victim.id, events);
   const guarded = watchers(state).some((a) => a.id !== victim.id);
@@ -72,6 +84,7 @@ export function updateDark(state: SimState, events: SimEvent[]): void {
   if (!state.newPlay || !isNightAtStep(state.step) ||
       state.daimon?.night !== undefined) {
     delete state.darkSteps;
+    for (const a of state.actors) delete a.darkSinceStep;
     return;
   }
   if (colonyOn(state)) { updateColonyDark(state, events); return; }

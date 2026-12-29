@@ -65,8 +65,10 @@ export function pinColonyOrder(
   return addColonyTask(state, act, 999, { pinnedTo: actor, target });
 }
 
-// Stock target: keep `target` of `item` in party packs by doing
-// `act`; the row reads done and nobody pulls it once met.
+// Stock target: keep `target` of `item` in packs + storage by
+// doing `act`; the row reads done and nobody pulls it once met.
+// (E-1: stashing to a pit used to hide stock from the list, so
+// the row pulled forever and recruitment saw empty stores.)
 export function setStockTarget(
   state: SimState, act: string, item: string, target: number, priority = 5,
 ): ColonyTask {
@@ -78,7 +80,9 @@ export function setStockTarget(
 }
 
 export const stockOf = (state: SimState, item: string): number =>
-  livingParty(state).reduce((n, a) => n + countOf(a, item), 0);
+  livingParty(state).reduce((n, a) => n + countOf(a, item), 0) +
+  entitiesOfKind(state, "storage").reduce((n, e) =>
+    n + e.stored.reduce((m, s) => m + (s.item === item ? s.count : 0), 0), 0);
 
 const targetMet = (state: SimState, row: ColonyTask): boolean =>
   row.stockItem !== undefined && row.stockTarget !== undefined &&
@@ -105,24 +109,79 @@ const sortedTasks = (state: SimState): ColonyTask[] =>
   [...(state.colony?.tasks ?? [])].sort((a, b) =>
     b.priority - a.priority || a.id - b.id);
 
+// Why an unpinned row is standing by design (mirrors the pull
+// conditions), or null when it should be pulling. E-1: these
+// used to read plain "waiting" all night / with a fed fire.
+function standbyReason(
+  state: SimState, row: ColonyTask,
+): { glyph: "…" | "!"; reason: string } | null {
+  if (row.pinnedTo !== undefined) return null;
+  if (daylightAtStep(state.step) < 0.35 &&
+      !["fire", "stoke", "cook", "boil", "eat", "drink"].includes(row.act)) {
+    return { glyph: "…", reason: "waits for dawn" };
+  }
+  const lit = entitiesOfKind(state, "campfire").find((e) => e.lit);
+  if (row.act === "fire" && lit) {
+    return { glyph: "…", reason: "the fire is already lit" };
+  }
+  if (row.act === "stoke" && !lit) {
+    return { glyph: "!", reason: "no lit fire to stoke" };
+  }
+  if (row.act === "stoke" && lit && lit.fuelSteps > 6000) {
+    return { glyph: "…", reason: "the fire is fed" };
+  }
+  if (row.act === "cook" &&
+      !colonists(state).some((a) => rawCount(a) > 0)) {
+    return { glyph: "!", reason: "no raw food to cook" };
+  }
+  return null;
+}
+
 export function colonyRows(state: SimState): ColonyTask[] {
   const colony = state.colony;
   if (!colony) return [];
   const rows = sortedTasks(state);
+  const folks = colonists(state);
   for (const row of rows) {
+    // A claim by the dead/gone/taskless is stale, not under way.
+    if (row.claimedBy !== null &&
+        !folks.some((a) => a.id === row.claimedBy && a.task)) {
+      row.claimedBy = null;
+    }
     if (targetMet(state, row)) {
       row.glyph = "✓"; row.reason = `${row.stockItem} stock met`;
-    } else if (row.claimedBy !== null &&
-        colonists(state).some((a) => a.id === row.claimedBy && a.task)) {
+      continue;
+    }
+    if (row.claimedBy !== null) {
       row.glyph = "…"; row.reason = "under way";
-    } else if (colonists(state).some((a) =>
-        (row.pinnedTo === undefined || row.pinnedTo === a.id) &&
-        !refusalReason(a) &&
+      continue;
+    }
+    const standby = standbyReason(state, row);
+    if (standby) { row.glyph = standby.glyph; row.reason = standby.reason; continue; }
+    const pool = row.pinnedTo === undefined ? folks
+      : folks.filter((a) => a.id === row.pinnedTo);
+    if (row.pinnedTo !== undefined && !pool.length) {
+      const gone = state.actors.find((a) => a.id === row.pinnedTo);
+      row.glyph = "!";
+      row.reason = gone ? `pinned to ${gone.name}, who is gone`
+        : "pinned to someone who is gone";
+      continue;
+    }
+    if (pool.some((a) => !a.asleep && !refusalReason(a) &&
         jobForAct(state, a, row.act, LIST_SCORE, "", row))) {
       row.glyph = "…"; row.reason = "waiting";
+      continue;
+    }
+    row.glyph = "!";
+    const awake = pool.filter((a) => !a.asleep);
+    if (!awake.length) {
+      row.reason = row.pinnedTo === undefined ? "everyone is asleep"
+        : `${pool[0]?.name} is asleep`;
     } else {
-      row.glyph = "!";
-      row.reason = row.refusals.at(-1)?.reason ?? "nobody can do this here";
+      const refusing = awake.find((a) => refusalReason(a));
+      row.reason = refusing
+        ? `${refusing.name}: ${refusalReason(refusing)}`
+        : "nobody can do this here";
     }
   }
   return rows;
@@ -170,16 +229,35 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[])
   if (!Array.isArray(c.tasks)) return undefined;
   const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
   c.enabled = c.enabled === true;
-  if (!num(c.cap)) c.cap = COLONY_CAP;
+  // E-1: junk cap/ids/claims used to survive cleaning (cap 99
+  // broke the cap-6 colonist slice; duplicate ids broke remove).
+  c.cap = num(c.cap) ? Math.min(COLONY_CAP, Math.max(1, Math.floor(c.cap)))
+    : COLONY_CAP;
   if (!num(c.hostId) || (actorIds && !actorIds.includes(c.hostId))) c.hostId = hostId;
   c.targets = Object.fromEntries(Object.entries(c.targets ?? {})
-    .filter(([, v]) => num(v))) as Record<string, number>;
+    .filter(([, v]) => num(v) && v >= 0)) as Record<string, number>;
   c.tasks = c.tasks.filter((t) => t && typeof t.act === "string" && num(t.priority));
+  const seenIds = new Set<number>();
+  let maxId = 0;
   for (const t of c.tasks) {
-    if (!Array.isArray(t.refusals)) t.refusals = [];
-    if (!num(t.claimedBy)) t.claimedBy = null;
+    if (!num(t.id) || seenIds.has(t.id)) t.id = ++maxId;
+    seenIds.add(t.id);
+    maxId = Math.max(maxId, t.id);
+    t.refusals = (Array.isArray(t.refusals) ? t.refusals : [])
+      .filter((r) => r && num(r.actor) && typeof r.reason === "string" &&
+        num(r.step)).slice(-12);
+    if (!num(t.claimedBy) || (actorIds && !actorIds.includes(t.claimedBy))) {
+      t.claimedBy = null;
+    }
+    if (t.pinnedTo !== undefined &&
+        (!num(t.pinnedTo) || (actorIds && !actorIds.includes(t.pinnedTo)))) {
+      delete t.pinnedTo;
+    }
+    if (t.stockTarget !== undefined &&
+        (!num(t.stockTarget) || t.stockTarget < 0)) delete t.stockTarget;
+    if (t.target !== undefined && !num(t.target)) delete t.target;
   }
-  if (!num(c.nextTaskId)) c.nextTaskId = c.tasks.length + 1;
+  if (!num(c.nextTaskId) || c.nextTaskId <= maxId) c.nextTaskId = maxId + 1;
   // C-3 roster: keep only known presets; junk/absent = dusk.
   c.roster = Object.fromEntries(Object.entries(c.roster ?? {})
     .filter(([, v]) => v === "dusk" || v === "watch" || v === "threshold"));
@@ -203,7 +281,7 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[])
 // The next list job for one colonist, or null. Records refusals
 // and claims; pinned rows score as orders, list rows under them.
 export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
-  if (!colonyOn(state)) return null;
+  if (!colonyOn(state) || actor.asleep || actor.dead) return null;
   if (!colonists(state).some((a) => a.id === actor.id)) return null;
   // Sorted rows directly: colonyRows probes every row for every
   // colonist (UI glyphs); a pull only probes for this actor.
@@ -215,7 +293,11 @@ export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
     if (refusedRecently(state, row, actor)) continue;
     const no = refusalReason(actor);
     if (no) {
+      // One entry per person, capped: refusals are an explanation,
+      // not a log that grows for the whole save (E-1).
+      row.refusals = row.refusals.filter((r) => r.actor !== actor.id);
       row.refusals.push({ actor: actor.id, reason: no, step: state.step });
+      row.refusals = row.refusals.slice(-12);
       continue;
     }
     // Standing fire rows are conditional: a lit, fed fire or an
