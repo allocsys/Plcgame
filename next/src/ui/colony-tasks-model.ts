@@ -26,6 +26,7 @@ const ACT_ICONS: Record<string, string> = {
   hearth: "🔥", shelter: "🛖", storage: "🕳️", firepit: "🔥",
   lookout: "🗼", garden: "🌱", bench: "🛠️", kiln: "🏺",
   wellhouse: "🪣", rack: "🐟", repair: "🧵",
+  wall: "🧱", gate: "🚪", closegate: "🚪",
 };
 export const actIcon = (act: string): string => ACT_ICONS[act] ?? "•";
 
@@ -69,7 +70,8 @@ export function rowTitle(state: SimState, row: ColonyTask): string {
     return `Keep ${itemDef(row.stockItem)?.name.toLowerCase() ?? row.stockItem} stocked`;
   }
   const verb = TASK_VERBS.find((v) => v.act === row.act);
-  const base = verb?.label ?? taskLabel(row.act);
+  const base = verb?.label
+    ?? (row.act === "closegate" ? "Close the gate" : taskLabel(row.act));
   return base[0]?.toUpperCase() + base.slice(1);
 }
 
