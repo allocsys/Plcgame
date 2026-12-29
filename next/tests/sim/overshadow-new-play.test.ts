@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import type { ActorState } from "../../src/sim/state.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
-test("new play: a carrier is taken, watchers get a sign, and he comes to", () => {
+test("begun colony: a carrier is taken, watchers get a sign, and he comes to", () => {
   const state = createState(5);
+  startColony(state);
   const hero = state.actors[0] as ActorState;
   step(state, [
     { kind: "recruit", actor: hero.id, candidate: 0 },
     { kind: "recruit", actor: hero.id, candidate: 1 },
   ]);
-  enterNewPlay(state);
   const [man, watcher] = state.actors.slice(1) as [ActorState, ActorState];
   for (const mate of [man, watcher]) { mate.x = hero.x + 1; mate.y = hero.y; }
   man.mind.infection.stage = "carrier";
