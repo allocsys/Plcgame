@@ -1,15 +1,14 @@
-// Night is dark in new play (plan.md 18, RW-2c): a hero with no light
-// gets a warning, then is attacked every few seconds until he reaches
-// one. A lit fire, a burning torch or a hut is safe. Colony (C-5):
-// the dark hunts the household -- any colonist out of the light is
-// exposed, attacks rotate through the exposed, and an awake watcher
-// halves the tear and raises the alarm.
+// Night is dark (plan.md 18, RW-2c; C-5): the dark hunts the
+// household -- any colonist out of the light is exposed, attacks
+// rotate through the exposed, and an awake watcher halves the
+// tear and raises the alarm. A lit fire, a burning torch or a
+// hut is safe.
 import { hardness } from "./hardness.ts";
 import { STEP_HZ } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import { coverFor } from "./camp.ts";
 import { raiseAlarm, watchers } from "./colony-defence.ts";
-import { attritionGuardOn, colonyOn, colonists } from "./colony-roster.ts";
+import { attritionGuardOn, colonyBegun, colonists } from "./colony-roster.ts";
 import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { wakeForDanger } from "./sleep.ts";
@@ -19,10 +18,9 @@ export const DARK_GRACE_STEPS = 5 * STEP_HZ;
 export const DARK_SHARE = 0.15; // of full health per attack (RW-9: time to reach a light)
 
 export function inLight(state: SimState, actor: ActorState): boolean {
-  // Colony: the household hearth lights its circle (3 tiles);
-  // direct keeps the hero's arm's-reach fire.
+  // The household hearth lights its circle (3 tiles).
   return actor.torchUntilStep > state.step ||
-    nearLitFire(state, actor.x, actor.y, colonyOn(state) ? 3 : undefined) !== null ||
+    nearLitFire(state, actor.x, actor.y, 3) !== null ||
     coverFor(state, actor).hut;
 }
 const lighting = (a: ActorState): boolean =>
@@ -38,12 +36,10 @@ function tear(
   if (victim.injury < 1) victim.injury = 1; // torn, not bleeding out
   if (victim.needs.hp <= 0) victim.deathCause = "dark";
   events.push({ type: "note", actor: victim.id,
-    text: colonyOn(state)
-      ? `Something in the dark tears at ${victim.name}. They need light.`
-      : "Something in the dark tears at you. You need light." });
+    text: `Something in the dark tears at ${victim.name}. They need light.` });
 }
 
-function updateColonyDark(state: SimState, events: SimEvent[]): void {
+function updateHouseholdDark(state: SimState, events: SimEvent[]): void {
   const out = colonists(state).filter((a) => exposed(state, a));
   for (const a of state.actors) {
     if (!out.includes(a)) delete a.darkSinceStep;
@@ -65,7 +61,7 @@ function updateColonyDark(state: SimState, events: SimEvent[]): void {
       text: `It is pitch dark and something is moving close to ${first.name}. Get to a light, now!` });
   }
   if (steps === 1 || (steps - 1) % DARK_GRACE_STEPS !== 0) return;
-  const colony = state.colony as NonNullable<SimState["colony"]>;
+  const colony = state.colony;
   colony.defence ??= { alarmUntilStep: 0, darkHits: 0 };
   const victim = out[colony.defence.darkHits % out.length] as ActorState;
   if (state.step - (victim.darkSinceStep ?? state.step) < DARK_GRACE_STEPS) {
@@ -81,29 +77,10 @@ function updateColonyDark(state: SimState, events: SimEvent[]): void {
 }
 
 export function updateDark(state: SimState, events: SimEvent[]): void {
-  if (!state.newPlay || !isNightAtStep(state.step) ||
-      state.daimon?.night !== undefined) {
+  if (!colonyBegun(state) || !isNightAtStep(state.step) || state.daimon?.night !== undefined) {
     delete state.darkSteps;
     for (const a of state.actors) delete a.darkSinceStep;
     return;
   }
-  if (colonyOn(state)) { updateColonyDark(state, events); return; }
-  const hero = state.actors[0];
-  if (!hero || hero.dead || !exposed(state, hero)) {
-    delete state.darkSteps;
-    return;
-  }
-  // Making a light is never cut short: it takes longer than the grace,
-  // so an interrupted hero could never get one going again.
-  const steps = (state.darkSteps ?? 0) + 1;
-  state.darkSteps = steps;
-  if (steps === 1) {
-    if (!lighting(hero)) wakeForDanger(state, hero.id, events);
-    events.push({ type: "note", actor: hero.id,
-      text: "It is pitch dark and something is moving close. Get to a light, now!" });
-    return;
-  }
-  if ((steps - 1) % DARK_GRACE_STEPS !== 0) return;
-  if (!lighting(hero)) wakeForDanger(state, hero.id, events);
-  tear(state, hero, events, DARK_SHARE);
+  updateHouseholdDark(state, events);
 }
