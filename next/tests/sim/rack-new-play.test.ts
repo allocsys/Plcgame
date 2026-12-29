@@ -6,10 +6,9 @@ import { placeReason } from "../../src/sim/place.ts";
 import { step } from "../../src/sim/step.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 
-test("new play: place a rack, hang food with the main button, collect it dried", () => {
+test("place a rack, hang food with the main button, collect it dried", () => {
   const state = createIslandState(7);
-  state.newPlay = true;
-  state.heroAuto = false;
+  state.actors[0]!.decideStep = Number.MAX_SAFE_INTEGER;
   const hero = state.actors[0]!;
   hero.inv = { wood: 20, fish: 2 };
   hero.stacks = [];
