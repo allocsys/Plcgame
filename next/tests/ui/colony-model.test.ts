@@ -72,3 +72,32 @@ test("thing inspector alone: host is the assignee, pins still offered", () => {
   assert.ok(inspector?.verbs.some((v) => v.route === "pin" && v.action === "chop"));
   assert.match(inspector?.subtitle ?? "", new RegExp(state.actors[0]?.name ?? ""));
 });
+
+test("compact person: 4 need chips, carry/queue/stance pills, icon verbs", () => {
+  const { state, crew } = setup();
+  const a = crew[0] as ActorState;
+  a.needs.hunger = 5; a.inv.wood = 3;
+  a.queue = [{ kind: "rest" }];
+  const inspector = personInspector(state, a.id);
+  assert.equal(inspector?.chips.length, 4);
+  assert.ok(inspector?.chips.every((c) => c.icon && c.value >= 0));
+  assert.equal(inspector?.chips[0]?.low, true);
+  assert.ok(inspector?.pills.some((p) => p.includes("Wood ×3")));
+  assert.ok(inspector?.pills.some((p) => p.includes("rest")));
+  assert.ok(inspector?.pills.some((p) => p.startsWith("stance ")));
+  assert.ok(inspector?.verbs.every((v) => v.icon && !v.label.startsWith("Pin")));
+  const clear = inspector?.verbs.findIndex((v) => v.id === "clear") ?? -1;
+  assert.ok(clear > 0, "clear queue rides the verb row after pins");
+  assert.equal(inspector?.verbs[clear]?.label, "Clear queue");
+});
+
+test("compact thing: pills + nearest-hand subtitle, short icon verbs", () => {
+  const { state } = setup();
+  const chest = state.entities.find((e) => e.kind === "chest") ??
+    state.entities.find((e) => e.kind === "tree");
+  assert.ok(chest);
+  const inspector = thingInspector(state, chest.id);
+  assert.match(inspector?.subtitle ?? "", /nearest hand/);
+  assert.ok(inspector?.verbs.every((v) => v.icon && !v.label.startsWith("Pin")));
+  assert.ok((inspector?.verbs[0]?.label.length ?? 99) <= 14);
+});

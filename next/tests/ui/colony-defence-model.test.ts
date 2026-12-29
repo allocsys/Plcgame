@@ -59,7 +59,7 @@ test("inspector: open gate offers close pin, shut gate does not", () => {
   const { state } = fresh();
   const id = addGate(state, true);
   const open = thingInspector(state, id);
-  assert.match(open?.lines[0] ?? "", /OPEN/);
+  assert.match(open?.pills[0] ?? "", /OPEN/);
   const verb = open?.verbs.find((v) => v.action === "closegate");
   assert.equal(verb?.route, "pin");
   assert.equal(verb?.target, id);
@@ -68,7 +68,7 @@ test("inspector: open gate offers close pin, shut gate does not", () => {
   if (gate) gate.open = false;
   state.world.walls = { "10,10": "gate" };
   const shut = thingInspector(state, id);
-  assert.match(shut?.lines[0] ?? "", /Shut/);
+  assert.match(shut?.pills[0] ?? "", /shut/);
   assert.equal(shut?.verbs.some((v) => v.action === "closegate"), false);
 });
 
