@@ -12,6 +12,7 @@ import { START_PACK } from "../../src/rules/household.ts";
 import { cropOf, sowsGrain } from "../../src/sim/grain.ts";
 import { notThoughtOf } from "../../src/sim/hunch.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { allocateId, createVillageState, makeEntity } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
@@ -39,7 +40,7 @@ test("mill: gated after the hoe, late, one allowed", () => {
   assert.ok(discoversUnaided("mill", 0.2, (GATED.mill as { day: number }).day));
   assert.equal(BUILDINGS.mill?.max, 1);
   const state = createVillageState(3);
-  state.heroAuto = true;
+  startColony(state);
   const actor = hero(state);
   assert.ok(notThoughtOf(state, actor, "mill"), "gated for the voice's host");
 });
