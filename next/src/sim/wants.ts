@@ -9,6 +9,7 @@ import type { NudgeAct } from "../rules/mind.ts";
 import { LEAN_CEILING, adjustFit, drawWants, leanOf } from "../rules/wants.ts";
 import type { Want, WantAct } from "../rules/wants.ts";
 import { isNightAtStep } from "../rules/weather.ts";
+import { hostOf } from "./colony-roster.ts";
 import type { Job } from "./party-ai.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
@@ -37,7 +38,7 @@ export function wantActOf(state: SimState, act: NudgeAct): WantAct {
 
 // His own idea of a nudge, moved by his wants (the host only).
 export function wantFit(state: SimState, actor: ActorState, act: NudgeAct, fit: number): number {
-  if (actor.id !== state.actors[0]?.id) return fit;
+  if (actor.id !== hostOf(state)?.id) return fit;
   const wantAct = wantActOf(state, act);
   return adjustFit(wantsOf(actor), wantAct, fit);
 }

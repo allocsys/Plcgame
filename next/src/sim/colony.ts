@@ -6,7 +6,7 @@
 // per-person queue still beats both. Refusals are recorded on the
 // row with a reason. Flag off (or absent, old saves) = direct
 // mode untouched. Deterministic: no rng, no clock.
-import { countOf } from "./inventory.ts";
+import { countOf, rawCount } from "./inventory.ts";
 import { jobForAct, type Job } from "./party-ai.ts";
 import type {
   ActorId, ActorState, ColonyState, ColonyTask, SimState,
@@ -17,7 +17,13 @@ export const COLONY_CAP = 6;
 const REFUSAL_COOLDOWN = 600; // steps before the same person is asked again
 const LIST_SCORE = 90; // under queue/pinned 92 and urgent needs, over routine
 
-export { colonyOn, hostOf, isHost, rosterJob, rosterPhase } from "./colony-roster.ts";
+export { colonyOn, colonists, hostOf, isHost, rosterJob, rosterPhase } from "./colony-roster.ts";
+export { alarmOn, closeGate, colonyDefenceView, colonyNoise, defenceJob,
+  defenceShare, noiseOfAct, openGates, perimeterShut, raiseAlarm,
+  watchers, NOISE_BY_ACT, QUIET_ACTS } from "./colony-defence.ts";
+import { colonists } from "./colony-roster.ts";
+import { campHome } from "./colony-defence.ts";
+import { daylightAtStep } from "../rules/weather.ts";
 export { colonyHostView, feasibleTakeovers } from "./colony-host.ts";
 import { colonyOn } from "./colony-roster.ts";
 
@@ -31,10 +37,6 @@ export function startColony(state: SimState, hostId?: ActorId): ColonyState {
   };
   state.heroAuto = true;
   return state.colony;
-}
-
-export function colonists(state: SimState): ActorState[] {
-  return livingParty(state).slice(0, state.colony?.cap ?? COLONY_CAP);
 }
 
 function ensure(state: SimState): ColonyState {
@@ -98,11 +100,14 @@ const refusedRecently = (state: SimState, row: ColonyTask, actor: ActorState): b
 
 // Rows in pull order with glyph/reason refreshed (sim data for
 // Beta's list UI; probing feasibility is read-only jobForAct).
+const sortedTasks = (state: SimState): ColonyTask[] =>
+  [...(state.colony?.tasks ?? [])].sort((a, b) =>
+    b.priority - a.priority || a.id - b.id);
+
 export function colonyRows(state: SimState): ColonyTask[] {
   const colony = state.colony;
   if (!colony) return [];
-  const rows = [...colony.tasks].sort((a, b) =>
-    b.priority - a.priority || a.id - b.id);
+  const rows = sortedTasks(state);
   for (const row of rows) {
     if (targetMet(state, row)) {
       row.glyph = "✓"; row.reason = `${row.stockItem} stock met`;
@@ -178,6 +183,10 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[])
   c.roster = Object.fromEntries(Object.entries(c.roster ?? {})
     .filter(([, v]) => v === "dusk" || v === "watch" || v === "threshold"));
   if (!Object.keys(c.roster).length) delete c.roster;
+  // C-5 defence: junk/absent = no alarm, no dark hits yet.
+  if (!c.defence || !num(c.defence.alarmUntilStep) || !num(c.defence.darkHits)) {
+    delete c.defence;
+  }
   return c;
 }
 
@@ -186,7 +195,9 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[])
 export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
   if (!colonyOn(state)) return null;
   if (!colonists(state).some((a) => a.id === actor.id)) return null;
-  for (const row of colonyRows(state)) {
+  // Sorted rows directly: colonyRows probes every row for every
+  // colonist (UI glyphs); a pull only probes for this actor.
+  for (const row of sortedTasks(state)) {
     if (row.pinnedTo !== undefined && row.pinnedTo !== actor.id) continue;
     if (targetMet(state, row)) continue;
     if (row.claimedBy !== null && row.claimedBy !== actor.id &&
@@ -197,11 +208,22 @@ export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
       row.refusals.push({ actor: actor.id, reason: no, step: state.step });
       continue;
     }
+    // Standing fire rows are conditional: a lit, fed fire or an
+    // empty raw pack means nobody pulls (else goto-fire loops).
+    const lit = state.entities.find((e) => e.kind === "campfire" && e.lit);
+    // Night list: outdoor work waits for dawn (pinned orders and
+    // hearth work still pull); the dark hunts anyone out there.
+    if (!row.pinnedTo && daylightAtStep(state.step) < 0.35 &&
+        !["fire", "stoke", "cook", "boil", "eat", "drink"].includes(row.act)) continue;
+    if (!row.pinnedTo && ((row.act === "fire" && lit) ||
+        (row.act === "stoke" && (!lit || lit.fuelSteps > 6000)) ||
+        (row.act === "cook" && rawCount(actor) === 0))) continue;
     const pinned = row.pinnedTo === actor.id;
     const job = jobForAct(state, actor, row.act,
       pinned ? 92 : LIST_SCORE,
       pinned ? "as you asked" : "from the task list",
-      { target: row.target, item: row.item, ordered: pinned });
+      { target: row.target, item: row.item, ordered: pinned,
+        ...(pinned ? {} : { near: campHome(state), range: 14 }) });
     if (!job) { row.glyph = "!"; row.reason = "nobody can do this here"; continue; }
     row.claimedBy = actor.id;
     row.glyph = "…"; row.reason = "under way";

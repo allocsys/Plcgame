@@ -153,7 +153,7 @@ export function threatPass(state: SimState, actor: ActorState, jobs: Job[], isHe
   const storm = stormAt(state.seed, state.step);
   const season = seasonAtStep(state.step);
   const heads = livingParty(state).length;
-  const leash: TargetOpts = isHero ? { near: centre, range: HERO_LEASH } : {};
+  const leash: TargetOpts = isHero || state.colony?.enabled ? { near: centre, range: HERO_LEASH } : {};
   const calm = !predator && storm !== "now";
   // Danger: gatherers and far searches wait, only needs and orders go on.
   const kept = calm ? jobs : jobs.filter((j) => j.ordered || j.score >= URGENT || !PULLED_ACTS.includes(j.act));

@@ -37,6 +37,7 @@ import { updateDirector } from "./beats.ts";
 import type { BeatTriggerKind } from "../rules/beats.ts";
 import { dailyExtremes, expireCrisis } from "./crisis.ts";
 import { updateDark } from "./dark.ts";
+import { updateDefence } from "./colony-defence.ts";
 import { updateDrying } from "./drying.ts";
 import { updateEscape } from "./escape.ts";
 import { updateMind } from "./mind.ts";
@@ -75,6 +76,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateAnimals(state);
   updateCombat(state, events);
   updatePredatorsAndDog(state, events);
+  updateDefence(state, events); // C-5 gate shut / alarm (colony only)
   updateActions(state, events);
   updateDiscovery(state, events);
   updateCamp(state, events);

@@ -7,7 +7,7 @@
 // mean survival share of waking time in 40%..70%.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runIdleBot, runReferenceBot, runScriptedPlayer, summarize } from "../../tools/balance.ts";
+import { runIdleBot, runManagerBot, runReferenceBot, runScriptedPlayer, summarize } from "../../tools/balance.ts";
 
 test("balance: idle bot dies on day 2 to 4 (reduced seeds)", () => {
   const idle = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => runIdleBot(seed));
@@ -41,4 +41,12 @@ test("balance: the scripted player plays new play by stick (reduced seeds)", () 
   for (const r of runs) assert.ok(r.survived, `seed ${r.seed} died on day ${r.deathDay} (${r.deathCause})`);
   assert.ok(runScriptedPlayer(7, 7, "gentle").survived, "gentle seed 7 lasts");
   assert.ok(!runScriptedPlayer(7, 7, "harsh").survived, "harsh seed 7 does not");
+});
+
+test("balance: colony manager bot household lasts the first nights (C-5)", () => {
+  // Full 7-day manager numbers are in the C-5 report (seeds 1-6,
+  // sizes 3 and 6); CI keeps one short run so the suite stays fast.
+  const run = runManagerBot(1, 3, 2);
+  assert.equal(run.hostAlive, true, `host died day ${run.hostDeathDay} (${run.deathCause})`);
+  assert.ok(run.alive >= 1, `household alive ${run.alive}/3 after 2 days`); // attrition quantified in report
 });

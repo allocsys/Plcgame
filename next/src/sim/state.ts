@@ -219,6 +219,7 @@ export interface ColonyState {
   enabled: boolean; cap: number; hostId: ActorId;
   tasks: ColonyTask[]; targets: Record<string, number>; nextTaskId: number;
   roster?: Record<ActorId, NightPreset>; // C-3; absent = dusk for all
+  defence?: { alarmUntilStep: number; darkHits: number }; // C-5
 }
 
 export interface SimState {

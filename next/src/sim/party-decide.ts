@@ -32,7 +32,7 @@ import type { NeedClass } from "./party-split.ts";
 import { SPREAD_PENALTY, holdersOf } from "./party-split.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
 import { assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood, taskLabel } from "./party-ai.ts";
-import { colonyOn, colonists, pullColonyJob, rosterJob, rosterPhase } from "./colony.ts";
+import { colonyOn, colonists, defenceJob, pullColonyJob, rosterJob, rosterPhase } from "./colony.ts";
 import { takeoverOn } from "./daimon-state.ts"; // C-4 takeover stands decide down
 import type { ActorState, QueuedJob, SimState } from "./state.ts";
 import { companionsOf, heroOf, livingParty } from "./state.ts";
@@ -49,7 +49,6 @@ export const partyFood = (state: SimState): number =>
   livingParty(state).reduce(
     (n, a) => n + Object.keys(a.inv).reduce(
       (m, k) => m + (itemDef(k)?.eat ? countOf(a, k) : 0), 0), 0);
-
 // Ranked candidate jobs for one companion. Pure reading of state.
 export function candidates(state: SimState, actor: ActorState): Job[] {
   const hero = heroOf(state);
@@ -61,12 +60,11 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
   const add = (job: Job | null): void => { if (job) out.push(job); };
   const job = (act: string, score: number, reason: string, opts = {}): void =>
     add(jobForAct(state, actor, act, score, reason, opts));
-  const leash: TargetOpts = isHero ? { near: campCentre(state, actor), range: HERO_LEASH } : {};
+  const leash: TargetOpts = isHero || colonyOn(state) ? { near: campCentre(state, actor), range: HERO_LEASH } : {}; // C-5 colony leash
   const needs = actor.needs;
   const night = daylightAtStep(state.step) < 0.35;
   const fire = nearestLitFire(state, actor);
   const fireLow = fire !== null && fire.fuelSteps <= ticksToSteps(FIRE_LOW) + dist(actor, fire) * 12;
-
   // Others already on this need class: take it later (todo #15).
   const spread = (cls: NeedClass): number => SPREAD_PENALTY * holdersOf(state, actor, cls);
   const foodJob = (score: number, reason: string, opts = {}): void => {
@@ -81,10 +79,10 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     if (countOf(actor, "wood") >= WOOD.fire) job("fire", score, reason);
     else job("chop", score - 6, "firewood for the camp fire", leash);
   };
-
   // Urgent personal needs interrupt any stance between jobs.
   // Parched outranks any food job (its skill bonus once let fishing win to death).
-  if (needs.thirst < 50) job("drink", 120 - needs.thirst + (needs.thirst < 30 ? 60 : 0), "thirsty");
+  if (needs.thirst < 50) { const sc = 120 - needs.thirst + (needs.thirst < 30 ? 60 : 0);
+    job("drink", sc, "thirsty", leash); if (colonyOn(state)) job("drink", sc - 25, "thirsty, far water"); }
   if (needs.hunger < 50) {
     if (readyFood(actor)) job("eat", 118 - needs.hunger, "hungry");
     else if (rawCount(actor) > 0 && nearLitFire(state, actor.x, actor.y)) {
@@ -92,7 +90,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     } else if (rawCount(actor) > 0 && fire) {
       add({ act: "goto", score: 111 - needs.hunger, reason: "hungry, raw food to the fire", x: fire.x, y: fire.y });
     } else if (rawCount(actor) > 0) fireJob(111 - needs.hunger, "hungry, raw food needs a fire");
-    else foodJob(110 - needs.hunger, "hungry");
+    else foodJob(110 - needs.hunger, "hungry", leash);
   }
   if ((actor.injury > 0 || actor.illness > 0) && (countOf(actor, "herbs") > 0 || countOf(actor, "medicine") > 0)) {
     job("treat", 105 + Math.max(actor.injury, actor.illness) * 8, "hurt");
@@ -102,17 +100,17 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     const hurt = 100 + Math.max(actor.injury, actor.illness) * 4;
     job("forage", hurt, "ill, looking for herbs", { ...leash, kinds: ["swamp"] });
     job("forage", hurt - 2, "ill, looking for herbs", { ...leash, kinds: ["tree"] });
-    job("forage", hurt - 4, "ill, looking for herbs", { kinds: ["swamp"] });
+    if (!colonyOn(state)) job("forage", hurt - 4, "ill, looking for herbs", { kinds: ["swamp"] });
   }
   if (needs.energy < 32 && (needs.warmth > COLD_WAKE || nearLitFire(state, actor.x, actor.y))) add({ act: "sleep", score: 112 - needs.energy, reason: "worn out" });
-  const phase = rosterPhase(state, actor), roster = rosterJob(state, actor, fire !== null, fireLow); // C-3 roster
+  const phase = rosterPhase(state, actor), roster = rosterJob(state, actor, fire !== null, fireLow, fire?.fuelSteps); // C-3 roster
   if (roster) { if (roster.act === "sleep" || roster.act === "wait") add(roster); else job(roster.act, roster.score, roster.reason, leash); }
+  const defence = defenceJob(state, actor); if (defence) add(defence); // C-5 gate/home/watch
   if (needs.warmth < 42 && !nearLitFire(state, actor.x, actor.y)) {
     if (fire && dist(actor, fire) <= 8) {
       add({ act: "goto", score: 104 - needs.warmth, reason: "cold, the camp fire is near", x: fire.x, y: fire.y });
     } else fireJob(104 - needs.warmth, "cold");
   } else if (needs.warmth < WARMED && nearLitFire(state, actor.x, actor.y)) add({ act: "wait", score: 85, reason: "warming by the fire" });
-
   if (!isHero && actor.stance === "follow" && hero && !hero.dead) {
     const heroMoving = hero.order?.kind === "moveTo" || hero.order?.kind === "steer" ||
       (hero.order?.kind === "interact" && !hero.action);
@@ -219,7 +217,6 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
       "keeping the wood pile up", leash);
     add({ act: "wait", score: 10, reason: "nothing pressing" });
   }
-
   // One candidate per claim (the best-scoring), ranked.
   const byClaim = new Map<string, Job>();
   const tilted = rhythmPass(state, actor, isHero ? out : applyRoles(state, actor, out), isHero);
@@ -228,9 +225,11 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     const held = byClaim.get(key);
     if (!held || candidate.score > held.score) byClaim.set(key, candidate);
   }
-  return [...byClaim.values()].filter((j) => phase !== "watch" || j.act !== "sleep" || j.score >= 100).sort((a, b) => b.score - a.score || a.act.localeCompare(b.act)); // watch: no routine sleep
+  return [...byClaim.values()].filter((j) => (phase !== "watch" || j.act !== "sleep" || j.score >= 100) &&
+    !(colonyOn(state) && night && j.score < 100 && !j.ordered && // C-5 night: hearth/needs only
+      !["stoke", "fire", "chop", "goto", "wait", "cook", "eat", "drink", "treat", "sleep"].includes(j.act)),
+  ).sort((a, b) => b.score - a.score || a.act.localeCompare(b.act));
 }
-
 function queuedJob(state: SimState, actor: ActorState, entry: QueuedJob): Job | null {
   if (entry.kind === "rest") return { act: "sleep", score: ORDER_SCORE, reason: "resting as asked", ordered: true };
   if (entry.kind === "go") {
@@ -239,14 +238,12 @@ function queuedJob(state: SimState, actor: ActorState, entry: QueuedJob): Job | 
   return jobForAct(state, actor, entry.action, ORDER_SCORE, "as you asked",
     { target: entry.target, ordered: true });
 }
-
 // Decide an idle companion's next job. Urgent needs (above
 // ORDER_SCORE) go before the queue; the queue waits, unharmed.
 // An infeasible queued job is dropped with a note, the next tried.
 const FAIL_BACKOFF_STEPS = 600;
 const jobKey = (act: string, target: number | null | undefined): string =>
   `${act}:${target ?? ""}`;
-
 function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
   const ranked = candidates(state, actor).filter((candidate) =>
     candidate.act === "wait" ||
@@ -262,21 +259,23 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
       text: `${actor.name} can't do that here — skipping to the next job.` });
   }
   const best = ranked[0];
-  if (queued && (!best || best.score <= ORDER_SCORE)) {
+  const nightDefer = colonyOn(state) && daylightAtStep(state.step) < 0.35 && queued &&
+    !["stoke", "fire", "chop", "goto", "wait", "cook", "eat", "drink", "treat", "sleep"].includes(queued.act);
+  if (queued && !nightDefer && (!best || best.score <= ORDER_SCORE)) {
     actor.queue.shift();
     if (assignJob(state, actor, queued, events)) return;
     events.push({ type: "note", actor: actor.id,
       text: `${actor.name} can't get to that — dropping that job.` });
   }
   // Colony list (C-2): under urgent needs/queue, over routine; null when off.
-  const listed = !best || best.score <= 91 ? pullColonyJob(state, actor) : null;
+  const selfServe = best && best.score >= 65 && ["eat", "drink", "treat", "fire", "stoke", "cook"].includes(best.act);
+  const listed = !selfServe && (!best || best.score <= 91) ? pullColonyJob(state, actor) : null;
   if (listed && assignJob(state, actor, listed, events)) return;
   for (const candidate of ranked) {
     if (assignJob(state, actor, candidate, events)) return;
   }
   assignJob(state, actor, { act: "wait", score: 0, reason: "nothing pressing" }, events);
 }
-
 // Hero autonomy: true when the hero is on his own this step, so the
 // loop below treats him like a Work companion. While he has an order,
 // action or sleep of his own (hero.task empty) the delay restarts. An
@@ -299,7 +298,6 @@ export function heroAutonomous(state: SimState, hero: ActorState): boolean {
   }
   return state.step >= hero.decideStep;
 }
-
 // Switch hero autonomy on for a real game (boot or load); the idle
 // delay starts now, so he waits for the player's first tap.
 export function startHeroAutonomy(state: SimState): void {
@@ -307,7 +305,6 @@ export function startHeroAutonomy(state: SimState): void {
   const hero = heroOf(state);
   if (hero) hero.decideStep = state.step + HERO_IDLE_STEPS;
 }
-
 // The per-step companion update, before movement/actions advance:
 // finished tasks clear and re-decide at once (urgent needs and
 // queued jobs between jobs), engaged companions are left alone -- a

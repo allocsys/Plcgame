@@ -24,6 +24,8 @@ import { beastPassable } from "../rules/terrain.ts";
 import { STEP_HZ, STEPS_PER_DAY, STEPS_PER_OLD_TICK, dayAtStep, perStep } from "../rules/time-scale.ts";
 import { isNightAtStep, seasonAtStep, wxAtStep } from "../rules/weather.ts";
 import { nearLitFire, tileCodeAt } from "./context.ts";
+import { colonyNoise, defenceShare, gatesOf, perimeterShut, raiseAlarm, wallsOf, watchers } from "./colony-defence.ts";
+import { colonyOn, colonists, hostOf } from "./colony-roster.ts";
 import { coverFor, lookoutNear } from "./camp.ts";
 import { dogEntity } from "./effects-gear.ts";
 import { dogErrandStep } from "./dog-host.ts";
@@ -35,15 +37,12 @@ import { wakeForDanger } from "./sleep.ts";
 import { householdHas } from "./village-tools.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { allocateId, makeEntity } from "./state.ts";
-
 const note = (events: SimEvent[], actor: ActorState, text: string): void => {
   events.push({ type: "note", actor: actor.id, text });
 };
-
 function heroOf(state: SimState): ActorState | undefined {
   return state.actors.find((a) => !a.dead) ?? state.actors[0];
 }
-
 // With you and fit to help (old dogWith): the gate on every benefit.
 export function dogWith(state: SimState, actor: ActorState): boolean {
   const dog = state.dog;
@@ -52,7 +51,6 @@ export function dogWith(state: SimState, actor: ActorState): boolean {
   if (dog.hunger < 15 || dog.injury >= 2) return false;
   return Math.hypot(entity.x - actor.x, entity.y - actor.y) <= 2.5;
 }
-
 function moveToward(
   state: SimState, entity: EntityState, tx: number, ty: number, speed: number,
   keepOutFires = false,
@@ -72,7 +70,6 @@ function moveToward(
   else if (ok(nx, entity.y)) entity.x = nx;
   else if (ok(entity.x, ny)) entity.y = ny;
 }
-
 function spawnBeside(state: SimState, actor: ActorState, kind: string): EntityState | null {
   const rot = Math.abs(state.seed) % 4;
   for (let n = 0; n < 8; n++) {
@@ -86,7 +83,6 @@ function spawnBeside(state: SimState, actor: ActorState, kind: string): EntitySt
   }
   return null;
 }
-
 // ---- The dog ----
 function updateDog(state: SimState, events: SimEvent[]): void {
   const hero = heroOf(state);
@@ -191,7 +187,6 @@ function updateDog(state: SimState, events: SimEvent[]): void {
   const ty = homeDist > 2.5 ? entity.homeY : entity.y + Math.sin(entity.heading);
   moveToward(state, entity, tx, ty, DOG_WANDER_SPEED);
 }
-
 // The dog is hurt in a fight he threw himself into (old dogHurt).
 function dogHurt(state: SimState, hero: ActorState, p: number, events: SimEvent[]): void {
   const dog = state.dog;
@@ -207,7 +202,6 @@ function dogHurt(state: SimState, hero: ActorState, p: number, events: SimEvent[
     note(events, hero, `${dog.name} is hurt in the fight with the predator (injury ${dog.injury}). Herbs or medicine would help him.`);
   }
 }
-
 // ---- Predators ----
 function riskFor(state: SimState, actor: ActorState): number {
   const cover = coverFor(state, actor);
@@ -227,7 +221,6 @@ function riskFor(state: SimState, actor: ActorState): number {
     weatherPred: wxAtStep(state.seed, state.step).pred,
   });
 }
-
 function resolveAttack(state: SimState, predator: EntityState, target: ActorState, events: SimEvent[]): void {
   const held = inHand(target);
   const odds = predatorOdds({
@@ -239,7 +232,8 @@ function resolveAttack(state: SimState, predator: EntityState, target: ActorStat
     dogWith: dogWith(state, target),
   });
   const enc = odds.fight > odds.flee ? "fight" : "flee";
-  const won = nextFloat(state) < odds[enc];
+  const guard = colonyOn(state) ? watchers(state).find((a) => a.id !== target.id && Math.hypot(a.x - target.x, a.y - target.y) <= 6) : undefined;
+  const won = nextFloat(state) < Math.min(0.95, odds[enc] + (guard ? 0.2 : 0)); // C-5 watcher drives it off
   if (enc === "fight") {
     if ((held.bow ?? 0) > 0 && countOf(target, "arrows") > 0) {
       target.inv.arrows = countOf(target, "arrows") - 1;
@@ -255,8 +249,8 @@ function resolveAttack(state: SimState, predator: EntityState, target: ActorStat
   if (enc === "flee") trainSkill(state, target, "fighting", FLEE_FIGHT_XP, events);
   if (won) {
     if (enc === "fight") grantLevelXp(state, target, XP_FIGHT, events);
-    note(events, target, enc === "fight"
-      ? "You stand your ground and drive the predator off."
+    note(events, target, guard ? `${guard.name} drives the predator off with ${target.name}.`
+      : enc === "fight" ? "You stand your ground and drive the predator off."
       : "You slip away from the predator through the dark.");
   } else {
     if (target.injury < 3) target.injury += 1; // injury, never direct HP
@@ -269,16 +263,15 @@ function resolveAttack(state: SimState, predator: EntityState, target: ActorStat
   predator.modeSteps = 5 * STEP_HZ;
   state.predators.cooldownUntilStep = state.step + PREDATOR_COOLDOWN_SECONDS * STEP_HZ;
 }
-
 // The spyglass (plan.md 20): the beast is seen while still far off, so
 // sleepers are up and there is time to reach a fire.
 function spotted(state: SimState, hero: ActorState, events: SimEvent[]): void {
+  if (colonyOn(state)) raiseAlarm(state, events, "tracks circling the household");
   for (const actor of state.actors) {
     if (!actor.dead) wakeForDanger(state, actor.id, events);
   }
   note(events, hero, "Through the spyglass you see something moving far out in the dark. Make for a fire.");
 }
-
 function updatePredator(state: SimState, events: SimEvent[]): void {
   const hero = heroOf(state);
   const predator = state.entities.find((e) => e.kind === "predator");
@@ -289,9 +282,12 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
   if (!hero || hero.dead) return;
   const day = dayAtStep(state.step);
   if (day < 3) return;
+  const folks = colonyOn(state) ? colonists(state) : [hero]; // C-5 household target
+  const anchor = colonyOn(state) ? folks.find((a) => a.id === colonyNoise(state).sources.find((src) => src.who)?.who?.id) ?? hostOf(state) ?? hero : hero;
+  const householdRisk = (): number => colonyOn(state) ? Math.max(0, ...folks.map((a) => riskFor(state, a))) * defenceShare(state) : riskFor(state, hero);
   // First at-risk night: tracks and a howl only, nothing closes in.
   if (state.predators.signDay === 0 && !state.predators.met) {
-    if (riskFor(state, hero) <= 0) return;
+    if (householdRisk() <= 0) return;
     state.predators.signDay = day;
     note(events, hero, (hero.asleep
       ? "You wake in the dark to fresh tracks circling close"
@@ -300,19 +296,21 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
     return;
   }
   if (state.predators.signDay === day && !state.predators.met) return;
-
   if (!predator) {
     if (state.step < state.predators.cooldownUntilStep) return;
-    const p = riskFor(state, hero);
+    const p = householdRisk();
     if (p <= 0 || nextFloat(state) >= perStep(p)) return;
     // It comes from the dark at notice-plus distance, on passable
     // ground; the angle is the sim rng's, so replays match.
     const baseAngle = nextFloat(state) * Math.PI * 2;
     for (let n = 0; n < 16; n++) {
       const angle = baseAngle + (n * Math.PI) / 8;
-      const x = hero.x + Math.cos(angle) * (PREDATOR_NOTICE_RADIUS + 2.5);
-      const y = hero.y + Math.sin(angle) * (PREDATOR_NOTICE_RADIUS + 2.5);
+      const x = anchor.x + Math.cos(angle) * (PREDATOR_NOTICE_RADIUS + 2.5);
+      const y = anchor.y + Math.sin(angle) * (PREDATOR_NOTICE_RADIUS + 2.5);
       if (!beastPassable(state.world, Math.floor(x), Math.floor(y))) continue;
+      if (perimeterShut(state)) { const line = [...wallsOf(state), ...gatesOf(state)]; // outside wall line
+        const xs = line.map((e) => e.x), ys = line.map((e) => e.y);
+        if (x >= Math.min(...xs) - 1 && x <= Math.max(...xs) + 1 && y >= Math.min(...ys) - 1 && y <= Math.max(...ys) + 1) continue; }
       const entity = makeEntity(allocateId(state), "predator", x, y, tileCodeAt(state, x, y) ?? "");
       entity.animalMode = "stalk";
       entity.modeSteps = 0;
@@ -323,13 +321,12 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
     state.predators.cooldownUntilStep = state.step + 10 * STEP_HZ;
     return;
   }
-
-  const target = state.actors
+  const intercept = colonyOn(state) ? watchers(state).find((a) => Math.hypot(a.x - predator.x, a.y - predator.y) <= 4) : undefined;
+  const target = intercept ?? (colonyOn(state) ? folks : state.actors)
     .filter((a) => !a.dead)
     .sort((a, b) =>
       Math.hypot(a.x - predator.x, a.y - predator.y) - Math.hypot(b.x - predator.x, b.y - predator.y))[0] ?? hero;
   const dist = Math.hypot(target.x - predator.x, target.y - predator.y);
-
   if (predator.animalMode === "flee") {
     moveToward(state, predator,
       predator.x + (predator.x - target.x), predator.y + (predator.y - target.y), 3);
@@ -353,7 +350,8 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
           wakeForDanger(state, actor.id, events); // wakes + dangerInterrupt
         }
       }
-      note(events, target, "Eyes shine in the dark, close. Something is hunting you — get to a fire!");
+      if (colonyOn(state)) raiseAlarm(state, events, "a predator is hunting the household");
+      note(events, target, colonyOn(state) ? "Eyes shine in the dark, close. Something is hunting the household — get to a fire!" : "Eyes shine in the dark, close. Something is hunting you — get to a fire!");
     } else {
       moveToward(state, predator, target.x, target.y, 1.6, true);
       return;
@@ -370,13 +368,12 @@ function updatePredator(state: SimState, events: SimEvent[]): void {
     return;
   }
   if (dist <= PREDATOR_ATTACK_REACH) {
-    if (state.newPlay && target === state.actors[0]) startWindup(predator);
+    if (state.newPlay && !colonyOn(state) && target === state.actors[0]) startWindup(predator);
     else resolveAttack(state, predator, target, events);
     return;
   }
   moveToward(state, predator, target.x, target.y, PREDATOR_CHASE_SPEED, true);
 }
-
 export function updatePredatorsAndDog(state: SimState, events: SimEvent[]): void {
   updateDog(state, events);
   updatePredator(state, events);

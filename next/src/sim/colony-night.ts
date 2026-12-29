@@ -8,6 +8,7 @@ import { colonyRows, colonists, stockOf } from "./colony.ts";
 import {
   bedPlaces, colonyOn, nightWindows, rosterPhase,
 } from "./colony-roster.ts";
+import { alarmOn, colonyNoise, openGates, watchers } from "./colony-defence.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
 
 export * from "./colony-roster.ts";
@@ -16,7 +17,8 @@ export * from "./colony-roster.ts";
 // One card per problem, naming who, what job, what's missing
 // (plan pillar 4). x/y is where Beta jumps the camera.
 export type AlertKind =
-  | "blocked" | "low-stock" | "needs" | "no-bed" | "fire" | "night" | "danger";
+  | "blocked" | "low-stock" | "needs" | "no-bed" | "fire" | "night" | "danger"
+  | "noise" | "gate" | "alarm"; // C-5 defence cards
 export interface ColonyAlert {
   kind: AlertKind; severity: "warn" | "danger";
   who: { id: ActorId; name: string } | null;
@@ -52,12 +54,41 @@ export function colonyAlerts(state: SimState): ColonyAlertBoard {
   const who = (a: ActorState): { id: ActorId; name: string } =>
     ({ id: a.id, name: a.name });
 
+  const noise = colonyNoise(state);
+  const loudest = [...noise.sources].sort((a, b) => b.noise - a.noise)[0];
   if (danger) {
     const host = folks[0];
     push({ kind: "danger", severity: "danger", who: null,
       job: "keep the fire up", missing: "safety",
-      message: "A predator is near the household; speed held at 1x.",
+      message: "A predator is near the household; speed held at 1x." +
+        (loudest ? ` The ${loudest.act} noise may have drawn it.` : "") +
+        (openGates(state).length ? " The gate stands open." : "") +
+        (watchers(state).length ? "" : " Nobody is on watch."),
       ...(host ? at(host) : { x: 0, y: 0 }) });
+  }
+  // C-5: noise, open gate and alarm explain themselves before dark.
+  const h0 = tickOfDayAtStep(state.step);
+  const w0 = nightWindows(state);
+  if ((night || h0 >= w0.duskFrom - 2) && noise.level === "loud" && loudest) {
+    push({ kind: "noise", severity: "warn", who: loudest.who,
+      job: loudest.act, missing: "quiet",
+      message: `${loudest.who ? `${loudest.who.name}'s ` : "The "}${loudest.act} ` +
+        `is loud (noise ${noise.total}); quiet work draws fewer threats.`,
+      x: loudest.x, y: loudest.y });
+  }
+  for (const gate of openGates(state)) {
+    if (night || h0 >= w0.duskFrom - 2) {
+      push({ kind: "gate", severity: night ? "danger" : "warn", who: null,
+        job: "shut the gate", missing: "a shut gate",
+        message: "The gate stands open; beasts can walk in.",
+        x: gate.x, y: gate.y });
+    }
+  }
+  if (alarmOn(state)) {
+    push({ kind: "alarm", severity: "danger", who: null,
+      job: "watch", missing: "safety",
+      message: "Alarm raised; the early risers are up.",
+      ...(folks[0] ? at(folks[0]) : { x: 0, y: 0 }) });
   }
   // Blocked rows and low stock, from the C-2 list itself.
   for (const row of colonyRows(state)) {

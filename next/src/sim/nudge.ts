@@ -10,7 +10,7 @@ import { openness, acceptChance, addStrain, clashSuspicion, nudgeCost, CLASH_FIT
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE, WALL_SUSPICION } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { effectsOf } from "../rules/branches.ts";
-import { partyCapFor } from "./colony-roster.ts";
+import { hostOf, partyCapFor } from "./colony-roster.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
 import { spendFocus } from "../rules/focus.ts";
 import { POOL_FOCUS, poolAccept, poolExtra, poolSplit } from "../rules/hive.ts";
@@ -70,7 +70,7 @@ function actOf(state: SimState, c: NudgeCommand): NudgeAct | string {
     case "suggest": {
       if (!c.action) return "suggest needs an action";
       const mate = c.who === undefined ? null : state.actors.find((a) => a.id === c.who);
-      if (c.who !== undefined && (!mate || mate.dead || mate === state.actors[0])) {
+      if (c.who !== undefined && (!mate || mate.dead || mate.id === hostOf(state)?.id)) {
         return "suggest needs a living companion";
       }
       return { t: "suggest", who: c.who ?? null, action: c.action, target: c.target ?? null, queue: c.queue === true };
@@ -125,20 +125,21 @@ function sleepThought(
 }
 
 // Returns a reject reason, or null when the nudge was heard (whatever
-// he decided). The host, actors[0], or a carrier (plan.md 8b) can be
+// he decided). The host (colony.hostId in colony, C-5) or a carrier can be
 // nudged; a carrier has his own strain, suspicion and refusals but takes
 // no revelations and cannot lead.
 export function applyNudge(
   state: SimState, actor: ActorState, c: NudgeCommand, events: SimEvent[], sure = false,
 ): string | null {
-  if (actor.id !== state.actors[0]?.id) {
+  const host = hostOf(state);
+  if (actor.id !== host?.id) {
     if (!isCarrier(actor.mind.infection)) return "only the host or a carrier can be nudged";
-    if (state.parasite.adrift || state.actors[0]?.dead) return "the voice has no host";
+    if (state.parasite.adrift || host?.dead) return "the voice has no host";
     if (c.nudge === "insight" || c.nudge === "gift" || c.nudge === "hunch") return "revelations reach only the host";
     if (c.nudge === "suggest" || c.nudge === "invite") return "a carrier cannot lead";
   }
   const mind = actor.mind;
-  if (actor.id === state.actors[0]?.id) ensureWants(actor); // drawn before any Gift changes his stats
+  if (actor.id === host?.id) ensureWants(actor); // drawn before any Gift changes his stats
   if (c.nudge === "hush") {
     if (mind.pending) {
       mind.pending = null;
@@ -150,7 +151,7 @@ export function applyNudge(
   const dreaming = actor.asleep;
   if (dreaming) {
     const last = state.parasite.lastDream;
-    const why = actor.id !== state.actors[0]?.id ? "he is asleep"
+    const why = actor.id !== host?.id ? "he is asleep"
       : dreamRefusal(c.nudge, last === null ? null : state.step - last);
     if (why) return why;
   }
@@ -165,7 +166,7 @@ export function applyNudge(
     if (unknown) return unknown;
   }
   // The voice cannot inspire what it has not yet learned (CRAFT-UNKNOWN-2).
-  if (actor.id === state.actors[0]?.id && (act.t === "make" || act.t === "use") &&
+  if (actor.id === host?.id && (act.t === "make" || act.t === "use") &&
       !voiceKnows(state, act.t === "make" ? act.recipe : act.item)) {
     return "the voice does not know this yet: watch him make it";
   }
@@ -199,7 +200,7 @@ export function applyNudge(
   // always lands, with no strain and no suspicion, so nudging is learned
   // without a penalty.
   const voice = state.parasite;
-  const lesson = !sure && !dreaming && actor.id === state.actors[0]?.id && lessonPending(voice.guided, voice.taught);
+  const lesson = !sure && !dreaming && actor.id === host?.id && lessonPending(voice.guided, voice.taught);
   if (!sure && !dreaming && !lesson && contestLost(state, actor, fit, events, c.nudge)) { // the rival's thought won (P7g-1)
     logThought(state, actor, {
       kind: c.nudge, detail: detailOf(act), outcome: "refused", text: "Another thought got there first.",

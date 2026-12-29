@@ -5,13 +5,15 @@
 import { screenDistortion } from "./comfort.ts";
 import { toScreen, type IsoView } from "./iso.ts";
 import { up } from "./paint.ts";
+import { hostOf } from "../sim/colony-roster.ts";
 import type { SimState } from "../sim/state.ts";
 
-// Where it stands: a few tiles off, to the side the slip turns him.
+// Where it stands: a few tiles off the host (C-5: colony.hostId,
+// not actors[0]), to the side the slip turns him.
 // Fixed for the slip, so it does not swim as he moves a little.
 export function landmarkAt(state: SimState): { x: number; y: number } | null {
   const slip = state.daimon?.slip;
-  const hero = state.actors[0];
+  const hero = hostOf(state);
   if (!slip || !hero || screenDistortion(state) !== "landmark") return null;
   const angle = hero.facing + slip.turn * 0.9;
   return { x: hero.x + Math.cos(angle) * 3.5, y: hero.y + Math.sin(angle) * 3.5 };

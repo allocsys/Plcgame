@@ -20,7 +20,7 @@ import type { SimEvent } from "./events.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
-import { companionsOf } from "./state.ts";
+import { hostOf, hostOthers } from "./colony-roster.ts";
 
 function note(events: SimEvent[], hero: ActorState, text: string): void {
   events.push({ type: "note", actor: hero.id, text });
@@ -38,13 +38,13 @@ function say(disc: DiscoveryState, key: string, template: string): string {
 // The director's batch of lines (command `discoveryLines`): replaces what
 // was waiting. Junk is dropped; the host's mind is the only place they live.
 export function applyDiscoveryLines(state: SimState, raw: unknown): void {
-  const hero = state.actors[0];
+  const hero = hostOf(state);
   if (!hero || hero.dead) return;
   hero.mind.discovery.lines = cleanLines(raw);
 }
 
 export function profileOf(state: SimState, hero: ActorState): Profile {
-  const mates = companionsOf(state);
+  const mates = hostOthers(state);
   const bond = mates.length === 0 ? 0 : mates.reduce((sum, mate) => sum + mate.rel.bond, 0) / mates.length;
   const mind = hero.mind;
   return {
@@ -93,7 +93,7 @@ export function updateVoiceDiscovery(state: SimState, hero: ActorState, events: 
 export function applyDiscover(
   state: SimState, hero: ActorState, approach: Approach, events: SimEvent[],
 ): string | null {
-  if (hero.id !== state.actors[0]?.id) return "only the host can be approached";
+  if (hero.id !== hostOf(state)?.id) return "only the host can be approached";
   const mind = hero.mind;
   const disc = mind.discovery;
   if (disc.open === null) return "he is not waiting for an answer";
