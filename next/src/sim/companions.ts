@@ -251,6 +251,7 @@ export function promoteNext(state: SimState, events: SimEvent[]): ActorState | n
 export function promoteActor(state: SimState, next: ActorState, events: SimEvent[]): ActorState {
   state.actors.splice(state.actors.indexOf(next), 1);
   state.actors.unshift(next);
+  if (colonyOn(state) && state.colony) state.colony.hostId = next.id; // C-4 host follows the voice
   next.kind = "hero";
   next.speed = HERO_SPEED;
   next.task = null;
