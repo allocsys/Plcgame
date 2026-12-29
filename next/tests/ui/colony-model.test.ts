@@ -1,5 +1,5 @@
-// Colony C-1 model: cards (host first, glyph, mood), inspector verbs
-// routed to delegate/queueJob, host gap stated, thing pin assignee.
+// Colony model: cards (host first, glyph, mood), inspector pin
+// verbs (host included, C-3), thing pin assignee nearest colonist.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createState } from "../../src/sim/state.ts";
@@ -41,34 +41,34 @@ test("glyph: warning beats sleeping beats working beats idle", () => {
   assert.equal(statusGlyph(a), "!");
 });
 
-test("person inspector: companion verbs delegate/queue, host gap exact", () => {
+test("person inspector: pin verbs for companion and host alike", () => {
   const { state, hero, crew } = setup();
   const companion = personInspector(state, crew[0]?.id as number);
-  assert.ok(companion?.verbs.some((v) => v.route === "delegate" && v.action === "chop"));
-  assert.ok(companion?.verbs.some((v) => v.route === "queueJob" && v.rest));
+  assert.ok(companion?.verbs.some((v) => v.route === "pin" && v.action === "chop"));
   assert.equal(companion?.gap, null);
   const host = personInspector(state, hero.id);
   assert.match(host?.title ?? "", /★ host/);
-  assert.equal(host?.verbs.length, 0);
-  assert.match(host?.gap ?? "", /companions only/);
+  assert.ok(host?.verbs.some((v) => v.route === "pin" && v.action === "chop"),
+    "host included: sim pulls pinned rows for the host");
+  assert.equal(host?.gap, null);
 });
 
-test("thing inspector: pin verbs target the thing, assignee is companion", () => {
+test("thing inspector: pin verbs target the thing, assignee nearest colonist", () => {
   const { state, crew } = setup();
   const tree = state.entities.find((e) => e.kind === "tree");
   assert.ok(tree);
   const inspector = thingInspector(state, tree.id);
   assert.ok(inspector?.verbs.some(
-    (v) => v.route === "delegate" && v.action === "chop" && v.target === tree.id));
-  assert.match(inspector?.subtitle ?? "", new RegExp(crew[0]?.name ?? ""));
-  assert.match(inspector?.gap ?? "", /stub/);
+    (v) => v.route === "pin" && v.action === "chop" && v.target === tree.id));
+  assert.match(inspector?.subtitle ?? "", /nearest hand/);
+  assert.equal(inspector?.gap, null);
 });
 
-test("thing inspector without companions states the gap, no verbs", () => {
+test("thing inspector alone: host is the assignee, pins still offered", () => {
   const state = createState(7);
   const tree = state.entities.find((e) => e.kind === "tree");
   assert.ok(tree);
   const inspector = inspectorFor(state, { kind: "thing", id: tree.id });
-  assert.equal(inspector?.verbs.length, 0);
-  assert.match(inspector?.gap ?? "", /No companions/);
+  assert.ok(inspector?.verbs.some((v) => v.route === "pin" && v.action === "chop"));
+  assert.match(inspector?.subtitle ?? "", new RegExp(state.actors[0]?.name ?? ""));
 });

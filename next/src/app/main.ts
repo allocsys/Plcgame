@@ -74,7 +74,7 @@ async function main(): Promise<void> {
   const direct = !inScenario;
   // Colony flag (colony-plan.md §6 C-1): menu switch, off by default.
   const colony = await colonyEnabled(platform.storage, params, direct);
-  if (direct) state.heroAuto = colony; // host self-serves like a companion
+  if (direct) { state.heroAuto = colony; if (state.colony) state.colony.enabled = colony; } // host self-serves; flag off = sim list off too
   await loadMute(platform.storage, platform.audio);
   const { notice: loadNotice, saveBlocked, freshGame } = boot; // freshGame: creation sheet (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
@@ -146,7 +146,7 @@ async function main(): Promise<void> {
     },
   });
   if (loadNotice) hud.notice(loadNotice);
-  const colonyUi = colony ? createColonyUi(hudRoot, send, (t) => hud.notice(t)) : null;
+  const colonyUi = colony ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y)) : null;
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
@@ -227,13 +227,13 @@ async function main(): Promise<void> {
     prefs.haptics.tap();
   };
 
-  const centreOn = (actorId: number): void => {
-    const actor = state.actors.find((a) => a.id === actorId);
-    if (!actor || !lastFrame) return;
-    const p = toScreen(lastFrame.view, actor.x, actor.y); const cam = manual ?? lastFrame.cam;
+  const centreOnPoint = (x: number, y: number): void => {
+    if (!lastFrame) return;
+    const p = toScreen(lastFrame.view, x, y); const cam = manual ?? lastFrame.cam;
     manual = clampCam({ zoom: cam.zoom, tx: window.innerWidth / 2 - p.x * cam.zoom, ty: window.innerHeight / 2 - p.y * cam.zoom },
       lastFrame.worldWidth, lastFrame.worldHeight, lastFrame.cssWidth, lastFrame.cssHeight);
   };
+  const centreOn = (actorId: number): void => { const a = state.actors.find((x) => x.id === actorId); if (a) centreOnPoint(a.x, a.y); };
   const colonyTap = colonyUi ? createColonyTap({ ui: colonyUi, pickActor, pickEntity,
     centreOn, closeWheel: () => hud.closeWheel(), tap: () => prefs.haptics.tap() }) : null;
 
@@ -367,7 +367,7 @@ async function main(): Promise<void> {
         hasKey: wiring.config().key.length > 0 } : null,
     }),
     hash: () => hashState(state), timeScale: () => timeScaleFor(state),
-    colony: colonyUi ? { select: (kind: "person" | "thing", id: number) => colonyUi.select({ kind, id }), get speed() { return colonyUi.speed; } } : null,
+    colony: colonyUi ? { select: (kind: "person" | "thing", id: number) => colonyUi.select({ kind, id }), openTasks: () => colonyUi.openTasks(), get speed() { return colonyUi.speed; } } : null,
     openSheet: (name: "bag" | "craft" | "party" | "journal" | "menu" | null) => hud.openSheet(name),
     saveText: () => serializeSave(state),
     perf: {

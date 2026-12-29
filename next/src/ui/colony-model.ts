@@ -1,8 +1,8 @@
-// Colony C-1 model (colony-plan.md §3/§6): pure state -> person cards
-// and selection inspector. No DOM; app/colony.ts renders it. Orders go
-// through the existing delegate/queueJob commands, which only accept
-// companions -- the host cannot be ordered yet (C-0/C-4 gap), and the
-// model says so instead of inventing a command.
+// Colony model (colony-plan.md §3/§6): pure state -> person cards
+// and selection inspector. No DOM; app/colony.ts renders it. C-3:
+// inspector verbs are pinned orders (sim/colony.ts pinColonyOrder),
+// host included -- colonists pull pinned rows in the shared loop.
+// Queue clearing still rides the old command (companions only).
 import { moodBand } from "../rules/bonds.ts";
 import { actionsFor } from "../rules/entities.ts";
 import { LOW } from "../rules/needs.ts";
@@ -58,10 +58,15 @@ export function personCards(state: SimState): PersonCard[] {
 
 export interface InspectorVerb {
   id: string; label: string;
-  // Existing command route, or null when the sim cannot take it yet.
-  route: "delegate" | "queueJob" | "clearQueue" | null;
-  action?: string; target?: number; rest?: boolean;
+  // pin = pinColonyOrder row; clearQueue = old command, companions only.
+  route: "pin" | "clearQueue";
+  action?: string; target?: number;
 }
+
+// Acts jobForAct cannot pull (no ACT_KINDS entry, no actionDef):
+// pinning them would only ever glyph "!", so no verb is offered.
+const UNPINNABLE = new Set(["enlarge", "inspect", "launch", "raft"]);
+export const pinnable = (act: string): boolean => !UNPINNABLE.has(act);
 
 export interface Inspector {
   title: string; subtitle: string; lines: string[];
@@ -81,11 +86,13 @@ export function personInspector(state: SimState, id: number): Inspector | null {
     .map((k) => `${k} ${Math.round(a.needs[k])}`).join(" · ");
   const queue = a.queue.map((j) =>
     j.kind === "rest" ? "rest" : j.kind === "go" ? "walk" : taskLabel(j.action));
-  const verbs: InspectorVerb[] = host ? [] : [
+  const inCap = state.actors.filter(
+    (x) => !x.dead && x.fate !== "deserted").slice(0, COLONY_CAP)
+    .some((x) => x.id === a.id);
+  const verbs: InspectorVerb[] = !inCap || a.dead ? [] : [
     ...PERSON_VERBS.map(([action, label]): InspectorVerb =>
-      ({ id: `pin-${action}`, label: `Pin: ${label}`, route: "delegate", action })),
-    { id: "queue-rest", label: "Queue: rest", route: "queueJob", rest: true },
-    ...(a.queue.length
+      ({ id: `pin-${action}`, label: `Pin: ${label}`, route: "pin", action })),
+    ...(a.queue.length && !host
       ? [{ id: "clear", label: "Clear queue", route: "clearQueue" } as InspectorVerb]
       : []),
   ];
@@ -99,9 +106,11 @@ export function personInspector(state: SimState, id: number): Inspector | null {
         .filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(", ") || "nothing"}`,
     ],
     verbs,
-    gap: host
-      ? "Host orders: delegate/queueJob reject the host (companions only) — C-4 gap."
-      : null,
+    gap: !inCap
+      ? `Outside the colony cap of ${COLONY_CAP}: pinned orders are never pulled.`
+      : host && a.queue.length
+        ? "Clear queue rejects the host (companions only); pinned orders still work."
+        : null,
   };
 }
 
@@ -116,11 +125,13 @@ const KIND_NAMES: Record<string, string> = {
   bed: "Bed of leaves", raft: "Barge", animal: "Animal",
 };
 
-// Nearest living companion who can take a pinned order on this thing.
+// Nearest colonist (host included, cap 6) for a pinned order here.
 export function pinAssignee(state: SimState, x: number, y: number): ActorState | null {
   let best: ActorState | null = null;
   let bestDist = Infinity;
-  for (const a of state.actors.slice(1)) {
+  const colonists = state.actors
+    .filter((a) => !a.dead && a.fate !== "deserted").slice(0, COLONY_CAP);
+  for (const a of colonists) {
     if (a.dead || a.fate === "deserted") continue;
     const d = Math.hypot(a.x - x, a.y - y);
     if (d < bestDist) { best = a; bestDist = d; }
@@ -147,20 +158,22 @@ export function thingInspector(state: SimState, id: number): Inspector | null {
     title,
     subtitle: assignee
       ? `Pin an order — nearest hand: ${assignee.name}`
-      : "No companion to pin an order on",
+      : "Nobody here to pin an order on",
     lines: [
       e.kind === "campfire" || e.kind === "firepit"
         ? (e.lit ? "Lit" : "Unlit") : `At ${Math.floor(e.x)}, ${Math.floor(e.y)}`,
     ],
-    verbs: assignee ? actions.flatMap((act): InspectorVerb[] => [
-      { id: `pin-${act.action}`, label: `Pin: ${act.label}`,
-        route: "delegate", action: act.action, target: e.id },
-      { id: `queue-${act.action}`, label: `Queue: ${act.label}`,
-        route: "queueJob", action: act.action, target: e.id },
-    ]) : [],
-    gap: assignee
-      ? "Pinned orders are a stub list in C-1; the task list (C-2) owns them. Delegate may still be refused — the refusal shows in the feed."
-      : "No companions yet: delegate/queueJob need one, and the host cannot be ordered (C-4 gap).",
+    verbs: assignee ? actions.filter((act) => pinnable(act.action))
+      .map((act): InspectorVerb => ({
+        id: `pin-${act.action}`, label: `Pin: ${act.label}`,
+        route: "pin", action: act.action, target: e.id,
+      })) : [],
+    gap: !assignee
+      ? "No living colonist in cap: pinned orders have nobody to pull them."
+      : actions.some((act) => !pinnable(act.action))
+        ? `Not pinnable yet: ${actions.filter((act) => !pinnable(act.action))
+            .map((act) => act.label).join(", ")} — the sim list cannot pull those acts.`
+        : null,
   };
 }
 
