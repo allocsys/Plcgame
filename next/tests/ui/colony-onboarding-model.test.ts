@@ -1,6 +1,6 @@
 // Colony C-6 prep onboarding: stage order, progressive unlock
-// cards -> tasks -> alerts -> roster, first-day only, flag off
-// by default (colonyEnabled with no storage/param is false).
+// cards -> tasks -> alerts -> roster, first-day only (C-6 flip:
+// colony always on in a real game).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STEPS_PER_DAY } from "../../src/rules/time-scale.ts";
