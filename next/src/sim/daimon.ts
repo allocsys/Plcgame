@@ -124,11 +124,20 @@ function pickKind(state: SimState, hero: ActorState, band: D.SlipBand): D.SlipKi
   const legs = band.longest > 0;
   // Colony (C-4): legs mean a deed, not bent steering. Night
   // favours gate/well; no deed possible falls through to feelings.
-  if (legs && colonyOn(state) && nextFloat(state) < 0.5) {
-    const deeds = feasibleTakeovers(state, hero);
-    const night = deeds.filter((k) => k !== "eat");
-    const pool = isNightAtStep(state.step) && night.length ? night : deeds;
-    if (pool.length) return pool[Math.floor(nextFloat(state) * pool.length)]!;
+  if (legs && colonyOn(state)) {
+    // E-1: drift/help bend direct steering, which colony has
+    // none of -- those slips announced themselves and did
+    // nothing. Colony legs are a deed, words, or a feeling.
+    if (nextFloat(state) < 0.5) {
+      const deeds = feasibleTakeovers(state, hero);
+      const night = deeds.filter((k) => k !== "eat");
+      const pool = isNightAtStep(state.step) && night.length ? night : deeds;
+      if (pool.length) return pool[Math.floor(nextFloat(state) * pool.length)]!;
+    }
+    if (nextFloat(state) < 0.5) {
+      return nextFloat(state) < 0.5 ? "words" : "landmark";
+    }
+    return D.FEELINGS[Math.floor(nextFloat(state) * D.FEELINGS.length)]!;
   }
   if (legs && nextFloat(state) < 0.5) {
     const roll = nextFloat(state); // one in three of these helps
