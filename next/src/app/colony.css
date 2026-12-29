@@ -5,7 +5,7 @@ body.colony .stick, body.colony .main-action, body.colony .fight-bar,
 body.colony .sneak-toggle, body.colony .slot-bar, body.colony .target-ring,
 body.colony .hud-action, body.colony .hud-party, body.colony .hud-clock,
 body.colony .hud-vitals, body.colony .hud-needs, body.colony .hud-mind { display: none !important; }
-body.colony .hud-messages { bottom: auto; top: calc(env(safe-area-inset-top) + 72px); z-index: 8; }
+body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) + 124px); z-index: 5; }
 
 .colony-bar {
   position: fixed; z-index: 6;
@@ -89,3 +89,88 @@ body.colony .hud-messages { bottom: auto; top: calc(env(safe-area-inset-top) + 7
   background: rgb(232 176 74 / 0.12); color: var(--ink);
   font: 700 14px var(--ui); touch-action: manipulation;
 }
+
+/* Colony C-3: alerts top-left, task list left-edge tab + sheet. */
+.colony-alerts {
+  position: fixed; z-index: 6;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: calc(env(safe-area-inset-left) + 8px);
+  display: flex; flex-direction: column; gap: 6px;
+  max-width: min(78vw, 320px);
+}
+.colony-alert {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 6px 12px; border-radius: 14px;
+  text-align: left; background: rgb(46 18 14 / 0.92); color: var(--ink);
+  border: 1px solid rgb(224 90 74 / 0.65);
+  font: 600 13px var(--ui); touch-action: manipulation;
+}
+.colony-alert.more { background: var(--glass); border-color: rgb(255 255 255 / 0.25); }
+.colony-alert-glyph { color: #ff9a8a; font-size: 17px; font-weight: 800; }
+.colony-alert-text { overflow-wrap: anywhere; }
+
+.colony-tasks-tab {
+  position: fixed; z-index: 7;
+  left: calc(env(safe-area-inset-left) + 8px);
+  top: 50%; transform: translateY(-50%);
+  min-width: 44px; min-height: 44px; padding: 8px 12px;
+  border-radius: 99px; background: var(--glass); color: var(--ink);
+  border: 1px solid rgb(232 176 74 / 0.55);
+  font: 700 14px var(--ui);
+  touch-action: manipulation;
+}
+.colony-tasks {
+  position: fixed; z-index: 8;
+  left: calc(env(safe-area-inset-left) + 8px);
+  top: calc(env(safe-area-inset-top) + 64px);
+  bottom: calc(env(safe-area-inset-bottom) + 124px);
+  width: min(92vw, 360px);
+  display: flex; flex-direction: column;
+  border-radius: 18px; overflow: hidden;
+  background: rgb(12 20 16 / 0.96); color: var(--ink);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  font: 500 15px var(--ui);
+}
+.colony-tasks[hidden] { display: none; }
+.colony-tasks-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px; border-bottom: 1px solid rgb(255 255 255 / 0.12);
+}
+.colony-tasks-title { flex: 1; font: 700 18px var(--serif); }
+.colony-tasks-body { overflow-y: auto; padding: 10px 12px 14px; }
+.colony-tasks-sub {
+  margin: 16px 0 8px; font: 700 13px var(--ui);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute);
+}
+.colony-task {
+  display: grid; grid-template-columns: 22px 28px 1fr auto;
+  align-items: center; column-gap: 6px;
+  padding: 6px 8px; margin-bottom: 6px; border-radius: 14px;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.12);
+}
+.colony-task.blocked { border-color: rgb(224 90 74 / 0.65); }
+.colony-task.done { opacity: 0.65; }
+.colony-task-rank { font-weight: 800; color: var(--lamp); text-align: center; }
+.colony-task-icon { font-size: 19px; text-align: center; }
+.colony-task-main { display: flex; flex-direction: column; min-width: 0; }
+.colony-task-title { font-weight: 700; overflow-wrap: anywhere; }
+.colony-task-detail { font-size: 13px; color: var(--mute); overflow-wrap: anywhere; }
+.colony-task-glyph { font-size: 17px; font-weight: 800; color: var(--lamp); }
+.colony-task.blocked .colony-task-glyph { color: #ff9a8a; }
+.colony-task-tools {
+  grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end;
+}
+.colony-tool {
+  min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 99px;
+  border: 1px solid rgb(255 255 255 / 0.25); background: transparent;
+  color: var(--ink); font: 700 15px var(--ui); touch-action: manipulation;
+}
+.colony-tool.danger { border-color: rgb(224 90 74 / 0.6); color: #ff9a8a; }
+.colony-stock {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 8px; margin-bottom: 6px; border-radius: 14px;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.12);
+}
+.colony-stock-label { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
