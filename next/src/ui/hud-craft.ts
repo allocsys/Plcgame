@@ -3,6 +3,7 @@
 // sections: Ready now (with its button), Missing something (red chips or
 // the sim's own reason, no button) and a collapsed Not thought of yet.
 import type { Command } from "../sim/commands.ts";
+import { isPlaceable } from "../sim/place.ts";
 import { tabsFor } from "./craft-tabs.ts";
 import type { CraftGroup, CraftRow } from "./craft-model.ts";
 import { craftSections, isShort, readyCounts } from "./craft-sections.ts";
@@ -12,12 +13,14 @@ export interface CraftView {
   tab: CraftGroup;
 }
 
-// The voice makes nothing itself: every row, whether an item, a building
-// or camp work, plants a thought in the host's head. One word for all.
+// Old play: the voice makes nothing itself, every row plants a
+// thought in the host's head. New play (plan.md section 18): your
+// hands make it, and a building is placed first.
 export const INSPIRE_LABEL = "Inspire";
 
-export function craftButtonLabel(_recipe: string): string {
-  return INSPIRE_LABEL;
+export function craftButtonLabel(recipe: string, newPlay = false): string {
+  if (!newPlay) return INSPIRE_LABEL;
+  return isPlaceable(recipe) ? "Place" : "Make";
 }
 
 // Whether each folded list is open. Kept here so a rebuild of the sheet
@@ -47,7 +50,7 @@ function chipLine(row: CraftRow): HTMLElement | null {
 }
 
 function craftRow(
-  row: CraftRow, heroId: number, onCommand: (command: Command) => void,
+  row: CraftRow, heroId: number, onCommand: (command: Command) => void, newPlay: boolean,
 ): HTMLElement {
   const div = el("div", `hud-row hud-craft-row ${row.ready ? "ready" : "blocked"}`);
   const main = el("span", "hud-row-main");
@@ -61,7 +64,7 @@ function craftRow(
   }
   div.append(iconNode(row.recipe, row.knowing), main);
   if (row.ready) {
-    const button = el("button", "hud-row-btn", craftButtonLabel(row.recipe));
+    const button = el("button", "hud-row-btn", craftButtonLabel(row.recipe, newPlay));
     button.type = "button";
     button.addEventListener("click", () =>
       onCommand({ kind: "craft", actor: heroId, recipe: row.recipe }));
@@ -120,6 +123,7 @@ export function renderCraftSheet(
   heroId: number,
   onCommand: (command: Command) => void,
   onTab: (tab: CraftGroup) => void,
+  newPlay = false,
 ): void {
   const counts = readyCounts(rows);
   const groups = tabsFor(rows);
@@ -143,7 +147,7 @@ export function renderCraftSheet(
       continue;
     }
     list.append(el("p", "hud-craft-heading", section.title));
-    for (const row of section.rows) list.append(craftRow(row, heroId, onCommand));
+    for (const row of section.rows) list.append(craftRow(row, heroId, onCommand, newPlay));
   }
   body.replaceChildren(tabs, list);
 }
