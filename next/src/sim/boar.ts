@@ -8,6 +8,7 @@ import type { SimEvent } from "./events.ts";
 import { wakeActor } from "./needs.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 // The line is fixed here, at the start of the wind-up.
 export function startBoarWindup(boar: EntityState, at: ActorState): void {
@@ -17,7 +18,7 @@ export function startBoarWindup(boar: EntityState, at: ActorState): void {
 }
 
 export function updateBoars(state: SimState, events: SimEvent[]): void {
-  for (const boar of state.entities) {
+  for (const boar of entitiesOfKind(state, "animal")) {
     if (boar.species !== "boar") continue;
     if (boar.animalMode === "windup") {
       if (--boar.modeSteps <= 0) {
