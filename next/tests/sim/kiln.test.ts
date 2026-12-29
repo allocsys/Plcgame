@@ -1,6 +1,7 @@
 // Village technology ladder rung 2 (plan.md 16): the kiln. A gated
 // building the voice can plant, reached unaided only late, and clay
 // fired standing at it gives twice the bricks.
+import { startColony } from "../../src/sim/colony.ts";
 import { createIslandState } from "../helpers/island-state.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -39,7 +40,7 @@ test("kiln: a building with a recipe, a kind and a late unaided day", () => {
 
 test("kiln: gated for the voice's host until he thinks of it", () => {
   const state = createIslandState(3);
-  state.heroAuto = true;
+  startColony(state);
   const actor = hero(state);
   assert.ok(notThoughtOf(state, actor, "kiln"));
   actor.mind.known.push("kiln");
