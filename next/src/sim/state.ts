@@ -203,6 +203,22 @@ export interface PredatorState {
 
 export interface GoalState { due: number; result?: "met" | "missed" } // due: a step
 
+// Colony task list (colony-plan.md C-2, sim/colony.ts): one row
+// per declared job. glyph is sim data for the UI: done, waiting,
+// blocked (reason says why). pinnedTo beats the list for that
+// person; refusals keep who said no and why.
+export interface ColonyRefusal { actor: ActorId; reason: string; step: number }
+export interface ColonyTask {
+  id: number; act: ActionId; item?: string; target?: EntityId;
+  priority: number; stockItem?: string; stockTarget?: number;
+  pinnedTo?: ActorId; claimedBy: ActorId | null;
+  glyph: "✓" | "…" | "!"; reason: string; refusals: ColonyRefusal[];
+}
+export interface ColonyState {
+  enabled: boolean; cap: number; hostId: ActorId;
+  tasks: ColonyTask[]; targets: Record<string, number>; nextTaskId: number;
+}
+
 export interface SimState {
   version: 1;
   seed: number;
@@ -232,6 +248,7 @@ export interface SimState {
   daimonName?: string; // the name the player gave it
   firstDay?: FirstDay; heroAuto?: boolean; heroAutoHold?: boolean; darkSteps?: number; newPlay?: boolean; // newPlay: direct control (plan.md RW-1); #8 opt-in; hold: UI sets per frame while a menu is open (not saved)
   daimon?: Daimon; // new play only (plan.md section 7)
+  colony?: ColonyState; // colony pivot C-2; absent/off = direct mode, old saves
   nextId: number;
 }
 
