@@ -48,10 +48,11 @@ export const TASK_VERBS: TaskVerb[] = [
 export interface StockGood { item: string; act: string; label: string }
 export const STOCK_GOODS: StockGood[] = [
   { item: "wood", act: "chop", label: "Wood" },
+  { item: "cooked", act: "cook", label: "Cooked food" },
+  { item: "fish", act: "fish", label: "Fish" },
   { item: "berries", act: "forage", label: "Berries" },
   { item: "stones", act: "gather", label: "Stones" },
   { item: "clay", act: "dig", label: "Clay" },
-  { item: "fish", act: "fish", label: "Fish" },
   { item: "meat", act: "hunt", label: "Meat" },
 ];
 
@@ -68,7 +69,9 @@ const nameOf = (state: SimState, id: number | undefined | null): string | null =
 
 export function rowTitle(state: SimState, row: ColonyTask): string {
   if (row.stockItem) {
-    return `Keep ${itemDef(row.stockItem)?.name.toLowerCase() ?? row.stockItem} stocked`;
+    // Compact Work rows: bare good name; target lives in the pill.
+    return STOCK_GOODS.find((g) => g.item === row.stockItem)?.label
+      ?? itemDef(row.stockItem)?.name ?? row.stockItem;
   }
   const verb = TASK_VERBS.find((v) => v.act === row.act);
   const base = verb?.label
@@ -86,7 +89,8 @@ export function taskRows(state: SimState): TaskRow[] {
       current: stockOf(state, row.stockItem), target: row.stockTarget,
     } : null;
     const detail = stock
-      ? `${stock.current} / ${stock.target} ${stock.label.toLowerCase()} in packs`
+      ? `${stock.current} in packs` +
+        (row.glyph === "!" ? ` · ${row.reason}` : "")
       : pinnedTo ? `Pinned to ${pinnedTo}`
       : claimedBy && row.reason === "under way" ? `${claimedBy} is on it`
       : row.reason;
