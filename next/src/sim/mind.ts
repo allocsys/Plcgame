@@ -21,7 +21,7 @@ import { grantMood } from "./mood.ts";
 import { parasiteDaily } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
-import { companionsOf } from "./state.ts";
+import { hostOf, hostOthers, isHost } from "./colony-roster.ts";
 import { strainCollapse } from "./strain-collapse.ts";
 import { logThought } from "./thought-log.ts";
 
@@ -72,21 +72,21 @@ function bodyEffects(state: SimState, hero: ActorState, events: SimEvent[]): voi
   if (felt >= 2) events.push({ type: "note", actor: hero.id, text: "You catch yourself muttering aloud." });
   discoverDaily(state, hero, events);
   discoveryDaily(state, hero, events);
-  if (state.actors[0] !== hero) return; // the voice was thrown out of him
+  if (!isHost(state, hero)) return; // the voice was thrown out of him
   parasiteDaily(state, hero, events);
   if (stage < 3) return;
-  for (const mate of companionsOf(state)) {
+  for (const mate of hostOthers(state)) {
     mate.rel.respect = Math.max(0, mate.rel.respect - NOTICE_RESPECT);
     events.push({ type: "note", actor: mate.id, text: `${mate.name} watches you talk to yourself.` });
   }
 }
 
 export function updateMind(state: SimState, events: SimEvent[] = []): Command[] {
-  const hero = state.actors[0];
+  const hero = hostOf(state);
   if (!hero || hero.dead) return [];
   const mind = hero.mind;
   bodyEffects(state, hero, events);
-  if (state.actors[0] !== hero) return [];
+  if (!isHost(state, hero)) return [];
   updateVoiceDiscovery(state, hero, events);
   strainCollapse(hero, events); // full strain drops him where he stands (plan.md 5), before recovery eases it
   if (mind.strain > 0) {
