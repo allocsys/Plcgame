@@ -18,7 +18,8 @@ import { leapIntoCarrier } from "./infection.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
-import { companionsOf, findActor, heroOf } from "./state.ts";
+import { hostOf, hostOthers } from "./colony-roster.ts";
+import { findActor } from "./state.ts";
 import { perksAt } from "../rules/parasite.ts";
 
 export interface LeapCandidate {
@@ -55,12 +56,12 @@ export function leapOdds(state: SimState, from: { x: number; y: number }, actor:
 
 // Living companions the voice can reach from where the host fell.
 export function leapCandidates(state: SimState): LeapCandidate[] {
-  const fallen = heroOf(state);
+  const fallen = hostOf(state);
   if (!fallen || !fallen.dead) return [];
   const out: LeapCandidate[] = [];
   // Riding in the dog, the voice reaches from where he stands.
   const origin = dogOrigin(state) ?? fallen;
-  for (const actor of companionsOf(state)) {
+  for (const actor of hostOthers(state)) {
     const chance = leapOdds(state, origin, actor, isHandOver(fallen));
     if (chance > 0) {
       out.push({ actor, distance: Math.hypot(actor.x - origin.x, actor.y - origin.y), chance, tag: oddsTag(chance) });
@@ -79,8 +80,8 @@ const windowOf = (state: SimState): number =>
 // the window. Nobody left is the ordinary ending (sim/escape.ts).
 export function updateAdrift(state: SimState, events: SimEvent[]): void {
   if (state.parasite.adrift?.dormant) { updateDormant(state, events); return; }
-  const fallen = heroOf(state);
-  if (!fallen || !fallen.dead || companionsOf(state).length === 0) return;
+  const fallen = hostOf(state);
+  if (!fallen || !fallen.dead || hostOthers(state).length === 0) return;
   const parasite = state.parasite;
   if (!parasite.adrift) {
     // A carrier is a ready host: the voice moves at once, no window.
@@ -118,7 +119,7 @@ export function applyLeap(state: SimState, targetId: ActorId, events: SimEvent[]
   const candidate = leapCandidates(state).find((c) => c.actor === target);
   if (!candidate) return "out of reach";
   if (nextFloat(state) < candidate.chance) {
-    const fallen = heroOf(state); // still the front of the party until the promotion
+    const fallen = hostOf(state); // the fallen host, wherever they stand
     promoteActor(state, target, events);
     if (fallen) enterHost(state, target, fallen, isHandOver(fallen), events);
     parasite.adrift = null;
