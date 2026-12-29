@@ -28,6 +28,7 @@ export interface ColonyUi {
   update(state: SimState): void;
   select(sel: ColonySelection | null): void;
   openTasks(): void;
+  closePanels(): void;
   readonly selection: ColonySelection | null;
   readonly speed: ColonySpeed;
 }
@@ -47,12 +48,14 @@ export function createColonyUi(
   notice: (text: string) => void,
   jumpTo: (x: number, y: number) => void = () => undefined,
   onPlace: (recipe: string) => void = () => undefined,
+  onOpenPanel: () => void = () => undefined,
 ): ColonyUi {
   document.body.classList.add("colony");
   let selection: ColonySelection | null = null;
   let speed: ColonySpeed = 1;
   let lastState: SimState | null = null;
-  const tasks = createColonyTasksUi(root, notice, jumpTo, onPlace);
+  const tasks = createColonyTasksUi(root, notice, jumpTo, onPlace,
+    () => { select(null); onOpenPanel(); });
   // C-5 dawn card: snapshot at nightfall, summary at dawn.
   let nightSnap: NightSnapshot | null = null;
   let dawn: DawnSummary | null = null;
@@ -171,10 +174,13 @@ export function createColonyUi(
       const chips = el("div", "colony-witnesses");
       chips.setAttribute("aria-label", "Witness signs");
       for (const w of host.witnesses) {
-        chips.append(el("span",
+        const chip = el("span",
           `colony-witness${w.willAsk ? " ask" : ""}`,
-          `${w.name} ◉${w.signs}${w.told ? " · told" : ""}` +
-          `${w.willAsk ? " · will ask" : ""}`));
+          `${w.name} ◉${w.signs} · ${w.stance}` +
+          `${w.told ? " · told" : ""}` +
+          `${w.willAsk ? " · will ask" : ""}`);
+        chip.title = `Belief: ${w.mundane} mundane, ${w.uncanny} uncanny`;
+        chips.append(chip);
       }
       panel.append(chips);
     }
@@ -322,12 +328,14 @@ export function createColonyUi(
   }
 
   function select(sel: ColonySelection | null): void {
+    if (sel) { tasks.close(); onOpenPanel(); }
     selection = sel;
     signature = "";
     if (lastState) update(lastState);
   }
 
   return { update, select, openTasks: () => tasks.open(),
+    closePanels: () => { tasks.close(); select(null); },
     get selection() { return selection; },
     get speed() { return held && speed === 3 ? 1 : speed; } };
 }
