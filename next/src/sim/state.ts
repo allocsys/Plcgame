@@ -215,11 +215,16 @@ export interface ColonyTask {
   glyph: "✓" | "…" | "!"; reason: string; refusals: ColonyRefusal[];
 }
 export type NightPreset = "dusk" | "watch" | "threshold"; // C-3 roster
+export interface ColonyFirstDay { // C-6 prep kin asks
+  ask: number; said: number; spoke: boolean; wood: number; food: number;
+}
 export interface ColonyState {
   enabled: boolean; cap: number; hostId: ActorId;
   tasks: ColonyTask[]; targets: Record<string, number>; nextTaskId: number;
   roster?: Record<ActorId, NightPreset>; // C-3; absent = dusk for all
   defence?: { alarmUntilStep: number; darkHits: number }; // C-5
+  name?: string; firstDay?: ColonyFirstDay; // C-6 prep
+  attritionGuard?: boolean; migratedStep?: number; // C-6 prep, guard default off
 }
 
 export interface SimState {
