@@ -16,6 +16,10 @@
 .hud-adrift .hud-escape-panel {
   bottom: calc(env(safe-area-inset-bottom) + 16px);
 }
+/* Toasts sit above the host-pick panel, not across its title. */
+.adrift .hud-messages {
+  bottom: calc(env(safe-area-inset-bottom) + 190px);
+}
 /* The voice's view: dark edges, a pale centre. Taps pass through it. */
 .adrift::before {
   content: "";
