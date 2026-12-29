@@ -56,6 +56,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
   // branch, never follow/guard, with gathering kept near the camp.
   const isHero = hero !== undefined && hero.id === actor.id;
   const party = livingParty(state);
+  const partyFoodTotal = partyFood(state), partyWood = partyCount(state, "wood"), partyStones = partyCount(state, "stones"); // pure probe: totals once
   const out: Job[] = [];
   const add = (job: Job | null): void => { if (job) out.push(job); };
   const job = (act: string, score: number, reason: string, opts = {}): void =>
@@ -132,7 +133,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
       } else if (heroAct === "fire" || heroAct === "stoke" || (heroAct && GOAL_KINDS.includes(heroAct))) {
         // The hero raises a camp goal: fetch the wood or stones it eats.
         const stony = heroAct === "firepit" || heroAct === "storage" || heroAct === "bench";
-        if (stony && partyCount(state, "stones") < 4) job("gather", 69, LENDING, nearHero);
+        if (stony && partyStones < 4) job("gather", 69, LENDING, nearHero);
         job("chop", 68, LENDING, nearHero);
       } else if (hero.asleep || needs.energy < 45 || actor.mood < 35) {
         // Low spirits rest beside the hero instead of odd jobs
@@ -143,8 +144,8 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
         // Odd jobs close by, only what the party is short of.
         if (rawCount(actor) > 0 && nearLitFire(state, actor.x, actor.y)) job("cook", 62, LENDING, nearHero);
         if (waterCap(actor.inv) > actor.water.clean + actor.water.dirty) job("fill", 58, LENDING, nearHero);
-        if (partyFood(state) < party.length * 2) job("forage", 56, LENDING, nearHero);
-        if (partyCount(state, "wood") < party.length * 4) job("chop", 54, LENDING, nearHero);
+        if (partyFoodTotal < party.length * 2) job("forage", 56, LENDING, nearHero);
+        if (partyWood < party.length * 4) job("chop", 54, LENDING, nearHero);
         if (dist(actor, hero) > FOLLOW_SLACK) follow();
       }
       add({ act: "wait", score: 30, reason: `with ${hero.name}` });
@@ -173,8 +174,8 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
       else job("chop", 80, "firewood for the camp fire", leash);
     }
     if (!fire && night) fireJob(84, "night coming, camp needs a fire");
-    if (partyFood(state) < party.length * 2) foodJob(74 - spread("food"), "the party is short of food", leash);
-    if (partyCount(state, "wood") < party.length * 4) {
+    if (partyFoodTotal < party.length * 2) foodJob(74 - spread("food"), "the party is short of food", leash);
+    if (partyWood < party.length * 4) {
       job("chop", 70 + skillOf(actor, "chop") * 3 - spread("wood"), "the party is short of wood", leash);
     }
     if (isHero && actor.water.dirty > 0 && fire) job("boil", 63, "dirty water to boil");
@@ -184,7 +185,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     if (rawCount(actor) >= 2 && nearLitFire(state, actor.x, actor.y)) job("cook", 64, "raw food to cook");
     // Food going off is eaten, cooked, dried, salted or stashed (todo #22).
     for (const meal of mealJobs(state, actor)) add(meal);
-    if (partyCount(state, "stones") < 4) job("gather", 53 + skillOf(actor, "gather") * 3 - spread("stones"), "stones for the camp", leash);
+    if (partyStones < 4) job("gather", 53 + skillOf(actor, "gather") * 3 - spread("stones"), "stones for the camp", leash);
     if (!countOf(actor, "spear") && !actor.tools.spear && countOf(actor, "wood") >= WOOD.spear) {
       job("make", 56, "no spear in hand", { item: "spear" });
     }
@@ -193,8 +194,8 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     }
     // Far-sighted minds plan ahead: gear, firewood, a roof (todo #21).
     for (const planned of foresightJobs(state, actor, {
-      foodShort: partyFood(state) < party.length * 2, partySize: party.length,
-      partyWood: partyCount(state, "wood"), leash,
+      foodShort: partyFoodTotal < party.length * 2, partySize: party.length,
+      partyWood: partyWood, leash,
     })) add(planned);
     // The camp goal ladder: roof, firepit, rack, storage, bench...
     for (const goal of goalJobs(state, actor, leash)) add(goal);
@@ -212,8 +213,8 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
       }
     }
     // Fallbacks stand down once the stock is comfortable, so goals win.
-    foodJob(fallbackScore(36, partyFood(state), FOOD_TARGET, party.length), "keeping the party fed", leash);
-    job("chop", fallbackScore(34 + skillOf(actor, "chop") * 3, partyCount(state, "wood"), WOOD_TARGET, party.length),
+    foodJob(fallbackScore(36, partyFoodTotal, FOOD_TARGET, party.length), "keeping the party fed", leash);
+    job("chop", fallbackScore(34 + skillOf(actor, "chop") * 3, partyWood, WOOD_TARGET, party.length),
       "keeping the wood pile up", leash);
     add({ act: "wait", score: 10, reason: "nothing pressing" });
   }
