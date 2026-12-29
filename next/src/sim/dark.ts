@@ -11,7 +11,7 @@ import { wakeForDanger } from "./sleep.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 export const DARK_GRACE_STEPS = 5 * STEP_HZ;
-export const DARK_SHARE = 0.25; // of full health per attack
+export const DARK_SHARE = 0.15; // of full health per attack (RW-9: time to reach a light)
 
 export function inLight(state: SimState, actor: ActorState): boolean {
   return actor.torchUntilStep > state.step ||
@@ -39,7 +39,7 @@ export function updateDark(state: SimState, events: SimEvent[]): void {
   if ((steps - 1) % DARK_GRACE_STEPS !== 0) return;
   if (!lighting) wakeForDanger(state, hero.id, events);
   hero.needs.hp = Math.max(0, hero.needs.hp - hero.needs.maxHp * DARK_SHARE * hardness(state, hero));
-  if (hero.injury < 3) hero.injury += 1;
+  if (hero.injury < 1) hero.injury = 1; // torn, not bleeding out by morning
   if (hero.needs.hp <= 0) hero.deathCause = "dark";
   events.push({ type: "note", actor: hero.id, text: "Something in the dark tears at you. You need light." });
 }
