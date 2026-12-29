@@ -1,6 +1,5 @@
 import { updateLevels } from "./levels.ts";
 import { learnStations } from "./camp.ts";
-import { updateCrossroads } from "./crossroads.ts";
 import { updateActions } from "./actions.ts";
 import { updateAnimals } from "./animals.ts";
 import { updateFires } from "./fire.ts";
@@ -10,7 +9,6 @@ import { updateSpoilage } from "./inventory.ts";
 import type { Command } from "./commands.ts";
 import type { SimEvent } from "./events.ts";
 import { updateMovement } from "./movement.ts";
-import { updateSteering } from "./steer.ts";
 import { updateDaimon } from "./daimon.ts";
 import { updateCombat } from "./combat.ts";
 import { updateStalk } from "./stalk.ts";
@@ -22,15 +20,10 @@ import { updateInfection } from "./infection.ts";
 import { updateDogThread } from "./dog-host.ts";
 import { updateFocus } from "./parasite.ts";
 import { updateFeeding } from "./feeding.ts";
-import { updateDebt } from "./debt.ts";
-import { updateHive } from "./hive.ts";
-import { updateRival } from "./rival.ts";
 import { updateHunter } from "./hunter.ts";
 import { updateSecondVoice } from "./second-voice.ts";
-import { updatePurger } from "./purger.ts";
-import { updateLesson } from "./onboarding.ts";
-import { updateFirstDay } from "./first-day.ts";
 import { updateColonyFirstDay } from "./colony-start.ts";
+import { colonyBegun } from "./state.ts";
 import { updateGoal } from "./goal.ts";
 import { updateOvershadow } from "./overshadow.ts";
 import { updateParty } from "./party-turn.ts";
@@ -72,12 +65,11 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateInteract(state, events);
   updateMovement(state, events);
   updateDaimon(state, events); // offers and slips (RW-4)
-  updateSteering(state);
   updateStalk(state); // a hunter creeps in on the prey he is lining up (HUNT-CHASE)
   updateAnimals(state);
   updateCombat(state, events);
   updatePredatorsAndDog(state, events);
-  updateDefence(state, events); // C-5 gate shut / alarm (colony only)
+  updateDefence(state, events); // C-5 gate shut / alarm
   updateActions(state, events);
   updateDiscovery(state, events);
   updateCamp(state, events);
@@ -85,7 +77,7 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateSpoilage(state, events);
   updateOldAge(state, events); // the voice wears its host out (PACE-AGE)
   const hero = state.actors[0];
-  if (state.newPlay && hero && hero.hand === undefined) hero.hand = null;
+  if (colonyBegun(state) && hero && hero.hand === undefined) hero.hand = null;
   learnStations(state, events);
   updateDark(state, events); // no light at night is deadly (RW-2c)
   updateNeeds(state, events);
@@ -107,18 +99,11 @@ export function step(state: SimState, commands: Command[]): SimEvent[] {
   updateLore(state, events); // the voice learns what its host handles (CRAFT-UNKNOWN-2)
   updateEchoBank(state); // the voice banks a share of what its host learned (ECHOES-1)
   updateFeeding(state, events); // strong feelings feed the voice a little (P7e-3)
-  if (!state.newPlay) updateHive(state); // linked carriers share strain once a game hour (P7f-2)
-  if (!state.newPlay) updateDebt(state, events); // a host who knows the voice may ask it for an answer (P7e-3b)
   updateFocus(state); // the voice's focus refills a little each game hour (P7d-1)
-  if (state.newPlay) updateSecondVoice(state, events); // the rival in one of the party (RW-8)
-  if (!state.newPlay) updateRival(state, events); // another voice, if the player allowed it (P7g-1)
-  if (state.newPlay) updateHunter(state, events); // one who has seen too much (RW-8)
-  if (!state.newPlay) updatePurger(state, events); // a keen companion hunts the carriers (P7g-2)
-  if (!state.newPlay) updateCrossroads(state, events); // he leans to the worse choice (FEEL-CHOICE)
+  updateSecondVoice(state, events); // the rival in one of the party (RW-8)
+  updateHunter(state, events); // one who has seen too much (RW-8)
   updateGoal(state, events); // the ambition on screen (FEEL-GOAL)
-  updateFirstDay(state, events); // the kin asks for help, one thing at a time (RW-7)
-  updateColonyFirstDay(state, events); // C-6 prep colony kin asks (colony only)
-  updateLesson(state, events); // a guided new game hints at nudging until the first lands (P8-1)
+  updateColonyFirstDay(state, events); // colony kin asks
   updateAdrift(state, events); // host dead: the voice drifts and may leap (P7b-3)
   updateDirector(state, events, directorTriggers ?? NO_TRIGGERS); // a beat reacts to this step (Slice 5)
   state.step += 1;
