@@ -1,6 +1,7 @@
 /* Colony C-1 (colony-plan.md §3): no stick/buttons/slot bar; speed +
    clock top centre, person cards bottom, inspector sheet ≤55dvh.
-   Everything is scoped under body.colony so direct mode is untouched. */
+   Scoped under body.colony (always on since the C-6 flip;
+   the direct-HUD hides below are C-7 trim, see colony-plan.md). */
 body.colony .stick, body.colony .main-action, body.colony .fight-bar,
 body.colony .sneak-toggle, body.colony .slot-bar, body.colony .target-ring,
 body.colony .hud-action, body.colony .hud-party, body.colony .hud-clock,
