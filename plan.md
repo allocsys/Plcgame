@@ -278,7 +278,7 @@ Hold 100: it takes the night. You wake elsewhere, with something done (food eate
 
 "Flag" = a "new play" switch in the menu, off by default until RW-7.
 
-- [ ] **RW-9** Balance, difficulty, comfort settings.
+- [x] **RW-9** Balance, difficulty, comfort settings.
 
 **RW-8 carriers (design):** the thread spreads by itself from level 3, by company and bond, as built (`rules/infection.ts`). A carrier is where the daimon goes when you die: no leap panel, half the shock. Cost: xp comes slower and each gift strains 15% more per carrier. Tells are a quarter as frequent as before and count as signs, up to the two that start a hunt. The hunter and the rival's host are never seeded. The People sheet marks a carrier. No nudging of carriers in new play; the hive stays parked.
 
@@ -380,9 +380,9 @@ How stock, tools and buildings are stored today, how a save migrates to slots, a
 
 ## 19. Todos (from the checkpoint, 2026-12-29)
 
-- [ ] RW-9 balance tuning (difficulty and comfort settings are merged)
+- [x] RW-9 balance tuning (difficulty and comfort settings are merged)
 - [ ] Phone test (Menu > New play): death, difficulty and comfort toggles, fire burning out at night, leap panel, placement, chest, pot and talk panels, RW-5 screen effects. Nothing since RW-7 is browser-checked.
 - [ ] Check sleeping on bare ground: no main-button path
 - [ ] False landmarks (not built)
-- [ ] Taking down a built well
+- [x] Taking down a built well
 - [ ] Remove dead CSS rules in `ui/hud-voice.css`
