@@ -206,7 +206,9 @@ async function main(): Promise<void> {
   const actionButton = direct ? createActionButton(hudRoot, {
     state: () => state,
     act: (target) => {
-      send({ kind: "interact", actor: heroId(), target: target.id, action: target.action });
+      // Id -1: bare ground, sleep where he stands (plan.md section 5).
+      if (target.id < 0) send({ kind: "sleep", actor: heroId() });
+      else send({ kind: "interact", actor: heroId(), target: target.id, action: target.action });
       prefs.haptics.tap();
     },
     refuse: (reason) => hud.notice(reason),
