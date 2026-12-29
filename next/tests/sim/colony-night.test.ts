@@ -58,10 +58,12 @@ test("dusk preset: host beds at dusk, wakes at dawn", () => {
   assert.equal(nightPresetOf(state, hero.id), "dusk");
   assert.equal(rosterPhase(state, hero), "sleep");
   const top = candidates(state, hero)[0];
-  assert.equal(top?.act, "sleep");
-  assert.equal(top?.reason, "roster bedtime");
+  // C-5: defence (home/firewood) outranks bedtime until safe.
+  assert.ok(["roster bedtime", "home before dark", "firewood before sleep",
+    "relight the hearth"].includes(top?.reason ?? ""), top?.reason);
+  assert.ok(candidates(state, hero).some((j) => j.reason === "roster bedtime"));
   hero.decideStep = 0;
-  for (let n = 0; n < 400 && !hero.asleep; n++) step(state, []);
+  for (let n = 0; n < 3000 && !hero.asleep; n++) step(state, []); // C-5: firewood/fire first
   assert.equal(hero.asleep, true, "host sleeps in colony");
   atHour(state, 1); // after dawn fade, next day tick 1
   state.step += 24 * STEPS_PER_OLD_TICK;
@@ -80,7 +82,7 @@ test("watch preset: awake first half, bed at mid-night", () => {
     (j) => j.act === "sleep" && j.score < 100));
   atHour(state, 21);
   assert.equal(rosterPhase(state, mate), "sleep");
-  assert.equal(candidates(state, mate)[0]?.reason, "roster bedtime");
+  assert.ok(candidates(state, mate).some((j) => j.reason === "roster bedtime"));
 });
 
 test("threshold preset: beds on low energy, rises at 85", () => {
