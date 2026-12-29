@@ -12,6 +12,9 @@ import type { SimState } from "../sim/state.ts";
 export interface PlacingHooks {
   state(): SimState;
   send(command: Command): void;
+  // Who builds at a tile (colony: nearest colonist; default hero).
+  builder?(state: SimState, x: number, y: number):
+    SimState["actors"][number] | null;
 }
 
 export function createPlacing(root: HTMLElement, hooks: PlacingHooks) {
@@ -32,10 +35,15 @@ export function createPlacing(root: HTMLElement, hooks: PlacingHooks) {
   let recipe: string | null = null;
   let tile = { i: 0, j: 0 };
 
-  const reasonAt = (i: number, j: number): string | null => {
+  const builderAt = (i: number, j: number) => {
     const state = hooks.state();
-    const hero = state.actors[0];
-    return hero && recipe ? placeReason(state, hero, recipe, i + 0.5, j + 0.5) : "No one to build it.";
+    return hooks.builder?.(state, i + 0.5, j + 0.5) ?? state.actors[0] ?? null;
+  };
+  const reasonAt = (i: number, j: number): string | null => {
+    const hero = builderAt(i, j);
+    return hero && recipe
+      ? placeReason(hooks.state(), hero, recipe, i + 0.5, j + 0.5)
+      : "No one to build it.";
   };
   const stop = (): void => {
     recipe = null;
@@ -43,7 +51,7 @@ export function createPlacing(root: HTMLElement, hooks: PlacingHooks) {
   };
   cancel.addEventListener("click", stop);
   build.addEventListener("click", () => {
-    const hero = hooks.state().actors[0];
+    const hero = builderAt(tile.i, tile.j);
     if (!hero || !recipe || reasonAt(tile.i, tile.j)) return;
     hooks.send({ kind: "place", actor: hero.id, recipe, x: tile.i + 0.5, y: tile.j + 0.5 });
     stop();
@@ -57,7 +65,8 @@ export function createPlacing(root: HTMLElement, hooks: PlacingHooks) {
       return was;
     },
     begin(next: string): void {
-      const hero = hooks.state().actors[0];
+      const hero = hooks.builder?.(hooks.state(), 0, 0)
+        ?? hooks.state().actors[0];
       if (!hero) return;
       recipe = next;
       const i = Math.floor(hero.x);

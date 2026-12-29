@@ -178,7 +178,38 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
 /* Colony C-4: danger speed-hold, host takeover/offer, roster. */
 .colony-bar.held { border-color: rgb(224 90 74 / 0.8); }
 .colony-speed:disabled { opacity: 0.4; }
-.colony-alert.danger { background: rgb(74 20 14 / 0.95); }
+.colony-alert.danger {
+  background: rgb(96 22 14 / 0.97);
+  border: 2px solid #ff7a5c; color: #ffe9e2;
+  animation: colony-danger-pulse 1.2s ease-in-out infinite;
+}
+.colony-alert.danger .colony-alert-glyph { color: #ffb59f; }
+@keyframes colony-danger-pulse {
+  50% { border-color: rgb(255 122 92 / 0.35); }
+}
+.colony-card.watch { border-color: rgb(125 211 252 / 0.85); }
+.colony-card.watch .colony-mood {
+  background: rgb(56 130 180 / 0.4); color: #dff3ff;
+}
+.colony-gate {
+  display: block; width: 100%; min-height: 44px; margin-bottom: 6px;
+  padding: 8px 12px; border-radius: 14px; text-align: left;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.06); color: var(--ink);
+  font: 700 13px var(--ui); touch-action: manipulation;
+}
+.colony-gate.open {
+  border: 2px solid #ff7a5c; background: rgb(96 22 14 / 0.9); color: #ffe9e2;
+}
+.colony-dawn {
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  width: min(92vw, 380px); padding: 14px 16px; border-radius: 18px;
+  background: rgb(46 36 18 / 0.96); border: 1px solid var(--lamp);
+  color: var(--ink); box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+.colony-dawn-title { display: block; margin-bottom: 6px; font-size: 17px; }
+.colony-dawn .colony-close { margin-top: 8px; }
 .colony-card.taken { border-color: #b06ee8; background: rgb(38 22 52 / 0.92); }
 .colony-card.offer { border-color: rgb(232 176 74 / 0.85); }
 .colony-card.taken .colony-glyph { color: #d3a6ff; }

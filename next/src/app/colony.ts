@@ -14,7 +14,10 @@ import {
   inspectorFor, personCards, pinAssignee,
 } from "../ui/colony-model.ts";
 import type { ColonySelection, InspectorVerb } from "../ui/colony-model.ts";
-import { ROSTER_PRESETS, taskRows } from "../ui/colony-tasks-model.ts";
+import { ROSTER_PRESETS, alertBoard, taskRows } from "../ui/colony-tasks-model.ts";
+import {
+  dawnSummary, nightSnapshot, type DawnSummary, type NightSnapshot,
+} from "../ui/colony-defence-model.ts";
 import { createColonyTasksUi } from "./colony-tasks.ts";
 import "./colony.css";
 
@@ -42,12 +45,20 @@ export function createColonyUi(
   send: (command: Command) => void,
   notice: (text: string) => void,
   jumpTo: (x: number, y: number) => void = () => undefined,
+  onPlace: (recipe: string) => void = () => undefined,
 ): ColonyUi {
   document.body.classList.add("colony");
   let selection: ColonySelection | null = null;
   let speed: ColonySpeed = 1;
   let lastState: SimState | null = null;
-  const tasks = createColonyTasksUi(root, notice, jumpTo);
+  const tasks = createColonyTasksUi(root, notice, jumpTo, onPlace);
+  // C-5 dawn card: snapshot at nightfall, summary at dawn.
+  let nightSnap: NightSnapshot | null = null;
+  let dawn: DawnSummary | null = null;
+  const dawnCard = el("section", "colony-dawn");
+  dawnCard.hidden = true;
+  dawnCard.setAttribute("aria-label", "Dawn summary");
+  root.append(dawnCard);
 
   const bar = el("div", "colony-bar");
   const clock = el("span", "colony-clock");
@@ -215,6 +226,25 @@ export function createColonyUi(
     if (selection && !inspector) selection = null;
     tasks.update(state);
     if (tasks.speedHeld !== held) { held = tasks.speedHeld; paintSpeed(); }
+    const night = alertBoard(state).night;
+    if (night && !nightSnap) nightSnap = nightSnapshot(state);
+    if (!night && nightSnap) {
+      dawn = dawnSummary(nightSnap, state);
+      nightSnap = null;
+      signature = "";
+    }
+    dawnCard.hidden = !dawn;
+    if (dawn && dawnCard.dataset.shown !== dawn.lines.join("|")) {
+      dawnCard.dataset.shown = dawn.lines.join("|");
+      const close = el("button", "colony-close", "Close");
+      close.type = "button";
+      close.addEventListener("click", () => {
+        dawn = null; dawnCard.hidden = true;
+      });
+      dawnCard.replaceChildren(
+        el("strong", "colony-dawn-title", `🌅 ${dawn.title}`),
+        ...dawn.lines.map((line) => el("p", "colony-line", line)), close);
+    }
     const host = hostModel(state);
     const pinned = taskRows(state).filter((r) => r.pinnedTo);
     const next = JSON.stringify([cardModel, selection, inspector, pinned,
@@ -227,18 +257,21 @@ export function createColonyUi(
       const button = el("button",
         `colony-card${card.warning ? " warning" : ""}` +
         `${card.taken ? " taken" : ""}${card.offer ? " offer" : ""}` +
+        `${card.watch ? " watch" : ""}` +
         `${selection?.kind === "person" && selection.id === card.id ? " selected" : ""}`);
       button.type = "button";
       button.title = card.doing;
       button.setAttribute("aria-label",
         `${card.name}${card.host ? ", host" : ""}` +
         `${card.taken ? ", taken over" : ""}${card.offer ? ", daimon offer" : ""}` +
+        `${card.watch ? ", on watch" : ""}` +
         `, ${card.doing}, mood ${card.mood}` +
         `${card.signs ? `, witness signs ${card.signs}` : ""}`);
       const dot = el("span", "colony-dot");
       dot.style.background = card.colour;
       const mood = el("span", "colony-mood",
-        card.taken ? "taken" : card.offer ? "offer" : card.mood);
+        card.taken ? "taken" : card.offer ? "offer"
+          : card.watch ? "watch" : card.mood);
       button.append(dot,
         el("span", "colony-card-name", card.host ? `${card.name} ★` : card.name),
         el("span", "colony-glyph", card.glyph), mood);
