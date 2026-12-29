@@ -4,16 +4,17 @@
 
 import { COOL_AGE_SHARE, COOL_RANGE, WELLHOUSE_NEAR_WELL } from "../rules/buildings.ts";
 import type { ActorState, SimState } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 // Whether the actor stands near a well (where a well-house may be raised).
 export function nearWell(state: SimState, actor: ActorState): boolean {
-  return state.entities.some((e) => e.kind === "site" && e.species === "well" &&
+  return entitiesOfKind(state, "site").some((e) => e.species === "well" &&
     Math.hypot(e.x - actor.x, e.y - actor.y) <= WELLHOUSE_NEAR_WELL);
 }
 
 // The share of its real age his food counts as: less near a well-house.
 export function coolShare(state: SimState, actor: ActorState): number {
-  const cool = state.entities.some((e) => e.kind === "wellhouse" &&
+  const cool = entitiesOfKind(state, "wellhouse").some((e) =>
     Math.hypot(e.x - actor.x, e.y - actor.y) <= COOL_RANGE);
   return cool ? COOL_AGE_SHARE : 1;
 }
@@ -23,6 +24,6 @@ const isWell = (e: { kind: string; species?: string | null }): boolean => e.kind
 // take down. Wells from older saves carry no mark and stand.
 export const isBuiltWell = (e: { kind: string; species?: string | null; built?: boolean }): boolean =>
   isWell(e) && e.built === true;
-export const wellCount = (state: SimState): number => state.entities.filter(isWell).length;
+export const wellCount = (state: SimState): number => entitiesOfKind(state, "site").filter(isWell).length;
 export const wellWithin = (state: SimState, at: { x: number; y: number }, range: number): boolean =>
-  state.entities.some((e) => isWell(e) && Math.hypot(e.x - at.x, e.y - at.y) < range);
+  entitiesOfKind(state, "site").some((e) => isWell(e) && Math.hypot(e.x - at.x, e.y - at.y) < range);
