@@ -181,3 +181,28 @@ export function recruitView(state: SimState): RecruitView {
       ` · ${o.beds} bed place(s) · arrivals ×${o.arrivalFactor}`,
   };
 }
+
+// ---- Work panel scroll anchor ----
+// Live repaints must not reset scroll: capture the first row
+// crossing the viewport top, restore it at the same offset
+// after repaint (counts above it may have grown/shrunk).
+export interface ScrollRow { key: string; top: number; height: number }
+export interface ScrollAnchor {
+  key: string | null; delta: number; top: number;
+}
+export function scrollAnchor(
+  rows: ScrollRow[], scrollTop: number,
+): ScrollAnchor {
+  const row = rows.find((r) => r.top + r.height > scrollTop);
+  return row
+    ? { key: row.key, delta: scrollTop - row.top, top: scrollTop }
+    : { key: null, delta: 0, top: scrollTop };
+}
+export function restoredScrollTop(
+  anchor: ScrollAnchor, rows: ScrollRow[], maxScroll: number,
+): number {
+  const row = anchor.key
+    ? rows.find((r) => r.key === anchor.key) : undefined;
+  const want = row ? row.top + anchor.delta : anchor.top;
+  return Math.max(0, Math.min(want, Math.max(0, maxScroll)));
+}
