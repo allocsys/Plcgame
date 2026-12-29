@@ -11,7 +11,7 @@ import {
   defenceShare, noiseOfAct, perimeterShut, raiseAlarm, startColony,
 } from "../../src/sim/colony.ts";
 import { colonyAlerts, setNightPreset } from "../../src/sim/colony-night.ts";
-import { DARK_SHARE, updateDark } from "../../src/sim/dark.ts";
+import { DARK_GRACE_STEPS, DARK_SHARE, updateDark } from "../../src/sim/dark.ts";
 import { applyDiscover, applyDiscoveryLines } from "../../src/sim/discovery.ts";
 import { applyNudge } from "../../src/sim/nudge.ts";
 import { parseSave, serializeSave } from "../../src/sim/save.ts";
@@ -166,13 +166,16 @@ test("dark attacks the household in turn; watch halves the tear", () => {
   state.entities.push(fire);
   hero.x += 20; mate.x += 22; // out of the light
   atHour(state, 18);
-  state.darkSteps = 100; // grace over: next update tears
+  // E-1: shared cadence, per-person grace (darkSinceStep).
+  hero.darkSinceStep = state.step - DARK_GRACE_STEPS;
+  mate.darkSinceStep = state.step - DARK_GRACE_STEPS;
+  state.darkSteps = DARK_GRACE_STEPS; // next update is a tear step
   updateDark(state, []);
   const half = hero.needs.maxHp * DARK_SHARE * 0.5;
   assert.ok(Math.abs(hero.needs.hp - (hero.needs.maxHp - half)) < 0.01,
     `hero hp ${hero.needs.hp}`);
   assert.equal(mate.needs.hp, mate.needs.maxHp);
-  state.darkSteps = 200;
+  state.darkSteps = 2 * DARK_GRACE_STEPS;
   updateDark(state, []);
   assert.ok(mate.needs.hp < mate.needs.maxHp, "second exposed torn next");
   assert.equal(watcher.needs.hp, watcher.needs.maxHp, "watcher in the light");
