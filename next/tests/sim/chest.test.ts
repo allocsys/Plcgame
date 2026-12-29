@@ -10,7 +10,6 @@ import { createIslandState } from "../helpers/island-state.ts";
 
 function setup() {
   const state = createIslandState(7);
-  state.newPlay = true;
   const hero = state.actors[0]!;
   hero.inv = {};
   hero.stacks = [];
@@ -45,7 +44,7 @@ test("a chest holds 12 slots and no more", () => {
   assert.equal(hero.inv["wood"], 20);
 });
 
-test("new play offers the chest once the wood is there", () => {
+test("colony offers the chest once the wood is there", () => {
   const { state, hero } = setup();
   state.entities = state.entities.filter((e) => e.kind !== "chest");
   hero.inv = { wood: 6 };
