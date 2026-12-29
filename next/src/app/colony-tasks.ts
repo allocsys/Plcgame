@@ -1,12 +1,14 @@
 // Colony C-3 task list + alerts (colony-plan.md §3): left-edge tab
 // opens the list; alert cards sit top-left, tap jumps the camera.
-// Edits go through sim/colony.ts mutators (addColonyTask,
-// setStockTarget) so rows persist in sim state/save. Remove and
-// reorder have no sim API yet, so those two edit the task array
-// directly here — flagged for Charlie, no sim files touched.
+// Every edit goes through sim/colony.ts commands (add/pin/stock
+// plus C-4 removeColonyTask/reorderColonyTask/setColonyPriority)
+// so rows persist in sim state/save — no direct state edits.
+// C-5: Defence section (place wall/gate, gate states, watch).
 import {
-  addColonyTask, colonyRows, setStockTarget, startColony,
+  addColonyTask, colonyRows, removeColonyTask, reorderColonyTask,
+  setColonyPriority, setStockTarget, startColony,
 } from "../sim/colony.ts";
+import { defenceView } from "../ui/colony-defence-model.ts";
 import { setNightPreset } from "../sim/colony-night.ts";
 import type { SimState } from "../sim/state.ts";
 import {
@@ -51,13 +53,15 @@ function ensureColony(state: SimState): void {
 // pinned rows keep 999 and always sit on top for their person.
 function renumber(state: SimState): void {
   const rows = colonyRows(state).filter((r) => r.pinnedTo === undefined);
-  rows.forEach((row, i) => { row.priority = (rows.length - i) * 10; });
+  rows.forEach((row, i) =>
+    setColonyPriority(state, row.id, (rows.length - i) * 10));
 }
 
 export function createColonyTasksUi(
   root: HTMLElement,
   notice: (text: string) => void,
   jumpTo: (x: number, y: number) => void,
+  onPlace: (recipe: string) => void = () => undefined,
 ): ColonyTasksUi {
   let open = false;
   let lastState: SimState | null = null;
@@ -85,26 +89,18 @@ export function createColonyTasksUi(
   };
 
   const move = (id: number, dir: -1 | 1): void => edit((state) => {
-    const rows = colonyRows(state).filter((r) => r.pinnedTo === undefined);
-    const i = rows.findIndex((r) => r.id === id);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= rows.length) return;
-    const a = rows[i] as typeof rows[number];
-    rows[i] = rows[j] as typeof rows[number];
-    rows[j] = a;
-    rows.forEach((row, k) => { row.priority = (rows.length - k) * 10; });
+    // Pinned rows (999) always sit on top; never swap into them.
+    const rows = colonyRows(state);
+    const neighbour = rows[rows.findIndex((r) => r.id === id) + dir];
+    if (!neighbour || neighbour.pinnedTo !== undefined) return;
+    if (reorderColonyTask(state, id, dir)) renumber(state);
   });
 
   const remove = (id: number): void => edit((state) => {
-    const colony = state.colony;
-    if (!colony) return;
-    const row = colony.tasks.find((r) => r.id === id);
-    colony.tasks = colony.tasks.filter((r) => r.id !== id);
-    if (row?.stockItem && row.pinnedTo === undefined) {
-      delete colony.targets[row.stockItem];
+    if (removeColonyTask(state, id)) {
+      renumber(state);
+      notice("Task removed.");
     }
-    renumber(state);
-    notice("Task removed.");
   });
 
   const stockStep = (good: StockGood, delta: number): void => edit((state) => {
@@ -115,8 +111,7 @@ export function createColonyTasksUi(
     const current = colony.targets[good.item] ?? 0;
     const next = Math.max(0, Math.min(99, current + delta));
     if (next === 0) {
-      colony.tasks = colony.tasks.filter((r) => r !== row);
-      delete colony.targets[good.item];
+      if (row) removeColonyTask(state, row.id);
       renumber(state);
       notice(`${good.label} stock target cleared.`);
       return;
@@ -200,6 +195,32 @@ export function createColonyTasksUi(
       );
       body.append(node);
     }
+    // C-5 defence: place wall/gate (ghost preview, nearest hand
+    // builds), gate states, watch roster, noise gap.
+    const defence = defenceView(state);
+    body.append(el("h3", "colony-tasks-sub", "Defence"));
+    body.append(el("p", "colony-line", defence.headline));
+    const build = el("div", "colony-verbs");
+    for (const [recipe, label] of [["wall", "🧱 Place wall · 2 wood"],
+      ["gate", "🚪 Place gate · 4 wood"]] as const) {
+      build.append(button("colony-verb", label, `${label}: pick a tile`,
+        () => { open = false; signature = ""; onPlace(recipe); }));
+    }
+    body.append(build);
+    for (const gate of defence.gates) {
+      body.append(button(
+        `colony-gate${gate.open ? " open" : ""}`,
+        `${gate.open ? "⚠ " : ""}${gate.label} — tap to look`,
+        `${gate.label}. Tap to jump camera there.`,
+        () => { jumpTo(gate.x, gate.y); notice(gate.label); }));
+    }
+    body.append(el("p", "colony-line", defence.watchers.length
+      ? `Watch: ${defence.watchers.map((w) =>
+          `${w.name}${w.onWatchNow ? " 👁 on watch now" : w.awake ? " (awake)" : " (asleep)"}`).join(" · ")}`
+      : "Watch: nobody on the watch roster — set one below."));
+    body.append(el("p", "colony-gap",
+      "Noise: the sim does not track household noise yet, so no " +
+      "indicator — it lands with the C-5 defence sim."));
     body.append(el("h3", "colony-tasks-sub", "Night roster"));
     for (const row of rosterRows(state)) {
       const node = el("div", "colony-roster");
@@ -239,7 +260,8 @@ export function createColonyTasksUi(
     const alertModel = board.alerts;
     const next = JSON.stringify([open, taskRows(state), stockRows(state),
       board, open ? rosterRows(state) : null,
-      open ? recruitView(state) : null]);
+      open ? recruitView(state) : null,
+      open ? defenceView(state) : null]);
     if (next === signature) return;
     signature = next;
     tab.textContent = alertModel.length ? `☰ Work !${alertModel.length}` : "☰ Work";
