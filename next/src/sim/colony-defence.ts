@@ -11,6 +11,7 @@ import type { SimEvent } from "./events.ts";
 import { countOf } from "./inventory.ts";
 import { wakeForDanger } from "./sleep.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 export const NOISE_BY_ACT: Readonly<Record<string, number>> = {
   chop: 3, gather: 2, dig: 2, hunt: 2, make: 3, repair: 3, shelter: 3, hut: 3, expand: 3, insulate: 3, storage: 3, firepit: 3, hearth: 3, lookout: 3,
   garden: 3, bench: 3, kiln: 4, wellhouse: 3, mill: 4, wall: 3, gate: 3, well: 3, forge: 4, chest: 3, cookpot: 3, rack: 3, bed: 3, raft: 3,
@@ -40,8 +41,8 @@ export function colonyNoise(state: SimState): ColonyNoise {
       }
     }
     const folks = colonists(state);
-    for (const e of state.entities) {
-      if (e.kind !== "campfire" || !e.lit) continue;
+    for (const e of entitiesOfKind(state, "campfire")) {
+      if (!e.lit) continue;
       if (!folks.some((a) => Math.hypot(a.x - e.x, a.y - e.y) <= 12)) continue;
       sources.push({ kind: "fire", act: "campfire", noise: 1, who: null, x: e.x, y: e.y });
     }
@@ -50,8 +51,8 @@ export function colonyNoise(state: SimState): ColonyNoise {
   return {
     total, sources, level: total >= 6 ? "loud" : total >= 3 ? "stirring" : "quiet", threatShare: 1 + Math.min(1, total * 0.12), };
 }
-export const gatesOf = (state: SimState): EntityState[] => state.entities.filter((e) => e.kind === "gate");
-export const wallsOf = (state: SimState): EntityState[] => state.entities.filter((e) => e.kind === "wall");
+export const gatesOf = (state: SimState): EntityState[] => entitiesOfKind(state, "gate").slice();
+export const wallsOf = (state: SimState): EntityState[] => entitiesOfKind(state, "wall").slice();
 export const openGates = (state: SimState): EntityState[] => gatesOf(state).filter((e) => e.open);
 export const perimeterShut = (state: SimState): boolean => colonyOn(state) && wallsOf(state).length + gatesOf(state).length >= 4 &&
   openGates(state).length === 0;
@@ -94,9 +95,10 @@ export function raiseAlarm( state: SimState, events: SimEvent[], why: string,
   return woke;
 }
 export function campHome(state: SimState): { x: number; y: number } {
-  const fire = state.entities.find((e) => e.kind === "campfire" && e.lit) ?? state.entities.find((e) => e.kind === "campfire");
+  const fires = entitiesOfKind(state, "campfire");
+  const fire = fires.find((e) => e.lit) ?? fires[0];
   if (fire) return { x: fire.x, y: fire.y };
-  const shelter = state.entities.find((e) => e.kind === "shelter");
+  const shelter = entitiesOfKind(state, "shelter")[0];
   if (shelter) return { x: shelter.x, y: shelter.y };
   return { x: state.world.start[0] + 0.5, y: state.world.start[1] + 0.5 };
 }
@@ -122,14 +124,14 @@ export function defenceJob(state: SimState, actor: ActorState): DefenceJob | nul
       if (countOf(actor, "wood") >= WOOD.fire) {
         return { act: "fire", score: 96, reason: "relight the hearth", x: home.x, y: home.y };
       }
-      const tree = state.entities.filter((e) => e.kind === "tree") .sort((a, b) => Math.hypot(a.x - actor.x, a.y - actor.y) -
+      const tree = entitiesOfKind(state, "tree").slice().sort((a, b) => Math.hypot(a.x - actor.x, a.y - actor.y) -
           Math.hypot(b.x - actor.x, b.y - actor.y))[0];
       if (tree) return { act: "chop", score: 96, reason: "firewood before sleep", target: tree.id };
     }
     return { act: "goto", score: 96, reason: "home before dark", x: home.x, y: home.y };
   }
   if (phase === "watch") {
-    const beast = state.entities.find((e) => e.kind === "predator" && e.animalMode !== "flee" && Math.hypot(e.x - actor.x, e.y - actor.y) <= 12);
+    const beast = entitiesOfKind(state, "predator").find((e) => e.animalMode !== "flee" && Math.hypot(e.x - actor.x, e.y - actor.y) <= 12);
     if (beast) {
       return { act: "goto", score: 97, reason: "on watch, facing the beast", x: beast.x, y: beast.y, target: beast.id };
     }
@@ -164,7 +166,7 @@ export function updateDefence(state: SimState, events: SimEvent[]): void {
       }
     }
   }
-  const beast = state.entities.find((e) => e.kind === "predator" && e.animalMode !== "flee");
+  const beast = entitiesOfKind(state, "predator").find((e) => e.animalMode !== "flee");
   if (beast && watchers(state).some((a) => Math.hypot(a.x - beast.x, a.y - beast.y) <= 10)) {
     raiseAlarm(state, events, "the watch has seen a predator");
   }
