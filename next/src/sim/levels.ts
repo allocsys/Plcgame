@@ -13,7 +13,7 @@ const BUILDS = new Set(("shelter rack hut expand insulate storage firepit hearth
 const CRAFTS = new Set(["make", "cook", "fire"]);
 
 export function grantLevelXp(state: SimState, actor: ActorState, xp: number, events: SimEvent[]): void {
-  if (!state.newPlay || actor !== state.actors[0] || actor.dead) return;
+  if (actor !== state.actors[0] || actor.dead) return;
   const growth = (actor.growth ??= { xp: 0, perks: [], made: [] });
   const before = levelFor(growth.xp);
   growth.xp += xp;
@@ -27,7 +27,7 @@ export function grantLevelXp(state: SimState, actor: ActorState, xp: number, eve
 // and the dawn of each new day.
 export function updateLevels(state: SimState, events: SimEvent[]): void {
   const hero = state.actors[0];
-  if (!state.newPlay || !hero || hero.dead || state.parasite.adrift) return;
+  if (!hero || hero.dead || state.parasite.adrift) return;
   for (const event of [...events]) {
     if (event.type !== "actionCompleted" || event.actor !== hero.id) continue;
     if (events.some((e) => e.type === "actionFailed" && e.actor === hero.id && e.action === event.action)) continue;
@@ -45,7 +45,7 @@ export function updateLevels(state: SimState, events: SimEvent[]): void {
 
 // Returns a reject reason, or null.
 export function applyPerk(state: SimState, actor: ActorState, perk: Perk, events: SimEvent[]): string | null {
-  if (!state.newPlay || actor !== state.actors[0] || actor.dead) return "You cannot pick a perk now.";
+  if (actor !== state.actors[0] || actor.dead) return "You cannot pick a perk now.";
   if (!perkOffer(actor.growth)?.includes(perk)) return "That perk is not on offer.";
   (actor.growth as Growth).perks.push(perk);
   events.push({ type: "note", actor: actor.id, text: `${PERK_INFO[perk].name}: ${PERK_INFO[perk].info}` });
