@@ -8,8 +8,7 @@ import { createIslandState } from "../helpers/island-state.ts";
 
 function setup() {
   const state = createIslandState(7);
-  state.newPlay = true;
-  state.heroAuto = false;
+  state.actors[0]!.decideStep = Number.MAX_SAFE_INTEGER; // host held for the fixture
   const hero = state.actors[0]!;
   hero.inv = { stones: 4 };
   hero.stacks = [];
