@@ -44,7 +44,6 @@ export function placeBlocked(state: SimState, actor: ActorState, recipe: string)
 export function placeReason(
   state: SimState, actor: ActorState, recipe: string, x: number, y: number,
 ): string | null {
-  if (!state.newPlay) return "Free building is part of new play.";
   if (!Number.isFinite(x) || !Number.isFinite(y)) return "place needs a spot";
   const blocked = placeBlocked(state, actor, recipe);
   if (blocked) return blocked;
