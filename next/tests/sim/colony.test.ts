@@ -1,4 +1,4 @@
-// Colony C-2 sim: flag, task list priorities, stock targets,
+// Colony C-2 sim: task list priorities, stock targets,
 // glyphs, pinned overrides, refusals, old saves. No UI.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -21,7 +21,7 @@ function fresh(): { state: SimState; hero: ActorState; mate: ActorState } {
   return { state, hero, mate };
 }
 
-test("flag off: no colony, no pull, hero stays direct", () => {
+test("pre-boot raw state: no colony, no pull (boot flips, C-6)", () => {
   const { state, hero } = fresh();
   assert.equal(state.colony, undefined);
   assert.equal(pullColonyJob(state, hero), null);

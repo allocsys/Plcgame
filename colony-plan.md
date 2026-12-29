@@ -80,8 +80,9 @@ built for ~4 people. Start cap 6, measure, then decide.
 
 ## 6. Roadmap (one PR per step, playable after each, flag-gated)
 
-"Flag" = a "Colony" switch in the menu, off by default until C-6.
-Direct mode stays untouched until the flip, then is deleted in C-7.
+"Flag" was a "Colony" switch in the menu, off by default until
+C-6. The flip removed the switch and `?colony`; colony is the
+game. Direct code is deleted in C-7 (trim list below).
 
 - [x] **C-0 Audit:** hero-autonomy gaps (host must self-serve like a
   companion), order-system coverage, perf at 6–10 people. Report only.
@@ -102,8 +103,13 @@ Direct mode stays untouched until the flip, then is deleted in C-7.
   target the household, not one hero. Balance pass with manager bot.
   (Sim only; defence/noise/gate/alarm cards are Beta's, contracts in
   the C-5 report. Nudge/discovery/landmark host leftovers landed too.)
-- **C-6 Flip:** colony becomes default; first-day flow rewritten
-  (name the host, name the voice, first task list). Phone verdict gate.
+- [x] **C-6 Flip:** colony is the game (chrome always on, menu
+  switch + `?colony` removed, direct stick/buttons/slot not
+  rendered); fresh games open as a colony household, direct
+  saves migrate on boot; first-day naming (household/host/
+  voice) wired to the C-6 prep contracts. DOM smoke +
+  phone-viewport screenshots in the C-6 report. Phone verdict
+  gate still applies before merge.
   - [x] C-6 prep (sim only, no flip): first-day flow (name
     household/host/voice, starter list + stock seeded, kin asks),
     direct-save migration (hero = host, village/stores/eras
@@ -111,6 +117,15 @@ Direct mode stays untouched until the flip, then is deleted in C-7.
     option with manager numbers. Contracts in the C-6 prep report.
 - **C-7 Delete direct:** stick, buttons, slot bar, hero-only code,
   dead CSS. Plan.md rewritten around this file.
+  Trim list from C-6 (unreachable since the flip, kept only
+  because tests/sim still reference parts): app/controls.ts
+  (stick/keys; steer test), action-button.ts, fight-buttons.ts,
+  sneak-button.ts, slot-bar.ts (+slots-model), hotkeys.ts,
+  daimon-panel.ts, talk-panel.ts, chest-panel.ts, pot-panel.ts,
+  perk-panel.ts, ui/hud-wheel.ts + wheel-model.ts, direct CSS
+  hides in app/colony.css, sim steer/direct-command/
+  character-commands paths, hud bag/craft/party sheets if the
+  inspector covers them.
 
 ## 7. Risks
 

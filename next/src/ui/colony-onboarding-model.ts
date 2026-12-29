@@ -1,7 +1,6 @@
-// Colony C-6 prep (colony-plan.md §6, NO flip): first-day
-// onboarding model. Pure: stage order, hints, panel unlocks.
-// The flag stays off by default; this only runs inside colony
-// mode, on day 1, until the player finishes or skips the tour.
+// Colony first-day onboarding model (colony-plan.md §6 C-6
+// flip: colony is the game). Pure: stage order, hints, panel
+// unlocks. Runs on day 1 until finished or skipped.
 import { dayAtStep } from "../rules/time-scale.ts";
 import type { SimState } from "../sim/state.ts";
 

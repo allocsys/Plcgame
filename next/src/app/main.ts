@@ -20,12 +20,8 @@ import { snapshotActors } from "../render/interpolate.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import { Renderer } from "../render/renderer.ts";
 import { createCommandQueue, drainCommands, enqueueCommand } from "../sim/commands.ts";
-import { createPerkPanel } from "./perk-panel.ts";
-import { createChestPanel } from "./chest-panel.ts";
-import { createPotPanel } from "./pot-panel.ts";
 import { createPlacing } from "./placing.ts";
 import { isPlaceable } from "../sim/place.ts";
-import { rolledSheet } from "../rules/rolled-sheet.ts";
 import { hashState } from "../sim/hash.ts";
 import { serializeSave } from "../sim/save.ts";
 import { SAVE_FAILED_NOTICE, SAVE_RECOVERED_NOTICE, bootFromParams, createAutosave,
@@ -36,21 +32,15 @@ import { createState } from "../sim/state.ts";
 import { enterNewPlay } from "../sim/enter-play.ts";
 import { step } from "../sim/step.ts";
 import { attachInput } from "./input.ts";
-import { attachKeys, createStick, inStickZone } from "./controls.ts";
-import { createActionButton } from "./action-button.ts";
-import { createFightButtons } from "./fight-buttons.ts";
-import { attachHotkeys } from "./hotkeys.ts";
 import { createPrefs } from "./prefs.ts";
-import { createSlotBar } from "./slot-bar.ts";
-import { createSneakButton } from "./sneak-button.ts";
-import { createDaimonPanel } from "./daimon-panel.ts";
-import { createTalkPanel } from "./talk-panel.ts";
 import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createForgeScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
-import { createHud } from "../ui/hud.ts"; import { companionWheel, selfWheel } from "../ui/wheel-model.ts";
-import { entityWheelFor, pickActorAt, pickEntityAt } from "./pick.ts";
-import { colonyEnabled, colonyToggle, createColonyTap, createColonyUi } from "./colony.ts";
+import { createHud } from "../ui/hud.ts";
+import { pickActorAt, pickEntityAt } from "./pick.ts";
+import { createColonyTap, createColonyUi } from "./colony.ts";
+import { beginColonyFirstDay, migrateToColony, nameHost,
+  nameHousehold, nameVoice, newColonyGame } from "../sim/colony-start.ts";
 import { pinAssignee } from "../ui/colony-model.ts";
 import { clampCam, toScreen } from "../render/iso.ts";
 
@@ -67,13 +57,17 @@ async function main(): Promise<void> {
 
   // ?seed= only seeds a new island; a stored save always loads (#246).
   const boot = await bootFromParams(platform.storage, params, inScenario);
-  const state: SimState = boot.state;
-  // Direct control (plan.md RW-1): the player is the hero. Scripted/perf scenarios keep a passive one.
+  let state: SimState = boot.state;
   if (!inScenario) enterNewPlay(state);
   const direct = !inScenario;
-  // Colony flag (colony-plan.md §6 C-1): menu switch, off by default.
-  const colony = await colonyEnabled(platform.storage, params, direct);
-  if (direct) { state.heroAuto = colony; if (state.colony) state.colony.enabled = colony; } // host self-serves; flag off = sim list off too
+  // C-6 flip (colony-plan.md §6): colony is the game. No menu
+  // switch, no ?colony. Fresh games open as a colony household;
+  // a direct save migrates (hero = host, village persists).
+  // Scripted/perf scenarios keep their passive hero.
+  if (direct) {
+    if (boot.freshGame) state = newColonyGame(state.seed);
+    else if (!migrateToColony(state)) beginColonyFirstDay(state);
+  }
   await loadMute(platform.storage, platform.audio);
   const { notice: loadNotice, saveBlocked, freshGame } = boot; // freshGame: creation sheet (S6-T1 part B)
   const heroId = (): number => state.actors[0]?.id ?? 0; // takeover-safe
@@ -122,8 +116,6 @@ async function main(): Promise<void> {
       });
     },
     prefRows: () => prefs.rows(),
-    colony: () => colony,
-    onColony: colonyToggle(platform.storage, () => autosave.saveNow()),
     soundMuted: () => platform.audio.isMuted(), onMute: (m) => setMute(platform.storage, platform.audio, m),
     backupAvailable: () => boot.hasBackup,
     onRestore: () => {
@@ -139,13 +131,17 @@ async function main(): Promise<void> {
     directorConfig: () => wiring?.config() ?? DEFAULT_CONFIG,
     onDirectorConfig: (config) => wiring?.setConfig(config),
     onSay: (text) => director?.say(text),
-    onCreateCharacter: (name, voice) => {
-      enqueueCommand(queue, { kind: "createCharacter", actor: heroId(), sheet: rolledSheet(state.seed, name), voice });
+    // First-day naming (C-6): household, host, voice, wired to
+    // Charlie's colony-start contracts. Blank keeps the default.
+    onCreateCharacter: (household, name, voice) => {
+      nameHousehold(state, household);
+      nameHost(state, name);
+      nameVoice(state, voice);
       resumeLoop(loop);
     },
   });
   if (loadNotice) hud.notice(loadNotice);
-  const colonyUi = colony ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r)) : null;
+  const colonyUi = direct ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r)) : null;
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
@@ -166,65 +162,15 @@ async function main(): Promise<void> {
   const pickActor = (point: Point): number | null =>
     lastFrame ? pickActorAt(state, lastFrame, point) : null;
 
-  // Tap a thing: its actions as a radial wheel. The world keeps running
-  // while it is open.
-  const showEntityWheel = (entityId: number, point: Point): void => {
-    const wheel = entityWheelFor(state, entityId, heroId());
-    if (wheel) hud.openWheel(wheel, point);
-  };
-
-  const showActorWheel = (actorId: number, point: Point): void => {
-    const actor = state.actors.find((a) => a.id === actorId);
-    if (!actor) return;
-    hud.openWheel(actor === state.actors[0] ? selfWheel(actor) : companionWheel(actor), point);
-  };
-
   const resize = (): void =>
     renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
   resize();
   for (const type of ["resize", "orientationchange"]) window.addEventListener(type, resize);
 
-  const steer = (dx: number, dy: number, run: boolean): void => {
-    if (state.parasite.adrift) return;
-    if (dx || dy) { setManual(null); hud.closeWheel(); }
-    enqueueCommand(queue, { kind: "steer", actor: heroId(), dx, dy, run });
-  };
-  const stick = direct && !colony ? createStick(hudRoot, steer) : null;
-  if (direct && !colony) attachKeys(steer);
-  const actionButton = direct && !colony ? createActionButton(hudRoot, {
-    state: () => state,
-    act: (target) => {
-      // Id -1: bare ground, sleep where he stands (plan.md section 5).
-      if (target.id < 0) send({ kind: "sleep", actor: heroId() });
-      else send({ kind: "interact", actor: heroId(), target: target.id, action: target.action });
-      prefs.haptics.tap();
-    },
-    refuse: (reason) => hud.notice(reason),
-  }) : null;
-  const fight = direct && !colony ? createFightButtons(hudRoot, { state: () => state, act: (kind, heavy) => send({ kind, actor: heroId(), heavy }) }) : null;
-  const sneak = direct && !colony ? createSneakButton(hudRoot, { state: () => state, set: (on) => send({ kind: "sneak", actor: heroId(), on }) }) : null;
-  const daimon = direct && !colony ? createDaimonPanel(hudRoot, { state: () => state, send, audio: platform.audio, haptics: prefs.haptics }) : null;
-  const placing = direct ? createPlacing(hudRoot, { state: () => state, send, builder: colony ? (s, x, y) => pinAssignee(s, x, y) : undefined }) : null;
-  const chests = direct && !colony ? createChestPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
-  const pots = direct && !colony ? createPotPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
-  const talk = direct && !colony ? createTalkPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
-  const perks = direct && !colony ? createPerkPanel(hudRoot, { state: () => state, send }) : null;
-  const slotBar = direct && !colony ? createSlotBar(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t), actorAt: (p) => pickActor(p) }) : null;
-  if (direct && !colony) attachHotkeys(hud, {
-    nextTarget: () => actionButton?.next(),
-    closePanels: () => {
-      talk?.close();
-      return [placing?.dismiss(), chests?.dismiss(), pots?.dismiss()].some(Boolean);
-    },
-  });
-  const openWheelAt = (point: Point): void => {
-    const actorId = pickActor(point);
-    const entityId = actorId === null ? pickEntity(point) : null;
-    if (actorId !== null) showActorWheel(actorId, point);
-    else if (entityId !== null) showEntityWheel(entityId, point);
-    else return;
-    prefs.haptics.tap();
-  };
+  // C-6 flip: no stick, buttons or slot bar are created. The
+  // direct UI files stay for C-7 deletion (see colony-plan.md).
+  const placing = direct ? createPlacing(hudRoot, { state: () => state, send,
+    builder: (s, x, y) => pinAssignee(s, x, y) }) : null;
 
   const centreOnPoint = (x: number, y: number): void => {
     if (!lastFrame) return;
@@ -237,33 +183,11 @@ async function main(): Promise<void> {
     centreOn, closeWheel: () => hud.closeWheel(), tap: () => prefs.haptics.tap() }) : null;
 
   attachInput(canvas, {
-    ...(stick ? {
-      stick: {
-        ...stick,
-        claims: (p: Point) => inStickZone(prefs.lefty() ? window.innerWidth - p.x : p.x, p.y, window.innerWidth, window.innerHeight)
-          && pickActor(p) === null && pickEntity(p) === null,
-      },
-      onHold: openWheelAt,
-    } : {}),
     getFrame: () => lastFrame,
     getManual: () => manual,
     onTap: (point) => {
       if (placing?.active && lastFrame) return placing.tap(point, lastFrame);
       if (colonyTap) return colonyTap(point);
-      // Adrift: no host to command; the host-pick panel is the only control.
-      if (!lastFrame || state.parasite.adrift) return;
-      hud.closeWheel();
-      if (placing?.active) return placing.tap(point, lastFrame);
-      talk?.close();
-      const tapped = talk ? pickActor(point) : null;
-      if (tapped !== null && talk!.tap(tapped)) return;
-      // A tap on a thing does its usual action; elsewhere it opens a wheel.
-      const entityId = direct && pickActor(point) === null ? pickEntity(point) : null;
-      if (entityId === null) return openWheelAt(point);
-      if (chests?.tap(entityId) || pots?.tap(entityId)) return;
-      actionButton?.tap(entityId);
-      send({ kind: "interact", actor: heroId(), target: entityId });
-      prefs.haptics.tap();
     },
     onManual: setManual,
     onGestureStart: () => platform.audio.unlock(),
@@ -321,7 +245,7 @@ async function main(): Promise<void> {
       followScale,
       time: nowMs / 1000,
     });
-    if (lastFrame) { fight?.update(); sneak?.update(); slotBar?.update(); daimon?.update(); actionButton?.update(lastFrame); placing?.update(lastFrame); chests?.update(); pots?.update(); talk?.update(); perks?.update(); }
+    if (lastFrame) placing?.update(lastFrame);
     drawMs[drawSampleCount % SIM_SAMPLES] = performance.now() - drawStarted;
     drawSampleCount += 1;
     minRatio = Math.min(minRatio, renderer.ratio);

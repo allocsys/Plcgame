@@ -1,10 +1,11 @@
-// Colony C-6 prep sim: first-day flow, migration, new H3,
-// attrition-guard option. No flip: flag off = direct untouched.
+// Colony C-6 flip sim: first-day flow, migration, new H3,
+// attrition-guard option. Boot always migrates (autosave tests);
+// a raw pre-boot state still refuses colony commands (guard).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { startColony } from "../../src/sim/colony.ts";
+import { colonyOn, startColony } from "../../src/sim/colony.ts";
 import {
-  beginColonyFirstDay, colonyFirstDayView, migrateToColony,
+  beginColonyFirstDay, colonyFirstDayView, ensureColony, migrateToColony,
   nameHost, nameHousehold, nameVoice, newColonyGame,
   setAttritionGuard, updateColonyFirstDay,
 } from "../../src/sim/colony-start.ts";
@@ -16,7 +17,7 @@ import { createState, livingParty } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 import { startVillage } from "../../src/sim/village-start.ts";
 
-test("direct unchanged: naming/begin/guard refuse, no colony", () => {
+test("pre-boot guard: naming/begin/guard refuse before migration", () => {
   const state = createState(7);
   assert.equal(beginColonyFirstDay(state), false);
   assert.equal(nameHousehold(state, "Ash"), false);
@@ -100,7 +101,7 @@ test("migration: hero=host, village/stores/era persist, asks skipped", () => {
   assert.equal(migrateToColony(state), false, "already colony");
 });
 
-test("migration keeps a disabled colony's list; old save loads direct", () => {
+test("migration keeps a disabled colony's list; parse stays raw", () => {
   const state = createState(5);
   startColony(state);
   state.colony!.enabled = false;
@@ -116,9 +117,15 @@ test("migration keeps a disabled colony's list; old save loads direct", () => {
   assert.equal(migrateToColony(loaded.state), true);
   assert.equal(loaded.state.colony?.tasks.length, 1, "list kept, no starter");
   assert.equal(loaded.state.colony?.tasks[0]?.id, 9);
+  // parseSave is raw; ensureColony at boot is what flips it.
   const direct = parseSave(serializeSave(createState(5)));
   assert.ok(direct.ok);
-  if (direct.ok) assert.equal(direct.state.colony, undefined);
+  if (direct.ok) {
+    assert.equal(direct.state.colony, undefined);
+    assert.equal(ensureColony(direct.state), true);
+    assert.equal(colonyOn(direct.state), true);
+    assert.equal(ensureColony(direct.state), false, "already colony");
+  }
 });
 
 function darkTear(guard: boolean, size: number): number {
