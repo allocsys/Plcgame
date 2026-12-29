@@ -1,12 +1,17 @@
-// Colony C-3 model (colony-plan.md §3): pure state -> task-list
-// rows, stock goods and explanatory alerts. No DOM; app/colony-
-// tasks.ts renders it and sends edits to sim/colony.ts. There is
-// no sim alerts API yet (Charlie's roster/alerts sim is parallel),
-// so alerts are derived here from colonyRows glyph/reason/refusals
-// plus colonist needs — gaps are reported, not papered over.
+// Colony C-3/C-4 model (colony-plan.md §3): pure state ->
+// task-list rows, stock goods, alert cards, night roster and
+// recruitment outlook. No DOM; app/colony-tasks.ts renders it.
+// Alerts are Charlie's sim board (sim/colony-night.ts
+// colonyAlerts) mapped for cards -- the C-3 derived alerts are
+// gone. Roster/recruit read sim/colony-roster.ts via the same
+// re-export surface.
 import { itemDef } from "../rules/items.ts";
-import { LOW } from "../rules/needs.ts";
 import { colonyRows, colonists, stockOf } from "../sim/colony.ts";
+import {
+  colonyAlerts as simAlerts, nightPresetOf, recruitmentOutlook,
+  rosterPhase,
+} from "../sim/colony-night.ts";
+import type { NightPreset } from "../sim/colony-night.ts";
 import { taskLabel } from "../sim/party-ai.ts";
 import type { ColonyTask, SimState } from "../sim/state.ts";
 
@@ -102,53 +107,65 @@ export function stockRows(state: SimState): StockRow[] {
   }));
 }
 
-// Explanatory alert (plan pillar 4): who, what job, what's missing,
-// and where to jump the camera. Derived — no sim alerts API yet.
+// Explanatory alert card (plan pillar 4) mapped from Charlie's
+// sim board: kind/severity/message are the sim's, glyph is ours.
 export interface ColonyAlert {
-  id: string; who: string; what: string; missing: string;
-  x: number; y: number; glyph: "!" | "☾";
+  id: string; kind: string; severity: "warn" | "danger";
+  who: string; what: string; missing: string; message: string;
+  x: number; y: number; glyph: "!" | "☾" | "🔥" | "⚠";
+}
+export interface AlertBoard {
+  alerts: ColonyAlert[]; danger: boolean; speedHeld: boolean;
+  night: boolean;
 }
 
-const NEED_MISSING: Record<string, string> = {
-  hunger: "food — nothing ready to eat, or no time to eat it",
-  thirst: "a drink — no clean water to hand",
-  warmth: "warmth — a lit fire or better cover",
-  energy: "sleep — worn out and still up",
+const ALERT_GLYPH: Record<string, ColonyAlert["glyph"]> = {
+  danger: "⚠", fire: "🔥", night: "☾", "no-bed": "☾",
 };
 
-export function colonyAlerts(state: SimState): ColonyAlert[] {
-  const alerts: ColonyAlert[] = [];
-  for (const row of colonyRows(state)) {
-    if (row.glyph !== "!") continue;
-    const refusal = row.refusals.at(-1);
-    const whoId = row.pinnedTo ?? refusal?.actor ?? row.claimedBy;
-    const who = nameOf(state, whoId) ?? "Nobody";
-    const target = row.target !== undefined
-      ? state.entities.find((e) => e.id === row.target) : undefined;
-    const actor = state.actors.find((a) => a.id === whoId)
-      ?? colonists(state)[0] ?? state.actors[0];
-    const short = row.stockItem && row.stockTarget !== undefined
-      ? ` — ${stockOf(state, row.stockItem)}/${row.stockTarget} ` +
-        `${itemDef(row.stockItem)?.name.toLowerCase() ?? row.stockItem}`
-      : "";
-    alerts.push({
-      id: `task-${row.id}`, who, what: rowTitle(state, row),
-      missing: `${row.reason}${short}`,
-      x: target?.x ?? actor?.x ?? 0, y: target?.y ?? actor?.y ?? 0,
-      glyph: "!",
-    });
-  }
-  for (const a of colonists(state)) {
-    const need = (["hunger", "thirst", "warmth", "energy"] as const)
-      .filter((k) => a.needs[k] < LOW)
-      .sort((x, y) => a.needs[x] - a.needs[y])[0];
-    if (!need) continue;
-    alerts.push({
-      id: `need-${a.id}-${need}`, who: a.name,
-      what: `${need} ${Math.round(a.needs[need])}`,
-      missing: NEED_MISSING[need] ?? need,
-      x: a.x, y: a.y, glyph: need === "energy" ? "☾" : "!",
-    });
-  }
-  return alerts;
+export function alertBoard(state: SimState): AlertBoard {
+  const board = simAlerts(state);
+  return {
+    danger: board.danger, speedHeld: board.speedHeld, night: board.night,
+    alerts: board.alerts.map((a, i) => ({
+      id: `${a.kind}-${a.who?.id ?? "all"}-${i}`, kind: a.kind,
+      severity: a.severity, who: a.who?.name ?? "Household",
+      what: a.job, missing: a.missing, message: a.message,
+      x: a.x, y: a.y, glyph: ALERT_GLYPH[a.kind] ?? "!",
+    })),
+  };
+}
+export const colonyAlerts = (state: SimState): ColonyAlert[] =>
+  alertBoard(state).alerts;
+
+// ---- Night roster picker rows (dusk / watch / threshold) ----
+export const ROSTER_PRESETS: { id: NightPreset; label: string; hint: string }[] = [
+  { id: "dusk", label: "Dusk", hint: "bed at dusk, up at dawn" },
+  { id: "watch", label: "Watch", hint: "awake first half of night" },
+  { id: "threshold", label: "Threshold", hint: "bed when worn out, early riser" },
+];
+export interface RosterRow {
+  id: number; name: string; preset: NightPreset;
+  phase: "day" | "watch" | "sleep"; asleep: boolean;
+}
+export function rosterRows(state: SimState): RosterRow[] {
+  return colonists(state).map((a) => ({
+    id: a.id, name: a.name, preset: nightPresetOf(state, a.id),
+    phase: rosterPhase(state, a), asleep: a.asleep,
+  }));
+}
+
+// ---- Recruitment outlook (cap 6 guardrails, sim-owned) ----
+export interface RecruitView {
+  headline: string; detail: string; canRecruit: boolean;
+}
+export function recruitView(state: SimState): RecruitView {
+  const o = recruitmentOutlook(state);
+  return {
+    canRecruit: o.canRecruit,
+    headline: `${o.size}/${o.cap} colonists` +
+      (o.slots ? ` · room for ${o.slots}` : " · full"),
+    detail: `${o.reason} · ${o.food} food (${o.foodPerHead.toFixed(1)}/head)` +
+      ` · ${o.beds} bed place(s) · arrivals ×${o.arrivalFactor}`,
+  };
 }

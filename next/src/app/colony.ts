@@ -4,14 +4,17 @@
 // task list + alerts (app/colony-tasks.ts). Inspector pins are
 // real pinned rows via sim/colony.ts pinColonyOrder (host too).
 import { pinColonyOrder } from "../sim/colony.ts";
+import { nightPresetOf, setNightPreset } from "../sim/colony-night.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { clockModel } from "../ui/model.ts";
+import { hostModel } from "../ui/colony-host-model.ts";
+import type { HostModel } from "../ui/colony-host-model.ts";
 import {
   inspectorFor, personCards, pinAssignee,
 } from "../ui/colony-model.ts";
 import type { ColonySelection, InspectorVerb } from "../ui/colony-model.ts";
-import { taskRows } from "../ui/colony-tasks-model.ts";
+import { ROSTER_PRESETS, taskRows } from "../ui/colony-tasks-model.ts";
 import { createColonyTasksUi } from "./colony-tasks.ts";
 import "./colony.css";
 
@@ -58,11 +61,19 @@ export function createColonyUi(
     speedButtons.set(value, button);
     bar.append(button);
   }
+  // Danger holds speed at 1x (sim speedHeld): chosen speed is
+  // kept and resumes when danger passes; 3x is disabled meanwhile.
+  let held = false;
   const paintSpeed = (): void => {
     for (const [value, button] of speedButtons) {
-      button.classList.toggle("active", value === speed);
-      button.setAttribute("aria-pressed", String(value === speed));
+      const effective = held && speed === 3 ? 1 : speed;
+      button.classList.toggle("active", value === effective);
+      button.setAttribute("aria-pressed", String(value === effective));
+      button.disabled = held && value === 3;
+      button.title = held && value === 3
+        ? "Danger — speed held at 1×" : "";
     }
+    bar.classList.toggle("held", held);
   };
   paintSpeed();
 
@@ -103,6 +114,96 @@ export function createColonyUi(
     if (lastState) update(lastState);
   }
 
+  // C-4 host panel: daimon line, offer, hold-to-resist ring,
+  // witness sign chips, ask-host prompt. Commands carry
+  // actor = colony.hostId; see colony-host-model stub contract.
+  function hostPanel(host: HostModel): HTMLElement {
+    const panel = el("div", `colony-host${host.slip ? " taken" : ""}`);
+    if (host.line) panel.append(el("p", "colony-host-line", host.line));
+    if (host.offer) {
+      const take = el("button", "colony-host-act", host.offer.label);
+      take.type = "button";
+      take.style.setProperty("--ring", `${Math.round(host.offer.share * 360)}deg`);
+      take.addEventListener("click", () => {
+        send({ kind: "accept", actor: host.hostId });
+        notice(`${host.name} takes it.`);
+      });
+      panel.append(take);
+    }
+    if (host.slip) {
+      const resist = el("button", "colony-host-act resist",
+        host.slip.resisting ? "Resisting…" : "Hold to resist");
+      resist.type = "button";
+      resist.style.setProperty("--ring", `${Math.round(host.slip.ring * 360)}deg`);
+      const hold = (on: boolean): void =>
+        send({ kind: "resist", actor: host.hostId, held: on });
+      resist.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        resist.setPointerCapture(e.pointerId);
+        hold(true);
+      });
+      for (const type of ["pointerup", "pointercancel"]) {
+        resist.addEventListener(type, () => hold(false));
+      }
+      panel.append(resist);
+    }
+    if (host.witnesses.length) {
+      const chips = el("div", "colony-witnesses");
+      chips.setAttribute("aria-label", "Witness signs");
+      for (const w of host.witnesses) {
+        chips.append(el("span",
+          `colony-witness${w.willAsk ? " ask" : ""}`,
+          `${w.name} ◉${w.signs}${w.told ? " · told" : ""}` +
+          `${w.willAsk ? " · will ask" : ""}`));
+      }
+      panel.append(chips);
+    }
+    if (host.asking) {
+      panel.append(el("p", "colony-host-ask",
+        `${host.asking.name} asks ${host.name} what is happening to them.`));
+      const answers = el("div", "colony-verbs");
+      for (const [answer, label] of [["truth", "Tell the truth"],
+        ["lie", "Make something up"], ["silence", "Say nothing"]] as const) {
+        const b = el("button", "colony-verb", label);
+        b.type = "button";
+        b.addEventListener("click", () => {
+          send({ kind: "answerDaimon", actor: host.hostId, answer });
+          notice(`${host.name} answers through the voice.`);
+        });
+        answers.append(b);
+      }
+      panel.append(answers);
+    }
+    if (!host.commandsLive) {
+      panel.append(el("p", "colony-gap",
+        "Host is not the old hero actor: offer/resist/answer are " +
+        "wired to hostId but the sim host takeover is not landed yet."));
+    }
+    return panel;
+  }
+
+  function rosterPicker(state: SimState, actorId: number): HTMLElement {
+    const wrap = el("div", "colony-roster-picker");
+    wrap.setAttribute("aria-label", "Night roster");
+    const current = nightPresetOf(state, actorId);
+    for (const preset of ROSTER_PRESETS) {
+      const pick = el("button",
+        `colony-pick${current === preset.id ? " active" : ""}`, preset.label);
+      pick.type = "button";
+      pick.title = preset.hint;
+      pick.setAttribute("aria-pressed", String(current === preset.id));
+      pick.addEventListener("click", () => {
+        if (setNightPreset(state, actorId, preset.id)) {
+          notice(`Night roster: ${preset.label.toLowerCase()}.`);
+          signature = "";
+          update(state);
+        }
+      });
+      wrap.append(pick);
+    }
+    return wrap;
+  }
+
   let signature = "";
   function update(state: SimState): void {
     lastState = state;
@@ -113,25 +214,35 @@ export function createColonyUi(
     const inspector = selection ? inspectorFor(state, selection) : null;
     if (selection && !inspector) selection = null;
     tasks.update(state);
+    if (tasks.speedHeld !== held) { held = tasks.speedHeld; paintSpeed(); }
+    const host = hostModel(state);
     const pinned = taskRows(state).filter((r) => r.pinnedTo);
-    const next = JSON.stringify([cardModel, selection, inspector, pinned]);
+    const next = JSON.stringify([cardModel, selection, inspector, pinned,
+      host, selection?.kind === "person"
+        ? nightPresetOf(state, selection.id) : null]);
     if (next === signature) return;
     signature = next;
 
     cards.replaceChildren(...cardModel.map((card) => {
       const button = el("button",
         `colony-card${card.warning ? " warning" : ""}` +
+        `${card.taken ? " taken" : ""}${card.offer ? " offer" : ""}` +
         `${selection?.kind === "person" && selection.id === card.id ? " selected" : ""}`);
       button.type = "button";
       button.title = card.doing;
       button.setAttribute("aria-label",
-        `${card.name}${card.host ? ", host" : ""}, ${card.doing}, mood ${card.mood}`);
+        `${card.name}${card.host ? ", host" : ""}` +
+        `${card.taken ? ", taken over" : ""}${card.offer ? ", daimon offer" : ""}` +
+        `, ${card.doing}, mood ${card.mood}` +
+        `${card.signs ? `, witness signs ${card.signs}` : ""}`);
       const dot = el("span", "colony-dot");
       dot.style.background = card.colour;
+      const mood = el("span", "colony-mood",
+        card.taken ? "taken" : card.offer ? "offer" : card.mood);
       button.append(dot,
         el("span", "colony-card-name", card.host ? `${card.name} ★` : card.name),
-        el("span", "colony-glyph", card.glyph),
-        el("span", "colony-mood", card.mood));
+        el("span", "colony-glyph", card.glyph), mood);
+      if (card.signs) button.append(el("span", "colony-signs", card.signs));
       button.addEventListener("click", () => select({ kind: "person", id: card.id }));
       return button;
     }));
@@ -143,6 +254,10 @@ export function createColonyUi(
       el("p", "colony-sub", inspector.subtitle),
       ...inspector.lines.map((line) => el("p", "colony-line", line)),
     ];
+    if (selection?.kind === "person") {
+      if (host && host.hostId === selection.id) body.push(hostPanel(host));
+      body.push(rosterPicker(state, selection.id));
+    }
     const mine = selection?.kind === "person"
       ? pinned.filter((r) => r.pinnedTo ===
           state.actors.find((a) => a.id === selection?.id)?.name)
@@ -170,7 +285,8 @@ export function createColonyUi(
   }
 
   return { update, select, openTasks: () => tasks.open(),
-    get selection() { return selection; }, get speed() { return speed; } };
+    get selection() { return selection; },
+    get speed() { return held && speed === 3 ? 1 : speed; } };
 }
 
 // Flag helpers (kept here so main.ts stays under the size cap).
