@@ -28,6 +28,11 @@ export const isHost = (state: SimState, actor: ActorState): boolean =>
 export const hostOthers = (state: SimState): ActorState[] =>
   livingParty(state).filter((a) => !isHost(state, a));
 
+// Living colonists, cap applied (C-2; here so defence/night
+// modules need no colony.ts import cycle).
+export const colonists = (state: SimState): ActorState[] =>
+  livingParty(state).slice(0, state.colony?.cap ?? 6);
+
 export const NIGHT_PRESETS: readonly NightPreset[] = ["dusk", "watch", "threshold"];
 
 // ---- Night roster -------------------------------------------------
@@ -155,12 +160,15 @@ export function recruitmentOutlook(state: SimState): RecruitmentOutlook {
 // Plain data; party-decide turns stoke/fire/chop into real jobs.
 export function rosterJob(
   state: SimState, actor: ActorState, fire: boolean, fireLow: boolean,
+  fuelSteps = Infinity,
 ): { act: string; score: number; reason: string } | null {
   const phase = rosterPhase(state, actor);
   if (phase === "sleep") return { act: "sleep", score: ROSTER.score, reason: "roster bedtime" };
   if (phase !== "watch") return null;
-  if (fire && fireLow && countOf(actor, "wood") >= WOOD.stoke) {
-    return { act: "stoke", score: 87, reason: "on watch, stoking the fire" };
+  if (fire && (fireLow || fuelSteps < 6000)) { // top up to last past mid-night
+    return countOf(actor, "wood") >= WOOD.stoke
+      ? { act: "stoke", score: 87, reason: "on watch, stoking the fire" }
+      : { act: "chop", score: 87, reason: "on watch, firewood for the low fire" };
   }
   if (!fire) {
     return countOf(actor, "wood") >= WOOD.fire
