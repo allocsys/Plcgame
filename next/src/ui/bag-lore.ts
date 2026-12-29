@@ -23,7 +23,7 @@ export interface LoreBagRow extends BagRow {
 export interface LoreBagModel {
   rows: LoreBagRow[];
   water: BagModel["water"];
-  slots?: string; // new play: slots used of those carried
+  slots?: string; // slots used of those carried
 }
 
 export function bagLoreModel(state: SimState, actor: ActorState): LoreBagModel {
@@ -36,7 +36,7 @@ export function bagLoreModel(state: SimState, actor: ActorState): LoreBagModel {
         return { ...row, knowing: k, sub: held ? `${row.sub} \u00b7 in hand` : row.sub,
           equip: !held && hasTool(actor.tools, row.item) };
       }
-      if (!state.newPlay || !isPerishable(row.item)) return { ...row, knowing: k };
+      if (!isPerishable(row.item)) return { ...row, knowing: k };
       const age = oldestAgeSteps(state, actor, row.item) * coolShare(state, actor);
       const stage = freshness(row.item, age);
       return { ...row, knowing: k, sub: row.sub ? `${row.sub} \u00b7 ${stage}` : stage };
@@ -47,7 +47,7 @@ export function bagLoreModel(state: SimState, actor: ActorState): LoreBagModel {
       sub: k === "unknown" ? BAG_UNKNOWN_NOTE : BAG_GLIMPSED_NOTE,
     };
   });
-  const slots = state.newPlay && actor === state.actors[0]
+  const slots = actor === state.actors[0]
     ? `Slots ${slotsUsed(actor.inv)}/${packSlots(actor.worn.body)}` : undefined;
   return { rows, water: bag.water, slots };
 }
