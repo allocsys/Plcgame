@@ -20,7 +20,7 @@ import type { StorageAdapter } from "../platform/types.ts";
 import { BACKUP_KEY, SAVE_KEY, parseSave, serializeSave } from "../sim/save.ts";
 import type { SimState } from "../sim/state.ts";
 import { createState } from "../sim/state.ts";
-import { startGuided } from "../sim/onboarding.ts";
+import { ensureColony, newColonyGame } from "../sim/colony-start.ts";
 import { step } from "../sim/step.ts";
 
 export const AUTOSAVE_MS = 30_000;
@@ -50,6 +50,7 @@ export interface BootResult {
 function crashOnLoad(saved: string, run: typeof step): string | null {
   const copy = parseSave(saved);
   if (!copy.ok) return copy.reason;
+  ensureColony(copy.state); // check the migrated game, as boot plays it
   try {
     for (let n = 0; n < BOOT_CHECK_STEPS; n++) run(copy.state, []);
     return null;
@@ -118,12 +119,9 @@ const blockedNotice = (why: string, backup: boolean): string =>
   `Could not load the save: ${why}. Autosave is off so it stays untouched; ` +
   `Menu > ${backup ? "Restore previous run or " : ""}New game starts over.`;
 
-// A brand-new game the player begins: day-one pacing and the tutorial nudge (P8-1).
-function guidedState(seed: number): SimState {
-  const state = createState(seed);
-  startGuided(state);
-  return state;
-}
+// A brand-new game (C-6 flip): a colony household of three with
+// the starter list; kin asks pace day one (colony-start.ts).
+const guidedState = (seed: number): SimState => newColonyGame(seed);
 
 export async function bootState(
   storage: StorageAdapter,
@@ -141,12 +139,13 @@ export async function bootState(
   if (loaded.ok) {
     const crash = crashOnLoad(saved, opts.runStep ?? step);
     if (crash === null) {
+      ensureColony(loaded.state); // C-6 flip: direct saves migrate on boot
       return {
         state: loaded.state, notice: "Save loaded.", saveBlocked: false, freshGame: false, hasBackup,
       };
     }
     return {
-      state: createState(opts.seed),
+      state: newColonyGame(opts.seed),
       notice: blockedNotice(`it crashed the game (${crash})`, hasBackup),
       saveBlocked: true,
       freshGame: false,
@@ -154,7 +153,7 @@ export async function bootState(
     };
   }
   return {
-    state: createState(opts.seed),
+    state: newColonyGame(opts.seed),
     notice: blockedNotice(loaded.reason, hasBackup),
     saveBlocked: true,
     freshGame: false,
