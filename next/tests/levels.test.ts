@@ -8,7 +8,6 @@ import { createState } from "../src/sim/state.ts";
 
 function game() {
   const state = createState(1);
-  state.newPlay = true;
   state.step = 1;
   return { state, hero: state.actors[0]! };
 }
