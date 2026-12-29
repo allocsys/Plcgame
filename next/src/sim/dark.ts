@@ -9,7 +9,7 @@ import { STEP_HZ } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import { coverFor } from "./camp.ts";
 import { raiseAlarm, watchers } from "./colony-defence.ts";
-import { colonyOn, colonists } from "./colony-roster.ts";
+import { attritionGuardOn, colonyOn, colonists } from "./colony-roster.ts";
 import { nearLitFire } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { wakeForDanger } from "./sleep.ts";
@@ -63,7 +63,9 @@ function updateColonyDark(state: SimState, events: SimEvent[]): void {
   if (!lighting(victim)) wakeForDanger(state, victim.id, events);
   const guarded = watchers(state).some((a) => a.id !== victim.id);
   if (guarded) raiseAlarm(state, events, "something is in the dark");
-  tear(state, victim, events, DARK_SHARE * (guarded ? 0.5 : 1));
+  // Watcher guard and C-6 attrition option halve, never stack.
+  tear(state, victim, events,
+    DARK_SHARE * (guarded || attritionGuardOn(state) ? 0.5 : 1));
 }
 
 export function updateDark(state: SimState, events: SimEvent[]): void {
