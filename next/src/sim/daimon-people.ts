@@ -1,6 +1,10 @@
 // The daimon and other people (plan.md sections 7 and 8): a trusted friend
 // eases its grip, companions who see a takeover remember it, and at full
 // hold it takes the night.
+import {
+  BELIEF_LIE_MUNDANE, BELIEF_TRUTH_UNCANNY, GOSSIP_RANGE, GOSSIP_SIGNS_CAP,
+  GOSSIP_UNCANNY, addMundane, addUncanny, beliefOf, willGossip,
+} from "../rules/belief.ts";
 import * as D from "../rules/daimon.ts";
 import { addStrain } from "../rules/mind.ts";
 import { COLLAPSE_STEPS } from "../rules/needs.ts";
@@ -22,7 +26,18 @@ const note = (events: SimEvent[], actor: ActorState, text: string): void => {
 const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v: number): number => Math.min(100, Math.max(0, v));
 
-const witnessOf = (daimon: Daimon, id: number): D.Witness => ((daimon.seen ??= {})[id] ??= { signs: 0 });
+const witnessOf = (daimon: Daimon, id: number): D.Witness =>
+  ((daimon.seen ??= {})[id] ??= { signs: 0, mundane: 0, uncanny: 0 });
+
+// E-2 belief hooks for other sign sources (infection tells,
+// overshadow, environmental signs): one counter moves, signs and
+// thresholds stay with the owning system. Told witnesses watch
+// instead of wondering, so their counters rest.
+export function witnessBelief(state: SimState, mate: ActorState, kind: "mundane" | "uncanny"): void {
+  const seen = witnessOf(daimonOf(state), mate.id);
+  if (seen.told) return;
+  if (kind === "uncanny") addUncanny(seen); else addMundane(seen);
+}
 
 export const toldFriendNear = (state: SimState, hero: ActorState): boolean =>
   hostOthers(state).some((c) => !!state.daimon?.seen?.[c.id]?.told && apart(c, hero) <= D.SIGHT_RANGE);
@@ -45,6 +60,7 @@ function sign(state: SimState, daimon: Daimon, mate: ActorState, events: SimEven
   const seen = witnessOf(daimon, mate.id);
   if (seen.told) return;
   seen.signs += 1;
+  addUncanny(seen); // E-2: seen, and not explained away
   if (seen.signs === 1) note(events, mate, `${mate.name}: "You seem strange. Are you well?"`);
   else if (seen.signs === D.SIGNS_ASK && !daimon.asking) {
     daimon.asking = { who: mate.id, until: state.step + D.ASK_STEPS };
@@ -88,6 +104,7 @@ export function answerDaimon(
   delete daimon.asking;
   const seen = witnessOf(daimon, mate.id);
   if (answer === "truth") {
+    addUncanny(seen, BELIEF_TRUTH_UNCANNY); // confirmed, not imagined
     seen.told = true;
     seen.signs = 0;
     mate.mood = clamp(mate.mood - 5); // they worry
@@ -99,13 +116,40 @@ export function answerDaimon(
       note(events, mate, `${mate.name} does not believe a word of it.`);
     } else {
       seen.signs -= 1;
+      addMundane(seen, BELIEF_LIE_MUNDANE); // explained away, for now
       note(events, mate, `${mate.name} lets it go.`);
     }
   } else {
+    addUncanny(seen); // silence explains nothing
     mate.rel.respect = clamp(mate.rel.respect - 3);
     note(events, mate, `${mate.name} waits, then turns back to the work.`);
   }
   return null;
+}
+
+// E-2 gossip: once a day, a witness whose Uncanny outweighs the
+// Mundane tells the nearest awake other within earshot. Snapshot
+// first, id order, no RNG: the same morning always spreads the
+// same way, and a story cannot chain twice in one day.
+function gossip(state: SimState, daimon: Daimon, day: number, events: SimEvent[]): void {
+  const folks = hostOthers(state).sort((a, b) => a.id - b.id);
+  const speakers = folks.filter((a) => !a.asleep && willGossip(daimon.seen?.[a.id], day));
+  for (const speaker of speakers) {
+    const heard = folks
+      .filter((a) => a.id !== speaker.id && !a.asleep &&
+        !daimon.seen?.[a.id]?.told && apart(a, speaker) <= GOSSIP_RANGE)
+      .sort((a, b) => apart(a, speaker) - apart(b, speaker) || a.id - b.id)[0];
+    if (!heard) continue;
+    const seen = witnessOf(daimon, speaker.id);
+    seen.gossipDay = day;
+    const theirs = witnessOf(daimon, heard.id);
+    addUncanny(theirs, GOSSIP_UNCANNY);
+    theirs.signs = Math.min(GOSSIP_SIGNS_CAP, theirs.signs + 1);
+    note(events, heard,
+      `${speaker.name} has been telling ${heard.name} about the strange things. ` +
+      `${heard.name} believes a little of it now (uncanny ${beliefOf(theirs).uncanny}, ` +
+      `mundane ${beliefOf(theirs).mundane}).`);
+  }
 }
 
 // Signs fade by one a day; a question left hanging counts as silence.
@@ -116,7 +160,12 @@ export function updateWitnesses(state: SimState, hero: ActorState, events: SimEv
   const day = dayAtStep(state.step);
   if (daimon.seenDay === day) return;
   if (daimon.seenDay !== undefined) {
-    for (const seen of Object.values(daimon.seen ?? {})) seen.signs = Math.max(0, seen.signs - (day - daimon.seenDay));
+    gossip(state, daimon, day, events);
+    for (const seen of Object.values(daimon.seen ?? {})) {
+      seen.signs = Math.max(0, seen.signs - (day - daimon.seenDay));
+      // E-2: with no fresh sign, time explains a little away.
+      if (seen.signs === 0 && !seen.told && beliefOf(seen).net > 0) addMundane(seen);
+    }
   }
   daimon.seenDay = day;
 }
