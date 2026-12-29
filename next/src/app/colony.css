@@ -1,9 +1,7 @@
-/* Colony C-1 (colony-plan.md §3): no stick/buttons/slot bar; speed +
-   clock top centre, person cards bottom, inspector sheet ≤55dvh.
-   Scoped under body.colony (always on since the C-6 flip;
-   the direct-HUD hides below are C-7 trim, see colony-plan.md). */
-body.colony .stick, body.colony .main-action, body.colony .fight-bar,
-body.colony .sneak-toggle, body.colony .slot-bar, body.colony .target-ring,
+/* Colony chrome (colony-plan.md §3): speed + clock top centre,
+   person cards bottom, inspector sheet ≤55dvh. Direct UI was
+   deleted in C-7; the hides below cover HUD pieces the colony
+   chrome replaces (action row, party strip, clock, vitals). */
 body.colony .hud-action, body.colony .hud-party, body.colony .hud-clock,
 body.colony .hud-vitals, body.colony .hud-needs, body.colony .hud-mind { display: none !important; }
 body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) + 124px); z-index: 5; }

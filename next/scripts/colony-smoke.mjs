@@ -40,7 +40,8 @@ try {
     bar: !!document.querySelector(".colony-bar"),
     cards: document.querySelectorAll(".colony-card").length,
     direct: [".stick", ".slot-bar", ".fight-bar", ".sneak-toggle",
-      ".main-action"].filter((s) => document.querySelector(s)),
+      ".main-action", ".hud-wheel", ".chest-panel", ".talk-panel",
+      ".pot-panel", ".daimon-button"].filter((s) => document.querySelector(s)),
     inputs: [...document.querySelectorAll(".hud-create input")]
       .map((i) => i.getAttribute("aria-label")),
   }));

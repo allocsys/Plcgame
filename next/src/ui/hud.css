@@ -453,51 +453,6 @@
 .hud-end-title { margin: 0; font-size: 22px; }
 .hud-create-card .hud-seed { width: 100%; }
 
-/* Radial wheel (todo #7): opens at the tap point, a tap outside closes
-   it, the world keeps running behind it. */
-.hud-wheel {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: auto;
-  touch-action: none;
-  background: rgba(0, 0, 0, 0.14);
-}
-.hud-wheel[hidden] { display: none; }
-.hud-wheel-hub {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  max-width: 96px;
-  padding: 4px 10px;
-  border-radius: 99px;
-  background: var(--glass);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  font: 700 13px var(--serif);
-  text-align: center;
-  text-shadow: 0 1px 6px #000;
-  pointer-events: none;
-}
-.hud-wheel-item {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  box-sizing: border-box;
-  padding: 4px;
-  border-radius: 50%;
-  background: rgba(13, 22, 17, 0.94);
-  border: 1px solid rgba(232, 176, 74, 0.6);
-  color: var(--ink);
-  font-weight: 700;
-  font-size: 13px;
-  line-height: 1.1;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-  animation: hud-wheel-pop 0.14s ease-out;
-}
-.hud-wheel-item:active { background: rgba(232, 176, 74, 0.35); }
-@keyframes hud-wheel-pop {
-  from { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
-  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-}
-
 .hud-party-role { font-size: 10px; opacity: 0.8; margin-right: 4px; }
 .hud-party-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .hud-chip { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: rgba(255,255,255,0.1); }

@@ -32,7 +32,6 @@ import {
 import type { PartyView } from "./hud-party.ts";
 import { createCreationSheet } from "./hud-character.ts";
 import { createEscapePanel } from "./hud-escape.ts";
-import { createWheel } from "./hud-wheel.ts";
 import { createVitals } from "./hud-vitals.ts";
 import { createMindGauge } from "./hud-mind.ts";
 import { createDiscoveryPanel } from "./hud-discovery.ts";
@@ -42,7 +41,6 @@ import { renderBagSheet } from "./hud-bag.ts";
 import { bagLoreModel } from "./bag-lore.ts";
 import type { BagGroup } from "./model.ts";
 import type { CraftGroup } from "./craft-model.ts";
-import type { Wheel } from "./wheel-model.ts";
 import "./hud.css";
 import "./hud-rail.css";
 import "./hud-bag.css";
@@ -78,12 +76,9 @@ export interface Hud {
   pushEvents(events: SimEvent[]): void;
   notice(text: string): void;
   openSheet(name: SheetName | null): void;
-  // The radial action wheel (todo #7): opens at a viewport point.
-  openWheel(wheel: Wheel, point: { x: number; y: number }): void;
-  closeWheel(): void;
   showCreation(): void;
   readonly sheet: SheetName | null;
-  // True while a sheet or the wheel is open: hero autonomy waits.
+  // True while a sheet is open: hero autonomy waits.
   readonly menuOpen: boolean;
 }
 
@@ -208,12 +203,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   const discovery = createDiscoveryPanel(heroId, cb.onCommand);
   const adrift = createAdriftPanel(cb.onCommand);
   const creation = createCreationSheet(cb.onCreateCharacter);
-  const wheel = createWheel((item) => {
-    if (item.command) cb.onCommand(item.command);
-    else if (item.sheet) openSheet(item.sheet);
-  });
   root.append(top, goalPill.element, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, 
-    actionRow, sheetEl, tabs.element, wheel.element, creation.element);
+    actionRow, sheetEl, tabs.element, creation.element);
 
   function openSheet(name: SheetName | null): void {
     sheet = name;
@@ -372,10 +363,8 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       if (lastState) update(lastState, lastScale);
     },
     openSheet,
-    openWheel(wheelModel, point) { wheel.open(wheelModel, point); },
-    closeWheel() { wheel.close(); },
     showCreation() { creation.show(); },
     get sheet() { return sheet; },
-    get menuOpen() { return sheet !== null || wheel.isOpen; },
+    get menuOpen() { return sheet !== null; },
   };
 }
