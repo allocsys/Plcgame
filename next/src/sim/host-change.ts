@@ -17,6 +17,7 @@ import { countGeneration } from "./era.ts";
 import type { SimEvent } from "./events.ts";
 import { earnXp } from "./parasite.ts";
 import type { ActorState, SimState } from "./state.ts";
+import { colonyBegun } from "./state.ts";
 
 // What the dead host carried stays where he fell (plan.md section 18).
 function leaveItems(state: SimState, from: ActorState): void {
@@ -41,7 +42,7 @@ export function enterHost(
   state: SimState, to: ActorState, from: ActorState, handOver: boolean, events: SimEvent[],
   slept = 0, // years the voice lay dormant first (ERA-3)
 ): void {
-  if (state.newPlay && from.dead) leaveItems(state, from);
+  if (from.dead) leaveItems(state, from);
   countGeneration(state, from, events, slept); // a host lost to death: a generation, and years pass (ERA)
   to.mind = startMind();
   delete state.daimon; // a new host starts at hold 10, strain 0
@@ -57,7 +58,7 @@ export function enterHost(
       until: residueUntil(state.step, strength), strength,
       day: dayAtStep(state.step),
     };
-    if (state.newPlay) {
+    if (colonyBegun(state)) { // E-2 residue signs, begun colony only
       const seen = (daimonOf(state).seen ??= {})[from.id] ??= { signs: 0 };
       seen.signs = Math.max(seen.signs, RESIDUE_SIGNS);
       seen.uncanny = Math.max(seen.uncanny ?? 0, RESIDUE_UNCANNY);
