@@ -8,7 +8,7 @@
 import { clamp, leading, charisma } from "../rules/bonds.ts";
 import type { CrisisKind } from "../rules/conduct.ts";
 import { EXTREMES, extremeKind, extremeRisk } from "../rules/conduct.ts";
-import { PARTY_CAP } from "../rules/companions.ts";
+import { partyCapFor } from "./colony-roster.ts";
 import { waterCap } from "../rules/items.ts";
 import { STEPS_PER_DAY } from "../rules/time-scale.ts";
 import { interruptAction } from "./actions.ts";
@@ -256,7 +256,7 @@ export function dailyExtremes(state: SimState, events: SimEvent[]): void {
   for (const actor of state.actors) {
     if (actor.fate !== "deserted" || actor.dead) continue;
     if (state.step - actor.fateStep < EXTREMES.returnAfterSteps) continue;
-    if (livingParty(state).length >= PARTY_CAP) continue;
+    if (livingParty(state).length >= partyCapFor(state)) continue;
     if (state.conduct.score < 35 && actor.rel.bond < 45) continue;
     const p = clamp(EXTREMES.returnChance +
       Math.max(0, state.conduct.score - 35) * 0.003 +

@@ -33,7 +33,7 @@ import type { NeedClass } from "./party-split.ts";
 import { SPREAD_PENALTY, holdersOf } from "./party-split.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
 import { assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood, taskLabel } from "./party-ai.ts";
-import { colonyOn, colonists, pullColonyJob } from "./colony.ts";
+import { colonyOn, colonists, pullColonyJob, rosterJob, rosterPhase } from "./colony.ts";
 import type { ActorState, QueuedJob, SimState } from "./state.ts";
 import { companionsOf, heroOf, livingParty } from "./state.ts";
 
@@ -107,6 +107,8 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     job("forage", hurt - 4, "ill, looking for herbs", { kinds: ["swamp"] });
   }
   if (needs.energy < 32 && (needs.warmth > COLD_WAKE || nearLitFire(state, actor.x, actor.y))) add({ act: "sleep", score: 112 - needs.energy, reason: "worn out" });
+  const phase = rosterPhase(state, actor), roster = rosterJob(state, actor, fire !== null, fireLow); // C-3 roster
+  if (roster) { if (roster.act === "sleep" || roster.act === "wait") add(roster); else job(roster.act, roster.score, roster.reason, leash); }
   if (needs.warmth < 42 && !nearLitFire(state, actor.x, actor.y)) {
     if (fire && dist(actor, fire) <= 8) {
       add({ act: "goto", score: 104 - needs.warmth, reason: "cold, the camp fire is near", x: fire.x, y: fire.y });
@@ -228,7 +230,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     const held = byClaim.get(key);
     if (!held || candidate.score > held.score) byClaim.set(key, candidate);
   }
-  return [...byClaim.values()].sort((a, b) => b.score - a.score || a.act.localeCompare(b.act));
+  return [...byClaim.values()].filter((j) => phase !== "watch" || j.act !== "sleep" || j.score >= 100).sort((a, b) => b.score - a.score || a.act.localeCompare(b.act)); // watch: no routine sleep
 }
 
 function queuedJob(state: SimState, actor: ActorState, entry: QueuedJob): Job | null {

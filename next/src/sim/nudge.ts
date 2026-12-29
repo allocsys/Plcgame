@@ -10,7 +10,7 @@ import { openness, acceptChance, addStrain, clashSuspicion, nudgeCost, CLASH_FIT
   RECENT_NUDGE_HOURS, REPEAT_SUSPICION, RESIST_SUSPICION, STRAIN_REFUSE, WALL_SUSPICION } from "../rules/mind.ts";
 import type { NudgeAct } from "../rules/mind.ts";
 import { effectsOf } from "../rules/branches.ts";
-import { PARTY_CAP } from "../rules/companions.ts";
+import { partyCapFor } from "./colony-roster.ts";
 import { PATH_STRAIN, helpedAfter } from "../rules/discovery.ts";
 import { spendFocus } from "../rules/focus.ts";
 import { POOL_FOCUS, poolAccept, poolExtra, poolSplit } from "../rules/hive.ts";
@@ -66,7 +66,7 @@ function actOf(state: SimState, c: NudgeCommand): NudgeAct | string {
       return { t: "sleep" };
     case "invite":
       if (!state.newcomer) return "nobody is waiting";
-      return livingParty(state).length >= PARTY_CAP ? "the party is full" : { t: "invite" };
+      return livingParty(state).length >= partyCapFor(state) ? "the party is full" : { t: "invite" };
     case "suggest": {
       if (!c.action) return "suggest needs an action";
       const mate = c.who === undefined ? null : state.actors.find((a) => a.id === c.who);

@@ -90,8 +90,10 @@ Direct mode stays untouched until the flip, then is deleted in C-7.
 - [x] **C-2 Task list:** priorities, stock targets, glyphs, pinned orders.
   Colonists pull work from the list; refusals explain themselves.
   (Sim only; list UI is Beta's, contracts in the C-2 report.)
-- **C-3 Alerts + roster:** explanatory alert cards, night roster and
+- [x] **C-3 Alerts + roster:** explanatory alert cards, night roster and
   wake presets, danger speed-lock.
+  (Sim only; cards/roster UI is Beta's, contracts in the C-3 report.
+  Recruitment cap toward 6 with guardrails landed here too.)
 - **C-4 Daimon host:** host marking, takeover steals queue, resist on
   card, signs from witnesses, leap/dormancy wired to colony.
 - **C-5 Night defence:** walls/gate/watch, noise verb, dark attacks

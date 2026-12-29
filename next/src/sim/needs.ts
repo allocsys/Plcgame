@@ -11,6 +11,7 @@
 // A lit campfire nearby and a carried torch warm (S2-T4).
 
 import { hardness } from "./hardness.ts";
+import { rosterWakeEnergy, rosterWantsWake } from "./colony-roster.ts";
 import { fleetSpeed, sparedNeed } from "./daimon-state.ts";
 import type { NeedsInputs } from "../rules/needs.ts";
 import {
@@ -183,7 +184,10 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     // need hits critical. Danger and orders wake from sim/sleep.ts
     // and sim/step.ts. Collapse sleep below runs its own timer.
     if (actor.asleep && actor.order?.kind === "sleep") {
-      if (needs.energy >= RESTED_ENERGY) wakeActor(actor, events, "rested");
+      // C-3 roster: threshold sleepers rise at WAKE_AT, dusk/watch
+      // at dawn; direct mode keeps RESTED_ENERGY exactly.
+      if (needs.energy >= Math.min(RESTED_ENERGY, rosterWakeEnergy(state, actor)) ||
+          rosterWantsWake(state, actor)) wakeActor(actor, events, "rested");
       else if (
         needs.hunger <= CRITICAL_NEED ||
         needs.thirst <= CRITICAL_NEED ||
