@@ -1,17 +1,14 @@
-// The daimon in new play (plan.md section 7, RW-4): hold, its
-// offers, the slip that takes the hero's legs, and the resist ring.
+// The daimon (plan.md section 7, RW-4): hold, its offers,
+// the slip that takes the host's hands, and the resist ring.
 // Takeovers only ever move him or help him: they never strike, break or drop
 // anything, and never walk him into danger (the fairness rules).
 import * as D from "../rules/daimon.ts";
 import { addStrain } from "../rules/mind.ts";
-import { passable } from "../rules/terrain.ts";
 import { STEPS_PER_OLD_TICK, dayAtStep } from "../rules/time-scale.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import { interruptAction } from "./actions.ts";
 import { applyFight } from "./combat.ts";
 import { nearLitFire } from "./context.ts";
-import { inLight } from "./dark.ts";
-import { daimonSilent } from "./first-day.ts";
 import type { SimEvent } from "./events.ts";
 import { clearMovement } from "./movement.ts";
 import { wakeActor } from "./needs.ts";
@@ -19,9 +16,9 @@ import { nextFloat } from "./rng.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { toldFriendNear, updateBreaking, updateWitnesses, witnessSlip } from "./daimon-people.ts";
 import { assignTakeover, feasibleTakeovers, isTakeoverKind, stealHost } from "./colony-host.ts";
-import { colonyOn, hostOf, hostOthers, isHost } from "./colony-roster.ts";
+import { colonyBegun, hostOf, hostOthers, isHost } from "./colony-roster.ts";
 import { HUNT_RANGE, OFFER_LINES, wantedOffer, wolfNear } from "./daimon-offers.ts";
-import { daimonOf, type Daimon } from "./daimon-state.ts";
+import { daimonOf, daimonSilent, type Daimon } from "./daimon-state.ts";
 import { spiteful, updateWants } from "./daimon-wants.ts";
 
 const LOW = 30; // a need under this is a trouble
@@ -34,16 +31,16 @@ function shiftHold(daimon: Daimon, by: number): void {
   daimon.hold = Math.min(D.HOLD_MAX, Math.max(D.HOLD_FLOOR, daimon.hold + by));
 }
 
-// Hold resist: direct ring, or hold on the host card (C-4).
+// Hold resist on the host card (C-4).
 export function setResist(state: SimState, hero: ActorState, held: boolean): string | null {
-  if (!state.newPlay || !isHost(state, hero)) return "there is nothing to resist";
+  if (!isHost(state, hero)) return "there is nothing to resist";
   daimonOf(state).resisting = held;
   return null;
 }
 
 export function updateDaimon(state: SimState, events: SimEvent[]): void {
   const hero = hostOf(state);
-  if (!state.newPlay || !hero || hero.dead || state.parasite.adrift) return;
+  if (!colonyBegun(state) || !hero || hero.dead || state.parasite.adrift) return;
   const daimon = daimonOf(state);
   shiftHold(daimon, -D.HOLD_IDLE_PER_HOUR / STEPS_PER_OLD_TICK);
   if (hero.asleep) daimon.slept = (daimon.slept ?? 0) + 1;
@@ -106,7 +103,7 @@ const hurt = (hero: ActorState): boolean => hero.needs.hp <= hero.needs.maxHp * 
 
 function maybeSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimEvent[]): void {
   if (state.step % STEPS_PER_OLD_TICK !== 0 || dayAtStep(state.step) <= D.SAFE_DAYS) return;
-  if ((hero.asleep && !colonyOn(state)) || state.heroAutoHold || daimon.offer || hurt(hero)) return; // colony: it can wake the host
+  if (state.menuHold || daimon.offer || hurt(hero)) return; // it can wake the host
   const band = D.slipBand(daimon.hold);
   if (!band || state.step < (daimon.slipAt ?? 0)) return;
   if (nextFloat(state) >= D.slipChance(daimon.hold, troubles(state, hero))) return;
@@ -122,9 +119,9 @@ function maybeSlip(state: SimState, daimon: Daimon, hero: ActorState, events: Si
 // feels or, from hold 50, what he reads.
 function pickKind(state: SimState, hero: ActorState, band: D.SlipBand): D.SlipKind {
   const legs = band.longest > 0;
-  // Colony (C-4): legs mean a deed, not bent steering. Night
+  // Legs mean a deed (C-4). Night
   // favours gate/well; no deed possible falls through to feelings.
-  if (legs && colonyOn(state) && nextFloat(state) < 0.5) {
+  if (legs && nextFloat(state) < 0.5) {
     const deeds = feasibleTakeovers(state, hero);
     const night = deeds.filter((k) => k !== "eat");
     const pool = isNightAtStep(state.step) && night.length ? night : deeds;
@@ -170,7 +167,7 @@ function endSlip(state: SimState, daimon: Daimon, hero: ActorState): void {
 
 function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimEvent[]): void {
   const slip = daimon.slip!;
-  if (state.step >= slip.until || hurt(hero) || (hero.asleep && !(colonyOn(state) && state.step < slip.start))) return endSlip(state, daimon, hero);
+  if (state.step >= slip.until || hurt(hero) || (hero.asleep && state.step >= slip.start)) return endSlip(state, daimon, hero);
   // The true words take one second of holding, whatever its grip.
   const full = D.resistSteps(D.isThought(slip.kind) ? D.HOLD_START : daimon.hold, helped(state, hero)) *
     (toldFriendNear(state, hero) ? D.TOLD_FACTOR : 1);
@@ -197,15 +194,12 @@ function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimE
       interruptAction(hero, "newOrder", events);
       hero.task = null;
       hero.order = null;
-      if (colonyOn(state)) stealHost(state, hero); // queue + claim dropped
+      stealHost(state, hero); // queue + claim dropped
     }
     say(events, hero, onsetLine(state, hero, slip.kind));
   }
-  if (isTakeoverKind(slip.kind) && colonyOn(state)) {
+  if (isTakeoverKind(slip.kind)) {
     assignTakeover(state, hero, slip.kind, events);
-  } else if (slip.kind === "well") {
-    hero.order = null;
-    clearMovement(hero);
   }
   const wolf = wolfNear(state, hero, 2);
   if (slip.kind === "help" && wolf?.animalMode === "windup") applyFight(state, hero, { kind: "dodge" }, events);
@@ -215,35 +209,3 @@ function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimE
 const helped = (state: SimState, hero: ActorState): boolean =>
   !!nearLitFire(state, hero.x, hero.y) || hostOthers(state).some((a) =>
     a.rel.bond >= D.FRIEND_BOND && Math.hypot(a.x - hero.x, a.y - hero.y) <= 3);
-
-// Where the daimon may put his feet: never into a predator, a fire or the dark.
-function safeStep(state: SimState, hero: ActorState, dx: number, dy: number): boolean {
-  const x = hero.x + dx;
-  const y = hero.y + dy;
-  if (!passable(state.world, Math.floor(x), Math.floor(y))) return false;
-  if (wolfNear(state, { ...hero, x, y }, D.PREDATOR_BERTH)) return false;
-  if (nearLitFire(state, x, y, D.FIRE_BERTH)) return false;
-  return !isNightAtStep(state.step) || !inLight(state, hero) || inLight(state, { ...hero, x, y });
-}
-
-// The heading and pace he walks this step: his own, bent, or the daimon's.
-// null leaves him to his order.
-export function slipHeading(state: SimState, hero: ActorState): { dx: number; dy: number; pace: number } | null {
-  const slip = state.daimon?.slip;
-  if (!slip || !D.isActionSlip(slip.kind) || !isHost(state, hero) || colonyOn(state) || state.step < slip.start) return null;
-  const own = hero.order?.kind === "steer" ? hero.order : null;
-  if (slip.kind === "help") return own ? { dx: own.dx, dy: own.dy, pace: D.HELP_PACE } : null;
-  if (slip.kind === "drift") {
-    if (!own) return null;
-    const angle = Math.atan2(own.dy, own.dx) + D.DRIFT_ANGLE * slip.turn;
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
-    return safeStep(state, hero, dx * 0.5, dy * 0.5) ? { dx, dy, pace: 1 } : null;
-  }
-  const well = state.entities.find((e) => e.kind === "site" && e.species === "well");
-  const length = well ? Math.hypot(well.x - hero.x, well.y - hero.y) : 0;
-  if (!well || length < 1.5) return { dx: 0, dy: 0, pace: 0 };
-  const dx = (well.x - hero.x) / length;
-  const dy = (well.y - hero.y) / length;
-  return safeStep(state, hero, dx * 0.5, dy * 0.5) ? { dx, dy, pace: 1 } : { dx: 0, dy: 0, pace: 0 };
-}
