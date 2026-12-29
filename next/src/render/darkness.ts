@@ -1,6 +1,10 @@
 // New play (RW-2c): night is dark and only light shows the ground.
-// Painted over the finished frame from a quarter-size mask, hole
+// Painted over the finished frame from an eighth-size mask, hole
 // for each lit fire, hut and torch, plus a faint one round the hero.
+// Only the holes need the mask: the rest of the shade is one uniform
+// colour, filled solid, and the mask is blitted cropped to each hole
+// (night adaptive gate: a full-screen scaled alpha blit every frame
+// kept p95 over the 16.7 ms adaptive budget even as the ratio fell).
 import { FIRE_RANGE } from "../sim/context.ts";
 import type { SimState } from "../sim/state.ts";
 import { screenDistortion } from "./comfort.ts";
@@ -12,6 +16,46 @@ import { up } from "./paint.ts";
 import type { MakeCanvas } from "./static-cache.ts";
 
 export interface Light { x: number; y: number; r: number; strength: number } // tiles
+export interface Rect { x: number; y: number; w: number; h: number } // css px
+
+// Merge overlapping rects into disjoint union rects, so no pixel is
+// shade-blitted twice (a double blit would darken the overlap).
+export function mergeRects(rects: Rect[]): Rect[] {
+  const out: Rect[] = [];
+  for (const r of rects) {
+    let cur = { ...r };
+    for (let i = out.length - 1; i >= 0; i--) {
+      const o = out[i]!;
+      if (cur.x < o.x + o.w && o.x < cur.x + cur.w && cur.y < o.y + o.h && o.y < cur.y + cur.h) {
+        const x = Math.min(cur.x, o.x), y = Math.min(cur.y, o.y);
+        cur = { x, y, w: Math.max(cur.x + cur.w, o.x + o.w) - x, h: Math.max(cur.y + cur.h, o.y + o.h) - y };
+        out.splice(i, 1);
+      }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+// The screen minus the (disjoint) hole rects, as horizontal strips:
+// together with the holes these partition the screen exactly.
+export function uniformStrips(holes: Rect[], width: number, height: number): Rect[] {
+  const ys = [...new Set([0, height, ...holes.flatMap((r) => [r.y, r.y + r.h])])].sort((a, b) => a - b);
+  const strips: Rect[] = [];
+  for (let i = 0; i + 1 < ys.length; i++) {
+    const y = ys[i]!, h = ys[i + 1]! - y;
+    if (h <= 0) continue;
+    const spans = holes.filter((r) => r.y <= y && y < r.y + r.h)
+      .map((r) => [r.x, r.x + r.w] as const).sort((a, b) => a[0] - b[0]);
+    let x = 0;
+    for (const [a, b] of spans) {
+      if (a > x) strips.push({ x, y, w: a - x, h });
+      x = Math.max(x, b);
+    }
+    if (x < width) strips.push({ x, y, w: width - x, h });
+  }
+  return strips;
+}
 
 // E-3 brightness floor: night stays readable at phone size;
 // light pools (below) carry the contrast instead of near-black.
@@ -84,8 +128,9 @@ export class Darkness {
     const sight = !!hero && boosted(state, hero, "sight");
     const alpha = darkAlpha(state.step) * (sight ? 0.35 : 1);
     if (alpha > 0) {
-      this.shade(x, make, v, rows, cam, width, height, dpr, state, heroAt, alpha);
-      this.pools(x, v, rows, cam, dpr, state, heroAt, t, alpha);
+      const lights = lightsFor(state, heroAt);
+      this.shade(x, make, v, rows, cam, width, height, dpr, state, lights, alpha);
+      this.pools(x, v, rows, cam, dpr, lights, t, alpha);
     }
     if (sight) markMoving(x, v, rows, cam, dpr, state);
   }
@@ -94,11 +139,10 @@ export class Darkness {
   // gently, drawn over the shade so lit ground reads warm, not grey.
   private pools(
     x: CanvasRenderingContext2D, v: IsoView, rows: string[], cam: Camera,
-    dpr: number, state: SimState, heroAt: { x: number; y: number } | null,
-    t: number, alpha: number,
+    dpr: number, lights: Light[], t: number, alpha: number,
   ): void {
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const light of lightsFor(state, heroAt)) {
+    for (const light of lights) {
       const p = toScreen(v, light.x, light.y);
       const lift = up(rows, Math.floor(light.x), Math.floor(light.y));
       const cx = p.x * cam.zoom + cam.tx;
@@ -121,13 +165,32 @@ export class Darkness {
   private shade(
     x: CanvasRenderingContext2D, make: MakeCanvas, v: IsoView, rows: string[], cam: Camera,
     width: number, height: number, dpr: number, state: SimState,
-    heroAt: { x: number; y: number } | null, alpha: number,
+    lights: Light[], alpha: number,
   ): void {
-    // Quarter-size mask: the shade is a soft alpha gradient, so
-    // the upscale is invisible, and the mask passes cost a
-    // quarter of the half-size mask's (C-7: scenarios now paint
-    // darkness like the real game, night fullres gate).
-    const S = 4;
+    // A daimon's lie: the dark looks warm.
+    const colour = screenDistortion(state) === "warm" ? `rgba(58,26,6,${alpha * 0.8})` : `rgba(2,4,12,${alpha})`;
+    // Hole rects (css px): a ground circle of r tiles is a 2:1
+    // ellipse on screen, gradient reaching 1.6x the radius.
+    const placed = lights.map((light) => {
+      const p = toScreen(v, light.x, light.y);
+      const lift = up(rows, Math.floor(light.x), Math.floor(light.y));
+      return { light, cx: p.x * cam.zoom + cam.tx, cy: (p.y - lift) * cam.zoom + cam.ty,
+        reach: (light.r * v.tw * Math.SQRT2 * cam.zoom * 1.6) / 2 };
+    });
+    const holes = mergeRects(placed.map(({ cx, cy, reach }) => {
+      const x0 = Math.max(0, cx - reach), y0 = Math.max(0, cy - reach / 2);
+      return { x: x0, y: y0, w: Math.min(width, cx + reach) - x0, h: Math.min(height, cy + reach / 2) - y0 };
+    }).filter((r) => r.w > 0 && r.h > 0));
+    // Uniform shade everywhere the holes are not: a solid fill,
+    // no scaled-image sampling over the whole screen.
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = colour;
+    for (const s of uniformStrips(holes, width, height)) x.fillRect(s.x, s.y, s.w, s.h);
+    if (!holes.length) return;
+    // Eighth-size mask, blitted cropped to the holes only: the
+    // shade is a soft alpha gradient, so the upscale is invisible
+    // (C-7 night gates: quarter mask passed fullres, not adaptive).
+    const S = 8;
     const w = Math.max(1, Math.ceil(width / S));
     const h = Math.max(1, Math.ceil(height / S));
     this.mask ??= make(w, h);
@@ -137,24 +200,22 @@ export class Darkness {
     m.setTransform(1, 0, 0, 1, 0, 0);
     // "copy" replaces the old mask outright: no clear pass.
     m.globalCompositeOperation = "copy";
-    // A daimon's lie: the dark looks warm.
-    m.fillStyle = screenDistortion(state) === "warm" ? `rgba(58,26,6,${alpha * 0.8})` : `rgba(2,4,12,${alpha})`;
+    m.fillStyle = colour;
     m.fillRect(0, 0, w, h);
     m.globalCompositeOperation = "destination-out";
-    for (const light of lightsFor(state, heroAt)) {
-      const p = toScreen(v, light.x, light.y);
-      const lift = up(rows, Math.floor(light.x), Math.floor(light.y));
-      // A ground circle of r tiles is a 2:1 ellipse on screen.
-      const radius = (light.r * v.tw * Math.SQRT2 * cam.zoom) / (2 * S);
-      m.setTransform(1, 0, 0, 0.5, (p.x * cam.zoom + cam.tx) / S, ((p.y - lift) * cam.zoom + cam.ty) / S);
-      const glow = m.createRadialGradient(0, 0, 0, 0, 0, radius * 1.6);
+    for (const { light, cx, cy, reach } of placed) {
+      m.setTransform(1, 0, 0, 0.5, cx / S, cy / S);
+      const glow = m.createRadialGradient(0, 0, 0, 0, 0, reach / S);
       glow.addColorStop(0, `rgba(0,0,0,${light.strength})`);
       glow.addColorStop(0.625, `rgba(0,0,0,${light.strength})`);
       glow.addColorStop(1, "rgba(0,0,0,0)");
       m.fillStyle = glow;
-      m.fillRect(-radius * 1.6, -radius * 1.6, radius * 3.2, radius * 3.2);
+      m.fillRect(-reach / S, -reach / S, (reach * 2) / S, (reach * 2) / S);
     }
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    x.drawImage(this.mask, 0, 0, w * S, h * S);
+    // Mask edge pixels are the uniform colour (gradient spent), so
+    // cropped blits seam invisibly against the solid fill.
+    for (const r of holes) {
+      x.drawImage(this.mask, r.x / S, r.y / S, r.w / S, r.h / S, r.x, r.y, r.w, r.h);
+    }
   }
 }
