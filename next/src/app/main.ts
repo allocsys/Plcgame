@@ -1,5 +1,4 @@
-import "@fontsource/alegreya/600.css";
-import "@fontsource/alegreya/700.css";
+import "@fontsource/alegreya/600.css"; import "@fontsource/alegreya/700.css";
 import "@fontsource/alegreya-sans/400.css";
 import "@fontsource/alegreya-sans/500.css";
 import "@fontsource/alegreya-sans/700.css";
@@ -49,10 +48,10 @@ import { createTalkPanel } from "./talk-panel.ts";
 import { loadMute, setMute } from "./mute.ts";
 import { createLoopState, frameAdvance, pauseLoop, resumeLoop } from "./loop-controller.ts";
 import { createCampScenario, createNightScenario, createPartyScenario, createForgeScenario, createRaftScenario, createSleepScenario, createWalkScenario, createWeatherScenario } from "./scenario.ts";
-import { createHud } from "../ui/hud.ts";
-import { companionWheel, selfWheel } from "../ui/wheel-model.ts";
+import { createHud } from "../ui/hud.ts"; import { companionWheel, selfWheel } from "../ui/wheel-model.ts";
 import { entityWheelFor, pickActorAt, pickEntityAt } from "./pick.ts";
 import { colonyEnabled, colonyToggle, createColonyTap, createColonyUi } from "./colony.ts";
+import { pinAssignee } from "../ui/colony-model.ts";
 import { clampCam, toScreen } from "../render/iso.ts";
 
 async function main(): Promise<void> {
@@ -146,7 +145,7 @@ async function main(): Promise<void> {
     },
   });
   if (loadNotice) hud.notice(loadNotice);
-  const colonyUi = colony ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y)) : null;
+  const colonyUi = colony ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r)) : null;
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
@@ -205,7 +204,7 @@ async function main(): Promise<void> {
   const fight = direct && !colony ? createFightButtons(hudRoot, { state: () => state, act: (kind, heavy) => send({ kind, actor: heroId(), heavy }) }) : null;
   const sneak = direct && !colony ? createSneakButton(hudRoot, { state: () => state, set: (on) => send({ kind: "sneak", actor: heroId(), on }) }) : null;
   const daimon = direct && !colony ? createDaimonPanel(hudRoot, { state: () => state, send, audio: platform.audio, haptics: prefs.haptics }) : null;
-  const placing = direct && !colony ? createPlacing(hudRoot, { state: () => state, send }) : null;
+  const placing = direct ? createPlacing(hudRoot, { state: () => state, send, builder: colony ? (s, x, y) => pinAssignee(s, x, y) : undefined }) : null;
   const chests = direct && !colony ? createChestPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const pots = direct && !colony ? createPotPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
   const talk = direct && !colony ? createTalkPanel(hudRoot, { state: () => state, send, notice: (t) => hud.notice(t) }) : null;
@@ -249,6 +248,7 @@ async function main(): Promise<void> {
     getFrame: () => lastFrame,
     getManual: () => manual,
     onTap: (point) => {
+      if (placing?.active && lastFrame) return placing.tap(point, lastFrame);
       if (colonyTap) return colonyTap(point);
       // Adrift: no host to command; the host-pick panel is the only control.
       if (!lastFrame || state.parasite.adrift) return;
