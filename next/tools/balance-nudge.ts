@@ -15,7 +15,7 @@ import { cleanDifficulty } from "../src/rules/difficulty.ts";
 import type { Difficulty } from "../src/rules/difficulty.ts";
 import { stageOf } from "../src/rules/mind.ts";
 import { STEPS_PER_DAY, dayAtStep, ticksToSteps } from "../src/rules/time-scale.ts";
-import { startHeroAutonomy } from "../src/sim/party-decide.ts";
+import { startHostDelay } from "../src/sim/party-decide.ts";
 import { createState } from "../src/sim/state.ts";
 import type { ActorState } from "../src/sim/state.ts";
 import { step } from "../src/sim/step.ts";
@@ -55,7 +55,7 @@ export function runNudgeBot(
   seed: number, policy: Policy, difficulty: Difficulty, days: number = NUDGE_HORIZON_DAYS,
 ): NudgeRun {
   const state = createState(seed);
-  startHeroAutonomy(state);
+  startHostDelay(state);
   step(state, [{ kind: "difficulty", level: cleanDifficulty(difficulty) } as never]);
   const hero = state.actors[0] as ActorState;
   const every = POLICY_STEPS[policy];
