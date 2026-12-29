@@ -1,7 +1,7 @@
-// Colony C-6 prep (colony-plan.md): first-day flow, direct-save
-// migration and a sane new household, sim only -- NO flip. The
-// colony flag still defaults off; nothing here runs in direct
-// mode, and Beta owns the naming/list UI over these contracts.
+// Colony C-6 flip (colony-plan.md): first-day flow, direct-save
+// migration and a sane new household. Colony is always on in a
+// real game: boot migrates old saves (ensureColony) and new
+// games start here (newColonyGame). Beta owns naming/list UI.
 import { KIN_PACK, KIN_TOOLS } from "../rules/household.ts";
 import { isNightAtStep } from "../rules/weather.ts";
 import {
@@ -175,8 +175,8 @@ export function updateColonyFirstDay(state: SimState, events: SimEvent[]): void 
 // An existing disabled colony keeps its list/roster/names; an
 // empty list gets the starter list. Mid-game saves skip the
 // first-day asks (marked done, voice already spoke). False if
-// already colony. This is the migration Beta's flip will call;
-// C-6 prep does not call it on boot.
+// already colony. Boot calls this via ensureColony (C-6 flip);
+// the attrition guard stays off across the flip.
 export function migrateToColony(
   state: SimState, opts: ColonyStartOptions = {},
 ): boolean {
@@ -190,7 +190,7 @@ export function migrateToColony(
     colony.tasks = prior.tasks; colony.targets = prior.targets;
     colony.nextTaskId = prior.nextTaskId;
     colony.roster = prior.roster; colony.name = prior.name;
-    colony.attritionGuard = prior.attritionGuard;
+    delete colony.attritionGuard; // flip decision: guard off
   }
   colony.migratedStep = state.step;
   beginColonyFirstDay(state, opts);
@@ -201,11 +201,21 @@ export function migrateToColony(
   return true;
 }
 
+// Boot entry (C-6 flip): every real game is colony. A direct
+// or flag-off save migrates (hero = host); an already-colony
+// save is untouched except the host self-serves. True if this
+// boot migrated the save.
+export function ensureColony(state: SimState): boolean {
+  if (migrateToColony(state)) return true;
+  state.heroAuto = true;
+  return false;
+}
+
 // A sane new colony household of three: host + kin in the house
 // (village start) + one day-one neighbour, kin-packed, starter
-// list and roster seeded. Deterministic from the seed; the
-// flag is on because the caller asked for a colony game --
-// createState/direct new game are unchanged.
+// list and roster seeded. Deterministic from the seed. This is
+// the new-game entry since the C-6 flip; createState remains
+// the raw/scenario constructor (C-7 trim list).
 export function newColonyGame(
   seed: number, opts: ColonyStartOptions = {},
 ): SimState {
