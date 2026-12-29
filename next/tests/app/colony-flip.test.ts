@@ -1,4 +1,4 @@
-// C-6 flip smoke (node): colony chrome is unconditional in
+// Colony smoke (node): colony chrome is unconditional in
 // main, the flag/menu switch/?colony are gone, direct HUD
 // wiring is not created, and the opening/migration naming
 // contracts behave. Real DOM + screenshots:
@@ -7,9 +7,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  colonyFirstDayView, migrateToColony, nameHost, nameHousehold,
+  colonyFirstDayView, ensureColony, nameHost, nameHousehold,
   nameVoice, newColonyGame,
 } from "../../src/sim/colony-start.ts";
+import { parseSave, serializeSave } from "../../src/sim/save.ts";
 import { createState } from "../../src/sim/state.ts";
 
 const read = (path: string): string =>
@@ -19,10 +20,10 @@ const menu = read("../../src/ui/hud-menu.ts");
 const colony = read("../../src/app/colony.ts");
 const sheet = read("../../src/ui/hud-character.ts");
 
-test("flip: colony chrome always on, no flag or menu switch", () => {
-  assert.match(main, /const colonyUi = direct \? createColonyUi/);
-  assert.match(main, /newColonyGame\(state\.seed\)/);
-  assert.match(main, /migrateToColony\(state\)/);
+test("colony chrome always on, no flag or menu switch", () => {
+  assert.match(main, /const colonyUi = realGame \? createColonyUi/);
+  assert.match(main, /ensureColony\(state\)/);
+  assert.doesNotMatch(main, /enterNewPlay|migrateToColony/);
   for (const src of [main, menu, colony]) {
     assert.doesNotMatch(src, /colonyEnabled|colonyToggle|onColony/);
     assert.doesNotMatch(src, /plcgame\.colony"|params\.get\("colony"\)/);
@@ -30,7 +31,7 @@ test("flip: colony chrome always on, no flag or menu switch", () => {
   assert.doesNotMatch(menu, /Colony mode:/);
 });
 
-test("flip: direct stick/buttons/slot wiring not created", () => {
+test("direct stick/buttons/slot wiring not created", () => {
   for (const name of ["createStick", "createActionButton",
     "createFightButtons", "createSneakButton", "createSlotBar",
     "attachKeys", "attachHotkeys"]) {
@@ -38,7 +39,7 @@ test("flip: direct stick/buttons/slot wiring not created", () => {
   }
 });
 
-test("flip: naming sheet wires household/host/voice contracts", () => {
+test("naming sheet wires household/host/voice contracts", () => {
   for (const label of ["Household name", "Host name", "Daimon name"]) {
     assert.match(sheet, new RegExp(label));
   }
@@ -60,10 +61,15 @@ test("opening colony: household of 3, names, starter list", () => {
   assert.ok(state.actors.filter((a) => !a.dead).length >= 3);
 });
 
-test("direct save migrates on boot contract, idempotent after", () => {
+test("old save migrates on load, boot seeding idempotent after", () => {
   const state = createState(11);
   state.step = 500;
-  assert.equal(migrateToColony(state), true);
-  assert.equal(state.colony?.enabled, true);
-  assert.equal(migrateToColony(state), false);
+  const raw = JSON.parse(serializeSave(state)) as { state: Record<string, unknown> };
+  delete raw.state.colony; // a pre-colony save
+  const loaded = parseSave(JSON.stringify(raw));
+  assert.ok(loaded.ok);
+  assert.equal(loaded.state.colony.hostId, loaded.state.actors[0]?.id);
+  assert.equal(loaded.state.colony.migratedStep, 500);
+  assert.equal(ensureColony(loaded.state), true, "first boot seeds + skips asks");
+  assert.equal(ensureColony(loaded.state), false, "second boot is a no-op");
 });
