@@ -11,6 +11,7 @@ import { taskLabel } from "../sim/party-ai.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
 import { actorColour } from "./party-model.ts";
 import { hostModel, isHost, signChip } from "./colony-host-model.ts";
+import { gateOpen } from "./colony-defence-model.ts";
 
 // §8 default until Joe decides: colony cap 6 (display/order cap here;
 // the sim party cap is unchanged in C-1).
@@ -47,6 +48,8 @@ export interface PersonCard {
   mood: string; host: boolean; warning: boolean; doing: string;
   // C-4 host state, host card only: takeover / offer / signs.
   taken: boolean; offer: boolean; signs: string | null;
+  // C-5: on watch right now (roster phase watch, awake).
+  watch: boolean;
 }
 
 export function personCards(state: SimState): PersonCard[] {
@@ -56,14 +59,16 @@ export function personCards(state: SimState): PersonCard[] {
     .slice(0, COLONY_CAP)
     .map((a) => {
       const mine = isHost(state, a.id);
+      const watch = !a.asleep && rosterPhase(state, a) === "watch";
       return {
         id: a.id, name: a.name, colour: actorColour(a),
-        glyph: mine && host?.slip ? "◉" : statusGlyph(a),
+        glyph: mine && host?.slip ? "◉" : watch ? "👁" : statusGlyph(a),
         mood: moodBand(a.mood).kind,
         host: mine, warning: worstNeed(a) < LOW,
-        doing: mine && host?.slip ? host.slip.label : doingOf(a),
+        doing: mine && host?.slip ? host.slip.label
+          : watch ? `on watch — ${doingOf(a)}` : doingOf(a),
         taken: mine && !!host?.slip, offer: mine && !!host?.offer,
-        signs: mine ? signChip(host) : null,
+        signs: mine ? signChip(host) : null, watch,
       };
     });
 }
@@ -167,6 +172,21 @@ export function thingInspector(state: SimState, id: number): Inspector | null {
   const title = (e.kind === "animal" || e.kind === "site") && e.species
     ? e.species[0]?.toUpperCase() + e.species.slice(1)
     : KIND_NAMES[e.kind] ?? e.kind;
+  // C-5 defence: gate state is presentation the sim already
+  // carries (walls record / entity.open); closing it is a pinned
+  // order on act "closegate" — Charlie's defence sim owns pulling
+  // it, until then the row glyphs "!" and says why.
+  const gate = e.kind === "gate" ? gateOpen(state, e) : null;
+  const verbs: InspectorVerb[] = assignee ? actions
+    .filter((act) => pinnable(act.action))
+    .map((act): InspectorVerb => ({
+      id: `pin-${act.action}`, label: `Pin: ${act.label}`,
+      route: "pin", action: act.action, target: e.id,
+    })) : [];
+  if (gate && assignee) {
+    verbs.unshift({ id: "pin-closegate", label: "Pin: Close the gate",
+      route: "pin", action: "closegate", target: e.id });
+  }
   return {
     title,
     subtitle: assignee
@@ -174,19 +194,22 @@ export function thingInspector(state: SimState, id: number): Inspector | null {
       : "Nobody here to pin an order on",
     lines: [
       e.kind === "campfire" || e.kind === "firepit"
-        ? (e.lit ? "Lit" : "Unlit") : `At ${Math.floor(e.x)}, ${Math.floor(e.y)}`,
+        ? (e.lit ? "Lit" : "Unlit")
+        : gate !== null
+          ? (gate ? "OPEN — beasts may pass until someone shuts it."
+            : "Shut — people pass, beasts do not.")
+          : e.kind === "wall" ? "Nothing walks through it."
+          : `At ${Math.floor(e.x)}, ${Math.floor(e.y)}`,
     ],
-    verbs: assignee ? actions.filter((act) => pinnable(act.action))
-      .map((act): InspectorVerb => ({
-        id: `pin-${act.action}`, label: `Pin: ${act.label}`,
-        route: "pin", action: act.action, target: e.id,
-      })) : [],
+    verbs,
     gap: !assignee
       ? "No living colonist in cap: pinned orders have nobody to pull them."
-      : actions.some((act) => !pinnable(act.action))
-        ? `Not pinnable yet: ${actions.filter((act) => !pinnable(act.action))
-            .map((act) => act.label).join(", ")} — the sim list cannot pull those acts.`
-        : null,
+      : gate
+        ? "Close-gate pin is wired; the sim cannot pull \"closegate\" yet (C-5 defence sim)."
+        : actions.some((act) => !pinnable(act.action))
+          ? `Not pinnable yet: ${actions.filter((act) => !pinnable(act.action))
+              .map((act) => act.label).join(", ")} — the sim list cannot pull those acts.`
+          : null,
   };
 }
 
