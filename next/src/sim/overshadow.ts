@@ -17,13 +17,14 @@ import {
 } from "../rules/overshadow.ts";
 import type { SimEvent } from "./events.ts";
 import { gainSuspicion } from "./parasite.ts";
-import type { ActorState, SimState } from "./state.ts";
-import { companionsOf, findActor } from "./state.ts";
+import type { SimState } from "./state.ts";
+import { colonyBegun, companionsOf, findActor } from "./state.ts";
 
 const WATCH_RANGE = 5; // tiles, as for a takeover (plan.md 8)
 
-// In new play a companion who sees it gets a sign about the player.
-function witnessed(state: SimState, man: ActorState): void {
+// In a begun colony a companion who sees it gets a sign about the host.
+function witnessed(state: SimState, man: { id: number; x: number; y: number }): void {
+
   for (const watcher of companionsOf(state)) {
     if (watcher.id === man.id || watcher.dead || watcher.asleep) continue;
     if (Math.hypot(watcher.x - man.x, watcher.y - man.y) > WATCH_RANGE) continue;
@@ -66,7 +67,7 @@ export function beginOvershadow(
     spendFocus(parasite, OVERSHADOW_FOCUS);
     parasite.lastOvershadow = state.step;
     parasite.overshadow = { actor: target, until: state.step + Math.round(OVERSHADOW_STEPS * effectsOf(parasite.branches, parasite.level).overshadow) };
-    if (state.newPlay) witnessed(state, man);
+    if (colonyBegun(state)) witnessed(state, man);
     else gainSuspicion(state, man.mind, OVERSHADOW_SUSPICION);
     events.push({ type: "note", actor: man.id, text: `${man.name} moves like a puppet on strings.` });
   }
