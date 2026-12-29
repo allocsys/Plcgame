@@ -12,6 +12,7 @@ import type {
   ActorId, ActorState, ColonyState, ColonyTask, SimState,
 } from "./state.ts";
 import { livingParty } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 export const COLONY_CAP = 6;
 const REFUSAL_COOLDOWN = 600; // steps before the same person is asked again
@@ -210,7 +211,7 @@ export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
     }
     // Standing fire rows are conditional: a lit, fed fire or an
     // empty raw pack means nobody pulls (else goto-fire loops).
-    const lit = state.entities.find((e) => e.kind === "campfire" && e.lit);
+    const lit = entitiesOfKind(state, "campfire").find((e) => e.lit);
     // Night list: outdoor work waits for dawn (pinned orders and
     // hearth work still pull); the dark hunts anyone out there.
     if (!row.pinnedTo && daylightAtStep(state.step) < 0.35 &&
