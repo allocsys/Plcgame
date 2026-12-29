@@ -174,3 +174,59 @@ body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) 
   border: 1px solid rgb(255 255 255 / 0.12);
 }
 .colony-stock-label { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Colony C-4: danger speed-hold, host takeover/offer, roster. */
+.colony-bar.held { border-color: rgb(224 90 74 / 0.8); }
+.colony-speed:disabled { opacity: 0.4; }
+.colony-alert.danger { background: rgb(74 20 14 / 0.95); }
+.colony-card.taken { border-color: #b06ee8; background: rgb(38 22 52 / 0.92); }
+.colony-card.offer { border-color: rgb(232 176 74 / 0.85); }
+.colony-card.taken .colony-glyph { color: #d3a6ff; }
+.colony-card.taken .colony-mood { background: rgb(176 110 232 / 0.3); color: #ecd9ff; }
+.colony-signs {
+  grid-area: mood; justify-self: end; padding: 0 7px;
+  border-radius: 99px; background: rgb(176 110 232 / 0.25);
+  color: #ecd9ff; font-size: 11px; font-weight: 800;
+}
+.colony-host {
+  margin-top: 10px; padding: 10px 12px; border-radius: 14px;
+  background: rgb(176 110 232 / 0.1);
+  border: 1px solid rgb(176 110 232 / 0.45);
+}
+.colony-host.taken { background: rgb(176 110 232 / 0.18); }
+.colony-host-line { margin: 0 0 8px; font-style: italic; color: #ecd9ff; }
+.colony-host-act {
+  --ring: 0deg; min-height: 52px; width: 100%; padding: 0 16px;
+  border-radius: 99px; border: 2px solid transparent;
+  background:
+    linear-gradient(rgb(24 16 36 / 0.95), rgb(24 16 36 / 0.95)) padding-box,
+    conic-gradient(#b06ee8 var(--ring), rgb(255 255 255 / 0.2) 0) border-box;
+  color: var(--ink); font: 800 15px var(--ui);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.colony-host-act.resist { color: #ecd9ff; }
+.colony-witnesses { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.colony-witness {
+  padding: 4px 9px; border-radius: 99px; font-size: 12px; font-weight: 700;
+  background: rgb(255 255 255 / 0.1); color: var(--mute);
+  border: 1px solid rgb(255 255 255 / 0.18);
+}
+.colony-witness.ask { border-color: #b06ee8; color: #ecd9ff; }
+.colony-host-ask { margin: 10px 0 0; font-weight: 700; }
+.colony-roster {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 6px 8px; margin-bottom: 6px; border-radius: 14px;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.12);
+}
+.colony-roster-name { flex: 1 1 90px; font-weight: 700; overflow-wrap: anywhere; }
+.colony-roster-picker { display: flex; gap: 6px; margin-top: 8px; }
+.colony-roster .colony-roster-picker { margin-top: 0; }
+.colony-pick {
+  min-height: 44px; padding: 0 12px; border-radius: 99px;
+  border: 1px solid rgb(255 255 255 / 0.25); background: transparent;
+  color: var(--mute); font: 700 13px var(--ui); touch-action: manipulation;
+}
+.colony-pick.active {
+  background: var(--lamp); border-color: var(--lamp); color: #241a05;
+}
