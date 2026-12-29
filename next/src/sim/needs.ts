@@ -11,7 +11,7 @@
 // A lit campfire nearby and a carried torch warm (S2-T4).
 
 import { hardness } from "./hardness.ts";
-import { rosterWakeEnergy, rosterWantsWake } from "./colony-roster.ts";
+import { colonyBegun, rosterWakeEnergy, rosterWantsWake } from "./colony-roster.ts";
 import { fleetSpeed, sparedNeed } from "./daimon-state.ts";
 import type { NeedsInputs } from "../rules/needs.ts";
 import {
@@ -62,7 +62,7 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs & { rainSh
   return {
     sleeping: actor.asleep,
     moving:
-      actor.order?.kind === "moveTo" || actor.order?.kind === "steer" ||
+      actor.order?.kind === "moveTo" ||
       (actor.order?.kind === "interact" && !actor.action && !actor.order.arrived),
     daylight: daylightAtStep(state.step),
     chill: wx.chill,
@@ -126,7 +126,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
         if (!id || !def) continue;
         const before = actor.gearWear[id] ?? def.life;
         actor.gearWear[id] = Math.max(0, before - perStep(wearRate));
-        if (state.newPlay && actor === state.actors[0] && before > 0 && actor.gearWear[id] === 0) {
+        if (actor === state.actors[0] && before > 0 && actor.gearWear[id] === 0) {
           actor.worn[slot] = null;
           delete actor.gearWear[id];
           events.push({ type: "note", actor: actor.id, text: `Your ${def.name} falls apart.` });
@@ -188,7 +188,7 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     if (actor.asleep && actor.order?.kind === "sleep") {
       // C-3 roster: threshold sleepers rise at WAKE_AT, dusk/watch
       // at dawn; direct mode keeps RESTED_ENERGY exactly.
-      if (needs.energy >= Math.min(RESTED_ENERGY, rosterWakeEnergy(state, actor)) ||
+      if (needs.energy >= (colonyBegun(state) ? Math.min(RESTED_ENERGY, rosterWakeEnergy(state, actor)) : RESTED_ENERGY) ||
           rosterWantsWake(state, actor)) wakeActor(actor, events, "rested");
       else if (
         needs.hunger <= CRITICAL_NEED ||
