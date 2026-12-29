@@ -123,10 +123,8 @@ export function renderPartySheet(
   }
   if (sheet.crisis) {
     const box = el("div", "hud-party-crisis");
-    if (state.heroAuto) {
-      box.append(el("p", "hud-row-sub",
-        "He turns inward and asks the voice. Stay silent and he decides himself."));
-    }
+    box.append(el("p", "hud-row-sub",
+      "He turns inward and asks the voice. Stay silent and he decides himself."));
     box.append(el("p", "hud-party-crisis-text", sheet.crisis.text));
     box.append(buttonRow([
       rowButton("Confront", () =>
@@ -141,7 +139,7 @@ export function renderPartySheet(
   if (companions.length) {
     renderRoster({
       body, companions, ration: sheet.ration, rationLabel: sheet.rationLabel,
-      asksVoice: !!state.heroAuto, heroId, onCommand, rowButton, view, onFocus,
+      asksVoice: true, heroId, onCommand, rowButton, view, onFocus,
     });
   }
   if (sheet.deserted.length) {
@@ -191,7 +189,7 @@ export function renderPartySheet(
     }
   }
   const errand = errandModel(state);
-  if (state.newPlay && errand.visible) renderDogModel(body, errand, onCommand, rowButton);
+  if (errand.visible) renderDogModel(body, errand, onCommand, rowButton);
   if (!companions.length && !newcomer && !candidates.length && !dog) {
     body.append(el("p", "hud-empty", "Just you, for now."));
   }
