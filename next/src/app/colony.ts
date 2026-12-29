@@ -1,7 +1,9 @@
-// Colony C-1 chrome (colony-plan.md §3): speed + clock top centre,
-// person cards along the bottom, and one selection inspector sheet
-// that replaces (never stacks) and caps at ~55dvh. DOM only; orders
-// leave as existing delegate/queueJob/clearQueue commands.
+// Colony chrome (colony-plan.md §3): speed + clock top centre,
+// person cards along the bottom, one selection inspector sheet
+// that replaces (never stacks) and caps at ~55dvh, plus the C-3
+// task list + alerts (app/colony-tasks.ts). Inspector pins are
+// real pinned rows via sim/colony.ts pinColonyOrder (host too).
+import { pinColonyOrder } from "../sim/colony.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { clockModel } from "../ui/model.ts";
@@ -9,6 +11,8 @@ import {
   inspectorFor, personCards, pinAssignee,
 } from "../ui/colony-model.ts";
 import type { ColonySelection, InspectorVerb } from "../ui/colony-model.ts";
+import { taskRows } from "../ui/colony-tasks-model.ts";
+import { createColonyTasksUi } from "./colony-tasks.ts";
 import "./colony.css";
 
 export type ColonySpeed = 0 | 1 | 3;
@@ -16,6 +20,7 @@ export type ColonySpeed = 0 | 1 | 3;
 export interface ColonyUi {
   update(state: SimState): void;
   select(sel: ColonySelection | null): void;
+  openTasks(): void;
   readonly selection: ColonySelection | null;
   readonly speed: ColonySpeed;
 }
@@ -33,12 +38,13 @@ export function createColonyUi(
   root: HTMLElement,
   send: (command: Command) => void,
   notice: (text: string) => void,
+  jumpTo: (x: number, y: number) => void = () => undefined,
 ): ColonyUi {
   document.body.classList.add("colony");
   let selection: ColonySelection | null = null;
   let speed: ColonySpeed = 1;
   let lastState: SimState | null = null;
-  const pins: string[] = []; // C-1 stub; C-2 task list owns pinned orders
+  const tasks = createColonyTasksUi(root, notice, jumpTo);
 
   const bar = el("div", "colony-bar");
   const clock = el("span", "colony-clock");
@@ -76,7 +82,7 @@ export function createColonyUi(
   root.append(bar, cards, sheet);
 
   function runVerb(state: SimState, verb: InspectorVerb): void {
-    if (!selection || !verb.route) return;
+    if (!selection) return;
     let actor: number | null = null;
     if (selection.kind === "person") actor = selection.id;
     else {
@@ -84,18 +90,16 @@ export function createColonyUi(
       actor = e ? pinAssignee(state, e.x, e.y)?.id ?? null : null;
     }
     if (actor === null) { notice("Nobody can take that order yet."); return; }
-    if (verb.route === "delegate" && verb.action) {
-      send({ kind: "delegate", actor, action: verb.action, target: verb.target });
-    } else if (verb.route === "queueJob") {
-      send({ kind: "queueJob", actor, action: verb.action, target: verb.target, rest: verb.rest });
+    const who = state.actors.find((a) => a.id === actor)?.name ?? "Someone";
+    if (verb.route === "pin" && verb.action) {
+      if (!state.colony) tasks.update(state); // ensure sim list exists
+      pinColonyOrder(state, actor, verb.action, verb.target);
+      notice(`${verb.label} → ${who} (pinned on the task list)`);
     } else if (verb.route === "clearQueue") {
       send({ kind: "clearQueue", actor });
+      notice(`Queue cleared → ${who}`);
     }
-    const who = state.actors.find((a) => a.id === actor)?.name ?? "Someone";
-    pins.unshift(`${verb.label.replace(/^(Pin|Queue): /, "")} — ${who}`);
-    pins.splice(4);
-    notice(`${verb.label} → ${who}`);
-    signature = ""; // repaint with the pin stub updated
+    signature = "";
     if (lastState) update(lastState);
   }
 
@@ -108,7 +112,9 @@ export function createColonyUi(
     const cardModel = personCards(state);
     const inspector = selection ? inspectorFor(state, selection) : null;
     if (selection && !inspector) selection = null;
-    const next = JSON.stringify([cardModel, selection, inspector, pins]);
+    tasks.update(state);
+    const pinned = taskRows(state).filter((r) => r.pinnedTo);
+    const next = JSON.stringify([cardModel, selection, inspector, pinned]);
     if (next === signature) return;
     signature = next;
 
@@ -137,7 +143,12 @@ export function createColonyUi(
       el("p", "colony-sub", inspector.subtitle),
       ...inspector.lines.map((line) => el("p", "colony-line", line)),
     ];
-    if (pins.length) body.push(el("p", "colony-line", `Pinned (stub): ${pins.join(" · ")}`));
+    const mine = selection?.kind === "person"
+      ? pinned.filter((r) => r.pinnedTo ===
+          state.actors.find((a) => a.id === selection?.id)?.name)
+      : pinned;
+    if (mine.length) body.push(el("p", "colony-line",
+      `Pinned: ${mine.map((r) => `${r.glyph} ${r.title} — ${r.pinnedTo}`).join(" · ")}`));
     if (inspector.verbs.length) {
       const verbs = el("div", "colony-verbs");
       for (const verb of inspector.verbs) {
@@ -158,7 +169,8 @@ export function createColonyUi(
     if (lastState) update(lastState);
   }
 
-  return { update, select, get selection() { return selection; }, get speed() { return speed; } };
+  return { update, select, openTasks: () => tasks.open(),
+    get selection() { return selection; }, get speed() { return speed; } };
 }
 
 // Flag helpers (kept here so main.ts stays under the size cap).
