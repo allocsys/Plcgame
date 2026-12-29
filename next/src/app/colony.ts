@@ -329,30 +329,6 @@ export function createColonyUi(
     get speed() { return held && speed === 3 ? 1 : speed; } };
 }
 
-// Flag helpers (kept here so main.ts stays under the size cap).
-export async function colonyEnabled(
-  storage: { get(key: string): unknown }, params: URLSearchParams, direct: boolean,
-): Promise<boolean> {
-  const param = params.get("colony");
-  if (!direct) return false;
-  if (param !== null) return param === "1";
-  return await Promise.resolve(storage.get("plcgame.colony")).catch(() => null) === "1";
-}
-
-export function colonyToggle(
-  storage: { set(key: string, value: string): unknown }, saveNow: () => void,
-): (on: boolean) => void {
-  return (on) => {
-    saveNow();
-    void Promise.resolve(storage.set("plcgame.colony", on ? "1" : "0"))
-      .catch(() => undefined).then(() => {
-        const url = new URL(location.href);
-        url.searchParams.delete("colony");
-        location.href = url.toString();
-      });
-  };
-}
-
 // Tap = select; double-tap a person centres the free camera on them.
 export function createColonyTap(deps: {
   ui: ColonyUi;
