@@ -123,12 +123,12 @@ function pickKind(state: SimState, band: D.SlipBand): D.SlipKind {
     const roll = nextFloat(state); // one in three of these helps
     return roll < 1 / 3 ? "help" : roll < 2 / 3 ? "drift" : "well";
   }
-  if (legs && nextFloat(state) < 0.5) return "words";
+  if (legs && nextFloat(state) < 0.5) return nextFloat(state) < 0.5 ? "words" : "landmark";
   return D.FEELINGS[Math.floor(nextFloat(state) * D.FEELINGS.length)]!;
 }
 
 function slipLength(state: SimState, kind: D.SlipKind, band: D.SlipBand): number {
-  if (kind === "words") return D.WORDS_LENGTH;
+  if (D.isThought(kind)) return D.WORDS_LENGTH;
   const [low, high] = D.isFeeling(kind)
     ? [D.FEELING_LENGTH.shortest, D.FEELING_LENGTH.longest] : [D.SHORTEST_SLIP, band.longest];
   return low + Math.floor(nextFloat(state) * (high - low + 1));
@@ -141,6 +141,7 @@ function onsetLine(state: SimState, hero: ActorState, kind: D.SlipKind): string 
   if (kind === "warm") return "The dark looks warm. It would be easy to walk into it.";
   if (kind === "rot") return "Your food smells of rot.";
   if (kind === "words") return "The words in your head are not the ones you meant.";
+  if (kind === "landmark") return "That signpost was not there before. Was it?";
   const mate = state.actors.find((a) => a !== hero && !a.dead);
   return mate ? `${mate.name} is smiling. Why is ${mate.name} smiling?` : "Someone is watching you from the trees.";
 }
@@ -155,7 +156,7 @@ function runSlip(state: SimState, daimon: Daimon, hero: ActorState, events: SimE
   const slip = daimon.slip!;
   if (state.step >= slip.until || hurt(hero) || hero.asleep) return endSlip(state, daimon, hero);
   // The true words take one second of holding, whatever its grip.
-  const full = D.resistSteps(slip.kind === "words" ? D.HOLD_START : daimon.hold, helped(state, hero)) *
+  const full = D.resistSteps(D.isThought(slip.kind) ? D.HOLD_START : daimon.hold, helped(state, hero)) *
     (toldFriendNear(state, hero) ? D.TOLD_FACTOR : 1);
   const comforted = !daimon.resisting && state.step >= slip.start && D.isFeeling(slip.kind) && helped(state, hero);
   const fill = daimon.resisting ? 1 / full : comforted ? 1 / D.COMFORT_STEPS : -1 / full;
