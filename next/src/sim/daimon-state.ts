@@ -1,4 +1,4 @@
-// The daimon's saved state (plan.md section 7). Present only in new play.
+// The daimon's saved state (plan.md section 7).
 import {
   FLIGHT_SPEED, FRIEND_BOND, FRIEND_HOLD, FRIEND_PER_DAY, FRIEND_STRAIN, HOLD_FLOOR, HOLD_MAX, HOLD_START,
   type BoostKind, type Daimon, type SparedNeed, type WantKind,
@@ -12,8 +12,12 @@ export type { Daimon };
 
 export const daimonOf = (state: SimState): Daimon => (state.daimon ??= { hold: HOLD_START });
 
+// Silent until it first speaks on the colony first day.
+export const daimonSilent = (state: SimState): boolean =>
+  state.colony.firstDay?.spoke === false;
+
 export const boosted = (state: SimState, actor: ActorState, kind: BoostKind): boolean =>
-  state.newPlay === true && isHost(state, actor) &&
+  isHost(state, actor) &&
   state.daimon?.boost?.kind === kind && state.step < state.daimon.boost.until;
 
 // Flight: the pace the daimon gives his legs, or null for his own.
@@ -22,14 +26,14 @@ export const fleetSpeed = (state: SimState, actor: ActorState): number | null =>
 
 // The takeover of his senses or words that is running now, if any.
 export const distortion = (state: SimState): "sly" | "warm" | "rot" | "words" | "landmark" | null => {
-  const slip = state.newPlay ? state.daimon?.slip : undefined;
+  const slip = state.daimon?.slip;
   if (!slip || state.step < slip.start) return null;
   return slip.kind === "sly" || slip.kind === "warm" || slip.kind === "rot" || slip.kind === "words" || slip.kind === "landmark" ? slip.kind : null;
 };
 
 // Endure: the need that cannot hurt him for now.
 export const sparedNeed = (state: SimState, actor: ActorState): SparedNeed | null => {
-  const spare = state.newPlay && isHost(state, actor) ? state.daimon?.spare : undefined;
+  const spare = isHost(state, actor) ? state.daimon?.spare : undefined;
   return spare && state.step < spare.until ? spare.need : null;
 };
 
@@ -37,7 +41,7 @@ export const sparedNeed = (state: SimState, actor: ActorState): SparedNeed | nul
 export function relieve(state: SimState, friend: ActorState): void {
   const hero = hostOf(state);
   const daimon = state.daimon;
-  if (!state.newPlay || !hero || !daimon || friend === hero || friend.rel.bond < FRIEND_BOND) return;
+  if (!hero || !daimon || friend === hero || friend.rel.bond < FRIEND_BOND) return;
   const day = dayAtStep(state.step);
   if (daimon.friendDay !== day) {
     daimon.friendDay = day;
