@@ -4,8 +4,7 @@
 // the shared decision loop (party-decide.ts). A pinned order is a
 // row bound to one person and beats the list for them; the old
 // per-person queue still beats both. Refusals are recorded on the
-// row with a reason. Flag off (or absent, old saves) = direct
-// mode untouched. Deterministic: no rng, no clock.
+// row with a reason. Deterministic: no rng, no clock.
 import { countOf, rawCount } from "./inventory.ts";
 import { jobForAct, type Job } from "./party-ai.ts";
 import type {
@@ -18,7 +17,7 @@ export const COLONY_CAP = 6;
 const REFUSAL_COOLDOWN = 600; // steps before the same person is asked again
 const LIST_SCORE = 90; // under queue/pinned 92 and urgent needs, over routine
 
-export { colonyOn, colonists, hostOf, isHost, rosterJob, rosterPhase } from "./colony-roster.ts";
+export { colonists, hostOf, isHost, rosterJob, rosterPhase } from "./colony-roster.ts";
 export { alarmOn, closeGate, colonyDefenceView, colonyNoise, defenceJob,
   defenceShare, noiseOfAct, openGates, perimeterShut, raiseAlarm,
   watchers, NOISE_BY_ACT, QUIET_ACTS } from "./colony-defence.ts";
@@ -26,22 +25,22 @@ import { colonists } from "./colony-roster.ts";
 import { campHome } from "./colony-defence.ts";
 import { daylightAtStep } from "../rules/weather.ts";
 export { colonyHostView, feasibleTakeovers } from "./colony-host.ts";
-import { colonyOn } from "./colony-roster.ts";
 
 // Host chosen at start (plan §8); they self-serve through the
 // same loop as companions from here on.
 export function startColony(state: SimState, hostId?: ActorId): ColonyState {
   const host = state.actors.find((a) => a.id === hostId) ?? state.actors[0];
   state.colony = {
-    enabled: true, cap: COLONY_CAP, hostId: host?.id ?? 0,
+    cap: COLONY_CAP, hostId: host?.id ?? 0,
     tasks: [], targets: {}, nextTaskId: 1,
+    // Begun, asks already done: the manager/test entry point.
+    firstDay: { ask: 4, said: -1, spoke: true, wood: 0, food: 0 },
   };
-  state.heroAuto = true;
   return state.colony;
 }
 
 function ensure(state: SimState): ColonyState {
-  return state.colony ?? startColony(state);
+  return state.colony;
 }
 
 export function addColonyTask(
@@ -106,7 +105,7 @@ const refusedRecently = (state: SimState, row: ColonyTask, actor: ActorState): b
 // Rows in pull order with glyph/reason refreshed (sim data for
 // Beta's list UI; probing feasibility is read-only jobForAct).
 const sortedTasks = (state: SimState): ColonyTask[] =>
-  [...(state.colony?.tasks ?? [])].sort((a, b) =>
+  [...state.colony.tasks].sort((a, b) =>
     b.priority - a.priority || a.id - b.id);
 
 // Why an unpinned row is standing by design (mirrors the pull
@@ -139,7 +138,6 @@ function standbyReason(
 
 export function colonyRows(state: SimState): ColonyTask[] {
   const colony = state.colony;
-  if (!colony) return [];
   const rows = sortedTasks(state);
   const folks = colonists(state);
   for (const row of rows) {
@@ -187,12 +185,9 @@ export function colonyRows(state: SimState): ColonyTask[] {
   return rows;
 }
 
-// Task-list commands for Beta's list UI (C-4). Colony only:
-// in direct mode every command is a no-op, so direct edits and
-// determinism are untouched. add/pin/stock above assume the
-// colony was started (startColony) as Beta's UI ensures.
+// Task-list commands for Beta's list UI (C-4).
 export function removeColonyTask(state: SimState, id: number): boolean {
-  if (!colonyOn(state) || !state.colony) return false;
+
   const at = state.colony.tasks.findIndex((t) => t.id === id);
   if (at < 0) return false;
   const [row] = state.colony.tasks.splice(at, 1);
@@ -202,16 +197,15 @@ export function removeColonyTask(state: SimState, id: number): boolean {
   return true;
 }
 export function setColonyPriority(state: SimState, id: number, priority: number): boolean {
-  const row = colonyOn(state) ? state.colony?.tasks.find((t) => t.id === id) : undefined;
+  const row = state.colony.tasks.find((t) => t.id === id);
   if (!row || !Number.isFinite(priority)) return false;
   row.priority = priority;
   return true;
 }
 // Move a row one place in pull order (dir -1 up, +1 down) by
 // swapping priorities with its neighbour; equal priorities
-// nudge past. False at the ends or in direct mode.
+// nudge past. False at the ends.
 export function reorderColonyTask(state: SimState, id: number, dir: -1 | 1): boolean {
-  if (!colonyOn(state)) return false;
   const rows = colonyRows(state);
   const at = rows.findIndex((t) => t.id === id);
   const other = rows[at + dir];
@@ -222,13 +216,21 @@ export function reorderColonyTask(state: SimState, id: number, dir: -1 | 1): boo
   return true;
 }
 
-// Save cleaning (sim/save.ts): absent/junk = direct mode.
-export function cleanColony(value: unknown, hostId: number, actorIds?: number[]): ColonyState | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const c = value as ColonyState;
-  if (!Array.isArray(c.tasks)) return undefined;
+// Save cleaning (sim/save.ts): absent/junk/disabled old saves
+// migrate to a fresh colony for the hero (host), keeping any
+// list/roster/name a disabled colony had. migratedStep stamps
+// a save that was not already colony, so boot can seed/skip asks.
+export function cleanColony(value: unknown, hostId: number, actorIds?: number[], step = 0): ColonyState {
+  const fresh = (): ColonyState => ({
+    cap: COLONY_CAP, hostId, tasks: [], targets: {}, nextTaskId: 1,
+    migratedStep: step,
+  });
+  if (!value || typeof value !== "object") return fresh();
+  const c = value as ColonyState & { enabled?: unknown };
+  if (!Array.isArray(c.tasks)) return fresh();
+  const wasColony = c.enabled !== false; // absent = post-flip save
+  delete c.enabled;
   const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-  c.enabled = c.enabled === true;
   // E-1: junk cap/ids/claims used to survive cleaning (cap 99
   // broke the cap-6 colonist slice; duplicate ids broke remove).
   c.cap = num(c.cap) ? Math.min(COLONY_CAP, Math.max(1, Math.floor(c.cap)))
@@ -274,14 +276,15 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[])
     delete c.firstDay;
   } else fd.spoke = fd.spoke === true;
   if (c.attritionGuard !== true) delete c.attritionGuard;
-  if (!num(c.migratedStep)) delete c.migratedStep;
+  if (!wasColony) { delete c.attritionGuard; c.migratedStep = step; }
+  else if (!num(c.migratedStep)) delete c.migratedStep;
   return c;
 }
 
 // The next list job for one colonist, or null. Records refusals
 // and claims; pinned rows score as orders, list rows under them.
 export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
-  if (!colonyOn(state) || actor.asleep || actor.dead) return null;
+  if (actor.asleep || actor.dead) return null; // E-1: asleep never pulls
   if (!colonists(state).some((a) => a.id === actor.id)) return null;
   // Sorted rows directly: colonyRows probes every row for every
   // colonist (UI glyphs); a pull only probes for this actor.
