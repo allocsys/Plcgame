@@ -77,8 +77,20 @@ export function cleanDaimon(value: unknown): Daimon | undefined {
   if (typeof raw.night === "string") daimon.night = raw.night;
   if (typeof raw.seen === "object" && raw.seen !== null) {
     daimon.seen = {};
-    for (const [id, entry] of Object.entries(raw.seen as Record<string, { signs?: unknown; told?: unknown }>)) {
-      daimon.seen[id] = { signs: Math.max(0, num(entry?.signs) ?? 0), ...(entry?.told === true ? { told: true } : {}) };
+    for (const [id, entry] of Object.entries(raw.seen as Record<string, Record<string, unknown>>)) {
+      // E-2 belief counters ride along; old saves have none and
+      // beliefOf reads their signs as Uncanny (rules/belief.ts).
+      const count = (v: unknown): number | undefined => {
+        const n = num(v);
+        return n === undefined ? undefined : Math.min(12, Math.max(0, Math.floor(n)));
+      };
+      daimon.seen[id] = {
+        signs: Math.max(0, num(entry?.signs) ?? 0),
+        ...(entry?.told === true ? { told: true } : {}),
+        mundane: count(entry?.mundane) ?? 0,
+        uncanny: count(entry?.uncanny) ?? Math.min(12, Math.max(0, num(entry?.signs) ?? 0)),
+        ...(num(entry?.gossipDay) !== undefined ? { gossipDay: num(entry?.gossipDay) } : {}),
+      };
     }
   }
   return daimon;
