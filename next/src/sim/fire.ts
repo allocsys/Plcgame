@@ -9,13 +9,14 @@
 import { wxAtStep } from "../rules/weather.ts";
 import { FIRE_LEVELS } from "../rules/fire.ts";
 import { fireLevelNear } from "./camp.ts";
+import { entitiesOfKind } from "./spatial.ts";
 import type { SimEvent } from "./events.ts";
 import type { SimState } from "./state.ts";
 
 export function updateFires(state: SimState, events: SimEvent[]): void {
   const drain = wxAtStep(state.seed, state.step).drain;
-  for (const entity of state.entities) {
-    if (entity.kind !== "campfire" || !entity.lit) continue;
+  for (const entity of entitiesOfKind(state, "campfire")) {
+    if (!entity.lit) continue;
     // Fireplace levels shrug off weather drain (S6-T1): the
     // excess over a calm burn is scaled by drainShare.
     const level = fireLevelNear(state, entity.x, entity.y);
