@@ -451,6 +451,7 @@ export interface ManagerResult {
 }
 export function runManagerBot(
   seed: number, size: 3 | 6 = 3, days: number = HORIZON_DAYS,
+  opts: { attritionGuard?: boolean } = {}, // C-6 prep option
 ): ManagerResult {
   const state = createState(seed);
   enterNewPlay(state);
@@ -467,6 +468,7 @@ export function runManagerBot(
   }
   const household = state.actors.slice(0, size);
   startColony(state, host.id);
+  if (opts.attritionGuard) state.colony!.attritionGuard = true;
   setStockTarget(state, "chop", "wood", 8 * size, 8);
   setStockTarget(state, "cook", "cooked", 3 * size, 7);
   setStockTarget(state, "fish", "fish", 3 * size, 6);
