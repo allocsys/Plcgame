@@ -18,7 +18,8 @@ import { enterHost } from "./host-change.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
-import { heroOf, livingParty } from "./state.ts";
+import { hostOf } from "./colony-roster.ts";
+import { livingParty } from "./state.ts";
 import { XP_LEAP } from "../rules/adrift.ts";
 
 // New play does not make the player wait (plan.md section 10): a few
@@ -40,7 +41,7 @@ export function enterDormant(state: SimState, events: SimEvent[]): void {
   const sinceStep = state.step;
   parasite.adrift = { sinceStep, dormant: { strangerAt: strangerStep(sinceStep, nextFloat(state)) } };
   leaveDog(state);
-  events.push({ type: "note", actor: heroOf(state)?.id ?? null,
+  events.push({ type: "note", actor: hostOf(state)?.id ?? null,
     text: "No one is left to take the voice. It sinks into the ground and waits." });
 }
 
@@ -55,7 +56,7 @@ function visitor(state: SimState, sites: EntityState[]): ActorState | null {
 // Wakes into `target`: promoted to the front, a fresh mind with the
 // taint's residue, one more host. No roll, no shock.
 function wakeInto(state: SimState, target: ActorState, events: SimEvent[]): void {
-  const fallen = heroOf(state);
+  const fallen = hostOf(state);
   promoteActor(state, target, events);
   const slept = rollDormantYears(state.seed, state.parasite.hosts);
   if (fallen) enterHost(state, target, fallen, false, events, slept);
