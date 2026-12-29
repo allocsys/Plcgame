@@ -1,5 +1,4 @@
-import type { Daimon } from "../rules/daimon.ts";
-import type { FirstDay } from "../rules/first-day.ts";
+import { HOLD_START, type Daimon } from "../rules/daimon.ts";
 import type { Growth } from "../rules/levels.ts";
 import { animalAct, spawnAnimals } from "../rules/animals.ts";
 import type { StockState } from "../rules/entities.ts";
@@ -46,8 +45,7 @@ export type Order =
   | { kind: "use"; item: ItemId }
   | { kind: "craft"; recipe: RecipeId }
   | { kind: "sleep" }
-  | { kind: "say"; text: string }
-  | { kind: "steer"; dx: number; dy: number; run: boolean };
+  | { kind: "say"; text: string };
 
 export type { Stance };
 
@@ -113,15 +111,14 @@ export interface ActorState {
   illness: number;
   injury: number;
   worn: WornState;
-  sneak?: boolean; // the sneak toggle, new play only
-  hand?: string | null; // held tool, new play only
+  hand?: string | null; // held tool
   gearWear: Record<string, number>;
   tools: Record<string, number>;
   wet: number;
   torchUntilStep: number;
   wardedUntilStep?: number; // the daimon keeps the dark off a new host
-  growth?: Growth; // level xp and perks (new play)
-  fight?: { hitAt?: number; readyAt?: number; dodgeAt?: number; safeUntil?: number; dx?: number; dy?: number; heavy?: boolean; queued?: "light" | "heavy"; aim?: { x: number; y: number } }; // steps; new play
+  growth?: Growth; // level xp and perks
+  fight?: { hitAt?: number; readyAt?: number; dodgeAt?: number; safeUntil?: number; dx?: number; dy?: number; heavy?: boolean; queued?: "light" | "heavy"; aim?: { x: number; y: number } }; // combat steps
   needs: NeedsState;
   skillXp: Record<string, number>;
   asleep: boolean;
@@ -203,10 +200,8 @@ export interface PredatorState {
 
 export interface GoalState { due: number; result?: "met" | "missed" } // due: a step
 
-// Colony task list (colony-plan.md C-2, sim/colony.ts): one row
-// per declared job. glyph is sim data for the UI: done, waiting,
-// blocked (reason says why). pinnedTo beats the list for that
-// person; refusals keep who said no and why.
+// Colony task list (C-2, sim/colony.ts): one row per declared
+// job; glyph is sim data for the UI, pinnedTo beats the list.
 export interface ColonyRefusal { actor: ActorId; reason: string; step: number }
 export interface ColonyTask {
   id: number; act: ActionId; item?: string; target?: EntityId;
@@ -219,13 +214,19 @@ export interface ColonyFirstDay { // C-6 prep kin asks
   ask: number; said: number; spoke: boolean; wood: number; food: number;
 }
 export interface ColonyState {
-  enabled: boolean; cap: number; hostId: ActorId;
+  cap: number; hostId: ActorId;
   tasks: ColonyTask[]; targets: Record<string, number>; nextTaskId: number;
   roster?: Record<ActorId, NightPreset>; // C-3; absent = dusk for all
   defence?: { alarmUntilStep: number; darkHits: number }; // C-5
   name?: string; firstDay?: ColonyFirstDay; // C-6 prep
   attritionGuard?: boolean; migratedStep?: number; // C-6 prep, guard default off
 }
+
+// Begun once the first day is seeded (new game, boot migration,
+// startColony). Bare createState/scenario: unbegun, script-driven,
+// host passive, until beginColonyFirstDay/ensureColony runs.
+export const colonyBegun = (state: SimState): boolean =>
+  state.colony.firstDay !== undefined;
 
 export interface SimState {
   version: 1;
@@ -254,9 +255,9 @@ export interface SimState {
   parasite: ParasiteState; // the voice itself: level, xp, taint; outlives any host (plan.md 8a)
   learnedTier?: number; // research stations stood at (new play), kept across hosts
   daimonName?: string; // the name the player gave it
-  firstDay?: FirstDay; heroAuto?: boolean; heroAutoHold?: boolean; darkSteps?: number; newPlay?: boolean; // newPlay: direct control (plan.md RW-1); #8 opt-in; hold: UI sets per frame while a menu is open (not saved)
-  daimon?: Daimon; // new play only (plan.md section 7)
-  colony?: ColonyState; // colony pivot C-2; absent/off = direct mode, old saves
+  menuHold?: boolean; darkSteps?: number; // menuHold: UI sets per frame while a menu is open (not saved)
+  daimon?: Daimon; // the voice in the host (plan.md section 7)
+  colony: ColonyState; // the household (colony-plan.md); old saves migrate on load
   nextId: number;
 }
 
@@ -302,8 +303,8 @@ export function companionsOf(state: SimState): ActorState[] {
     !actor.dead && actor.fate !== "deserted");
 }
 
-// A fresh game (plan.md 16): the village from the seed, its well, mine and
-// cave known from the start, the hero at his own door.
+// A fresh colony state: village, well, mine and cave known, host
+// at his door. List/roster/kin seeded by newColonyGame.
 export function createState(seed: number, width = 40, height = 40): SimState {
   const normalized = normalizeSeed(seed);
   const village = genVillage(normalized, width, height);
@@ -347,6 +348,8 @@ export function assembleState(
     director: startDirector(),
     escape: startEscape(),
     parasite: startParasite(),
+    daimon: { hold: HOLD_START },
+    colony: { cap: 6, hostId: 0, tasks: [], targets: {}, nextTaskId: 1 },
     nextId: 1,
   };
   const playerId = allocateId(state);
@@ -356,8 +359,9 @@ export function assembleState(
     heroId, playerId, "hero",
     generated.start[0] + 0.5, generated.start[1] + 0.5, HERO_SPEED, "You",
   );
-  hero.background = "farmer"; // default until createCharacter
+  hero.background = "farmer"; // default background
   state.actors.push(hero);
+  state.colony.hostId = heroId;
   for (const spawn of spawnEntities(state.world)) {
     state.entities.push(makeEntity(allocateId(state), spawn.kind, spawn.x, spawn.y, spawn.tile, spawn.stocks));
   }
