@@ -83,12 +83,13 @@ built for ~4 people. Start cap 6, measure, then decide.
 "Flag" = a "Colony" switch in the menu, off by default until C-6.
 Direct mode stays untouched until the flip, then is deleted in C-7.
 
-- **C-0 Audit:** hero-autonomy gaps (host must self-serve like a
+- [x] **C-0 Audit:** hero-autonomy gaps (host must self-serve like a
   companion), order-system coverage, perf at 6–10 people. Report only.
 - **C-1 Camera + inspector:** free pan/zoom, selection inspector,
   person cards. No stick in colony mode.
-- **C-2 Task list:** priorities, stock targets, glyphs, pinned orders.
+- [x] **C-2 Task list:** priorities, stock targets, glyphs, pinned orders.
   Colonists pull work from the list; refusals explain themselves.
+  (Sim only; list UI is Beta's, contracts in the C-2 report.)
 - **C-3 Alerts + roster:** explanatory alert cards, night roster and
   wake presets, danger speed-lock.
 - **C-4 Daimon host:** host marking, takeover steals queue, resist on
@@ -116,13 +117,12 @@ Direct mode stays untouched until the flip, then is deleted in C-7.
   is Wakefolk-like (long days, milestone pacing). Re-tune in C-5;
   survival chances may drop, that's accepted.
 
-## 8. Decisions needed from user (before C-1)
+## 8. Decisions (taken 2026-12-29)
 
-1. Colony cap: start 6, or village-scale (10+) and pay the perf work?
-2. Host: chosen at start, or the daimon picks and you find out?
-3. Win/era shape: eras as built, or a named finish line per era
-   (Wakefolk's well-goal lesson)?
-4. Direct mode after flip: delete (C-7) or keep as a legacy toggle?
+1. Colony cap: start 6.
+2. Host: chosen at start.
+3. Win/era shape: eras as built.
+4. Direct mode after flip: delete in C-7.
 
 ## 9. Rules for the work
 
