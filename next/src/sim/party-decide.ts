@@ -6,7 +6,7 @@
 // persuasion live in sim/party-orders.ts.
 import { actionDef, skillLevelFromXp } from "../rules/actions.ts";
 import { COLD_WAKE, WARMED } from "./sleep.ts";
-import { DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, HERO_IDLE_STEPS, HERO_LEASH, LENDING } from "../rules/companions.ts";
+import { DECISION_INTERVAL_STEPS, FOLLOW_SLACK, HELP_RANGE, HOST_IDLE_STEPS, HOST_LEASH, LENDING } from "../rules/companions.ts";
 import { FOOD_TARGET, GOAL_KINDS, WOOD_TARGET, fallbackScore } from "../rules/camp-goals.ts";
 import { FIRE_LOW, WOOD } from "../rules/fire.ts";
 import { itemDef, waterCap } from "../rules/items.ts";
@@ -32,10 +32,11 @@ import type { NeedClass } from "./party-split.ts";
 import { SPREAD_PENALTY, holdersOf } from "./party-split.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
 import { assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood, taskLabel } from "./party-ai.ts";
-import { colonyOn, colonists, defenceJob, pullColonyJob, rosterJob, rosterPhase } from "./colony.ts";
+import { colonists, defenceJob, pullColonyJob, rosterJob, rosterPhase } from "./colony.ts";
+import { colonyBegun } from "./colony-roster.ts";
 import { takeoverOn } from "./daimon-state.ts"; // C-4 takeover stands decide down
 import type { ActorState, QueuedJob, SimState } from "./state.ts";
-import { companionsOf, heroOf, livingParty } from "./state.ts";
+import { heroOf, livingParty } from "./state.ts";
 // An ordered or queued job's score: routine work sits below it,
 // urgent needs above it (old candidatesFor order score 92).
 export const ORDER_SCORE = 92;
@@ -61,7 +62,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
   const add = (job: Job | null): void => { if (job) out.push(job); };
   const job = (act: string, score: number, reason: string, opts = {}): void =>
     add(jobForAct(state, actor, act, score, reason, opts));
-  const leash: TargetOpts = isHero || colonyOn(state) ? { near: campCentre(state, actor), range: HERO_LEASH } : {}; // C-5 colony leash
+  const leash: TargetOpts = { near: campCentre(state, actor), range: HOST_LEASH }; // C-5 colony leash
   const needs = actor.needs;
   const night = daylightAtStep(state.step) < 0.35;
   const fire = nearestLitFire(state, actor);
@@ -83,7 +84,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
   // Urgent personal needs interrupt any stance between jobs.
   // Parched outranks any food job (its skill bonus once let fishing win to death).
   if (needs.thirst < 50) { const sc = 120 - needs.thirst + (needs.thirst < 30 ? 60 : 0);
-    job("drink", sc, "thirsty", leash); if (colonyOn(state)) job("drink", sc - 25, "thirsty, far water"); }
+    job("drink", sc, "thirsty", leash); job("drink", sc - 25, "thirsty, far water"); }
   if (needs.hunger < 50) {
     if (readyFood(actor)) job("eat", 118 - needs.hunger, "hungry");
     else if (rawCount(actor) > 0 && nearLitFire(state, actor.x, actor.y)) {
@@ -101,7 +102,6 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     const hurt = 100 + Math.max(actor.injury, actor.illness) * 4;
     job("forage", hurt, "ill, looking for herbs", { ...leash, kinds: ["swamp"] });
     job("forage", hurt - 2, "ill, looking for herbs", { ...leash, kinds: ["tree"] });
-    if (!colonyOn(state)) job("forage", hurt - 4, "ill, looking for herbs", { kinds: ["swamp"] });
   }
   if (needs.energy < 32 && (needs.warmth > COLD_WAKE || nearLitFire(state, actor.x, actor.y))) add({ act: "sleep", score: 112 - needs.energy, reason: "worn out" });
   const phase = rosterPhase(state, actor), roster = rosterJob(state, actor, fire !== null, fireLow, fire?.fuelSteps); // C-3 roster
@@ -113,7 +113,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     } else fireJob(104 - needs.warmth, "cold");
   } else if (needs.warmth < WARMED && nearLitFire(state, actor.x, actor.y)) add({ act: "wait", score: 85, reason: "warming by the fire" });
   if (!isHero && actor.stance === "follow" && hero && !hero.dead) {
-    const heroMoving = hero.order?.kind === "moveTo" || hero.order?.kind === "steer" ||
+    const heroMoving = hero.order?.kind === "moveTo" ||
       (hero.order?.kind === "interact" && !hero.action);
     const follow = (): void => add({
       act: "goto", score: 84, reason: `following ${hero.name}`, x: hero.x, y: hero.y,
@@ -208,7 +208,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     if (isHero) {
       // Left alone he keeps near the group: back to camp when strayed.
       const centre = campCentre(state, actor);
-      if (dist(actor, centre) > HERO_LEASH / 2) {
+      if (dist(actor, centre) > HOST_LEASH / 2) {
         add({ act: "goto", score: 38, reason: "back to camp", x: centre.x, y: centre.y });
       }
     }
@@ -227,7 +227,7 @@ export function candidates(state: SimState, actor: ActorState): Job[] {
     if (!held || candidate.score > held.score) byClaim.set(key, candidate);
   }
   return [...byClaim.values()].filter((j) => (phase !== "watch" || j.act !== "sleep" || j.score >= 100) &&
-    !(colonyOn(state) && night && j.score < 100 && !j.ordered && // C-5 night: hearth/needs only
+    !(night && j.score < 100 && !j.ordered && // C-5 night: hearth/needs only
       !["stoke", "fire", "chop", "goto", "wait", "cook", "eat", "drink", "treat", "sleep"].includes(j.act)),
   ).sort((a, b) => b.score - a.score || a.act.localeCompare(b.act));
 }
@@ -260,7 +260,7 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
       text: `${actor.name} can't do that here — skipping to the next job.` });
   }
   const best = ranked[0];
-  const nightDefer = colonyOn(state) && daylightAtStep(state.step) < 0.35 && queued &&
+  const nightDefer = daylightAtStep(state.step) < 0.35 && queued &&
     !["stoke", "fire", "chop", "goto", "wait", "cook", "eat", "drink", "treat", "sleep"].includes(queued.act);
   if (queued && !nightDefer && (!best || best.score <= ORDER_SCORE)) {
     actor.queue.shift();
@@ -268,7 +268,7 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
     events.push({ type: "note", actor: actor.id,
       text: `${actor.name} can't get to that — dropping that job.` });
   }
-  // Colony list (C-2): under urgent needs/queue, over routine; null when off.
+  // Colony list (C-2): under urgent needs/queue, over routine.
   const selfServe = best && best.score >= 65 && ["eat", "drink", "treat", "fire", "stoke", "cook"].includes(best.act);
   const listed = !selfServe && (!best || best.score <= 91) ? pullColonyJob(state, actor) : null;
   if (listed && assignJob(state, actor, listed, events)) return;
@@ -277,35 +277,28 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
   }
   assignJob(state, actor, { act: "wait", score: 0, reason: "nothing pressing" }, events);
 }
-// Hero autonomy: true when the hero is on his own this step, so the
-// loop below treats him like a Work companion. While he has an order,
-// action or sleep of his own (hero.task empty) the delay restarts. An
-// auto task sits in hero.task, which every hero command clears, so any
-// tap hands control straight back. While the UI holds autonomy (a
-// sheet or the wheel is open) he starts nothing new: an idle hero's
-// delay restarts, so he waits a beat after the menu closes; a job
-// under way carries on. No RNG, no clock: same state, same
-// choice.
-export function heroAutonomous(state: SimState, hero: ActorState): boolean {
-  if (!state.heroAuto || hero.dead) return false;
-  if (state.heroAutoHold) {
-    if (!hero.task) hero.decideStep = Math.max(hero.decideStep, state.step + HERO_IDLE_STEPS);
-    return false;
+// Menu hold: while the UI holds the host (a sheet or the wheel
+// is open) he starts nothing new: an idle host's delay restarts,
+// so he waits a beat after the menu closes; a job under way
+// carries on. The host otherwise runs the same decision loop
+// as everyone else. No RNG, no clock: same state, same choice.
+export function hostHeld(state: SimState, host: ActorState): boolean {
+  if (!state.menuHold || host.dead) return false;
+  if (!host.task) {
+    host.decideStep = Math.max(host.decideStep, state.step + HOST_IDLE_STEPS);
   }
-  if (hero.task) return true;
-  if (engaged(hero) || hero.asleep) {
-    hero.decideStep = state.step + HERO_IDLE_STEPS;
-    return false;
-  }
-  return state.step >= hero.decideStep;
+  return true;
 }
-// Switch hero autonomy on for a real game (boot or load); the idle
-// delay starts now, so he waits for the player's first tap.
-export function startHeroAutonomy(state: SimState): void {
-  state.heroAuto = true;
-  const hero = heroOf(state);
-  if (hero) hero.decideStep = state.step + HERO_IDLE_STEPS;
+// Boot/load: the host's idle delay starts now, so he waits a
+// beat for the player's first tap before deciding.
+export function startHostDelay(state: SimState): void {
+  const host = heroOf(state);
+  if (host) host.decideStep = state.step + HOST_IDLE_STEPS;
 }
+// The host decides in a begun colony, or when startHostDelay
+// armed his idle delay (autonomy harnesses on a bare sim).
+export const hostDecides = (state: SimState, host: ActorState): boolean =>
+  colonyBegun(state) || host.decideStep > 0;
 // The per-step companion update, before movement/actions advance:
 // finished tasks clear and re-decide at once (urgent needs and
 // queued jobs between jobs), engaged companions are left alone -- a
@@ -314,9 +307,9 @@ export function startHeroAutonomy(state: SimState): void {
 export function updateCompanions(state: SimState, events: SimEvent[]): void {
   threatNotes(state, events);
   const hero = heroOf(state);
-  // Colony: cap-6 colonists, host included; direct untouched.
-  const actors = colonyOn(state) ? colonists(state).filter((a) => a !== hero) : companionsOf(state);
-  if (hero && (colonyOn(state) ? colonists(state).includes(hero) : heroAutonomous(state, hero))) {
+  // Cap-6 colonists, host included (host decides last, as before).
+  const actors = colonists(state).filter((a) => a !== hero);
+  if (hero && hostDecides(state, hero) && colonists(state).includes(hero) && !hostHeld(state, hero)) {
     // A leader looks after the party on the decision beat, mid-job too.
     if (state.step % DECISION_INTERVAL_STEPS === 0) heroTends(state, hero, events);
     actors.push(hero);
