@@ -19,27 +19,26 @@ test("boot: no save is a fresh game; a good save loads", async () => {
   assert.equal(fresh.freshGame, true);
   assert.equal(fresh.saveBlocked, false);
   assert.equal(fresh.state.seed, 42);
-  // C-6 flip: a new game is a colony household, starter list seeded.
-  assert.equal(fresh.state.colony?.enabled, true);
-  assert.equal(fresh.state.colony?.hostId, fresh.state.actors[0]?.id);
+  // A new game is a colony household, starter list seeded.
+  assert.equal(fresh.state.colony.hostId, fresh.state.actors[0]?.id);
   assert.equal(livingParty(fresh.state).length, 3);
-  assert.ok((fresh.state.colony?.tasks.length ?? 0) > 0);
-  assert.equal(fresh.state.colony?.attritionGuard, undefined, "guard off");
+  assert.ok((fresh.state.colony.tasks.length ?? 0) > 0);
+  assert.equal(fresh.state.colony.attritionGuard, undefined, "guard off");
 
   const played = createState(7);
   for (let n = 0; n < 100; n++) step(played, []);
-  await storage.set(SAVE_KEY, serializeSave(played));
+  const raw = JSON.parse(serializeSave(played)) as { state: Record<string, unknown> };
+  delete raw.state.colony; delete raw.state.daimon; // a pre-colony save
+  await storage.set(SAVE_KEY, JSON.stringify(raw));
   const loaded = await bootState(storage, { fresh: false, seed: 42 });
   assert.equal(loaded.freshGame, false);
   assert.equal(loaded.saveBlocked, false);
   assert.equal(loaded.notice, "Save loaded.");
   assert.equal(loaded.state.seed, 7);
   assert.equal(loaded.state.step, played.step);
-  // C-6 flip: the direct save migrated on boot, hero = host.
-  assert.equal(loaded.state.colony?.enabled, true);
-  assert.equal(loaded.state.colony?.hostId, loaded.state.actors[0]?.id);
-  assert.equal(loaded.state.colony?.migratedStep, played.step);
-  assert.equal(loaded.state.heroAuto, true);
+  // The save migrated on boot, hero = host.
+  assert.equal(loaded.state.colony.hostId, loaded.state.actors[0]?.id);
+  assert.equal(loaded.state.colony.migratedStep, played.step);
 });
 
 test("boot: newer and corrupt saves block autosave and stay untouched", async () => {
@@ -133,7 +132,8 @@ test("boot from URL: scenarios use the seed and never read or write storage", as
   const boot = await bootFromParams(storage, new URLSearchParams("scenario=walk&seed=5"), true);
   assert.equal(boot.state.seed, 5);
   assert.equal(boot.freshGame, false);
-  assert.equal(boot.state.colony, undefined, "scenarios stay direct (C-7 list)");
+  assert.equal(boot.state.colony.cap, 6, "scenarios are colony states");
+  assert.equal(boot.state.colony.firstDay, undefined, "unbegun: script-driven");
   assert.equal(await storage.get(SAVE_KEY), stored);
 });
 
@@ -192,24 +192,22 @@ test("autosave: scenario runs never write; broken storage never crashes", async 
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
 
-test("boot flip: flag-off colony re-enables keeping its list; colony save untouched", async () => {
+test("boot: disabled colony migrates keeping its list; colony save untouched", async () => {
   // A save from the flag era with colony switched off (guard on):
-  // boot flips it on, keeps the list, guard stays off (decision).
+  // boot migrates it, keeps the list, guard stays off (decision).
   const off = createState(7);
   startColony(off);
-  off.colony!.enabled = false;
-  off.colony!.attritionGuard = true;
-  off.colony!.tasks.push({
+  (off.colony as { enabled?: boolean }).enabled = false;
+  off.colony.attritionGuard = true;
+  off.colony.tasks.push({
     id: 9, act: "chop", priority: 3, claimedBy: null,
     glyph: "…", reason: "waiting", refusals: [],
   });
-  off.colony!.nextTaskId = 10;
+  off.colony.nextTaskId = 10;
   const storage = createMemoryStorage({ [SAVE_KEY]: serializeSave(off) });
   const boot = await bootState(storage, { fresh: false, seed: 42 });
-  assert.equal(boot.state.colony?.enabled, true);
-  assert.equal(boot.state.colony?.tasks.length, 1, "list kept, no starter");
-  assert.equal(boot.state.colony?.attritionGuard, undefined, "guard off");
-  assert.equal(boot.state.heroAuto, true);
+  assert.equal(boot.state.colony.tasks.length, 1, "list kept, no starter");
+  assert.equal(boot.state.colony.attritionGuard, undefined, "guard off");
 
   // An already-colony save boots as-is: no re-migration, list kept.
   const on = createState(8);
@@ -217,8 +215,6 @@ test("boot flip: flag-off colony re-enables keeping its list; colony save untouc
   on.step = 1234;
   const storage2 = createMemoryStorage({ [SAVE_KEY]: serializeSave(on) });
   const boot2 = await bootState(storage2, { fresh: false, seed: 42 });
-  assert.equal(boot2.state.colony?.enabled, true);
-  assert.equal(boot2.state.colony?.migratedStep, undefined, "not re-migrated");
-  assert.equal(boot2.state.colony?.tasks.length, 0);
-  assert.equal(boot2.state.heroAuto, true);
+  assert.equal(boot2.state.colony.migratedStep, undefined, "not re-migrated");
+  assert.equal(boot2.state.colony.tasks.length, 0);
 });
