@@ -56,12 +56,12 @@ async function main(): Promise<void> {
   // ?seed= only seeds a new island; a stored save always loads (#246).
   const boot = await bootFromParams(platform.storage, params, inScenario);
   let state: SimState = boot.state;
-  const direct = !inScenario;
+  const realGame = !inScenario;
   // C-6 flip (colony-plan.md §6): colony is the game. No menu
   // switch, no ?colony. Fresh games open as a colony household;
   // a direct save migrates (hero = host, village persists).
   // Scripted/perf scenarios keep their passive hero.
-  if (direct) {
+  if (realGame) {
     if (boot.freshGame) state = newColonyGame(state.seed);
     else if (!ensureColony(state)) beginColonyFirstDay(state);
   }
@@ -138,7 +138,7 @@ async function main(): Promise<void> {
     },
   });
   if (loadNotice) hud.notice(loadNotice);
-  const colonyUi = direct ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r)) : null;
+  const colonyUi = realGame ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r)) : null;
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
@@ -164,7 +164,7 @@ async function main(): Promise<void> {
   for (const type of ["resize", "orientationchange"]) window.addEventListener(type, resize);
 
   // C-6 flip + C-7 trim: direct UI deleted (see colony-plan.md).
-  const placing = direct ? createPlacing(hudRoot, { state: () => state, send,
+  const placing = realGame ? createPlacing(hudRoot, { state: () => state, send,
     builder: (s, x, y) => pinAssignee(s, x, y) }) : null;
 
   const centreOnPoint = (x: number, y: number): void => {
