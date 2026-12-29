@@ -72,21 +72,31 @@ export function createActionButton(root: HTMLElement, hooks: ActionButtonHooks) 
       const state = hooks.state();
       const hero = state.actors[0];
       target = pickTarget(state, tapped);
+      // Nothing beside him: the main button sleeps on bare ground
+      // (plan.md section 5, sleep on bed or ground). Id -1 is the
+      // ground; main.ts turns it into the sleep order.
+      if (!target && hero && !hero.dead && !hero.asleep) {
+        target = { id: -1, action: "sleep", label: "Sleep on the ground", reason: null };
+      }
       const entity = state.entities.find((e) => e.id === target?.id);
-      button.hidden = ring.hidden = !target || !entity;
-      if (!target || !entity || !hero) return;
+      button.hidden = !target;
+      ring.hidden = !target || !entity;
+      if (!target || !hero) return;
       const text = target.reason ? `${target.label}: ${target.reason}` : target.label;
       const lie = screenDistortion(state) === "words" ? ITS_WORDS[state.daimon!.slip!.start % ITS_WORDS.length]! : null;
       if (button.textContent !== (lie ?? text)) button.textContent = lie ?? text;
       if (lie) button.dataset.true = text;
       else delete button.dataset.true;
       button.classList.toggle("blocked", target.reason !== null);
-      const p: Point = toScreen(frame.view, entity.x, entity.y);
-      const lift = up(state.world.tiles, Math.floor(entity.x), Math.floor(entity.y));
-      ring.style.left = `${p.x * frame.cam.zoom + frame.cam.tx}px`;
-      ring.style.top = `${(p.y - lift) * frame.cam.zoom + frame.cam.ty}px`;
-      // Held: start the next one once he is idle.
-      if ((held || queued) && !hero.order && !hero.action && !target.reason) {
+      if (entity) {
+        const p: Point = toScreen(frame.view, entity.x, entity.y);
+        const lift = up(state.world.tiles, Math.floor(entity.x), Math.floor(entity.y));
+        ring.style.left = `${p.x * frame.cam.zoom + frame.cam.tx}px`;
+        ring.style.top = `${(p.y - lift) * frame.cam.zoom + frame.cam.ty}px`;
+      }
+      // Held: start the next one once he is idle. Ground sleep is
+      // one press only; holding must not re-order it.
+      if ((held || queued) && target.id >= 0 && !hero.order && !hero.action && !target.reason) {
         queued = false;
         hooks.act(target);
       }
