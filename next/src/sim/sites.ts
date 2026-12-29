@@ -17,12 +17,13 @@ import { lookoutNear, storedCount } from "./camp.ts";
 import type { SimEvent } from "./events.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { livingParty } from "./state.ts";
+import { entitiesOfKind, entitiesOfKinds } from "./spatial.ts";
 
 export function siteEntities(state: SimState): EntityState[] {
-  return state.entities.filter((e) => e.kind === "site");
+  return entitiesOfKind(state, "site").slice();
 }
 export function siteOf(state: SimState, kind: string): EntityState | null {
-  return state.entities.find((e) => e.kind === "site" && e.species === kind) ?? null;
+  return entitiesOfKind(state, "site").find((e) => e.species === kind) ?? null;
 }
 
 // Discovery: a site is found by walking next to it; in fog only by
@@ -60,8 +61,8 @@ export function scanLookout(
     site.seen = true;
     if (site.species) found.push(site.species);
   }
-  const sign = [...new Set(state.entities
-    .filter((e) => e.kind === "animal" && e.species && e.animalMode !== "gone" &&
+  const sign = [...new Set(entitiesOfKind(state, "animal")
+    .filter((e) => e.species && e.animalMode !== "gone" &&
       Math.abs(Math.floor(e.x) - Math.floor(actor.x)) +
       Math.abs(Math.floor(e.y) - Math.floor(actor.y)) <= 2)
     .map((e) => e.species as string))];
@@ -80,7 +81,7 @@ export function scanLookout(
 export function updateCamp(state: SimState, events: SimEvent[]): void {
   const wx = wxAtStep(state.seed, state.step);
   const season = seasonAtStep(state.step);
-  for (const e of state.entities) {
+  for (const e of entitiesOfKinds(state, ["garden", "storage"])) {
     if (e.kind === "garden" && e.plantedStep >= 0) {
       if (state.step >= e.doneStep + ticksToSteps(OVERRIPE_TICKS)) {
         e.plantedStep = -1;

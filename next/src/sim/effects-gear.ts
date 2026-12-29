@@ -13,13 +13,14 @@ import { fail } from "./effects-shared.ts";
 import { addItem, countOf, foodName, removeItem } from "./inventory.ts";
 import type { EntityState, SimState } from "./state.ts";
 import { allocateId, makeEntity } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 export function dogEntity(state: SimState): EntityState | undefined {
-  return state.entities.find((e) => e.kind === "dog");
+  return entitiesOfKind(state, "dog")[0];
 }
 
 export function trapsOf(state: SimState): EntityState[] {
-  return state.entities.filter((e) => e.kind === "trap");
+  return entitiesOfKind(state, "trap").slice();
 }
 
 // Why a trap cannot be set here, or null (old set refusals).
@@ -70,19 +71,19 @@ const settrap: ActionEffect = (state, actor, action, events) => {
 };
 
 const checktrap: ActionEffect = (state, actor, action, events) => {
-  const trap = state.entities.find((e) => e.id === action.targetId && e.kind === "trap");
+  const trap = entitiesOfKind(state, "trap").find((e) => e.id === action.targetId);
   if (!trap || !trap.species) return fail(actor, action, events, "There is no trap here.");
   const def = trapDef(trap.species);
   if (!def) return fail(actor, action, events, "There is no trap here.");
   const i = Math.floor(trap.x);
   const j = Math.floor(trap.y);
   // Prey on the tile and the stock it draws on (old trapOutcome).
-  const preyEntity = state.entities.find(
-    (e) => e.kind === "animal" && Math.floor(e.x) === i && Math.floor(e.y) === j &&
+  const preyEntity = entitiesOfKind(state, "animal").find(
+    (e) => Math.floor(e.x) === i && Math.floor(e.y) === j &&
       e.animalMode !== "gone",
   );
-  const shoalNear = state.entities.some(
-    (e) => e.kind === "animal" && e.species === "fish" &&
+  const shoalNear = entitiesOfKind(state, "animal").some(
+    (e) => e.species === "fish" &&
       Math.abs(Math.floor(e.x) - i) + Math.abs(Math.floor(e.y) - j) <= 1,
   );
   const stockEntity = state.entities.find(

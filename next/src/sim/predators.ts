@@ -37,6 +37,7 @@ import { wakeForDanger } from "./sleep.ts";
 import { householdHas } from "./village-tools.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { allocateId, makeEntity } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 const note = (events: SimEvent[], actor: ActorState, text: string): void => {
   events.push({ type: "note", actor: actor.id, text });
 };
@@ -274,7 +275,7 @@ function spotted(state: SimState, hero: ActorState, events: SimEvent[]): void {
 }
 function updatePredator(state: SimState, events: SimEvent[]): void {
   const hero = heroOf(state);
-  const predator = state.entities.find((e) => e.kind === "predator");
+  const predator = entitiesOfKind(state, "predator")[0];
   if (!isNightAtStep(state.step)) {
     if (predator) state.entities = state.entities.filter((e) => e !== predator);
     return;

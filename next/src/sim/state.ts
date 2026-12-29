@@ -387,6 +387,4 @@ export function findActor(state: SimState, id: ActorId): ActorState | undefined 
   return state.actors.find((actor) => actor.id === id);
 }
 
-export function findEntity(state: SimState, id: EntityId): EntityState | undefined {
-  return state.entities.find((entity) => entity.id === id);
-}
+export { findEntity } from "./entity-index.ts";

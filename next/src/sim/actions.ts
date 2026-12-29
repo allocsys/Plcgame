@@ -20,7 +20,7 @@ import {
   actionDurationSteps,
   skillLevelFromXp,
 } from "../rules/actions.ts";
-import { moodModifiers } from "../rules/mood.ts";
+import { moodModifier } from "../rules/mood.ts";
 import { strainWorkFactor } from "../rules/mind.ts";
 import { learnMulOf } from "../rules/character.ts";
 import { grantMood } from "./mood.ts";
@@ -64,7 +64,7 @@ function paceInputs(state: SimState, actor: ActorState): PaceInputs {
     warmth: actor.needs.warmth,
     weatherWork: wxAtStep(state.seed, state.step).work,
     gloom: lit ? 0 : 1 - daylightAtStep(state.step),
-    moodPaceMul: moodModifiers(actor.mood, actor.effects, state.step).pace,
+    moodPaceMul: moodModifier(actor.mood, actor.effects, state.step, "pace"),
     sheltered: coverFor(state, actor).sheltered,
   };
 }
@@ -208,7 +208,7 @@ export function updateActions(state: SimState, events: SimEvent[]): void {
     // Doing teaches (old train): success more than failure.
     const def = actionDef(running.actionId);
     if (def) {
-      const xpMul = moodModifiers(actor.mood, actor.effects, state.step).xp *
+      const xpMul = moodModifier(actor.mood, actor.effects, state.step, "xp") *
         learnMulOf(actor.stats);
       for (const skill of def.trains) {
         const before = skillLevelFromXp(actor.skillXp[skill]);

@@ -11,6 +11,7 @@ import { addItem } from "./inventory.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 export const huntable = (e: EntityState): boolean =>
   isAnimal(e) && !animalGone(e) && ANIMAL_HEALTH[e.species as string] !== undefined;
@@ -18,7 +19,7 @@ export const huntable = (e: EntityState): boolean =>
 export function nearestGame(state: SimState, actor: ActorState, range: number): EntityState | undefined {
   let best: EntityState | undefined;
   let bestDist = range;
-  for (const e of state.entities) {
+  for (const e of entitiesOfKind(state, "animal")) {
     if (!huntable(e)) continue;
     const d = Math.hypot(e.x - actor.x, e.y - actor.y);
     if (d <= bestDist) {

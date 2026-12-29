@@ -28,6 +28,7 @@ import { tileAt } from "../rules/terrain.ts";
 import { STEP_HZ } from "../rules/time-scale.ts";
 import { nextFloat } from "./rng.ts";
 import { sneakShare } from "./sneak.ts";
+import { entitiesOfKind } from "./spatial.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 
 export function isAnimal(entity: EntityState): boolean {
@@ -67,19 +68,31 @@ export function afterTake(
 
 // Someone is mid-hunt on this animal: it is held in the shot, so it
 // neither bolts nor wanders while the strike is lined up (todo #3/#4).
-function stalked(state: SimState, entity: EntityState): boolean {
-  return state.actors.some((actor) => !actor.dead &&
-    actor.action?.actionId === "hunt" && actor.action.targetId === entity.id);
+// Per-step actor facts the animal loop reads for every animal:
+// who is mid-hunt on what, and each actor's sneak share. Computed
+// once; actors do not move or change orders during updateAnimals.
+interface ActorFacts { hunted: Set<number>; sneak: Map<ActorState, number> }
+function actorFacts(state: SimState): ActorFacts {
+  const hunted = new Set<number>();
+  const sneak = new Map<ActorState, number>();
+  for (const actor of state.actors) {
+    if (actor.dead) continue;
+    if (actor.action?.actionId === "hunt" && actor.action.targetId !== null) {
+      hunted.add(actor.action.targetId);
+    }
+    sneak.set(actor, sneakShare(state, actor));
+  }
+  return { hunted, sneak };
 }
 
-function nearestActor(state: SimState, entity: EntityState): { actor: ActorState; dist: number } | null {
+function nearestActor(state: SimState, entity: EntityState, facts: ActorFacts): { actor: ActorState; dist: number } | null {
   let best: ActorState | null = null;
   let bestDist = Number.POSITIVE_INFINITY;
   for (const actor of state.actors) {
     if (actor.dead) continue;
     // Distance as the animal feels it: a sneaking hunter counts as
     // further away, which is the same as a smaller flee radius.
-    const d = Math.hypot(actor.x - entity.x, actor.y - entity.y) / sneakShare(state, actor);
+    const d = Math.hypot(actor.x - entity.x, actor.y - entity.y) / (facts.sneak.get(actor) ?? 1);
     if (d < bestDist) {
       bestDist = d;
       best = actor;
@@ -118,7 +131,8 @@ function move(state: SimState, entity: EntityState, speed: number): void {
 }
 
 export function updateAnimals(state: SimState): void {
-  for (const entity of state.entities) {
+  const facts = actorFacts(state);
+  for (const entity of entitiesOfKind(state, "animal")) {
     if (!isAnimal(entity)) continue;
     const kind = entity.species as AnimalKind;
     const def = ANIMAL_MOVE[kind];
@@ -140,11 +154,11 @@ export function updateAnimals(state: SimState): void {
     if (entity.animalMode === "windup" || entity.animalMode === "charge") continue;
 
     // One already bolting keeps running; the hunt then fails on distance.
-    if (entity.animalMode !== "flee" && stalked(state, entity)) continue;
+    if (entity.animalMode !== "flee" && facts.hunted.has(entity.id)) continue;
 
     // Bolt from a close hero (fish shoals do not flee; they are
     // fished from the bank). Entering flee draws no rng.
-    const near = nearestActor(state, entity);
+    const near = nearestActor(state, entity, facts);
     if (near && def.fleeRadius > 0 && near.dist < def.fleeRadius && entity.animalMode !== "flee") {
       fleeFrom(entity, near.actor.x, near.actor.y);
     }

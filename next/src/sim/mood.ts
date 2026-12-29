@@ -28,6 +28,7 @@ import type { SimEvent } from "./events.ts";
 import { countOf } from "./inventory.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { companionsOf, heroOf, livingParty } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 const note = (events: SimEvent[], actor: ActorState | null, text: string): void => {
   events.push({ type: "note", actor: actor?.id ?? null, text });
@@ -82,14 +83,14 @@ function milestoneFacts(state: SimState): Record<string, boolean> {
   const day = dayAtStep(state.step);
   const hero = heroOf(state);
   return {
-    fire: state.entities.some((e) => e.kind === "campfire" && e.lit),
-    shelter: state.entities.some((e) => e.kind === "shelter"),
-    hut: state.entities.some((e) => e.kind === "shelter" && e.hut),
+    fire: entitiesOfKind(state, "campfire").some((e) => e.lit),
+    shelter: entitiesOfKind(state, "shelter").length > 0,
+    hut: entitiesOfKind(state, "shelter").some((e) => e.hut),
     dog: state.dog.state === "tamed",
-    site: state.entities.some((e) => e.kind === "site" && e.seen),
+    site: entitiesOfKind(state, "site").some((e) => e.seen),
     raftpart: (hero ? countOf(hero, "raftpart") > 0 : false) ||
-      state.entities.some((e) => e.kind === "raft"),
-    raft: state.entities.some((e) => e.kind === "raft"),
+      entitiesOfKind(state, "raft").length > 0,
+    raft: entitiesOfKind(state, "raft").length > 0,
     day7: day >= 7, day30: day >= 30, day100: day >= 100,
     winter: seasonAtStep(state.step) === "winter",
   };
@@ -102,15 +103,15 @@ function moodContext(state: SimState, actor: ActorState) {
   const isHero = actor === hero;
   const cover = coverFor(state, actor);
   const dogNear = state.dog.state === "tamed" && (state.dog.following ||
-    state.entities.some((e) => e.kind === "dog" &&
+    entitiesOfKind(state, "dog").some((e) =>
       Math.hypot(e.x - actor.x, e.y - actor.y) <= 1.6));
-  const raft = state.entities.some((e) => e.kind === "raft")
+  const raft = entitiesOfKind(state, "raft").length > 0
     ? 1 : Math.min(1, (hero ? countOf(hero, "raftpart") : 0) / 3);
   return {
     weather: weatherCodeAtStep(state.seed, state.step),
     sheltered: cover.sheltered, hut: cover.hut, bed: cover.bed,
     fire: nearLitFire(state, actor.x, actor.y) !== null,
-    discoveries: state.entities.filter((e) => e.kind === "site" && e.seen).length,
+    discoveries: entitiesOfKind(state, "site").filter((e) => e.seen).length,
     raft,
     day: dayAtStep(state.step),
     party: party.length,

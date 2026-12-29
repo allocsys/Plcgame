@@ -20,6 +20,15 @@ interface EntityIndex {
   byKind: Map<string, EntityState[]>;
   cells: Map<number, EntityState[]>;
   order: Map<EntityState, number>;
+  // Merged kind lists and near-sets, cached per index build: the
+  // candidate probes ask for the same kinds around the same camp
+  // centre many times a step, and re-merging/re-sorting hundreds
+  // of trees each time was the colony perf pathology (C-5 flag).
+  // Membership depends only on kind/position, which never change
+  // for gridded kinds; callers still read live fields (lit, stock)
+  // off the shared entity objects. Treat results as read-only.
+  merged: Map<string, EntityState[]>;
+  near: Map<string, EntityState[]>;
 }
 
 const cache = new WeakMap<SimState, EntityIndex>();
@@ -43,7 +52,7 @@ function build(state: SimState): EntityIndex {
   });
   return {
     entities: state.entities, length: state.entities.length, nextId: state.nextId,
-    byKind, cells, order,
+    byKind, cells, order, merged: new Map(), near: new Map(),
   };
 }
 
@@ -69,8 +78,13 @@ export function entitiesOfKinds(state: SimState, kinds: readonly string[]): read
   if (only === undefined) return NONE;
   if (rest.length === 0) return entitiesOfKind(state, only);
   const index = indexOf(state);
+  const key = kinds.join(",");
+  const hit = index.merged.get(key);
+  if (hit) return hit;
   const merged = [...new Set(kinds)].flatMap((kind) => index.byKind.get(kind) ?? NONE);
-  return merged.sort((a, b) => (index.order.get(a) ?? 0) - (index.order.get(b) ?? 0));
+  merged.sort((a, b) => (index.order.get(a) ?? 0) - (index.order.get(b) ?? 0));
+  index.merged.set(key, merged);
+  return merged;
 }
 
 // Entities of any of the kinds within `range` tiles (inclusive) of a point,
@@ -83,6 +97,9 @@ export function entitiesNear(
     return state.entities.filter((e) => kinds.includes(e.kind) && near(e));
   }
   const index = indexOf(state);
+  const key = `${kinds.join(",")}|${x}|${y}|${range}`;
+  const hit = index.near.get(key);
+  if (hit) return hit;
   const found: EntityState[] = [];
   const x0 = Math.floor((x - range) / CELL_SIZE);
   const x1 = Math.floor((x + range) / CELL_SIZE);
@@ -95,5 +112,9 @@ export function entitiesNear(
       }
     }
   }
-  return found.sort((a, b) => (index.order.get(a) ?? 0) - (index.order.get(b) ?? 0));
+  found.sort((a, b) => (index.order.get(a) ?? 0) - (index.order.get(b) ?? 0));
+  // Bounded: a moving centre (follow/guard probes) must not grow
+  // the cache without limit between entity-list changes.
+  if (index.near.size < 256) index.near.set(key, found);
+  return found;
 }

@@ -15,6 +15,7 @@ import { tileAt } from "../rules/terrain.ts";
 import type { TerrainCode } from "../rules/terrain.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
 import { findEntity } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 // A lit fire warms, cooks and boils within this distance (old
 // fireNear: the same or an adjacent tile).
@@ -38,8 +39,8 @@ export function entityOnTile(
   i: number,
   j: number,
 ): EntityState | undefined {
-  return state.entities.find(
-    (e) => e.kind === kind && Math.floor(e.x) === i && Math.floor(e.y) === j,
+  return entitiesOfKind(state, kind).find(
+    (e) => Math.floor(e.x) === i && Math.floor(e.y) === j,
   );
 }
 
@@ -68,9 +69,8 @@ export function stockEntityFor(
   );
   if (here) return here;
   if (act === "fish" || act === "dig") {
-    const beside = state.entities.find(
+    const beside = entitiesOfKind(state, "water").find(
       (e) =>
-        e.kind === "water" &&
         Math.abs(Math.floor(e.x) - i) + Math.abs(Math.floor(e.y) - j) === 1 &&
         e.stocks[act],
     );
@@ -88,8 +88,8 @@ export function nearLitFire(
 ): EntityState | null {
   let best: EntityState | null = null;
   let bestDist = range;
-  for (const entity of state.entities) {
-    if (entity.kind !== "campfire" || !entity.lit) continue;
+  for (const entity of entitiesOfKind(state, "campfire")) {
+    if (!entity.lit) continue;
     const d = Math.hypot(entity.x - x, entity.y - y);
     if (d <= bestDist) {
       best = entity;
@@ -121,8 +121,8 @@ export function waterSourceAt(
     }
   }
   // The spring underfoot: clean water that never runs dry.
-  const spring = state.entities.find((e) =>
-    e.kind === "site" && isWaterSite(e.species) &&
+  const spring = entitiesOfKind(state, "site").find((e) =>
+    isWaterSite(e.species) &&
     Math.floor(e.x) === Math.floor(actor.x) &&
     Math.floor(e.y) === Math.floor(actor.y));
   if (spring) return { kind: "spring", pollution: POLLUTION.spring };

@@ -50,3 +50,18 @@ test("balance: colony manager bot household lasts the first nights (C-5)", () =>
   assert.equal(run.hostAlive, true, `host died day ${run.hostDeathDay} (${run.deathCause})`);
   assert.ok(run.alive >= 1, `household alive ${run.alive}/3 after 2 days`); // attrition quantified in report
 });
+
+test("balance: seed 6 household 6 completes in bounded time (C-5 perf)", () => {
+  // Regression for the C-5 flag: this run timed out at 300 s in
+  // the manager sweep. Bounded at 3 days (54k steps) so CI can
+  // never hang on it; the wall bound is ~5x the measured run and
+  // only trips on a pathology-class regression, not CI noise.
+  const started = performance.now();
+  const run = runManagerBot(6, 6, 3);
+  const elapsedMs = performance.now() - started;
+  assert.equal(run.hostAlive, false);
+  assert.equal(run.hostDeathDay, 3);
+  assert.equal(run.deathCause, "dark");
+  assert.equal(run.alive, 4, `household alive ${run.alive}/6 after 3 days`);
+  assert.ok(elapsedMs < 15_000, `seed 6 H6 3d took ${Math.round(elapsedMs)} ms`);
+});
