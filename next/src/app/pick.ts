@@ -8,6 +8,7 @@ import { toScreen } from "../render/iso.ts";
 import { up } from "../render/paint.ts";
 import type { FrameInfo } from "../render/renderer.ts";
 import { actionsFor } from "../rules/entities.ts";
+import { isBuiltWell } from "../sim/cool-store.ts";
 import { rawCount } from "../sim/inventory.ts";
 import type { SimState } from "../sim/state.ts";
 import type { Wheel } from "../ui/wheel-model.ts";
@@ -106,7 +107,8 @@ export function entityWheelFor(state: SimState, entityId: number, heroId: number
     dryingCount: entity.drying.length,
     hull: entity.hull, size: entity.size,
   });
-  const tear = state.newPlay && BUILDING_KINDS.includes(entity.kind) && hasTool(hero.tools, "hammer");
+  const tear = state.newPlay && (BUILDING_KINDS.includes(entity.kind) || isBuiltWell(entity)) &&
+    hasTool(hero.tools, "hammer");
   if (!actions.length && !tear) return null;
   const title = (entity.kind === "animal" || entity.kind === "site") && entity.species
     ? entity.species[0]?.toUpperCase() + entity.species.slice(1)
