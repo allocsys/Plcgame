@@ -38,7 +38,8 @@ test("rows: rank, icon, stock current/target, one glyph each", () => {
   assert.ok(rows[0]?.icon);
   assert.deepEqual(rows[1]?.stock,
     { item: "wood", label: "Wood", current: 3, target: 8 });
-  assert.match(rows[1]?.detail ?? "", /3 \/ 8/);
+  assert.equal(rows[1]?.title, "Wood");
+  assert.match(rows[1]?.detail ?? "", /^3 in packs/);
   for (const row of rows) assert.ok(["✓", "…", "!"].includes(row.glyph));
   hero.inv.wood = 8;
   assert.equal(taskRows(state)[1]?.glyph, "✓");
@@ -54,6 +55,8 @@ test("stock rows: every good counted, target only where set", () => {
   assert.equal(wood?.current, 2);
   assert.equal(wood?.target, 8);
   assert.equal(rows.find((r) => r.item === "clay")?.target, null);
+  assert.deepEqual(rows.map((r) => r.label),
+    ["Wood", "Cooked food", "Fish", "Berries", "Stones", "Clay", "Meat"]);
 });
 
 test("alerts: sim board blocked row names who/job/missing, jump point", () => {
