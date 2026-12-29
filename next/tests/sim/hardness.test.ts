@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { enterNewPlay } from "../../src/sim/enter-play.ts";
 import { hardness } from "../../src/sim/hardness.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createState } from "../../src/sim/state.ts";
 import { step } from "../../src/sim/step.ts";
 
-test("difficulty scales the hero's drain in new play only", () => {
+test("difficulty scales the host drain in a begun colony only", () => {
   const drained = (level: "gentle" | "normal" | "harsh") => {
     const state = createState(1);
-    enterNewPlay(state);
+    startColony(state);
     state.parasite.difficulty = level;
     const hero = state.actors[0]!;
     const before = hero.needs.thirst;
