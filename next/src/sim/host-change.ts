@@ -36,7 +36,7 @@ export function enterHost(
   state: SimState, to: ActorState, from: ActorState, handOver: boolean, events: SimEvent[],
   slept = 0, // years the voice lay dormant first (ERA-3)
 ): void {
-  if (state.newPlay && from.dead) leaveItems(state, from);
+  if (from.dead) leaveItems(state, from);
   countGeneration(state, from, events, slept); // a host lost to death: a generation, and years pass (ERA)
   to.mind = startMind();
   delete state.daimon; // a new host starts at hold 10, strain 0
