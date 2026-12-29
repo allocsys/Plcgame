@@ -8,6 +8,7 @@ import type { SimEvent } from "../../src/sim/events.ts";
 import { updateLore } from "../../src/sim/lore.ts";
 import { applyNudge } from "../../src/sim/nudge.ts";
 import type { ActorState, SimState } from "../../src/sim/state.ts";
+import { startColony } from "../../src/sim/colony.ts";
 import { createState } from "../../src/sim/state.ts";
 
 function setup(): { state: SimState; host: ActorState } {
@@ -77,7 +78,7 @@ test("lore: the voice says so once when a thing becomes known", () => {
 
 test("gate: in a real game a make thought for an unknown thing is refused", () => {
   const { state, host } = setup();
-  state.heroAuto = true;
+  startColony(state);
   host.inv = { wood: 5 };
   const nudge = { kind: "nudge", actor: host.id, nudge: "make", recipe: "spear" } as Parameters<typeof applyNudge>[2];
   host.mind.known.push("spear");
@@ -87,12 +88,11 @@ test("gate: in a real game a make thought for an unknown thing is refused", () =
   assert.equal(applyNudge(state, host, nudge, []), null, "once it is known");
 });
 
-test("gate: direct play is never gated, nor a drink", () => {
+test("gate: an unbegun sim is never gated, nor a drink", () => {
   const { state, host } = setup();
   host.inv = { wood: 5 };
   const nudge = { kind: "nudge", actor: host.id, nudge: "make", recipe: "spear" } as Parameters<typeof applyNudge>[2];
-  assert.equal(applyNudge(state, host, nudge, []), null, "heroAuto off");
-  state.heroAuto = true;
+  assert.equal(applyNudge(state, host, nudge, []), null, "unbegun");
   const drink = { kind: "nudge", actor: host.id, nudge: "use", item: "water" } as Parameters<typeof applyNudge>[2];
   assert.doesNotMatch(String(applyNudge(state, host, drink, [])), /does not know/);
 });
