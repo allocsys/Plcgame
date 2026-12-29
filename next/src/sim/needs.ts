@@ -39,7 +39,7 @@ import { perkWarmth } from "../rules/levels.ts";
 import { clothesShare, garmentDef, garmentWearPerTick } from "../rules/gear.ts";
 import { COLD_WAKE, CRITICAL_NEED, RESTED_ENERGY, wakeActor } from "./sleep.ts";
 import { nearLitFire } from "./context.ts";
-import { moodModifiers } from "../rules/mood.ts";
+import { moodModifier } from "../rules/mood.ts";
 import { coverFor } from "./camp.ts";
 import { nextFloat } from "./rng.ts";
 import type { SimEvent } from "./events.ts";
@@ -49,10 +49,12 @@ import type { ActorState, SimState } from "./state.ts";
 // rest stay neutral until their systems port.
 function moodDrainRest(state: SimState, actor: ActorState):
   { drainMul: number; restMul: number } {
-  const fx = moodModifiers(actor.mood, actor.effects, state.step);
-  return { drainMul: fx.drain, restMul: fx.rest };
+  return {
+    drainMul: moodModifier(actor.mood, actor.effects, state.step, "drain"),
+    restMul: moodModifier(actor.mood, actor.effects, state.step, "rest"),
+  };
 }
-function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
+function needsInputs(state: SimState, actor: ActorState): NeedsInputs & { rainShare: number } {
   const wx = wxAtStep(state.seed, state.step);
   const nearFire = nearLitFire(state, actor.x, actor.y) !== null;
   const clothes = clothesShare(actor.worn, actor.gearWear);
@@ -81,6 +83,7 @@ function needsInputs(state: SimState, actor: ActorState): NeedsInputs {
     restQuality: cover.restQuality,
     // Mood (S6-T1 part B): band + named effects bend drain/rest.
     ...moodDrainRest(state, actor),
+    rainShare: clothes.rain, // reused by the wetness update below
   };
 }
 
@@ -101,14 +104,13 @@ export function updateNeeds(state: SimState, events: SimEvent[]): void {
     // Wetness moves after warmth reads it, as in old tickOne: rain
     // soaks at wx.wet per tick, fire or dry air dries it back.
     const wx = wxAtStep(state.seed, state.step);
-    const clothes = clothesShare(actor.worn, actor.gearWear);
     actor.wet = Math.min(
       100,
       Math.max(0, (actor.wet ?? 0) + perStep(wetDeltaPerTick(wx, {
         // Cover keeps rain off entirely (old tick.js: soak only
         // when wet weather and no cover, else dry by cover rate).
         nearFire: inputs.nearFire, sheltered: inputs.sheltered,
-        rainShare: clothes.rain,
+        rainShare: inputs.rainShare,
       }))),
     );
     // Worn garments wear down (old tick.js); at a quarter left they
