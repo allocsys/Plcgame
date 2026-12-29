@@ -1,5 +1,6 @@
 // Colony C-3 task list + alerts (colony-plan.md §3): left-edge tab
-// opens the list; alert cards sit top-left, tap jumps the camera.
+// opens the list; alert icons v2 rail top-left under the clock,
+// tap expands one explanatory detail, tap again jumps the camera.
 // Every edit goes through sim/colony.ts commands (add/pin/stock
 // plus C-4 removeColonyTask/reorderColonyTask/setColonyPriority)
 // so rows persist in sim state/save — no direct state edits.
@@ -17,6 +18,8 @@ import {
 } from "../ui/colony-tasks-model.ts";
 import type { StockGood } from "../ui/colony-tasks-model.ts";
 import { EMPTY_ALERTS, EMPTY_TASKS } from "../ui/colony-onboarding-model.ts";
+import { kinAsk } from "../ui/colony-alerts-model.ts";
+import { createColonyAlertsUi } from "./colony-alerts.ts";
 import type { PanelUnlocks } from "../ui/colony-onboarding-model.ts";
 
 export interface ColonyTasksUi {
@@ -75,12 +78,11 @@ export function createColonyTasksUi(
     signature = "";
     if (lastState) update(lastState);
   });
-  const alerts = el("div", "colony-alerts");
-  alerts.setAttribute("aria-label", "Alerts");
+  const alertsUi = createColonyAlertsUi(root, notice, jumpTo);
   const panel = el("section", "colony-tasks");
   panel.hidden = true;
   panel.setAttribute("aria-label", "Task list");
-  root.append(alerts, tab, panel);
+  root.append(tab, panel);
 
   const edit = (fn: (state: SimState) => void): void => {
     if (!lastState) return;
@@ -272,7 +274,8 @@ export function createColonyTasksUi(
     const alertModel = board.alerts;
     const next = JSON.stringify([open, unlocks, taskRows(state),
       stockRows(state),
-      board, open ? rosterRows(state) : null,
+      board, unlocks.alerts ? kinAsk(state) : null,
+      open ? rosterRows(state) : null,
       open ? recruitView(state) : null,
       open ? defenceView(state) : null]);
     if (next === signature) return;
@@ -287,33 +290,21 @@ export function createColonyTasksUi(
     // which always breaks through.
     const shownAlerts = unlocks.alerts ? alertModel
       : alertModel.filter((a) => a.severity === "danger");
-    alerts.replaceChildren(...shownAlerts.slice(0, 3).map((alert) => {
-      const card = button(
-        `colony-alert${alert.severity === "danger" ? " danger" : ""}`, "",
-        `Alert: ${alert.message} Tap to jump camera there.`,
-        () => { jumpTo(alert.x, alert.y); notice(alert.message); });
-      card.append(el("span", "colony-alert-glyph", alert.glyph),
-        el("span", "colony-alert-text", alert.message));
-      return card;
-    }));
-    if (shownAlerts.length > 3) {
-      alerts.append(button("colony-alert more", `+${shownAlerts.length - 3} more alerts`,
-        "Open task list to see all alerts", () => {
-          open = true; onOpen(); signature = ""; update(state);
-        }));
-    }
-    if (unlocks.alerts && !alertModel.length) {
-      alerts.append(el("p", "colony-alerts-empty", EMPTY_ALERTS));
-    }
+    if (open) alertsUi.closeDetail(); // panels replace, never stack
+    alertsUi.update(state, shownAlerts, unlocks.alerts);
     panel.hidden = !open;
-    alerts.hidden = open;
     if (open) paintPanel(state);
   }
 
   return {
     update,
     open: () => { open = true; onOpen(); signature = ""; if (lastState) update(lastState); },
-    close: () => { if (!open) return; open = false; signature = ""; if (lastState) update(lastState); },
+    close: () => {
+      alertsUi.closeDetail();
+      if (!open) return;
+      open = false; signature = "";
+      if (lastState) update(lastState);
+    },
     setUnlocks: (next: PanelUnlocks) => {
       unlocks = next;
       if (!next.tasks) open = false;
