@@ -19,6 +19,7 @@ import {
   dawnSummary, nightSnapshot, type DawnSummary, type NightSnapshot,
 } from "../ui/colony-defence-model.ts";
 import { createColonyTasksUi } from "./colony-tasks.ts";
+import { createColonyOnboarding } from "./colony-onboarding.ts";
 import "./colony.css";
 
 export type ColonySpeed = 0 | 1 | 3;
@@ -102,6 +103,11 @@ export function createColonyUi(
   const sheetBody = el("div", "colony-inspector-body");
   sheet.append(sheetHead, sheetBody);
   root.append(bar, cards, sheet);
+  // C-6 prep: first-day onboarding + progressive panel unlock.
+  const onboard = createColonyOnboarding(root, () => {
+    tasks.setUnlocks(onboard.unlocks);
+    cards.classList.toggle("gated", !onboard.unlocks.cards);
+  });
 
   function runVerb(state: SimState, verb: InspectorVerb): void {
     if (!selection) return;
@@ -218,6 +224,7 @@ export function createColonyUi(
   let signature = "";
   function update(state: SimState): void {
     lastState = state;
+    onboard.update(state);
     const model = clockModel(state.step, 1, state.seed);
     const clockText = `Day ${model.day} · ${model.time}`;
     if (clock.textContent !== clockText) clock.textContent = clockText;
