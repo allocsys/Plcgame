@@ -13,7 +13,6 @@ import { createIslandState } from "../helpers/island-state.ts";
 
 function play() {
   const state = createIslandState(7);
-  state.newPlay = true;
   state.step = STEPS_PER_DAY * 3 + 6 * STEPS_PER_OLD_TICK;
   const hero = state.actors[0]!;
   const mate = { ...structuredClone(hero), id: allocateId(state), name: "Ana", stance: "guard" as "guard" | "work" };
