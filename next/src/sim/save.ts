@@ -336,7 +336,7 @@ function parseSaveInner(text: string): LoadResult {
       typeof stack.item === "string" && isFiniteNumber(stack.count) &&
       isFiniteNumber(stack.stockedStep) && isFiniteNumber(stack.storedStep));
     if (typeof entity.seen !== "boolean") entity.seen = false;
-    if (typeof entity.looted !== "boolean") entity.looted = false;
+    if (typeof entity.looted !== "boolean") entity.looted = false; if (typeof entity.built !== "boolean") delete entity.built; // unmarked wells stand
     // Drying/raft (S6-T1 part B).
     if (!Array.isArray(entity.drying)) entity.drying = [];
     entity.drying = entity.drying.filter((b) => b &&

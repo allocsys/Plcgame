@@ -19,6 +19,10 @@ export function coolShare(state: SimState, actor: ActorState): number {
 }
 
 const isWell = (e: { kind: string; species?: string | null }): boolean => e.kind === "site" && e.species === "well";
+// A well the player sank: a site like the village well, but his to
+// take down. Wells from older saves carry no mark and stand.
+export const isBuiltWell = (e: { kind: string; species?: string | null; built?: boolean }): boolean =>
+  isWell(e) && e.built === true;
 export const wellCount = (state: SimState): number => state.entities.filter(isWell).length;
 export const wellWithin = (state: SimState, at: { x: number; y: number }, range: number): boolean =>
   state.entities.some((e) => isWell(e) && Math.hypot(e.x - at.x, e.y - at.y) < range);

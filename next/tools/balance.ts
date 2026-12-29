@@ -33,6 +33,7 @@ import { daylightAtStep, isNightAtStep } from "../src/rules/weather.ts";
 import type { Command } from "../src/sim/commands.ts";
 import { countOf, rawCount } from "../src/sim/inventory.ts";
 import type { ActorState, EntityState, SimState } from "../src/sim/state.ts";
+import type { Difficulty } from "../src/rules/difficulty.ts";
 import { enterNewPlay } from "../src/sim/enter-play.ts";
 import { inLight } from "../src/sim/dark.ts";
 import { createState } from "../src/sim/state.ts";
@@ -58,6 +59,7 @@ export interface BotResult {
   seed: number;
   survived: boolean;
   deathDay: number | null;
+  deathCause: string | null;
   deathStep: number | null;
   stepsRun: number;
   wakingSteps: number;
@@ -105,6 +107,7 @@ function result(
     seed,
     survived: deathStep === null,
     deathDay: deathStep === null ? null : dayAtStep(deathStep),
+    deathCause: deathStep === null ? null : actor.deathCause ?? null,
     deathStep,
     stepsRun: state.step,
     wakingSteps: waking,
@@ -334,13 +337,18 @@ function thumb(state: SimState, actor: ActorState, choice: Command, last: { x: n
   return { kind: "steer", actor: actor.id, dx, dy, run: false };
 }
 
-export function runScriptedPlayer(seed: number, days: number = HORIZON_DAYS): BotResult {
-  return runReferenceBot(seed, days, true);
+export function runScriptedPlayer(
+  seed: number, days: number = HORIZON_DAYS, difficulty: Difficulty = "normal",
+): BotResult {
+  return runReferenceBot(seed, days, true, difficulty);
 }
 
-export function runReferenceBot(seed: number, days: number = HORIZON_DAYS, direct = false): BotResult {
+export function runReferenceBot(
+  seed: number, days: number = HORIZON_DAYS, direct = false, difficulty: Difficulty = "normal",
+): BotResult {
   const state = createState(seed);
   if (direct) enterNewPlay(state);
+  state.parasite.difficulty = difficulty;
   const last = { x: -1, y: -1 };
   const actor = hero(state);
   const horizon = days * STEPS_PER_DAY;

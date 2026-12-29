@@ -25,6 +25,7 @@ export function finishStructure(state: SimState, kind: string, entity: EntitySta
   if (kind === "well") {
     entity.species = "well";
     entity.seen = true;
+    entity.built = true;
   }
   if (isBarrier(kind)) (state.world.walls ??= {})[wallKey(Math.floor(entity.x), Math.floor(entity.y))] = kind;
 }
