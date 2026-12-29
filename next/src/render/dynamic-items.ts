@@ -5,6 +5,7 @@
 
 import { FIRE_BURN_STEPS } from "../rules/fire.ts";
 import type { SimState } from "../sim/state.ts";
+import { colonyBegun } from "../sim/state.ts";
 import { householdHas } from "../sim/village-tools.ts";
 import { drawAnimal } from "./animals.ts";
 import { drawDog, drawPredator, drawTrap } from "./creatures.ts";
@@ -232,7 +233,7 @@ export function buildDynamicItems(
         else if (progress === null) drawPartyDot(x, { x: p.x, y: py }, s, color);
         if (progress !== null) drawProgressRing(x, { x: p.x, y: py - 12 * s }, s, progress, actionId);
         if (actor) drawThoughtBubble(x, { x: p.x, y: py }, s, t, thoughtFor(actor));
-        if (actor && state.colony?.enabled && actor.id === state.colony.hostId) {
+        if (actor && colonyBegun(state) && actor.id === state.colony.hostId) {
           drawPossession(x, { x: p.x, y: py }, s, t);
         }
       },
