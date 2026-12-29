@@ -7,15 +7,19 @@
 import {
   addColonyTask, colonyRows, setStockTarget, startColony,
 } from "../sim/colony.ts";
+import { setNightPreset } from "../sim/colony-night.ts";
 import type { SimState } from "../sim/state.ts";
 import {
-  STOCK_GOODS, TASK_VERBS, colonyAlerts, stockRows, taskRows,
+  ROSTER_PRESETS, STOCK_GOODS, TASK_VERBS, alertBoard, recruitView,
+  rosterRows, stockRows, taskRows,
 } from "../ui/colony-tasks-model.ts";
 import type { StockGood } from "../ui/colony-tasks-model.ts";
 
 export interface ColonyTasksUi {
   update(state: SimState): void;
   open(): void;
+  // Sim danger lock (colony-night speedHeld): chrome holds 1x.
+  readonly speedHeld: boolean;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -58,6 +62,7 @@ export function createColonyTasksUi(
   let open = false;
   let lastState: SimState | null = null;
   let signature = "";
+  let speedHeld = false;
 
   const tab = button("colony-tasks-tab", "☰ Work", "Open task list", () => {
     open = !open;
@@ -195,27 +200,57 @@ export function createColonyTasksUi(
       );
       body.append(node);
     }
+    body.append(el("h3", "colony-tasks-sub", "Night roster"));
+    for (const row of rosterRows(state)) {
+      const node = el("div", "colony-roster");
+      node.append(el("span", "colony-roster-name",
+        `${row.name}${row.asleep ? " ☾" : ""} · ${row.phase}`));
+      const picker = el("div", "colony-roster-picker");
+      for (const preset of ROSTER_PRESETS) {
+        const pick = button(
+          `colony-pick${row.preset === preset.id ? " active" : ""}`,
+          preset.label,
+          `${row.name}: ${preset.label} — ${preset.hint}`,
+          () => edit((s) => {
+            if (setNightPreset(s, row.id, preset.id)) {
+              notice(`${row.name} on ${preset.label.toLowerCase()} roster.`);
+            }
+          }));
+        pick.setAttribute("aria-pressed", String(row.preset === preset.id));
+        picker.append(pick);
+      }
+      node.append(picker);
+      body.append(node);
+    }
+
+    const recruit = recruitView(state);
+    body.append(el("h3", "colony-tasks-sub", "Recruitment"));
+    body.append(el("p", "colony-line",
+      `${recruit.canRecruit ? "✓ " : ""}${recruit.headline}`));
+    body.append(el("p", "colony-line", recruit.detail));
     panel.replaceChildren(head, body);
   }
 
   function update(state: SimState): void {
     lastState = state;
     ensureColony(state);
-    const alertModel = colonyAlerts(state);
+    const board = alertBoard(state);
+    speedHeld = board.speedHeld;
+    const alertModel = board.alerts;
     const next = JSON.stringify([open, taskRows(state), stockRows(state),
-      alertModel]);
+      board, open ? rosterRows(state) : null,
+      open ? recruitView(state) : null]);
     if (next === signature) return;
     signature = next;
     tab.textContent = alertModel.length ? `☰ Work !${alertModel.length}` : "☰ Work";
     tab.setAttribute("aria-expanded", String(open));
     alerts.replaceChildren(...alertModel.slice(0, 3).map((alert) => {
-      const card = button("colony-alert", "",
-        `Alert: ${alert.who}, ${alert.what}, missing ${alert.missing}. ` +
-        "Tap to jump camera there.",
-        () => { jumpTo(alert.x, alert.y); notice(`${alert.who}: ${alert.what}`); });
+      const card = button(
+        `colony-alert${alert.severity === "danger" ? " danger" : ""}`, "",
+        `Alert: ${alert.message} Tap to jump camera there.`,
+        () => { jumpTo(alert.x, alert.y); notice(alert.message); });
       card.append(el("span", "colony-alert-glyph", alert.glyph),
-        el("span", "colony-alert-text",
-          `${alert.who} — ${alert.what}: ${alert.missing}`));
+        el("span", "colony-alert-text", alert.message));
       return card;
     }));
     if (alertModel.length > 3) {
@@ -232,5 +267,6 @@ export function createColonyTasksUi(
   return {
     update,
     open: () => { open = true; signature = ""; if (lastState) update(lastState); },
+    get speedHeld() { return speedHeld; },
   };
 }
