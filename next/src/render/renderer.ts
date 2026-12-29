@@ -205,7 +205,7 @@ export class Renderer {
     x.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.tx, dpr * cam.ty);
     this.paintSea(x, v, viewport, cache !== null, tint);
     this.paintWorld(x, v, rows, input, heroAt, viewport, cam, dpr, cache, tint);
-    this.darkness.paint(x, this.makeCanvas, v, rows, cam, this.cssWidth, this.cssHeight, dpr, input.curr, heroAt); drawFalseLandmark(x, v, input.curr); // after dark: he sees it clearly, that is the lie
+    this.darkness.paint(x, this.makeCanvas, v, rows, cam, this.cssWidth, this.cssHeight, dpr, input.curr, heroAt, input.time); drawFalseLandmark(x, v, input.curr); // after dark: he sees it clearly, that is the lie
     return {
       cam,
       followZoom,
