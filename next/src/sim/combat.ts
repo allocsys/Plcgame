@@ -24,13 +24,14 @@ import { wakeActor } from "./needs.ts";
 import { nextFloat } from "./rng.ts";
 import { trainSkill } from "./skill-xp.ts";
 import type { ActorState, EntityState, SimState } from "./state.ts";
+import { entitiesOfKind } from "./spatial.ts";
 
 const note = (events: SimEvent[], actor: ActorState, text: string): void => {
   events.push({ type: "note", actor: actor.id, text });
 };
 
 const wolfOf = (state: SimState): EntityState | undefined =>
-  state.entities.find((e) => e.kind === "predator");
+  entitiesOfKind(state, "predator")[0];
 
 // The wolf comes first while it is fighting and in range; else the nearest game.
 function foeOf(state: SimState, actor: ActorState, range: number): EntityState | undefined {
