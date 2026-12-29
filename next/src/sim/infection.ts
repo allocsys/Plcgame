@@ -17,6 +17,7 @@ import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { promoteActor } from "./companions.ts";
 import { nearLitFire } from "./context.ts";
 import { daimonOf } from "./daimon-state.ts";
+import { witnessBelief } from "./daimon-people.ts";
 import type { SimEvent } from "./events.ts";
 import { enterHost, takeTaint } from "./host-change.ts";
 import { earnXp, gainSuspicion } from "./parasite.ts";
@@ -81,7 +82,7 @@ function tells(state: SimState, host: ActorState, carrier: ActorState, events: S
     if (nextFloat(state) >= rate * tellChance(stage, inParty, watcher.stats.intuition)) continue;
     if (state.newPlay) {
       const seen = (daimonOf(state).seen ??= {})[watcher.id] ??= { signs: 0 };
-      if (!seen.told && seen.signs < HUNT_SIGNS) seen.signs += 1;
+      if (!seen.told && seen.signs < HUNT_SIGNS) { seen.signs += 1; witnessBelief(state, watcher, "uncanny"); }
     } else gainSuspicion(state, host.mind, TELL_SUSPICION);
     events.push({ type: "note", actor: watcher.id, text: `${watcher.name} frowns at ${carrier.name}'s odd ways.` });
     return;

@@ -11,6 +11,7 @@ import { MOOD_START, cleanRel, defaultStats } from "../rules/bonds.ts";
 import { cleanDirector } from "../rules/beats.ts";
 import { cleanConduct, cleanRation } from "../rules/conduct.ts";
 import { cleanMind } from "../rules/mind.ts";
+import { cleanHostResidue } from "./host-residue.ts";
 import { cleanParasite } from "../rules/parasite.ts";
 import { cleanDaimon } from "./daimon-state.ts";
 import { STATE_VERSION } from "./constants.ts";
@@ -242,6 +243,7 @@ function parseSaveInner(text: string): LoadResult {
     if (typeof actor.sleepSteps !== "number") actor.sleepSteps = 0;
     if (typeof actor.deathCause !== "string") actor.deathCause = "";
     actor.mind = cleanMind(actor.mind); // P1: older saves load Unaware, zero strain
+    cleanHostResidue(actor); // E-2: absent in old saves = none
   }
   state.conduct = cleanConduct(state.conduct);
   state.ration = cleanRation(state.ration);

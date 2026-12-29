@@ -8,6 +8,7 @@
 // effect when hostId is still the hero actor (sim/daimon.ts
 // rejects a non-hero host), so the UI is a faithful stub API
 // against that contract, reported as a gap, not papered over.
+import { beliefOf } from "../rules/belief.ts";
 import { OFFER_RING, SIGNS_ASK } from "../rules/daimon.ts";
 import type { OfferKind, SlipKind } from "../rules/daimon.ts";
 import { wantText } from "../sim/daimon-wants.ts";
@@ -40,6 +41,7 @@ const SLIP_LINE: Readonly<Record<SlipKind, string>> = {
 
 export interface WitnessChip {
   id: number; name: string; signs: number; told: boolean;
+  mundane: number; uncanny: number; stance: string; // E-2 belief
   // At SIGNS_ASK they ask the host about it (plan §4).
   willAsk: boolean;
 }
@@ -66,13 +68,17 @@ export function hostModel(state: SimState): HostModel | null {
   const slip = daimon?.slip ?? null;
   const offer = !slip && daimon?.offer ? daimon.offer : null;
   const witnesses: WitnessChip[] = Object.entries(daimon?.seen ?? {})
-    .map(([id, w]) => ({
-      id: Number(id),
-      name: state.actors.find((a) => a.id === Number(id))?.name ?? "Someone",
-      signs: w.signs, told: w.told === true,
-      willAsk: w.signs >= SIGNS_ASK,
-    }))
-    .filter((w) => w.signs > 0 || w.told)
+    .map(([id, w]) => {
+      const belief = beliefOf(w);
+      return {
+        id: Number(id),
+        name: state.actors.find((a) => a.id === Number(id))?.name ?? "Someone",
+        signs: w.signs, told: w.told === true,
+        mundane: belief.mundane, uncanny: belief.uncanny, stance: belief.stance,
+        willAsk: w.signs >= SIGNS_ASK,
+      };
+    })
+    .filter((w) => w.signs > 0 || w.told || w.uncanny > 0 || w.mundane > 0)
     .sort((a, b) => b.signs - a.signs);
   const asking = daimon?.asking
     ? { who: daimon.asking.who,

@@ -15,6 +15,8 @@ import { enterDormant, updateDormant } from "./dormant.ts";
 import type { SimEvent } from "./events.ts";
 import { enterHost, takeTaint } from "./host-change.ts";
 import { leapIntoCarrier } from "./infection.ts";
+import { residueLeapFactor } from "../rules/residue.ts";
+import { residueOf } from "./host-residue.ts";
 import { earnXp } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorId, ActorState, SimState } from "./state.ts";
@@ -40,6 +42,8 @@ export function isHandOver(fallen: ActorState): boolean {
 // Odds of the voice leaping from `from` into `actor`, 0 out of reach.
 // Shared with expulsion (sim/expel.ts), which leaves from a live host.
 export function leapOdds(state: SimState, from: { x: number; y: number }, actor: ActorState, handOver: boolean): number {
+  // E-2: residue makes a former host harder to re-enter.
+  const residue = residueOf(actor);
   return leapChance({
     level: state.parasite.level,
     distance: Math.hypot(actor.x - from.x, actor.y - from.y),
@@ -51,7 +55,7 @@ export function leapOdds(state: SimState, from: { x: number; y: number }, actor:
     mood: actor.mood,
     strain: actor.mind.strain,
     handOver,
-  });
+  }) * (residue ? residueLeapFactor(residue.strength) : 1);
 }
 
 // Living companions the voice can reach from where the host fell.

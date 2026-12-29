@@ -409,7 +409,7 @@ landing to Joe. Phone verdict still gates feel/visual calls.
   dead ends, silent failures; adversarial edge cases (expiry,
   empty stores, all asleep, host death mid-task, gate/wall gaps).
   Numbers before/after; manager-bot balance re-run.
-- [ ] **E-2 New mechanics:** add mechanics that deepen the colony
+- [x] **E-2 New mechanics (darius): belief+gossip, host residue, days-of-cover.** add mechanics that deepen the colony
   + daimon twist (candidates from E-4 research; pick by fit,
   cheap to test, phone-readable). Each: sim + UI + alerts explain
   it + tests + balance numbers.

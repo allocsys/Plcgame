@@ -7,6 +7,7 @@
 // re-export surface.
 import { itemDef } from "../rules/items.ts";
 import { colonyRows, colonists, stockOf } from "../sim/colony.ts";
+import { foodCover, itemCoverDays } from "../sim/stock-forecast.ts";
 import {
   colonyAlerts as simAlerts, nightPresetOf, recruitmentOutlook,
   rosterPhase,
@@ -99,13 +100,18 @@ export function taskRows(state: SimState): TaskRow[] {
 
 export interface StockRow extends StockGood {
   current: number; target: number | null;
+  coverDays: number | null; // E-2: days this food alone feeds all; null = not food
 }
+
+// E-2 aggregate days-of-cover for Beta's stock header.
+export const stockCover = (state: SimState) => foodCover(state);
 
 export function stockRows(state: SimState): StockRow[] {
   return STOCK_GOODS.map((good) => ({
     ...good,
     current: stockOf(state, good.item),
     target: state.colony?.targets[good.item] ?? null,
+    coverDays: itemCoverDays(state, good.item),
   }));
 }
 

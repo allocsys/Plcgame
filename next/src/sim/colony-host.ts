@@ -6,6 +6,7 @@
 // well at night. Resist is the existing ring (setResist, hold
 // on the host card); comfort/fair-loss numbers are unchanged.
 // Beta reads colonyHostView; no UI here. Deterministic.
+import { beliefOf } from "../rules/belief.ts";
 import { SIGNS_ASK, type SlipKind } from "../rules/daimon.ts";
 import { itemDef } from "../rules/items.ts";
 import { wallKey } from "../rules/terrain.ts";
@@ -94,7 +95,8 @@ export interface ColonyHostView { // Beta host card / ask sheet
   takeover: { kind: string; phase: "warn" | "active"; ring: number;
     resisting: boolean; canResist: boolean; until: number } | null;
   offer: { kind: string; until: number } | null;
-  signs: { actor: ActorId; name: string; signs: number; told: boolean }[];
+  signs: { actor: ActorId; name: string; signs: number; told: boolean;
+    mundane: number; uncanny: number; net: number; stance: string }[]; // E-2 belief
   asking: { who: ActorId; name: string; until: number | null;
     answers: ["truth", "lie", "silence"] } | null;
 }
@@ -105,11 +107,16 @@ export function colonyHostView(state: SimState): ColonyHostView {
   const host = hostOf(state);
   const daimon = state.daimon;
   const slip = daimon?.slip;
-  const signs = hostOthers(state).map((a) => ({
-    actor: a.id, name: a.name,
-    signs: daimon?.seen?.[a.id]?.signs ?? 0,
-    told: daimon?.seen?.[a.id]?.told === true,
-  })).filter((s) => s.signs > 0 || s.told);
+  const signs = hostOthers(state).map((a) => {
+    const belief = beliefOf(daimon?.seen?.[a.id]);
+    return {
+      actor: a.id, name: a.name,
+      signs: daimon?.seen?.[a.id]?.signs ?? 0,
+      told: daimon?.seen?.[a.id]?.told === true,
+      mundane: belief.mundane, uncanny: belief.uncanny,
+      net: belief.net, stance: belief.stance,
+    };
+  }).filter((s) => s.signs > 0 || s.told || s.uncanny > 0 || s.mundane > 0);
   const asker = daimon?.asking
     ? state.actors.find((a) => a.id === daimon.asking?.who)
     : signs.find((s) => s.signs >= SIGNS_ASK && !s.told) &&

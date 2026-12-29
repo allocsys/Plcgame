@@ -121,6 +121,7 @@ export interface ActorState {
   torchUntilStep: number;
   wardedUntilStep?: number; // the daimon keeps the dark off a new host
   darkSinceStep?: number; // E-1: when this actor entered the dark
+  hostResidue?: { until: number; strength: number; day: number }; // E-2 former-host residue
   growth?: Growth; // level xp and perks (new play)
   fight?: { hitAt?: number; readyAt?: number; dodgeAt?: number; safeUntil?: number; dx?: number; dy?: number; heavy?: boolean; queued?: "light" | "heavy"; aim?: { x: number; y: number } }; // steps; new play
   needs: NeedsState;
