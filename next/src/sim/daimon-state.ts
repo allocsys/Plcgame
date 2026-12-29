@@ -5,6 +5,7 @@ import {
 } from "../rules/daimon.ts";
 import { addStrain } from "../rules/mind.ts";
 import { dayAtStep } from "../rules/time-scale.ts";
+import { hostOf, isHost } from "./colony-roster.ts";
 import type { ActorState, SimState } from "./state.ts";
 
 export type { Daimon };
@@ -12,7 +13,7 @@ export type { Daimon };
 export const daimonOf = (state: SimState): Daimon => (state.daimon ??= { hold: HOLD_START });
 
 export const boosted = (state: SimState, actor: ActorState, kind: BoostKind): boolean =>
-  state.newPlay === true && actor === state.actors[0] &&
+  state.newPlay === true && isHost(state, actor) &&
   state.daimon?.boost?.kind === kind && state.step < state.daimon.boost.until;
 
 // Flight: the pace the daimon gives his legs, or null for his own.
@@ -28,13 +29,13 @@ export const distortion = (state: SimState): "sly" | "warm" | "rot" | "words" | 
 
 // Endure: the need that cannot hurt him for now.
 export const sparedNeed = (state: SimState, actor: ActorState): SparedNeed | null => {
-  const spare = state.newPlay && actor === state.actors[0] ? state.daimon?.spare : undefined;
+  const spare = state.newPlay && isHost(state, actor) ? state.daimon?.spare : undefined;
   return spare && state.step < spare.until ? spare.need : null;
 };
 
 // A meal or a talk with a trusted friend, at most three times a day.
 export function relieve(state: SimState, friend: ActorState): void {
-  const hero = state.actors[0];
+  const hero = hostOf(state);
   const daimon = state.daimon;
   if (!state.newPlay || !hero || !daimon || friend === hero || friend.rel.bond < FRIEND_BOND) return;
   const day = dayAtStep(state.step);
@@ -82,3 +83,9 @@ export function cleanDaimon(value: unknown): Daimon | undefined {
   }
   return daimon;
 }
+
+// A takeover running (or warned) on this actor: the decision
+// loop stands down, the daimon's job stands (C-4).
+export const takeoverOn = (state: SimState, actor: ActorState): boolean =>
+  isHost(state, actor) && state.daimon?.slip !== undefined &&
+  state.step < state.daimon.slip.until;
