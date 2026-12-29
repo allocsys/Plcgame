@@ -10,7 +10,7 @@
 
 import { STRENGTH_FACTOR } from "../rules/daimon.ts";
 import { boosted } from "./daimon-state.ts";
-import { directAction } from "../rules/action-times.ts";
+import { hostAction } from "../rules/action-times.ts";
 import type { ActionDef, PaceInputs } from "../rules/actions.ts";
 import {
   HUNT_FAIL_SNEAK_XP,
@@ -28,6 +28,7 @@ import { daylightAtStep, wxAtStep } from "../rules/weather.ts";
 import {
   applyRelEvent, applySharedMeal, mealSnapshot, recordConduct,
 } from "./relations.ts";
+import { colonyBegun } from "./colony-roster.ts";
 import { companionsOf, heroOf } from "./state.ts";
 import { nearLitFire } from "./context.ts";
 import { chopShare } from "../rules/levels.ts";
@@ -87,8 +88,8 @@ export function startAction(
   const reason = validateAction(state, at ? { ...actor, ...at } : actor, actionId, targetId, item);
   if (reason) return { ok: false, reason };
   const built = actionDef(actionId) as ActionDef;
-  // New play shortens the player's own work, not the companions'.
-  const action = state.newPlay && actor === heroOf(state) ? directAction(built) : built;
+  // The host works at host pace, not the companions'.
+  const action = colonyBegun(state) && actor === heroOf(state) ? hostAction(built) : built;
   const target = targetId ?? null;
   const skillLevel = action.skill ? skillLevelFromXp(actor.skillXp[action.skill]) : 0;
   const totalSteps = Math.max(1, Math.round(
