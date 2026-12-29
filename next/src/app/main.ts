@@ -37,6 +37,7 @@ import { createCampScenario, createNightScenario, createPartyScenario, createFor
 import { createHud } from "../ui/hud.ts";
 import { pickActorAt, pickEntityAt } from "./pick.ts";
 import { createColonyTap, createColonyUi } from "./colony.ts";
+import type { ColonyUi } from "./colony.ts";
 import { ensureColony, nameHost,
   nameHousehold, nameVoice } from "../sim/colony-start.ts";
 import { pinAssignee } from "../ui/colony-model.ts";
@@ -88,7 +89,9 @@ async function main(): Promise<void> {
     onWriteRecovered: () => hud.notice(SAVE_RECOVERED_NOTICE),
   });
   const saveNow = (): void => { autosave.saveNow(); };
+  const colonyRef: { ui: ColonyUi | null } = { ui: null };
   const hud = createHud(hudRoot, heroId, {
+    onSheet: (name) => { if (name) colonyRef.ui?.closePanels(); },
     onCommand: (command) => {
       // The player picks the tile before anything is built.
       if (placing && command.kind === "craft" && isPlaceable(command.recipe)) {
@@ -134,7 +137,8 @@ async function main(): Promise<void> {
     },
   });
   if (loadNotice) hud.notice(loadNotice);
-  const colonyUi = realGame ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r)) : null;
+  const colonyUi = realGame ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r), () => hud.openSheet(null)) : null;
+  colonyRef.ui = colonyUi;
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;
   // Zoom the follow camera keeps: only pinch and wheel change it, never a recenter.
