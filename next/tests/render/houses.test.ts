@@ -37,7 +37,7 @@ test("the high medieval village gains a chapel, strips and cobbles", () => {
     const state = createState(seed);
     const rows = state.world.tiles;
     markGround(state);
-    assert.equal(groundKey(rows), "");
+    assert.equal(groundKey(rows), "tilled0"); // worn path, no paving yet
     assert.ok(homeScenery(state).every((plot) => !plot.chapel));
     state.parasite.era.index = 1;
     markGround(state);
