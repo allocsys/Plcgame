@@ -11,6 +11,7 @@ import {
 } from "../sim/colony.ts";
 import { defenceView } from "../ui/colony-defence-model.ts";
 import { setNightPreset } from "../sim/colony-night.ts";
+import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import {
   ROSTER_PRESETS, STOCK_GOODS, TASK_VERBS, alertBoard, recruitView,
@@ -32,6 +33,8 @@ export interface ColonyTasksUi {
   setUnlocks(unlocks: PanelUnlocks): void;
   // Sim danger lock (colony-night speedHeld): chrome holds 1x.
   readonly speedHeld: boolean;
+  readonly isOpen: boolean;
+  readonly detailOpen: boolean;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -66,6 +69,7 @@ export function createColonyTasksUi(
   jumpTo: (x: number, y: number) => void,
   onPlace: (recipe: string) => void = () => undefined,
   onOpen: () => void = () => undefined,
+  send: (command: Command) => void = () => undefined,
 ): ColonyTasksUi {
   let open = false;
   let lastState: SimState | null = null;
@@ -80,7 +84,7 @@ export function createColonyTasksUi(
     signature = "";
     if (lastState) update(lastState);
   });
-  const alertsUi = createColonyAlertsUi(root, notice, jumpTo);
+  const alertsUi = createColonyAlertsUi(root, notice, jumpTo, send);
   const panel = el("section", "colony-tasks");
   panel.hidden = true;
   panel.setAttribute("aria-label", "Task list");
@@ -341,5 +345,7 @@ export function createColonyTasksUi(
       if (lastState) update(lastState);
     },
     get speedHeld() { return speedHeld; },
+    get isOpen() { return open; },
+    get detailOpen() { return alertsUi.detailOpen; },
   };
 }
