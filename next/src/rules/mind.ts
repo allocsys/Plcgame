@@ -94,8 +94,24 @@ export interface PendingNudge {
   dream?: boolean; // given in his sleep: waits for him to wake (P7e-1)
 }
 
+// Strain break / harmonise watch (rules/strain-break.ts): how long
+// he has sat at refusing strain, how long he has been calm, when
+// he last broke, and whether head and voice are in step.
+export interface StrainWatch {
+  highSteps: number; // awake steps at refusing strain, in a row
+  calmSteps: number; // steps under a headache, in a row
+  lastBreakStep: number | null; // step of the last break (cooldown)
+  harmonised: boolean; // calm long enough: faster recovery
+  breaks: number; // lifetime breaks, for the journal/UI
+}
+
+export function startStrainWatch(): StrainWatch {
+  return { highSteps: 0, calmSteps: 0, lastBreakStep: null, harmonised: false, breaks: 0 };
+}
+
 export interface MindState {
   strain: number; // 0..100, paid by him
+  strainWatch: StrainWatch; // break/harmonise counters
   suspicion: number; // 0..100, how near he is to noticing us
   residue: number; // floor suspicion never decays below
   path: MindPath;
@@ -111,7 +127,7 @@ export interface MindState {
 }
 
 export function startMind(): MindState {
-  return { strain: 0, suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery(), infection: startInfection(), wants: [], wantLife: startWantLife(), forage: startForageMind() };
+  return { strain: 0, strainWatch: startStrainWatch(), suspicion: 0, residue: 0, path: "none", recent: [], pending: null, lastGift: null, known: [], discovery: startDiscovery(), infection: startInfection(), wants: [], wantLife: startWantLife(), forage: startForageMind() };
 }
 
 export function stageOf(suspicion: number): MindStage {
@@ -248,6 +264,24 @@ function num(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
+// Save backfill for the break/harmonise watch: older saves start
+// unbroken and unharmonised; junk counters drop to zero.
+export function cleanStrainWatch(value: unknown): StrainWatch {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return startStrainWatch();
+  const raw = value as Record<string, unknown>;
+  const count = (v: unknown): number =>
+    typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+  return {
+    highSteps: count(raw.highSteps),
+    calmSteps: count(raw.calmSteps),
+    lastBreakStep:
+      typeof raw.lastBreakStep === "number" && Number.isFinite(raw.lastBreakStep)
+        ? raw.lastBreakStep : null,
+    harmonised: raw.harmonised === true,
+    breaks: count(raw.breaks),
+  };
+}
+
 // Save backfill: older saves load Unaware, zero strain; junk drops.
 export function cleanMind(value: unknown): MindState {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return startMind();
@@ -269,6 +303,7 @@ export function cleanMind(value: unknown): MindState {
   }
   return {
     strain: clamp(num(raw.strain, 0), 0, MIND_MAX),
+    strainWatch: cleanStrainWatch(raw.strainWatch),
     suspicion: clamp(num(raw.suspicion, residue), residue, MIND_MAX),
     residue,
     path,
