@@ -5,6 +5,7 @@
 // row bound to one person and beats the list for them; the old
 // per-person queue still beats both. Refusals are recorded on the
 // row with a reason. Deterministic: no rng, no clock.
+import { itemDef } from "../rules/items.ts";
 import { countOf, rawCount } from "./inventory.ts";
 import { jobForAct, type Job } from "./party-ai.ts";
 import type {
@@ -21,7 +22,7 @@ export { colonists, hostOf, isHost, rosterJob, rosterPhase } from "./colony-rost
 export { alarmOn, closeGate, colonyDefenceView, colonyNoise, defenceJob,
   defenceShare, noiseOfAct, openGates, perimeterShut, raiseAlarm,
   watchers, NOISE_BY_ACT, QUIET_ACTS } from "./colony-defence.ts";
-import { colonists } from "./colony-roster.ts";
+import { colonists, storedCountOf } from "./colony-roster.ts";
 import { campHome } from "./colony-defence.ts";
 import { daylightAtStep } from "../rules/weather.ts";
 export { colonyHostView, feasibleTakeovers } from "./colony-host.ts";
@@ -78,10 +79,10 @@ export function setStockTarget(
   return addColonyTask(state, act, priority, { stockItem: item, stockTarget: target });
 }
 
+// Packs + pits + chests (shared stored helper, colony-roster).
 export const stockOf = (state: SimState, item: string): number =>
   livingParty(state).reduce((n, a) => n + countOf(a, item), 0) +
-  entitiesOfKind(state, "storage").reduce((n, e) =>
-    n + e.stored.reduce((m, s) => m + (s.item === item ? s.count : 0), 0), 0);
+  storedCountOf(state, item);
 
 const targetMet = (state: SimState, row: ColonyTask): boolean =>
   row.stockItem !== undefined && row.stockTarget !== undefined &&
@@ -136,14 +137,33 @@ function standbyReason(
   return null;
 }
 
+// A claim stands only while the claimant is actually on that
+// row's job. Pulled jobs carry the row id (jobForAct may turn
+// fire into stoke/goto/chop, so act alone cannot tell); an
+// unstamped task (old save) must match act and named target.
+// A claimant busy elsewhere leaves the row free (validate-2).
+export function claimStands(state: SimState, row: ColonyTask): boolean {
+  if (row.claimedBy === null) return false;
+  const task = colonists(state).find((a) => a.id === row.claimedBy)?.task;
+  if (!task) return false;
+  if (task.colonyRow !== undefined) return task.colonyRow === row.id;
+  return task.act === row.act &&
+    (row.target === undefined || task.target === row.target);
+}
+// Drop this person's claims (their assignment failed to start).
+export function releaseColonyClaim(state: SimState, actor: ActorId): void {
+  for (const row of state.colony.tasks) {
+    if (row.claimedBy === actor) row.claimedBy = null;
+  }
+}
+
 export function colonyRows(state: SimState): ColonyTask[] {
   const colony = state.colony;
   const rows = sortedTasks(state);
   const folks = colonists(state);
   for (const row of rows) {
-    // A claim by the dead/gone/taskless is stale, not under way.
-    if (row.claimedBy !== null &&
-        !folks.some((a) => a.id === row.claimedBy && a.task)) {
+    // A claim not backed by that job is stale, not under way.
+    if (row.claimedBy !== null && !claimStands(state, row)) {
       row.claimedBy = null;
     }
     if (targetMet(state, row)) {
@@ -233,11 +253,9 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[],
   const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
   // E-1: junk cap/ids/claims used to survive cleaning (cap 99
   // broke the cap-6 colonist slice; duplicate ids broke remove).
-  c.cap = num(c.cap) ? Math.min(COLONY_CAP, Math.max(1, Math.floor(c.cap)))
-    : COLONY_CAP;
+  // Validate-2: the cap is not a setting, it is forced to 6.
+  c.cap = COLONY_CAP;
   if (!num(c.hostId) || (actorIds && !actorIds.includes(c.hostId))) c.hostId = hostId;
-  c.targets = Object.fromEntries(Object.entries(c.targets ?? {})
-    .filter(([, v]) => num(v) && v >= 0)) as Record<string, number>;
   c.tasks = c.tasks.filter((t) => t && typeof t.act === "string" && num(t.priority));
   const seenIds = new Set<number>();
   let maxId = 0;
@@ -255,9 +273,37 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[],
         (!num(t.pinnedTo) || (actorIds && !actorIds.includes(t.pinnedTo)))) {
       delete t.pinnedTo;
     }
-    if (t.stockTarget !== undefined &&
-        (!num(t.stockTarget) || t.stockTarget < 0)) delete t.stockTarget;
+    // Stock rows name a real item and a sane whole target, or
+    // they are plain rows: an unknown item can never be met
+    // and would pull forever (validate-2).
+    if (t.stockItem !== undefined &&
+        (typeof t.stockItem !== "string" || !itemDef(t.stockItem))) {
+      delete t.stockItem;
+      delete t.stockTarget;
+    }
+    if (t.stockTarget !== undefined) {
+      if (!num(t.stockTarget) || t.stockTarget < 0 || t.stockItem === undefined) {
+        delete t.stockTarget;
+      } else t.stockTarget = Math.min(9999, Math.floor(t.stockTarget));
+    }
     if (t.target !== undefined && !num(t.target)) delete t.target;
+  }
+  // One unpinned stock row per item (setStockTarget's shape):
+  // duplicates from a junk save would double-pull the same good.
+  const stockSeen = new Set<string>();
+  c.tasks = c.tasks.filter((t) => {
+    if (t.stockItem === undefined || t.pinnedTo !== undefined) return true;
+    if (stockSeen.has(t.stockItem)) return false;
+    stockSeen.add(t.stockItem);
+    return true;
+  });
+  // Targets are derived from the rows, never trusted as saved:
+  // a target with no row (or a row with another number) is a lie
+  // the list UI would repeat (validate-2).
+  c.targets = {};
+  for (const t of c.tasks) {
+    if (t.stockItem !== undefined && t.stockTarget !== undefined &&
+        t.pinnedTo === undefined) c.targets[t.stockItem] = t.stockTarget;
   }
   if (!num(c.nextTaskId) || c.nextTaskId <= maxId) c.nextTaskId = maxId + 1;
   // C-3 roster: keep only known presets; junk/absent = dusk.
@@ -276,6 +322,10 @@ export function cleanColony(value: unknown, hostId: number, actorIds?: number[],
     delete c.firstDay;
   } else fd.spoke = fd.spoke === true;
   if (c.attritionGuard !== true) delete c.attritionGuard;
+  // A begun post-flip colony save is a real game (recruitment
+  // guard); a migrated/disabled one gets the mark at boot.
+  if (wasColony && c.firstDay) c.realGame = true;
+  else if (c.realGame !== true) delete c.realGame;
   if (!wasColony) { delete c.attritionGuard; c.migratedStep = step; }
   else if (!num(c.migratedStep)) delete c.migratedStep;
   return c;
@@ -292,7 +342,7 @@ export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
     if (row.pinnedTo !== undefined && row.pinnedTo !== actor.id) continue;
     if (targetMet(state, row)) continue;
     if (row.claimedBy !== null && row.claimedBy !== actor.id &&
-        colonists(state).some((a) => a.id === row.claimedBy && a.task)) continue;
+        claimStands(state, row)) continue;
     if (refusedRecently(state, row, actor)) continue;
     const no = refusalReason(actor);
     if (no) {
@@ -320,6 +370,7 @@ export function pullColonyJob(state: SimState, actor: ActorState): Job | null {
       { target: row.target, item: row.item, ordered: pinned,
         ...(pinned ? {} : { near: campHome(state), range: 14 }) });
     if (!job) { row.glyph = "!"; row.reason = "nobody can do this here"; continue; }
+    job.colonyRow = row.id;
     row.claimedBy = actor.id;
     row.glyph = "…"; row.reason = "under way";
     return job;
