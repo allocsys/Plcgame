@@ -24,7 +24,7 @@ import { COMPANION_SPEED, HERO_SPEED } from "./constants.ts";
 import type { SimEvent } from "./events.ts";
 import { addItem } from "./inventory.ts";
 import {
-  arrivalFactor, partyCapFor, recruitmentOutlook,
+  arrivalFactor, hostOf, partyCapFor, recruitmentGuarded, recruitmentOutlook,
 } from "./colony-roster.ts";
 import { clearMovement } from "./movement.ts";
 import { nextFloat } from "./rng.ts";
@@ -67,9 +67,10 @@ export function addCompanion(
   actor.traits = [...candidate.traits];
   actor.age = candidate.age;
   actor.stats = { ...candidate.stats };
+  const host = hostOf(state);
   actor.rel = startRel(
     { traits: actor.traits, background: actor.background, stats: actor.stats },
-    heroPerson(state),
+    host ? personOf(host) : heroPerson(state),
   );
   actor.mood = MOOD_START;
   actor.skillXp = { ...(BACKGROUNDS[candidate.background]?.xp ?? {}) };
@@ -85,9 +86,18 @@ export function addCompanion(
 export type JoinResult = { actor: ActorState } | { reason: string; refused?: boolean };
 
 // Pick from the starting pool (day one only, up to the colony
-// cap): they join beside the host and follow.
-export function recruitCandidate(state: SimState, index: number, events: SimEvent[]): JoinResult {
-  const hero = heroOf(state);
+// cap): they join beside the host and follow. In a real colony
+// game the pool obeys the same food/beds outlook as an invite
+// (validate-2: it used to fill to cap 6 on empty stores); the
+// one exemption is seeding the 3rd household member in
+// newColonyGame, whose stores are not yet a going concern.
+// Unbegun script/scenario and startColony manager/test states
+// keep the old free pick (recruitmentGuarded).
+export function recruitCandidate(
+  state: SimState, index: number, events: SimEvent[],
+  opts: { seedHousehold?: boolean } = {},
+): JoinResult {
+  const hero = hostOf(state);
   if (!hero || hero.dead) return { reason: "nobody to recruit to" };
   if (state.step >= STEPS_PER_DAY) return { reason: "the starting pool has moved on" };
   const candidate = candidatePool(state.seed)[index];
@@ -97,6 +107,10 @@ export function recruitCandidate(state: SimState, index: number, events: SimEven
   }
   const pickCap = partyCapFor(state) - 1;
   if (companionsOf(state).length >= pickCap) return { reason: "the party is full" };
+  if (!opts.seedHousehold && recruitmentGuarded(state)) {
+    const outlook = recruitmentOutlook(state);
+    if (!outlook.canRecruit) return { reason: outlook.reason };
+  }
   const spot = besideSpot(state, hero);
   const actor = addCompanion(state, candidate, spot.x, spot.y, "follow", events);
   return actor ? { actor } : { reason: "the party is full" };
@@ -106,8 +120,12 @@ export function recruitCandidate(state: SimState, index: number, events: SimEven
 // come at any dawn. On success the newcomer waits beside the hero.
 // Fixed draw order: chance, then generation, so seeded replays match.
 export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent[]): boolean {
-  const hero = heroOf(state);
+  const hero = hostOf(state);
   if (!hero || hero.dead) return false;
+  // No spawn at cap or when stores/beds would refuse the join:
+  // a newcomer who can only be turned away is a dead end, and
+  // the blocked roll draws no rng (validate-2).
+  if (recruitmentGuarded(state) && !recruitmentOutlook(state).canRecruit) return false;
   // C-3: arrivals thin as the household grows (arrivalFactor).
   const chance = arrivalChance(kind, state.newcomer !== null, state.parasite.era.index) *
     arrivalFactor(state);
@@ -124,7 +142,7 @@ export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent
     background: candidate.background,
     traits: candidate.traits,
     stats: candidate.stats,
-    rel: startRel(candidate, heroPerson(state)),
+    rel: startRel(candidate, personOf(hero)),
     mood: MOOD_START,
     x: spot.x,
     y: spot.y,
@@ -146,7 +164,7 @@ export function rollArrival(state: SimState, kind: ArrivalKind, events: SimEvent
 // taken-up nudge gives his pitch (plan.md 8b).
 export function inviteNewcomer(state: SimState, events: SimEvent[], bonus = 0): JoinResult {
   const newcomer = state.newcomer;
-  const hero = heroOf(state);
+  const hero = hostOf(state);
   if (!newcomer) return { reason: "nobody is waiting" };
   if (!hero || hero.dead) return { reason: "nobody to invite them" };
   if (livingParty(state).length >= partyCapFor(state)) {
@@ -164,7 +182,7 @@ export function inviteNewcomer(state: SimState, events: SimEvent[], bonus = 0): 
     const proposal = makeProposal("join") as NonNullable<ReturnType<typeof makeProposal>>;
     const weather = weatherCodeAtStep(state.seed, state.step);
     const input = {
-      hero: heroPerson(state),
+      hero: personOf(hero),
       companion: {
         traits: newcomer.traits, background: newcomer.background, stats: newcomer.stats,
       },
