@@ -45,6 +45,7 @@ export interface Job {
   x?: number;
   y?: number;
   claim?: string;
+  colonyRow?: number; // task-list row, stamped by pullColonyJob
   ordered?: boolean;
   item?: string;
 }
@@ -295,6 +296,7 @@ export function jobForAct(
 export function assignJob(state: SimState, actor: ActorState, job: Job, events: SimEvent[]): boolean {
   const task = {
     act: job.act, reason: job.reason, claim: job.claim ?? null,
+    ...(job.colonyRow !== undefined ? { colonyRow: job.colonyRow } : {}),
     target: job.target ?? null, x: job.x ?? null, y: job.y ?? null,
     phase: "work" as const, ordered: job.ordered === true, atStep: state.step,
   };
