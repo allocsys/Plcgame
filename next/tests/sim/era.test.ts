@@ -73,7 +73,7 @@ test("years pass: people age, land and game recover, stores and plots thin", () 
   assert.equal(animal.animalMode, "graze");
   assert.equal(animal.stocks.hunt.left, 3);
   assert.equal(tree.stocks.chop.left, 6);
-  assert.equal(tree.stored[0]?.count, 3);
+  assert.equal(tree.stored[0]?.count, 2, "halving floors (validate-2)");
 });
 
 test("a death leap moves the year by the seeded amount", () => {
