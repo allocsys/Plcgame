@@ -225,14 +225,16 @@ export function buildDynamicItems(
         py + 10 * s < vp.y || py - 40 * s > vp.y + vp.height) return;
     items.push({
       band: Math.floor(at.x) + Math.floor(at.y),
-      rect: { x: p.x - 20 * s, y: py - 40 * s, width: 40 * s, height: 50 * s },
+      rect: { x: p.x - 24 * s, y: py - 42 * s, width: 48 * s, height: 52 * s },
       draw: () => {
         drawHero(x, { x: p.x, y: py }, s, t, poseFor(at.moving, actionId, held), at.facing,
           { body: color, cap });
         if (tag) drawNameTag(x, { x: p.x, y: py }, s, asleep ? `${name} zzz` : name, color);
         else if (progress === null) drawPartyDot(x, { x: p.x, y: py }, s, color);
-        if (progress !== null) drawProgressRing(x, { x: p.x, y: py - 12 * s }, s, progress, actionId);
-        if (actor) drawThoughtBubble(x, { x: p.x, y: py }, s, t, thoughtFor(actor));
+        if (progress !== null) drawProgressRing(x, { x: p.x, y: py }, s, progress, actionId);
+        if (actor) {
+          drawThoughtBubble(x, { x: p.x, y: py }, s, t, thoughtFor(actor), progress !== null);
+        }
         if (actor && colonyBegun(state) && actor.id === state.colony.hostId) {
           drawPossession(x, { x: p.x, y: py }, s, t);
         }
@@ -259,11 +261,18 @@ export function buildDynamicItems(
     const p = toScreen(v, heroAt.x, heroAt.y);
     const py = p.y - up(rows, ti, tj);
     const action = hero.action;
+    const heroThought = thoughtFor(hero);
     items.push({
       band: ti + tj,
       // Sprite plus the tile ring under it (figure.ts proportions),
-      // taller while the progress ring rides over his head.
-      rect: { x: p.x - 18 * s, y: py - (action ? 32 : 20) * s, width: 36 * s, height: (action ? 42 : 30) * s },
+      // taller/wider while the progress ring and thought bubble ride
+      // over his head (people-anim overhead layout).
+      rect: {
+        x: p.x - (action || heroThought ? 24 : 18) * s,
+        y: py - (action || heroThought ? 42 : 20) * s,
+        width: (action || heroThought ? 48 : 36) * s,
+        height: (action || heroThought ? 52 : 30) * s,
+      },
       draw: () => {
         const prevAt = prev[hero.id];
         const lag = prevAt ? toScreen(v, prevAt.x, prevAt.y) : p;
@@ -278,7 +287,8 @@ export function buildDynamicItems(
         if (action && action.totalSteps > 0) {
           drawProgressRing(x, { x: p.x, y: py }, s, action.progressSteps / action.totalSteps, action.actionId);
         }
-        drawThoughtBubble(x, { x: p.x, y: py }, s, t, thoughtFor(hero));
+        drawThoughtBubble(x, { x: p.x, y: py }, s, t, heroThought,
+          !!(action && action.totalSteps > 0));
       },
     });
   }
