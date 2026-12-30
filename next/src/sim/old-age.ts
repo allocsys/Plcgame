@@ -4,12 +4,13 @@
 // adrift or the host is already dead. No RNG.
 import { WORN_OUT_NOTE, wornOut } from "../rules/old-age.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
+import { hostOf } from "./colony-roster.ts";
 import type { SimEvent } from "./events.ts";
 import type { SimState } from "./state.ts";
 
 export function updateOldAge(state: SimState, events: SimEvent[]): void {
   if (state.step === 0 || state.step % STEPS_PER_OLD_TICK !== 0) return;
-  const host = state.actors[0];
+  const host = hostOf(state); // hostId authoritative, not actors[0]
   if (!host || host.dead || state.parasite.adrift) return;
   const echo = state.parasite.echo;
   if (echo.host !== host.id) return; // not counted yet (sim/echo-bank.ts runs hourly)
