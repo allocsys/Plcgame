@@ -22,6 +22,8 @@ import { parasiteDaily } from "./parasite.ts";
 import { nextFloat } from "./rng.ts";
 import type { ActorState, SimState } from "./state.ts";
 import { hostOf, hostOthers, isHost } from "./colony-roster.ts";
+import { strainRecoveryMult, suspicionDecayMult } from "../rules/strain-break.ts";
+import { updateStrainBreak } from "./strain-break.ts";
 import { strainCollapse } from "./strain-collapse.ts";
 import { logThought } from "./thought-log.ts";
 
@@ -89,11 +91,14 @@ export function updateMind(state: SimState, events: SimEvent[] = []): Command[] 
   if (!isHost(state, hero)) return [];
   updateVoiceDiscovery(state, hero, events);
   strainCollapse(hero, events); // full strain drops him where he stands (plan.md 5), before recovery eases it
+  updateStrainBreak(state, hero, events); // sustained refusing strain breaks; sustained calm harmonises
   if (mind.strain > 0) {
-    addStrain(mind, -strainRecoverPerStep(hero.asleep, nudgedRecently(mind, state.step)));
+    addStrain(mind, -strainRecoverPerStep(hero.asleep, nudgedRecently(mind, state.step)) * strainRecoveryMult(mind));
   }
   // A Hostile host stays wary: his suspicion does not fade.
-  if (mind.suspicion > mind.residue && mind.path !== "hostile") addSuspicion(mind, -suspicionDecayPerStep());
+  if (mind.suspicion > mind.residue && mind.path !== "hostile") {
+    addSuspicion(mind, -suspicionDecayPerStep() * suspicionDecayMult(mind));
+  }
   const pending = mind.pending;
   if (!pending || state.step < pending.due) return [];
   if (pending.dream && hero.asleep) { // the urge lasts from waking, not from the dream
