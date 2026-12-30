@@ -12,7 +12,9 @@ import { beliefOf } from "../rules/belief.ts";
 import { OFFER_RING, SIGNS_ASK } from "../rules/daimon.ts";
 import type { OfferKind, SlipKind } from "../rules/daimon.ts";
 import { wantText } from "../sim/daimon-wants.ts";
-import type { SimState } from "../sim/state.ts";
+import { residueOf } from "../sim/host-residue.ts";
+import { STEPS_PER_DAY } from "../rules/time-scale.ts";
+import type { ActorState, SimState } from "../sim/state.ts";
 
 export function hostIdOf(state: SimState): number | null {
   return state.colony?.hostId ?? state.actors[0]?.id ?? null;
@@ -105,6 +107,28 @@ export function hostModel(state: SimState): HostModel | null {
     } : null,
     witnesses, asking,
     commandsLive: state.actors[0]?.id === host.id,
+  };
+}
+
+export interface ResidueChip {
+  strength: number; daysLeft: number; // whole days until it fades
+  label: string; // card chip, e.g. "◉ 8"
+  pill: string; // inspector pill, e.g. "◉ residue 8 · fades ~3d"
+}
+
+// Former-host residue (sim/host-residue.ts) as presentation only:
+// strength + fade time from existing state, no new mechanics.
+export function residueChip(
+  actor: ActorState, step: number,
+): ResidueChip | null {
+  const residue = residueOf(actor);
+  if (!residue || actor.dead) return null;
+  const daysLeft = Math.max(1,
+    Math.ceil((residue.until - step) / STEPS_PER_DAY));
+  return {
+    strength: residue.strength, daysLeft,
+    label: `◉ ${residue.strength}`,
+    pill: `◉ residue ${residue.strength} · fades ~${daysLeft}d`,
   };
 }
 
