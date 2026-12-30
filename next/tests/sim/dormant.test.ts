@@ -53,24 +53,30 @@ test("the world has places where daimones surface", () => {
 });
 
 
-test("a dormant voice wakes in a stranger after the short wait", () => {
-  const { state } = dormantParty();
+test("a dormant voice wakes in a living colonist, not a stranger", () => {
+  const { state, crew } = dormantParty();
   run(state, 3);
   assert.ok(state.parasite.adrift?.dormant, "still asleep");
   const hosts = state.parasite.hosts;
+  const before = state.actors.length;
   run(state, 200);
   assert.equal(state.parasite.adrift, null, "awake");
   assert.equal(state.parasite.hosts, hosts + 1);
-  assert.ok(state.actors[0] && !state.actors[0].dead, "a living host");
+  assert.equal(state.actors.length, before, "nobody new was spawned");
+  assert.ok(crew.some((a) => a.id === state.actors[0]?.id),
+    "the new host is one of the living crew");
 });
 
 
-test("distance does not stop the stranger wake", () => {
+test("distance does not stop the wake, and still no stranger", () => {
   const { state, crew } = dormantParty();
   const site = caveOf(state);
   for (const actor of crew) { actor.x = site.x + 50; actor.y = site.y + 50; }
+  const before = state.actors.length;
   run(state, 200);
-  assert.equal(state.parasite.adrift, null, "the stranger came anyway");
+  assert.equal(state.parasite.adrift, null, "it woke anyway");
+  assert.equal(state.actors.length, before, "in a colonist, not a stranger");
+  assert.ok(crew.some((a) => a.id === state.actors[0]?.id));
 });
 
 
