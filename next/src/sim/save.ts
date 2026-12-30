@@ -322,21 +322,22 @@ function parseSaveInner(text: string): LoadResult {
     if (typeof entity.modeSteps !== "number") entity.modeSteps = 0;
     if (typeof entity.setStep !== "number") entity.setStep = 0;
     if (typeof entity.usesLeft !== "number") entity.usesLeft = 0;
-    // Buildings/sites (S6-T1): older saves have none standing;
-    // sites are re-placed from the seed when absent.
+    // Buildings/sites (S6-T1); whole non-negative cap (validate-2).
     if (typeof entity.hut !== "boolean") entity.hut = false;
-    if (typeof entity.cap !== "number") entity.cap = 1;
+    entity.cap = isFiniteNumber(entity.cap) ? Math.max(0, Math.floor(entity.cap)) : 1;
     if (typeof entity.ins !== "number") entity.ins = 0;
     if (typeof entity.level !== "number") entity.level = 0;
     if (typeof entity.plantedStep !== "number") entity.plantedStep = -1;
     if (typeof entity.doneStep !== "number") entity.doneStep = -1;
     if (!Array.isArray(entity.stored)) entity.stored = [];
-    entity.stored = entity.stored.filter((stack) => isRecord(stack) &&
+    entity.stored = entity.stored.filter((stack) => isRecord(stack) && // positive whole stacks (validate-2)
       typeof stack.item === "string" && isFiniteNumber(stack.count) &&
-      isFiniteNumber(stack.stockedStep) && isFiniteNumber(stack.storedStep));
+      Math.floor(stack.count) > 0 && isFiniteNumber(stack.stockedStep) &&
+      isFiniteNumber(stack.storedStep));
+    for (const stack of entity.stored) stack.count = Math.floor(stack.count);
     if (typeof entity.seen !== "boolean") entity.seen = false;
-    if (typeof entity.looted !== "boolean") entity.looted = false; if (typeof entity.built !== "boolean") delete entity.built; // unmarked wells stand
-    // Drying/raft (S6-T1 part B).
+    if (typeof entity.looted !== "boolean") entity.looted = false;
+    if (typeof entity.built !== "boolean") delete entity.built; // unmarked wells stand
     if (!Array.isArray(entity.drying)) entity.drying = [];
     entity.drying = entity.drying.filter((b) => b &&
       typeof b.kind === "string" && Number.isInteger(b.count) && b.count > 0 &&
