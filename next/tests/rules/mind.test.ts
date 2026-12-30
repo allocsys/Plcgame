@@ -115,7 +115,10 @@ test("new actors start unaware and the mind is idle in play", () => {
   const state = createState(77);
   for (const actor of state.actors) assert.deepEqual(actor.mind, startMind());
   for (let n = 0; n < 200; n++) step(state, []);
-  assert.deepEqual(state.actors[0]?.mind, startMind());
+  // Idle but for the harmonise watch counting his calm steps.
+  const idle = startMind();
+  idle.strainWatch.calmSteps = 200;
+  assert.deepEqual(state.actors[0]?.mind, idle);
 });
 
 test("saves round-trip the mind, and an older save loads unaware", () => {
