@@ -32,7 +32,7 @@ import type { NeedClass } from "./party-split.ts";
 import { SPREAD_PENALTY, holdersOf } from "./party-split.ts";
 import type { Job, TargetOpts } from "./party-ai.ts";
 import { assignJob, engaged, campCentre, dist, jobForAct, nearestLitFire, readyFood, taskLabel } from "./party-ai.ts";
-import { colonists, defenceJob, pullColonyJob, rosterJob, rosterPhase } from "./colony.ts";
+import { colonists, defenceJob, pullColonyJob, releaseColonyClaim, rosterJob, rosterPhase } from "./colony.ts";
 import { colonyBegun } from "./colony-roster.ts";
 import { takeoverOn } from "./daimon-state.ts"; // C-4 takeover stands decide down
 import type { ActorState, QueuedJob, SimState } from "./state.ts";
@@ -272,6 +272,9 @@ function decide(state: SimState, actor: ActorState, events: SimEvent[]): void {
   const selfServe = best && best.score >= 65 && ["eat", "drink", "treat", "fire", "stoke", "cook"].includes(best.act);
   const listed = !selfServe && (!best || best.score <= 91) ? pullColonyJob(state, actor) : null;
   if (listed && assignJob(state, actor, listed, events)) return;
+  // The pulled job could not start: its claim must not linger
+  // and block the row for everyone else (validate-2).
+  if (listed) releaseColonyClaim(state, actor.id);
   for (const candidate of ranked) {
     if (assignJob(state, actor, candidate, events)) return;
   }
