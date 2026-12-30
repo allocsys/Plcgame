@@ -1,11 +1,11 @@
-// Building/site painting (S6-T1), ported from old objects.js:
-// same shapes/palette, cap/ins/level/planted variants. Dynamic
-// items, culled like campfires; pennant/bubble move, rest still.
+// Building/site painting (S6-T1): cap/ins/level/planted variants,
+// sprite-baked; pennant/bubble move, rest still.
 
 import type { Point } from "./iso.ts";
 import { type Ctx, ell, line, poly } from "./paint.ts";
 import { drawCrop } from "./garden-crops.ts";
 import { drawForge, drawGlass, drawVillage } from "./village-art.ts";
+import { roofRows, sunShadow, warmWindow } from "./sunlight.ts";
 
 type P = (dx: number, dy: number) => Point;
 const pt = (p: Point, s: number): P =>
@@ -40,7 +40,7 @@ function drawTent(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): v
   const q = pt(p, s);
   const cap = look.cap ?? 1;
   const ins = look.ins ?? 0;
-  ell(x, p.x, p.y + 2 * s, (11 + (cap - 1) * 3.4) * s, 4 * s, "rgba(0,0,0,.3)");
+  sunShadow(x, p.x, p.y + 2 * s, s, 11 + (cap - 1) * 3.4, 4, 0.3, 8);
   if (cap >= 3) {
     poly(x, [q(-16.5, 3.4), q(-8, 3.4), q(-8, -6.5)], "#b89a6e");
     poly(x, [q(-16.5, 3.4), q(-8, -6.5), q(-13, -6.5)], "#9a7d54");
@@ -70,6 +70,9 @@ function drawTent(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): v
     poly(x, [q(-8.6, -0.6), q(-1.4, -0.6), q(-2, -2.2), q(-7.9, -2.2)], "#b4653a");
     poly(x, [q(1.4, -0.6), q(8.6, -0.6), q(7.9, -2.2), q(2, -2.2)], "#a3562f");
   }
+  line(x, q(-10, 3), q(-14, 5), "rgba(90,70,40,.7)", 0.7 * s); // guy ropes
+  line(x, q(10, 3), q(14, 5), "rgba(90,70,40,.7)", 0.7 * s);
+  poly(x, [q(-7.6, -4.4), q(-4.8, -4.4), q(-5.6, -7.6), q(-7, -7.6)], "rgba(150,120,80,.65)"); // patch
   poly(x, [q(-2.5, 3), q(2.5, 3), q(0, -5)], "#3a2e1e");
   if (ins >= 1) {
     poly(x, [q(0.4, 3), q(2.9, 3), q(0.4, -4.6)], "#54351c");
@@ -82,7 +85,7 @@ function drawHut(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): vo
   const q = pt(p, s);
   const cap = look.cap ?? 1;
   const ins = look.ins ?? 0;
-  ell(x, p.x, p.y + 2.4 * s, (12 + (cap - 1) * 3.4) * s, 4.2 * s, "rgba(0,0,0,.32)");
+  sunShadow(x, p.x, p.y + 2.4 * s, s, 12 + (cap - 1) * 3.4, 4.2, 0.32, 9);
   if (cap >= 3) {
     poly(x, [q(-16, 3.4), q(-8.5, 3.4), q(-8.5, -3.4), q(-16, -1.6)], "#96754e");
     poly(x, [q(-17.4, -1.2), q(-8.5, -5.2), q(-8.5, -3), q(-17.4, 0.6)], "#b8945e");
@@ -118,13 +121,14 @@ function drawHut(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): vo
     poly(x, [q(0.3, 3), q(3, 3), q(2.6, -4.4), q(0.3, -4.4)], "#54351c");
     line(x, q(0.35, 2.8), q(0.35, -4), "#ffb84d", 1 * s);
   }
-  ell(x, p.x + 6.4 * s, p.y - 1.6 * s, 1.7 * s, 1.3 * s, "#3a2e1e");
+  roofRows(x, q(-11.5, -4.6), q(0, -7.6), q(0, -16.5), q(0, -16.5), s, "rgba(120,90,45,.5)", 2);
+  warmWindow(x, [q(4.8, -0.6), q(8, -0.6), q(8, -3.4), q(4.8, -3.4)], s);
   pennant(x, p, s, t, -16.5, "#c2543f");
 }
 
 function drawStore(x: Ctx, p: Point, s: number): void {
   const q = pt(p, s);
-  ell(x, p.x, p.y + 2.2 * s, 10 * s, 3.6 * s, "rgba(0,0,0,.3)");
+  sunShadow(x, p.x, p.y + 2.2 * s, s, 10, 3.6, .3, 6);
   ell(x, p.x, p.y + 1.2 * s, 8.6 * s, 3.4 * s, "#6e5136");
   ell(x, p.x, p.y + 0.4 * s, 7.4 * s, 2.9 * s, "#83643f");
   poly(x, [q(-6.4, 0.8), q(0, -2.6), q(6.4, 0.8), q(0, 3.4)], "#a9825a");
@@ -138,7 +142,7 @@ function drawStore(x: Ctx, p: Point, s: number): void {
 }
 
 function drawFirepit(x: Ctx, p: Point, s: number, level: number): void {
-  ell(x, p.x, p.y + 2.4 * s, 10.5 * s, 3.8 * s, "rgba(0,0,0,.32)");
+  sunShadow(x, p.x, p.y + 2.4 * s, s, 10.5, 3.8, .32, 6);
   ell(x, p.x, p.y + 1 * s, 8.8 * s, 3.4 * s, "#5d5f5a");
   ell(x, p.x, p.y + 0.6 * s, 6.6 * s, 2.5 * s, "#3a3630");
   for (let n = 0; n < 9; n++) {
@@ -172,7 +176,7 @@ function drawFirepit(x: Ctx, p: Point, s: number, level: number): void {
 
 function drawLookout(x: Ctx, p: Point, s: number): void {
   const q = pt(p, s);
-  ell(x, p.x, p.y + 2.6 * s, 10 * s, 3.6 * s, "rgba(0,0,0,.3)");
+  sunShadow(x, p.x, p.y + 2.6 * s, s, 10, 3.6, .3, 6);
   for (const [dx, top] of [[-7.5, -4.6], [7.5, -4.6], [-4.6, -3.2], [4.6, -3.2]] as [number, number][]) {
     line(x, q(dx, 3), q(top, -21), "#6b4a2e", 1.5 * s);
   }
@@ -184,6 +188,7 @@ function drawLookout(x: Ctx, p: Point, s: number): void {
   for (const dx of [-8, -4, 0, 4, 8]) {
     line(x, q(dx, -20.2 + Math.abs(dx) * 0.18), q(dx, -24.4 + Math.abs(dx) * 0.18), "#7d5836", 0.9 * s);
   }
+  roofRows(x, q(-8.6, -20.4), q(0, -17.6), q(0, -23.4), q(0, -23.4), s, "rgba(90,64,36,.5)", 2);
   line(x, q(-8.4, -24.2), q(0, -26.2), "#7d5836", 1 * s);
   line(x, q(0, -26.2), q(8.4, -24.2), "#7d5836", 1 * s);
   line(x, q(2.2, 3), q(1.4, -18.6), "#7d5836", 1.1 * s);
@@ -197,7 +202,7 @@ function drawLookout(x: Ctx, p: Point, s: number): void {
 
 function drawGarden(x: Ctx, p: Point, s: number, look: BuildingLook): void {
   const q = pt(p, s);
-  ell(x, p.x, p.y + 2.4 * s, 11.5 * s, 4 * s, "rgba(0,0,0,.28)");
+  sunShadow(x, p.x, p.y + 2.4 * s, s, 11.5, 4, .28, 6);
   poly(x, [q(-10.5, 1.6), q(0, -3.6), q(10.5, 1.6), q(0, 6.4)], "#4a3520");
   poly(x, [q(-9, 1.2), q(0, -2.6), q(9, 1.2), q(0, 5.4)], "#5d4326");
   for (const dy of [-1.2, 0.8, 2.8]) {
@@ -213,7 +218,7 @@ function drawGarden(x: Ctx, p: Point, s: number, look: BuildingLook): void {
 
 function drawBench(x: Ctx, p: Point, s: number): void {
   const q = pt(p, s);
-  ell(x, p.x, p.y + 2.4 * s, 11 * s, 3.8 * s, "rgba(0,0,0,.3)");
+  sunShadow(x, p.x, p.y + 2.4 * s, s, 11, 3.8, .3, 6);
   for (const dx of [-7.5, 7.5]) line(x, q(dx, 2.6), q(dx * 0.82, -5.4), "#6b4a2e", 1.6 * s);
   for (const dx of [-4.6, 4.6]) line(x, q(dx, 3.4), q(dx * 0.9, -4.2), "#7d5836", 1.4 * s);
   line(x, q(-7, -0.6), q(7, -0.6), "rgba(107,74,46,.7)", 1 * s);
@@ -231,7 +236,7 @@ function drawBench(x: Ctx, p: Point, s: number): void {
 
 function drawRack(x: Ctx, p: Point, s: number, look: BuildingLook = {}): void {
   const q = pt(p, s);
-  ell(x, p.x, p.y + 2 * s, 9 * s, 3 * s, "rgba(0,0,0,.3)");
+  sunShadow(x, p.x, p.y + 2 * s, s, 9, 3, .3, 6);
   for (const dx of [-7, 7]) {
     poly(x, [q(dx - 0.8, 2.6), q(dx + 0.8, 2.6), q(dx + 0.5, -11), q(dx - 0.5, -11)], "#6b4a2e");
   }
@@ -250,7 +255,7 @@ function drawRack(x: Ctx, p: Point, s: number, look: BuildingLook = {}): void {
 
 function drawBed(x: Ctx, p: Point, s: number): void {
   const q = pt(p, s);
-  ell(x, p.x, p.y + 1.8 * s, 10 * s, 3.4 * s, "rgba(0,0,0,.3)");
+  sunShadow(x, p.x, p.y + 1.8 * s, s, 10, 3.4, .3, 6);
   poly(x, [q(-9.5, 1.6), q(0, -2.6), q(9.5, 1.6), q(0, 4.6)], "#5d7a3a");
   poly(x, [q(-8, 1.2), q(0, -2), q(8, 1.2), q(0, 3.8)], "#71924a");
   for (const [dx, dy] of [[-6, 0.6], [-2.4, -0.6], [1.8, -0.4], [5.8, 0.8], [-3.6, 2], [3.4, 2.2]] as [number, number][]) {
@@ -262,7 +267,7 @@ function drawBed(x: Ctx, p: Point, s: number): void {
 function drawRaft(x: Ctx, p: Point, s: number, look: BuildingLook): void {
   const q = pt(p, s);
   const w = look.size === 2 ? 15 : 11.5;
-  ell(x, p.x, p.y + 2.6 * s, (w + 2) * s, 4 * s, "rgba(0,0,0,.32)");
+  sunShadow(x, p.x, p.y + 2.6 * s, s, w + 2, 4, 0.3, 5);
   // Lashed logs, wider when enlarged; dark gaps read as damage.
   const logs = look.size === 2 ? 6 : 5;
   for (let i = 0; i < logs; i++) {
@@ -286,7 +291,7 @@ function drawRaft(x: Ctx, p: Point, s: number, look: BuildingLook): void {
 
 function drawSite(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): void {
   const q = pt(p, s);
-  ell(x, p.x, p.y + 2.4 * s, 11 * s, 3.6 * s, "rgba(0,0,0,.3)");
+  sunShadow(x, p.x, p.y + 2.4 * s, s, 11, 3.6, .3, 6);
   if (look.species === "wreck") {
     poly(x, [q(-11, 3), q(9, 3), q(6.4, -2.6), q(-7.4, -3.4)], "#6e5136");
     poly(x, [q(-11, 3), q(9, 3), q(7.6, 0.4), q(-9.2, -0.4)], "#83643f");
@@ -319,6 +324,8 @@ function drawSite(x: Ctx, p: Point, s: number, t: number, look: BuildingLook): v
       for (const dx of [-8, 8]) line(x, q(dx, 1), q(dx, -10), "#5a3d26", 1.4 * s);
       poly(x, [q(-11, -9), q(0, -17), q(11, -9), q(0, -11.5)], "#b35a42");
       poly(x, [q(-11, -9), q(0, -17), q(0, -11.5)], "#984a37");
+      roofRows(x, q(-11, -9), q(0, -11.5), q(0, -17), q(0, -17), s, "rgba(80,30,22,.5)", 2);
+      warmWindow(x, [q(6.8, -6.4), q(8.8, -6.4), q(8.8, -9.2), q(6.8, -9.2)], s); // lantern
     }
   }
 }
@@ -351,21 +358,19 @@ export const BUILDING_DRAW_KINDS: readonly string[] = [
   "shelter", "storage", "firepit", "lookout", "garden", "bench", "kiln", "wellhouse", "mill", "chest", "cookpot", "wall", "gate", "forge", "rack", "site", "bed", "raft",
 ];
 
-// Still life: paint each look once to a sprite, blit per frame
-// (path-painting seven buildings blew the camp frame budget).
+// Still life: paint each look once to a sprite, blit per frame.
 // Pennant/bubble motion survives as four quantized phases.
 const spriteCache = new Map<string, HTMLCanvasElement>();
-const SPRITE_W = 48;
-const SPRITE_H = 46;
-const SPRITE_OX = 24;
-const SPRITE_OY = 34;
+const SPRITE_W = 56; // room for the south-east cast shadow
+const SPRITE_H = 50;
+const SPRITE_OX = 26;
+const SPRITE_OY = 36;
 
 export function drawBuilding(
   x: Ctx, p: Point, s: number, t: number, kind: string, look: BuildingLook,
   bakeScale = 1,
 ): void {
-  // Only pennant (shelter)/bubble (site) move; still kinds keep
-  // one sprite. Bake at backing resolution: 1:1 blit, no resample.
+  // Only pennant/bubble move; bake at backing resolution, 1:1 blit.
   const phase = kind === "shelter" || kind === "site" ? Math.floor(t * 2) % 4 : 0;
   const bake = Math.min(4, Math.max(1, Math.ceil(bakeScale * 2) / 2));
   const key = [kind, look.hut ? 1 : 0, look.cap ?? 1, look.ins ?? 0,
@@ -392,8 +397,3 @@ export function drawBuilding(
   x.drawImage(sprite, p.x - SPRITE_OX * s, p.y - SPRITE_OY * s, SPRITE_W * s, SPRITE_H * s);
 }
 
-// Camp draw p95 16.3 -> 2.6 ms on CI after sprite cache plus
-// occlusion exemption (#238). S6: sprites bake at backing scale,
-// still kinds keep one phase. Remaining CI failures are p99
-// misses by 0.3-0.4 ms incl. weather at draw p95 2.7 ms --
-// degraded-runner variance, rerun per #238 precedent.

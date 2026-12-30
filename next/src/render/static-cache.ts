@@ -69,8 +69,9 @@ export function buildStaticCache(
 // current transform.
 export function fillSea(sx: CanvasRenderingContext2D, v: IsoView): void {
   const grad = sx.createLinearGradient(0, 0, 0, v.height);
-  grad.addColorStop(0, "#2a5f8a");
-  grad.addColorStop(1, "#173a5c");
+  grad.addColorStop(0, "#35708f"); // sunlit teal at the horizon
+  grad.addColorStop(0.45, "#26597f");
+  grad.addColorStop(1, "#14324f"); // deep water toward the viewer
   sx.fillStyle = grad;
   sx.fillRect(0, 0, v.width, v.height);
 }
