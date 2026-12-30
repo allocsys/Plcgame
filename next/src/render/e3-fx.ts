@@ -9,6 +9,7 @@ import { drawActionGlyph, glyphOf } from "./action-glyphs.ts";
 import type { Point } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
 import { ell } from "./paint.ts";
+import { bubbleOffset } from "./people-anim.ts";
 
 export const INFO = {
   host: "#e8b04a",
@@ -114,15 +115,21 @@ export function thoughtFor(actor: ActorState): Thought {
   return null;
 }
 
+// ringUp: the progress ring is over his head, so the bubble steps
+// further out (people-anim overhead layout) instead of hiding behind
+// the ring; tail dots stretch from head to bubble either way.
 export function drawThoughtBubble(
-  x: Ctx, feet: Point, s: number, t: number, thought: Thought,
+  x: Ctx, feet: Point, s: number, t: number, thought: Thought, ringUp = false,
 ): void {
   if (!thought) return;
   const bob = Math.sin(t * 2.6) * 0.9 * s;
-  const cx = feet.x + 11 * s;
-  const cy = feet.y - 27 * s + bob;
-  ell(x, feet.x + 5.5 * s, feet.y - 19 * s + bob * 0.5, 1.5 * s, 1.5 * s, INFO.thought);
-  ell(x, feet.x + 8 * s, feet.y - 22.5 * s + bob * 0.75, 2.2 * s, 2.2 * s, INFO.thought);
+  const off = bubbleOffset(ringUp);
+  const cx = feet.x + off.x * s;
+  const cy = feet.y + off.y * s + bob;
+  ell(x, feet.x + off.x * 0.42 * s, feet.y + (off.y + 8) * s + bob * 0.5,
+    1.5 * s, 1.5 * s, INFO.thought);
+  ell(x, feet.x + off.x * 0.68 * s, feet.y + (off.y + 4.5) * s + bob * 0.75,
+    2.2 * s, 2.2 * s, INFO.thought);
   ell(x, cx, cy, 7.4 * s, 6.6 * s, "rgba(10,18,14,.35)");
   ell(x, cx, cy - 0.7 * s, 7.4 * s, 6.6 * s, INFO.thought);
   if ("zzz" in thought) {
