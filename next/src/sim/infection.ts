@@ -12,7 +12,7 @@ import { effectsOf } from "../rules/branches.ts";
 import { XP_LEAP, shockXp } from "../rules/adrift.ts";
 import { openness } from "../rules/mind.ts";
 import { HUNT_SIGNS } from "./hunter.ts";
-import { levelAt } from "../rules/parasite.ts";
+import { levelAt, perksAt } from "../rules/parasite.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
 import { promoteActor } from "./companions.ts";
 import { nearLitFire } from "./context.ts";
@@ -116,11 +116,19 @@ export function updateInfection(state: SimState, events: SimEvent[]): void {
 // The host fell and a carrier lives: no roll and no adrift window, and
 // a smaller shock. Takes the carrier with the strongest bond. False
 // when there is none. A willing hand-over has no shock to soften.
+// The thread reaches as far as an ordinary leap (perks leapRange
+// from where the host fell), and never into the one who hunts or
+// who holds the other voice -- the same exclusion seeding makes
+// (validate-2: both used to be valid carrier hosts).
 export function leapIntoCarrier(
   state: SimState, fallen: ActorState, handOver: boolean, events: SimEvent[],
 ): boolean {
+  const reach = perksAt(state.parasite.level).leapRange;
   let pick: ActorState | null = null;
   for (const actor of hostOthers(state)) {
+    if (actor.id === state.parasite.purger.hunter ||
+        actor.id === state.parasite.rival.host) continue;
+    if (Math.hypot(actor.x - fallen.x, actor.y - fallen.y) > reach) continue;
     if (isCarrier(actor.mind.infection) && (pick === null || actor.rel.bond > pick.rel.bond)) pick = actor;
   }
   if (!pick) return false;

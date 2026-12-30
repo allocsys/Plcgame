@@ -100,6 +100,7 @@ export function beginColonyFirstDay(
   if (opts.attritionGuard !== undefined) {
     setAttritionGuard(state, opts.attritionGuard);
   }
+  state.colony.realGame = true; // a real game, not a fixture
   seedStarterList(state);
   seedRoster(state);
   state.colony.firstDay ??= {
@@ -173,13 +174,22 @@ export function updateColonyFirstDay(state: SimState, events: SimEvent[]): void 
 // colony saves keep list/roster/names/ask progress. True when
 // this boot seeded a migrated save's first day as done.
 export function ensureColony(state: SimState): boolean {
-  const hadFirstDay = state.colony.firstDay !== undefined;
-  if (hadFirstDay) return false; // already begun: list/roster as saved
+  const migrated = state.colony.migratedStep !== undefined;
+  if (state.colony.firstDay !== undefined && !migrated) {
+    state.colony.realGame = true; // boot of a real (pre-marker) save
+    return false; // already begun: list/roster as saved
+  }
+  // A migrated save may already carry firstDay (a disabled
+  // colony kept its asks): seed starter list/roster if empty
+  // and skip the asks mid-game, exactly as a fresh migration
+  // does, then clear the stamp so boot seeding runs once
+  // (validate-2: it used to return early and seed nothing).
   beginColonyFirstDay(state);
-  if (!hadFirstDay && state.step > 0 && state.colony.firstDay) {
+  delete state.colony.migratedStep;
+  if (state.step > 0 && state.colony.firstDay) {
     state.colony.firstDay.ask = COLONY_ASKS.length;
     state.colony.firstDay.spoke = true;
-    return state.colony.migratedStep !== undefined;
+    return migrated;
   }
   return false;
 }
@@ -195,7 +205,10 @@ export function newColonyGame(
   if (opts.hostName) hero.name = cleanName(opts.hostName) || hero.name;
   startVillage(state, []);
   if (livingParty(state).length < 3) {
-    const joined = recruitCandidate(state, 0, []);
+    // Seeding the 3rd household member is exempt from the
+    // recruitment outlook; any other pick is not (validate-2).
+    const joined = recruitCandidate(state, 0, [],
+      { seedHousehold: livingParty(state).length === 2 });
     if ("actor" in joined) {
       joined.actor.stance = "work";
       for (const [item, n] of Object.entries(KIN_PACK)) {

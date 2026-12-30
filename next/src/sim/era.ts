@@ -12,6 +12,7 @@ import type { ActorState, EntityState, SimState } from "./state.ts";
 // to the leap's own, so the world is weathered once.
 export function countGeneration(
   state: SimState, from: ActorState, events: SimEvent[], slept = 0,
+  newcomerId?: number, // just arrived: the years are not theirs
 ): void {
   let years = slept;
   if (from.dead) {
@@ -20,7 +21,7 @@ export function countGeneration(
     era.generation += 1;
     years += rollLeapYears(state.seed, era.index, era.generation);
   }
-  if (years > 0) passYears(state, years, events);
+  if (years > 0) passYears(state, years, events, newcomerId);
   if (eraOver(state.parasite.era)) {
     state.parasite.era = nextEra(state.parasite.era);
     const since = Math.floor(state.step / STEPS_PER_DAY);
@@ -55,14 +56,21 @@ function weather(entity: EntityState, step: number): void {
     entity.lit = false;
     entity.fuelSteps = 0;
   }
-  for (const stack of entity.stored) stack.count = Math.ceil(stack.count / 2);
+  // Halving floors: a single stored piece does not survive the
+  // years by rounding up forever (validate-2).
+  for (const stack of entity.stored) stack.count = Math.floor(stack.count / 2);
+  entity.stored = entity.stored.filter((stack) => stack.count > 0);
 }
 
-// The calendar jumps: everyone living is older by as much.
-export function passYears(state: SimState, years: number, events: SimEvent[]): void {
+// The calendar jumps: everyone living is older by as much,
+// except a newcomer who arrived after the years (validate-2:
+// the dormant stranger was aged by the sleep they woke from).
+export function passYears(
+  state: SimState, years: number, events: SimEvent[], newcomerId?: number,
+): void {
   state.parasite.era.year += years;
   for (const actor of state.actors) {
-    if (!actor.dead) actor.age += years;
+    if (!actor.dead && actor.id !== newcomerId) actor.age += years;
   }
   for (const entity of state.entities) weather(entity, state.step);
   events.push({ type: "note", actor: null, text: `${years} years pass.` });

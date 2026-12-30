@@ -36,9 +36,11 @@ test("boot: no save is a fresh game; a good save loads", async () => {
   assert.equal(loaded.notice, "Save loaded.");
   assert.equal(loaded.state.seed, 7);
   assert.equal(loaded.state.step, played.step);
-  // The save migrated on boot, hero = host.
+  // The save migrated on boot, hero = host; the migration stamp
+  // is cleared once boot seeding has run (validate-2).
   assert.equal(loaded.state.colony.hostId, loaded.state.actors[0]?.id);
-  assert.equal(loaded.state.colony.migratedStep, played.step);
+  assert.equal(loaded.state.colony.migratedStep, undefined);
+  assert.equal(loaded.state.colony.realGame, true);
 });
 
 test("boot: newer and corrupt saves block autosave and stay untouched", async () => {

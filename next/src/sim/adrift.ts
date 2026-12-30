@@ -118,6 +118,14 @@ export function applyLeap(state: SimState, targetId: ActorId, events: SimEvent[]
   const parasite = state.parasite;
   if (!parasite.adrift) return "the voice has a host";
   if (parasite.adrift.dormant) return "the voice sleeps in the ground";
+  // The window binds the leap itself, not just the per-step
+  // update: past it the voice has thinned into the ground, so
+  // a burst of same-step leap commands cannot roll past the
+  // end of the window (validate-2).
+  if (state.step - parasite.adrift.sinceStep >= windowOf(state)) {
+    enterDormant(state, events);
+    return "the voice has thinned into the ground";
+  }
   const target = findActor(state, targetId);
   if (!target) return `unknown actor ${String(targetId)}`;
   const candidate = leapCandidates(state).find((c) => c.actor === target);

@@ -54,12 +54,15 @@ function visitor(state: SimState, sites: EntityState[]): ActorState | null {
 }
 
 // Wakes into `target`: promoted to the front, a fresh mind with the
-// taint's residue, one more host. No roll, no shock.
-function wakeInto(state: SimState, target: ActorState, events: SimEvent[]): void {
+// taint's residue, one more host. No roll, no shock. A stranger
+// who just arrived is not aged by the years slept through.
+function wakeInto(
+  state: SimState, target: ActorState, events: SimEvent[], newcomer = false,
+): void {
   const fallen = hostOf(state);
   promoteActor(state, target, events);
   const slept = rollDormantYears(state.seed, state.parasite.hosts);
-  if (fallen) enterHost(state, target, fallen, false, events, slept);
+  if (fallen) enterHost(state, target, fallen, false, events, slept, newcomer);
   state.parasite.adrift = null;
   state.parasite.hosts += 1;
   earnXp(state, XP_LEAP, events);
@@ -76,21 +79,45 @@ function wardTillDawn(state: SimState, actor: ActorState, events: SimEvent[]): v
   events.push({ type: "note", actor: actor.id, text: "\"I will keep the dark off you until morning.\"" });
 }
 
+// Where a stranger surfaces with no surfacing site left: the
+// camp (lit fire, else shelter), else where the tale began.
+// Dormancy must never be a dead end (validate-2).
+function fallbackSpot(state: SimState): { x: number; y: number } {
+  const fire = state.entities.find((e) => e.kind === "campfire" && e.lit) ??
+    state.entities.find((e) => e.kind === "campfire");
+  const shelter = state.entities.find((e) => e.kind === "shelter");
+  const at = fire ?? shelter;
+  return at ? { x: at.x, y: at.y }
+    : { x: state.world.start[0] + 0.5, y: state.world.start[1] + 0.5 };
+}
+
 // Runs every step while dormant (called from sim/adrift.ts).
+// A living visitor/colonist wakes it first -- one near a
+// surfacing site if there is one, else the living person
+// nearest a site (validate-2: a stranger used to be spawned
+// over the heads of the living household). A stranger comes
+// only when nobody lives, at a site or the fallback camp.
 export function updateDormant(state: SimState, events: SimEvent[]): void {
   const adrift = state.parasite.adrift;
   const dormant = adrift?.dormant;
   if (!adrift || !dormant) return;
   if (state.step - adrift.sinceStep < DORMANT_WAKE_STEPS) return;
   const sites = surfaceSites(state);
-  const site = sites[0];
-  if (!site) return;
+  const living = livingParty(state);
+  if (living.length) {
+    const nearSite = (a: ActorState): number => sites.length
+      ? Math.min(...sites.map((site) => Math.hypot(a.x - site.x, a.y - site.y)))
+      : 0;
+    const next = visitor(state, sites) ??
+      [...living].sort((a, b) => nearSite(a) - nearSite(b) || a.id - b.id)[0] as ActorState;
+    wakeInto(state, next, events);
+    wardTillDawn(state, next, events);
+    return;
+  }
   const candidate = generateCandidate(() => nextFloat(state), state.actors.map((a) => a.name));
-  const spot = besideSpot(state, site);
+  const spot = besideSpot(state, sites[0] ?? fallbackSpot(state));
   const stranger = addCompanion(state, candidate, spot.x, spot.y, "follow", events);
-  // A full party leaves no room for a stranger: one of them wakes it.
-  const next = stranger ?? livingParty(state)[0];
-  if (!next) return;
-  wakeInto(state, next, events);
-  wardTillDawn(state, next, events);
+  if (!stranger) return; // cap with nobody living cannot happen; stay dormant
+  wakeInto(state, stranger, events, true);
+  wardTillDawn(state, stranger, events);
 }

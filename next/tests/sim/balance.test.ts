@@ -60,9 +60,14 @@ test("balance: seed 6 household 6 completes in bounded time (C-5 perf)", () => {
   const started = performance.now();
   const run = runManagerBot(6, 6, 3);
   const elapsedMs = performance.now() - started;
-  assert.equal(run.hostAlive, false);
-  assert.equal(run.hostDeathDay, 3);
-  assert.equal(run.deathCause, "dark");
-  assert.equal(run.alive, 4, `household alive ${run.alive}/6 after 3 days`);
+  // Validate-2 claim fix (a claim stands only while its holder
+  // is on that row; a failed assignment releases it): list work
+  // is no longer blocked by stale claims, so the host now
+  // survives the 3 days and 5/6 live (was: dark, day 3, 4/6).
+  // Reverting that fix alone restores the old numbers exactly.
+  assert.equal(run.hostAlive, true);
+  assert.equal(run.hostDeathDay, null);
+  assert.equal(run.deathCause, null);
+  assert.equal(run.alive, 5, `household alive ${run.alive}/6 after 3 days`);
   assert.ok(elapsedMs < 15_000, `seed 6 H6 3d took ${Math.round(elapsedMs)} ms`);
 });

@@ -24,6 +24,13 @@ export function hostOf(state: SimState): ActorState | undefined {
 }
 export { colonyBegun } from "./state.ts";
 import { colonyBegun } from "./state.ts";
+// Recruitment guard scope (validate-2 follow-up): only a real
+// game (newColonyGame / boot ensureColony / a begun colony
+// save) is guarded. startColony is the manager/test entry --
+// its fixtures recruit and roll arrivals on empty stores by
+// design, and guarding them rewrote balance trajectories.
+export const recruitmentGuarded = (state: SimState): boolean =>
+  colonyBegun(state) && state.colony.realGame === true;
 export const isHost = (state: SimState, actor: ActorState): boolean =>
   hostOf(state)?.id === actor.id;
 // Everyone living who is not the host: witnesses, mates, leap pool.
@@ -108,12 +115,14 @@ export function bedPlaces(state: SimState): number {
 }
 
 // ---- Recruitment --------------------------------------------------
-// Colony cap 6 (plan §8). Arrivals
-// thin out as the household grows and a join needs stores to
-// feed the extra mouth: hunger drains ~34/day awake+asleep and
-// a fish restores 14, so ~2.4 food/head/day -- JOIN_FOOD 3 is
-// just over a day's buffer, outlook warns under 2/head.
-export const JOIN_FOOD_PER_HEAD = 3;
+// Colony cap 6 (plan §8). Arrivals thin out as the household
+// grows and a join needs stores to feed the extra mouth. The
+// guard counts food value (eat.gain summed), not pieces: hunger
+// drains ~34/day and a fish restores 14, so 3 fish/head is
+// 42 gain/head, just over a day's buffer. Counting pieces let
+// 3 teas (gain 2) pass as a day's stores and failed 2 stews.
+export const FISH_GAIN = itemDef("fish")?.eat?.gain ?? 14;
+export const JOIN_GAIN_PER_HEAD = 3 * FISH_GAIN; // 42: 3 fish/head
 export function partyCapFor(state: SimState): number {
   return Math.min(state.colony.cap, 6);
 }
@@ -121,12 +130,21 @@ export function arrivalFactor(state: SimState): number {
   const size = livingParty(state).length;
   return [1, 1, 1, 0.6, 0.4, 0.25][Math.min(size, 5)] as number;
 }
-// Packs + storage pits (E-1: stored food is still stores).
+// Stored goods live in pits and chests alike (validate-2: chest
+// contents were invisible to stock/recruitment). One shared
+// helper so stockOf and partyFoodOf cannot drift apart again.
+const storedEntities = (state: SimState) => [
+  ...entitiesOfKind(state, "storage"), ...entitiesOfKind(state, "chest"),
+];
+export const storedCountOf = (state: SimState, item: string): number =>
+  storedEntities(state).reduce((n, e) =>
+    n + e.stored.reduce((m, s) => m + (s.item === item ? s.count : 0), 0), 0);
+// Food value in packs + pits + chests, in eat.gain units.
 export const partyFoodOf = (state: SimState): number =>
   livingParty(state).reduce((n, a) => n + Object.keys(a.inv).reduce(
-    (m, k) => m + (itemDef(k)?.eat ? countOf(a, k) : 0), 0), 0) +
-  entitiesOfKind(state, "storage").reduce((n, e) =>
-    n + e.stored.reduce((m, s) => m + (itemDef(s.item)?.eat ? s.count : 0), 0), 0);
+    (m, k) => m + (itemDef(k)?.eat?.gain ?? 0) * countOf(a, k), 0), 0) +
+  storedEntities(state).reduce((n, e) => n + e.stored.reduce(
+    (m, s) => m + (itemDef(s.item)?.eat?.gain ?? 0) * s.count, 0), 0);
 
 export interface RecruitmentOutlook {
   cap: number; size: number; slots: number; arrivalFactor: number;
@@ -141,9 +159,12 @@ export function recruitmentOutlook(state: SimState): RecruitmentOutlook {
   const slots = Math.max(0, cap - size);
   let reason = "room and stores for another";
   if (!slots) reason = "the colony is full";
-  else if (food < (size + 1) * JOIN_FOOD_PER_HEAD) {
-    reason = `stores too thin: ${food} food for ${size + 1} mouths ` +
-      `(want ${(size + 1) * JOIN_FOOD_PER_HEAD})`;
+  else if (food < (size + 1) * JOIN_GAIN_PER_HEAD) {
+    // Show the fish equivalent: gain units alone mean nothing.
+    const fish = (gain: number): string => `~${(gain / FISH_GAIN).toFixed(1)} fish`;
+    reason = `stores too thin: ${food} food value (${fish(food)}) for ` +
+      `${size + 1} mouths (want ${(size + 1) * JOIN_GAIN_PER_HEAD}, ` +
+      `${fish((size + 1) * JOIN_GAIN_PER_HEAD)})`;
   } else if (beds < size + 1) {
     reason = `no bed place for another (${beds} for ${size})`;
   }

@@ -101,7 +101,9 @@ test("save cleaning: junk cap, duplicate ids, dead claims dropped", () => {
   }, hero.id, [hero.id, mate.id]);
   assert.ok(junk);
   assert.equal(junk.cap, 6);
-  assert.deepEqual(junk.targets, { fish: 3 });
+  // Targets rebuild from rows: the saved fish target has no
+  // stock row, and the wood row's target was junk (validate-2).
+  assert.deepEqual(junk.targets, {});
   assert.equal(new Set(junk.tasks.map((t) => t.id)).size, 2);
   assert.ok(junk.nextTaskId > Math.max(...junk.tasks.map((t) => t.id)));
   assert.equal(junk.tasks[0]?.claimedBy, null);
