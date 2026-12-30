@@ -7,11 +7,14 @@ import { alertRail, kinAsk } from "../ui/colony-alerts-model.ts";
 import type { AlertGroup, KinAsk } from "../ui/colony-alerts-model.ts";
 import { EMPTY_ALERTS } from "../ui/colony-onboarding-model.ts";
 import type { ColonyAlert } from "../ui/colony-tasks-model.ts";
+import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
+import { answerRow } from "./colony-host.ts";
 
 export interface ColonyAlertsUi {
   update(state: SimState, shown: ColonyAlert[], unlocked: boolean): void;
   closeDetail(): void;
+  readonly detailOpen: boolean;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -35,6 +38,7 @@ export function createColonyAlertsUi(
   root: HTMLElement,
   notice: (text: string) => void,
   jumpTo: (x: number, y: number) => void,
+  send: (command: Command) => void = () => undefined,
 ): ColonyAlertsUi {
   // At most one detail expanded: group key | "overflow" | "kin".
   let expanded: string | null = null;
@@ -86,6 +90,8 @@ export function createColonyAlertsUi(
     };
     const jumpBtn = (alert: ColonyAlert): HTMLButtonElement => button(
       `colony-alert-jump ${alert.severity}`,
+      `${alert.kind === "residue" ? "◉ residue · "
+        : alert.kind === "belief" ? "👁 belief · " : ""}` +
       `${alert.message} Tap to look →`,
       `Alert: ${alert.message} Tap to jump camera there.`,
       () => jump(alert.x, alert.y, alert.message));
@@ -139,17 +145,33 @@ export function createColonyAlertsUi(
         ...g.alerts.map(jumpBtn),
       ])));
     } else if (expanded === "kin" && kin) {
-      nodes.push(detail(`💬 ${kin.name} asks`, [
-        button("colony-alert-jump kin", `${kin.message} Tap to look →`,
+      // Answer here, not only on the host card: same answerDaimon
+      // command (actor = hostId) the host strip sends.
+      const rows: HTMLElement[] = [
+        el("p", "colony-line", kin.message),
+        answerRow(kin.hostId, kin.host, send, notice),
+        button("colony-alert-jump kin", "Tap to look →",
           `${kin.message} Tap to jump camera there.`,
           () => jump(kin.x, kin.y, kin.message)),
-      ]));
+      ];
+      if (!kin.commandsLive) {
+        rows.push(el("p", "colony-gap",
+          "Host is not the old hero actor: answers are wired to " +
+          "hostId but the sim host takeover is not landed yet."));
+      }
+      nodes.push(detail(`💬 ${kin.name} asks`, rows));
     }
+    // Live repaint preserves the open detail's scroll.
+    const detailScroll =
+      alerts.querySelector(".colony-alert-detail")?.scrollTop ?? 0;
     alerts.replaceChildren(...nodes);
+    const openDetail = alerts.querySelector(".colony-alert-detail");
+    if (openDetail) openDetail.scrollTop = detailScroll;
   }
 
   return {
     update,
+    get detailOpen() { return expanded !== null; },
     closeDetail: () => {
       if (!expanded) return;
       expanded = null; signature = "";
