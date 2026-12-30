@@ -7,12 +7,13 @@
 
 import { ECHO_DOMAINS, bankGain } from "../rules/echo-bank.ts";
 import { STEPS_PER_OLD_TICK } from "../rules/time-scale.ts";
+import { hostOf } from "./colony-roster.ts";
 import { foldEchoFood } from "./echo-use.ts";
 import type { SimState } from "./state.ts";
 
 export function updateEchoBank(state: SimState): void {
   if (state.step === 0 || state.step % STEPS_PER_OLD_TICK !== 0) return;
-  const host = state.actors[0];
+  const host = hostOf(state); // hostId authoritative, not actors[0]
   if (!host || host.dead || state.parasite.adrift) return;
   const echo = state.parasite.echo;
   if (echo.host !== host.id) {
