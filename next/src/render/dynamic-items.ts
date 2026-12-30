@@ -99,8 +99,8 @@ export function buildDynamicItems(
     const my = plot.y + plot.h / 2;
     const p = toScreen(v, mx, my);
     const py = p.y - up(rows, Math.floor(mx), Math.floor(my));
-    if (p.x + 30 * s < vp.x || p.x - 30 * s > vp.x + vp.width ||
-        py + 16 * s < vp.y || py - 56 * s > vp.y + vp.height) continue;
+    if (p.x + 48 * s < vp.x || p.x - 40 * s > vp.x + vp.width ||
+        py + 18 * s < vp.y || py - 58 * s > vp.y + vp.height) continue;
     const band = plot.x + plot.y + plot.w - 1 + plot.h - 1;
     const behind = state.actors.some((a) => {
       if (a.dead || Math.floor(a.x) + Math.floor(a.y) >= band) return false;
@@ -110,7 +110,7 @@ export function buildDynamicItems(
     items.push({
       band,
       occlude: false,
-      rect: { x: p.x - 30 * s, y: py - 56 * s, width: 60 * s, height: 72 * s },
+      rect: { x: p.x - 34 * s, y: py - 56 * s, width: 76 * s, height: 72 * s },
       draw: () => {
         if (behind) x.globalAlpha = 0.4;
         drawHouse(x, { x: p.x, y: py }, s, backingZoom, state.parasite.era.index, plot);
@@ -163,8 +163,8 @@ export function buildDynamicItems(
     if (BUILDING_KIND_SET.has(entity.kind)) {
       const p = toScreen(v, entity.x, entity.y);
       const py = p.y - up(rows, Math.floor(entity.x), Math.floor(entity.y));
-      if (p.x + 30 * s < vp.x || p.x - 30 * s > vp.x + vp.width ||
-          py + 10 * s < vp.y || py - 34 * s > vp.y + vp.height) continue;
+      if (p.x + 40 * s < vp.x || p.x - 32 * s > vp.x + vp.width ||
+          py + 14 * s < vp.y || py - 38 * s > vp.y + vp.height) continue;
       const kind = entity.kind;
       const look = {
         hut: entity.hut, cap: entity.cap, ins: entity.ins,
@@ -185,7 +185,7 @@ export function buildDynamicItems(
           return { x: q.x, y: q.y - up(rows, Math.floor(a.x), Math.floor(a.y)) }; });
       items.push({
         band, occlude: false,
-        rect: { x: p.x - 18 * s, y: py - 20 * s, width: 36 * s, height: 28 * s },
+        rect: { x: p.x - 26 * s, y: py - 36 * s, width: 56 * s, height: 50 * s },
         draw: () => { // E-3 roof fade: see who stands behind it
           if (faded) x.globalAlpha = ROOF_FADE_ALPHA;
           drawBuilding(x, { x: p.x, y: py }, s, t, kind, look, backingZoom);
