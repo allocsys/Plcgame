@@ -42,6 +42,10 @@ export type SimEvent =
   // Exhaustion: the actor collapsed and sleeps where they stand.
   // fellAsleep is sleep by order (S2-T8); woke says why they woke.
   | { type: "collapsed"; actor: ActorId }
+  // Strain break / harmonise (rules/strain-break.ts): hooks for the
+  // host card; the note beside each explains it in the feed.
+  | { type: "strainBreak"; actor: ActorId; strain: number }
+  | { type: "harmonised"; actor: ActorId }
   | { type: "fellAsleep"; actor: ActorId }
   | { type: "woke"; actor: ActorId; reason: WakeReason }
   | { type: "actorDied"; actor: ActorId; cause: DeathCause }
