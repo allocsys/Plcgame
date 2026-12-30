@@ -1,34 +1,37 @@
 # Telchines: rework plan
 
-Status: 2026-12-29. Owner: user. RW-0 to RW-8 are built; what is left is in sections 12 and 19.
+Status: 2026-12-30. Owner: user. Colony is the default and only way to play (Joe verdict 2026-12-29); C-6 flip + C-7 trim landed, direct code deleted. Sections 1-3 below are the colony premise; sections 4-19 are the direct-play record, kept for history and superseded where they conflict with colony-plan.md. Live work is section 20.
 
 The previous plan (nudging a hero who runs himself, roadmap P0-P9, the village and the eras) is in git: `git show a1db018:plan.md`. Older code comments that cite "plan.md" section numbers refer to that version.
 
 Marks: **[D]** decided by the user. **[P]** proposal, taken as the default unless the user changes it. Numbers are first guesses for tuning.
 
-## 1. Premise
+## 1. Premise (colony, current)
 
-- **[D]** You play the hero directly, as in Don't Starve and similar games.
-- **[D]** The twist: daimones live in your head. Sometimes they take over some of your actions, thoughts and feelings.
-- **[D]** Companions stay, with their thoughts and flows.
+- **[D]** You are the daimon over a household, not a hero's hands. You set the work (task list + stock targets), pin direct orders when it matters, and watch people self-serve food, water, sleep and warmth.
+- **[D]** One colonist is your host. Daimones live in their head; takeovers steal *their* hands from the task list, and the village notices (signs, belief, gossip, host residue).
+- **[D]** Companions/colonists stay, with their thoughts, flows, needs, moods, relations and refusals. A colonist can say no and say why.
 - **[P]** The daimon is an ally with its own agenda, not a plain tempter. Saying yes should be tempting.
-- Setting stays: the early medieval village, daimones from the deep, eras instead of an ending.
+- Setting stays: the early medieval village, daimones from the deep, eras instead of an ending. Household cap 6.
 
-Why: in the old design the hero did not need the player, and the game read as a simulation.
+Why: in the old design the hero did not need the player, and the game read as a simulation; direct control then made it one person's game. Colony makes the list, the people and the host the game.
 
-## 2. Pillars
+## 2. Pillars (colony, current)
 
-1. **Your hands.** Every ordinary action is yours and answers at once.
-2. **A head that is not only yours.** Help from the daimon is real, and so is its price.
-3. **Fair loss of control.** You see it coming, you can fight it, and it is short.
-4. **People remember.** Companions react to what your body did, whoever was steering.
+1. **The list is the game.** Work is declared, not performed: priorities and stock targets, one status glyph per row.
+2. **People, not units.** Needs, moods, relations and refusals stay.
+3. **A head that is not only theirs.** The host is yours sometimes; fair loss of control still applies, now visible to the whole household.
+4. **Alerts explain.** Every failure names who, what job, what's missing.
 
-## 3. Core loop [P]
+Dropped pillar: "your hands" (direct control). Combat, dodge, sneak and the stick are deleted; night defence is roster + walls + gate + noise.
 
-- **Minute to minute:** move, gather, fight or flee, build, cook. The daimon comments and offers.
-- **Day:** prepare in daylight, hold out at night, sleep and dream.
-- **Season:** grow the household, get ready for winter, unlock a rung of technology.
-- **Life:** the hero dies or is worn out; the daimon moves to a new host; years pass.
+## 3. Core loop (colony, current)
+
+- **Minute to minute:** read the list and alerts, reprioritise, pin an order, answer the daimon's offers through the host.
+- **Day:** stock targets pull gathering/crafting/building; people self-serve needs between jobs.
+- **Night:** roster/wake presets, gate and watch, noise draws danger; alarm wakes by threshold.
+- **Season:** grow the household toward cap 6, get ready for winter, unlock a rung of technology.
+- **Life:** the host dies or is worn out; the daimon leaps to a carrier or stranger, or sleeps dormant; years pass and eras advance.
 
 ## 4. Controls [D: proper controls; details P]
 
@@ -401,7 +404,7 @@ Order: flip -> trim -> validate -> expand. One PR per step, game
 playable after each, merge on green for this programme, report each
 landing to Joe. Phone verdict still gates feel/visual calls.
 
-- [ ] **E-0 Flip + trim:** colony-plan C-6/C-7 complete; direct
+- [x] **E-0 Flip + trim:** colony-plan C-6/C-7 complete; direct
   code deleted; plan.md premise/pillars rewritten for colony.
 - [x] **E-1 Validate mechanics:** audit every mechanic's logic
   (needs, work, stock, roster, defence, noise, daimon, eras,
@@ -417,10 +420,27 @@ landing to Joe. Phone verdict still gates feel/visual calls.
   animation (people, work, night, weather, buildings, daimon
   effects). Bold over polish; reads at phone size; animations
   Always on. Check mocks before presenting; phone verdict gates.
-- [ ] **E-4 Ideas research:** search related games/designs
+- [x] **E-4 Ideas research (2026-12-30, overnight):** search related games/designs
   (colony sims, indirect control, possession/host twists), steal
   list ranked by fit; add chosen ideas to E-2/E-3 as seen fit,
   record rejected ones with reasons here.
+
+  Steal list ranked by fit (full research in the overnight report):
+  1. "Why" line + next intent per person (Wakefolk) — refusal/task-exit reason, tap portrait for job/next/blocker. S.
+  2. Anti-thrash commitment + night flee-to-armed/target spreading (Wakefolk). S.
+  3. One Omen flag per day: mark a task/stock/stranger/post; non-hosts weigh it, host near-guaranteed at cover/strain cost (Majesty flags, paid in belief not gold). M.
+  4. One Drive per person (Greedy/Curious/Devout/Cowardly/Dutiful) modifying Omen/idle/gossip/night-post, never raw skill (Majesty class AI). S-M.
+  5. Four-block day Dawn/Day/Dusk/Night chips per person, sleep-debt pips (RimWorld/ONI schedules compressed). S.
+  6. One Urgent pin household-wide above the task list, never overriding hunger/terror/night post (ONI two-layer priority). S.
+  7. Reserve floor under stock target; breaching it is an explicit gossiped event (DF/ONI stockpiles simplified). S.
+  8. Dusk noise forecast card: quiet/heard/hunted + top two sources, edit roster before dark (Wakefolk noise). S.
+  9. Vulnerability aura for the leap: frightened/exhausted/alone/believing leappable cheaply, calm+watched costly (Geist possession). M.
+  10. Carrier preview + short-reign suspicion after a leap (CK/Wildermyth succession). M.
+  11. Era Taboo: one irreversible either/or law per era (Frostpunk Book of Laws at household scale). S-M.
+  12. Smart hearth idle utility: stations advertise warmth/gossip/belief/rest, idle people score offers (The Sims). M.
+  13. Station cards (Hearth/Stores/Beds/Shrine/Night Post) as control surface, map as view (Fallout Shelter). M, UI.
+  Best first slice: 1+2+6+7+8 (legibility/trust, all S), then 3+4 (daimon's active verb).
+  Rejected: RimWorld 1-4 work grid (portrait spreadsheet), ONI 24-block/1-9 priorities (illegible), DF tile burrows (thumb painting), Majesty gold bounty economy (no currency; Omen instead), Dungeon Keeper slap/pick-up anyone (breaks one-host cover), Sims eight motives for all behaviour (fights task list; idle only), RimWorld Ideology meme tree (duplicates E-2), Frostpunk global Hope/Discontent bars (averages away per-person gossip).
 
 Rules: branches, never main; deterministic sim; files <400 lines;
 npm run check + CI green before merge; crew via crew.py bundles
