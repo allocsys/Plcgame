@@ -55,7 +55,7 @@ export type QueuedJob =
   | { kind: "rest" };
 
 export interface CompanionTask {
-  act: string; reason: string; claim: string | null;
+  act: string; reason: string; claim: string | null; colonyRow?: number;
   target: EntityId | null; x: number | null; y: number | null;
   phase: "travel" | "work"; ordered: boolean; atStep: number;
 }
@@ -220,7 +220,7 @@ export interface ColonyState {
   roster?: Record<ActorId, NightPreset>; // C-3; absent = dusk for all
   defence?: { alarmUntilStep: number; darkHits: number }; // C-5
   name?: string; firstDay?: ColonyFirstDay; // C-6 prep
-  attritionGuard?: boolean; migratedStep?: number; // C-6 prep, guard default off
+  attritionGuard?: boolean; migratedStep?: number; realGame?: boolean;
 }
 
 // Begun once first day seeded; bare createState/scenario is
