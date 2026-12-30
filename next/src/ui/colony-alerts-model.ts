@@ -22,6 +22,10 @@ export interface AlertRail {
 }
 export interface KinAsk {
   who: number; name: string; host: string;
+  // Answering rides the host command (answerDaimon, actor =
+  // hostId) exactly as on the host card; commandsLive is the
+  // host model's stub-API truth (sim bites only for hero host).
+  hostId: number; commandsLive: boolean;
   message: string; x: number; y: number;
 }
 
@@ -92,8 +96,9 @@ export function kinAsk(state: SimState): KinAsk | null {
   const asker = state.actors.find((a) => a.id === host.asking?.who);
   return {
     who: host.asking.who, name: host.asking.name, host: host.name,
+    hostId: host.hostId, commandsLive: host.commandsLive,
     message: `${host.asking.name} asks ${host.name} what is ` +
-      `happening to them — open ${host.name}'s card to answer.`,
+      `happening to them.`,
     x: asker?.x ?? 0, y: asker?.y ?? 0,
   };
 }
