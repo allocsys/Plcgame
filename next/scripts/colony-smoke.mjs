@@ -41,7 +41,10 @@ try {
     cards: document.querySelectorAll(".colony-card").length,
     direct: [".stick", ".slot-bar", ".fight-bar", ".sneak-toggle",
       ".main-action", ".hud-wheel", ".chest-panel", ".talk-panel",
-      ".pot-panel", ".daimon-button"].filter((s) => document.querySelector(s)),
+      ".pot-panel", ".daimon-button",
+      // Direct remnants: not built in colony (scenario-only).
+      ".hud-action", ".hud-party", ".hud-clock", ".hud-vitals",
+      ".hud-needs", ".hud-mind"].filter((s) => document.querySelector(s)),
     inputs: [...document.querySelectorAll(".hud-create input")]
       .map((i) => i.getAttribute("aria-label")),
   }));
