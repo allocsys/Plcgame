@@ -41,9 +41,10 @@ export function takeTaint(state: SimState, from: ActorState): void {
 export function enterHost(
   state: SimState, to: ActorState, from: ActorState, handOver: boolean, events: SimEvent[],
   slept = 0, // years the voice lay dormant first (ERA-3)
+  newcomer = false, // `to` just arrived: the years do not age them
 ): void {
   if (from.dead) leaveItems(state, from);
-  countGeneration(state, from, events, slept); // a host lost to death: a generation, and years pass (ERA)
+  countGeneration(state, from, events, slept, newcomer ? to.id : undefined);
   to.mind = startMind();
   delete state.daimon; // a new host starts at hold 10, strain 0
   delete from.growth; // perks are lost with the host
