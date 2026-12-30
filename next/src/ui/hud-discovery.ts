@@ -16,7 +16,9 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 export interface DiscoveryPanel {
   element: HTMLElement;
-  update(state: SimState): void;
+  // True while he waits for an answer, even when suppressed by
+  // another panel (panels replace, never stack: hud.ts).
+  update(state: SimState, suppressed?: boolean): boolean;
 }
 
 export function createDiscoveryPanel(
@@ -29,23 +31,36 @@ export function createDiscoveryPanel(
   root.append(panel);
   let signature = "";
   let lastKey = -1;
-  function update(state: SimState): void {
+  let present = false;
+  function update(state: SimState, suppressed = false): boolean {
     const hero = state.actors[0];
     if (!hero || hero.mind.discovery.open === null) {
-      if (signature !== "") { signature = ""; panel.hidden = true; panel.replaceChildren(); }
-      return;
+      if (signature !== "") { signature = ""; panel.replaceChildren(); }
+      present = false; panel.hidden = true;
+      return false;
     }
-    // Throttle: at most one rebuild check per sim-second (perf gate).
+    // Throttle: at most one rebuild check per sim-second (perf
+    // gate); suppression still applies on every call.
     const key = Math.floor(state.step / 20);
-    if (key === lastKey) return;
-    lastKey = key;
-    const model = discoveryModel(state);
-    const sig = model ? JSON.stringify(model) : "";
-    if (sig === signature) return;
-    signature = sig;
-    panel.replaceChildren();
-    if (!model) { panel.hidden = true; return; }
-    panel.hidden = false;
+    if (key !== lastKey) {
+      lastKey = key;
+      const model = discoveryModel(state);
+      const sig = model ? JSON.stringify(model) : "";
+      if (sig !== signature) {
+        signature = sig;
+        present = model !== null;
+        // Live repaint (hours ticking down) preserves scroll.
+        const scrollTop = panel.scrollTop;
+        panel.replaceChildren();
+        if (model) render(model);
+        panel.scrollTop = scrollTop;
+      }
+    }
+    panel.hidden = !present || suppressed;
+    return present;
+  }
+  function render(model: NonNullable<
+    ReturnType<typeof discoveryModel>>): void {
     panel.append(el("p", "hud-empty", `${model.title}. ${model.line} (${model.hoursLeft}h left)`));
     for (const option of model.options) {
       const row = el("div", "hud-row");

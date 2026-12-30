@@ -91,7 +91,10 @@ async function main(): Promise<void> {
   const saveNow = (): void => { autosave.saveNow(); };
   const colonyRef: { ui: ColonyUi | null } = { ui: null };
   const hud = createHud(hudRoot, heroId, {
+    colony: realGame,
     onSheet: (name) => { if (name) colonyRef.ui?.closePanels(); },
+    onTransientOpen: () => colonyRef.ui?.closePanels(),
+    otherPanelOpen: () => colonyRef.ui?.panelOpen ?? false,
     onCommand: (command) => {
       // The player picks the tile before anything is built.
       if (placing && command.kind === "craft" && isPlaceable(command.recipe)) {
@@ -137,7 +140,7 @@ async function main(): Promise<void> {
     },
   });
   if (loadNotice) hud.notice(loadNotice);
-  const colonyUi = realGame ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r), () => hud.openSheet(null)) : null;
+  const colonyUi = realGame ? createColonyUi(hudRoot, send, (t) => hud.notice(t), (x, y) => centreOnPoint(x, y), (r) => placing?.begin(r), () => { hud.openSheet(null); hud.refreshPanels(); }) : null;
   colonyRef.ui = colonyUi;
 
   let manual: Camera | null = null; let lastFrame: FrameInfo | null = null;

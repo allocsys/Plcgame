@@ -1,9 +1,10 @@
 // Phone HUD (plan.md 12.15, S2-T6): the world fills the screen and
-// this sits on top of it. Top day/clock/weather line with a speed
-// mark while time runs fast, compact need bars below, the current
-// action with its progress ring and a stop button above the bottom
-// bar, short messages there too, and Bag/Craft/Party/Journal/Menu in
-// thumb reach. Sheets slide up over at most 55% of the height and
+// this sits on top of it. Bag/Craft/Party/Journal/Menu in thumb
+// reach, short messages, goal corner, escape/discovery/adrift
+// panels. The direct remnants (clock/vitals/needs/mind/party
+// strip/action row) live in hud-direct.ts and are built only for
+// ?scenario= states; colony chrome replaces them. Sheets slide
+// up over at most 55% of the height and
 // close with a swipe; the world keeps running behind them -- opening
 // a sheet issues no command and pauses nothing (plan.md 2.3).
 //
@@ -16,8 +17,7 @@ import type { Command } from "../sim/commands.ts";
 import type { SimEvent } from "../sim/events.ts";
 import type { SimState } from "../sim/state.ts";
 import {
-  actionModel, clockModel, craftModel, eventMessage,
-  journalModel, needBars, pushMessage, visibleMessages,
+  craftModel, eventMessage, journalModel, pushMessage, visibleMessages,
 } from "./model.ts";
 import { renderJournal, statusLines } from "./hud-director.ts";
 import { renderMenuSheet } from "./hud-menu.ts";
@@ -27,13 +27,12 @@ import { createGoalPill } from "./hud-goal.ts";
 import { tagFeed } from "./feed-tag.ts";
 import { createToasts } from "./hud-toast.ts";
 import {
-  partyAlert, partySheetSignature, partyStripSignature, renderPartySheet, renderPartyStrip,
+  partyAlert, partySheetSignature, renderPartySheet,
 } from "./hud-party.ts";
+import { createDirectHud } from "./hud-direct.ts";
 import type { PartyView } from "./hud-party.ts";
 import { createCreationSheet } from "./hud-character.ts";
 import { createEscapePanel } from "./hud-escape.ts";
-import { createVitals } from "./hud-vitals.ts";
-import { createMindGauge } from "./hud-mind.ts";
 import { createDiscoveryPanel } from "./hud-discovery.ts";
 import { createAdriftPanel } from "./hud-adrift.ts";
 import { renderCraftSheet } from "./hud-craft.ts";
@@ -44,7 +43,6 @@ import type { CraftGroup } from "./craft-model.ts";
 import "./hud.css";
 import "./hud-rail.css";
 import "./hud-bag.css";
-import "./hud-mind.css";
 import "./hud-voice.css";
 import "./hud-party.css";
 import "./hud-craft.css";
@@ -72,6 +70,16 @@ export interface HudCallbacks {
   onCreateCharacter(household: string, name: string, voice: string): void;
   // Panels replace, never stack: a sheet opening closes colony panels.
   onSheet?(name: SheetName | null): void;
+  // Colony is the game: the direct remnants (clock, vitals, needs,
+  // mind gauge, party strip, action row) are not rendered or
+  // updated at all. They stay for ?scenario= states, where no
+  // colony chrome replaces them (adrift included).
+  colony?: boolean;
+  // Escape/discovery opening closes colony panels; while a colony
+  // panel is open they yield instead of stacking (and return when
+  // it closes, their condition permitting).
+  onTransientOpen?(): void;
+  otherPanelOpen?(): boolean;
 }
 
 export interface Hud {
@@ -79,6 +87,9 @@ export interface Hud {
   pushEvents(events: SimEvent[]): void;
   notice(text: string): void;
   openSheet(name: SheetName | null): void;
+  // Re-apply escape/discovery suppression at once (a colony panel
+  // just opened/closed), instead of waiting for the next update.
+  refreshPanels(): void;
   showCreation(): void;
   readonly sheet: SheetName | null;
   // True while a sheet is open: hero autonomy waits.
@@ -104,9 +115,6 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-const RING_R = 13;
-const RING_C = 2 * Math.PI * RING_R;
-
 export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallbacks): Hud {
   root.replaceChildren();
   let feed: string[] = [];
@@ -120,59 +128,13 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
   let lastScale = 1;
   const saveNote = "Autosaves every 30 s";
 
-  // Top line + need bars.
-  // The portrait ring is the only always-on vitals mark: a tap opens
-  // the labelled bars.
-  const needs = el("div", "hud-needs");
-  needs.addEventListener("click", () => needs.classList.remove("open"));
-  const vitals = createVitals(() => needs.classList.toggle("open"));
-  const top = el("div", "hud-top");
-  const clock = el("div", "hud-clock");
-  const mind = createMindGauge((line) => { feed = pushMessage(feed, line); });
-  top.append(vitals.element, clock, mind.element);
-  const barFills = new Map<string, HTMLElement>();
-  const barRows = new Map<string, HTMLElement>();
-  for (const bar of needBars({ hunger: 0, thirst: 0, warmth: 0, energy: 0, hp: 0, maxHp: 1 })) {
-    const row = el("div", "hud-need");
-    row.title = bar.label;
-    const label = el("span", "hud-need-label", bar.label);
-    const track = el("span", "hud-need-track");
-    const fill = el("span", "hud-need-fill");
-    track.append(fill);
-    row.append(label, track);
-    needs.append(row);
-    barFills.set(bar.id, fill);
-    barRows.set(bar.id, row);
-  }
-
-  // Party strip on the left edge, under the need bars (12.15).
-  const partyStrip = el("div", "hud-party");
-  partyStrip.hidden = true;
-
-  // Messages + current action above the bottom bar.
+  const colony = cb.colony === true;
   const toasts = createToasts();
-  const actionRow = el("div", "hud-action");
-  const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  ring.setAttribute("class", "hud-ring");
-  ring.setAttribute("viewBox", "0 0 32 32");
-  const ringBg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  const ringFg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  for (const circle of [ringBg, ringFg]) {
-    circle.setAttribute("cx", "16");
-    circle.setAttribute("cy", "16");
-    circle.setAttribute("r", String(RING_R));
-  }
-  ringBg.setAttribute("class", "hud-ring-bg");
-  ringFg.setAttribute("class", "hud-ring-fg");
-  ringFg.style.strokeDasharray = String(RING_C);
-  ringFg.style.strokeDashoffset = String(RING_C);
-  ring.append(ringBg, ringFg);
-  const actionLabel = el("span", "hud-action-label");
-  const stopButton = el("button", "hud-pill hud-stop", "Stop");
-  stopButton.type = "button";
-  stopButton.addEventListener("click", () =>
-    cb.onCommand({ kind: "stop", actor: heroId() }));
-  actionRow.append(ring, actionLabel, stopButton);
+  // Direct remnants: not built (hence not rendered/updated) in
+  // colony; scenario states keep them (see hud-direct.ts).
+  const direct = colony ? null : createDirectHud(heroId, cb.onCommand,
+    () => openSheet("party"),
+    (line) => { feed = pushMessage(feed, line); });
 
   // Sheet + bottom bar.
   const sheetEl = el("section", "hud-sheet");
@@ -199,23 +161,29 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
 
   const goalPill = createGoalPill();
   const cues = createCues({
-    tab: (tone, name = "voice") => tabs.pulse(name, tone), eye: () => mind.pulse(),
+    tab: (tone, name = "voice") => tabs.pulse(name, tone),
+    eye: () => direct?.pulseMind(),
     say: (line) => { feed = pushMessage(feed, line); },
   });
   const escapePanel = createEscapePanel(heroId, cb.onCommand);
   const discovery = createDiscoveryPanel(heroId, cb.onCommand);
   const adrift = createAdriftPanel(cb.onCommand);
   const creation = createCreationSheet(cb.onCreateCharacter);
-  root.append(top, goalPill.element, needs, partyStrip, escapePanel.element, discovery.element, adrift.element, toasts.element, 
-    actionRow, sheetEl, tabs.element, creation.element);
+  root.append(...(direct?.elements ?? []),
+    goalPill.element, escapePanel.element, discovery.element,
+    adrift.element, toasts.element, sheetEl, tabs.element,
+    creation.element);
 
+  let sheetScrollReset = true;
   function openSheet(name: SheetName | null): void {
+    if (name !== sheet) sheetScrollReset = true;
     sheet = name;
     root.dataset.sheet = name ?? "";
     sheetSignature = "";
     sheetEl.hidden = name === null;
     cb.onSheet?.(name);
     tabs.setActive(name);
+    refreshPanels();
     if (name === "menu") menuNonce += 1;
     if (name !== null) {
       const label = SHEETS.find((s) => s.name === name)?.label ?? name;
@@ -251,6 +219,10 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       ? sheetBody.querySelector<HTMLInputElement>("input.hud-seed") : null;
     const sayDraft = sayInput?.value ?? "";
     const sayFocused = sayInput !== null && document.activeElement === sayInput;
+    // Live repaint preserves scroll (same sheet); a sheet switch
+    // starts at the top. No pause: the world keeps running.
+    const scrollTop = sheetScrollReset ? 0 : sheetBody.scrollTop;
+    sheetScrollReset = false;
     sheetBody.replaceChildren();
     if (sheet === "bag") {
       renderBagSheet(sheetBody, bagLoreModel(state, hero), bagView, heroId(), cb.onCommand, (tab) => {
@@ -286,72 +258,43 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
         if (lastState) renderSheet(lastState);
       });
     }
+    sheetBody.scrollTop = Math.min(scrollTop,
+      Math.max(0, sheetBody.scrollHeight - sheetBody.clientHeight));
   }
 
-  let clockText = "";
-  let partyText = "";
-  let actionText = "";
-  // Rendered-value caches: update() writes DOM only on change, so a
-  // steady HUD costs no style/layout work between frames (perf gate).
-  const barCache = new Map<string, string>();
-  let ringCache = -1;
+  let transientWas = false;
+  function refreshPanels(): void {
+    if (!lastState) return;
+    const suppressed = sheet !== null || (cb.otherPanelOpen?.() ?? false);
+    const disc = discovery.update(lastState, suppressed);
+    escapePanel.update(lastState, suppressed || disc);
+  }
   function update(state: SimState, timeScale: number): void {
     lastState = state;
     lastScale = timeScale;
-    const hero = state.actors[0];
-    const model = clockModel(state.step, timeScale, state.seed);
-    const text = `Day ${model.day} · ${model.time} · ${model.weather}` +
-      (model.speedMark ? ` · ${model.speedMark}` : "");
-    if (text !== clockText) {
-      clockText = text;
-      clock.textContent = text;
-      clock.classList.toggle("fast", model.speedMark !== null);
-    }
-    if (hero) {
-      const bars = needBars(hero.needs);
-      vitals.set(bars);
-      mind.set(hero.mind.strain, hero.mind.suspicion);
-      mind.setFocus(state.parasite.focus, state.parasite.level);
-      for (const bar of bars) {
-        const rendered = `${Math.round(bar.value)}|${bar.state}`;
-        if (barCache.get(bar.id) === rendered) continue;
-        barCache.set(bar.id, rendered);
-        const fill = barFills.get(bar.id);
-        const row = barRows.get(bar.id);
-        if (fill) fill.style.width = `${Math.round(bar.value)}%`;
-        if (row) row.dataset.state = bar.state;
-      }
-      const action = actionModel(hero);
-      const label = action?.label ?? "";
-      const actionKey = `${label}|${action?.canStop}|${action?.sleeping}|${hero.asleep}|${hero.dead}`;
-      if (actionKey !== actionText) {
-        actionText = actionKey;
-        actionLabel.textContent = label;
-        actionLabel.title = label;
-        actionRow.classList.toggle("idle", action === null);
-        ring.style.visibility = action?.progress != null ? "visible" : "hidden";
-        stopButton.hidden = !(action?.canStop);
-        stopButton.textContent = action?.sleeping ? "Wake" : "Stop";
-      }
-      if (action?.progress != null && Math.abs(action.progress - ringCache) > 0.005) {
-        ringCache = action.progress;
-        ring.style.visibility = "visible";
-        ringFg.style.strokeDashoffset = String(RING_C * (1 - action.progress));
-      }
-    }
-    const partySig = partyStripSignature(state);
-    if (partySig !== partyText) {
-      partyText = partySig;
-      renderPartyStrip(partyStrip, state, () => openSheet("party"));
-    }
+    direct?.update(state, timeScale);
     toasts.show(visibleMessages(feed));
-    escapePanel.update(state);
-    discovery.update(state);
+    // Escape/discovery in the sheet slot (<=55dvh): discovery (the
+    // urgent prompt) beats the barge panel; either opening closes
+    // sheet + colony panels, and either yields while one of those
+    // is open afterwards, returning when it closes.
+    const suppressed = sheet !== null || (cb.otherPanelOpen?.() ?? false);
+    const disc = discovery.update(state, suppressed);
+    const esc = escapePanel.update(state, suppressed || disc);
+    const transient = disc || esc;
+    if (transient && !transientWas && suppressed) {
+      if (sheet) openSheet(null);
+      cb.onTransientOpen?.();
+      discovery.update(state, false);
+      escapePanel.update(state, disc);
+    }
+    transientWas = transient;
     adrift.update(state);
     tabs.setBadge("party", partyAlert(state));
     cues.update(state, feed.at(-1)), goalPill.update(state);
     if (sheet) renderSheet(state);
   }
+
 
   return {
     update,
@@ -367,6 +310,7 @@ export function createHud(root: HTMLElement, heroId: () => number, cb: HudCallba
       if (lastState) update(lastState, lastScale);
     },
     openSheet,
+    refreshPanels,
     showCreation() { creation.show(); },
     get sheet() { return sheet; },
     get menuOpen() { return sheet !== null; },

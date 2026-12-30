@@ -10,7 +10,9 @@ import { nightPresetOf, rosterPhase } from "../sim/colony-night.ts";
 import { taskLabel } from "../sim/party-ai.ts";
 import type { ActorState, SimState } from "../sim/state.ts";
 import { actorColour } from "./party-model.ts";
-import { hostModel, isHost, signChip } from "./colony-host-model.ts";
+import {
+  hostModel, isHost, residueChip, signChip,
+} from "./colony-host-model.ts";
 import { gateOpen } from "./colony-defence-model.ts";
 import { FRIEND_BOND } from "../rules/daimon.ts";
 import { itemDef } from "../rules/items.ts";
@@ -57,6 +59,8 @@ export interface PersonCard {
   mood: string; host: boolean; warning: boolean; doing: string;
   // C-4 host state, host card only: takeover / offer / signs.
   taken: boolean; offer: boolean; signs: string | null;
+  // Former host still carrying the voice's residue: "◉ 8".
+  residue: string | null;
   // C-5: on watch right now (roster phase watch, awake).
   watch: boolean;
 }
@@ -77,7 +81,8 @@ export function personCards(state: SimState): PersonCard[] {
         doing: mine && host?.slip ? host.slip.label
           : watch ? `on watch — ${doingOf(a)}` : doingOf(a),
         taken: mine && !!host?.slip, offer: mine && !!host?.offer,
-        signs: mine ? signChip(host) : null, watch,
+        signs: mine ? signChip(host) : null,
+        residue: residueChip(a, state.step)?.label ?? null, watch,
       };
     });
 }
@@ -184,6 +189,7 @@ export function personInspector(state: SimState, id: number): Inspector | null {
   const host = isHost(state, a.id);
   const queue = a.queue.map((j) =>
     j.kind === "rest" ? "rest" : j.kind === "go" ? "walk" : taskLabel(j.action));
+  const residue = residueChip(a, state.step);
   const carry = Object.entries(a.inv).filter(([, n]) => n > 0)
     .map(([k, n]) => `${itemDef(k)?.name ?? k} ×${n}`);
   const inCap = state.actors.filter(
@@ -210,6 +216,7 @@ export function personInspector(state: SimState, id: number): Inspector | null {
       low: a.needs[k] < LOW,
     })),
     pills: [
+      ...(residue ? [residue.pill] : []),
       `🎒 ${carry.join(" · ") || "empty"}`,
       ...(queue.length ? [`⏳ ${queue.join(", ")}`] : []),
       `stance ${a.stance}`,

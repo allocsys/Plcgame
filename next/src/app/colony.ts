@@ -2,17 +2,17 @@
 // one compact inspector sheet (replaces, ≤55dvh), task list +
 // alerts. Inspector pins are real rows via pinColonyOrder.
 import { pinColonyOrder } from "../sim/colony.ts";
-import { nightPresetOf, setNightPreset } from "../sim/colony-night.ts";
+import { nightPresetOf } from "../sim/colony-night.ts";
+import { hostPanel, rosterPicker } from "./colony-host.ts";
 import type { Command } from "../sim/commands.ts";
 import type { SimState } from "../sim/state.ts";
 import { clockModel } from "../ui/model.ts";
 import { hostModel } from "../ui/colony-host-model.ts";
-import type { HostModel } from "../ui/colony-host-model.ts";
 import {
   inspectorFor, personCards, pinAssignee,
 } from "../ui/colony-model.ts";
 import type { ColonySelection, InspectorVerb } from "../ui/colony-model.ts";
-import { ROSTER_PRESETS, alertBoard, taskRows } from "../ui/colony-tasks-model.ts";
+import { alertBoard, taskRows } from "../ui/colony-tasks-model.ts";
 import {
   dawnSummary, nightSnapshot, type DawnSummary, type NightSnapshot,
 } from "../ui/colony-defence-model.ts";
@@ -27,6 +27,8 @@ export interface ColonyUi {
   select(sel: ColonySelection | null): void;
   openTasks(): void;
   closePanels(): void;
+  // Inspector, Work or alert detail up: escape/discovery yield.
+  readonly panelOpen: boolean;
   readonly selection: ColonySelection | null;
   readonly speed: ColonySpeed;
 }
@@ -53,7 +55,7 @@ export function createColonyUi(
   let speed: ColonySpeed = 1;
   let lastState: SimState | null = null;
   const tasks = createColonyTasksUi(root, notice, jumpTo, onPlace,
-    () => { select(null); onOpenPanel(); });
+    () => { select(null); onOpenPanel(); }, send);
   // C-5 dawn card: snapshot at nightfall, summary at dawn.
   let nightSnap: NightSnapshot | null = null;
   let dawn: DawnSummary | null = null;
@@ -136,104 +138,8 @@ export function createColonyUi(
     if (lastState) update(lastState);
   }
 
-  // C-4 host voice: offer/resist/answer, actor = colony.hostId.
-  function hostPanel(host: HostModel): HTMLElement | null {
-    // Voice strip is special: violet, compact, relevant only --
-    // offer, takeover, a question, or a witness about to ask.
-    const relevant = host.offer || host.slip || host.asking ||
-      host.witnesses.some((w) => w.willAsk);
-    if (!relevant) return null;
-    const panel = el("div", `colony-host${host.slip ? " taken" : ""}`);
-    if (host.line) panel.append(el("p", "colony-host-line", host.line));
-    if (host.offer) {
-      const take = el("button", "colony-host-act", host.offer.label);
-      take.type = "button";
-      take.style.setProperty("--ring", `${Math.round(host.offer.share * 360)}deg`);
-      take.addEventListener("click", () => {
-        send({ kind: "accept", actor: host.hostId });
-        notice(`${host.name} takes it.`);
-      });
-      panel.append(take);
-    }
-    if (host.slip) {
-      const resist = el("button", "colony-host-act resist",
-        host.slip.resisting ? "Resisting…" : "Hold to resist");
-      resist.type = "button";
-      resist.style.setProperty("--ring", `${Math.round(host.slip.ring * 360)}deg`);
-      const hold = (on: boolean): void =>
-        send({ kind: "resist", actor: host.hostId, held: on });
-      resist.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        resist.setPointerCapture(e.pointerId);
-        hold(true);
-      });
-      for (const type of ["pointerup", "pointercancel"]) {
-        resist.addEventListener(type, () => hold(false));
-      }
-      panel.append(resist);
-    }
-    if (host.witnesses.some((w) => w.willAsk || w.told)) {
-      const chips = el("div", "colony-witnesses");
-      chips.setAttribute("aria-label", "Witness signs");
-      for (const w of host.witnesses.filter((x) => x.willAsk || x.told)) {
-        const chip = el("span",
-          `colony-witness${w.willAsk ? " ask" : ""}`,
-          `${w.name} ◉${w.signs} · ${w.stance}` +
-          `${w.told ? " · told" : ""}` +
-          `${w.willAsk ? " · will ask" : ""}`);
-        chip.title = `Belief: ${w.mundane} mundane, ${w.uncanny} uncanny`;
-        chips.append(chip);
-      }
-      panel.append(chips);
-    }
-    if (host.asking) {
-      panel.append(el("p", "colony-host-ask",
-        `${host.asking.name} asks ${host.name} what is happening to them.`));
-      const answers = el("div", "colony-verbs");
-      for (const [answer, label] of [["truth", "Tell the truth"],
-        ["lie", "Make something up"], ["silence", "Say nothing"]] as const) {
-        const b = el("button", "colony-verb", label);
-        b.type = "button";
-        b.addEventListener("click", () => {
-          send({ kind: "answerDaimon", actor: host.hostId, answer });
-          notice(`${host.name} answers through the voice.`);
-        });
-        answers.append(b);
-      }
-      panel.append(answers);
-    }
-    if (!host.commandsLive) {
-      panel.append(el("p", "colony-gap",
-        "Host is not the old hero actor: offer/resist/answer are " +
-        "wired to hostId but the sim host takeover is not landed yet."));
-    }
-    return panel;
-  }
-
-  function rosterPicker(state: SimState, actorId: number): HTMLElement {
-    const wrap = el("div", "colony-roster-picker");
-    wrap.setAttribute("aria-label", "Night roster");
-    wrap.append(el("span", "colony-roster-label", "☾"));
-    const current = nightPresetOf(state, actorId);
-    for (const preset of ROSTER_PRESETS) {
-      const pick = el("button",
-        `colony-pick${current === preset.id ? " active" : ""}`, preset.label);
-      pick.type = "button";
-      pick.title = preset.hint;
-      pick.setAttribute("aria-pressed", String(current === preset.id));
-      pick.addEventListener("click", () => {
-        if (setNightPreset(state, actorId, preset.id)) {
-          notice(`Night roster: ${preset.label.toLowerCase()}.`);
-          signature = "";
-          update(state);
-        }
-      });
-      wrap.append(pick);
-    }
-    return wrap;
-  }
-
   let signature = "";
+  let sheetSelKey = "";
   function update(state: SimState): void {
     lastState = state;
     onboard.update(state);
@@ -272,6 +178,7 @@ export function createColonyUi(
     if (next === signature) return;
     signature = next;
 
+    const cardsLeft = cards.scrollLeft;
     cards.replaceChildren(...cardModel.map((card) => {
       const button = el("button",
         `colony-card${card.warning ? " warning" : ""}` +
@@ -285,7 +192,8 @@ export function createColonyUi(
         `${card.taken ? ", taken over" : ""}${card.offer ? ", daimon offer" : ""}` +
         `${card.watch ? ", on watch" : ""}` +
         `, ${card.doing}, mood ${card.mood}` +
-        `${card.signs ? `, witness signs ${card.signs}` : ""}`);
+        `${card.signs ? `, witness signs ${card.signs}` : ""}` +
+        `${card.residue ? `, voice residue ${card.residue}` : ""}`);
       const dot = el("span", "colony-dot");
       dot.style.background = card.colour;
       const mood = el("span", "colony-mood",
@@ -295,9 +203,15 @@ export function createColonyUi(
         el("span", "colony-card-name", card.host ? `${card.name} ★` : card.name),
         el("span", "colony-glyph", card.glyph), mood);
       if (card.signs) button.append(el("span", "colony-signs", card.signs));
+      else if (card.residue) {
+        const chip = el("span", "colony-signs residue", card.residue);
+        chip.title = "Still carries the voice's residue";
+        button.append(chip);
+      }
       button.addEventListener("click", () => select({ kind: "person", id: card.id }));
       return button;
     }));
+    cards.scrollLeft = cardsLeft;
 
     sheet.hidden = !inspector;
     if (!inspector) return;
@@ -325,9 +239,10 @@ export function createColonyUi(
     body.push(...inspector.lines.map((line) => el("p", "colony-line", line)));
     if (selection?.kind === "person") {
       const voice = host && host.hostId === selection.id
-        ? hostPanel(host) : null;
+        ? hostPanel(host, send, notice) : null;
       if (voice) body.push(voice);
-      body.push(rosterPicker(state, selection.id));
+      body.push(rosterPicker(state, selection.id, notice,
+        () => { signature = ""; update(state); }));
     }
     const mine = selection?.kind === "person"
       ? pinned.filter((r) => r.pinnedTo ===
@@ -354,7 +269,14 @@ export function createColonyUi(
       body.push(verbs);
     }
     if (inspector.gap) body.push(el("p", "colony-gap", inspector.gap));
+    // Live repaint preserves scroll for the same selection; a new
+    // selection starts at the top. No pause.
+    const selKey = selection ? `${selection.kind}:${selection.id}` : "";
+    const scrollTop = selKey === sheetSelKey ? sheetBody.scrollTop : 0;
+    sheetSelKey = selKey;
     sheetBody.replaceChildren(...body);
+    sheetBody.scrollTop = Math.min(scrollTop,
+      Math.max(0, sheetBody.scrollHeight - sheetBody.clientHeight));
   }
 
   function select(sel: ColonySelection | null): void {
@@ -366,6 +288,9 @@ export function createColonyUi(
 
   return { update, select, openTasks: () => tasks.open(),
     closePanels: () => { tasks.close(); select(null); },
+    get panelOpen() {
+      return selection !== null || tasks.isOpen || tasks.detailOpen;
+    },
     get selection() { return selection; },
     get speed() { return held && speed === 3 ? 1 : speed; } };
 }

@@ -18,7 +18,9 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 export interface EscapePanel {
   element: HTMLElement;
-  update(state: SimState): void;
+  // True while the launch condition holds, even when suppressed
+  // by another panel (panels replace, never stack: hud.ts).
+  update(state: SimState, suppressed?: boolean): boolean;
 }
 
 // The barge panel: shown while the host stands at the barge.
@@ -32,20 +34,31 @@ export function createEscapePanel(
   root.append(panel);
   let signature = "";
   let lastKey = "";
-  function update(state: SimState): void {
-    if (!state.actors[0]) return;
-    // Throttle: look again at most once a sim-second (perf gate).
+  let present = false;
+  function update(state: SimState, suppressed = false): boolean {
+    if (!state.actors[0]) { present = false; panel.hidden = true; return false; }
+    // Throttle: look again at most once a sim-second (perf gate);
+    // suppression still applies on every call.
     const key = [Math.floor(state.step / 20), state.trip?.atForge,
       state.entities.some((e) => e.kind === "raft")].join("|");
-    if (key === lastKey) return;
-    lastKey = key;
-    const launch = escapeModel(state).launch;
-    const sig = JSON.stringify(launch);
-    if (sig === signature) return;
-    signature = sig;
-    panel.replaceChildren();
-    panel.hidden = !launch;
-    if (!launch) return;
+    if (key !== lastKey) {
+      lastKey = key;
+      const launch = escapeModel(state).launch;
+      const sig = JSON.stringify(launch);
+      if (sig !== signature) {
+        signature = sig;
+        present = launch !== null;
+        const scrollTop = panel.scrollTop;
+        panel.replaceChildren();
+        if (launch) render(launch);
+        panel.scrollTop = scrollTop;
+      }
+    }
+    panel.hidden = !present || suppressed;
+    return present;
+  }
+  function render(launch: NonNullable<
+    ReturnType<typeof escapeModel>["launch"]>): void {
     panel.append(el("p", "hud-empty",
       `Barge ready: odds ~${Math.round(launch.odds * 100)}%, ${launch.supplies} supplies to pack. ` +
       "The whole household goes. A bad crossing costs cargo and health."));

@@ -43,6 +43,7 @@ export function createAdriftPanel(onCommand: (command: Command) => void): Adrift
     const sig = model ? JSON.stringify(model) : "";
     if (sig === signature) return;
     signature = sig;
+    const scrollTop = panel.scrollTop;
     panel.replaceChildren();
     if (!model) { panel.hidden = true; return; }
     panel.hidden = false;
@@ -72,6 +73,7 @@ export function createAdriftPanel(onCommand: (command: Command) => void): Adrift
         return send;
       });
     }
+    panel.scrollTop = scrollTop;
   }
   return { element: root, update };
 }

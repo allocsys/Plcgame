@@ -1,13 +1,9 @@
 /* Colony chrome (colony-plan.md §3): speed + clock top centre,
-   person cards bottom, inspector sheet ≤55dvh. Direct UI was
-   deleted in C-7; the hides below cover HUD pieces the colony
-   chrome replaces (action row, party strip, clock, vitals). */
-body.colony .hud-action, body.colony .hud-party, body.colony .hud-clock,
-body.colony .hud-vitals, body.colony .hud-needs, body.colony .hud-mind { display: none !important; }
+   person cards bottom, inspector ≤55dvh. Direct remnants are
+   not built in colony (ui/hud-direct.ts), so no CSS hides. */
 body.colony .hud-messages { top: auto; bottom: calc(env(safe-area-inset-bottom) + 132px); z-index: 5; pointer-events: none; }
-/* Panels replace, never stack: while a sheet/inspector/tasks/dawn/
-   opening/naming panel is up, the ambient zones (alerts, goal,
-   toasts) yield instead of sliding underneath it. */
+/* Panels replace, never stack: ambient zones (alerts, goal,
+   toasts) yield while a real panel is up. */
 body.colony:has(.colony-inspector:not([hidden])) .hud-messages,
 body.colony:has(.colony-tasks:not([hidden])) .hud-messages,
 body.colony:has(.colony-dawn:not([hidden])) .colony-alerts,
@@ -22,6 +18,11 @@ body.colony:has(.colony-inspector:not([hidden])) .colony-alert-detail,
 body.colony:has(.colony-tasks:not([hidden])) .colony-alert-detail,
 body.colony:has(.hud-sheet:not([hidden])) .colony-alert-detail { display: none; }
 body.colony:has(.colony-tasks:not([hidden])) .colony-alerts { display: none; }
+/* Escape/discovery panel (sheet slot, ≤55dvh): ambient zones
+   yield while it is up; hud.ts closes/yields the real panels. */
+body.colony:has(.hud-escape-panel:not([hidden])) .hud-messages,
+body.colony:has(.hud-escape-panel:not([hidden])) .colony-alerts,
+body.colony:has(.hud-escape-panel:not([hidden])) .hud-corner { display: none; }
 /* Adrift: host dead — colony chrome yields to the host-pick panel. */
 body.adrift .colony-bar, body.adrift .colony-cards,
 body.adrift .colony-alerts, body.adrift .colony-tasks-tab,
@@ -107,9 +108,7 @@ body.adrift .hud-corner { display: none !important; }
 .colony-verb { position: relative; min-height: 36px; max-width: 100%; padding: 0 11px; border-radius: 99px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid rgb(232 176 74 / 0.55); background: rgb(232 176 74 / 0.12); color: var(--ink); font: 700 13px var(--ui); touch-action: manipulation; }
 .colony-verb::after { content: ""; position: absolute; inset: -4px 0; }
 .colony-verb.clear { border-color: rgb(224 90 74 / 0.6); background: rgb(224 90 74 / 0.1); color: #ff9a8a; }
-
-/* Alert icons v2: 44px kind-group rail top-left under the clock
-   bar, centre stays clear at 320px; one detail panel beside it. */
+/* Alert icons v2: 44px rail top-left, centre clear at 320px. */
 .colony-alerts {
   position: fixed; z-index: 6;
   top: calc(env(safe-area-inset-top) + 64px);
@@ -267,7 +266,6 @@ body.adrift .hud-corner { display: none !important; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .colony-cover { color: var(--lamp); font-weight: 700; white-space: nowrap; }
-
 /* Colony C-4: danger speed-hold, host takeover/offer, roster. */
 .colony-bar.held { border-color: rgb(224 90 74 / 0.8); }
 .colony-speed:disabled { opacity: 0.4; }
@@ -307,6 +305,12 @@ body.adrift .hud-corner { display: none !important; }
   grid-area: signs; justify-self: end; padding: 0 7px;
   border-radius: 99px; background: rgb(176 110 232 / 0.25);
   color: #ecd9ff; font-size: 11px; font-weight: 800;
+  white-space: nowrap;
+}
+/* Former-host residue chip: dashed, fading hangover not signs. */
+.colony-signs.residue {
+  background: rgb(176 110 232 / 0.12);
+  border: 1px dashed rgb(176 110 232 / 0.65);
 }
 .colony-host {
   margin: 2px 0 6px; padding: 7px 10px; border-radius: 14px;
@@ -355,8 +359,7 @@ body.adrift .hud-corner { display: none !important; }
 .colony-pick.active {
   background: var(--lamp); border-color: var(--lamp); color: #241a05;
 }
-
-/* Colony C-6 prep: onboarding card/hints, locked panels, empties. */
+/* Onboarding card/hints, locked panels, empties. */
 .colony-onboard {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
   width: min(92vw, 380px); padding: 16px; border-radius: 18px;
