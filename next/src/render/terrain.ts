@@ -1,19 +1,18 @@
-// Terrain painter, ported from the old view/iso/terrain.js (S1-T6): trees
-// and tile detail, one tile (side faces, top diamond, detail) and every
-// tile back to front. Deterministic for a given time t in seconds (sway and
-// shimmer); the static-layer cache paints at t=0 with mode "static", which
-// skips the water sparkle that is repainted per frame over the blit.
+// Terrain painter (S1-T6): trees and tile detail, back to front.
+// Deterministic in t; the static cache paints t=0 "static", skipping
+// the water sparkle repainted per frame over the blit.
 import { paintGround } from "./ground-marks.ts";
 import type { Grove } from "./grove.ts";
 import { BERRY_COUNT, treeSpotCount } from "./grove.ts";
 import type { IsoView, Point } from "./iso.ts";
 import { TW, diamond, order, pick, toScreen } from "./iso.ts";
 import type { Ctx } from "./paint.ts";
-import { codeAt, ell, j2, jitter, line, lookOf, poly, shade, sparkleColor, up } from "./paint.ts";
+import { codeAt, ell, j2, jitter, line, lookOf, poly, polys, shade, sparkleColor, up } from "./paint.ts";
+import { sunShadow } from "./sunlight.ts";
 
 // A pine: trunk, three layered skirts, a lit edge. Sway leans the crown.
 function pine(x: Ctx, cx: number, by: number, s: number, jt: number, sway: number): void {
-  ell(x, cx, by + s, 6 * s, 2 * s, "rgba(0,0,0,.22)");
+  sunShadow(x, cx, by + s, s, 6, 2, 0.24, 9);
   poly(x, [{ x: cx - 0.8 * s, y: by }, { x: cx + 0.8 * s, y: by }, { x: cx + 0.5 * s, y: by - 3.4 * s }, { x: cx - 0.5 * s, y: by - 3.4 * s }], "#5a3d26");
   const h = (13 + jt * 5) * s;
   const lean = sway * s;
@@ -28,7 +27,7 @@ function pine(x: Ctx, cx: number, by: number, s: number, jt: number, sway: numbe
 
 // A round-canopy tree: trunk and three overlapping blobs with a highlight.
 function leafy(x: Ctx, cx: number, by: number, s: number, jt: number, sway: number): void {
-  ell(x, cx, by + s, 6 * s, 2 * s, "rgba(0,0,0,.22)");
+  sunShadow(x, cx, by + s, s, 6, 2, 0.24, 7);
   poly(x, [{ x: cx - 0.9 * s, y: by }, { x: cx + 0.9 * s, y: by }, { x: cx + 0.4 * s, y: by - 5 * s }, { x: cx - 0.4 * s, y: by - 5 * s }], "#6b4a2e");
   const r = (5.4 + jt * 1.6) * s;
   const cy = by - 8.6 * s;
@@ -41,7 +40,7 @@ function leafy(x: Ctx, cx: number, by: number, s: number, jt: number, sway: numb
 
 // A palm for the shore: curved trunk and drooping fronds that sway.
 function palm(x: Ctx, cx: number, by: number, s: number, jt: number, sway: number): void {
-  ell(x, cx, by + s, 6 * s, 2 * s, "rgba(0,0,0,.22)");
+  sunShadow(x, cx, by + s, s, 6, 2, 0.22, 11);
   const lean = (2 + jt * 2.4) * s;
   const topX = cx + lean;
   const topY = by - 15 * s;
@@ -56,11 +55,9 @@ function palm(x: Ctx, cx: number, by: number, s: number, jt: number, sway: numbe
   ell(x, topX + 1.2 * s, topY + 1.6 * s, 1.2 * s, 1.2 * s, "#7a5636");
 }
 
-// A berry bush, a mushroom cluster, a fallen log: the small stuff that
-// makes a tile its own place.
-// berries: how many of its five berries are still on (WORLD-3).
+// Berry bush (berries: how many of five are still on, WORLD-3).
 function bush(x: Ctx, cx: number, by: number, s: number, jt: number, berries = BERRY_COUNT): void {
-  ell(x, cx, by + 0.6 * s, 5 * s, 1.8 * s, "rgba(0,0,0,.2)");
+  sunShadow(x, cx, by + 0.6 * s, s, 5, 1.8, 0.2, 2);
   ell(x, cx - 2.4 * s, by - 2 * s, 3.2 * s, 2.6 * s, shade("#2c6038", 0.92 + jt * 0.2));
   ell(x, cx + 2.4 * s, by - 2 * s, 3.2 * s, 2.6 * s, shade("#33703f", 0.92 + jt * 0.2));
   ell(x, cx, by - 3.6 * s, 3.6 * s, 3 * s, shade("#3d7f47", 0.92 + jt * 0.2));
@@ -80,7 +77,7 @@ function mushrooms(x: Ctx, cx: number, by: number, s: number, jt: number): void 
 }
 
 function log(x: Ctx, cx: number, by: number, s: number, jt: number): void {
-  ell(x, cx, by + 0.8 * s, 8 * s, 2.2 * s, "rgba(0,0,0,.22)");
+  sunShadow(x, cx, by + 0.8 * s, s, 8, 2.2, 0.22, 1);
   poly(x, [{ x: cx - 7.4 * s, y: by - 0.6 * s }, { x: cx + 6.4 * s, y: by - 2.4 * s }, { x: cx + 6.4 * s, y: by + 0.8 * s }, { x: cx - 7.4 * s, y: by + 2.4 * s }], "#6b4a2e");
   poly(x, [{ x: cx - 7.4 * s, y: by - 0.6 * s }, { x: cx + 6.4 * s, y: by - 2.4 * s }, { x: cx + 6.4 * s, y: by - 1.2 * s }, { x: cx - 7.4 * s, y: by + 0.6 * s }], "#7d5836");
   ell(x, cx + 6.4 * s, by - 0.8 * s, 1.5 * s, 1.7 * s, "#c9a86a");
@@ -88,8 +85,7 @@ function log(x: Ctx, cx: number, by: number, s: number, jt: number): void {
   if (jt > 0.5) ell(x, cx - 2 * s, by - 1.8 * s, 2.6 * s, 0.9 * s, "rgba(90,140,80,.65)"); // moss
 }
 
-// Moving sparkle on a water tile, repainted per frame over the static blit
-// (old view/iso/water.js drawSparkle; reflections come with later slices).
+// Moving sparkle on a water tile, repainted per frame over the blit.
 export function drawSparkle(x: Ctx, v: IsoView, rows: string[], i: number, j: number, t: number): void {
   drawSparkles(x, v, rows, [[i, j]], t);
 }
@@ -145,7 +141,7 @@ export function tileCentre(
 
 // What is left of a felled tree.
 function stump(x: Ctx, cx: number, by: number, s: number): void {
-  ell(x, cx, by + 0.6 * s, 4 * s, 1.5 * s, "rgba(0,0,0,.18)");
+  sunShadow(x, cx, by + 0.6 * s, s, 4, 1.5, 0.18, 1);
   poly(x, [{ x: cx - 1.5 * s, y: by }, { x: cx + 1.5 * s, y: by }, { x: cx + 1.2 * s, y: by - 1.8 * s }, { x: cx - 1.2 * s, y: by - 1.8 * s }], "#5a3d26");
   ell(x, cx, by - 1.8 * s, 1.2 * s, 0.55 * s, "#c9a86a");
 }
@@ -168,7 +164,7 @@ export function drawTreeSpot(
       line(x, { x: cx, y: by + byy * s + 2.4 * s }, { x: cx + bx * s, y: by + byy * s }, "#7a7268", s);
     }
   } else if (kind > 0.84) { // one tree turning autumn colours
-    ell(x, cx, by + s, 6 * s, 2 * s, "rgba(0,0,0,.22)");
+    sunShadow(x, cx, by + s, s, 6, 2, 0.24, 7);
     poly(x, [{ x: cx - 0.9 * s, y: by }, { x: cx + 0.9 * s, y: by }, { x: cx + 0.4 * s, y: by - 5 * s }, { x: cx - 0.4 * s, y: by - 5 * s }], "#6b4a2e");
     const r = 5.6 * s;
     const cy = by - 8.6 * s;
@@ -204,12 +200,16 @@ export function drawTile(
   const mx = (d1.x + d3.x) / 2;
   const my = (d0.y + d2.y) / 2;
   const u = v.tw / TW;
-  if (paintGround(x, rows, i, j, d, u)) return; // tilled or cobbled: no wild detail
-  // A soft light from the top-left corner, so the island reads as one lit
-  // surface, not a checkerboard.
-  poly(x, [d0, d1, { x: mx, y: my }, d3], "rgba(255,246,200,.05)");
-  if (k === "G") { // two-tone meadow patches, a bush or stones now and then
-    ell(x, mx + (jt - 0.5) * 12 * u, my + (j2(i, j, 41) - 0.5) * 6 * u, 11 * u, 4.4 * u, jt > 0.5 ? "rgba(140,190,100,.13)" : "rgba(30,70,35,.14)");
+  if (paintGround(x, rows, i, j, d, u)) return; // tilled, worn or cobbled: no wild detail
+  // One sun (sunlight.ts): NW half warm-lit, SE half cool shade,
+  // pale rim on the lit edges. Baked into the static cache.
+  poly(x, [d0, d1, { x: mx, y: my }, d3], "rgba(255,240,190,.10)");
+  poly(x, [d1, d2, d3, { x: mx, y: my }], "rgba(20,36,52,.10)");
+  if (k !== "W") line(x, d3, d0, "rgba(255,246,210,.20)", 1 * u);
+  if (k === "G") { // sunlit and shaded meadow patches, dry grass, clover
+    ell(x, mx - 4 * u + (jt - 0.5) * 8 * u, my - 1.6 * u, 10 * u, 3.8 * u, "rgba(165,205,105,.16)");
+    ell(x, mx + 5 * u, my + 2.2 * u, 9 * u, 3.4 * u, "rgba(26,62,34,.15)");
+    if (jt > 0.72) ell(x, mx + (j2(i, j, 41) - 0.5) * 14 * u, my + (j2(i, j, 43) - 0.5) * 5 * u, 5.5 * u, 2 * u, "rgba(205,185,105,.20)");
     if (jt > 0.9) bush(x, mx - 5 * u, my + 2.4 * u, u * 0.9, jt, grove?.(i, j));
     else if (jt < 0.07) {
       for (let n = 0; n < 3; n++) {
@@ -217,12 +217,26 @@ export function drawTile(
       }
     }
   }
-  if (k === "G" || k === "F") { // grass tufts, and the odd flower on open grass
-    for (let n = 0; n < 3; n++) {
-      const gx = mx + (j2(i, j, n) - 0.5) * 20 * u;
-      const gy = my + (j2(i, j, n + 7) - 0.5) * 7 * u;
+  if (k === "G" || k === "F") { // grass: five blades a tile, one batched
+    // fill per tone (static-baked; the direct-paint fallback stays cheap),
+    // darker at the shaded south-east, sunlit tips to the north-west.
+    const blades: { x: number; y: number }[][] = [];
+    const tips: { x: number; y: number }[][] = [];
+    for (let n = 0; n < 4; n++) {
+      const gx = mx + (j2(i, j, n) - 0.5) * 21 * u;
+      const gy = my + (j2(i, j, n + 7) - 0.5) * 7.5 * u;
       const sway = Math.sin(t * 1.6 + i + j + n) * 0.7 * u;
-      poly(x, [{ x: gx - 1.1 * u, y: gy }, { x: gx + 1.1 * u, y: gy }, { x: gx + sway, y: gy - (3 + j2(i, j, n + 3) * 2.4) * u }], shade("#5d9450", 0.85 + j2(i, j, n + 5) * 0.4));
+      const h = (3 + j2(i, j, n + 3) * 2.6) * u;
+      blades.push([{ x: gx - 1.1 * u, y: gy }, { x: gx + 1.1 * u, y: gy }, { x: gx + sway, y: gy - h }]);
+      tips.push([{ x: gx - 0.45 * u + sway * 0.6, y: gy - h * 0.62 },
+        { x: gx + 0.45 * u + sway * 0.6, y: gy - h * 0.62 }, { x: gx + sway, y: gy - h }]);
+    }
+    polys(x, blades, shade("#4e8544", 0.9 + jt * 0.25));
+    polys(x, tips, "rgba(190,225,140,.55)");
+    if (k === "G" && jt > 0.35 && jt < 0.5) { // a clover patch
+      for (let n = 0; n < 3; n++) {
+        ell(x, mx - 6 * u + n * 2.4 * u, my + 2.6 * u - (n % 2) * 1.2 * u, 1.1 * u, 0.8 * u, "#6fae5a");
+      }
     }
     if (k === "G" && jt > 0.82) {
       const fx = mx + (jt - 0.9) * 90 * u;
@@ -247,20 +261,40 @@ export function drawTile(
         const c = codeAt(rows, i + a, j + b);
         return c !== undefined && c !== "W";
       });
-    if (!shore) poly(x, d, "rgba(8,34,72,.34)"); // deep water
-    poly(x, [d3, d2, d1, { x: mx, y: my }], "rgba(10,40,80,.16)");
+    if (shore) { // pale shallows where the water meets land
+      const inset = d.map((pt) => ({ x: mx + (pt.x - mx) * 0.78, y: my + (pt.y - my) * 0.78 }));
+      poly(x, d, "rgba(120,190,215,.20)");
+      poly(x, inset, "rgba(30,90,140,.18)");
+    } else { // deep water, darkest at the south-east
+      poly(x, d, "rgba(8,34,72,.34)");
+      ell(x, mx + 4 * u, my + 1.6 * u, 10 * u, 3.6 * u, "rgba(6,26,58,.28)");
+    }
+    // Baked sun-glints; moving sparkle still repaints per frame.
+    for (let n = 0; n < 1; n++) {
+      const gx = mx + (j2(i, j, n + 51) - 0.62) * 16 * u;
+      const gy = my + (j2(i, j, n + 57) - 0.5) * 6 * u;
+      ell(x, gx, gy, (2.6 - n * 0.8) * u, 0.7 * u, "rgba(255,240,190,.30)");
+    }
     if (mode !== "static") drawSparkle(x, v, rows, i, j, t);
     const land = (a: number, b: number): boolean => {
       const c = codeAt(rows, a, b);
       return c !== undefined && c !== "W";
     };
     const foam = "rgba(235,248,255,.55)";
-    if (land(i, j - 1)) line(x, d3, d0, foam, 1.6 * u);
-    if (land(i + 1, j)) line(x, d0, d1, foam, 1.6 * u);
-    if (land(i, j + 1)) line(x, d1, d2, foam, 1.6 * u);
-    if (land(i - 1, j)) line(x, d2, d3, foam, 1.6 * u);
+    const lace = "rgba(235,248,255,.28)";
+    const edge = (a: { x: number; y: number }, b: { x: number; y: number }): void => {
+      line(x, a, b, foam, 1.6 * u);
+      const ia = { x: mx + (a.x - mx) * 0.82, y: my + (a.y - my) * 0.82 };
+      const ib = { x: mx + (b.x - mx) * 0.82, y: my + (b.y - my) * 0.82 };
+      line(x, ia, ib, lace, 1 * u); // second lace of foam inside the first
+    };
+    if (land(i, j - 1)) edge(d3, d0);
+    if (land(i + 1, j)) edge(d0, d1);
+    if (land(i, j + 1)) edge(d1, d2);
+    if (land(i - 1, j)) edge(d2, d3);
   }
-  if (k === "R") { // faceted crag with a lit top and cracks
+  if (k === "R") { // faceted crag, sun-cast shadow to the south-east
+    sunShadow(x, mx, my + 2.4 * u, u, 11, 3.4, 0.26, 7);
     const px = mx + (jt - 0.5) * 4 * u;
     const py = my - (5 + jt * 3) * u;
     poly(x, [{ x: mx - 11 * u, y: my + 2 * u }, { x: px, y: py }, { x: mx, y: my + 2 * u }], shade("#76786f", 0.92 + jt * 0.16));
@@ -278,6 +312,7 @@ export function drawTile(
     }
   }
   if (k === "H") { // a rounded hill with a lit slope and a contour line
+    sunShadow(x, mx, my + 2.4 * u, u, 12, 3.6, 0.2, 6);
     const px = mx + (jt - 0.5) * 4 * u;
     const py = my - (6.5 + jt * 3) * u;
     poly(x, [{ x: mx - 12 * u, y: my + 2 * u }, { x: px, y: py }, { x: mx + u, y: my + 2 * u }], shade("#6d7c42", 0.95 + jt * 0.1));
